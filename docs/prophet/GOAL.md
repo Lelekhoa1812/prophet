@@ -2318,3 +2318,17 @@ table; no lane brief was re-run under a new name. What remained, read from each 
 | SPX | refused for "80 % range" against the pack's "10-90 % band" with the same endpoints; "10,260" for a printed 10,255.2 | evaluator wording | evaluator.v13: the two names are one interval; comparisons judged by sign. The rounding flag stays (rounding to tens would undo the snap of near-miss figures, a deliberate earlier rule) |
 | GOLD | stalled after 46 steps with no forecast; "$2,744" from no tool (the market benchmark read the level at $4,105) | the series was saved as an array without dates, the driver scan was refused, the harness waited for a forecast before building the combination | a finished backtest of a saved series starts the combination; save_series takes dates= |
 | VNUNEMP | stalled with no forecast | backtest_series refused every series derived from the official one four times (no provenance on the official file); build_series crashed on a series-file dict | official_series records each page read and saves its six release workbooks as sources; derived series inherit checked provenance from carried files; build_series reads a dict of equal-length lists |
+
+### Mission 10, batch 2: live rounds 20261128-205823 (f6f188d) and 20261128-222642 (71e3969), and the repairs (2026-11-29)
+
+AURATE (the RBA cash rate, 60 months) ended done_verified in both rounds, the first verified panel answers of Mission 10.
+The other five stayed partial. Round 205823's GOLD record said "checkpoint" because the panel stopped watching while the API
+had already continued the mission (repaired in 782396f). Round 222642, read from each ledger:
+
+| Mission | What happened | Cause | Repair (commit 3081627) |
+|---|---|---|---|
+| GOLD | forecast a centre of $15,436 | the cell took Pink Sheet column 67 by position, printed "Gold column name: Nickel ($/mt)" and relabelled it; the price-anchor check had fewer than three dated quotes | check series_column_matches_goal: the input column whose last 12 values equal the series must share a word with the goal; on the live ledger it names "Nickel ($/mt)" in 0.8 s |
+| EPL | ran 413 minutes, not settled | the evaluator met the forecast at step 28; a check then asked for the driver map; 50 lane plans followed, most refused as already run, which the stall rule did not count | lanes withdrawn after three refusals in a row or six in all; evaluator.v14: a family searched and not found is research done when the answer says so |
+| SPX | combination dated daily, 24 trading days | the harness swapped in the driver-scan file built from the daily close while the forecast used the monthly series | the driver file replaces the source only when the scan ran on that source |
+| AUUNEMP | answer_latest_value, answer_level_sentence, three untraced dates | "October 2026" read as "October 20" left "26"; "1982-09-01" against a printed "1982-09"; the repair rewrite dropped the level sentence | month and year removed first; first-of-month dates matched to the month; stored-result sentences and mechanical fixes applied again after the repair |
+| VNUNEMP | not exported (the mission record returned 404 after the round was cleaned) | | |
