@@ -2579,10 +2579,11 @@ def _latest_and_end(text: str, obs: list) -> list[dict]:
             # Round 11: "latest observation 20 Nov 2026 = 3,858 Bcf" (NGSTORAGE) read the day as the value, and "521 points,
             # last observed $149.3 on 2026-11-25" (NVDA) read the count. Dates are not values, and a sentence that states
             # the last observed value anywhere states it.
-            plain = grounding.DATE_WORDS.sub(" ", unit)
+            # Month and year go first: "October 2026" read as the day "October 20" left "26" as a value (round 20261128-222642).
+            plain = grounding.DATE_WORDS.sub(" ", _MONTH_YEAR.sub(" ", unit))
             if any(_matches_value(f.group(1), value) for f in _FIGURE.finditer(plain)):
                 continue
-            tail = grounding.DATE_WORDS.sub(" ", unit[m.end():m.end() + 60])
+            tail = grounding.DATE_WORDS.sub(" ", _MONTH_YEAR.sub(" ", unit[m.end():m.end() + 60]))
             # A count ("882 weekly points", "521 rows") is not a value.
             fig = next((f for f in _FIGURE.finditer(tail) if not re.fullmatch(r"(?:19|20)\d{2}", f.group(1))
                         and not _COUNT_AFTER.match(tail[f.end():])), None)

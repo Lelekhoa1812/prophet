@@ -127,3 +127,53 @@ def test_a_quoted_source_headline_is_not_a_claimed_total():
     quoted = '- **ABS (abs.gov.au, 3 Nov 2026):** "Total dwelling approvals rise 5.1% in September" - housing is picking up.'
     assert grounding.claimed_totals(quoted) == []
     assert grounding.claimed_totals("The total over the horizon is 52.3 percentage points.")
+
+
+def test_a_series_that_is_another_column_of_the_table_is_caught(tmp_path, monkeypatch):
+    """Round 20261128-222642 (GOLD): column 67 of the Pink Sheet (nickel, $/mt) was saved and forecast as gold."""
+    import json
+    from prophet_agent.tools import series_io
+    monkeypatch.setattr(series_io, "SANDBOX_ROOT", tmp_path)
+    load, save = "a" * 32, "b" * 32
+    (tmp_path / load / "in").mkdir(parents=True)
+    rows = ["month,Copper ($/mt),Lead ($/mt),Tin ($/mt),Nickel ($/mt),Zinc ($/mt),Gold ($/troy oz)"]
+    for k in range(30):
+        rows.append(f"2024M{k % 12 + 1:02d},{9000 + k},{2000 + k},{30000 + k},{15000 + 7 * k},{2700 + k},{2600 + 50 * k}")
+    (tmp_path / load / "in" / "world_bank_pink_sheet.csv").write_text("\n".join(rows))
+    (tmp_path / save / "out").mkdir(parents=True)
+    (tmp_path / save / "carried_from.json").write_text(json.dumps({"carried/gold_monthly.json": load}))
+    goal = "Find the gold price (US dollars per troy ounce) and forecast it month by month over the next year"
+
+    def hist(values):
+        (tmp_path / save / "out" / "series.json").write_text(json.dumps({"series": {"Gold ($/troy oz)": values}}))
+        return [{"kind": "tool", "tool": "forecast_report", "args": {"source": {"run_id": save, "file": "out/series.json"}},
+                 "result": {"table": []}}]
+    bad = pq.check_series_column(hist([15000 + 7 * k for k in range(30)]), goal)
+    assert bad["ok"] is False and "Nickel ($/mt)" in bad["detail"]
+    good = pq.check_series_column(hist([2600 + 50 * k for k in range(30)]), goal)
+    assert good["ok"] is True and "Gold" in good["detail"]
+    assert pq.check_series_column(hist([1.0 * k for k in range(30)]), goal) is None
+
+
+def test_lanes_are_withdrawn_after_repeated_refusals():
+    """Round 20261128-222642 (EPL): 50 lane plans, most refused, over 413 minutes."""
+    refused = {"kind": "lanes", "error": "every lane in this plan already ran in this mission"}
+    ran = {"kind": "lanes", "lanes": [], "summary": "2 lanes"}
+    assert not goal.lanes_exhausted([ran, refused, refused])
+    assert goal.lanes_exhausted([ran, refused, refused, refused])
+    assert not goal.lanes_exhausted([refused, refused, ran])
+    assert goal.lanes_exhausted([refused, ran] * 6)                   # six refusals in all, never three in a row
+    assert not goal.lanes_exhausted([refused, ran] * 5)
+
+
+def test_month_start_dates_and_month_years_are_read_as_months():
+    """Round 20261128-222642 (AUUNEMP): '1982-09-01' for a scan's '1982-09'; '26' read from 'October 2026'."""
+    from prophet_agent.runtime import contracts
+    hist = [{"kind": "tool", "tool": "sandbox_python", "result": {"stdout": "Index 55 (1982-09): shift 1.2"}}]
+    assert grounding.untraced_dates("The scan flagged a level shift on 1982-09-01.", hist, "g") == []
+    assert grounding.untraced_dates("The scan flagged a level shift on 1982-10-01.", hist, "g") == ["1982-10-01"]
+    fr = [{"kind": "tool", "tool": "forecast_report",
+           "result": {"forecast": {"last_observed": {"date": "2026-10-01", "value": 4.865}}}}]
+    found = [c for c in contracts.check_answer("The last observation is October 2026; it was 4.9%.", fr)
+             if c["name"] == "answer_latest_value" and not c["ok"]]
+    assert found == []

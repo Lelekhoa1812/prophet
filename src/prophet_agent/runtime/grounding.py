@@ -386,7 +386,11 @@ def untraced_dates(answer: str, history: list, goal: str) -> list[str]:
         if not _FINDING.search(sentence) or _AS_OF.search(sentence):
             continue
         for d in _ISO_DATE.findall(sentence):
-            if d not in text and d not in out:
+            # A first-of-month date names the month a monthly scan prints as "1982-09" (round 20261128-222642, AUUNEMP).
+            month = d[:7] if d.endswith("-01") else None
+            if d in text or (month and re.search(r"(?<![\d-])" + re.escape(month) + r"(?![\d]|-\d)", text)):
+                continue
+            if d not in out:
                 out.append(d)
     return out
 

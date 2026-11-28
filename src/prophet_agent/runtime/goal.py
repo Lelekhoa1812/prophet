@@ -1154,9 +1154,18 @@ def _combination_step(goal: str, history: list[dict], tools: dict[str, Tool]) ->
     source = a["source"]
     # An adopted driver reaches the forecast (M10-5): the driver scan saved the target with its adopted drivers, and the
     # combination on that file adds TimesFM with them as a candidate.
+    def same_file(x: Any, y: Any) -> bool:
+        return (isinstance(x, dict) and isinstance(y, dict) and x.get("run_id") == y.get("run_id")
+                and str(x.get("file") or "out/series.json") == str(y.get("file") or "out/series.json"))
     for h in reversed(flat):
         res = contracts._ok_result(h, "driver_scan")
         use = res.get("use") if isinstance(res, dict) else None
+        # Only a driver file built from the series being forecast: round 20261128-222642 (SPX) scanned the daily close,
+        # forecast the monthly series, and the combination ran 24 steps on the daily driver file (24 trading days, not
+        # 24 months).
+        scanned = (h.get("args") or {}).get("source") if isinstance(h.get("args"), dict) else None
+        if not same_file(scanned, a["source"]):
+            continue
         if isinstance(use, dict) and isinstance(use.get("source"), dict) and use.get("points", 0) >= 60:
             source = {k: use["source"][k] for k in ("run_id", "file", "name") if k in use["source"]}
             break
@@ -1587,6 +1596,27 @@ PLAN_SCHEMA_NESTED: dict[str, Any] = {
     **({"allOf": [c for c in PLAN_SCHEMA["allOf"] if c.get("if", {}).get("properties", {}).get("action", {}).get("const")
                   not in ("lanes", "delegate")]} if "allOf" in PLAN_SCHEMA else {}),
 }
+
+
+# Round 20261128-222642 (EPL): after the evaluator met the forecast, a check asked for the driver map and the lead sent 50
+# "lanes" plans in 413 minutes, most refused as already run. A refused plan is not a tool call, so the stall rule never saw
+# it. After LANES_REFUSED_LIMIT refused lane plans in a row, or LANES_REFUSED_TOTAL in all, the lead is not offered lanes.
+LANES_REFUSED_LIMIT = 3
+LANES_REFUSED_TOTAL = 6
+LANES_EXHAUSTED_NOTE = ("Lane plans were refused again and again: every brief already ran or the mission's lane allowance is "
+                        "spent. Lanes are no longer offered. Use what the lanes reported (a family searched with nothing "
+                        "found is recorded as searched, not found), record the driver map, and finish with the forecast.")
+
+
+def lanes_exhausted(history: list[dict]) -> bool:
+    refused = [h for h in history if isinstance(h, dict) and h.get("kind") == "lanes"]
+    flags = [bool(h.get("error")) for h in refused]
+    run = 0
+    for f in reversed(flags):
+        if not f:
+            break
+        run += 1
+    return run >= LANES_REFUSED_LIMIT or sum(flags) >= LANES_REFUSED_TOTAL
 
 
 def _decide_plan(brain: Any, goal: str, tools: dict[str, Tool], history: list[dict], memo: Memo, context: str,
@@ -3116,9 +3146,12 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             plan_tools, focus = _focus_tools(history, tools) if cfg.depth == 0 else (tools, "")
             if focus:
                 note += "\n\n" + focus
+            exhausted = cfg.depth == 0 and lanes_exhausted(history)
+            if exhausted:
+                note += ("\n\n" + LANES_EXHAUSTED_NOTE)
             plan = ctx.step(f"plan:{tag}:{i}", lambda c: {**_decide_plan(brain, goal, plan_tools, history, memo, context, note,
                                                                         finish_now=cfg.finish_now, out_of_calls=out_of_calls,
-                                                                        nested=cfg.depth > 0),
+                                                                        nested=cfg.depth > 0 or exhausted),
                                                           "out_of_calls": out_of_calls})
         spent = bool(plan.get("out_of_calls", out_of_calls))
         plan = as_question_action(plan)
@@ -3428,11 +3461,17 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 if not answer.strip():
                     return {"status": "partial", "iterations": i + 1, "answer": "",
                             "reason": "The results did not support a written answer.", "evidence": history}
+                # Round 20261128-222642 (AUUNEMP, GOLD): the repair rewrite dropped the level sentence added above, and the
+                # check below blocked the answer on it. Sentences that follow from stored results are added again.
+                answer = contracts.finishing_sentences(answer, history)
                 bad = unverified(answer, history, goal)
             if pre_repair is not None and answer != pre_repair and cfg.depth == 0:
                 # The claims above were checked on the text before the repair. The rewrite may have changed a claim the stored
                 # output supports (a cycle, a benchmark), so the claims are checked again on the text that will be returned.
                 stale = contracts.blocking(contracts.check_answer(answer, history, run_root=SANDBOX_ROOT, goal=goal))
+                if stale and {c["name"] for c in stale} & MECHANICAL_FIXES:
+                    answer = _mechanical_fixes(answer, history, stale)
+                    stale = contracts.blocking(contracts.check_answer(answer, history, run_root=SANDBOX_ROOT, goal=goal))
                 if stale:
                     return {"status": "partial", "iterations": i + 1, "answer": answer, "evidence": history,
                             "reason": "The repaired answer states something the analysis output does not support: "

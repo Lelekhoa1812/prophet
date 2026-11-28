@@ -1176,6 +1176,97 @@ def check_league_backtest_stated(answer: str, history: Any) -> dict | None:
     return None
 
 
+_UNIT_WORDS = frozenset("""mt kg bbl troy oz ton tonne tonnes usd dollars dollar per cents sheet cubic meter metre dmtu mmbtu
+index average avg spot price prices value values rate the and for of in""".split())
+MIN_TABLE_COLUMNS = 5      # a file with this many numeric columns is a multi-asset table, where a column can be misread
+MATCH_POINTS = 12
+
+
+def _series_tail(run_id: str, rel: str) -> list[float] | None:
+    from prophet_agent.tools import series_io
+    try:
+        doc = json.loads((series_io.SANDBOX_ROOT / run_id / rel).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    ser = doc.get("series") if isinstance(doc, dict) else None
+    vals = next(iter(ser.values()), None) if isinstance(ser, dict) else ser
+    if not isinstance(vals, list):
+        return None
+    out = [float(v) for v in vals if isinstance(v, (int, float)) and v == v]
+    return out[-MATCH_POINTS:] if len(out) >= MATCH_POINTS else None
+
+
+def _input_tables(run_id: str) -> list[Path]:
+    """CSV files in the in/ folders of the run and of the runs its carried files came from (a few runs back)."""
+    from prophet_agent.tools import series_io
+    root = series_io.SANDBOX_ROOT
+    queue, seen, files = [run_id], set(), []
+    while queue and len(seen) < 12:
+        rid = queue.pop(0)
+        if rid in seen or not re.fullmatch(r"[0-9a-f]{32}", rid or ""):
+            continue
+        seen.add(rid)
+        inbox = root / rid / "in"
+        if inbox.is_dir():
+            files += [f for f in inbox.iterdir() if f.is_file() and f.suffix.lower() == ".csv"
+                      and f.stat().st_size < 30_000_000]
+        try:
+            origin = json.loads((root / rid / "carried_from.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            origin = {}
+        if isinstance(origin, dict):
+            queue.extend(str(v) for v in origin.values())
+    return files
+
+
+def check_series_column(history: Any, goal: str = "") -> dict | None:
+    """The series forecast is the column of the downloaded table that the goal asks for, by the column's name.
+
+    Motivation: twice the gold forecast was another column of the World Bank Pink Sheet chosen by position: a fertiliser
+    in $/mt (round 20261128-125459) and nickel at $15,436/mt (round 20261128-222642, the cell printed "Gold column name:
+    Nickel ($/mt)" and relabelled it). The price-anchor check needs three dated quotes from research, which that round did
+    not have. Logic: the newest forecast_report's source file gives the series' last 12 values; the CSV files the saving
+    run and its carried inputs read are searched for the column with those values; in a table of at least five numeric
+    columns, when the column's name has words and none of them is in the goal, the check fails and names the column."""
+    import numpy as np
+    try:
+        import pandas as pd
+    except ImportError:
+        return None
+    src = None
+    for h in reversed(_flatten(history)):
+        if isinstance(_ok_result(h, "forecast_report"), dict) and isinstance((h.get("args") or {}).get("source"), dict):
+            src = h["args"]["source"]
+            break
+    if not src or not isinstance(src.get("run_id"), str):
+        return None
+    tail = _series_tail(src["run_id"], str(src.get("file") or "out/series.json"))
+    if not tail:
+        return None
+    target = np.asarray(tail)
+    low_goal = (goal or "").lower()
+    for f in _input_tables(src["run_id"]):
+        try:
+            df = pd.read_csv(f)
+        except Exception:                     # noqa: BLE001 - an unreadable file is not evidence either way
+            continue
+        num = {c: pd.to_numeric(df[c], errors="coerce").dropna().to_numpy() for c in df.columns}
+        num = {c: v for c, v in num.items() if len(v) >= MATCH_POINTS}
+        if len(num) < MIN_TABLE_COLUMNS:
+            continue
+        for col, v in num.items():
+            if not np.allclose(v[-MATCH_POINTS:], target, rtol=1e-6, atol=1e-9):
+                continue
+            words = [w for w in re.findall(r"[a-z]{3,}", str(col).lower()) if w not in _UNIT_WORDS]
+            if not words or any(w in low_goal for w in words):
+                return _check("series_column_matches_goal", True, f"the series is the column '{col}' of {f.name}")
+            return _check("series_column_matches_goal", False,
+                          f"the series forecast is the column '{col}' of {f.name} (its last values match exactly), which the "
+                          "goal does not ask for. Select the column by its name and unit, not its position, save the series "
+                          "again and forecast it")
+    return None
+
+
 def prediction_checks(history: Any, goal: str = "", answer: str = "") -> list[dict]:
     """The checks above that apply, in order. Never raises: a malformed observation skips its check."""
     out: list[dict] = []
@@ -1189,7 +1280,8 @@ def prediction_checks(history: Any, goal: str = "", answer: str = "") -> list[di
              lambda: check_market_probability(history), lambda: check_price_anchor(history, goal),
              lambda: check_combination_stated(answer, history), lambda: check_league_backtest_stated(answer, history),
              lambda: check_calibration_stated(answer, history), lambda: check_scenarios_traced(answer, history),
-             lambda: check_risk_stated(answer, history), lambda: check_combination_claims(answer, history))
+             lambda: check_risk_stated(answer, history), lambda: check_combination_claims(answer, history),
+             lambda: check_series_column(history, goal))
     for fn in calls:
         try:
             c = fn()

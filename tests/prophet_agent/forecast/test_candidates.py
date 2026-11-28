@@ -171,12 +171,19 @@ def test_harness_runs_the_combination_on_the_driver_scan_file():
     g = "Find the S&P 500 index and forecast it month by month over the next 2 years"
     src = {"run_id": "r1", "file": "out/series.json"}
     adopted = {"run_id": "r9", "file": "out/series_drivers.json", "name": "spx"}
-    hist = [{"kind": "tool", "tool": "driver_scan", "result": {"use": {"source": adopted, "points": 300}}},
+    hist = [{"kind": "tool", "tool": "driver_scan", "args": {"source": src, "horizon": 24},
+             "result": {"use": {"source": adopted, "points": 300}}},
             {"kind": "tool", "tool": "forecast_report", "args": {"source": src, "horizon": 24}}]
     step = goal._combination_step(g, hist, tools)
     assert step["args"]["source"] == adopted
     done = hist + [{"kind": "tool", "tool": "forecast_report", "args": step["args"]}]
     assert goal._combination_step(g, done, tools) is None
+    # Round 20261128-222642 (SPX): the scan ran on the daily close, the forecast on the monthly series.
+    daily = {"run_id": "r0", "file": "out/series.json"}
+    other = [{**hist[0], "args": {"source": daily, "horizon": 504}},
+             {"kind": "tool", "tool": "forecast_report", "args": {"source": {"run_id": "r2", "file": "out/series_monthly.json"},
+                                                                  "horizon": 24}}]
+    assert goal._combination_step(g, other, tools)["args"]["source"]["file"] == "out/series_monthly.json"
 
 
 def test_rba_monthly_tables_read_day_first_dates_and_sit_before_the_daily_series():
