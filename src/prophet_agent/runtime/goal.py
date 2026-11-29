@@ -1026,6 +1026,11 @@ def _benchmark_kind(goal: str, domain: str) -> str | None:
     return None
 
 
+# The IMF projections read for a macro target: the target's own indicator first, then its main drivers.
+OUTLOOK_INDICATORS = {"labour_market": ("LUR", "NGDP_RPCH", "PCPIPCH"), "policy_rate": ("PCPIPCH", "NGDP_RPCH", "LUR")}
+OUTLOOK_PLACES = ("Australia", "Vietnam", "United States", "United Kingdom", "China", "Japan")
+
+
 def _market_driver_step(goal: str, history: list[dict], tools: dict[str, Tool]) -> dict | None:
     """The market benchmark and the driver scan, run by the harness once each for a market or macro target (owner decision
     2026-11-28, after round 20261128-110827: AUUNEMP refused 17 finishes and SPX 3 without scoring a driver or reading the
@@ -1051,6 +1056,14 @@ def _market_driver_step(goal: str, history: list[dict], tools: dict[str, Tool]) 
                 pass
         return {"action": "call_tool", "tool": "market_benchmark", "args": args, "auto": "market",
                 "rationale": "the harness reads what the market prices for this target before the answer is written"}
+    outlook = OUTLOOK_INDICATORS.get(domain)
+    place = dfam.place_of(goal)
+    if outlook and "official_outlook" in tools and "official_outlook" not in made and place in OUTLOOK_PLACES:
+        # Audit of eleven rounds (2026-11-30): the unemployment and cash-rate missions wrote "IMF WEO" and "RBA SMP" paths
+        # from memory when their guessed pages failed. The official projection is read once, keyless, and cited.
+        return {"action": "call_tool", "tool": "official_outlook", "auto": "outlook",
+                "args": {"country": place, "indicators": list(outlook)},
+                "rationale": "the harness reads the official projections for this economy before the answer is written"}
     if target and "driver_scan" in tools and "driver_scan" not in made:
         horizon = min(target[1] or 12, SCAN_HORIZON_CAP)
         return {"action": "call_tool", "tool": "driver_scan", "auto": "drivers",
@@ -1318,7 +1331,8 @@ FOCUS_CHECKS: dict[str, tuple[str, ...]] = {
     "signals_gathered": ("driver_scan", "control_lab", "download_open_data", "download_market_prices", "backtest_series"),
     "answer_signal_search": ("driver_scan", "control_lab", "download_open_data", "download_market_prices", "backtest_series"),
     "centre_not_flat": ("driver_scan", "control_lab", "backtest_series", "scenario_forecast"),
-    "fundamentals_covered": ("driver_map", "scenario_forecast", "market_benchmark", "driver_scan", "web_research", "web_fetch"),
+    "fundamentals_covered": ("driver_map", "scenario_forecast", "market_benchmark", "official_outlook", "driver_scan",
+                             "web_research", "web_fetch"),
     "band_vs_market": ("market_benchmark", "calibrate_intervals"),
     "market_stated": ("market_benchmark",),
 }
@@ -1600,9 +1614,9 @@ def _answer_channel(history: list[dict]) -> str:
             f"{line}\n\n")
 
 
-def _pack_pin(history: list[dict]) -> str:
+def _pack_pin(history: list[dict], goal: str = "") -> str:
     """The delivered forecast's stored facts (prediction_quality.pack_facts), pinned so compaction cannot drop them."""
-    facts = prediction_quality.pack_facts(history)
+    facts = prediction_quality.pack_facts(history, goal)
     return ("Stored facts of the delivered forecast (taken from the stored results; they hold even when the steps that "
             "produced them were folded into the summary below):\n" + facts + "\n\n") if facts else ""
 
@@ -1611,7 +1625,7 @@ def _eval_messages(goal: str, history: list[dict], memo: Memo, context: str = ""
     system = prompts.current("evaluator").text
     channel = "" if "Written answer to judge:" in (context or "") else _answer_channel(history)
     user = (f"Goal:\n{goal}\n\n{context + chr(10) + chr(10) if context else ''}{_health_pin(history)}"
-            f"{_pack_pin(history)}{channel}{_evidence_block(history, memo)}"
+            f"{_pack_pin(history, goal)}{channel}{_evidence_block(history, memo)}"
             + _asked_block(goal, "evaluator"))
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
@@ -1690,7 +1704,7 @@ def _compose_messages(goal: str, history: list[dict], memo: Memo, context: str, 
                    "not write your own table of standings, expected points or probabilities; name the leading teams and "
                    "their figures only as those tables give them, and refer to them for the rest."
                    + ("\n\n" + outside if outside else ""))
-    user = (f"Goal:\n{goal}\n\n{context + chr(10) + chr(10) if context else ''}{_pack_pin(history)}"
+    user = (f"Goal:\n{goal}\n\n{context + chr(10) + chr(10) if context else ''}{_pack_pin(history, goal)}"
             f"{_evidence_block(history, memo)}"
             f"\n\n{outside + chr(10) + chr(10) if outside else ''}Draft (the content to keep; its formatting was lost):\n{draft}"
             + _asked_block(goal, "composer"))

@@ -970,7 +970,8 @@ def check_fundamentals(history: Any, goal: str = "") -> dict | None:
                   or (bench_status[k] == "no_value" and _traced(b["evidence"], texts))) + \
         sum(1 for f in good if f["kind"] == "benchmark") + \
         (1 if any(_ok_result(h, "market_benchmark") is not None and isinstance(h.get("args"), dict)
-                  and h["args"].get("kind") == BENCHMARK_KIND.get(domain) for h in flat) else 0)
+                  and h["args"].get("kind") == BENCHMARK_KIND.get(domain) for h in flat) else 0) + \
+        (1 if domain in OUTLOOK_DOMAINS and any(isinstance(_ok_result(h, "official_outlook"), dict) for h in flat) else 0)
     applied = 0
     for h in flat:
         if isinstance(_ok_result(h, "scenario_forecast"), dict) and isinstance(h.get("args"), dict):
@@ -1009,6 +1010,8 @@ def check_fundamentals(history: Any, goal: str = "") -> dict | None:
 
 # The market_benchmark kind that benchmarks a target of each domain (a VIX range is the S&P 500's, GVZ is gold's).
 BENCHMARK_KIND = {"policy_rate": "au_cash_rate", "equity_index": "vix", "precious_metal": "gvz"}
+# Domains whose official projection (official_outlook, the IMF WEO) is a benchmark read from its source by construction.
+OUTLOOK_DOMAINS = ("labour_market", "policy_rate")
 
 
 def _scanned_families(flat: list[dict]) -> set[str]:
@@ -1515,7 +1518,7 @@ def _cited_calls(evidence: str, history: Any) -> list[dict]:
 _RESEARCH_TOOLS = ("web_research", "web_fetch", "web_search", "find_in_page")
 _SOURCE_ID = re.compile(r"\bS(\d{1,3})\b")
 _URLISH = re.compile(r"(?:https?://)?(?:www\.)?[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:/[^\s,;)\]]*)?", re.I)
-_NUMBER = re.compile(r"(?<![\w.,])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?![\w])")
+_FIGURE = re.compile(r"(?<![\w.,])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?![\w])")
 _GENERIC_SOURCE_WORDS = {"bank", "research", "global", "commodity", "commodities", "group", "capital", "markets",
                          "the", "official", "reserve", "consensus", "analysts", "survey", "forecast", "outlook"}
 
@@ -1523,7 +1526,7 @@ _GENERIC_SOURCE_WORDS = {"bank", "research", "global", "commodity", "commodities
 def _numbers_in(text: str) -> set[float]:
     """The numbers written in text, thousands separators read ("4,650" is 4650)."""
     out: set[float] = set()
-    for m in _NUMBER.finditer(text or ""):
+    for m in _FIGURE.finditer(text or ""):
         try:
             out.add(round(float(m.group(1).replace(",", "")), 6))
         except ValueError:
@@ -1535,7 +1538,7 @@ def _value_numbers(value: Any) -> list[tuple[float, int]]:
     """The figures a benchmark value states, each with its written decimals: "$3,200/oz by end-2027" is [(3200, 0)]; years
     are dropped when a figure remains."""
     nums = []
-    for m in _NUMBER.finditer(str(value or "")):
+    for m in _FIGURE.finditer(str(value or "")):
         raw = m.group(1).replace(",", "")
         nums.append((round(float(raw), 6), len(raw.split(".")[1]) if "." in raw else 0))
     figures = [n for n in nums if not (n[0].is_integer() and 1990 <= n[0] <= 2100)] or nums
@@ -2195,7 +2198,7 @@ def add_stated_sentences(answer: str, history: Any, names: set[str]) -> str:
     return (answer or "").rstrip() + "\n\n" + block
 
 
-def pack_facts(history: Any) -> str:
+def pack_facts(history: Any, goal: str = "") -> str:
     """The delivered forecast's stored facts in a few lines: the last observation, the first and last step of the delivered
     range, the combination's weights and candidate scores, and the band's record on the backtest. Empty without a pack.
 
@@ -2238,7 +2241,34 @@ def pack_facts(history: Any) -> str:
         a, b = rows[0], rows[-1]
         lines.append(f"delivered range: first step {a['date']} centre {a['point']:.4g}, 10-90 {a['q10']:.4g} to {a['q90']:.4g}; "
                      f"last step {b['date']} centre {b['point']:.4g}, 10-90 {b['q10']:.4g} to {b['q90']:.4g}")
+        if (line := outlook_comparison(history, rows, goal)):
+            lines.append(line)
     return "\n".join(f"- {x}" for x in lines)
+
+
+def outlook_comparison(history: Any, rows: list[dict], goal: str = "") -> str | None:
+    """The IMF's projected unemployment rate beside the forecast's calendar-year means, for the years the forecast covers in
+    full (twelve months or four quarters). Only for an unemployment goal; None otherwise or without both results."""
+    from prophet_agent.research import driver_families as dfam
+    if dfam.detect(goal or "") != "labour_market":
+        return None
+    res = next((r for h in reversed(_flatten(history)) if isinstance((r := _ok_result(h, "official_outlook")), dict)), None)
+    lur = next((x for x in (res or {}).get("indicators") or [] if isinstance(x, dict) and x.get("indicator") == "LUR"), None)
+    if not lur:
+        return None
+    years: dict[int, list[float]] = {}
+    for r in rows:
+        if re.match(r"\d{4}-", str(r.get("date") or "")):
+            years.setdefault(int(str(r["date"])[:4]), []).append(float(r["point"]))
+    per_year = max((len(v) for v in years.values()), default=0)
+    if per_year not in (4, 12):
+        return None
+    imf = {int(p["year"]): p["value"] for p in lur.get("projection") or []}
+    pairs = [(y, imf[y], sum(v) / len(v)) for y, v in sorted(years.items()) if len(v) == per_year and y in imf]
+    if not pairs:
+        return None
+    return (f"official projection ({res.get('vintage') or 'IMF WEO'}, unemployment rate, annual average) beside the "
+            "forecast's calendar-year mean: " + "; ".join(f"{y} IMF {i:g} vs forecast {f:.2f}" for y, i, f in pairs))
 
 
 _TARGET_IN_FORCE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*per cent, in force since (\d{4}-\d{2}-\d{2})")

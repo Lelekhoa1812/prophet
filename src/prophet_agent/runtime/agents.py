@@ -42,7 +42,8 @@ TYPES: dict[str, AgentType] = {t.name: t for t in (
         "cited findings. Use before forecasting anything driven by events: FX, commodities, equities, demand tied to "
         "policy, weather or news.",
         tools=("web_research", "web_search", "web_fetch", "find_in_page", "extract_page_charts", "download_web_data",
-               "download_market_prices", "search_open_data", "download_open_data", "market_benchmark", *_COMMON),
+               "download_market_prices", "search_open_data", "download_open_data", "market_benchmark", "official_outlook",
+               *_COMMON),
         skills=("web-research-playbook",), steps=14,
         role="You are a research sub-agent. Plan several different angles first, search them together, read the best "
              "passages, follow up on what is missing, and stop when new searches add nothing. Every claim you report has "

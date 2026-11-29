@@ -151,3 +151,58 @@ def test_e_web_research_gets_the_forecast_data_end_when_left_out():
     assert goal._fill_data_end("web_research", {"queries": ["q"], "data_end": "2026-09-01"}, h)["data_end"] == "2026-09-01"
     assert goal._fill_data_end("web_fetch", {"url": "u"}, h) == {"url": "u"}
     assert goal._fill_data_end("web_research", {"queries": ["q"]}, []) == {"queries": ["q"]}
+
+
+# ---------------------------------------------------------------- F: the official outlook, read and cited
+
+
+def _imf_stub(url):
+    import json as _json
+    if url.endswith("/indicators"):
+        return _json.dumps({"indicators": {"LUR": {"label": "Unemployment rate", "source": "World Economic Outlook (October 2026)"},
+                                           "PCPIPCH": {"source": "World Economic Outlook (October 2026)"}}}).encode()
+    ind = url.rsplit("/", 1)[-1]
+    years = {str(y): round(4.0 + 0.1 * (y - 2020), 1) for y in range(2015, 2032)}
+    return _json.dumps({"values": {ind: {"AUS": years, "VNM": {str(y): 2.2 for y in range(2015, 2032)}}}}).encode()
+
+
+def test_f_the_outlook_keeps_published_years_and_projections_with_its_vintage():
+    from prophet_agent.opendata import official_outlook as oo
+    out = oo.outlook("Australia", ["LUR"], get=_imf_stub)
+    lur = out["indicators"][0]
+    assert out["vintage"] == "World Economic Outlook (October 2026)" and out["country"] == "AUS"
+    assert [p["year"] for p in lur["published"]] == [2021, 2022, 2023, 2024, 2025]
+    assert lur["projection"][0] == {"year": 2026, "value": 4.6} and lur["projection"][-1]["year"] == 2031
+    assert oo.country_code("vnm") == "VNM" and oo.country_code("Viet Nam") == "VNM"
+    import pytest
+    with pytest.raises(ValueError):
+        oo.outlook("Atlantis", ["LUR"], get=_imf_stub)
+
+
+def test_f_the_harness_reads_the_outlook_once_for_an_unemployment_goal():
+    from prophet_agent.runtime.runner import Tool
+    tools = {"official_outlook": Tool("official_outlook", lambda a, k: {}, idempotent=True)}
+    g = "Find Australia's monthly unemployment rate and forecast it month by month over the next 2 years with a range."
+    step = goal._market_driver_step(g, [], tools)
+    assert step["tool"] == "official_outlook" and step["args"] == {"country": "Australia", "indicators": ["LUR", "NGDP_RPCH", "PCPIPCH"]}
+    done = [{"kind": "tool", "tool": "official_outlook", "args": step["args"], "result": {"kind": "imf_weo"}}]
+    assert goal._market_driver_step(g, done, tools) is None
+    assert goal._market_driver_step("Forecast the gold price over the next year", [], tools) is None
+
+
+def test_f_the_outlook_counts_as_a_benchmark_and_is_set_beside_the_forecast():
+    from prophet_agent.opendata import official_outlook as oo
+    g = "Find Australia's monthly unemployment rate and forecast it month by month over the next 2 years with a range."
+    res = oo.outlook("AUS", ["LUR"], get=_imf_stub)
+    months = [f"{2026 + (10 + k) // 12}-{(10 + k) % 12 + 1:02d}-01" for k in range(26)]       # 2026-11 .. 2028-12
+    pts = [4.3 + 0.01 * k for k in range(26)]
+    fc = {"kind": "tool", "tool": "forecast_report", "args": {}, "result": {"ok": True},
+          "full": {"forecast": {"point": pts, "quantiles": {"0.1": [p - 0.3 for p in pts], "0.5": pts,
+                                                             "0.9": [p + 0.3 for p in pts]},
+                                "future_dates": months, "last_observed": {"date": "2026-10-01", "value": 4.3}}}}
+    hist = [fc, {"kind": "tool", "tool": "official_outlook", "args": {"country": "AUS"}, "result": res}]
+    line = pq.outlook_comparison(hist, pq.delivered_rows(hist), g)
+    mean27 = sum(pts[2:14]) / 12
+    assert line and "2027 IMF 4.7 vs forecast " + f"{mean27:.2f}" in line and "2028 IMF 4.8" in line and "2026" not in line.split(":")[1]
+    assert pq.outlook_comparison(hist, pq.delivered_rows(hist), "Forecast the RBA cash rate") is None
+    assert "official projection" in pq.pack_facts(hist, g)

@@ -20,6 +20,7 @@ from .research_tools import tools as research_tool_pairs
 from .source_table_tools import source_table_tools
 from .report_tool import FORECAST_REPORT_SPEC, forecast_report_tool
 from .market_benchmark_tool import MARKET_BENCHMARK_SPEC, market_benchmark_tool
+from .official_outlook_tool import OFFICIAL_OUTLOOK_SPEC, official_outlook_tool
 from .driver_scan_tool import DRIVER_SCAN_SPEC, driver_scan_tool
 from .league_backtest_tool import LEAGUE_BACKTEST_SPEC, league_backtest_tool
 from .official_series_tool import OFFICIAL_SERIES_SPEC, official_series_tool
@@ -60,6 +61,7 @@ def default_tools(datasets: dict[str, Path] | None = None, binding: NotebookBind
         "driver_map": (driver_map_tool(), DRIVER_MAP_SPEC),
         "scenario_forecast": (scenario_forecast_tool(), SCENARIO_FORECAST_SPEC),
         "market_benchmark": (market_benchmark_tool(), MARKET_BENCHMARK_SPEC),
+        "official_outlook": (official_outlook_tool(), OFFICIAL_OUTLOOK_SPEC),
         "driver_scan": (driver_scan_tool(), DRIVER_SCAN_SPEC),
         "league_backtest": (league_backtest_tool(), LEAGUE_BACKTEST_SPEC),
         "official_series": (official_series_tool(), OFFICIAL_SERIES_SPEC),

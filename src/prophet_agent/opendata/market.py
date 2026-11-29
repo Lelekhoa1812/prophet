@@ -144,13 +144,15 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _get(url: str, *, timeout_s: float, resolver: Resolver | None) -> tuple[bytes, str, str]:
-    """(body, media type, retrieved_at) for one HTTP 200 answer. Every failure is a MarketError with its reason."""
+def _get(url: str, *, timeout_s: float, resolver: Resolver | None,
+         headers: dict[str, str] | None = None) -> tuple[bytes, str, str]:
+    """(body, media type, retrieved_at) for one HTTP 200 answer. Every failure is a MarketError with its reason. ``headers``
+    replaces the default request headers (a source that serves plain clients, not a browser string)."""
     deadline = time.monotonic() + timeout_s
     client = open_client(timeout_s)
     try:
         try:
-            response = open_pinned(client, url, resolver=resolver, headers=REQUEST_HEADERS, timeout=timeout_s,
+            response = open_pinned(client, url, resolver=resolver, headers=headers or REQUEST_HEADERS, timeout=timeout_s,
                                    deadline=deadline)
         except UnsafeURL as exc:
             raise MarketError(f"refused: {exc}") from None
