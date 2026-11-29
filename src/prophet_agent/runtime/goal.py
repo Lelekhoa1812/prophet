@@ -3607,6 +3607,11 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                         "reason": "This answer states something the analysis output does not support: "
                                   + contracts.summarise(claims),
                         "contract_failures": [c["name"] for c in claims]}
+            from prophet_agent.runtime import league_table
+            if league_table.table_markdown(history):
+                # Round 20261130-101126 (EPL): typed team lines whose figures the simulation does not hold go before the
+                # figure check (the computed table carries every club's figures), not after a round of gathering.
+                answer = league_table.strip_team_tables(answer, history)
             bad = unverified(answer, history, goal, run_today)
             if bad and _corrections(history) < MAX_CORRECTIONS and not last and not out_of_calls and not cfg.finish_now:
                 # Gather before repairing: the figure may simply be an output the analysis has not printed yet. The

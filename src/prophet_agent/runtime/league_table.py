@@ -95,6 +95,44 @@ def observed_markdown(full: dict) -> str:
     return f"{OBSERVED_HEADER}, after {played} matches:\n\n" + "\n".join(lines)
 
 
+_OUTCOME_WORDS = None
+_FIGURE = None
+
+
+def _row_values(r: dict) -> list[float]:
+    """Every figure a team's simulated row holds, probabilities as percentages."""
+    fin = r.get("final") if isinstance(r.get("final"), dict) else {}
+    vals = [r.get("current"), r.get("expected_final"), r.get("expected_position"), fin.get("median"), fin.get("p10"),
+            fin.get("p90")]
+    vals += [100 * float(r[k]) for k in _LABELS if isinstance(r.get(k), (int, float))]
+    return [float(v) for v in vals if isinstance(v, (int, float))]
+
+
+def _misstates(line: str, names: Any, by_team: dict) -> bool:
+    """True when a line about simulated outcomes (points, probabilities, positions) lists three or more teams and the first
+    figure after one of them is no value of that team's simulated row at the figure's written precision."""
+    import re
+    global _OUTCOME_WORDS, _FIGURE
+    if _OUTCOME_WORDS is None:
+        _OUTCOME_WORDS = re.compile(r"\b(?:points?|probabilit\w*|chances?|title|top[- ](?:four|4|two|six|places?)|"
+                                    r"relegat\w*|final|expected|positions?|median|range)\b", re.I)
+        _FIGURE = re.compile(r"(?<![\w.])\d+(?:\.\d+)?")
+    hits = list(names.finditer(line))
+    if len({h.group(0) for h in hits}) < 3 or not _OUTCOME_WORDS.search(line):
+        return False
+    for i, h in enumerate(hits):
+        row = by_team.get(h.group(0))
+        end = hits[i + 1].start() if i + 1 < len(hits) else min(len(line), h.end() + 40)
+        fig = _FIGURE.search(line, h.end(), end)
+        if row is None or fig is None:
+            continue
+        tok = fig.group(0)
+        step = 0.5 * 10 ** (-(len(tok.split(".")[1]) if "." in tok else 0))
+        if not any(abs(float(tok) - v) <= step + 1e-9 for v in _row_values(row)):
+            return True
+    return False
+
+
 def strip_team_tables(answer: str, history: list[dict]) -> str:
     """The answer without the Markdown tables it typed itself that list three or more of the simulation's teams, when the
     computed table (table_markdown) will be appended.
@@ -125,11 +163,22 @@ def strip_team_tables(answer: str, history: list[dict]) -> str:
             out.extend(block)
         block.clear()
 
+    by_team = {str(r["team"]): r for r in full["teams"] if isinstance(r, dict) and r.get("team")}
+    pointed = False
     for line in answer.splitlines():
         if line.lstrip().startswith("|"):
             block.append(line)
             continue
         flush()
+        # Round 20261130-101126 (EPL): the composer typed the contenders as bullet lines ("Chelsea 63.2 (54-72), Newcastle
+        # 61.8 ...", "Top-four probabilities: Arsenal 98.2% ..."); from Chelsea down neither the clubs' order nor a figure
+        # was the simulation's, and 19 unverified figures ended the mission partial. A line about simulated outcomes that
+        # lists three or more teams and gives one of them a figure its simulated row does not hold is a typed table too.
+        if _misstates(line, names, by_team):
+            if not pointed:
+                out.append("_Each club's simulated points, range and probabilities are in the computed table below._")
+                pointed = True
+            continue
         out.append(line)
     flush()
     return "\n".join(out)

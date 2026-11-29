@@ -508,3 +508,25 @@ def test_r_the_centre_lines_span_and_a_spike_response_are_not_refused():
     assert not pq.check_answer_ranges(wide, [fc])["ok"]
     assert grounding.denied_findings("High-EPU regimes showed wider bands; no separate spike response was measured.") == []
     assert grounding.denied_findings("There were no outliers in the series.")
+
+
+# ---------------------------------------------------------------- S: typed team lines the simulation does not hold go
+
+
+def test_s_a_typed_line_of_team_figures_the_simulation_lacks_is_stripped():
+    """Round 20261130-101126 (EPL): "Chelsea 63.2 (54-72), Newcastle 61.8 ..." and "Top-four probabilities: Arsenal 98.2%"
+    were typed from memory; the simulation had Brighton fourth. Teams and figures here are synthetic."""
+    from prophet_agent.runtime import league_table
+    teams = [{"team": f"Club{i}", "current": 30 - i, "expected_final": 80.0 - 3 * i, "expected_position": 1.0 + i,
+              "final": {"median": 80 - 3 * i, "p10": 72 - 3 * i, "p90": 88 - 3 * i}, "title": max(0.0, 0.5 - 0.1 * i),
+              "top_places": max(0.0, 0.99 - 0.08 * i), "relegation": 0.0} for i in range(12)]
+    sim = {"kind": "tool", "tool": "simulate_season", "args": {}, "result": {"teams": teams}}
+    answer = ("Club0 lead the title race.\n"
+              "- **Title probabilities**: Club0 50.0%, Club1 40.0%, Club2 30.0%.\n"
+              "- **Expected final points**: Club0 80.0 (72-88), Club1 77.0 (69-85), Club5 71.3 (60-80), Club7 70.9.\n"
+              "- **Top-four probabilities**: Club0 98.2%, Club1 91.0%, Club2 83.0%.\n"
+              "- **xG difference**: Club0 +8.34, Club1 +9.02, Club2 +6.37.")
+    out = league_table.strip_team_tables(answer, [sim])
+    assert "Title probabilities" in out and "xG difference" in out
+    assert "Expected final points" not in out and "Top-four" not in out
+    assert out.count("computed table below") == 1
