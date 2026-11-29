@@ -92,8 +92,11 @@ PLAN_SCHEMA: dict[str, Any] = {
     },
     # A call_tool plan names the tool and its arguments. Without this a plan with no tool passed the check, ran nothing and
     # stalled the mission (seen live: Matilda sent three such plans in a row on the electricity scenario).
+    # Panel rounds of 2026-11-29: 2,638 planner replies were refused for "'tool' is a required property"; every one named
+    # the tool under "name" (a field the schema already allows, for a sub-agent's name). A call_tool plan may name its tool
+    # either way; as_question_action moves "name" to "tool" before anything reads it.
     "allOf": [{"if": {"properties": {"action": {"const": "call_tool"}}, "required": ["action"]},
-               "then": {"required": ["tool", "args"]}},
+               "then": {"required": ["args"], "anyOf": [{"required": ["tool"]}, {"required": ["name"]}]}},
               {"if": {"properties": {"action": {"const": "lanes"}}, "required": ["action"]},
                "then": {"required": ["lanes"]}}],
 }
@@ -182,6 +185,8 @@ def as_question_action(plan: dict) -> dict:
     Motivation: panel round 4 (EPL, 2026-11-27), the planner sent action call_tool with tool ask_user three times; each got
     "unknown tool 'ask_user'" and the run stalled on the repeat. The questions and rationale are kept as written.
     """
+    if plan.get("action") == "call_tool" and not plan.get("tool") and isinstance(plan.get("name"), str) and plan["name"]:
+        plan = {**{k: v for k, v in plan.items() if k != "name"}, "tool": plan["name"]}
     args = plan.get("args") if isinstance(plan.get("args"), dict) else {}
     # Round 7 (CO2): the planner also sent finish as a tool call; "unknown tool 'finish'" repeated until the run stalled.
     if plan.get("action") == "call_tool" and plan.get("tool") == "finish":
@@ -2032,6 +2037,15 @@ def _drop_unsourced_entities(args: Any, history: list[dict], goal: str) -> tuple
     return out, unsourced
 
 
+def _fill_data_end(name: str, args: Any, history: list[dict]) -> Any:
+    """A web_research call without data_end gets the stored forecast's last point, so pages older than the data are marked.
+    The planner often leaves it out. Derived from the history: a replay builds the same arguments."""
+    if name != "web_research" or not isinstance(args, dict) or args.get("data_end"):
+        return args
+    end = prediction_quality.data_end(history)
+    return {**args, "data_end": end} if end else args
+
+
 def _drop_blank_keys(args: Any) -> Any:
     """Arguments without blank names.
 
@@ -3281,6 +3295,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                                                           "out_of_calls": out_of_calls})
         spent = bool(plan.get("out_of_calls", out_of_calls))
         plan = as_question_action(plan)
+        bench_notes: list[str] = []
         if plan["action"] == "finish":
             obs = {"kind": "finish", "rationale": plan["rationale"]}
         elif plan["action"] == "ask_user" and cfg.lane:
@@ -3340,6 +3355,9 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             if name == "sandbox_python":
                 args = _auto_carry(args, history)
             args, unsourced = _drop_unsourced_entities(args, history, goal)
+            if name == "driver_map":
+                args, bench_notes = prediction_quality.ground_benchmarks(args, history)
+            args = _fill_data_end(name, args, history)
             stand_in = (stand_in_reason(str(args.get("code") or ""), goal)
                         if name == "sandbox_python" and isinstance(args, dict) else None) or \
                 _typed_table_refusal(name, args, history, goal)
@@ -3356,6 +3374,8 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                     obs = {"kind": "tool", "tool": name, "args": args, "error": f"unknown tool {name!r}"}
                 else:
                     obs = ctx.step(f"act:{tag}:{i}", lambda c: _act(c, tools[name], name, args, tools))
+        if obs.get("kind") == "tool" and obs.get("tool") == "driver_map" and bench_notes:
+            obs["benchmarks_note"] = "; ".join(bench_notes)[:1200]
         if obs.get("kind") == "tool" and obs.get("args") is args and unsourced:
             obs["entities_note"] = (f"expected_entities was left out: {', '.join(unsourced[:6])} appear in no fetched data and "
                                     "not in the request, so they came from memory, which is older than today. Read the "

@@ -15,6 +15,7 @@ Logic:
 Both run for the lead only (goal.py passes them with the horizon checks). They add no tool and never ask the model."""
 from __future__ import annotations
 
+import bisect
 import json
 import os
 import re
@@ -961,7 +962,12 @@ def check_fundamentals(history: Any, goal: str = "") -> dict | None:
     scanned = _scanned_families(flat)
     researched = sorted({f["family"] for f in good} | scanned)
     tested = sorted({f["family"] for f in good if f["kind"] == "tested" and _traced(f["evidence"], test_texts)} | scanned)
-    n_bench = sum(1 for b in benches.values() if _traced(b["evidence"], texts)) + \
+    end = data_end(history)
+    bench_status = {k: trace_benchmark(b, history, end)["status"] for k, b in benches.items()}
+    dropped_bench = [f"{b['source'][:40]} {b['value'][:30]} ({bench_status[k].replace('_', ' ')})"
+                     for k, b in benches.items() if bench_status[k] in ("value_not_found", "older_than_data")]
+    n_bench = sum(1 for k, b in benches.items() if bench_status[k] in ("traced", "traced_elsewhere")
+                  or (bench_status[k] == "no_value" and _traced(b["evidence"], texts))) + \
         sum(1 for f in good if f["kind"] == "benchmark") + \
         (1 if any(_ok_result(h, "market_benchmark") is not None and isinstance(h.get("args"), dict)
                   and h["args"].get("kind") == BENCHMARK_KIND.get(domain) for h in flat) else 0)
@@ -996,6 +1002,7 @@ def check_fundamentals(history: Any, goal: str = "") -> dict | None:
     detail = (f"the forecast does not yet account for the fundamentals that drive it ({domain}). Missing: "
               + "; ".join(missing) + ". " + (f"Families not covered yet: {hint}. " if hint else "")
               + (f"Evidence not found in any call of this mission (dropped): {', '.join(untraced[:4])}. " if untraced else "")
+              + (f"Benchmarks not counted: {'; '.join(dropped_bench[:4])}. " if dropped_bench else "")
               + "Search broadly (research lanes per family), then measure, then record.")
     return _check("fundamentals_covered", False, detail, FUNDAMENTALS_SEVERITY)
 
@@ -1487,9 +1494,13 @@ def _cited_calls(evidence: str, history: Any) -> list[dict]:
         name, n = (m.group(1) or "").lower(), int(m.group(2))
         if name in ("step", "observation"):
             name = ""
-        if not 1 <= n <= len(history) or not isinstance(history[n - 1], dict):
+        stamped = [x for x in history if isinstance(x, dict) and x.get("step") == n]
+        if stamped:
+            h = stamped[-1]          # the number the observation carried when the planner read it
+        elif 1 <= n <= len(history) and isinstance(history[n - 1], dict):
+            h = history[n - 1]
+        else:
             continue
-        h = history[n - 1]
         calls = [h] if h.get("kind") == "tool" else (
             [e for e in h.get("evidence") or [] if isinstance(e, dict) and e.get("kind") == "tool"]
             if h.get("kind") == "subagent" else [])
@@ -1499,6 +1510,202 @@ def _cited_calls(evidence: str, history: Any) -> list[dict]:
             if not name or c.get("tool") == name:
                 out.append(c)
     return out
+
+
+_RESEARCH_TOOLS = ("web_research", "web_fetch", "web_search", "find_in_page")
+_SOURCE_ID = re.compile(r"\bS(\d{1,3})\b")
+_URLISH = re.compile(r"(?:https?://)?(?:www\.)?[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:/[^\s,;)\]]*)?", re.I)
+_NUMBER = re.compile(r"(?<![\w.,])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?![\w])")
+_GENERIC_SOURCE_WORDS = {"bank", "research", "global", "commodity", "commodities", "group", "capital", "markets",
+                         "the", "official", "reserve", "consensus", "analysts", "survey", "forecast", "outlook"}
+
+
+def _numbers_in(text: str) -> set[float]:
+    """The numbers written in text, thousands separators read ("4,650" is 4650)."""
+    out: set[float] = set()
+    for m in _NUMBER.finditer(text or ""):
+        try:
+            out.add(round(float(m.group(1).replace(",", "")), 6))
+        except ValueError:
+            continue
+    return out
+
+
+def _value_numbers(value: Any) -> list[tuple[float, int]]:
+    """The figures a benchmark value states, each with its written decimals: "$3,200/oz by end-2027" is [(3200, 0)]; years
+    are dropped when a figure remains."""
+    nums = []
+    for m in _NUMBER.finditer(str(value or "")):
+        raw = m.group(1).replace(",", "")
+        nums.append((round(float(raw), 6), len(raw.split(".")[1]) if "." in raw else 0))
+    figures = [n for n in nums if not (n[0].is_integer() and 1990 <= n[0] <= 2100)] or nums
+    # "1-month 10-90 range", "12m", "top 4": small whole numbers are labels that any table holds; a figure with decimals
+    # or above 100 is what identifies the forecast. The labels count only when nothing else is stated.
+    telling = [n for n in figures if n[1] > 0 or n[0] > 100]
+    return list(dict.fromkeys(telling or figures))
+
+
+_NOT_A_VALUE = re.compile(r"\bnot (?:retrieved|available|found|obtained|fetched|published)\b|\bunavailable\b|"
+                          r"\bblocked\b|\bHTTP \d{3}\b|\bn/?a\b", re.I)
+_LANE_REF = re.compile(r"\b(a\d{1,2})\b")
+
+
+def _found(want: list[tuple[float, int]], text: str) -> bool:
+    """Two thirds of the value's figures (at least one) are written in text, a figure matching any number that rounds to
+    it at its written precision (3,621 matches 3621.45; 23.8 matches 23.84), or the same share written as a percentage."""
+    have = sorted(_numbers_in(text))
+    def hit(v: float, d: int) -> bool:
+        half = 0.5 * 10 ** -d + 1e-9
+        forms = [(v, half)] + ([(v / 100.0, half / 100.0)] if v <= 100 else [])
+        for target, tol in forms:
+            i = bisect.bisect_left(have, target - tol)
+            if i < len(have) and have[i] <= target + tol:
+                return True
+        return False
+    hits = sum(1 for v, d in want if hit(v, d))
+    return hits >= max(1, -(-2 * len(want) // 3))
+
+
+def _source_records(call: dict) -> list[dict]:
+    """The pages a research call read, each with its id, address, date and readable text (title, passages, text)."""
+    body = call.get("full") if isinstance(call.get("full"), dict) else call.get("result")
+    if call.get("tool") not in _RESEARCH_TOOLS:
+        # A cited data or market call (market_benchmark, download_open_data, a sandbox cell): its stored result is the page.
+        return [{"id": None, "url": f"{call.get('tool')} step {call.get('step', '?')}", "urls": [], "date": None,
+                 "text": json.dumps(body, default=str)}]
+    if not isinstance(body, dict):
+        return []
+    def text_of(d: dict) -> str:
+        parts = [str(d.get(k) or "") for k in ("title", "snippet", "preview", "text")]
+        parts += [str(p.get("text") or "") for p in d.get("passages") or [] if isinstance(p, dict)]
+        if d.get("tables"):
+            parts.append(json.dumps(d.get("tables"), default=str))
+        return "\n".join(x for x in parts if x)
+    rows = body.get("sources") if isinstance(body.get("sources"), list) else (
+        body.get("hits") if isinstance(body.get("hits"), list) else [body])
+    out = []
+    for d in rows:
+        if not isinstance(d, dict):
+            continue
+        url = str(d.get("final_url") or d.get("url") or (call.get("args") or {}).get("url") or "")
+        out.append({"id": d.get("id"), "url": url, "urls": [_norm(u) for u in (d.get("url"), d.get("final_url"), url) if u],
+                    "date": str(d.get("date") or "")[:10] or None, "text": text_of(d)})
+    return out
+
+
+def data_end(history: Any) -> str | None:
+    """The last observed date of the newest forecast, else the newest data_end a research call was given (YYYY-MM-DD)."""
+    flat = _flatten(history)
+    for h in reversed(flat):
+        for tool in ("forecast_report", "timesfm_forecast", "forecast"):
+            r = _ok_result(h, tool)
+            if not isinstance(r, dict):
+                continue
+            full = h.get("full") if isinstance(h.get("full"), dict) else r
+            fc = full.get("forecast") if isinstance(full.get("forecast"), dict) else full
+            last = fc.get("last_observed") if isinstance(fc, dict) else None
+            if isinstance(last, dict) and re.match(r"\d{4}-\d{2}-\d{2}", str(last.get("date") or "")):
+                return str(last["date"])[:10]
+    ends = [str((h.get("args") or {}).get("data_end"))[:10] for h in flat
+            if h.get("tool") == "web_research" and isinstance(h.get("args"), dict)
+            and re.match(r"\d{4}-\d{2}-\d{2}", str((h.get("args") or {}).get("data_end") or ""))]
+    return max(ends) if ends else None
+
+
+def trace_benchmark(bench: dict, history: Any, end: str | None = None) -> dict:
+    """Where a recorded benchmark's value was read, and whether that page is newer than the data.
+
+    Round 20261129-203444 (GOLD): the driver map recorded "Goldman Sachs Commodity Research: $3,200/oz by end-2027" and
+    "JPMorgan: $3,400/oz by mid-2027", citing "web_research step 9, source S6" and S7. Step 9 was the backtest; in the
+    research call (step 8) S6 was a daily market report with no gold forecast and S7 said Goldman sees $4,213 in early
+    2027. The finish check traced the evidence by text, so the word "web_research" alone counted it.
+    Logic: the value's figures must be written in the page the evidence cites (its step and source id, or its address).
+    A citation that misses is read against every page this mission fetched that also names the benchmark's source; a figure
+    found nowhere is not a benchmark. A page dated before the data's last point is older than the data, so its forecast
+    was made on less than the series shows. Returns {status, url, date}: status traced, traced_elsewhere, value_not_found,
+    older_than_data, or no_value (a value with no figure to look for)."""
+    if _NOT_A_VALUE.search(str(bench.get("value") or "")):
+        return {"status": "not_a_value"}
+    nums = _value_numbers(bench.get("value"))
+    if not nums:
+        return {"status": "no_value"}
+    flat = _flatten(history)
+    calls = [h for h in flat if h.get("kind") == "tool" and h.get("tool") in _RESEARCH_TOOLS and _ok_call(h)]
+    evidence = str(bench.get("evidence") or "")
+    ids = {f"S{m}" for m in _SOURCE_ID.findall(evidence)}
+    cited = list(_cited_calls(evidence, history))
+    lanes = set(_LANE_REF.findall(evidence))
+    if lanes and isinstance(history, list):
+        # "a4: S2": source S2 of research lane a4.
+        cited += [e for h in history if isinstance(h, dict) and h.get("kind") == "subagent" and h.get("agent_id") in lanes
+                  for e in h.get("evidence") or [] if isinstance(e, dict) and e.get("kind") == "tool" and _ok_call(e)
+                  and e.get("tool") not in _SELF]
+    addresses = [_norm(m.group(0)) for m in _URLISH.finditer(evidence)]
+    cand: list[dict] = []
+    for c in cited:
+        cand += [r for r in _source_records(c) if not ids or r["id"] in ids or r["id"] is None]
+    if addresses:
+        for c in calls:
+            cand += [r for r in _source_records(c) if any(a in u for a in addresses for u in r["urls"])]
+    if not cand and ids:
+        for c in calls:
+            cand += [r for r in _source_records(c) if r["id"] in ids]
+    if True:
+        # "market_benchmark (run 2)", "run d18e71ea...": the named tool's calls, or the call that holds the run id, after
+        # the cited ones (a step number off by one still finds the call the evidence names).
+        allcalls = [h for h in flat if h.get("kind") == "tool" and _ok_call(h) and h.get("tool") not in _SELF]
+        where = evidence + " " + str(bench.get("source") or "")
+        named = {str(h.get("tool")) for h in allcalls if re.search(rf"\b{re.escape(str(h.get('tool')))}\b", where)}
+        runs = re.findall(r"\b[0-9a-f]{32}\b", where)
+        for h in allcalls:
+            held = json.dumps([h.get("args"), h.get("result"), h.get("full")], default=str) if runs else ""
+            if h.get("tool") in named or (runs and any(r in held for r in runs)):
+                cand += _source_records(h)
+    match = next((r for r in cand if _found(nums, r["text"])), None)
+    status = "traced" if match is None or not ids or match["id"] is None or match["id"] in ids else "traced_elsewhere"
+    if match is None:
+        words = [w for w in re.findall(r"[a-z]{4,}", str(bench.get("source") or "").lower()) if w not in _GENERIC_SOURCE_WORDS]
+        if words:
+            for c in calls:
+                match = next((r for r in _source_records(c) if words[0] in r["text"].lower() and _found(nums, r["text"])),
+                             None)
+                if match:
+                    status = "traced_elsewhere"
+                    break
+    if match is None:
+        return {"status": "value_not_found"}
+    if end and match["date"] and match["date"] < end:
+        return {"status": "older_than_data", "url": match["url"], "date": match["date"], "data_end": end}
+    return {"status": status, "url": match["url"], "date": match["date"]}
+
+
+def ground_benchmarks(args: Any, history: Any) -> tuple[Any, list[str]]:
+    """A driver_map record keeps only the benchmarks whose value is written in a page this mission read, newer than the
+    data. Decided from the stored history, so a replay builds the same arguments. Returns the arguments and one note per
+    benchmark left out. A benchmark found on another page than the one cited keeps that page as its evidence."""
+    if not isinstance(args, dict) or args.get("action") != "record" or not isinstance(args.get("benchmarks"), list):
+        return args, []
+    end = data_end(history)
+    kept, notes = [], []
+    for b in args["benchmarks"]:
+        if not isinstance(b, dict):
+            kept.append(b)
+            continue
+        t = trace_benchmark(b, history, end)
+        label = f"{str(b.get('source') or 'unnamed')[:60]} ({str(b.get('value'))[:40]})"
+        if t["status"] == "value_not_found":
+            notes.append(f"{label}: the value is not written in the page it cites ({str(b.get('evidence'))[:80]}) or in any "
+                         "page this mission read that names that source; left out. Record only figures read from a page")
+        elif t["status"] == "older_than_data":
+            notes.append(f"{label}: its page ({t['url'][:80]}) is dated {t['date']}, before the data's last point "
+                         f"{t['data_end']}, so the forecast predates what the series shows; left out. Search for a newer one")
+        elif t["status"] == "traced_elsewhere":
+            kept.append({**b, "evidence": f"{str(b.get('evidence') or '')[:180]}; read from {t['url']}"[:300]})
+        else:
+            kept.append(b)
+    if not notes:
+        return args, []
+    return {**args, "benchmarks": kept}, notes
 
 
 def _probability_in(p: Any, text: str) -> bool:

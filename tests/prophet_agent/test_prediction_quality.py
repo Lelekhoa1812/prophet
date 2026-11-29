@@ -180,7 +180,9 @@ def test_fundamentals_block_without_a_driver_map_and_name_the_families():
 
 
 def test_fundamentals_pass_when_every_finding_is_traced_and_scenarios_applied():
-    sources = [call("web_fetch", {"url": f"https://www.rba.gov.au/{k}"}, text="x") for k in
+    # A benchmark's value must be written on the page it cites (round 232627): the SMP page states the 3.85 it records.
+    sources = [call("web_fetch", {"url": f"https://www.rba.gov.au/{k}"},
+                    text="The cash rate is assumed to be 3.85 per cent in 2027." if k == "smp" else "x") for k in
                ("smp", "cpi", "labour", "gdp", "asx-tracker")]
     test1 = call("control_lab", {"with_covariates": True, "past_covariates": [[1.0]]}, run_id="a" * 32)
     test2 = call("sandbox_python", {"code": "import statsmodels.api as sm; m = sm.OLS(y, X).fit(); print(m.params)"},

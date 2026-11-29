@@ -148,7 +148,7 @@ class Ctx:
         return child
 
     def _guard_time(self) -> None:
-        if self.deadline is not None and time.time() > self.deadline:
+        if self.deadline is not None and time.monotonic() > self.deadline:
             raise BudgetExceeded("max_seconds")
         if self.store.is_cancel_requested(self.mission_id):
             raise Cancelled()
@@ -157,7 +157,7 @@ class Ctx:
 
     def seconds_left(self) -> float | None:
         """Seconds left in this segment's time allowance, or None when the mission has none (round 4, A5-06)."""
-        return None if self.deadline is None else self.deadline - time.time()
+        return None if self.deadline is None else self.deadline - time.monotonic()
 
     def _guard_budget(self) -> None:
         """The lead's calls are held to ``max_tool_calls``; a sub-agent's calls to ``max_delegated_calls``. Each lane is
@@ -266,7 +266,10 @@ class Runtime:
         self.budget = dict(mission["budget"])
         self.budget.setdefault("max_delegated_calls", DELEGATED_CALLS)
         max_s = self.budget.get("max_seconds")
-        self.deadline = time.time() + float(max_s) if max_s else None
+        # Panel round 20261129-232627: the laptop hibernated for ten hours on a flat battery and every mission woke with its
+        # thirty-minute allowance spent. The allowance is in-process only and counts working time: the monotonic clock,
+        # which does not advance while the machine sleeps (mach_absolute_time on macOS).
+        self.deadline = time.monotonic() + float(max_s) if max_s else None
         self.lease_s = lease_s
         self.store.acquire_lease(mission_id, self.owner, lease_s)
         self.store.set_status(mission_id, "running")

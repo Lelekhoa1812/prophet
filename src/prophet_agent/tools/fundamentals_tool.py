@@ -322,8 +322,11 @@ DRIVER_MAP_SPEC = {
                     "and date), kind ('researched' read in a source, 'tested' measured against the target by a covariate "
                     "backtest, lead-lag or regression, 'benchmark'), direction ('up', 'down', 'mixed', 'none': its push "
                     "on the target), effect (size and timing in words or numbers), evidence (URL, file name or run id)}",
-        "benchmarks": "record: list of {source (for example 'RBA SMP November 2026'), value (its forecast of the target), "
-                      "what (measure and date), evidence (URL or file)}",
+        "benchmarks": "record: list of {source (for example 'RBA SMP November 2026'), value (its forecast of the target, "
+                      "the figures exactly as the page writes them), what (measure and date), evidence (the URL, or the "
+                      "call's tool, step and source id such as 'web_research step 8, source S7')}. A value whose figures "
+                      "are not written on a page this mission read, or whose page is dated before the data's last point, "
+                      "is left out of the map",
         "scenarios": "record: list of {name, probability (0 to 1), impact (on the target, in words and numbers), evidence, "
                      "probability_source ('market' when the probability is read from market pricing such as a rate tracker, futures or outright odds, with that URL as evidence; 'judgement' when no market prices it)}",
         "title": "optional chart title",

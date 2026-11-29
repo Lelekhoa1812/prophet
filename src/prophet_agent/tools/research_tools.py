@@ -476,6 +476,22 @@ def find_in_page_tool(args: Any, _key: str) -> dict:
     return out
 
 
+def mark_older_than_data(sources: list[dict], data_end: str | None) -> list[dict]:
+    """Sources dated before the data's last point are marked and listed after the newer ones (stable order otherwise).
+
+    Round 20261129-203444 (AURATE): an old page's "the cash rate target is 4.35%" (the November 2023 decision) reached the
+    answer as the current rate, when the download said 4.85% in force since 4 November 2026. A page dated before the data's
+    last point describes an earlier state: it is kept (a structural finding can still hold), marked, and listed after the
+    newer pages, so the observation's size limit leaves it out first. Undated pages are not marked."""
+    if not data_end:
+        return sources
+    for source in sources:
+        if source.get("date") and str(source["date"])[:10] < data_end:
+            source["older_than_data"] = (f"dated {str(source['date'])[:10]}, before the data's last point {data_end}: its "
+                                         "levels and forecasts describe an earlier state; the series is newer")
+    return sorted(sources, key=lambda src: bool(src.get("older_than_data")))
+
+
 def web_research_tool(args: Any, _key: str) -> dict:
     args = _allow(args, RESEARCH_ARGS)
     queries, repeated = _dedupe_queries(_queries(args.get("queries"), low=1, high=MAX_QUERIES))
@@ -549,6 +565,7 @@ def web_research_tool(args: Any, _key: str) -> dict:
         if page.file_links:
             source["file_links"] = page.file_links
         sources.append(source)
+    sources = mark_older_than_data(sources, data_end)
     for number, source in enumerate(sources, 1):
         source["id"] = f"S{number}"
     out: dict[str, Any] = {"queries": queries, "repeated_queries": repeated, "searched_queries": scoped,
