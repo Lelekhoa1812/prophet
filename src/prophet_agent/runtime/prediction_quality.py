@@ -960,7 +960,7 @@ def check_fundamentals(history: Any, goal: str = "") -> dict | None:
     # market_benchmark result is a market-implied benchmark read from its source (owner decision 2026-11-28: the harness runs
     # both, so their results count without a hand-written driver_map record).
     scanned = _scanned_families(flat)
-    researched = sorted({f["family"] for f in good} | scanned)
+    researched = sorted({f["family"] for f in good} | scanned | _read_families(flat, domain))
     tested = sorted({f["family"] for f in good if f["kind"] == "tested" and _traced(f["evidence"], test_texts)} | scanned)
     end = data_end(history)
     bench_status = {k: trace_benchmark(b, history, end)["status"] for k, b in benches.items()}
@@ -1012,6 +1012,23 @@ def check_fundamentals(history: Any, goal: str = "") -> dict | None:
 BENCHMARK_KIND = {"policy_rate": "au_cash_rate", "equity_index": "vix", "precious_metal": "gvz"}
 # Domains whose official projection (official_outlook, the IMF WEO) is a benchmark read from its source by construction.
 OUTLOOK_DOMAINS = ("labour_market", "policy_rate")
+
+
+def _read_families(flat: list[dict], domain: str) -> set[str]:
+    """Families a data tool read from its source by construction. Round 20261129-232627 (SPX): the valuation family was
+    listed as missing while no current CAPE was in reach; official_series now reads it from Shiller's file, dated, so a
+    current (not stale) reading covers the family as researched (it is not a test against the target)."""
+    out: set[str] = set()
+    if domain == "equity_index":
+        for h in flat:
+            res = _ok_result(h, "official_series")
+            if not isinstance(res, dict):
+                continue
+            full = h.get("full") if isinstance(h.get("full"), dict) else res
+            v = full.get("valuation") if isinstance(full, dict) else None
+            if isinstance(v, dict) and v.get("cape") is not None and not v.get("stale"):
+                out.add("valuation")
+    return out
 
 
 def _scanned_families(flat: list[dict]) -> set[str]:

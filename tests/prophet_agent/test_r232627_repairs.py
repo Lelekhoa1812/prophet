@@ -362,3 +362,58 @@ def test_m_the_sp500_level_is_read_from_its_own_clause_and_a_year_is_not_a_level
     target = pq._QUOTED_ASSETS[1][1]
     assert pq._asset_quote("The S&P 500 Utilities Index ended 2026 at 410.2.", target) is None
     assert pq._asset_quote("The S&P 500 ended 2026 near 7,100.", target) == 7100.0
+
+
+# ---------------------------------------------------------------- N: the current Shiller file and its valuation reading
+
+
+def _shiller_book(last_year: int, cape: float) -> bytes:
+    import io
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Data"
+    ws.append(["synthetic test workbook"])
+    ws.append(["", "S&P"])
+    ws.append(["", "Comp.", "", "", "", "", "Interest", "", "", "", "", "", "P/E10 or", "", "TR P/E10 or", "", "CAPE"])
+    ws.append(["Date", "P", "D", "E", "CPI", "Fraction", "Rate GS10", "Price", "Dividend", "Price", "Earnings", "Earnings",
+               "CAPE", "", "TR CAPE", "", "Yield"])
+    months = [(y, m) for y in range(last_year - 1, last_year + 1) for m in range(1, 13)][:23]
+    for i, (y, m) in enumerate(months):
+        c = 15.0 if i == 0 else cape
+        ws.append([float(f"{y}.{m:02d}"), 6000.0 + 10 * i, None, None, 300.0, y + m / 12, 4.5, None, None, None, None, None,
+                   c, None, c + 2, None, 0.012])
+    ws.append([None, "Nov price is Nov 12th close"])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def _fred_csv(first_year: int) -> bytes:
+    lines = ["observation_date,SP500"]
+    months = [(y, m) for y in range(first_year, first_year + 2) for m in range(1, 13)][:23]
+    for i, (y, m) in enumerate(months):
+        lines += [f"{y}-{m:02d}-{d:02d},{6000.0 + 10 * i}" for d in range(1, 17)]
+    return ("\n".join(lines) + "\n").encode()
+
+
+def test_n_the_page_gives_the_current_file_and_its_valuation_covers_the_family():
+    """Round 20261129-232627 (SPX): the fixed address served a file ending September 2024; Shiller's page linked one ending
+    November 2026. Every figure here is synthetic."""
+    from prophet_agent.opendata import sp500_long
+    new_url = "https://img1.wsimg.com/blobby/go/abc/downloads/0f0f/ie_data.xls?ver=1"
+    bodies = {sp500_long.SHILLER_PAGE: b'<a href="//img1.wsimg.com/blobby/go/abc/downloads/0f0f/ie_data.xls?ver=1">ie_data</a>',
+              new_url: _shiller_book(2026, 39.4), sp500_long.SHILLER_URLS[0]: _shiller_book(2024, 35.2),
+              sp500_long.FRED_URL: _fred_csv(2025)}
+    built = sp500_long.build(lambda u: bodies[u], "2026-11-30")
+    v = built["valuation"]
+    assert built["sources"][0] == new_url and v["source"] == new_url
+    assert v["month"] == "2026-11" and v["cape"] == 39.4 and v["excess_cape_yield_pct"] == 1.2 and "stale" not in v
+    assert v["notes"] == ["Nov price is Nov 12th close"] and v["cape_percentile"] == 100.0
+    old = sp500_long.valuation(bodies[sp500_long.SHILLER_URLS[0]], "2026-11-30")
+    assert old["month"] == "2024-11" and "24 months before" in old["stale"]
+    call = {"kind": "tool", "tool": "official_series", "args": {"series": "sp500_monthly_long"},
+            "result": {"series": "sp500_monthly_long", "valuation": v}}
+    assert pq._read_families([call], "equity_index") == {"valuation"}
+    stale = {**call, "result": {"series": "sp500_monthly_long", "valuation": old}}
+    assert pq._read_families([stale], "equity_index") == set() and pq._read_families([call], "labour_market") == set()

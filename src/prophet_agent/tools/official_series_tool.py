@@ -106,7 +106,25 @@ def _sp500(name: str, fetch: Callable[[str], bytes], save: Callable[..., dict] |
     return {"series": name, "label": SERIES[name], "source": source, "grain": "monthly", "first": built["first"],
             "last": built["last"], "points": built["points"], "gaps": [], "values": tail, "splice": built["splice"],
             "failures": built["failures"], "measure": built["measure"], "provenance": built["source_label"],
-            "figure_label": "real staging data, as published"}
+            "valuation": built.get("valuation"), "figure_label": "real staging data, as published"}
+
+
+def _valuation_line(v: dict) -> str:
+    """The valuation reading in one line, with its month and source, for the valuation family and the answer."""
+    parts = [f"CAPE {v.get('cape')} in {v.get('month')} ({v.get('cape_percentile')}th percentile of months since "
+             f"{v.get('since')}, median {v.get('cape_median')})"]
+    if v.get("tr_cape") is not None:
+        parts.append(f"total-return CAPE {v['tr_cape']}")
+    if v.get("excess_cape_yield_pct") is not None:
+        parts.append(f"excess CAPE yield {v['excess_cape_yield_pct']} %")
+    if v.get("gs10_pct") is not None:
+        parts.append(f"10-year yield {v['gs10_pct']} %")
+    line = "; ".join(parts) + f" (Shiller, {v.get('source')})"
+    if v.get("notes"):
+        line += "; notes: " + "; ".join(v["notes"][:3])
+    if v.get("stale"):
+        line += f"; STALE: {v['stale']}"
+    return line
 
 
 def _data_end(vals: list) -> str | None:
@@ -134,6 +152,7 @@ def _observe(result: dict, vals: list) -> dict:
                            for r in vals[-6:]],
                 "splice": result.get("splice"), "measure": result.get("measure"), "provenance": result.get("provenance"),
                 "figure_label": result.get("figure_label"), "failures": result.get("failures", [])[:3],
+                **({"valuation": _valuation_line(result["valuation"])} if isinstance(result.get("valuation"), dict) else {}),
                 "next": ("use this source for backtest_series, calibrate_intervals and forecast_report (monthly, 24 steps "
                          "for two years from data ending this month): its 1,800-odd months give the backtest and the "
                          "interval calibration enough past windows, which FRED's ten years of SP500 do not")}
