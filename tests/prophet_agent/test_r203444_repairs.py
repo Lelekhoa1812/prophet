@@ -225,3 +225,26 @@ def test_i_a_stale_current_rate_is_replaced_by_the_target_in_force():
     assert pq.check_current_rate(fixed, hist)["ok"] is True
     assert pq.check_current_rate("The month's average was 4.83%.", hist)["ok"] is True
     assert pq.check_current_rate(text, [_pack()]) is None
+
+
+# ---------------------------------------------------------------- J: a band too short to calibrate is widened by the pooled factor
+
+
+def test_j_a_raw_band_on_a_very_short_series_is_widened_about_its_median():
+    """VNUNEMP: 27 quarters, no origin fits at eight steps, and the raw band was 2.17 to 2.34 (0.34 of the own-change spread)."""
+    from prophet_agent.tools import report_tool as rt
+    fc = {"point": [2.218] * 3, "quantiles": {"0.1": [2.19, 2.18, 2.17], "0.5": [2.218] * 3, "0.9": [2.26, 2.30, 2.34]},
+          "config": {}}
+    out = rt._short_series_band(fc, [2.2] * 27, {"goal": "Vietnam unemployment rate"})
+    lo, hi = out["quantiles"]["0.1"][-1], out["quantiles"]["0.9"][-1]
+    assert abs((hi - lo) - rt.SHORT_SERIES_WIDEN * (2.34 - 2.17)) < 1e-6 and out["quantiles"]["0.5"] == [2.218] * 3
+    assert out["config"]["band_source"] == "short_series_widened" and "27 points" in out["band_widening"]["note"]
+    assert rt._short_series_band(fc, [2.2] * 31, {}) is fc                          # long enough to calibrate
+    assert rt._short_series_band({**fc, "config": {"band_source": "calibrated"}}, [2.2] * 27, {})["config"] == \
+        {"band_source": "calibrated"}
+    combo = {**fc, "centre": {"rule": "combination"}}
+    assert rt._short_series_band(combo, [2.2] * 27, {}) is combo
+    # A price is widened in logs, so the lower edge stays positive.
+    gold = {"point": [100.0], "quantiles": {"0.1": [50.0], "0.5": [100.0], "0.9": [150.0]}, "config": {}}
+    g = rt._short_series_band(gold, [100.0] * 20, {"goal": "gold price"})
+    assert 0 < g["quantiles"]["0.1"][0] < 50.0 and g["quantiles"]["0.9"][0] > 150.0

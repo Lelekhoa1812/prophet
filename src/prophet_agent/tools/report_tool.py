@@ -221,6 +221,52 @@ def _health_note(health: dict | None) -> str:
     return ""
 
 
+# Measured 2026-11-29 (real staging data: Australian unemployment, participation and underemployment rates, the RBA cash
+# rate, the gold price; quarterly means; every origin of each long series cut to the 27 points before it): TimesFM's raw
+# 10-90 band held 66 % of outcomes eight quarters ahead and 69 % four ahead. Widening it 1.35 times about its median cut the
+# 80 % interval score by 3.8 % (eight ahead) and 2.6 % (four ahead), on each of the five series, with coverage 77 % and 80 %.
+# At 40 points the gain was 2.0 % on 3 of 5 series (unemployment 5.7 % worse), so the factor is kept to the shortest series.
+# A band from the window's own h-step changes, and its union with TimesFM's, did worse on unemployment and the cash rate.
+SHORT_SERIES_POINTS = 30
+SHORT_SERIES_WIDEN = 1.35
+
+
+def _short_series_band(fc: dict, values: list[float], args: dict) -> dict:
+    """A raw TimesFM band on a series of at most SHORT_SERIES_POINTS points, which no calibration can check, widened by the
+    pooled factor SHORT_SERIES_WIDEN about its median (in logs for a price). Unchanged when the band was calibrated, comes
+    from a combination, or the series is longer."""
+    q = fc.get("quantiles")
+    cfg = fc.get("config") or {}
+    centre = fc.get("centre") if isinstance(fc.get("centre"), dict) else {}
+    if (len(values) > SHORT_SERIES_POINTS or not isinstance(q, dict) or "0.5" not in q
+            or cfg.get("band_source") == "calibrated" or centre.get("rule") in ("combination", "blend")):
+        return fc
+    import numpy as np
+    from prophet_agent.research import driver_families as dfam
+    log = dfam.detect(str(args.get("goal") or args.get("title") or "")) in ("precious_metal", "equity_index", "commodity",
+                                                                            "currency")
+    med = np.asarray(q["0.5"], dtype=float)
+    k = SHORT_SERIES_WIDEN
+    if log and (med <= 0).any():
+        log = False
+    nonneg = min(values) >= 0
+    out = {}
+    for key, vals in q.items():
+        v = np.asarray(vals, dtype=float)
+        if log and (v > 0).all():
+            w = med * (v / med) ** k
+        else:
+            w = med + k * (v - med)
+        if nonneg:
+            w = np.clip(w, 0, None)
+        out[key] = [round(float(x), 6) for x in w]
+    note = (f"the series has {len(values)} points, too few to calibrate the band on its own past, so TimesFM's 10-90 band "
+            f"was widened {k} times about its median: on five long series cut to 27 points this held 77 per cent of outcomes "
+            "eight steps ahead against 66 per cent raw, and scored better on each")
+    return {**fc, "quantiles": out, "config": {**cfg, "band_source": "short_series_widened"},
+            "band_widening": {"factor": k, "points": len(values), "note": note}}
+
+
 def _calibrated(fc: dict, values: list[float], args: dict) -> dict:
     """The forecast with its band replaced by the calibrated one when the held-out test says that is closer to 80 percent.
     The point forecast is never changed. When calibration cannot run (too short a series) the raw band stays and says so."""
@@ -545,6 +591,7 @@ def _run(args: dict, key: str) -> dict[str, Any]:
                                        "reason": f"calibrate re-scales the TimesFM band; the {centre} centre draws its own "
                                                  "band, so nothing was calibrated (the combination reports its backtest "
                                                  "calibration under band)"}}
+    fc = _short_series_band(fc, values, args)
     combined = (fc.get("centre") or {}).get("rule") == "combination"
     if args.get("tilt", True) is not False and not fc.get("median_point") and not combined:
         # A flat line over a repeating history used to skip this step and was drawn flat with a warning (owner, VN quarterly
