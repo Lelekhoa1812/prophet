@@ -112,13 +112,33 @@ def _ok_call(h: dict) -> bool:
     return not (isinstance(res, dict) and res.get("ok") is False)
 
 
+def _combination_weights(h: dict) -> dict:
+    """The member weights of a forecast_report combination, or {}."""
+    res = h.get("result") if h.get("tool") == "forecast_report" and isinstance(h.get("result"), dict) else {}
+    comb = res.get("combination") if isinstance(res.get("combination"), dict) else {}
+    w = comb.get("weights")
+    return {k: v for k, v in w.items() if isinstance(v, (int, float))} if isinstance(w, dict) else {}
+
+
+def _scored_trend(h: dict) -> bool:
+    """A trend rule scored on rolling origins: a member of a combination with weight, or a model of a backtest_series."""
+    if any(k in TRENDING and v > 0 for k, v in _combination_weights(h).items()):
+        return True
+    res = h.get("result") if h.get("tool") == "backtest_series" and isinstance(h.get("result"), dict) else {}
+    models = res.get("models") if isinstance(res.get("models"), dict) else {}
+    return any(k in TRENDING for k in models)
+
+
 def _tried(key: str, h: dict) -> bool:
     tool, args = h.get("tool"), h.get("args") if isinstance(h.get("args"), dict) else {}
     code = str(args.get("code") or "") if tool == "sandbox_python" else ""
     if key == "trend":
+        # Round 20261129-203444 (AUUNEMP): the combination weighed drift (0.12) and mean reversion (0.13) on 94 rolling
+        # origins, and the check counted no trend tried, so a flat line was held for 599 steps. A trend rule the backtest
+        # scored is a trend tried.
         tc = (h.get("result") or {}).get("tilt_check") if tool == "forecast_report" and isinstance(h.get("result"), dict) else None
         centre = args.get("centre")
-        return bool(tc) or (tool == "forecast_report" and isinstance(centre, str) and centre in TRENDING)
+        return bool(tc) or (tool == "forecast_report" and isinstance(centre, str) and centre in TRENDING) or _scored_trend(h)
     if key == "steps":
         return bool(_STEP_CODE.search(code))
     if key == "seasonal":
@@ -127,8 +147,9 @@ def _tried(key: str, h: dict) -> bool:
     if key == "drivers":
         return contracts._signal_searched([h])
     if key == "blend":
+        # The backtest-weighted combination of three or more forecasters is the blend this strategy names.
         return (tool == "forecast_report" and (args.get("centre") == "blend" or isinstance(args.get("centre"), dict))) \
-            or bool(_BLEND_CODE.search(code))
+            or len(_combination_weights(h)) >= 3 or bool(_BLEND_CODE.search(code))
     if key == "cleaning":
         return bool(args.get("ignore_ranges")) or bool(_CLEAN_CODE.search(code))
     if key == "research":
@@ -1449,6 +1470,48 @@ def check_price_anchor(history: Any, goal: str = "") -> dict | None:
                   "for (the column's name and unit in the file, not its position), bring it up to date, and forecast again")
 
 
+_CITED_STEP = re.compile(r"\b([a-z][a-z_]*)?\s*(?:step|observation|#)\s*(\d+)\b", re.I)
+
+
+def _cited_calls(evidence: str, history: Any) -> list[dict]:
+    """The tool calls an evidence string cites by step ("web_research step 20", "step 9"): step N is history[N-1], the
+    numbering read_observation pages by. A cited sub-agent report yields its calls of the named tool. Only successful calls
+    that are not the model's own record count; a step that is not the named tool cites nothing.
+
+    Round 20261129-203444 (SPX): scenarios cited "market_benchmark step 9" and "web_research step 20"; the trace matched text
+    only, so a citation of a real call never traced and the answer ended partial."""
+    if not isinstance(history, list):
+        return []
+    out: list[dict] = []
+    for m in _CITED_STEP.finditer(evidence or ""):
+        name, n = (m.group(1) or "").lower(), int(m.group(2))
+        if name in ("step", "observation"):
+            name = ""
+        if not 1 <= n <= len(history) or not isinstance(history[n - 1], dict):
+            continue
+        h = history[n - 1]
+        calls = [h] if h.get("kind") == "tool" else (
+            [e for e in h.get("evidence") or [] if isinstance(e, dict) and e.get("kind") == "tool"]
+            if h.get("kind") == "subagent" else [])
+        for c in calls:
+            if not _ok_call(c) or c.get("tool") in _SELF:
+                continue
+            if not name or c.get("tool") == name:
+                out.append(c)
+    return out
+
+
+def _probability_in(p: Any, text: str) -> bool:
+    """True when probability p (a share) is written in text as a share (0.4, 0.40) or a percentage (40%, 40 per cent)."""
+    if not isinstance(p, (int, float)):
+        return False
+    share = float(p)
+    pct = 100 * share
+    pats = [rf"(?<![\d.]){share:.2f}(?!\d)", rf"(?<![\d.]){share:g}(?!\d)",
+            rf"(?<![\d.]){pct:g}(?:\.0+)?\s*(?:%|per ?cent|percent)"]
+    return any(re.search(pt, text) for pt in pats)
+
+
 def check_market_probability(history: Any) -> dict | None:
     """Every scenario probability labelled 'market' in the standing scenario forecast cites a page this mission fetched.
 
@@ -1467,7 +1530,11 @@ def check_market_probability(history: Any) -> dict | None:
         return None
     texts = [_call_text(h) for h in flat
              if h.get("kind") == "tool" and h.get("tool") not in _SELF and not h.get("error")]
-    loose = [s for s in market if not _traced(str(s.get("evidence") or ""), texts)]
+    # A step citation traces only when the probability itself is in the cited call: a volatility index cited for a rate-cut
+    # probability names a real call that does not price the event.
+    loose = [s for s in market if not _traced(str(s.get("evidence") or ""), texts)
+             and not any(_probability_in(s.get("probability"), _call_text(c))
+                         for c in _cited_calls(str(s.get("evidence") or ""), history))]
     if not loose:
         return _check("market_probability_traced", True, f"{len(market)} market probabilities cite pages this mission read")
     named = "; ".join(f"{str(s.get('name'))[:60]} ({s.get('probability')}, evidence {str(s.get('evidence'))[:90]})"
@@ -1475,7 +1542,8 @@ def check_market_probability(history: Any) -> dict | None:
     return _check("market_probability_traced", False,
                   f"{len(loose)} scenario probabilities labelled 'market' cite pages no call in this mission fetched: "
                   f"{named}. Fetch the pricing page (web_fetch or market_benchmark) and take the probability from it, or "
-                  "set probability_source 'judgement' and say in the answer that the probability is a judgement")
+                  "call scenario_forecast again on the same pack with probability_source 'judgement' for these scenarios "
+                  "and say in the answer that the probability is a judgement")
 
 
 def check_scenarios_traced(answer: str, history: Any) -> dict | None:
@@ -1495,7 +1563,8 @@ def check_scenarios_traced(answer: str, history: Any) -> dict | None:
         return None
     texts = [_call_text(h) for h in flat
              if h.get("kind") == "tool" and h.get("tool") not in _SELF and not h.get("error")]
-    loose = [s for s in scen if not s.get("path_of") and not _traced(str(s.get("evidence") or ""), texts)]
+    loose = [s for s in scen if not s.get("path_of") and not _traced(str(s.get("evidence") or ""), texts)
+             and not _cited_calls(str(s.get("evidence") or ""), history)]
     judged = [s for s in scen if str(s.get("probability_source") or "judgement").strip().lower() != "market"]
     unlabelled = bool(judged) and bool(answer) and not re.search(r"\bjudge?ments?\b", answer, re.I)
     if not loose and not unlabelled:
@@ -1833,7 +1902,7 @@ def prediction_checks(history: Any, goal: str = "", answer: str = "") -> list[di
     calls = (lambda: check_prediction_chart(history), lambda: check_flat_centre(history),
              lambda: check_grain(goal, history), lambda: check_answer_band(answer, history),
              lambda: check_answer_ranges(answer, history),
-             lambda: check_market_ranges(answer, history),
+             lambda: check_market_ranges(answer, history), lambda: check_current_rate(answer, history),
              lambda: check_signals_gathered(history, goal), lambda: check_league_signals(history),
              lambda: check_fundamentals(history, goal), lambda: check_newest_level(history, goal),
              lambda: check_band_width(history, goal), lambda: check_market_band(history, goal),
@@ -1852,3 +1921,197 @@ def prediction_checks(history: Any, goal: str = "", answer: str = "") -> list[di
         if c is not None:
             out.append(c)
     return out
+
+
+def _newest_combination(history: Any) -> dict | None:
+    for h in reversed(_flatten(history)):
+        r = _ok_result(h, "forecast_report")
+        if isinstance(r, dict):
+            comb = r.get("combination")
+            return comb if isinstance(comb, dict) else None
+    return None
+
+
+def stated_sentences(history: Any, names: set[str]) -> list[str]:
+    """Sentences that state stored results the answer left out, for the "stated" checks named: the combination's weights,
+    the band's record on the backtest, and today's risk reading.
+
+    Motivation (round 20261129-203444): SPX ended partial on calibration_stated and AUUNEMP was held on combination_stated
+    and risk_stated. Each check already held the figures the answer needed; the planner was sent back to make tool calls for
+    a sentence. Logic: each sentence is written from the same stored result its check reads, at a precision the check
+    accepts (weights and shares as percentages to one decimal)."""
+    out: list[str] = []
+    comb = _newest_combination(history)
+    if "combination_stated" in names and comb and isinstance(comb.get("weights"), dict) and comb["weights"]:
+        top = sorted(((k, float(v)) for k, v in comb["weights"].items() if isinstance(v, (int, float))), key=lambda kv: -kv[1])
+        out.append("The centre line is the backtest-weighted combination of " + str(len(top)) + " forecasters; the largest "
+                   "weights are " + ", ".join(f"{k} {100 * v:.1f}%" for k, v in top[:4]) + ".")
+    band = comb.get("band") if comb else None
+    cal = band.get("calibration") if isinstance(band, dict) else None
+    if "calibration_stated" in names and isinstance(cal, dict) and cal.get("points"):
+        cov = band.get("coverage_scored")
+        parts = []
+        if isinstance(cov, (int, float)):
+            parts.append(f"held {100 * float(cov):.1f}% of outcomes")
+        tails = [f"{100 * float(cal[k]):.1f}% {w}" for k, w in (("below_p10", "fell below the 10th percentile"),
+                                                                  ("above_p90", "above the 90th"))
+                 if isinstance(cal.get(k), (int, float))]
+        sentence = "On the backtest the combination's 10-90% band " + (parts[0] if parts else "was scored")
+        if tails:
+            sentence += " (" + ", ".join(tails) + (f"; {cal['reading']}" if cal.get("reading") else "") + ")"
+        sentence += "."
+        if band.get("widened"):
+            sentence += " The band was widened tail by tail to correct that record."
+        out.append(sentence)
+    if "risk_stated" in names:
+        for h in reversed(_flatten(history)):
+            r = _ok_result(h, "risk_regime")
+            if not isinstance(r, dict):
+                continue
+            today = r.get("today") if isinstance(r.get("today"), dict) else None
+            if today and isinstance(today.get("percentile_10y"), (int, float)):
+                out.append(f"Risk regime: {today.get('label')} stood at {today.get('value')} in {today.get('month')}, "
+                           f"{100 * float(today['percentile_10y']):.0f}% of its last ten years (regime {today.get('regime')}).")
+            break
+    return out
+
+
+def add_stated_sentences(answer: str, history: Any, names: set[str]) -> str:
+    """The answer with stated_sentences inserted before its Outside context section (or at the end)."""
+    lines = stated_sentences(history, names)
+    if not lines:
+        return answer
+    block = "\n".join(f"- {s}" for s in lines)
+    m = re.search(r"^[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*)?[ \t]*outside context", answer or "", re.I | re.M)
+    if m:
+        return answer[:m.start()].rstrip() + "\n\n" + block + "\n\n" + answer[m.start():]
+    return (answer or "").rstrip() + "\n\n" + block
+
+
+def pack_facts(history: Any) -> str:
+    """The delivered forecast's stored facts in a few lines: the last observation, the first and last step of the delivered
+    range, the combination's weights and candidate scores, and the band's record on the backtest. Empty without a pack.
+
+    Motivation (round 20261129-203444, GOLD): after compaction folded the forecast_report away, the evaluator said four times
+    that the pack held no combination weights (it did: real_yield_dollar_model 0.22, drift 0.20 ...), and the gap answer gave
+    the latest price as $2,758 when the series ended at $4,105. These facts are pinned beside the evidence so neither can be
+    lost to compaction."""
+    lines: list[str] = []
+    for h in reversed(_flatten(history)):
+        r = _ok_result(h, "forecast_report")
+        if not isinstance(r, dict) or r.get("n_series"):
+            continue
+        full = h.get("full") if isinstance(h.get("full"), dict) else r
+        fc = full.get("forecast") if isinstance(full.get("forecast"), dict) else {}
+        last = fc.get("last_observed") if isinstance(fc.get("last_observed"), dict) else None
+        if last and last.get("value") is not None:
+            lines.append(f"last observation: {str(last.get('date'))[:10]} = {last.get('value')}")
+        comb = r.get("combination") if isinstance(r.get("combination"), dict) else {}
+        w = comb.get("weights") if isinstance(comb.get("weights"), dict) else {}
+        if w:
+            lines.append("combination weights: " + ", ".join(f"{k} {float(v):.4f}" for k, v in
+                                                            sorted(w.items(), key=lambda kv: -float(kv[1]))))
+        if isinstance(comb.get("scores"), list) and comb["scores"]:
+            lines.append("candidate scores on the backtest: " + "; ".join(str(x) for x in comb["scores"][:10]))
+        band = comb.get("band") if isinstance(comb.get("band"), dict) else {}
+        cal = band.get("calibration") if isinstance(band.get("calibration"), dict) else {}
+        if cal:
+            cov = band.get("coverage_scored")
+            lines.append("band record on the backtest: "
+                         + (f"10-90 coverage {100 * float(cov):.1f}%, " if isinstance(cov, (int, float)) else "")
+                         + f"{100 * float(cal.get('below_p10', 0)):.1f}% below the 10th percentile, "
+                         f"{100 * float(cal.get('above_p90', 0)):.1f}% above the 90th"
+                         + (", widened" if band.get("widened") else ""))
+        health = fc.get("health") if isinstance(fc.get("health"), dict) else {}
+        if health.get("verdict"):
+            lines.append(f"forecast health verdict: {health['verdict']}")
+        break
+    rows = delivered_rows(history)
+    if rows:
+        a, b = rows[0], rows[-1]
+        lines.append(f"delivered range: first step {a['date']} centre {a['point']:.4g}, 10-90 {a['q10']:.4g} to {a['q90']:.4g}; "
+                     f"last step {b['date']} centre {b['point']:.4g}, 10-90 {b['q10']:.4g} to {b['q90']:.4g}")
+    return "\n".join(f"- {x}" for x in lines)
+
+
+_TARGET_IN_FORCE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*per cent, in force since (\d{4}-\d{2}-\d{2})")
+_RATE_WORDS = re.compile(r"\b(?:cash rate|policy rate|official (?:interest )?rate|interest rate|rate target|target rate|"
+                         r"target|current rate)\b", re.I)
+_MARKET_WORDS = re.compile(r"\b(?:implied|pricing|priced|market|futures|bills?|swaps?|OIS|yields?|curve)\b", re.I)
+_NOW_WORDS = re.compile(r"\b(?:current(?:ly)?|now|is|stands?|stood|as (?:of|at)|in force|today|latest)\b", re.I)
+_AHEAD = re.compile(r"\b(?:forecast|centre|center|expect\w*|range|by (?:19|20)\d\d|over the next|scenario|probabilit\w*|"
+                    r"would|could|path|median|percentile|band|average\w*|mean|peak\w*|low\w*|high\w*|cut|hike|rise|fall|"
+                    r"decline|by end|end of|horizon|history|since (?:19|20)\d\d|in (?:19|20)\d\d|20\d\d[-–]\d)\b", re.I)
+_PCT = re.compile(r"(?<![\d.])(\d{1,2}(?:\.\d{1,3})?)\s*(?:%|per ?cent)")
+
+
+def target_in_force(history: Any) -> tuple[float, str] | None:
+    """(value, since) of the policy rate target in force, from a download that carries it (opendata rba_months_from_daily)."""
+    for h in reversed(_flatten(history)):
+        r = _ok_result(h, "download_open_data")
+        if isinstance(r, dict) and isinstance(r.get("target_in_force"), str):
+            m = _TARGET_IN_FORCE.match(r["target_in_force"])
+            if m:
+                return float(m.group(1)), m.group(2)
+    return None
+
+
+def _current_rate_findings(answer: str, history: Any) -> list[tuple[str, str]]:
+    """(sentence, figure) for each sentence that states the current policy rate at a figure other than the target in force
+    or the newest month's mean."""
+    tif = target_in_force(history)
+    if tif is None or not answer:
+        return []
+    allowed = [tif[0]]
+    last = None
+    for h in reversed(_flatten(history)):
+        r = _ok_result(h, "forecast_report")
+        if isinstance(r, dict):
+            full = h.get("full") if isinstance(h.get("full"), dict) else r
+            fc = full.get("forecast") if isinstance(full.get("forecast"), dict) else {}
+            last = (fc.get("last_observed") or {}).get("value") if isinstance(fc.get("last_observed"), dict) else None
+            break
+    if isinstance(last, (int, float)):
+        allowed.append(float(last))
+    out = []
+    for sent in re.split(r"(?<=[.;!?])\s+|\n+", answer):
+        if not (_RATE_WORDS.search(sent) and _NOW_WORDS.search(sent)) or _AHEAD.search(sent) or _MARKET_WORDS.search(sent):
+            continue
+        figs = [m.group(1) for m in _PCT.finditer(sent)]
+        if not figs or any(abs(float(f) - a) <= 0.0051 for f in figs for a in allowed):
+            continue
+        out.append((sent, figs[0]))
+    return out
+
+
+def check_current_rate(answer: str, history: Any) -> dict | None:
+    """A sentence that gives the policy rate in force now gives the target in force (or the newest month's mean).
+
+    Motivation (round 20261129-203444, AURATE): the answer said "The RBA cash rate target is 4.35% as of the 3 November 2026
+    meeting" and "Current rate: 4.35% (RBA media release 3 Nov 2026)"; the download carried the target in force, 4.85 per cent
+    since 2026-11-04. 4.35 was the target from November 2023, read from an old page. Logic: with a download that carries the
+    target in force, each sentence naming the rate with a word of the present (is, current, as of, in force) and no word of
+    the forecast or the past must state that target or the newest month's mean. None without that download or an answer."""
+    tif = target_in_force(history)
+    if tif is None or not answer:
+        return None
+    wrong = _current_rate_findings(answer, history)
+    if not wrong:
+        return _check("answer_current_rate", True, f"the answer gives the target in force ({tif[0]:g} per cent)")
+    shown = "; ".join(f"'{s.strip()[:120]}' ({f}%)" for s, f in wrong[:3])
+    return _check("answer_current_rate", False,
+                  f"these sentences give the rate in force as a figure other than the target in force, {tif[0]:g} per cent "
+                  f"since {tif[1]} (from the official daily series): {shown}. State the target in force; a page that gives "
+                  "another figure is older than the data")
+
+
+def fix_current_rate(answer: str, history: Any) -> str:
+    """The answer with each wrong current-rate figure replaced by the target in force, written to the same decimals."""
+    tif = target_in_force(history)
+    if tif is None:
+        return answer
+    for sent, fig in _current_rate_findings(answer, history):
+        decimals = len(fig.split(".")[1]) if "." in fig else 2
+        new_sent = re.sub(r"(?<![\d.])" + re.escape(fig) + r"(?=\s*(?:%|per ?cent))", f"{tif[0]:.{max(decimals, 2)}f}", sent)
+        answer = answer.replace(sent, new_sent, 1)
+    return answer

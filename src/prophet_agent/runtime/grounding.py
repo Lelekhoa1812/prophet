@@ -327,8 +327,9 @@ def _computed(history: list):
         yield " ".join(f"{rng[k]:,.0f} {rng[k]:.2f}" for k in ("q10", "q90", "centre", "mean", "mean_q10", "mean_q90"))
 
 
-def unverified(answer: str, history: list, goal: str) -> list[str]:
-    """Figures in the answer that no number in the evidence or the goal supports. Empty means grounded."""
+def unverified(answer: str, history: list, goal: str, today: str | None = None) -> list[str]:
+    """Figures in the answer that no number in the evidence or the goal supports. Empty means grounded. ``today`` is the
+    run's stored date (YYYY-MM-DD), when known."""
     # Magnitudes: "a loss of 1,683.5" or "-\u00a31,683.5" is the printed -1683.5, whose sign the prose carries in its words.
     pool = []
     for t in figures(evidence_text(history, goal), references=False):
@@ -355,7 +356,7 @@ def unverified(answer: str, history: list, goal: str) -> list[str]:
     for token in entity_row_mismatches(answer, history):
         if token not in missing:
             missing.append(token)
-    for token in untraced_dates(answer, history, goal):
+    for token in untraced_dates(answer, history, goal, today):
         if token not in missing:
             missing.append(token)
     from prophet_agent.runtime import table_cells
@@ -371,7 +372,7 @@ _FINDING = re.compile(r"\b(?:shift|break|outlier|spike|peak|trough|jump|drop|fel
 _AS_OF = re.compile(r"\b(?:today|as of|as at|run date|retrieved|accessed|published)\b", re.I)
 
 
-def untraced_dates(answer: str, history: list, goal: str) -> list[str]:
+def untraced_dates(answer: str, history: list, goal: str, today: str | None = None) -> list[str]:
     """ISO dates the answer gives for a finding in the data (a shift, a break, a peak) that no tool output prints.
 
     Motivation: live SPX (round 20261128-063203) wrote "three level shifts (2020-11-05, 2024-01-24, 2025-08-08)"; the scan
@@ -386,6 +387,10 @@ def untraced_dates(answer: str, history: list, goal: str) -> list[str]:
         if not _FINDING.search(sentence) or _AS_OF.search(sentence):
             continue
         for d in _ISO_DATE.findall(sentence):
+            # Round 20261129-203444 (EPL): "managerial changes ... after 2026-11-29" named the run's own date, which no tool
+            # prints. A date on or after the run date is not a finding in data that ends before it.
+            if today and d >= str(today)[:10]:
+                continue
             # A first-of-month date names the month a monthly scan prints as "1982-09" (round 20261128-222642, AUUNEMP).
             month = d[:7] if d.endswith("-01") else None
             if d in text or (month and re.search(r"(?<![\d-])" + re.escape(month) + r"(?![\d]|-\d)", text)):

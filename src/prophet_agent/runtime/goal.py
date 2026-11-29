@@ -1595,11 +1595,18 @@ def _answer_channel(history: list[dict]) -> str:
             f"{line}\n\n")
 
 
+def _pack_pin(history: list[dict]) -> str:
+    """The delivered forecast's stored facts (prediction_quality.pack_facts), pinned so compaction cannot drop them."""
+    facts = prediction_quality.pack_facts(history)
+    return ("Stored facts of the delivered forecast (taken from the stored results; they hold even when the steps that "
+            "produced them were folded into the summary below):\n" + facts + "\n\n") if facts else ""
+
+
 def _eval_messages(goal: str, history: list[dict], memo: Memo, context: str = "") -> list[dict]:
     system = prompts.current("evaluator").text
     channel = "" if "Written answer to judge:" in (context or "") else _answer_channel(history)
     user = (f"Goal:\n{goal}\n\n{context + chr(10) + chr(10) if context else ''}{_health_pin(history)}"
-            f"{channel}{_evidence_block(history, memo)}"
+            f"{_pack_pin(history)}{channel}{_evidence_block(history, memo)}"
             + _asked_block(goal, "evaluator"))
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
@@ -1678,7 +1685,8 @@ def _compose_messages(goal: str, history: list[dict], memo: Memo, context: str, 
                    "not write your own table of standings, expected points or probabilities; name the leading teams and "
                    "their figures only as those tables give them, and refer to them for the rest."
                    + ("\n\n" + outside if outside else ""))
-    user = (f"Goal:\n{goal}\n\n{context + chr(10) + chr(10) if context else ''}{_evidence_block(history, memo)}"
+    user = (f"Goal:\n{goal}\n\n{context + chr(10) + chr(10) if context else ''}{_pack_pin(history)}"
+            f"{_evidence_block(history, memo)}"
             f"\n\n{outside + chr(10) + chr(10) if outside else ''}Draft (the content to keep; its formatting was lost):\n{draft}"
             + _asked_block(goal, "composer"))
     if bad:
@@ -3401,7 +3409,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                     if fixed is not None and fixed.strip():
                         text = contracts.finishing_sentences(fixed, history)
                         claims = contracts.blocking(contracts.check_answer(text, history, run_root=SANDBOX_ROOT, goal=goal))
-                bad = unverified(text, history, goal)
+                bad = unverified(text, history, goal, run_today)
                 if bad:
                     repaired = _compose(ctx, brain, f"repairstall:{tag}:{i}", goal, history, memo, context, text, bad)
                     if repaired is not None and repaired.strip():
@@ -3491,6 +3499,13 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             # delegated sub-agent, whose brief may name a span of its own.
             horizon = horizon_checks(goal, history, run_today) if cfg.depth == 0 else []
             if cfg.depth == 0:                       # the lead's prediction is drawn, and its centre line is not flat
+                # Round 20261129-203444 (AUUNEMP, SPX): a range copied wrong and a missing sentence of stored figures were
+                # sent to the planner as "fix the cause with a tool call", and both missions ended partial on them. The
+                # fixes that follow from stored data alone are made in the words first; what still fails blocks as before.
+                wording = [c for c in contracts.blocking(prediction_quality.prediction_checks(history, goal, answer))
+                           if c["name"] in MECHANICAL_FIXES]
+                if wording:
+                    answer = _mechanical_fixes(answer, history, wording)
                 horizon = horizon + prediction_quality.prediction_checks(history, goal, answer)
             blocked = contracts.blocking(contracts.check_evidence(history, run_root=SANDBOX_ROOT) + horizon)
             if (blocked and out_of_calls and not repair_granted and cfg.depth == 0 and cfg.tool_budget is not None
@@ -3558,7 +3573,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                         "reason": "This answer states something the analysis output does not support: "
                                   + contracts.summarise(claims),
                         "contract_failures": [c["name"] for c in claims]}
-            bad = unverified(answer, history, goal)
+            bad = unverified(answer, history, goal, run_today)
             if bad and _corrections(history) < MAX_CORRECTIONS and not last and not out_of_calls and not cfg.finish_now:
                 # Gather before repairing: the figure may simply be an output the analysis has not printed yet. The
                 # planner is told which figures lack a source, and the answer is judged again after it works.
@@ -3582,7 +3597,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 # Round 20261128-222642 (AUUNEMP, GOLD): the repair rewrite dropped the level sentence added above, and the
                 # check below blocked the answer on it. Sentences that follow from stored results are added again.
                 answer = contracts.finishing_sentences(answer, history)
-                bad = unverified(answer, history, goal)
+                bad = unverified(answer, history, goal, run_today)
             if pre_repair is not None and answer != pre_repair and cfg.depth == 0:
                 # The claims above were checked on the text before the repair. The rewrite may have changed a claim the stored
                 # output supports (a cycle, a benchmark), so the claims are checked again on the text that will be returned.
@@ -3654,7 +3669,9 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
 
 
 ANSWER_SCOPED = frozenset({"answer_table_matches_data", "data_end_stated", "answer_band_matches_pack",
-                           "league_claims_match_fit", "market_stated", "answer_forecast_table_matches_pack"})
+                           "league_claims_match_fit", "market_stated", "answer_forecast_table_matches_pack",
+                           "answer_ranges_match_pack", "answer_market_range_matches_benchmark",
+                           "combination_stated", "calibration_stated", "risk_stated", "answer_current_rate"})
 
 
 def _gap_answer_claims(text: str, history: list[dict], goal: str) -> list[dict]:
@@ -3690,9 +3707,11 @@ def _checked_gap_answer(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, histo
     return text, wrong
 
 
+STATED_FIXES = frozenset({"combination_stated", "calibration_stated", "risk_stated"})
 MECHANICAL_FIXES = frozenset({"answer_causes_cited", "answer_flat_claim_after_tilt", "answer_band_matches_pack",
                              "market_stated", "answer_team_probability", "answer_ranges_match_pack",
-                             "answer_market_range_matches_benchmark", "answer_table_matches_data"})
+                             "answer_market_range_matches_benchmark", "answer_table_matches_data",
+                             "answer_current_rate"}) | STATED_FIXES
 
 
 def _mechanical_fixes(text: str, history: list[dict], claims: list[dict]) -> str:
@@ -3707,6 +3726,8 @@ def _mechanical_fixes(text: str, history: list[dict], claims: list[dict]) -> str
         text = prediction_quality.fix_named_ranges(text, history)
     if "answer_market_range_matches_benchmark" in names:
         text = prediction_quality.fix_market_ranges(text, history)
+    if "answer_current_rate" in names:
+        text = prediction_quality.fix_current_rate(text, history)
     if "answer_band_matches_pack" in names:
         text = prediction_quality.replace_band(text, history)
     if "market_stated" in names:
@@ -3714,6 +3735,8 @@ def _mechanical_fixes(text: str, history: list[dict], claims: list[dict]) -> str
     if names & {"answer_team_probability", "answer_table_matches_data"}:
         from prophet_agent.runtime import league_table
         text = league_table.strip_team_tables(text, history)
+    if names & STATED_FIXES:
+        text = prediction_quality.add_stated_sentences(text, history, names & STATED_FIXES)
     return text
 
 
@@ -3884,7 +3907,8 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
             # Round 20261129-185831 (EPL): the composer typed an observed table with clubs not in this season and a
             # simulated one for clubs it never saw; the code tables below hold both, so typed team tables go before grounding.
             result = {**result, "answer": league_table.strip_team_tables(result["answer"], history)}
-        result = _ground_result(result, history + _web_evidence(ctx), goal)
+        result = _ground_result(result, history + _web_evidence(ctx), goal,
+                                brief.get("today") if isinstance(brief, dict) else None)
         # A horizon the plan did not use is a note the answer carries, whatever the status: a partial answer names it too.
         hz_note = horizon_note(goal, history, brief.get("today") if isinstance(brief, dict) else None)
         if hz_note and isinstance(result.get("answer"), str) and result["answer"].strip() and hz_note not in result["answer"]:
@@ -3907,7 +3931,7 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
     return program
 
 
-def _ground_result(result: dict, history: list[dict], goal: str) -> dict:
+def _ground_result(result: dict, history: list[dict], goal: str, today: str | None = None) -> dict:
     """Every exit path is checked, not only the "met" one: a stalled, budget-capped or impossible answer carries
     figures too. Figures that the evidence does not support are listed on the result. A "met" result that fails the
     check is downgraded to partial, so it is never presented as fully grounded. An image the answer names that no run made
@@ -3922,7 +3946,7 @@ def _ground_result(result: dict, history: list[dict], goal: str) -> dict:
             out["reason"] = "This answer states something the analysis output does not support: " + contracts.summarise([named])
     bad: list[str] = []
     for text in (result.get("answer") or "", result.get("reason") or ""):
-        for token in unverified(text, history, goal):
+        for token in unverified(text, history, goal, today):
             if token not in bad:
                 bad.append(token)
     if not bad:

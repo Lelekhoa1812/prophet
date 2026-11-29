@@ -137,6 +137,43 @@ def _auto_history(matches: list, fixtures: list | None, fetch) -> tuple[list | N
     return None, {"tried": tried[:4]}
 
 
+def _season_start(matches: list, fixtures: list | None) -> int | None:
+    dated = sorted(str(m.date)[:10] for m in list(matches) + list(fixtures or []) if m.date)
+    if not dated:
+        return None
+    year, month = int(dated[0][:4]), int(dated[0][5:7])
+    return year if month >= 7 else year - 1
+
+
+def _complete_history(matches: list, fixtures: list | None, history: list, fetch) -> tuple[list, dict]:
+    """The named history, with the season just before this one added when the call left it out, and the league found so
+    this season's xG and closing prices are attached as with an automatic history.
+
+    Motivation (round 20261129-203444, EPL): the planner named 2022/23 to 2024/25 as history for the 2026/27 season, so the
+    ratings never saw 2025/26, the newest complete season, and the call, having named its history, also got no xG or prices
+    (those were attached only to an automatic history). Logic: _auto_history finds the league and reads the previous
+    season; when no named match falls in that season (July to June), its matches are put first in the history. The result
+    says what was added."""
+    start = _season_start(matches, fixtures)
+    if start is None:
+        return history, {}
+    found, info = _auto_history(matches, fixtures, fetch)
+    if not info.get("league"):
+        return history, {}
+    lo, hi = f"{start - 1}-07-01", f"{start}-06-30"
+    has_prev = any(m.date and lo <= str(m.date)[:10] <= hi for m in history)
+    out = dict(info)
+    if has_prev or not found:
+        out.pop("note", None)
+        return history, {"league": info["league"], "sources": [], "matches": len(history)}
+    prev = [m for m in found if m.date and lo <= str(m.date)[:10] <= hi]
+    out.update(matches=len(prev) + len(history), sources=info["sources"][:1],
+               note=(f"the history named left out {start - 1}/{str(start)[2:]}, the season just before this one, so it was "
+                     f"read from football-data.co.uk ({info['sources'][0]}) and added to the named seasons "
+                     f"({len(prev)} matches)"))
+    return prev + list(history), out
+
+
 def _auto_signals(matches: list, fixtures: list | None, league: str, fetch) -> tuple[list, dict]:
     """This season's played matches with the expected goals and closing prices of football-data.co.uk's file for the season.
 
@@ -240,6 +277,8 @@ def _simulate(args: dict, _key: str, datasets: dict[str, Path], fetch_history=No
     auto: dict = {}
     if sport == FOOTBALL and "history" not in args and fetch_history is not None:
         history, auto = _auto_history(matches, fixtures, fetch_history)
+    elif sport == FOOTBALL and history and fetch_history is not None:
+        history, auto = _complete_history(matches, fixtures, history, fetch_history)
     signals: dict = {}
     if sport == FOOTBALL and fetch_history is not None and auto.get("league"):
         matches, signals = _auto_signals(matches, fixtures, auto["league"], fetch_history)
@@ -259,6 +298,8 @@ def _simulate(args: dict, _key: str, datasets: dict[str, Path], fetch_history=No
     if auto.get("note"):
         result.setdefault("notes", []).insert(0, auto["note"])
         result["auto_history"] = {k: auto[k] for k in ("league", "sources", "matches")}
+    elif auto.get("league"):
+        result["auto_history"] = {k: auto[k] for k in ("league", "sources", "matches") if k in auto}
     if signals:
         if signals.get("note"):
             result.setdefault("notes", []).insert(0, signals["note"])

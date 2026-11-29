@@ -3379,6 +3379,13 @@ def _series_shorter_than_file(obs: list) -> dict | None:
     # is at least half of that file. Block only when the history is a short paste of every downloaded file.
     if used is None or any(used >= rows * 0.5 for rows, _path in files):
         return None
+    # Round 20261129-203444 (VNUNEMP): the forecast used the statistics office's 27 quarters from official_series, and the
+    # mission had also downloaded ILOSTAT's 56 quarters of another measure (the ILO 15-and-over rate, ending 2024-Q4). The
+    # official series is not a paste of that file.
+    official = [res.get("points") for res in (_ok_result(h, "official_series") for h in obs)
+                if isinstance(res, dict) and isinstance(res.get("points"), int)]
+    if any(used >= 0.5 * n for n in official):
+        return None
     if _series_read_from_download(obs, [p for _r, p in files if p]):
         return None
     rows, path = max(files)

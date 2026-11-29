@@ -277,9 +277,14 @@ def build_league_pack(*, teams: list[dict], title: str, note: str = "", unit: st
              **{k: t.get(k) for k, _ in (chances or [])}} for t in teams[:40]]
     if not rows:
         raise ValueError("no teams to chart")
+    # Round 20261129-203444 (EPL): the first eight paths in the order given were kept, and with all 20 clubs named in
+    # alphabetical order the chart and its table held Arsenal to Crystal Palace, not the contenders. Every path goes to the
+    # table, ordered by its final median; the chart draws the first eight of that order.
+    valid = [(t, es) for t, es in (paths or {}).items() if isinstance(es, list) and es]
+    valid.sort(key=lambda te: -float(te[1][-1].get("median", 0.0) or 0.0))
     clean_paths = {str(t)[:40]: [{"game": int(e["game"]), "median": float(e["median"]), "p10": float(e["p10"]),
                                   "p90": float(e["p90"]), "measured": bool(e.get("measured"))} for e in es]
-                   for t, es in list((paths or {}).items())[:8] if isinstance(es, list) and es}
+                   for t, es in valid}
     payload = {"teams": rows, "title": title, "note": note, "unit": unit[:40], "chances": [list(c) for c in (chances or [])],
                "paths": clean_paths}
     return run_python(_LEAGUE_TEMPLATE, timeout_s=timeout_s, mem_mb=2048, file_mb=64,

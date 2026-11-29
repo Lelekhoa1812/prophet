@@ -239,15 +239,23 @@ def _ts(ns: Any) -> str:
     return str(pd.Timestamp(int(ns)))
 
 
-def _on_calendar_boundary(stamp: Any) -> bool:
-    """True when a break stamp is midnight on 1 January or on the first of any month (A4-09). NaT is never a boundary."""
+def _on_calendar_boundary(stamp: Any, step_days: float | None = None) -> bool:
+    """True when a break stamp is midnight on 1 January or on the first of any month (A4-09). NaT is never a boundary.
+
+    Round 20261129-203444 (SPX, monthly): every monthly stamp is the first of a month, so every break was a "recording
+    hypothesis" and the answer called four growth breaks splice errors. A boundary only says something at a grain finer than
+    it: the first of a month for data finer than monthly, 1 January for monthly data, nothing for quarterly or coarser."""
     try:
         ts = pd.Timestamp(stamp)
     except (TypeError, ValueError):
         return False
-    if pd.isna(ts):
+    if pd.isna(ts) or not (ts.day == 1 and ts.hour == 0 and ts.minute == 0 and ts.second == 0):
         return False
-    return ts.day == 1 and ts.hour == 0 and ts.minute == 0 and ts.second == 0
+    if step_days is None or step_days < 27:
+        return True
+    if step_days <= 32:
+        return ts.month == 1
+    return False
 
 
 def _date_key(stamp: Any) -> str | None:
@@ -263,6 +271,20 @@ def _median(x: np.ndarray) -> float | None:
     """Median of the observed values, or None when nothing is observed."""
     ok = x[~np.isnan(x)]
     return float(np.median(ok)) if ok.size else None
+
+
+def _normal_window_ratio(arr: np.ndarray, w: int) -> float | None:
+    """The 90th percentile, over the history, of the ratio between the medians of two adjacent windows of w points, for a
+    positive series: how far the series moves over w steps when nothing breaks. None for a series with zero or negative
+    values or too few points."""
+    ok = arr[~np.isnan(arr)]
+    if ok.size < 4 * w or np.any(ok <= 0):
+        return None
+    ratios = []
+    for k in range(w, ok.size - w + 1, max(1, w // 4)):
+        b, a = float(np.median(ok[k - w:k])), float(np.median(ok[k:k + w]))
+        ratios.append(max(a / b, b / a))
+    return float(np.percentile(ratios, 90)) if ratios else None
 
 
 def _true_runs(mask: np.ndarray) -> list[tuple[int, int]]:
@@ -879,15 +901,27 @@ class _Battery:
             return
         rows, worst = [], "minor"
         rank = {"minor": 0, "major": 1, "blocker": 2}
+        normal = _normal_window_ratio(arr, _CP_MIN_SIZE)
+        step_days = None
+        try:
+            step_days = (pd.Timestamp(label_at(1)) - pd.Timestamp(label_at(0))).total_seconds() / 86400 if arr.size > 1 else None
+        except (TypeError, ValueError):
+            step_days = None
         for c in changes:
             idx = int(c["index"])
-            before, after = _median(arr[:idx]), _median(arr[idx:])
+            # Round 20261129-203444 (SPX from 1871): the medians of the whole segments before and after each break were
+            # compared, so 155 years of compound growth read as four "unit changes" of 126 to 341 times, and the answer called
+            # them splice errors. The medians are of the CP_MIN_SIZE points either side of the break.
+            before, after = _median(arr[max(0, idx - _CP_MIN_SIZE):idx]), _median(arr[idx:idx + _CP_MIN_SIZE])
             ratio = None
             if before and after and before > 0 and after > 0:
                 ratio = max(after / before, before / after)
             sd = c["shift_in_sd"]
+            growth = ratio is not None and normal is not None and ratio <= normal
             if ratio is not None and ratio >= _UNIT_RATIO:
                 sev = "blocker"
+            elif growth:
+                sev = "minor"          # no larger than the series' own change over the same span elsewhere
             elif sd is not None and abs(sd) >= _CP_SHIFT_SD:
                 sev = "major"
             else:
@@ -897,7 +931,10 @@ class _Battery:
             stamp = label_at(idx)
             row = {"at": str(stamp), "shift_in_sd": sd, "median_before": before,
                    "median_after": after, "median_ratio": ratio, "severity": sev,
-                   "on_calendar_boundary": _on_calendar_boundary(stamp), "coincident_entities": [],
+                   **({"within_own_growth": f"the {_CP_MIN_SIZE}-step change here is no larger than the series' 90th "
+                                            f"percentile change over {_CP_MIN_SIZE} steps ({normal:.2f} times): growth, not "
+                                            "a break"} if growth else {}),
+                   "on_calendar_boundary": _on_calendar_boundary(stamp, step_days), "coincident_entities": [],
                    "recording_hypothesis": False}
             rows.append(row)
             self._break_rows.append((label, _date_key(stamp), row))

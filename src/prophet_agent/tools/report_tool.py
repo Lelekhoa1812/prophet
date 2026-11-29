@@ -880,8 +880,14 @@ def observe(result: dict) -> dict:
         cb = centre.get("combination") or {}
         out["combination"] = {
             "weights": {w["name"]: w["weight"] for w in centre.get("weights", [])},
-            "scores": [f"{c['name']} ({c['kind']}): WIS {c['wis']:.4g}, MASE {c['mase']:.3g}, 10-90 coverage "
-                       f"{c['coverage']:.0%}, {c['origins']} origins" for c in centre.get("candidates", [])],
+            # Round 20261129-203444 (GOLD, AUUNEMP): these MASE figures are scaled by the mean one-step change and
+            # backtest_series scales by the change over its season in the last ten years, so TimesFM read 3.64 here and 1.09
+            # there. The scale is named in each score so the two are not quoted as one measure.
+            "scores": [f"{c['name']} ({c['kind']}): WIS {c['wis']:.4g}, MASE on the one-step scale {c['mase']:.3g}, "
+                       f"10-90 coverage {c['coverage']:.0%}, {c['origins']} origins" for c in centre.get("candidates", [])],
+            "mase_scale": ("mean absolute one-step change before the first origin"
+                           + (", relative to the level" if centre.get("relative") else "")
+                           + "; not the scale of backtest_series, whose MASE uses the change over its season"),
             "combination": f"WIS {cb.get('wis', float('nan')):.4g}, coverage {cb.get('coverage', float('nan')):.0%}; against "
                            f"equal weights {cb.get('vs_equal_wis_pct')}%, against the best candidate so far "
                            f"{cb.get('vs_best_so_far_wis_pct')}%, against the best single in hindsight "
