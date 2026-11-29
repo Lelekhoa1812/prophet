@@ -412,6 +412,51 @@ def _size(view: dict) -> int:
     return len(json.dumps(view, ensure_ascii=False, separators=(",", ":")))
 
 
+def _view_trims(out: dict) -> list:
+    """Ways to shorten the view, least useful first, each applied once before any named team's row is dropped.
+
+    Round 20261129-185831 (EPL): the call named eight clubs and the view showed one. The file list (778 characters), the
+    finishing gaps (692), the notes (740) and the backtest (1,423) left no room in VIEW_BUDGET, so seven named rows went,
+    and the composer typed a table for the clubs it could not see. The full result keeps every field; the rows the call
+    asked about are what the answer quotes."""
+    def files() -> None:
+        if isinstance(out.get("files"), (list, dict)):
+            out["files"] = f"{len(out['files'])} files; read_observation lists them"
+
+    def finishing() -> None:
+        if isinstance(out.get("finishing"), list):
+            out["finishing"] = out["finishing"][:3]
+
+    def notes() -> None:
+        if isinstance(out.get("notes"), list):
+            out["notes"] = [str(n)[:160] for n in out["notes"][:4]]
+
+    def backtest() -> None:
+        bt = out.get("backtest")
+        if isinstance(bt, dict) and isinstance(bt.get("comparisons"), list):
+            out["backtest"] = {**{k: v for k, v in bt.items() if k not in ("reading", "comparisons")},
+                               "comparisons": [[c.get("comparison"), c.get("verdict")] for c in bt["comparisons"]
+                                               if isinstance(c, dict)]}
+
+    def drop_finishing() -> None:
+        out.pop("finishing", None)
+
+    def drop_manifest() -> None:
+        out.pop("manifest", None)
+        out.pop("figure_label", None)
+
+    def drop_notes() -> None:
+        out.pop("notes", None)
+        out.pop("reading", None)
+
+    def short_note() -> None:
+        out["note"] = ("the teams rows here are the simulation's figures for the teams asked about; the full table of every "
+                       "team is appended to the answer by code. Do not page through the full result or sum ranges across "
+                       "teams; the notes and reading are in the full result.")
+
+    return [files, finishing, notes, backtest, drop_finishing, drop_manifest, drop_notes, short_note]
+
+
 def observe_simulate(result: dict, teams_of_interest: list | None = None) -> dict:
     """The planner's view, sized to fit one observation: the rows of the teams the call asked about (or the first six) as
     one table, the backtest verdicts, and compact points paths. The full result, with every team, the standings, ratings
@@ -461,6 +506,7 @@ def observe_simulate(result: dict, teams_of_interest: list | None = None) -> dic
                             "p90]; a top-teams ranking includes them.")
             out["note"] += " all_teams_extremes: [team, value] high and low over every team; use it for any range across teams."
     left_out: list[str] = []
+    trims = _view_trims(out)
     while True:
         out["teams"] = team_table(shown)
         out["points_path_summary"] = dict(paths)
@@ -468,11 +514,13 @@ def observe_simulate(result: dict, teams_of_interest: list | None = None) -> dic
             out["teams_not_shown"] = len(rows) - len(shown)
         if left_out:
             out["named_teams_not_shown"] = left_out
-        if _size(out) <= VIEW_BUDGET or (not paths and len(shown) <= 1):
+        if _size(out) <= VIEW_BUDGET or (not paths and not trims and len(shown) <= 1):
             break
         # Every path goes before any named row (round 12, NBA: one path was kept while nine named teams were dropped).
         if paths:
             paths = paths[:-1]
+        elif trims:
+            trims.pop(0)()
         elif len(shown) > 1:
             left_out.insert(0, str(shown[-1].get("team")))
             shown = shown[:-1]

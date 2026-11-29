@@ -119,7 +119,8 @@ def strip_team_tables(answer: str, history: list[dict]) -> str:
             return
         rows = [ln for ln in block if names.search(ln)]
         if len(rows) >= 3:
-            out.append("_The table computed from the season simulation, below, gives every team's expected points, range and chances._")
+            out.append("_The observed table and the simulated final table, computed from the season simulation and the "
+                       "played results, are below._")
         else:
             out.extend(block)
         block.clear()

@@ -1,0 +1,184 @@
+"""Repairs from the audit of panel round 20261129-185831, the first round on the round 163137 repairs.
+
+Every series, table, season and file here is synthetic and built in the test; no figure is an observed result.
+"""
+import datetime as dt
+import importlib
+
+import numpy as np
+
+from prophet_agent.forecast import price, rolling
+from prophet_agent.opendata import store
+from prophet_agent.runtime import goal, grounding, league_table
+from prophet_agent.runtime import prediction_quality as pq
+from prophet_agent.tools import report_tool, sports_tool
+
+official_series_tool = importlib.import_module("prophet_agent.tools.official_series_tool")
+
+TODAY = "2026-11-29"
+
+
+def _named(checks, name):
+    return next((c for c in checks if c["name"] == name), None)
+
+
+def _history(horizon, last_date, step="monthly"):
+    return [{"kind": "tool", "tool": "timesfm_forecast", "args": {"horizon": horizon},
+             "result": {"point": [1.0] * horizon, "config": {"horizon": horizon, "series_step": step},
+                        "last_observed": {"date": last_date, "value": 1.0}}}]
+
+
+# ---------------------------------------------------------------- A: "the next 24 months" is 24 steps from last month
+
+
+def test_a_a_month_dated_at_its_start_is_not_a_month_late():
+    """AUUNEMP: October's figure is dated 2026-10-01; read on 29 November it was 59 days old and a 25th step was demanded."""
+    goal_text = "Forecast it month by month over the next 2 years with a range."
+    for last in ("2026-10-01", "2026-10-31"):
+        checks = goal.horizon_checks(goal_text, _history(24, last), TODAY)
+        assert _named(checks, "horizon_matches_request")["ok"] is True, last
+        assert _named(goal.horizon_checks(goal_text, _history(25, last), TODAY), "horizon_matches_request")["ok"] is False
+    # A month really missing (September is the last) still adds a step.
+    assert _named(goal.horizon_checks(goal_text, _history(25, "2026-09-01"), TODAY), "horizon_matches_request")["ok"] is True
+    # Quarterly: the third quarter read in the fourth is on time; the second quarter is one quarter short.
+    assert _named(goal.horizon_checks(goal_text, _history(8, "2026-07-01", "quarterly"), TODAY),
+                  "horizon_matches_request")["ok"] is True
+    assert _named(goal.horizon_checks(goal_text, _history(9, "2026-04-01", "quarterly"), TODAY),
+                  "horizon_matches_request")["ok"] is True
+
+
+def test_a_the_raise_and_the_check_agree(monkeypatch):
+    """GOLD ran 13 steps for "the next year" and AUUNEMP 25 for "the next 2 years"; the evaluator refused both."""
+    dates = [f"{2000 + k // 12}-{k % 12 + 1:02d}-01" for k in range(322)]          # monthly, ends 2026-10-01
+    monkeypatch.setattr(report_tool, "run_dates", lambda args, name: dates)
+    named = [("x", [1.0 + 0.01 * k for k in range(322)])]
+    for text, h in (("forecast it month by month over the next year", 12),
+                    ("forecast it month by month over the next 2 years", 24)):
+        same, note = report_tool._horizon_to_request({"horizon": h, "goal": text, "source": {"run_id": "x"}}, named,
+                                                     today=dt.date(2026, 11, 29))
+        assert same["horizon"] == h and note is None, text
+
+
+# ---------------------------------------------------------------- B: "total" as a series dimension
+
+
+def test_b_a_series_description_with_total_is_not_a_total_claim():
+    line = ("- Source: ILOSTAT series UNE_DEA1_RT for Australia (monthly, seasonally adjusted, total, ages 15+), which "
+            "mirrors the ABS Labour Force Survey.")
+    assert grounding.claimed_totals(line) == []
+    assert grounding.claimed_totals("Sales (total, 12,400 units) rise.") != []
+    assert grounding.claimed_totals("The total over the next 24 months is 118.2 points.") != []
+
+
+# ---------------------------------------------------------------- C: the market's range is the benchmark's
+
+
+def _gold_history():
+    pts = [4100 + 60 * k for k in range(12)]
+    fc = {"point": pts, "quantiles": {"0.1": [p - 300 - 40 * k for k, p in enumerate(pts)],
+                                      "0.5": pts, "0.9": [p + 300 + 60 * k for k, p in enumerate(pts)]},
+          "future_dates": [f"{2026 + (10 + k) // 12}-{(10 + k) % 12 + 1:02d}-01" for k in range(12)],
+          "last_observed": {"date": "2026-10-01", "value": 4100}}
+    bench = {"kind": "gvz", "implied_range": [{"months": 1, "q10": 3621.45, "q90": 4653.11},
+                                              {"months": 12, "q10": 3029.18, "q90": 5562.90}]}
+    return [{"kind": "tool", "tool": "market_benchmark", "args": {}, "result": bench},
+            {"kind": "tool", "tool": "forecast_report", "args": {}, "result": {"ok": True}, "full": {"forecast": fc}}]
+
+
+def test_c_a_market_range_worked_out_by_the_composer_is_refused_and_replaced():
+    hist = _gold_history()
+    text = ("Centre $4,760.\n\n- The market's own forecast (GVZ implied volatility, 35.84%) implies a 12-month 10–90 range "
+            "of **$2,847–$5,921**, wider on the downside than the model's range.")
+    check = pq.check_market_ranges(text, hist)
+    assert check["ok"] is False and "3029 to 5563" in check["detail"]
+    fixed = pq.fix_market_ranges(text, hist)
+    assert "$3,029–$5,563" in fixed and pq.check_market_ranges(fixed, hist) is None
+    # The benchmark's own range, and the model's range beside it, pass.
+    ok = ("The options market prices a 1-month range of $3,621 – $4,653. The model's first-month range ($3,800 – $4,400) "
+          "is close to it.")
+    assert pq.check_market_ranges(ok, hist) is None
+    assert "answer_market_range_matches_benchmark" in goal.MECHANICAL_FIXES
+
+
+# ---------------------------------------------------------------- D: the named clubs reach the planner; typed tables go
+
+
+def _season_result(n=20):
+    teams = [f"Club {chr(65 + k)}" for k in range(n)]
+    rows = [{"team": t, "current": 28 - k, "expected_final": 83.5 - 2.5 * k, "expected_position": 1.0 + k,
+             "final": {"p10": 75 - 2 * k, "median": 84 - 2 * k, "p90": 92 - 2 * k},
+             "title": round(max(0.0, 0.75 - 0.1 * k), 3), "top_places": round(max(0.0, 1 - 0.07 * k), 3),
+             "relegation": round(min(1.0, 0.02 * k), 3)} for k, t in enumerate(teams)]
+    long = "x" * 150
+    return teams, {"teams": rows, "settings": {"n_sims": 10000, "n_played": 110, "n_remaining": 270},
+                   "files": [{"path": f"out/file{k}.csv", "sha256": "f" * 64, "bytes": 100} for k in range(8)],
+                   "finishing": [{"team": t, "gap": 5.0, "goal_difference": 3.0, "xg_difference": -2.0, "matches": 11}
+                                 for t in teams[:8]],
+                   "notes": [long] * 5, "manifest": {"k": "v" * 60}, "figure_label": "simulated",
+                   "backtest": {"origins": 6, "n_test": 416, "reading": long,
+                                "models": {m: {"brier": 0.63, "rps": 0.217} for m in ("dixon_coles", "elo", "equal")},
+                                "comparisons": [{"comparison": f"dixon_coles vs m{k} (rps)", "mean_difference": -0.01,
+                                                 "verdict": "model_better"} for k in range(9)]}}
+
+
+def test_d_every_named_club_is_in_the_view_before_any_note_is():
+    """EPL: eight clubs were named and the view held one; the composer typed figures for the other seven."""
+    teams, result = _season_result()
+    view = sports_tool.observe_simulate(result, teams[:8])
+    assert [r[0] for r in view["teams"]["rows"]] == teams[:8] and "named_teams_not_shown" not in view
+    assert sports_tool._size(view) <= sports_tool.VIEW_BUDGET
+
+
+def test_d_typed_team_tables_give_way_to_the_code_tables_at_the_finish():
+    teams, result = _season_result()
+    obs = {"kind": "tool", "tool": "simulate_season", "args": {}, "result": {"teams": {"rows": []}}, "full": result}
+    typed = ("Club A are favourites.\n\n### Observed standings\n| Team | Pts |\n|---|---|\n| Club A | 26 |\n| Club B | 25 |\n"
+             "| Club C | 24 |\n\nMore text.")
+    out = league_table.strip_team_tables(typed, [obs])
+    assert "| Club A | 26 |" not in out and "More text." in out and "observed table" in out
+    assert "answer_table_matches_data" in goal.MECHANICAL_FIXES
+
+
+# ---------------------------------------------------------------- E: the data end is stated once
+
+
+def test_e_the_series_view_states_its_newest_period_first():
+    """VNUNEMP: the view listed eight quarters to 2026-Q3 and the answer gave 2026-Q3's value as 2025-Q3."""
+    vals = [{"period": f"{2024 + (k + 3) // 4}-Q{(k + 3) % 4 + 1}", "value": 2.2 + 0.001 * k, "source": "u"} for k in range(8)]
+    view = official_series_tool.observe({"values": vals, "label": "VN", "first": "2024-Q4", "last": "2026-Q3",
+                                         "points": 8, "grain": "quarterly"})
+    assert list(view)[0] == "data_end" and view["data_end"].startswith("2026-Q3: 2.207")
+
+
+# ---------------------------------------------------------------- F: the cash rate's mean and the target in force
+
+
+def test_f_the_target_in_force_is_kept_beside_the_month_mean():
+    """AURATE: November's mean was 4.83 (three days at 4.60); the answer called it the target, which was 4.85."""
+    def bdays(start, end, value_of):
+        d, out = start, []
+        while d <= end:
+            if d.weekday() < 5:
+                out.append((d, value_of(d)))
+            d += dt.timedelta(days=1)
+        return out
+    rate = lambda d: 4.60 if d < dt.date(2026, 11, 4) else 4.85
+    lines = ["F1 INTEREST RATES AND YIELDS - MONEY MARKET - DAILY", "Title,Cash Rate Target", "Series ID,FIRMMCRTD"]
+    lines += [f"{d.strftime('%d-%b-%Y')},{v:.2f}" for d, v in bdays(dt.date(2026, 10, 1), dt.date(2026, 11, 26), rate)]
+    _, added = store.rba_months_from_daily(b"date,FIRMMCRT\n2026-10-31,4.60\n", ("\n".join(lines) + "\n").encode(), TODAY)
+    assert added[-1]["value"] < 4.85
+    assert added[-1]["target_in_force"] == {"value": 4.85, "since": "2026-11-04", "as_of": "2026-11-26"}
+    assert store.LANDING_VERSION >= 4
+
+
+# ---------------------------------------------------------------- G: the MASE scale is a recent change
+
+
+def test_g_the_backtest_scale_reads_recent_changes_not_the_whole_history():
+    """SPX: from 1871 the scale was a fraction of an index point and a 24-month forecast scored MASE 44.5."""
+    x = 5.0 * np.exp(0.004 * np.arange(1871))          # synthetic: exponential growth over 155 years
+    recent = float(np.mean(np.abs(x[-120:] - x[-132:-12])))
+    assert abs(rolling._mase_scale(x, 12) - recent) / recent < 0.01
+    assert abs(price._scale(x, 12) - rolling._mase_scale(x, 12)) < 1e-9
+    short = np.arange(30, dtype=float)
+    assert rolling._mase_scale(short, 12) == 12.0

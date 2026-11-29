@@ -197,7 +197,8 @@ def test_g_the_horizon_is_raised_to_two_years_from_today(monkeypatch):
     args = {"horizon": 24, "goal": "forecast it month by month over the next 2 years with a range",
             "source": {"run_id": "x"}}
     raised, note = report_tool._horizon_to_request(args, named, today=dt.date(2026, 11, 29))
-    assert raised["horizon"] == 26 and note["asked"] == 24 and "2028-11" in note["why"]
+    # November 2026 to October 2028 is the span; from September 2026 that is 25 steps (October is missing).
+    assert raised["horizon"] == 25 and note["asked"] == 24 and "2028-10" in note["why"]
     same, none = report_tool._horizon_to_request({**args, "horizon": 30}, named, today=dt.date(2026, 11, 29))
     assert same["horizon"] == 30 and none is None                            # never lowered
     quarterly = [f"{2020 + k // 4}-{3 * (k % 4) + 1:02d}-01" for k in range(27)]   # ends 2026-07-01 (Q3)

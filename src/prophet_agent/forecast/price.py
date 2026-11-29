@@ -220,6 +220,8 @@ def _scale(hist: np.ndarray, season: int) -> float:
     m = max(1, int(season))
     if len(hist) <= 1:
         return float("nan")
+    # The same window as the rolling backtest's scale (rolling.SCALE_SEASONS), so the two MASE figures stay one measure.
+    hist = hist[-max(10 * m, 60) - m:]
     lag = m if len(hist) > m else 1
     s = float(np.mean(np.abs(hist[lag:] - hist[:-lag])))
     return s if s > 1e-12 else float("nan")

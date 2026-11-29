@@ -485,9 +485,14 @@ def _horizon_to_request(args: dict, named: list, today=None) -> tuple[dict, dict
     today = today or _dt.date.today()
     count, unit = req
     months = count * {"month": 1, "quarter": 3, "year": 12}[unit]
-    end_m = today.year * 12 + today.month - 1 + months
-    last_m = d[-1].year * 12 + d[-1].month - 1
-    needed = (end_m // months_per_step) - (last_m // months_per_step)
+    # The span starts in the current period: "the next 24 months" on 29 November 2026 is November 2026 to October 2028, so
+    # its last period is the current one plus the requested periods less one (round 20261129-185831 counted one more and
+    # ran 25 steps). This is the count horizon_checks expects: the request plus the whole periods missing before today.
+    periods = -(-months // months_per_step)
+    end_p = (today.year * 12 + today.month - 1) // months_per_step + periods - 1
+    last_p = (d[-1].year * 12 + d[-1].month - 1) // months_per_step
+    needed = end_p - last_p
+    end_m = end_p * months_per_step + months_per_step - 1
     if needed <= h or needed - h > MAX_HORIZON_EXTENSION:
         return args, None
     raised = {**args, "horizon": needed}

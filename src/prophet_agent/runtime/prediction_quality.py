@@ -568,6 +568,100 @@ def fix_named_ranges(answer: str, history: Any) -> str:
     return text
 
 
+_MARKET_WORD = re.compile(r"\b(?:market|options?(?:-implied)?|implied|GVZ|VIX|risk[- ]neutral)\b", re.I)
+_MODEL_WORD = re.compile(r"\b(?:model|pack|forecast|our|centre|scenario|base\s+case|backtest)(?:'s)?\b", re.I)
+_SPAN_MONTHS = re.compile(r"\b(\d{1,2})[- ]?(month|year|m|y)s?\b|\b(one|two|three|six|twelve)[- ](month|year)s?\b", re.I)
+_SPAN_WORDS = {"one": 1, "two": 2, "three": 3, "six": 6, "twelve": 12}
+
+
+def _market_rows(history: Any) -> list[dict]:
+    """The implied range rows ({months, q10, q90}) of the newest market benchmark, or []."""
+    for h in reversed(history if isinstance(history, list) else []):
+        r = _ok_result(h, "market_benchmark") if isinstance(h, dict) else None
+        if isinstance(r, dict):
+            rows = [x for x in r.get("implied_range") or [] if isinstance(x, dict)
+                    and all(isinstance(x.get(k), (int, float)) for k in ("months", "q10", "q90"))]
+            if rows:
+                return rows
+    return []
+
+
+def _market_findings(answer: str, history: Any) -> list[dict]:
+    """Ranges the answer gives as the market's (options, implied, GVZ, VIX) that no implied range row of the benchmark holds,
+    each with the row for the span it names (a 12-month range, the two-year range), or the pack's horizon when it names none.
+
+    Round 20261129-185831 (GOLD): the benchmark's 12-month implied range was 3,029 to 5,563; the answer said GVZ "implies a
+    12-month 10-90 range of $2,847-$5,921", worked out from today's 30-day volatility held flat, which the tool's note says
+    it does not do. The range check skips market ranges by design, so nothing compared them."""
+    rows = _market_rows(history)
+    if not rows:
+        return []
+    lo, hi = min(r["q10"] for r in rows), max(r["q90"] for r in rows)
+    pack = delivered_rows(history) or []
+    own = [(r["q10"], r["q90"]) for r in pack] + _other_ranges(history)
+    horizon = len(pack)
+    out = []
+    text = answer if isinstance(answer, str) else ""
+    for sm in re.finditer(r"(?:[^.\n]|\.(?=\d))+[.\n]?", text):
+        sent = sm.group(0)
+        if not _MARKET_WORD.search(sent):
+            continue
+        prev_end = 0
+        for pm in _value_pairs(sent):
+            before = sent[max(prev_end, pm.start() - 50):pm.start()]
+            prev_end = pm.end()
+            try:
+                a, b = float(pm.group(1).replace(",", "")), float(pm.group(2).replace(",", ""))
+            except ValueError:
+                continue
+            if not (a < b and 0.5 * lo <= a <= 2 * hi and 0.5 * lo <= b <= 2 * hi):
+                continue
+            if any(_rounds_to(pm.group(1), r["q10"]) and _rounds_to(pm.group(2), r["q90"]) for r in rows):
+                continue
+            if any(_rounds_to(pm.group(1), x) and _rounds_to(pm.group(2), y) for x, y in own):
+                continue          # the model's own range, quoted beside the market's
+            clause = re.split(r"[,;]|\)\s", before)[-1]          # "the model's first-month range ($3,647 - $4,653)"
+            if _MODEL_WORD.search(clause) and not _MARKET_WORD.search(clause):
+                continue
+            months = None
+            for m in _SPAN_MONTHS.finditer(sent[max(0, pm.start() - 80):pm.end() + 40]):
+                n = int(m.group(1)) if m.group(1) else _SPAN_WORDS[m.group(3).lower()]
+                months = n * (12 if (m.group(2) or m.group(4)).lower() in ("year", "y") else 1)
+                break
+            row = next((r for r in rows if r["months"] == (months or horizon)), None)
+            out.append({"text": pm.group(0), "sentence_start": sm.start(), "spans": (pm.span(1), pm.span(2)),
+                        "tokens": (pm.group(1), pm.group(2)), "row": row, "months": months or horizon})
+    return out
+
+
+def check_market_ranges(answer: str, history: Any) -> dict | None:
+    """Every range the answer attributes to the market is one of the benchmark's implied ranges. None when no benchmark or no
+    market range in the answer."""
+    found = _market_findings(answer, history)
+    if not found:
+        return None
+    parts = []
+    for f in found:
+        r = f["row"]
+        parts.append(f"{f['text']} is given as the market's range, but the benchmark's {r['months']}-month implied range is "
+                     f"{r['q10']:.4g} to {r['q90']:.4g}" if r else
+                     f"{f['text']} is given as the market's range and is none of the benchmark's implied ranges")
+    return _check("answer_market_range_matches_benchmark", False,
+                  "; ".join(parts) + ". Quote the market benchmark's own implied range for the span named")
+
+
+def fix_market_ranges(answer: str, history: Any) -> str:
+    """The answer with each market range that names a span the benchmark carries replaced by the benchmark's implied range."""
+    text = answer if isinstance(answer, str) else ""
+    for f in sorted((f for f in _market_findings(text, history) if f["row"]), key=lambda f: -f["sentence_start"]):
+        (a0, a1), (b0, b1) = f["spans"]
+        base = f["sentence_start"]
+        lo, hi = _like(f["tokens"][0], f["row"]["q10"]), _like(f["tokens"][1], f["row"]["q90"])
+        text = text[:base + b0] + hi + text[base + b1:]
+        text = text[:base + a0] + lo + text[base + a1:]
+    return text
+
+
 _MONTH_NUM = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
 _ISO_MONTH = re.compile(r"^\s*\**((?:19|20)\d{2})-(\d{2})(?:-\d{2})?\**\s*$")
 _WORD_MONTH = re.compile(r"^\s*\**([A-Za-z]{3})[a-z]*\.?[\s-]+((?:19|20)\d{2})\**\s*$")
@@ -1739,6 +1833,7 @@ def prediction_checks(history: Any, goal: str = "", answer: str = "") -> list[di
     calls = (lambda: check_prediction_chart(history), lambda: check_flat_centre(history),
              lambda: check_grain(goal, history), lambda: check_answer_band(answer, history),
              lambda: check_answer_ranges(answer, history),
+             lambda: check_market_ranges(answer, history),
              lambda: check_signals_gathered(history, goal), lambda: check_league_signals(history),
              lambda: check_fundamentals(history, goal), lambda: check_newest_level(history, goal),
              lambda: check_band_width(history, goal), lambda: check_market_band(history, goal),

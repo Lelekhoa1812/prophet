@@ -239,7 +239,7 @@ def preview(body: bytes, fmt: str) -> dict:
 # gold; it also ended in July 2026 while the live workbook runs to October. A stored download is reused only while it is
 # younger than REUSE_S and was landed by the current LANDING_VERSION (raise it whenever a landing changes).
 REUSE_S = float(os.environ.get("PROPHET_DATASET_REUSE_S", str(12 * 3600)))
-LANDING_VERSION = 3
+LANDING_VERSION = 4
 
 
 def _find_existing(datasets: DatasetStore, source_key: str, digest: str) -> dict | None:
@@ -409,6 +409,16 @@ def rba_months_from_daily(monthly: bytes, daily_raw: bytes, today: str) -> tuple
             break
     if not added:
         return monthly, []
+    # Round 20261129-185831 (AURATE): the answer called November's mean (4.83, three days at 4.60 before the rise to 4.85
+    # on 4 November) "the cash rate target" and the evaluator refused it for the RBA's 4.85. The month's figure is a mean;
+    # the target in force, and the day it took effect, are stated beside it.
+    in_force = days[-1][1]
+    since = days[-1][0]
+    for d, v in reversed(days):
+        if v != in_force:
+            break
+        since = d
+    added[-1]["target_in_force"] = {"value": in_force, "since": since.isoformat(), "as_of": days[-1][0].isoformat()}
     buf = io.StringIO()
     csv.writer(buf, lineterminator="\n").writerows(rows)
     return buf.getvalue().encode("utf-8"), added

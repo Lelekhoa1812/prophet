@@ -205,6 +205,13 @@ def download_open_data_tool(ctx: OpenDataContext, live: LiveMounts) -> Tool:
                 {"note": "these months are in the file; the RBA publishes F1.1 after each month ends, and its figure is "
                          "this business-day mean rounded to two decimals. Keep them in the series: they are rates "
                          "already in force, not forecasts."}]
+            force = daily["added"][-1].get("target_in_force")
+            if isinstance(force, dict):
+                extra["target_in_force"] = (
+                    f"{force['value']} per cent, in force since {force['since']} (F1 daily, to {force['as_of']}). A month's "
+                    "value is the mean of the daily target over its business days, so a month with a change sits between "
+                    "the old and new targets: call it the month's average, and give the target in force as the current "
+                    "target")
         return _result(meta, mount, extra)
     return Tool("download_open_data", run, idempotent=True)
 

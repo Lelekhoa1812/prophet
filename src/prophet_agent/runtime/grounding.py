@@ -951,6 +951,9 @@ _WITHHELD_WORD = re.compile(r"\bwithheld\b|\bwithhold|\bnot (?:a |the )?headline
 _COUNT_NOUNS = (r"(?:months?|weeks?|days?|years?|quarters?|steps?|windows?|origins?|points?|observations?|forecasts?|"
                 r"matches|games|fixtures|rows|runs|simulations|seasons|sources|pages|claims)")
 _TOTAL_LABEL = re.compile(r"\b(?:ages?\s*\d+\s*\+?(?:\s*(?:and over|years))?|both sexes|sexes|sex|persons|all ages)\s*[,:/-]?\s*total\b"
+                          # Round 20261129-185831 (AUUNEMP): "(monthly, seasonally adjusted, total, ages 15+)" describes the
+                          # series. "Total" standing alone as an item of a bracketed or comma list is a dimension label.
+                          r"|(?:(?<=[(,;])|(?<=[(,;]\s))\s*total\s*(?=[,;)])(?![,;]\s*[-\d$\u00a3\u20ac])"
                           r"|\btotal\s*\((?:both sexes|all ages|persons|sexes)[^)]*\)"
                           r"|\btotal\s+(?:unemployment|employment|participation|inflation|labou?r force)?\s*rates?\b"
                           # Round 20261129-150148 (GOLD): "12 origins x 13-step horizons (156 forecast months total)" counts

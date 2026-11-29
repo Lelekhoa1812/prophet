@@ -3114,10 +3114,24 @@ def _periods_before_today(history: list[dict], today: str | None, step_days: flo
         now = dt.date.fromisoformat(str(today)[:10])
     except ValueError:
         return None
+    mps = calendar_months_per_step(step_days)
+    if mps is not None:
+        # Round 20261129-185831 (AUUNEMP, GOLD): a monthly point is dated at its month's start, so October's figure read on
+        # 29 November was 59 days old, more than one and a half steps, and a month was added: 25 steps for "the next 24
+        # months" and 13 for "the next year". The evaluator read November 2026 to October 2028 and refused both packs. A
+        # calendar step counts the whole periods between the last observed one and the current one, whatever day either
+        # is dated on; the current period is the first of the span asked for.
+        gap = (now.year * 12 + now.month - 1) // mps - (last.year * 12 + last.month - 1) // mps - 1
+        return (gap, last.isoformat()) if gap >= 1 else None
     days = (now - last).days
     if days <= 1.5 * step_days:
         return None
     return int(days // step_days), last.isoformat()
+
+
+def calendar_months_per_step(step_days: float) -> int | None:
+    """1 for a monthly step, 3 for a quarterly one, 12 for a yearly one, None for any other step."""
+    return 1 if 27 <= step_days <= 31.5 else 3 if 85 <= step_days <= 93 else 12 if 360 <= step_days <= 367 else None
 
 
 def horizon_note(goal: str, history: list[dict], today: str | None = None) -> str | None:
@@ -3677,7 +3691,8 @@ def _checked_gap_answer(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, histo
 
 
 MECHANICAL_FIXES = frozenset({"answer_causes_cited", "answer_flat_claim_after_tilt", "answer_band_matches_pack",
-                             "market_stated", "answer_team_probability", "answer_ranges_match_pack"})
+                             "market_stated", "answer_team_probability", "answer_ranges_match_pack",
+                             "answer_market_range_matches_benchmark", "answer_table_matches_data"})
 
 
 def _mechanical_fixes(text: str, history: list[dict], claims: list[dict]) -> str:
@@ -3690,11 +3705,13 @@ def _mechanical_fixes(text: str, history: list[dict], claims: list[dict]) -> str
         text = contracts.replace_flat_claims(text, history)
     if "answer_ranges_match_pack" in names:
         text = prediction_quality.fix_named_ranges(text, history)
+    if "answer_market_range_matches_benchmark" in names:
+        text = prediction_quality.fix_market_ranges(text, history)
     if "answer_band_matches_pack" in names:
         text = prediction_quality.replace_band(text, history)
     if "market_stated" in names:
         text = prediction_quality.add_market_sentence(text, history)
-    if "answer_team_probability" in names:
+    if names & {"answer_team_probability", "answer_table_matches_data"}:
         from prophet_agent.runtime import league_table
         text = league_table.strip_team_tables(text, history)
     return text
@@ -3862,6 +3879,11 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
             pruned, n_stale = drop_stale_outside(result["answer"], brief.get("today") if isinstance(brief, dict) else None)
             if n_stale:
                 result = {**result, "answer": pruned}
+        from prophet_agent.runtime import league_table
+        if isinstance(result.get("answer"), str) and league_table.table_markdown(history):
+            # Round 20261129-185831 (EPL): the composer typed an observed table with clubs not in this season and a
+            # simulated one for clubs it never saw; the code tables below hold both, so typed team tables go before grounding.
+            result = {**result, "answer": league_table.strip_team_tables(result["answer"], history)}
         result = _ground_result(result, history + _web_evidence(ctx), goal)
         # A horizon the plan did not use is a note the answer carries, whatever the status: a partial answer names it too.
         hz_note = horizon_note(goal, history, brief.get("today") if isinstance(brief, dict) else None)

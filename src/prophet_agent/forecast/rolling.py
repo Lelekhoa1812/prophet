@@ -164,8 +164,17 @@ def _verdict(base_err: np.ndarray, tsb_err: np.ndarray) -> tuple[dict[str, Any],
             "p_baseline_better": round(st["p_base_better"], 4)}, wins, n_valid
 
 
+SCALE_SEASONS, SCALE_MIN_POINTS = 10, 60
+
+
 def _mase_scale(hist: np.ndarray, m: int) -> float:
-    """The backtest's MASE denominator for one origin: mean absolute change at lag m (one step when m is 1). NaN if flat."""
+    """The backtest's MASE denominator for one origin: mean absolute change at lag m (one step when m is 1) over the last
+    SCALE_SEASONS seasons (at least SCALE_MIN_POINTS points) before the origin. NaN if flat.
+
+    Round 20261129-185831 (SPX): over the whole history the S&P 500's scale came from 1871 onwards, when monthly changes were
+    a fraction of an index point, so a 24-month forecast scored MASE 44.5 and its members 4.2 to 5.6 on the combination's
+    recent scale; the evaluator read the two as contradicting each other. The scale is the size of a recent change."""
+    hist = hist[-max(SCALE_SEASONS * m, SCALE_MIN_POINTS) - m:]
     scale = np.mean(np.abs(hist[m:] - hist[:-m])) if len(hist) > m else np.mean(np.abs(np.diff(hist)))
     return float(scale) if scale > 1e-12 else np.nan
 

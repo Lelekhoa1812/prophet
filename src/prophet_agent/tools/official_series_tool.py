@@ -109,8 +109,24 @@ def _sp500(name: str, fetch: Callable[[str], bytes], save: Callable[..., dict] |
             "figure_label": "real staging data, as published"}
 
 
+def _data_end(vals: list) -> str | None:
+    """The newest period and value, stated once. Round 20261129-185831 (VNUNEMP): the view listed the last eight quarters,
+    2024-Q4 to 2026-Q3, and the answer gave 2.2178 (2026-Q3's value) as 2025-Q3, said the history ended 2025-09, and was
+    refused for the data end; the series itself ran to 2026-Q3."""
+    if not vals or not isinstance(vals[-1], dict):
+        return None
+    r = vals[-1]
+    return f"{r.get('period')}: {r.get('value')} (the newest release; the data end to state in the answer)"
+
+
 def observe(result: dict) -> dict:
     vals = result.get("values", [])
+    if (end := _data_end(vals)) is not None:
+        return {"data_end": end, **_observe(result, vals)}
+    return _observe(result, vals)
+
+
+def _observe(result: dict, vals: list) -> dict:
     if result.get("series") == "sp500_monthly_long":
         return {"series": result.get("label"), "source": result.get("source"), "grain": "monthly",
                 "span": f"{result.get('first')} to {result.get('last')} ({result.get('points')} months)",
@@ -121,7 +137,7 @@ def observe(result: dict) -> dict:
                 "next": ("use this source for backtest_series, calibrate_intervals and forecast_report (monthly, 24 steps "
                          "for two years from data ending this month): its 1,800-odd months give the backtest and the "
                          "interval calibration enough past windows, which FRED's ten years of SP500 do not")}
-    tail = [f"{r['period']}: {r['value']}" for r in vals[-8:]]
+    tail = [f"{r['period']}: {r['value']}" for r in vals[-8:]]          # oldest first
     return {"series": result.get("label"), "source": result.get("source"), "grain": result.get("grain"),
             "span": f"{result.get('first')} to {result.get('last')} ({result.get('points')} quarters)",
             "gaps": result.get("gaps"), "latest": tail, "measure": result.get("measure"),
