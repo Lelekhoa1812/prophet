@@ -2372,3 +2372,22 @@ history cut the interval score by 6.4 and 6.5 % at 60 and 24 months. On Australi
 over-covered (88 %) and scored 1 to 2 % worse, so it applies to the policy rate only. Conditioning the repair on windows
 that started near today's level (localised conformal) moved the interval score by -4.3 to +0.2 % with coverage up to
 1.1 points lower: within noise, not adopted.
+
+### Mission 10, batch 2: live round 20261129-125726 on 628b7be, and the repairs (2026-11-29)
+
+The first round on the repairs from round 111603 took 70 minutes. AURATE ended done_verified again and SPX done_verified for
+the first time; the other four stayed partial. AURATE read the monthly F1.1 series (436 months) and its combination's
+origins now start in 1995, so the general band repair no longer widened; the upper edge still reached 9.95 per cent at 60
+months because the risk-regime repair widened it on the windows that shared today's high policy uncertainty.
+
+| Mission | What happened | Cause | Repair (commit 0873064) |
+|---|---|---|---|
+| AURATE | 60-month range 1.21 to 9.95 %; 57 of 60 table rows were "..." | the regime (Mondrian) widening; the composer abbreviated the table | the regime widening is not applied to a policy or unemployment rate (out of sample: interval score +1.5 and 0.0 % on the cash rate at 24 and 60 months, +3.7 and +8.7 % on unemployment at 24 and 12, coverage up at most one point; the high-uncertainty windows are mostly 2020-21 at the zero bound); placeholder rows fail the table check |
+| AUUNEMP | answer_level_sentence | the answer written after refused finishes never received the stored-result sentences | that path adds them; on the round's answer no blocking claim remains |
+| GOLD | answer_band_matches_pack: "an 80 % range of $3,621 to $4,653" (3,621 is the one-month options range) against a pack ending 3,670 to 5,824 | composer | the first stated range is replaced by the pack's own, printed like the figures it replaces |
+| VNUNEMP | data_is_current: the planner replaced the official series (to 2026-Q3) with an ILOSTAT download ending 2024-Q4 | planner | none yet: the check refused it as it should |
+| EPL | answer_team_probability: Liverpool 7.9 % against simulated 0.0 / 6.8 / 83.5 % | composer | none yet |
+
+Investigated and not adopted: Robert Shiller's monthly S&P 500 file (keyless, from 1871, with earnings and CAPE) would
+lengthen SPX's 121-month history, but both copies found were last saved in September 2023 and September 2024, it needs an
+.xls reader the project does not carry, and it averages each month while the FRED series is a month-end close.
