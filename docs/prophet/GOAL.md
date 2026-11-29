@@ -2455,3 +2455,31 @@ low (a slack proxy). In sample the 24-month changes differ sharply by that dista
 real staging data, empirical quantiles of past changes at each origin from 1998, about 330 origins), the conditioned band
 scored worse than the unconditioned one: interval score +7.1 % at 12 months and +3.3 % at 24, coverage 82 % against 89 and
 95 %. The bins hold too few independent episodes.
+
+### Mission 10, batch 2: live round 20261129-185831 on 95132ba, and the repairs (2026-11-29)
+
+The first round on the round 163137 repairs took 51 minutes; all six missions ended partial again (AURATE and SPX
+not_settled; AUUNEMP, EPL and VNUNEMP blocked by checks; GOLD unverified figures). What the repairs did: SPX used the
+spliced series from 1871, the interval calibration ran on 94 windows and the scenario band ended at 5,604 to 11,137 against
+the options market's wider 24-month range, and nothing else blocked it; the VNUNEMP horizon raise ran (24 to 26) and the
+backtest was redone at 26; EPL had this season's xG and closing prices (the planner fetched football-data.co.uk's file
+itself) and the observed table was appended. Read from each ledger:
+
+| Mission | What happened | Cause | Repair (commit 4bd585e) |
+|---|---|---|---|
+| AUUNEMP, GOLD | the packs ran 25 steps for "the next 2 years" and 13 for "the next year"; the evaluator read November 2026 to October 2028 (24) and refused both | my horizon raise counted to the month two years after today's, and the horizon check agreed only because a monthly point dated at its month's start (October = 2026-10-01) read on 29 November is 59 days old, more than one and a half steps, so a month was added | a calendar step counts the whole periods between the last observed one and the current one, in the check and the raise alike; the current period is the first of the span asked for |
+| AUUNEMP | answer_total_withheld blocked the answer on "(monthly, seasonally adjusted, total, ages 15+)" | the label list did not cover "total" as one item of a series description | "total" standing alone in a bracketed or comma list is a dimension label, unless a figure follows it |
+| GOLD | "GVZ implies a 12-month 10-90 range of $2,847-$5,921" against the benchmark's 12-month 3,029 to 5,563 | the composer worked it from today's 30-day volatility held flat; the range check skips market ranges by design | answer_market_range_matches_benchmark: a range given as the market's must be one of the benchmark's implied ranges, at the span named (12-month, 12m, two-year) or the pack's horizon, and is replaced when it is not. Over every saved round it flags this one and SPX's "5,700-9,000 (12m)" against 5,582 to 9,243, and nothing else |
+| EPL | the composer typed an observed table with clubs not in this season (Ipswich, Southampton, Leicester) and a simulated table for clubs it never saw; answer_table_matches_data and 80 unverified figures | the call named eight clubs and the planner's view held one: the file list, finishing gaps, notes and backtest detail filled the 3,250-character budget, so seven named rows were dropped | the view trims those fields first (and shortens its own note) before any named row; eight named clubs, or all twenty, now fit; typed team tables give way to the code tables before grounding, and the table check is a mechanical fix too |
+| VNUNEMP | the answer gave 2.2178 (2026-Q3) as 2025-Q3 and said the history ended 2025-09; data_end_stated blocked it | the series ran to 2026-Q3; the view listed the last eight quarters oldest first and the composer mislabelled them | the official series view states its newest period and value first, as the data end |
+| AURATE | the answer called November's 4.83 "the cash rate target"; the evaluator refused it for the RBA's 4.85 | 4.83 is November's mean of the daily target, three days at 4.60 before the rise on 4 November | the landing keeps the target in force and the day it took effect beside the month's mean, and the download tells the planner to call the month's figure an average; landing version 4 |
+| SPX | the answer said TimesFM scored MASE 44.5 against drift's 47.2 and listed the members at 4.24 to 5.64; the evaluator read a contradiction | two scales: the rolling backtest divided by the mean 12-month change over the whole history (from 1871, a fraction of an index point), the combination by recent changes | the rolling backtest's and the price block's scales are the mean change over the last ten seasons (at least 60 points) before each origin. Per-origin model rankings are unchanged; averages over origins weight them more evenly. MASE figures before and after this commit are on different scales |
+
+Still open: AURATE's raw band reaches 2.45 % to 10.55 % at five years (calibration cannot run on four past 60-month
+windows). Measured on F1.1 from January 1993 (real staging data, 347 overlapping five-year spans), five-year changes ran
+from -2.72 to +2.85 points between the 10th and 90th percentiles, with the largest rise +4.73; the band's upper edge is a rise
+of +5.72 from 4.83. An empirical-change band is the candidate, to be scored out of sample against TimesFM's raw band before
+it is adopted; VNUNEMP's lower edge of 1.05 % at 26 months from a
+monthly path derived from 27 quarters; AUUNEMP's research lane reported 4.1 % for October 2026, which is the October 2024
+figure (the series gives 4.87 % for October 2026, consistent with the OECD's harmonised rate on FRED, 4.72 % for
+September), and the answer kept the series' figure; research lanes still return little when the search backends cool down.
