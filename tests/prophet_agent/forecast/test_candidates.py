@@ -126,7 +126,9 @@ def test_report_draws_the_combination_and_says_what_it_weighed(monkeypatch):
     out = rt._combination_centre(fc, values, {"goal": "Forecast Australia's unemployment rate", "source": {}}, "u")
     centre = out["centre"]
     assert centre["rule"] == "combination" and out["combination_check"]["adopt"]
-    assert {w["name"] for w in centre["weights"]} >= {"naive", "drift", "mean_reversion", "timesfm"}
+    # Unemployment leaves drift out (measured 2026-11-30 on three unemployment series; NO_DRIFT_DOMAINS).
+    names = {w["name"] for w in centre["weights"]}
+    assert names >= {"naive", "mean_reversion", "timesfm"} and "drift" not in names
     assert any("could not be built" in n for n in centre["notes"])          # the vacancy data was offline, and it says so
     note = rt._method_note({}, centre)
     assert "weighted average of the quantiles" in note and "equal weights" in note

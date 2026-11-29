@@ -325,3 +325,16 @@ def test_k_an_abs_catalogue_number_is_neither_a_latest_value_nor_a_figure():
     assert not [c for c in contracts._latest_and_end(text, [rec]) if c["name"] == "answer_latest_value"]
     assert grounding.figures("Labour force (ABS Labour Force (6202.0)) and ABS cat. no. 6401.0") == []
     assert grounding.figures("the index rose to 6202.0") == ["6202.0"]
+
+
+# ---------------------------------------------------------------- L: unemployment combinations leave drift out
+
+
+def test_l_unemployment_has_no_drift_member_and_the_cash_rate_keeps_it():
+    import numpy as np
+    from prophet_agent.forecast import candidates as cd
+    y = list(4.0 + 0.1 * np.sin(np.arange(200) / 7.0))
+    lab, _, _ = cd.build(y, [], domain="labour_market", place="Australia")
+    rate, _, _ = cd.build(y, [], domain="policy_rate", place="Australia")
+    assert "drift" not in {c.name for c in lab} and "mean_reversion" in {c.name for c in lab}
+    assert "drift" in {c.name for c in rate}

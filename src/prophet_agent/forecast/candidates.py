@@ -179,11 +179,22 @@ def banded(name: str, kind: str, y: np.ndarray, path: Callable[[int, int], np.nd
 
 # ---------------------------------------------------------------- rules
 
-def rule_candidates(y: np.ndarray, *, log: bool, season: int | None, mean_reverting: bool) -> list[Candidate]:
+# Targets whose combination leaves out the drift rule. Measured (2026-11-30, real staging data: the combination re-run with
+# and without drift at every origin forecast_report uses): unemployment improved on every series and horizon tried,
+# Australia (RBA H5) -1.6 % and -0.6 % interval score at 24 and 12 months, the United States (FRED UNRATE) -1.7 % and -2.1 %,
+# New Zealand (quarterly) -2.7 % and -1.9 % at 8 and 4 quarters. The cash rate (RBA F1.1) scored +1.2 % worse at 60 months
+# without it (-0.6 % at 24), so it keeps drift. A damped drift and an AR(1) anchored to the 20-year mean were mixed.
+NO_DRIFT_DOMAINS = ("labour_market",)
+
+
+def rule_candidates(y: np.ndarray, *, log: bool, season: int | None, mean_reverting: bool,
+                    drift: bool = True) -> list[Candidate]:
     def naive(t, h):
         return np.full(h, y[t - 1])
 
-    def drift(t, h):
+    with_drift = drift
+
+    def drift_path(t, h):
         x = y[max(0, t - 61):t]
         if log:
             x = x[x > 0]
@@ -192,8 +203,9 @@ def rule_candidates(y: np.ndarray, *, log: bool, season: int | None, mean_revert
         d = np.mean(np.diff(x)) if len(x) > 2 else 0.0
         return y[t - 1] + d * np.arange(1, h + 1)
 
-    out = [banded("naive", "rule", y, naive, log=log, note="the last value, held"),
-           banded("drift", "rule", y, drift, log=log, note="the mean change of the last five years, continued")]
+    out = [banded("naive", "rule", y, naive, log=log, note="the last value, held")]
+    if with_drift:
+        out.append(banded("drift", "rule", y, drift_path, log=log, note="the mean change of the last five years, continued"))
     if season and season >= 2:
         m = int(season)
 
@@ -577,7 +589,8 @@ def build(values: Any, dates: list[str], *, domain: str, place: str | None, targ
     y = np.asarray(values, dtype=float)
     log = domain in LEVEL_LOG_DOMAINS and bool((y > 0).all())
     notes: list[str] = []
-    cands = rule_candidates(y, log=log, season=season, mean_reverting=domain in MEAN_REVERTING)
+    cands = rule_candidates(y, log=log, season=season, mean_reverting=domain in MEAN_REVERTING,
+                            drift=domain not in NO_DRIFT_DOMAINS)
     if engine is not None:
         cands.append(timesfm_candidate(y, engine))
         usable = {}
