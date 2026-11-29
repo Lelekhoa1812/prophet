@@ -37,6 +37,15 @@ from prophet_agent.forecast.metrics import QS
 Z = norm.ppf(QS)
 LOOKBACK = 120          # past origins whose errors make a rule's band
 MIN_ERRORS = 8          # fewer errors at a step than this: a normal band from the one-step changes instead
+# A member's band at step k is the spread of its errors at k over the last LOOKBACK origins, but only LOOKBACK - k of them end
+# before the origin and they overlap by k - 1 steps, so at 60 months it rests on about one independent window. Round
+# 20261129-232627 (AURATE): the reaction function's 10-90 band held 26 % of outcomes at 60 months. Each quantile is now kept
+# at least as far from the centre as a random walk's, whose one-step scale is the MAD of the last FLOOR_WINDOW one-step
+# changes (times 1.4826), or their standard deviation when the MAD is zero (a policy rate moves in steps). Measured
+# (2026-11-30, real staging data, combination interval score against no floor): RBA cash rate -2.9 % at 60 months and
+# -0.8 % at 24; RBA unemployment -1.0 % and -0.8 % at 24 and 12; FRED UNRATE -0.3 % and -0.3 %; NZ unemployment -0.0 %
+# at 8 and 4 quarters. The standard deviation alone over-widened US unemployment (+1.3 % and +4.3 %: the 2020 spike).
+FLOOR_WINDOW = 240
 FRED_CSV = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={id}"
 RBA_CSV = "https://www.rba.gov.au/statistics/tables/csv/{table}-data.csv"
 ABS_JV = "https://data.api.abs.gov.au/rest/data/ABS,JV,1.0/M1.7.TOT.20.AUS.Q?format=csvfilewithlabels"
@@ -168,8 +177,21 @@ class _PathBand:
             else:
                 qq = sd1 * np.sqrt(k + 1) * Z
             q[k] = qq
+        floor = _walk_scale(steps) * np.sqrt(np.arange(1, h + 1))[:, None] * Z[None, :]
+        q = np.where(floor < 0, np.minimum(q, floor), np.where(floor > 0, np.maximum(q, floor), q))
         q = np.maximum.accumulate(np.sort(q, axis=1), axis=1)
         return np.exp(np.log(centre)[:, None] + q) if self.log else centre[:, None] + q
+
+
+def _walk_scale(steps: np.ndarray) -> float:
+    """The one-step scale of the band floor: 1.4826 times the MAD of the last FLOOR_WINDOW changes, or their standard
+    deviation when the MAD is zero."""
+    s = np.asarray(steps[-FLOOR_WINDOW:], dtype=float)
+    s = s[np.isfinite(s)]
+    if len(s) < 3:
+        return 0.0
+    mad = 1.4826 * float(np.median(np.abs(s - np.median(s))))
+    return mad if mad > 0 else float(np.std(s, ddof=1))
 
 
 def banded(name: str, kind: str, y: np.ndarray, path: Callable[[int, int], np.ndarray], *, log: bool,

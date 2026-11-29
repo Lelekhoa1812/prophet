@@ -495,6 +495,27 @@ def _lead_text(answer: str) -> str:
     return answer[:cut.start()] if cut else answer
 
 
+# Round 20261130-101126 (AUUNEMP): "the forecast centre stays near 4.8-4.9%" was refused as a range of no step; it is the
+# span of the centre line (4.817 to 4.849), and the sentence went on to quote each step's own band.
+_CENTRE_SPAN = re.compile(r"\b(?:centre|center|central|median|midpoint|point forecast|centre line|middle)\b", re.I)
+
+
+def _brackets_centre(pm: re.Match, rows: list[dict]) -> bool:
+    """The pair, at its written precision, spans the centre line's lowest and highest values and no more than a rounding
+    step beyond them."""
+    pts = [r["point"] for r in rows if isinstance(r.get("point"), (int, float))]
+    if not pts:
+        return False
+    lo_tok, hi_tok = pm.group(1).replace(",", ""), pm.group(2).replace(",", "")
+    try:
+        a, b = float(lo_tok), float(hi_tok)
+    except ValueError:
+        return False
+    step = max(0.5 * 10 ** (-(len(lo_tok.split(".")[1]) if "." in lo_tok else 0)),
+               0.5 * 10 ** (-(len(hi_tok.split(".")[1]) if "." in hi_tok else 0)))
+    return a - step <= min(pts) and max(pts) <= b + step and min(pts) - a <= 2 * step + 1e-9 and b - max(pts) <= 2 * step + 1e-9
+
+
 def _range_findings(answer: str, history: Any) -> tuple[list[dict], list[dict]] | None:
     """(named, unnamed) range pairs of the answer's lead that the delivered pack does not hold. A named pair is one the text
     beside it ties to a step (month 1, October 2027); it must equal that step's 10th and 90th percentiles. An unnamed pair
@@ -526,6 +547,8 @@ def _range_findings(answer: str, history: Any) -> tuple[list[dict], list[dict]] 
             if _OTHER_RANGE.search(before[-80:]) or any(_rounds_to(pm.group(1), x) and _rounds_to(pm.group(2), y)
                                                        for x, y in extra):
                 continue          # the market's, a bank's or the scenario base case's range, named as such
+            if _CENTRE_SPAN.search(re.split(r"[;(]|\bbut\b|\bwhile\b", before)[-1]) and _brackets_centre(pm, rows):
+                continue          # the span of the centre line over the horizon ("the centre stays near 4.8-4.9%")
             after = sent[pm.end():pm.end() + 60]
             nxt = next(_value_pairs(after), None)
             after = after[:nxt.start()] if nxt else after

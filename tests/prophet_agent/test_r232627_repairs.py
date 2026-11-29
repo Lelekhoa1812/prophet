@@ -471,3 +471,40 @@ def test_p_members_ending_far_apart_are_stated_and_the_sentence_fixes_it():
     close = {**fc, "result": {**fc["result"], "combination": {**fc["result"]["combination"], "members_final_median": {
         "reaction_function": [4.0, 5.4], "drift": [4.9, 5.8], "timesfm": [4.5, 5.5]}}}}
     assert pq.check_members_stated(bad, [close]) is None
+
+
+# ---------------------------------------------------------------- Q: a member's long-horizon band has a random-walk floor
+
+
+def test_q_a_member_band_is_at_least_a_random_walk_band():
+    """Round 20261129-232627 (AURATE): the reaction function's band held 26 % at 60 months. Synthetic series."""
+    import numpy as np
+    from prophet_agent.forecast import candidates as cd
+    rng = np.random.default_rng(0)
+    y = 5 + np.cumsum(rng.normal(0, 0.1, 400))
+    q = cd._PathBand(y, lambda t, h: np.full(h, y[t - 1]), False, False)(400, 60)
+    scale = cd._walk_scale(np.diff(y))
+    assert abs(scale - 0.1) < 0.02
+    assert q[-1, 8] - q[-1, 4] >= scale * np.sqrt(60) * cd.Z[8] - 1e-9
+    steps = np.array([0.0] * 200 + [0.25] * 6 + [-0.25] * 4)        # a policy rate: most months unchanged
+    assert cd._walk_scale(steps) == float(np.std(steps, ddof=1))
+
+
+# ---------------------------------------------------------------- R: AUUNEMP's two false holds in round 20261130-101126
+
+
+def test_r_the_centre_lines_span_and_a_spike_response_are_not_refused():
+    from prophet_agent.runtime import grounding
+    rows = [{"date": "2026-11-01", "point": 4.849, "q10": 4.625, "q90": 5.051},
+            {"date": "2028-10-01", "point": 4.817, "q10": 2.848, "q90": 5.921}]
+    fc = {"kind": "tool", "tool": "forecast_report", "args": {},
+          "result": {"forecast": {"point": [r["point"] for r in rows],
+                                  "quantiles": {"0.1": [r["q10"] for r in rows], "0.9": [r["q90"] for r in rows]},
+                                  "future_dates": [r["date"] for r in rows]}}}
+    ok = ("Over the next two years the forecast centre stays near 4.8–4.9%, but the likely range widens from 4.625–5.051% "
+          "in November 2026 to 2.848–5.921% by October 2028.")
+    assert pq.check_answer_ranges(ok, [fc])["ok"]
+    wide = "Over the next two years the forecast centre stays near 3.9–5.9%, with a range of 2.848–5.921% by October 2028."
+    assert not pq.check_answer_ranges(wide, [fc])["ok"]
+    assert grounding.denied_findings("High-EPU regimes showed wider bands; no separate spike response was measured.") == []
+    assert grounding.denied_findings("There were no outliers in the series.")

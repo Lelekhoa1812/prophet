@@ -674,6 +674,13 @@ _NONE_AFTER = re.compile(r"^[^.;\n]{0,40}?(?::\s*(?:none|no)\b|\b(?:none|not|nev
                          r"flagged|seen|identified|present|observed)\b)", re.I)
 
 
+# Round 20261130-101126 (AUUNEMP): "no separate spike response was measured" (of policy-uncertainty regimes) was read as
+# "no outliers". A scan word that qualifies another noun names that thing, not the scan's finding.
+_TOPIC_MODIFIES = re.compile(r"\s+(?:responses?|risks?|scenarios?|tests?|models?|regimes?|effects?|premi(?:um|a)|"
+                             r"probabilit(?:y|ies)|channels?|filters?|dummy|dummies|terms?|components?|analys[ie]s|"
+                             r"method|adjustments?|windows?|events?|reactions?|pass-through)\b", re.I)
+
+
 def denied_findings(answer: str) -> list[tuple[str, str, bool]]:
     """(topic, sentence, strong_only) for each scan topic the answer says is absent: "no level shifts, outliers or missing
     values", "Level shifts / regime changes: None detected". strong_only is True for "no major outliers", which denies only
@@ -689,7 +696,7 @@ def denied_findings(answer: str) -> list[tuple[str, str, bool]]:
             after = rest[len(window):]
             for topic, pat in SCAN_TOPICS.items():
                 hit = pat.search(window)
-                if not hit or _TREATED_AFTER.match(window[hit.end():] + after):
+                if not hit or _TREATED_AFTER.match(window[hit.end():] + after) or _TOPIC_MODIFIES.match(window[hit.end():]):
                     continue
                 out.append((topic, unit.strip(), bool(_STRONG.match(window))))
         for topic, pat in SCAN_TOPICS.items():
