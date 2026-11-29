@@ -3705,7 +3705,8 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
 ANSWER_SCOPED = frozenset({"answer_table_matches_data", "data_end_stated", "answer_band_matches_pack",
                            "league_claims_match_fit", "market_stated", "answer_forecast_table_matches_pack",
                            "answer_ranges_match_pack", "answer_market_range_matches_benchmark",
-                           "combination_stated", "calibration_stated", "risk_stated", "answer_current_rate"})
+                           "combination_stated", "calibration_stated", "risk_stated", "answer_current_rate",
+                           "members_stated"})
 
 
 def _gap_answer_claims(text: str, history: list[dict], goal: str) -> list[dict]:
@@ -3741,7 +3742,7 @@ def _checked_gap_answer(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, histo
     return text, wrong
 
 
-STATED_FIXES = frozenset({"combination_stated", "calibration_stated", "risk_stated"})
+STATED_FIXES = frozenset({"combination_stated", "calibration_stated", "risk_stated", "members_stated"})
 MECHANICAL_FIXES = frozenset({"answer_causes_cited", "answer_flat_claim_after_tilt", "answer_band_matches_pack",
                              "market_stated", "answer_team_probability", "answer_ranges_match_pack",
                              "answer_market_range_matches_benchmark", "answer_table_matches_data",

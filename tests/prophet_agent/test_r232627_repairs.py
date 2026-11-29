@@ -448,3 +448,26 @@ def test_o_a_query_every_backend_timed_out_on_is_asked_again(monkeypatch):
     assert waits == [rt.RETRY_WAIT_S] and out["retried_queries"] == 1
     assert calls.count("gold timeout price") == 2 and calls.count("gold nothing price") == 1
     assert out["sources"]
+
+
+# ---------------------------------------------------------------- P: members that end far apart are stated
+
+
+def test_p_members_ending_far_apart_are_stated_and_the_sentence_fixes_it():
+    """Round 20261129-232627 (AURATE): members ended between 2.55 (reaction function) and 9.56 (drift) at 60 months.
+    Every figure here is synthetic."""
+    fc = {"kind": "tool", "tool": "forecast_report", "args": {},
+          "result": {"combination": {"weights": {"reaction_function": 0.3, "drift": 0.3, "timesfm": 0.4},
+                                     "members_final_median": {"reaction_function": [4.0, 2.5], "drift": [4.9, 9.5],
+                                                              "timesfm": [4.5, 5.5]}},
+                     "forecast": {"quantiles": {"0.1": [4.0, 1.8], "0.5": [4.6, 5.6], "0.9": [5.0, 7.4]},
+                                  "future_dates": ["2026-12-31", "2031-11-30"]}}}
+    bad = "The cash rate centre ends at 5.60 % in November 2031, within 1.80 to 7.40 %."
+    c = pq.check_members_stated(bad, [fc])
+    assert c and not c["ok"] and "reaction_function 2.50" in c["detail"] and "drift 9.50" in c["detail"]
+    fixed = goal._mechanical_fixes(bad, [fc], [c])
+    assert "reaction_function ends at 2.50 (weight 30.0%)" in fixed and "by 2031-11-30" in fixed
+    assert pq.check_members_stated(fixed, [fc])["ok"]
+    close = {**fc, "result": {**fc["result"], "combination": {**fc["result"]["combination"], "members_final_median": {
+        "reaction_function": [4.0, 5.4], "drift": [4.9, 5.8], "timesfm": [4.5, 5.5]}}}}
+    assert pq.check_members_stated(bad, [close]) is None

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import bisect
 import json
+import math
 import os
 import re
 from pathlib import Path
@@ -2167,6 +2168,7 @@ def prediction_checks(history: Any, goal: str = "", answer: str = "") -> list[di
              lambda: check_combination_stated(answer, history), lambda: check_league_backtest_stated(answer, history),
              lambda: check_calibration_stated(answer, history), lambda: check_scenarios_traced(answer, history),
              lambda: check_risk_stated(answer, history), lambda: check_combination_claims(answer, history),
+             lambda: check_members_stated(answer, history),
              lambda: check_series_column(history, goal), lambda: check_forecast_table(answer, history))
     for fn in calls:
         try:
@@ -2176,6 +2178,71 @@ def prediction_checks(history: Any, goal: str = "", answer: str = "") -> list[di
         if c is not None:
             out.append(c)
     return out
+
+
+MEMBERS_SPREAD_SHARE = 0.5   # members whose end values spread over this share of the band's width must be stated
+
+
+def _fmt_level(v: float) -> str:
+    return f"{v:,.0f}" if abs(v) >= 100 else f"{v:.2f}"
+
+
+def members_spread(history: Any) -> dict | None:
+    """The combination's members at the last step against the delivered centre and band, from the newest forecast_report."""
+    for h in reversed(_flatten(history)):
+        r = _ok_result(h, "forecast_report")
+        if not isinstance(r, dict):
+            continue
+        comb = r.get("combination") if isinstance(r.get("combination"), dict) else {}
+        full = h.get("full") if isinstance(h.get("full"), dict) else r
+        fc = full.get("forecast") if isinstance(full.get("forecast"), dict) else {}
+        members = comb.get("members_final_median")
+        if not isinstance(members, dict):
+            centre = fc.get("centre") if isinstance(fc.get("centre"), dict) else {}
+            members = centre.get("members_final")
+        if not isinstance(members, dict):
+            return None
+        ends = {str(k): float(v[-1]) for k, v in members.items()
+                if isinstance(v, list) and v and isinstance(v[-1], (int, float)) and math.isfinite(v[-1])}
+        q = fc.get("quantiles") if isinstance(fc.get("quantiles"), dict) else {}
+        lo, hi = q.get("0.1"), q.get("0.9")
+        mid = q.get("0.5") or fc.get("point")
+        if len(ends) < 3 or not (isinstance(lo, list) and lo and isinstance(hi, list) and hi and isinstance(mid, list) and mid):
+            return None
+        dates = fc.get("future_dates") or []
+        weights = comb.get("weights") if isinstance(comb.get("weights"), dict) else {}
+        return {"ends": ends, "weights": {str(k): float(v) for k, v in weights.items() if isinstance(v, (int, float))},
+                "centre": float(mid[-1]), "lo": float(lo[-1]), "hi": float(hi[-1]),
+                "spread": max(ends.values()) - min(ends.values()), "width": float(hi[-1]) - float(lo[-1]),
+                "end_date": str(dates[-1])[:10] if dates else None}
+    return None
+
+
+def check_members_stated(answer: str, history: Any) -> dict | None:
+    """When the combination's members end far apart, the answer says where the lowest and the highest end.
+
+    Motivation (round 20261129-232627, AURATE): at 60 months the members ended at 2.55 % (the reaction function on inflation
+    and unemployment gaps), 5.28 (mean reversion), 5.56 (TimesFM), 7.06 (the market path) and 9.56 (drift); the weights were
+    near equal and the delivered centre, 5.48 %, read as one view. Where the fundamentals model and the trend rules
+    disagree is the forecast's main uncertainty, and the reader must see it. Logic: with members whose end values spread
+    over MEMBERS_SPREAD_SHARE of the delivered 10-90 width, the answer names the lowest and the highest member and states
+    their end values. None otherwise."""
+    if not answer:
+        return None
+    ms = members_spread(history)
+    if not ms or ms["width"] <= 0 or ms["spread"] < MEMBERS_SPREAD_SHARE * ms["width"]:
+        return None
+    low = min(ms["ends"].items(), key=lambda kv: kv[1])
+    high = max(ms["ends"].items(), key=lambda kv: kv[1])
+    missing = [f"{k} {_fmt_level(v)}" for k, v in (low, high)
+               if not (_alias(k).search(answer) or (k.startswith("timesfm") and "timesfm" in answer.lower()))
+               or not _stated(answer, v)]
+    if not missing:
+        return _check("members_stated", True, f"the answer gives the lowest ({low[0]}) and highest ({high[0]}) member ends")
+    return _check("members_stated", False,
+                  f"the combination's members end {_fmt_level(ms['spread'])} apart ({_fmt_level(low[1])} to "
+                  f"{_fmt_level(high[1])}), {ms['spread'] / ms['width']:.0%} of the band's width; the answer does not give "
+                  f"{', '.join(missing)}. Say where each forecaster ends and which of them rests on fundamentals")
 
 
 def _newest_combination(history: Any) -> dict | None:
@@ -2218,6 +2285,15 @@ def stated_sentences(history: Any, names: set[str]) -> list[str]:
         if band.get("widened"):
             sentence += " The band was widened tail by tail to correct that record."
         out.append(sentence)
+    if "members_stated" in names and (ms := members_spread(history)):
+        order = sorted(ms["ends"].items(), key=lambda kv: kv[1])
+        when = f" by {ms['end_date']}" if ms["end_date"] else " at the last step"
+        out.append(f"Where the forecasters disagree{when}: "
+                   + ", ".join(f"{k} ends at {_fmt_level(v)}" + (f" (weight {100 * ms['weights'][k]:.1f}%)"
+                                                                 if k in ms["weights"] else "") for k, v in order)
+                   + f"; the combined centre is {_fmt_level(ms['centre'])} with a 10-90% range of {_fmt_level(ms['lo'])} "
+                   f"to {_fmt_level(ms['hi'])}. Their spread, {_fmt_level(ms['spread'])}, is "
+                   f"{ms['spread'] / ms['width']:.0%} of the band's width.")
     if "risk_stated" in names:
         for h in reversed(_flatten(history)):
             r = _ok_result(h, "risk_regime")
