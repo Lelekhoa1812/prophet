@@ -1412,15 +1412,43 @@ def check_table_cells(answer: str, history: Any) -> dict | None:
 # (goal pattern, sentence target) for priced assets whose news quotes the level in plain numbers.
 _QUOTED_ASSETS = (
     (re.compile(r"\bgold\b|\bxau\b", re.I), re.compile(r"\bgold\b|\bxau", re.I)),
-    (re.compile(r"s\s*&\s*p\s*500|\bspx\b|\bsp500\b", re.I), re.compile(r"s\s*&\s*p\s*500|\bspx\b", re.I)),
+    (re.compile(r"s\s*&\s*p\s*500|\bspx\b|\bsp500\b", re.I),
+     re.compile(r"(?:s\s*&\s*p\s*500|\bspx\b)(?!\s+(?:utilities|energy|financials?|health|information|industrials?|"
+                r"materials|real estate|consumer|communication|equal|growth|value|dividend|esg|vix|volatility|"
+                r"sector|low vol|momentum|quality|pure|top \d))", re.I)),
 )
+# Round 20261129-232627 (SPX): one sentence quotes several indices ("the Nasdaq Composite leaped 6.51% to close at
+# 24,089.56, while the S&P 500 jumped 4.73% to 7,237.17"), and the first level in it was read as the S&P 500's. A quote is
+# now read only from the clause after the asset's name, up to the next index or asset named.
+_OTHER_ASSET = re.compile(r"\b(?:nasdaq|dow\b|djia|russell|ftse|nikkei|dax|stoxx|cac|hang seng|asx|kospi|nifty|sensex|"
+                          r"topix|tsx|bitcoin|ether|treasur\w*|yields?\b|oil|crude|brent|wti|silver|copper|platinum|"
+                          r"palladium|dollar index|dxy|vix|euro\b|yen\b)", re.I)
 _QUOTE = re.compile(r"\b(?:trad\w*|settled|closed|ended|rose|fell|slipp\w*|dipp\w*|dropp\w*|gain\w*|los[ets]\w*|up|down|"
-                    r"was|is|at|near|around)\b[^.$\n]{0,25}?\$?\s?(?P<v>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{4,5}(?:\.\d+)?)"
+                    r"was|is|at|near|around|to)\b[^.$\n]{0,25}?\$?\s?(?P<v>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{4,5}(?:\.\d+)?)"
                     r"(?!\d|,\d|\s*(?:%|per ?cent|bp|basis|tonnes|t\b|million|billion|baht))", re.I)
 _NOT_A_QUOTE = re.compile(r"\brecord\b|\bpeak\b|\btarget|\bforecast|\bsupport\b|\bresistance\b|\bline in\b|\btoward|"
                           r"\bbelow\b|\babove\b|\bhigh of\b|\blow of\b|\baverage|\brealized\b|\breach\w*|\bby (?:end|december|"
                           r"january|the end)|\bfrom \$|[₹€£¥]|\bper gram\b|\brupees?\b|\byuan\b|\bbaht\b|\bA\$|\bC\$|\bAUD\b|\bINR\b", re.I)
 QUOTE_RATIO = 1.5      # the series' last value and the median quote may differ by this factor before the check holds
+
+
+def _asset_quote(sentence: str, asset: re.Pattern) -> float | None:
+    """The level a sentence quotes for the asset: the first quote in the clause after the asset's name, before another
+    index or asset is named. A plain four-digit number from 1900 to 2100 with no comma, decimals or currency sign is a year
+    ("for the quarter ended September 30, 2026"), not a level."""
+    for name in asset.finditer(sentence):
+        clause = sentence[name.start():name.end() + 140]
+        other = _OTHER_ASSET.search(clause, name.end() - name.start())
+        if other:
+            clause = clause[:other.start()]
+        for m in _QUOTE.finditer(clause):
+            raw = m.group("v")
+            value = float(raw.replace(",", ""))
+            if ("," not in raw and "." not in raw and 1900 <= value <= 2100
+                    and not clause[:m.start("v")].rstrip().endswith("$")):
+                continue
+            return value
+    return None
 
 
 def check_price_anchor(history: Any, goal: str = "") -> dict | None:
@@ -1460,11 +1488,11 @@ def check_price_anchor(history: Any, goal: str = "") -> dict | None:
             if date < end:
                 continue
             for sentence in re.split(r"(?<=[.!?])\s+|\n+", text):
-                if not asset.search(sentence) or _LEVEL_FUTURE.search(sentence) or _NOT_A_QUOTE.search(sentence):
+                if _LEVEL_FUTURE.search(sentence) or _NOT_A_QUOTE.search(sentence):
                     continue
-                m = _QUOTE.search(sentence)
-                if m:
-                    quotes.append((float(m.group("v").replace(",", "")), date, sentence.strip()[:160]))
+                v = _asset_quote(sentence, asset)
+                if v is not None:
+                    quotes.append((v, date, sentence.strip()[:160]))
     uniq = list({(q[0], q[1]): q for q in quotes}.values())
     if len(uniq) < 3:
         return None

@@ -338,3 +338,27 @@ def test_l_unemployment_has_no_drift_member_and_the_cash_rate_keeps_it():
     rate, _, _ = cd.build(y, [], domain="policy_rate", place="Australia")
     assert "drift" not in {c.name for c in lab} and "mean_reversion" in {c.name for c in lab}
     assert "drift" in {c.name for c in rate}
+
+
+# ---------------------------------------------------------------- M: a quote belongs to the index it follows
+
+
+def test_m_the_sp500_level_is_read_from_its_own_clause_and_a_year_is_not_a_level():
+    """Round 20261129-232627 (SPX): the Nasdaq's 24,089.56 and the year in "quarter ended September 30, 2026" were read as
+    S&P 500 levels, so a series ending at 7,397.88 was held as the wrong asset for the last four evaluations."""
+    def page(date, text):
+        return {"kind": "tool", "tool": "web_research", "args": {},
+                "result": {"sources": [{"url": f"https://news.example/{date}", "date": date, "text": text}]}}
+    pages = [page("2026-11-24", "The Nasdaq Composite leaped 6.51% to close at 24,089.56, while the S&P 500 jumped 4.73% "
+                                "to 7,237.17, and the Russell 2000 rose 3.40% to 2,669.66."),
+             page("2026-11-25", "The Dow gained 424.52 points to close at 50,019.83, while the S&P 500 fell 0.50% to 7,201.18."),
+             page("2026-11-26", "The Nasdaq Composite was down 0.6% at 23,585.80, the S&P 500 was down 0.3%."),
+             page("2026-11-27", "The fund lagged the S&P 500 Utilities Index for the quarter ended September 30, 2026. "
+                                "The S&P 500 closed at 7,150.40 on Friday.")]
+    fc = {"kind": "tool", "tool": "forecast_report", "args": {},
+          "result": {"forecast": {"last_observed": {"date": "2026-11-01", "value": 7397.88}, "dates": ["2026-12-01"]}}}
+    c = pq.check_price_anchor([fc] + pages, "Forecast the S&P 500 monthly over the next 24 months")
+    assert c and c["ok"] and "median of 7201.18" in c["detail"] and "3 quotes" in c["detail"]
+    target = pq._QUOTED_ASSETS[1][1]
+    assert pq._asset_quote("The S&P 500 Utilities Index ended 2026 at 410.2.", target) is None
+    assert pq._asset_quote("The S&P 500 ended 2026 near 7,100.", target) == 7100.0

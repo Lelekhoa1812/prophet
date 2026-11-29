@@ -2534,3 +2534,55 @@ would read 2.15 % to 2.38 % instead of 2.17 % to 2.34 %.
 Still open: research pages older than the data (AURATE's 4.35 %,
 GOLD's "Goldman $3,200 by end-2027" with gold at $4,105) reach the driver map without a date check against the series; the
 evaluator still judges from a compacted history when the pinned facts do not cover the point it raises.
+
+### Mission 10, batch 3: live round 20261129-232627 on aa9fd55 (the laptop slept), and the repairs (2026-11-30)
+
+The round started at 23:26 and ran through the night with the machine asleep for about ten hours, so every mission's
+minutes (GOLD 642, SPX 645) include the sleep. GOLD completed (done_verified); AURATE, AUUNEMP, EPL, VNUNEMP and SPX ended
+partial. Read from each ledger and replayed with the finish checks, plus an audit of the driver maps of the last eleven
+rounds:
+
+| Mission | What happened | Cause | Repair (commits 38e7cdf, 2af9a10 and the batch 3 commit) |
+|---|---|---|---|
+| all | segments ran out of allowance after the machine woke | the deadline read `time.monotonic()`, which on macOS stops while the machine sleeps, but the allowance was set before the sleep and compared across it | the runner's allowance and `seconds_left` both read the monotonic clock, so sleep spends nothing; test A |
+| AUUNEMP | plans refused with "call_tool needs tool" | the planner wrote the tool under `name` | the plan schema takes `tool` or `name` and the action moves `name` to `tool`; test B |
+| all | 68 of 103 driver-map benchmarks (eleven rounds) held figures no page the mission read gives ("IMF WEO October 2026: Australia unemployment 4.2 % 2026, 4.4 % 2027" with the IMF page a 404) | driver_map took the benchmarks the planner wrote; nothing traced a figure to its source | `ground_benchmarks` traces each benchmark's figures (two thirds of them, at the page's written precision) to the cited step, lane, URL or tool; a figure no read source holds, or a page older than the data, is dropped with a note before the call; only traced benchmarks count for the fundamentals check; tests C and D |
+| AURATE, GOLD | old pages reached the driver map (the cash rate's 4.35 % from 2023; "Goldman $3,200 by end-2027" with gold at $4,105) | research results carried no comparison with the series' data end | research sources older than the forecast's data end are marked `older_than_data` and sorted last; web research gets the data end filled in when the planner leaves it out; test E |
+| AUUNEMP, AURATE | no official projection to compare the forecast with | no keyless source for one had been wired in | `official_outlook` reads the IMF World Economic Outlook from the keyless DataMapper API (unemployment, inflation, growth, fiscal and current-account lines; the vintage from the indicators list); it runs automatically for labour-market and policy-rate goals, counts as a traced benchmark, and the pack facts set the IMF unemployment projection beside the forecast's calendar-year means; test F |
+| VNUNEMP | "combination not scorable" on 27 quarters; naive beat TimesFM; no driver scored | the combination needs more origins than 27 points give; the driver lab needs 40 points | when the combination cannot be scored, a rule that beat TimesFM on the rolling backtest becomes the centre with its scores stated; the driver scan reports a change-on-change correlation with a 4,999-permutation p-value as association only; tests G and H |
+| AURATE | scenario_forecast refused "hold at 3.60 until 2027-06" | scenarios took shifts and step numbers only | `hold_at` is a level the path is held at (the shift is computed from the median), and `start`/`end` take dates; test I |
+| AURATE | "ABS 5368.0" read as the latest value | catalogue numbers were read as figures | ABS, RBA and ISBN catalogue numbers are removed before figures are read; test K |
+| AUUNEMP | driver_map refused the family "inflation_wages" | unknown family keys were refused | a family that extends a known key maps to it, any other becomes `other:<name>`; research with an unknown family reads it from its queries |
+| EPL | "league_forecast.png was not made" | the file list was read from the summary result only | made files are read from the full result as well, and errored calls are skipped; test J |
+| SPX | held for the last four evaluations on price_level_matches_quotes: "the series ends at 7397.88, but 4 quotes have a median of 24089.6" | the check read the first level in a sentence that named the S&P 500, so the Nasdaq's 24,089.56 and 23,585.80 and the Dow's 50,019.83 counted, and "the quarter ended September 30, 2026" in a fund letter on the S&P 500 Utilities Index gave 2026 | a quote is read only from the clause after the asset's name, up to the next index or asset named; a plain four-digit number from 1900 to 2100 is a year; sector sub-indices are not the S&P 500. Replayed on the stored history the check passes on 3 quotes with a median of 7,201.18; test M |
+
+Rule variants for mean-reverting targets, measured (2026-11-30, real staging data: RBA F1.1 cash rate and H5 unemployment,
+FRED UNRATE, Stats NZ unemployment; the same ensemble settings forecast_report uses; weighted interval score relative to the
+current rule set, negative is better; coverage of the 80 % band):
+
+| Series, horizon | Damped drift | No drift | Anchored mean reversion | No drift + anchored |
+|---|---|---|---|---|
+| Cash rate, 60 months | +0.16 % | +1.18 % | +2.17 % | +5.30 % (coverage 59.9 % vs 70.2 %) |
+| Cash rate, 24 months | -0.31 % | -0.59 % | -0.23 % | -0.08 % |
+| AU unemployment, 24 months | -0.43 % | -1.56 % | -1.20 % | -2.81 % |
+| AU unemployment, 12 months | -0.28 % | -0.56 % | -1.12 % | -1.71 % |
+| US unemployment, 24 months | +0.34 % | -1.69 % (coverage 65.6 % vs 69.9 %) | -1.55 % | -0.61 % |
+| US unemployment, 12 months | -0.04 % | -2.08 % | +1.36 % | +2.98 % |
+| NZ unemployment, 8 quarters | -0.48 % | -2.74 % | -2.50 % | -5.60 % |
+| NZ unemployment, 4 quarters | -0.20 % | -1.88 % | -1.85 % | -3.96 % |
+
+Adopted (commit 2af9a10): unemployment combinations leave the drift rule out (better on all six unemployment cases). The
+anchored mean reversion is not adopted: it loses on US unemployment at 12 months and on the cash rate at 60 months. The cash
+rate keeps the current set; at 60 months every variant is worse. All gains are small (under 3 % of interval score except the
+NZ combination); none is a claim against the 15 % bar.
+
+Still open:
+- AURATE's 60-month centre reaches 5.5 % (members: drift 9.56, TimesFM 5.56, mean reversion 5.28, market path 7.06,
+  reaction function 2.55); the weights are near equal and the rules are the measured best on backtest, so the centre stays.
+  The answer and the scenarios must still say where it conflicts with the fundamentals (inflation back in the band, the
+  neutral-rate estimates).
+- The reaction-function band covers 26 % at 60 months: its interval needs calibrating.
+- The evaluator still judges from a compacted history when the pinned facts do not cover the point it raises.
+- SPX's scenarios need evidence that traces (0 of 2 applied in this round before the level check held it).
+- Research lanes come back empty when every search backend is cooling down.
+- The Shiller CAPE file ends in mid-2024, so valuation reads two years old.
