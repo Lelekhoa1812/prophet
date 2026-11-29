@@ -428,7 +428,51 @@ def resolve_series(args: dict) -> list[tuple[str, np.ndarray]]:
         named = {want: named[want]}
     if len(named) > MAX_NAMED:
         raise ValueError(f"{len(named)} series in the file; the limit per call is {MAX_NAMED}. Pick some with source.name")
+    dates = doc.get("dates") if isinstance(doc, dict) else None
+    for k in named:
+        d = dates.get(k) if isinstance(dates, dict) else dates
+        why = irregular_dates(d) if isinstance(d, list) else None
+        if why:
+            raise ValueError(f"{rel}: the dates of {k!r} are not evenly spaced ({why}), so a step is not a fixed span of "
+                             "time and a forecast of h steps has no date. Put the series on a regular grid first (a rate "
+                             "that holds between decisions: carry each value forward to every month end), or download the "
+                             "source's own regular series")
     return [(str(k), _clean(str(k), v)) for k, v in named.items()]
+
+
+MIN_DATED = 12            # fewer dated points than this are not judged
+OFF_STEP = 0.4            # a gap this far from the typical gap (as a share of it) is off the grid
+OFF_SHARE = 0.2           # more than this share of gaps off the grid: the dates are irregular
+
+
+def irregular_dates(dates: list) -> str | None:
+    """Why a series' dates are not on a regular grid, or None.
+
+    Motivation vs Logic
+    Motivation (round 20261129-111603, AURATE): the planner saved the RBA's decision table (100 decision dates, 1990 to
+    2026) as "97 month-end observations" and forecast 55 steps of it as 55 months; the band ran to 15.8 per cent. Earlier
+    rounds used the monthly series, 435 months over the same years.
+    Logic: from at least MIN_DATED ISO dates, the gaps in days; when more than OFF_SHARE of them differ from the median gap by
+    more than OFF_STEP of it, the dates are irregular. A business-day calendar (median gap one day, no gap over five) is
+    regular. Dates that do not parse are not judged here."""
+    import datetime as _dt
+    try:
+        days = [_dt.date.fromisoformat(str(x)[:10]).toordinal() for x in dates]
+    except (TypeError, ValueError):
+        return None
+    if len(days) < MIN_DATED:
+        return None
+    gaps = np.diff(np.asarray(days, dtype=float))
+    if (gaps <= 0).any():
+        return None
+    med = float(np.median(gaps))
+    if med <= 1.0 and gaps.max() <= 5:
+        return None
+    off = np.abs(gaps - med) > OFF_STEP * med
+    if off.mean() <= OFF_SHARE:
+        return None
+    return (f"{int(off.sum())} of {len(gaps)} gaps differ from the typical {med:g} days by more than {OFF_STEP:.0%}; gaps run "
+            f"from {gaps.min():g} to {gaps.max():g} days")
 
 
 def source_covariates(args: dict) -> dict[str, Any]:

@@ -1,0 +1,101 @@
+"""Repairs from the audit of panel round 20261129-111603 (and the AURATE band read in round 20261129-051952).
+
+Every series here is synthetic unless a test says otherwise; no figure is an observed result.
+"""
+import datetime as dt
+import json
+
+import pytest
+
+from prophet_agent.opendata import catalogue
+from prophet_agent.tools import series_io
+from prophet_agent.tools.report_tool import _positive_band
+
+
+def _months(n, start=dt.date(2000, 1, 31)):
+    out, y, m = [], start.year, start.month
+    for _ in range(n):
+        nxt = dt.date(y + (m == 12), m % 12 + 1, 1)
+        out.append((nxt - dt.timedelta(days=1)).isoformat())
+        y, m = nxt.year, nxt.month
+    return out
+
+
+def test_decision_dates_are_irregular_and_regular_calendars_are_not():
+    """Round 20261129-111603 (AURATE): 97 RBA decision dates were saved as a monthly series and forecast 55 steps ahead."""
+    decisions = ["1990-01-23", "1990-02-15", "1990-04-04", "1990-08-02", "1990-10-15", "1990-12-18", "1991-04-04",
+                 "1991-05-16", "1991-09-03", "1991-11-06", "1992-01-08", "1992-03-25", "1992-07-08", "1993-03-23",
+                 "1994-08-17", "1994-10-24"]
+    assert "gaps" in series_io.irregular_dates(decisions)
+    assert series_io.irregular_dates(_months(120)) is None
+    trading = [d.isoformat() for d in (dt.date(2024, 1, 1) + dt.timedelta(days=k) for k in range(400)) if d.weekday() < 5]
+    assert series_io.irregular_dates(trading) is None
+    quarters = [f"{2000 + k // 4}-{3 * (k % 4) + 3:02d}-28" for k in range(40)]
+    assert series_io.irregular_dates(quarters) is None
+    gappy = _months(60)
+    del gappy[10], gappy[30]                                        # two missing months do not make a monthly series irregular
+    assert series_io.irregular_dates(gappy) is None
+    assert series_io.irregular_dates(["2020-01-01"] * 3) is None    # too few, or not increasing: not judged here
+
+
+def test_a_saved_series_on_irregular_dates_is_refused_with_the_fix(tmp_path, monkeypatch):
+    monkeypatch.setattr(series_io, "SANDBOX_ROOT", tmp_path)
+    rid = "b" * 32
+    out = tmp_path / rid / "out"
+    out.mkdir(parents=True)
+    dates = ["1990-01-31", "1990-02-28", "1990-04-30", "1990-08-31", "1990-10-31", "1990-12-31", "1991-04-30",
+             "1991-05-31", "1991-09-30", "1991-11-30", "1992-01-31", "1992-03-31", "1992-07-31", "1993-03-31"]
+    doc = {"series": {"rate": [17.0 - 0.5 * k for k in range(len(dates))]}, "dates": dates,
+           "provenance": {"origin": "synthetic"}}
+    (out / "series.json").write_text(json.dumps(doc))
+    with pytest.raises(ValueError, match="not evenly spaced.*carry each value forward"):
+        series_io.resolve_series({"source": {"run_id": rid, "file": "out/series.json"}})
+    doc["dates"] = _months(len(dates))
+    (out / "series.json").write_text(json.dumps(doc))
+    assert series_io.resolve_series({"source": {"run_id": rid, "file": "out/series.json"}})[0][0] == "rate"
+
+
+def test_the_cash_rate_search_offers_the_monthly_history_first():
+    for q in ("Australia cash rate target Reserve Bank of Australia", "Australia's official interest rate"):
+        first = catalogue.direct_sources(q)[0]
+        assert first["source"] == "rba_cash_rate" and first["call"]["args"]["params"]["series"] == "FIRMMCRT"
+    assert [d["source"] for d in catalogue.direct_sources("RBA cash rate")] == ["rba_cash_rate", "market_benchmark"]
+
+
+def _wide_rate_band(h=6):
+    return {"point": [5.0] * h, "quantiles": {"0.1": [0.8] * h, "0.2": [2.0] * h, "0.3": [3.0] * h, "0.4": [4.0] * h,
+                                            "0.5": [5.0] * h, "0.6": [6.0] * h, "0.7": [7.0] * h, "0.8": [8.0] * h,
+                                            "0.9": [9.5] * h}}
+
+
+def test_a_rate_band_is_not_mirrored_in_ratio():
+    """Round 20261129-051952 (AURATE): the mirror lifted the cash rate's lower edge to 3.17; a price keeps the mirror."""
+    fc = _wide_rate_band()
+    hist = [4.0, 4.5, 4.85]
+    assert _positive_band(fc, hist, {"goal": "Forecast the Reserve Bank of Australia cash rate over 5 years"}) is fc
+    assert _positive_band(fc, hist, {"goal": "Forecast Australia's monthly unemployment rate"}) is fc
+    gold = _positive_band(fc, hist, {"goal": "Forecast the gold price in US dollars"})
+    assert gold["band_shape"]["log_symmetric"] and gold["quantiles"]["0.1"][0] == pytest.approx(25 / 9.5, abs=1e-3)
+    assert _positive_band(fc, hist)["band_shape"]["log_symmetric"]          # no goal: unchanged behaviour
+
+
+def test_a_policy_rate_spreads_its_combination_origins_over_the_history(monkeypatch):
+    """Measured on the cash rate (RBA F1.1): the latest 120 origins all start near the zero bound; unemployment keeps them."""
+    from prophet_agent.forecast import candidates as cd
+    from prophet_agent.forecast import ensemble as en
+    from prophet_agent.tools import report_tool as rt
+    seen = {}
+    monkeypatch.setattr(rt, "_engine", lambda: None)
+    monkeypatch.setattr(rt, "run_dates", lambda args, name: None)
+    monkeypatch.setattr(cd, "build", lambda *a, **k: ([], [], False))
+    monkeypatch.setattr(cd, "regime_labels", lambda *a, **k: (None, "", []))
+
+    def fake_run(values, h, cands, **kw):
+        seen.update(kw)
+        raise ValueError("stop here")
+    monkeypatch.setattr(en, "run", fake_run)
+    fc = {"point": [4.85] * 60}
+    rt._combination_centre(fc, [4.0] * 435, {"goal": "Forecast the RBA cash rate target over 5 years"}, "rate")
+    assert seen["step"] == 3 and seen["n_origins"] == 120                 # 315 possible origins, 120 spread 3 apart
+    rt._combination_centre({"point": [4.0] * 24}, [4.0] * 435, {"goal": "Forecast Australia's unemployment rate"}, "u")
+    assert seen["step"] == 1

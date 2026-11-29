@@ -379,8 +379,16 @@ def _combination_centre(fc: dict, values: list[float], args: dict, name: str) ->
     notes = notes + more
     n = len(values)
     min_train = max(24, min(60, n // 3))
+    room = max(1, n - h - min_train)
+    # A policy rate's origins are spread over its whole history instead of the latest ones one period apart. Measured
+    # (2026-11-29, RBA F1.1 cash rate, real staging data, the rule combination re-run at 66 and 78 past origins): the latest
+    # 120 origins all start between 2011 and 2021, near or at the zero bound, and widened today's upper tail threefold;
+    # spread origins cut the interval score by 6.4 per cent at 60 months and 6.5 at 24 with coverage 0.6 to 2.5 points
+    # nearer 80. On Australian unemployment (RBA H5) spread origins over-covered (88 per cent) and scored 1 to 2 per cent
+    # worse, so they stay the policy rate's alone.
+    step = max(1, -(-room // MAX_COMBINATION_ORIGINS)) if domain == "policy_rate" else 1
     try:
-        res = en.run(values, h, cands, n_origins=min(MAX_COMBINATION_ORIGINS, max(1, n - h - min_train)), step=1,
+        res = en.run(values, h, cands, n_origins=min(MAX_COMBINATION_ORIGINS, room), step=step,
                      min_train=min_train, relative=rel, regimes=labels, regime_name=regime_name)
     except ValueError as exc:
         return {**fc, "combination_check": {"adopt": False, "reason": str(exc)[:300], "notes": notes}}
@@ -462,7 +470,7 @@ def _run(args: dict, key: str) -> dict[str, Any]:
             fc = {**fc, "health": {**fc["health"], "verdict": "check", "causes": [
                 f"the model's own median missed the {period}-step cycle; the line drawn is {rule.replace('_', ' ')}, which "
                 "carries the season and was chosen on backtest windows, not a validated gain"] + list(health.get("causes", []))[1:]}}
-    fc = _positive_band(fc, values)
+    fc = _positive_band(fc, values, args)
     fc = _floor_at_zero(fc, values)
     hist_dates = run_dates(args, named[0][0])
     if hist_dates is not None and len(hist_dates) != len(values):
@@ -822,7 +830,7 @@ def _total(fc: dict) -> float | None:
 BAND_FLOOR_SHARE = 0.25     # a lower quantile under this share of the centre means the additive band is too wide for a positive series
 
 
-def _positive_band(fc: dict, values: list[float]) -> dict:
+def _positive_band(fc: dict, values: list[float], args: dict | None = None) -> dict:
     """For a strictly positive history (a price, a rate), a lower quantile that falls to a small share of the centre line is
     rebuilt in logarithms: each lower quantile is the centre squared over the matching upper quantile, so the band is symmetric
     in ratio and stays above zero. The upper quantiles are not changed.
@@ -832,9 +840,19 @@ def _positive_band(fc: dict, values: list[float]) -> dict:
     a price that has not been near it. An additive width on a price is not a range anyone can use.
     Logic: only when min(history) > 0 and some step's 10 percent quantile is under BAND_FLOOR_SHARE of its centre. Recorded
     in ``band_shape`` so the observation and the pack's note say what was changed.
+    Not for a mean-reverting rate (a policy rate, an unemployment rate), whose moves are additive, not ratios. Audit of
+    round 20261129-051952 (AURATE, verified): the mirror lifted the cash rate's 60-month lower edge from below 1.4 to 3.17
+    per cent. Measured (2026-11-29, RBA F1.1, real staging data, the rule combination at 66 past origins, 60 months ahead):
+    with the mirror 32 per cent of outcomes fell under the 10 per cent edge and the band held 50 per cent; floored at zero
+    without it, 16 and 66 per cent, and the interval score was 4.5 per cent lower. Such a band is only floored at zero.
     """
     import numpy as np
+    from prophet_agent.forecast.candidates import MEAN_REVERTING
+    from prophet_agent.research import driver_families as dfam
     if not values or min(values) <= 0:
+        return fc
+    goal = str((args or {}).get("goal") or (args or {}).get("title") or "")
+    if goal and dfam.detect(goal) in MEAN_REVERTING:
         return fc
     point = np.asarray(fc["point"], dtype=float)
     q = fc["quantiles"]
