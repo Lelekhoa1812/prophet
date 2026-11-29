@@ -2418,3 +2418,40 @@ Still open: VNUNEMP's band at 8 quarters is 2.17 to 2.34 % from 27 quarterly poi
 a backtest of two windows; the quarterly history moved between 2.2 and 2.9 % since 2020, so the band is likely too narrow,
 and there is not enough history to measure a repair out of sample. The research lanes still return pages that do not bear
 on the target when web search backends time out.
+
+### Mission 10, batch 2: live round 20261129-163137 on ad54f9e, and the repairs (2026-11-29)
+
+The first round on the repairs from round 150148 took 42 minutes; all six missions ended partial (AURATE and SPX stalled,
+AUUNEMP, VNUNEMP and EPL not_settled, GOLD blocked by checks). Read from each ledger:
+
+| Mission | What happened | Cause | Repair (commit 2581bdc) |
+|---|---|---|---|
+| AURATE | the series still ended at October (4.60 %); the F1 daily months were not added | the download was a stored copy landed before that repair, and the landing version had not been raised | LANDING_VERSION 3 |
+| AURATE | the report gave the cash rate a "centre line total" of 305.66 and called the rising combination (4.68 to 5.47) flat_expected; the composer typed a 60-month table of 4.60 beside TimesFM's band, a forecast no tool made, and the evaluator echoed it | the level flag read only the title (FIRMMCRT); the health verdict judged TimesFM's own median, not the delivered line; composer.v9 said a better simple rule's line goes under TimesFM's range | the report reads a level from the goal's domain too (no total, no total range); a delivered centre that rises or falls visibly gets verdict ok, with TimesFM's verdict kept beside it; composer.v10 quotes the delivered pack and never types a table no pack holds; the accuracy paragraph names the delivered centre |
+| AUUNEMP | refused three times: the code-written accuracy paragraph gave the earlier pack's average range (3.96 to 5.82) beside the scenario pack's end range (2.62 to 6.18) | the paragraph read the forecast_report, not the scenario pack that replaced it | no average range from a pack a scenario replaced; for a level there is none at all |
+| GOLD | "a range that starts at $3,649 - $5,730 in month 1 and widens to $2,710 - $5,333 by month 12" against a pack of 3,911-4,396 in November and 3,649-5,730 in October 2027 | the end-of-horizon check passed because 3,649 and 5,730 were in the text, though labelled month 1; 2,710-5,333 is in no pack | answer_ranges_match_pack: every range in the answer's lead must be a step's range of the delivered pack, at the step the text names (month 1, the last month, October 2027); a range tied to a named step is corrected from the pack; market, bank and base-case ranges named as such are allowed |
+| VNUNEMP | the finish check said 26 monthly steps were needed (data to September, two years from 29 November) on every attempt for 40 minutes; the plan never re-ran the forecast and spent the time in research lanes whose searches returned nothing | planner | forecast_report raises a short horizon to the end of the span the goal names, counted from today, by at most 12 steps and only when it can still be backtested, and says so |
+| EPL | refused four times for no observed standings table, no xG and no bookmaker prices | the results came from a fixtures site (scores only), while football-data.co.uk's 2026/27 file holds xG and closing prices for all 110 played matches | the simulation attaches this season's xG and closing prices to the played matches when the results carry scores only; the observed table (played, won, drawn, lost, goals, goal difference, points) is appended before the simulated one |
+| SPX | the 24-month band was 0.42 of the options-implied width; calibration refused ("121 points leave 2 past windows of 24"); the combination's past errors ran above the median 88 % of the time | FRED's SP500 holds ten years, all of one bull market | official_series sp500_monthly_long: Shiller's monthly composite from 1871 until FRED's series begins, then FRED's daily closes averaged by month (Shiller's price is also a monthly average of daily closes); on the 94 overlapping months the median ratio is 1.0000 and the largest gap 1.8 % (September 2024, Shiller's last, partial month); 1,871 months in all. The harness assembles it for an S&P 500 goal |
+
+The EPL signals are measured, not assumed. On nine EPL seasons 2017/18 to 2025/26 (season backtest, 500 simulations per
+cut, real staging data), adding the closing prices to two earlier seasons of goals moved the final-points MAE from 7.17 to
+7.09 after matchday 8, 6.32 to 6.32 after matchday 12 and 4.67 to 4.62 after matchday 19, but the title Brier score from
+0.0167 to 0.0157, 0.0104 to 0.0082 and 0.0141 to 0.0105, and the top-four Brier from 0.0746 to 0.0694, 0.0655 to 0.0612
+and 0.0504 to 0.0485: prices barely move the points, and sharpen the chances.
+
+The round 125726 note that Shiller's file needed an .xls reader was wrong: python-calamine, already a dependency, reads it.
+Its earnings and CAPE end in mid-2024, so the valuation signal is not used yet. The spliced series is a monthly average;
+the options-implied range is centred on the last close, which can differ from the current month's mean by a few per cent.
+
+Still open: the gold pack's lower edge stops falling after month 5 (3,636 to 3,665 for seven months) because the
+combination's past errors ran above the median 72 % of the time in the 2024-26 rise; VNUNEMP's monthly path derived from 27
+quarters gave a lower edge of 1.11 % at 24 months, as unsupported as the earlier 2.17 % was narrow; AUUNEMP's scenario band
+reaches 2.62 %, below every month of the series since February 1978 (lowest 3.43 % in October 2022); research lanes still return nothing when the search backends cool down.
+
+Investigated and not adopted: a band for Australian unemployment conditioned on how far the rate stands above its 10-year
+low (a slack proxy). In sample the 24-month changes differ sharply by that distance (near the low: 10th to 90th percentile
+-0.94 to +1.43 points; more than 1.5 points above it: -2.14 to +0.46). Out of sample (RBA H5-equivalent ILOSTAT series,
+real staging data, empirical quantiles of past changes at each origin from 1998, about 330 origins), the conditioned band
+scored worse than the unconditioned one: interval score +7.1 % at 12 months and +3.3 % at 24, coverage 82 % against 89 and
+95 %. The bins hold too few independent episodes.
