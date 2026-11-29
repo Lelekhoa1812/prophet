@@ -177,3 +177,27 @@ def test_month_start_dates_and_month_years_are_read_as_months():
     found = [c for c in contracts.check_answer("The last observation is October 2026; it was 4.9%.", fr)
              if c["name"] == "answer_latest_value" and not c["ok"]]
     assert found == []
+
+
+def test_a_future_covariate_can_name_a_saved_series_file(monkeypatch):
+    """Round 20261129-051952 (AUUNEMP): a covariate given as {run_id, file} was refused eight times as 'not numbers'."""
+    from prophet_agent.forecast import control
+    from prophet_agent.tools import series_io
+    monkeypatch.setattr(series_io, "resolve_series", lambda args: [("rba_cash_rate", [4.35] * 8 + [4.1] * 4)])
+    got = control._covariates({"rba_cash_rate": {"run_id": "c" * 32, "file": "out/rba.json"}}, {}, 12, "future")
+    assert list(got["rba_cash_rate"][-4:]) == [4.1] * 4
+    import pytest
+    with pytest.raises(ValueError, match="saved series file"):
+        control._covariates({"x": ["a", "b"]}, {}, 2, "future")
+
+
+def test_the_official_quarterly_figure_is_not_read_as_the_derived_series_value():
+    from prophet_agent.runtime import contracts
+    fr = [{"kind": "tool", "tool": "forecast_report",
+           "result": {"forecast": {"last_observed": {"date": "2026-09-01", "value": 2.21348}}}}]
+    flagged = [c for c in contracts.check_answer("The latest official figure is **2.22% in 2026-Q3**.", fr)
+               if c["name"] == "answer_latest_value" and not c["ok"]]
+    assert flagged == []
+    wrong = [c for c in contracts.check_answer("The latest value is 4.1%.", fr)
+             if c["name"] == "answer_latest_value" and not c["ok"]]
+    assert wrong

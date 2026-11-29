@@ -1195,6 +1195,7 @@ def compare_outright(team_rows: list[dict], outright: dict, source: str = "") ->
     expected = {"title": 1.0, "top_places": None, "relegation": None}
     market: dict[str, dict[str, float]] = {}
     gaps = []
+    left_out: list[str] = []
     for chance, prices in outright.items():
         if chance not in expected or not isinstance(prices, dict) or not prices:
             raise ValueError("outright takes title, top_places and relegation, each {club: decimal odds or probability}")
@@ -1204,7 +1205,10 @@ def compare_outright(team_rows: list[dict], outright: dict, source: str = "") ->
                 raise ValueError(f"outright {chance} {club}: give decimal odds above 1 or a probability from 0 to 1")
             row = keys.get(club_key(str(club)))
             if row is None:
-                raise ValueError(f"outright {chance}: no club named {club!r} in the results")
+                # Round 20261129-051952 (EPL): a relegation market copied from a page listed Southampton, not in this
+                # season's league; the whole call was refused, repeated, and the mission stalled. The club is left out.
+                left_out.append(f"{chance}: {club}")
+                continue
             raw[row["team"]] = 1.0 / v if v > 1 else float(v)
         total = sum(raw.values())
         places = expected[chance] or (round(sum(r.get(chance, 0.0) for r in team_rows)) or None)
@@ -1219,7 +1223,9 @@ def compare_outright(team_rows: list[dict], outright: dict, source: str = "") ->
     note = ("market outright prices" + (f" ({source[:90]})" if source else "") + ": "
             + ("; ".join(f"{g['team']} {g['chance']} model {100 * g['model']:.0f}% vs market {100 * g['market']:.0f}%"
                          for g in gaps[:5]) if gaps else "the model is within 10 points of the market for every priced club"))
-    return {"market": market, "gaps": gaps, "note": note}
+    if left_out:
+        note += "; left out (no club of that name in this season's results): " + ", ".join(left_out[:6])
+    return {"market": market, "gaps": gaps, "note": note, **({"left_out": left_out} if left_out else {})}
 
 
 def simulate_season(matches: list[Match], fixtures: list[Match] | None = None, *, sport: str = FOOTBALL,

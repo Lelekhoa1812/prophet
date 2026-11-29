@@ -2333,8 +2333,12 @@ _LATEST = re.compile(r"\b(?:latest|last|most recent)\s+(?:(?:observed|recorded|a
                      r"number)s?\b", re.I)
 _MONTH_YEAR = re.compile(r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(?:19|20)\d{2}\b", re.I)
 _ON_DAY = re.compile(r"\b(?:closed|close|stood|settled|ended|finished|was|read|recorded)\s+(?:at|of|on)?\b", re.I)
+# Quarter labels: round 20261129-051952 (VNUNEMP) quoted the official 2026-Q3 rate, 2.22 % (printed 2.2178), while the
+# series forecast was monthly, derived from the quarters, and ended at 2.21348. "Official" alone stays checked (round 27:
+# "4.1% in October 2026, the latest official figure" against 4.865). The figure itself is still checked by the figure check.
 _OUTSIDE = re.compile(r"\bS\d{1,3}\b|release|reported|according|announced|survey|statement|forecast|predict|expected|"
-                      r"range|band|centre|median|naive|baseline|\bMASE\b|\brule\b|repeat|\bmean\b|average", re.I)
+                      r"range|band|centre|median|naive|baseline|\bMASE\b|\brule\b|repeat|\bmean\b|average|"
+                      r"\bQ[1-4]\b|-Q[1-4]\b", re.I)
 _FIGURE = re.compile(r"(?<![\w.,-])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?![\d-])")
 _COUNT_AFTER = re.compile(r"\s+(?:\w+\s+)?(?:points?|rows?|observations?|days?|weeks?|months?|years?|values?|records?|"
                           r"intervals?|readings?|closes|games?|matches)\b", re.I)

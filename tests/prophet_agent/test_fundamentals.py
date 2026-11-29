@@ -165,8 +165,9 @@ def test_club_adjustments_move_the_remaining_matches_and_outright_prices_are_com
     gap = {g["team"]: g["gap"] for g in cmp["gaps"]}
     assert gap["Brighton & Hove Albion"] > 0.3 and gap["Arsenal"] < -0.3 and 0.10 <= gap["Everton"] < 0.2
     assert "Brighton & Hove Albion title model 45%" in cmp["note"]
-    with pytest.raises(ValueError, match="no club named"):
-        compare_outright(rows, {"title": {"Spurs": 5.0}})
+    # Round 20261129-051952 (EPL): a club not in this season's league is left out with a note, not a refusal.
+    out = compare_outright(rows, {"title": {"Spurs": 5.0, "Arsenal": 1.5}})
+    assert out["left_out"] == ["title: Spurs"] and "Arsenal" in out["market"]["title"] and "left out" in out["note"]
 
 
 def test_plan_gives_ready_lane_briefs_that_cover_every_family_once():

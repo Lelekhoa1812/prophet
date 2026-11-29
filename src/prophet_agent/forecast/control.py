@@ -138,10 +138,17 @@ def _covariates(raw: Any, pool: dict[str, Any], want: int, kind: str) -> dict[st
         raise ValueError(f"{len(raw)} {kind} covariates; the limit is {MAX_COVARIATES}")
     out = {}
     for name, vals in raw.items():
+        if isinstance(vals, dict) and isinstance(vals.get("run_id"), str):
+            # A saved file named like a source ({run_id, file, name}). Round 20261129-051952 (AUUNEMP): the lead passed the
+            # cash rate this way eight times and was told its values were "not numbers"; the mission stalled.
+            from prophet_agent.tools.series_io import resolve_series
+            named = resolve_series({"source": {k: vals[k] for k in ("run_id", "file", "name") if k in vals}})
+            vals = list(named[0][1])
         try:
             a = np.asarray(vals, dtype=np.float64)
         except (TypeError, ValueError):
-            raise ValueError(f"{kind} covariate {name!r} contains values that are not numbers")
+            raise ValueError(f"{kind} covariate {name!r} contains values that are not numbers; give a list of numbers or "
+                             "a saved series file as {run_id, file, name}")
         if a.ndim != 1 or not np.isfinite(a).all():
             raise ValueError(f"{kind} covariate {name!r} must be a flat list of finite numbers (fill gaps first)")
         if len(a) != want:
