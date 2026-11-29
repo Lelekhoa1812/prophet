@@ -2512,7 +2512,25 @@ raw band of the last round no longer reaches the answer. VNUNEMP's band is the o
 eight quarters is 2.17 % to 2.34 % (width 0.17), 0.34 of the series' own eight-quarter change spread (0.50), and the
 calibration cannot run on 27 quarters (no origin fits at eight steps); band_width_sane warns but does not block.
 
-Still open: a band for a series too short to calibrate (VNUNEMP), built from the series' own h-step changes and scored out of
-sample on long series cut to the same length before it is adopted; research pages older than the data (AURATE's 4.35 %,
+The short-series band, measured (2026-11-29, real staging data: Australian unemployment, participation and underemployment
+rates, the RBA cash rate and the gold price as quarterly means; every origin of each long series cut to the points before
+it; 80 % interval score scaled by the window's mean one-step change). TimesFM's raw band is not adopted as is, and neither is
+the own-change band:
+
+| Context, horizon | Band | Interval score vs raw | Coverage (target 80 %) | Series better |
+|---|---|---|---|---|
+| 27 points, 8 ahead | TimesFM raw | 0 | 65.7 % | - |
+| 27 points, 8 ahead | own h-step changes from the last value | +4.0 % | 68.3 % | 2 of 5 |
+| 27 points, 8 ahead | union of the two | -3.4 % | 76.3 % | 3 of 5 (unemployment +5.5 %, cash rate +4.9 %) |
+| 27 points, 8 ahead | union only where the raw band is under 0.35, 0.5 or 0.75 of the own-change band | -0.1 to +0.6 % | 66 to 70 % | 1 of 5 |
+| 27 points, 8 ahead | raw widened 1.2, 1.35, 1.5 times about its median | -3.0, -3.8, -3.7 % | 72, 77, 80 % | 5 of 5 each |
+| 27 points, 4 ahead | raw widened 1.35 times | -2.6 % | 80.1 % (raw 69.2 %) | 5 of 5 |
+| 40 points, 8 ahead | raw widened 1.2 and 1.35 times | -2.1 and -2.0 % | 77 and 81 % | 4 and 3 of 5 (unemployment +2.6 and +5.7 %) |
+
+Adopted (commit 21a9fa3): a raw band on a series of at most 30 points that was not calibrated and does not come from a
+combination is widened 1.35 times about its median (in logs for a price), and the pack says so. VNUNEMP's eight-quarter band
+would read 2.15 % to 2.38 % instead of 2.17 % to 2.34 %.
+
+Still open: research pages older than the data (AURATE's 4.35 %,
 GOLD's "Goldman $3,200 by end-2027" with gold at $4,105) reach the driver map without a date check against the series; the
 evaluator still judges from a compacted history when the pinned facts do not cover the point it raises.
