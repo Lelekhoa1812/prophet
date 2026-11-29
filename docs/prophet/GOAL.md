@@ -2347,3 +2347,28 @@ GOLD read the right column this time: centre $4,121 (real staging data). Read fr
 | SPX | answer_band_matches_pack | future covariates given as a saved-file reference were refused | commit 71216a0: covariate file references resolve like any saved series |
 | GOLD | "4,120" unverified | rounding of the stored 4,121; the rounding flag stays (see round 201606) | none |
 | AUUNEMP | answer_latest_value | the answer said "ILOSTAT to May 2026 (latest 4.1 %)"; the series ran to October 2026 at 4.865. The check is right; the composer was wrong | none to the check |
+
+### Mission 10, batch 2: live round 20261129-111603 on 9d03ee6, and the repairs (2026-11-29)
+
+The round took 42 minutes (the round before: 356); withdrawing lanes after refusals held. All six missions ended
+partial_unverified, AURATE included (not_settled). Read from each ledger:
+
+| Mission | What happened | Cause | Repair |
+|---|---|---|---|
+| all | answers quoted figures no tool produced: AUUNEMP "4.1 %" as the latest (a December 2025 news figure; 4.865 observed in October 2026), GOLD a band edge of 4,922 | observations are JSON with sorted keys, clipped at 4,000 characters; forecast_report's first key holds 4,465 characters of backtest detail, so the window, last value, centre and band (from character 4,742) were never shown to the planner, evaluator or composer | 0f92ac4: a "delivered" key copies those fields (and simulate_season's team table) where the clip keeps them |
+| AURATE | forecast 55 steps of 97 RBA decision dates saved as "monthly"; band 1.41 to 15.79 % | the only direct search hint was the market benchmark, which has no history; the planner took the decision table (A2) | 27b2a73: the search names RBA F1.1 FIRMMCRT first; a series on irregular dates is refused (63 of 96 gaps off the typical 79 days on this one) |
+| GOLD, AUUNEMP | monthly tables in the answer differ from the delivered pack in 12 of 12 and 71 of 72 cells (a candidate's drift path moved a month; TimesFM's own path) | the cell check reads tables keyed by a name, not by month | a62da1b: answer_forecast_table_matches_pack |
+| SPX | the combination ran on the daily driver file (504 and 24 trading days) after the harness had built the monthly series; answer_data_end refused "closes to 2026-11-25" against a last date of 2026-11-01 | the combination step took the newest forecast regardless of grain; the monthly resample labels each month at its start | 0f92ac4: once the grain series exists the combination runs only on it; a first-of-month date holds the whole month |
+| VNUNEMP | forecast 24 quarters of a 27-quarter series for "24 months"; no backtest could score it | a horizon given in months was passed as steps of a quarterly series | 0f92ac4: forecast_report refuses a horizon no backtest can score on a dated monthly-or-coarser series and gives the span in years |
+| EPL | 2025/26 results beside 2026/27 fixtures failed three times on Coventry, Hull and Ipswich | the promoted clubs read as a spelling mismatch | c39d26e: results that end before the first fixture are an earlier season and fit the ratings as history |
+
+The AURATE answer verified in round 051952 had a 60-month range of 3.17 to 10.27 %. Measured on the RBA F1.1 cash rate
+(real staging data, the rule combination re-run at 66 past origins 60 months ahead and 78 at 24): since 1993 the largest
+60-month rise from a rate of 3 % or more was 2.5 points (10-90 range of the change -2.75 to +1.37). Two causes, two repairs
+(27b2a73): the ratio mirror built for prices raised the lower edge (with it 32 % of outcomes fell under the 10 % edge and
+the band held 50 %; without it 16 and 66 %, interval score 4.5 % lower); and the band repair was calibrated on the latest
+120 origins, which all start between 2011 and 2021 at or near the zero bound. Spreading a policy rate's origins over its
+history cut the interval score by 6.4 and 6.5 % at 60 and 24 months. On Australian unemployment (RBA H5) the same spread
+over-covered (88 %) and scored 1 to 2 % worse, so it applies to the policy rate only. Conditioning the repair on windows
+that started near today's level (localised conformal) moved the interval score by -4.3 to +0.2 % with coverage up to
+1.1 points lower: within noise, not adopted.
