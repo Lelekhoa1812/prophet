@@ -13,7 +13,7 @@ from typing import Any
 from prophet_agent.artifacts import MAX_PANEL, build_forecast_pack, build_panel_pack
 from prophet_agent.forecast.combine import equal_blend
 from prophet_agent.forecast.control import CONTROL_ARGS, CONTROL_HELP
-from prophet_agent.runtime.contracts import is_level_name
+from prophet_agent.runtime.contracts import _level_domain, is_level_name
 from prophet_agent.runtime.runner import Tool
 from prophet_agent.tools.series_io import SOURCE_HELP, VALUES_HELP, resolve_series, run_dates, source_covariates
 from prophet_agent.tools.timesfm_tool import _run as timesfm_run
@@ -452,6 +452,53 @@ def _horizon_within_history(args: dict, named: list) -> None:
 
 
 MONTH_DAYS = 28
+MAX_HORIZON_EXTENSION = 12
+
+
+def _horizon_to_request(args: dict, named: list, today=None) -> tuple[dict, dict | None]:
+    """The call with its horizon raised to reach the end of the span the goal asks for, counted from today, and a note.
+
+    Round 20261129-163137 (VNUNEMP): the goal asked for the next two years on 2026-11-29 and the monthly series ended in
+    September 2026, so 26 steps were needed; the pack ran 24. The finish check said so on every attempt for 40 minutes and
+    the plan never re-ran the forecast. Logic: only for a dated monthly or quarterly series and a goal that names one span
+    ("next 2 years", "24 months ahead"): the steps from the last observation's month (or quarter) to the month (or quarter)
+    today plus the span falls in. The horizon is only ever raised, by at most MAX_HORIZON_EXTENSION steps, and not when the
+    raised horizon could not be backtested on this history; otherwise the call is unchanged."""
+    import datetime as _dt
+    h, goal = args.get("horizon"), str(args.get("goal") or "")
+    if not isinstance(h, int) or isinstance(h, bool) or not goal or not named:
+        return args, None
+    from prophet_agent.runtime.goal import requested_horizon
+    req = requested_horizon(goal)
+    dates = run_dates(args, named[0][0])
+    if req is None or req[1] not in ("month", "quarter", "year") or not dates or len(dates) != len(named[0][1]) \
+            or len(dates) < 3:
+        return args, None
+    try:
+        d = [_dt.date.fromisoformat(str(x)[:10]) for x in dates]
+    except ValueError:
+        return args, None
+    step = sorted((b - a).days for a, b in zip(d, d[1:]))[(len(d) - 1) // 2]
+    months_per_step = 1 if 28 <= step <= 31 else 3 if 89 <= step <= 92 else None
+    if months_per_step is None:
+        return args, None
+    today = today or _dt.date.today()
+    count, unit = req
+    months = count * {"month": 1, "quarter": 3, "year": 12}[unit]
+    end_m = today.year * 12 + today.month - 1 + months
+    last_m = d[-1].year * 12 + d[-1].month - 1
+    needed = (end_m // months_per_step) - (last_m // months_per_step)
+    if needed <= h or needed - h > MAX_HORIZON_EXTENSION:
+        return args, None
+    raised = {**args, "horizon": needed}
+    try:
+        _horizon_within_history(raised, named)
+    except ValueError:
+        return args, None
+    end = f"{end_m // 12:04d}-{end_m % 12 + 1:02d}"
+    return raised, {"asked": h, "used": needed,
+                    "why": f"the goal asks for {count} {unit}(s) from today ({today.isoformat()}), to {end}; the series ends "
+                           f"{d[-1].isoformat()}, so {needed} steps reach the end of that span"}
 
 
 def _run(args: dict, key: str) -> dict[str, Any]:
@@ -462,6 +509,7 @@ def _run(args: dict, key: str) -> dict[str, Any]:
     named = resolve_series(args)
     if len(named) > 1:
         return _panel(args, named, key)
+    args, horizon_note = _horizon_to_request(args, named)
     _horizon_within_history(args, named)
     title = str(args.get("title", "Forecast"))[:MAX_TITLE] or "Forecast"
     centre = args.get("centre", "timesfm")
@@ -509,6 +557,7 @@ def _run(args: dict, key: str) -> dict[str, Any]:
                 "carries the season and was chosen on backtest windows, not a validated gain"] + list(health.get("causes", []))[1:]}}
     fc = _positive_band(fc, values, args)
     fc = _floor_at_zero(fc, values)
+    fc = _health_of_delivered(fc, centre)
     hist_dates = run_dates(args, named[0][0])
     if hist_dates is not None and len(hist_dates) != len(values):
         hist_dates = None
@@ -531,8 +580,10 @@ def _run(args: dict, key: str) -> dict[str, Any]:
         target = _Path(pack.workdir) / "data" / "members.json"
         if target.parent.is_dir():
             target.write_text(_json.dumps(members), encoding="utf-8")
+    if horizon_note:
+        fc = {**fc, "horizon_adjusted": horizon_note}
     return {
-        "forecast": {**fc, "level": is_level_name(title)},
+        "forecast": {**fc, "level": _is_level(args, title)},
         "run_id": pack.run_id,
         "manifest": f"{pack.workdir}/manifest.json",
         "files": [{"path": o.path, "sha256": o.sha256, "bytes": o.bytes} for o in pack.outputs],
@@ -669,7 +720,7 @@ def _panel(args: dict, named: list[tuple[str, Any]], key: str) -> dict[str, Any]
         elif rule != "timesfm":
             fc = _centre(fc, values, rule, _season_arg(args))
         fc = _floor_at_zero(fc, values)
-        out_fc[name] = {**fc, "level": is_level_name(title)}
+        out_fc[name] = {**fc, "level": _is_level(args, title)}
         dates = run_dates(args, name)
         if dates is not None and len(dates) != len(values):
             dates = None
@@ -710,7 +761,7 @@ def _panel(args: dict, named: list[tuple[str, Any]], key: str) -> dict[str, Any]
         "files": [{"path": o.path, "sha256": o.sha256, "bytes": o.bytes} for o in pack.outputs],
         # A level (PM2.5, a price) has no total over series or days: the pack withholds it at source, as the contracts do for
         # the answer. Live Beijing d861b74e (2026-11-23): the planner took this total, 12,222, and wrote 873 as a daily average.
-        "panel_total": None if is_level_name(title) else _panel_total(out_fc, horizon, withheld),
+        "panel_total": None if _is_level(args, title) else _panel_total(out_fc, horizon, withheld),
     }
 
 
@@ -815,6 +866,8 @@ def observe(result: dict) -> dict:
            "deliverables": "built and listed in the manifest; no further build is needed"}
     if _window(result["forecast"]):
         out["window"] = _window(result["forecast"])
+    if result["forecast"].get("horizon_adjusted"):
+        out["horizon_adjusted"] = result["forecast"]["horizon_adjusted"]
     if "combination_check" in result["forecast"]:
         out["combination_check"] = result["forecast"]["combination_check"]
     centre = result["forecast"].get("centre")
@@ -938,6 +991,35 @@ def _floor_note(fc: dict) -> str:
         return ""
     return (f" Forecast days below zero: {f['days_below_zero']} (lowest raw day {f['raw_min_point']:,}). The history never goes "
             "below zero, so these days are floored at zero in the chart, the workbook and the table.")
+
+
+def _is_level(args: dict, title: str) -> bool:
+    """True when the measure is a level (a rate, a price), read from the title or the goal's domain. Round 20261129-163137
+    (AURATE): the title was the series code FIRMMCRT, so the cash rate was given a "centre line total" of 305.66 over 60
+    months and an 80 per cent range for that total, which the answer then had to be argued out of."""
+    return is_level_name(title) or _level_domain(str(args.get("goal") or ""))
+
+
+def _health_of_delivered(fc: dict, centre: str) -> dict:
+    """The health verdict re-read for the line actually delivered. TimesFM's own median is judged by ``assess``; when another
+    centre (the combination, a rule) replaces it and that line rises or falls visibly against its band, a flat_expected
+    verdict no longer describes the forecast. Round 20261129-163137 (AURATE): the combination rose from 4.68 to 5.47 while
+    the report said "a flat median is the honest forecast"; the composer concluded the centre had to be the repeat-last rule
+    and typed a table of 4.60 beside TimesFM's band, a forecast no tool made. The verdict becomes ok, and the TimesFM verdict
+    is kept under timesfm_verdict."""
+    from prophet_agent.forecast.direction import is_flat
+    health = fc.get("health") or {}
+    if centre == "timesfm" or health.get("verdict") != "flat_expected":
+        return fc
+    q = fc.get("quantiles") or {}
+    point = fc.get("point") or []
+    if len(point) < 2 or "0.1" not in q or "0.9" not in q or is_flat(point, q["0.1"], q["0.9"]):
+        return fc
+    first, last = float(point[0]), float(point[-1])
+    way = "rises" if last > first else "falls"
+    return {**fc, "health": {**health, "verdict": "ok", "timesfm_verdict": "flat_expected", "causes": [
+        f"the delivered centre ({centre}) {way} from {first:.4g} to {last:.4g}; TimesFM's own median was flat, which is "
+        "why its verdict was flat_expected. The line drawn is the delivered centre, not a level"]}}
 
 
 # flat_expected is a valid verdict: the history has no repeating pattern, so the level line and its range are the forecast.

@@ -239,7 +239,7 @@ def preview(body: bytes, fmt: str) -> dict:
 # gold; it also ended in July 2026 while the live workbook runs to October. A stored download is reused only while it is
 # younger than REUSE_S and was landed by the current LANDING_VERSION (raise it whenever a landing changes).
 REUSE_S = float(os.environ.get("PROPHET_DATASET_REUSE_S", str(12 * 3600)))
-LANDING_VERSION = 2
+LANDING_VERSION = 3
 
 
 def _find_existing(datasets: DatasetStore, source_key: str, digest: str) -> dict | None:

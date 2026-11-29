@@ -17,12 +17,15 @@ from collections.abc import Callable
 from typing import Any
 
 from prophet_agent.opendata import market
+from prophet_agent.opendata import sp500_long
 from prophet_agent.opendata import vn_labour
 from prophet_agent.runtime.runner import Tool
 from prophet_agent.sandbox.runner import run_python
 
 SERIES = {"vn_unemployment_quarterly": "Vietnam, unemployment rate of the working-age labour force, quarterly, per cent "
-                                       "(statistics office releases)"}
+                                       "(statistics office releases)",
+          "sp500_monthly_long": "S&P 500 composite price, monthly average of daily closes, from 1871 (Shiller's monthly data "
+                                "spliced with FRED SP500)"}
 OUT = "out/series_official.json"
 SAVE_CODE = '''
 import json
@@ -70,6 +73,8 @@ def _run(args: dict, _key: str, get: Callable[[str], bytes] | None = None,
         except Exception:      # noqa: BLE001 - a record that cannot be written never fails the read
             pass
         return body
+    if name == "sp500_monthly_long":
+        return _sp500(name, recorded, save)
     built = vn_labour.quarterly_unemployment(recorded)
     rows = built["series"]
     urls = list(dict.fromkeys(str(r["source"]) for r in reversed(rows) if str(r.get("source", "")).startswith("http")))[:6]
@@ -86,8 +91,36 @@ def _run(args: dict, _key: str, get: Callable[[str], bytes] | None = None,
             "provenance": built["source_label"], "figure_label": "real staging data, as published"}
 
 
+def _sp500(name: str, fetch: Callable[[str], bytes], save: Callable[..., dict] | None) -> dict[str, Any]:
+    built = sp500_long.build(fetch)
+    rows = built["series"]
+    prov = {"origin": "retrieved", "source_name": built["source_label"],
+            "sources": [{"id": f"S{i}", "url": u} for i, u in enumerate(built["sources"], start=1)]}
+    saver = save or _save
+    try:
+        source = saver(name, [r["date"] for r in rows], [r["value"] for r in rows], prov)
+    except TypeError:          # a test double that takes no provenance
+        source = saver(name, [r["date"] for r in rows], [r["value"] for r in rows])
+    tail = [{"period": r["date"][:7], "value": r["value"], "source": r["source"], **({"partial": r["partial"]}
+             if r.get("partial") else {})} for r in rows]
+    return {"series": name, "label": SERIES[name], "source": source, "grain": "monthly", "first": built["first"],
+            "last": built["last"], "points": built["points"], "gaps": [], "values": tail, "splice": built["splice"],
+            "failures": built["failures"], "measure": built["measure"], "provenance": built["source_label"],
+            "figure_label": "real staging data, as published"}
+
+
 def observe(result: dict) -> dict:
     vals = result.get("values", [])
+    if result.get("series") == "sp500_monthly_long":
+        return {"series": result.get("label"), "source": result.get("source"), "grain": "monthly",
+                "span": f"{result.get('first')} to {result.get('last')} ({result.get('points')} months)",
+                "latest": [f"{r['period']}: {r['value']}" + (f" ({r['partial']})" if r.get("partial") else "")
+                           for r in vals[-6:]],
+                "splice": result.get("splice"), "measure": result.get("measure"), "provenance": result.get("provenance"),
+                "figure_label": result.get("figure_label"), "failures": result.get("failures", [])[:3],
+                "next": ("use this source for backtest_series, calibrate_intervals and forecast_report (monthly, 24 steps "
+                         "for two years from data ending this month): its 1,800-odd months give the backtest and the "
+                         "interval calibration enough past windows, which FRED's ten years of SP500 do not")}
     tail = [f"{r['period']}: {r['value']}" for r in vals[-8:]]
     return {"series": result.get("label"), "source": result.get("source"), "grain": result.get("grain"),
             "span": f"{result.get('first')} to {result.get('last')} ({result.get('points')} quarters)",
@@ -112,6 +145,8 @@ OFFICIAL_SERIES_SPEC = {
     "description": "Assemble an official series that is published only as release pages and workbooks, with every value's "
                    "release address, and save it with its dates as a series file (source = {run_id, file, name}). "
                    "vn_unemployment_quarterly: Vietnam's working-age unemployment rate from the statistics office's quarterly "
-                   "labour releases, from 2020-Q1 to the latest quarter.",
+                   "labour releases, from 2020-Q1 to the latest quarter. sp500_monthly_long: the S&P 500 monthly from "
+                   "1871, Shiller's monthly composite price until FRED's SP500 begins, then FRED's daily closes averaged by "
+                   "month (the current month is the mean so far).",
     "args": {"series": f"one of {sorted(SERIES)}"},
 }

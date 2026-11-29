@@ -137,6 +137,50 @@ def _auto_history(matches: list, fixtures: list | None, fetch) -> tuple[list | N
     return None, {"tried": tried[:4]}
 
 
+def _auto_signals(matches: list, fixtures: list | None, league: str, fetch) -> tuple[list, dict]:
+    """This season's played matches with the expected goals and closing prices of football-data.co.uk's file for the season.
+
+    Motivation (round 20261129-163137, EPL): the results came from a fixtures site, which carries scores only, so the
+    ratings saw no xG and no bookmaker prices although football-data.co.uk's 2026/27 file held both for all 110 matches
+    (HxG, AxG, closing averages). Logic: only when no played match carries xG or prices and the league is known (from the
+    earlier seasons read for history). The season's file is fetched, its clubs mapped to this season's spelling, and each
+    played match takes the signals of the same home and away clubs' match there; scores stay those of the results file.
+    Unchanged, with the reason, when the file cannot be read or matches under half the played games."""
+    from dataclasses import replace
+    from prophet_agent.forecast.sports import _same_names
+    from prophet_agent.tools.league_backtest_tool import BASE, season_code
+    played = [m for m in matches if m.played]
+    if not played or any(m.xg or m.market for m in played):
+        return matches, {}
+    games = list(matches) + list(fixtures or [])
+    dated = sorted(str(m.date)[:10] for m in games if m.date)
+    if not dated:
+        return matches, {}
+    year, month = int(dated[0][:4]), int(dated[0][5:7])
+    url = BASE.format(code=season_code(year if month >= 7 else year - 1), league=league)
+    teams = sorted({m.home for m in games} | {m.away for m in games})
+    try:
+        cur = parse_matches(fetch(url).decode("utf-8-sig", errors="replace"), f"{league}_season.csv")
+    except Exception as exc:                         # noqa: BLE001 - the simulation stands without the signals
+        return matches, {"source": url, "error": str(exc)[:120]}
+    mapped, _ = _same_names(cur, teams)
+    by_pair = {(m.home, m.away): m for m in mapped if m.played and (m.xg or m.market)}
+    out, hit = [], 0
+    for m in matches:
+        src = by_pair.get((m.home, m.away)) if m.played else None
+        if src is not None:
+            out.append(replace(m, xg=src.xg, market=src.market, over25=src.over25))
+            hit += 1
+        else:
+            out.append(m)
+    if hit < 0.5 * len(played):
+        return matches, {"source": url, "matched": hit, "played": len(played),
+                         "error": "under half the played matches were found in the season's file"}
+    return out, {"source": url, "matched": hit, "played": len(played),
+                 "note": (f"the results file carries scores only, so the expected goals and closing prices of {hit} of "
+                          f"{len(played)} played matches were read from {url} and weighted beside the scores")}
+
+
 def _simulate(args: dict, _key: str, datasets: dict[str, Path], fetch_history=None) -> dict[str, Any]:
     extra = sorted(set(args) - ALLOWED)
     if extra:
@@ -196,6 +240,9 @@ def _simulate(args: dict, _key: str, datasets: dict[str, Path], fetch_history=No
     auto: dict = {}
     if sport == FOOTBALL and "history" not in args and fetch_history is not None:
         history, auto = _auto_history(matches, fixtures, fetch_history)
+    signals: dict = {}
+    if sport == FOOTBALL and fetch_history is not None and auto.get("league"):
+        matches, signals = _auto_signals(matches, fixtures, auto["league"], fetch_history)
     result = simulate_season(
         matches, fixtures, sport=sport, n_sims=_int(args, "simulations", 10_000, 10, MAX_SIMS),
         seed=_int(args, "seed", 0, 0, 2**31 - 1), points=tuple(points),
@@ -212,6 +259,10 @@ def _simulate(args: dict, _key: str, datasets: dict[str, Path], fetch_history=No
     if auto.get("note"):
         result.setdefault("notes", []).insert(0, auto["note"])
         result["auto_history"] = {k: auto[k] for k in ("league", "sources", "matches")}
+    if signals:
+        if signals.get("note"):
+            result.setdefault("notes", []).insert(0, signals["note"])
+        result["auto_signals"] = {k: v for k, v in signals.items() if k != "note"}
     if (placeholders := placeholder_rows(text, name)):
         result.setdefault("notes", []).append(f"{placeholders} unplayed rows whose teams are not known yet (such as 'To be "
                                               "announced') were left out of the remaining schedule")

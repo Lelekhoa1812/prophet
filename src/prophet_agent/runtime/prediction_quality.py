@@ -349,6 +349,225 @@ def check_answer_band(answer: str, history: Any) -> dict | None:
                   "its chart show, or rebuild the pack that produced the range the answer gives")
 
 
+
+def delivered_rows(history: Any) -> list[dict] | None:
+    """[{date, point, q10, q90}] for each step of the delivered pack: the newest scenario_forecast's table, else the newest
+    single-series forecast_report. None when neither holds a usable table."""
+    for h in reversed(history if isinstance(history, list) else []):
+        if not isinstance(h, dict):
+            continue
+        sc = _ok_result(h, "scenario_forecast")
+        if isinstance(sc, dict):
+            rows = []
+            for r in sc.get("table") or []:
+                try:
+                    rows.append({"date": str(r.get("date") or "")[:10], "point": float(r["median"]),
+                                 "q10": float(r["q10"]), "q90": float(r["q90"])})
+                except (KeyError, TypeError, ValueError, AttributeError):
+                    return None
+            return rows or None
+        res = _ok_result(h, "forecast_report")
+        if not isinstance(res, dict) or res.get("n_series"):
+            continue
+        full = h.get("full") if isinstance(h.get("full"), dict) else res
+        fc = full.get("forecast") if isinstance(full.get("forecast"), dict) else {}
+        point, q = fc.get("point"), fc.get("quantiles") or {}
+        lo, hi = q.get("0.1"), q.get("0.9")
+        if not (isinstance(point, list) and isinstance(lo, list) and isinstance(hi, list) and len(point) == len(lo) == len(hi)):
+            return None
+        dates = fc.get("future_dates") if isinstance(fc.get("future_dates"), list) and len(fc["future_dates"]) == len(point) \
+            else [""] * len(point)
+        try:
+            return [{"date": str(d)[:10], "point": float(p), "q10": float(a), "q90": float(b)}
+                    for d, p, a, b in zip(dates, point, lo, hi)] or None
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
+_MONTH_NAMES = ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+                "november", "december")
+_STEP_REF = re.compile(
+    r"\b(?:month|step|quarter|period)\s+(\d{1,3})\b"
+    r"|\b(first|1st|opening)\s+(?:month|step|quarter|period)\b|\b(early\s+on|initially|at\s+first|at\s+the\s+start)\b"
+    r"|\b(?:the\s+)?(last|final|end(?:ing)?)\s+(?:month|step|quarter|period|of\s+the\s+(?:horizon|forecast|period))\b"
+    r"|\b((?:by|at)\s+the\s+end)\b"
+    r"|\b((?:19|20)\d{2})-(\d{2})\b"
+    r"|\b(" + "|".join(m[:3] for m in _MONTH_NAMES) + r")[a-z]*\.?\s+((?:19|20)\d{2})\b", re.I)
+
+
+def _step_named(text: str, rows: list[dict], last: bool = False) -> int | None:
+    """The pack step a phrase names (month 1, the last month, October 2027, 2027-10), as an index into rows; None when it
+    names none or a date outside the pack. ``last`` reads the reference nearest the end of the phrase."""
+    found = list(_STEP_REF.finditer(text))
+    m = (found[-1] if last else found[0]) if found else None
+    if not m:
+        return None
+    if m.group(1):
+        k = int(m.group(1)) - 1
+        return k if 0 <= k < len(rows) else None
+    if m.group(2) or m.group(3):
+        return 0
+    if m.group(4) or m.group(5):
+        return len(rows) - 1
+    if m.group(6):
+        ym = f"{m.group(6)}-{m.group(7)}"
+    else:
+        ym = f"{m.group(9)}-{[n[:3] for n in _MONTH_NAMES].index(m.group(8).lower()[:3]) + 1:02d}"
+    return next((k for k, r in enumerate(rows) if r["date"][:7] == ym), None)
+
+
+_OTHER_RANGE = re.compile(r"\b(?:market|options?|implied|GVZ|VIX|futures|bank\s+bills?|OIS|consensus|forecasters?|"
+                          r"economists?|banks?|analysts?|base\s+case|history|historical(?:ly)?|since|past)\b", re.I)
+
+
+def _rounds_to(token: str, value: float) -> bool:
+    """True when ``value`` rounded at the token's own precision is the token (2 for 1.567; 2.88 for 2.877), or the token is
+    within half a per cent of it."""
+    raw = token.replace(",", "")
+    try:
+        n = float(raw)
+    except ValueError:
+        return False
+    dec = len(raw.split(".")[1]) if "." in raw else 0
+    return round(value, dec) == round(n, dec) or abs(n - value) <= 0.005 * abs(value)
+
+
+def _other_ranges(history: Any) -> list[tuple[float, float]]:
+    """Ranges an answer may give beside the pack's: the market's implied ranges and the scenario base case's end."""
+    out: list[tuple[float, float]] = []
+    for h in history if isinstance(history, list) else []:
+        r = _ok_result(h, "market_benchmark") if isinstance(h, dict) else None
+        if isinstance(r, dict):
+            for row in r.get("implied_range") or []:
+                if isinstance(row, dict) and isinstance(row.get("q10"), (int, float)) and isinstance(row.get("q90"), (int, float)):
+                    out.append((float(row["q10"]), float(row["q90"])))
+        sc = _ok_result(h, "scenario_forecast") if isinstance(h, dict) else None
+        if isinstance(sc, dict) and isinstance(sc.get("base_end"), dict):
+            try:
+                out.append((float(sc["base_end"]["q10"]), float(sc["base_end"]["q90"])))
+            except (KeyError, TypeError, ValueError):
+                pass
+    return out
+
+
+def _earlier_pack_ranges(history: Any, delivered: list[dict]) -> list[tuple[float, float]]:
+    """Every step's (q10, q90) of the earlier forecast packs whose horizon differs from the delivered one (a quarterly pack
+    beside a monthly one, round 20261129-163137 VNUNEMP)."""
+    out: list[tuple[float, float]] = []
+    hist = history if isinstance(history, list) else []
+    for k, h in enumerate(hist):
+        if not isinstance(h, dict) or not isinstance(_ok_result(h, "forecast_report"), dict):
+            continue
+        rows = delivered_rows(hist[:k + 1])
+        if rows and len(rows) != len(delivered):
+            out.extend((r["q10"], r["q90"]) for r in rows)
+    return out
+
+
+def _lead_text(answer: str) -> str:
+    """The answer up to its outside-context section and the paragraphs code appends (market, accuracy check)."""
+    cut = re.search(r"^[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*)?[ \t]*(?:outside context|what the market prices|accuracy check)",
+                    answer, re.I | re.M)
+    return answer[:cut.start()] if cut else answer
+
+
+def _range_findings(answer: str, history: Any) -> tuple[list[dict], list[dict]] | None:
+    """(named, unnamed) range pairs of the answer's lead that the delivered pack does not hold. A named pair is one the text
+    beside it ties to a step (month 1, October 2027); it must equal that step's 10th and 90th percentiles. An unnamed pair
+    must equal some step's. Pairs outside the pack's magnitude (dates, counts, history) are skipped."""
+    rows = delivered_rows(history)
+    if not rows:
+        return None
+    lows, highs = [r["q10"] for r in rows], [r["q90"] for r in rows]
+    floor, ceil = min(lows), max(highs)
+    span = max(ceil - floor, 1e-9)
+    text = _lead_text(answer if isinstance(answer, str) else "")
+    extra = _other_ranges(history)
+    earlier = _earlier_pack_ranges(history, rows)
+    named, unnamed = [], []
+    for sm in re.finditer(r"(?:[^.\n]|\.(?=\d))+[.\n]?", text):
+        sent = sm.group(0)
+        if not _RANGE_WORD.search(sent):
+            continue
+        prev_end = 0
+        for pm in _value_pairs(sent):
+            before = sent[max(prev_end, pm.start() - 60):pm.start()]
+            prev_end = pm.end()
+            try:
+                a, b = float(pm.group(1).replace(",", "")), float(pm.group(2).replace(",", ""))
+            except ValueError:
+                continue
+            if not (a < b and floor - span <= a <= ceil + span and floor - span <= b <= ceil + span):
+                continue
+            if _OTHER_RANGE.search(before[-80:]) or any(_rounds_to(pm.group(1), x) and _rounds_to(pm.group(2), y)
+                                                       for x, y in extra):
+                continue          # the market's, a bank's or the scenario base case's range, named as such
+            after = sent[pm.end():pm.end() + 60]
+            nxt = next(_value_pairs(after), None)
+            after = after[:nxt.start()] if nxt else after
+            k = _step_named(after, rows)
+            if k is None:      # only the clause the pair is in: "rises to 5.27% by month 24, with a range of" names no step
+                k = _step_named(re.split(r"[,;(]", before)[-1], rows, last=True)
+            hit = {"text": pm.group(0), "start": sm.start() + pm.start(1), "spans": (pm.span(1), pm.span(2)),
+                   "sentence_start": sm.start(), "tokens": (pm.group(1), pm.group(2))}
+            if any(_rounds_to(pm.group(1), x) and _rounds_to(pm.group(2), y) for x, y in earlier):
+                continue          # a range of an earlier pack of another grain or series that the answer also describes
+            if k is not None:
+                r = rows[k]
+                if not (_rounds_to(pm.group(1), r["q10"]) and _rounds_to(pm.group(2), r["q90"])):
+                    named.append({**hit, "step": k, "row": r})
+            elif not any(_rounds_to(pm.group(1), r["q10"]) and _rounds_to(pm.group(2), r["q90"]) for r in rows):
+                unnamed.append(hit)
+    return named, unnamed
+
+
+def check_answer_ranges(answer: str, history: Any) -> dict | None:
+    """Every range the answer's lead gives for the forecast is a range the delivered pack holds, at the step it names.
+
+    Round 20261129-163137 (GOLD): the pack ran from 3,911-4,396 in November 2026 to 3,649-5,730 in October 2027; the answer
+    said the range "starts at $3,649 - $5,730 in month 1 and widens to $2,710 - $5,333 by month 12". The end-of-horizon check
+    passed, because 3,649 and 5,730 were in the text, though labelled month 1, and 2,710 to 5,333 is in no pack. None when no
+    pack or no range in the lead."""
+    found = _range_findings(answer, history)
+    if found is None:
+        return None
+    named, unnamed = found
+    if not named and not unnamed:
+        return None if not _RANGE_WORD.search(_lead_text(answer or "")) else \
+            _check("answer_ranges_match_pack", True, "every range in the answer is one the delivered pack holds")
+    rows = delivered_rows(history) or []
+    parts = [f"{f['text']} is given for step {f['step'] + 1} ({f['row']['date']}), whose range is {f['row']['q10']:.4g} to "
+             f"{f['row']['q90']:.4g}" for f in named]
+    parts += [f"{f['text']} is the range of no step of the delivered pack" for f in unnamed]
+    first, last = rows[0], rows[-1]
+    return _check("answer_ranges_match_pack", False,
+                  "; ".join(parts) + f". The pack's first step ({first['date']}) is {first['q10']:.4g} to {first['q90']:.4g} and "
+                  f"its last ({last['date']}) {last['q10']:.4g} to {last['q90']:.4g}. Quote the pack's own ranges, each with "
+                  "the step it belongs to")
+
+
+def fix_named_ranges(answer: str, history: Any) -> str:
+    """The answer with each range tied to a named step replaced by that step's stored 10th and 90th percentiles, printed like
+    the figures replaced. Unnamed ranges are left for the composer (the check names them)."""
+    text = answer if isinstance(answer, str) else ""
+    found = _range_findings(text, history)
+    if not found or not found[0]:
+        return text
+    rows = delivered_rows(history) or []
+    if _earlier_pack_ranges(history, rows):
+        # Round 20261129-163137 (VNUNEMP): a quarterly and a monthly pack; "the final quarter" of the quarterly forecast
+        # would have been given the monthly pack's last range. With packs of two horizons the composer fixes it.
+        return text
+    for f in sorted(found[0], key=lambda f: -f["sentence_start"]):
+        (a0, a1), (b0, b1) = f["spans"]
+        base = f["sentence_start"]
+        lo, hi = _like(f["tokens"][0], f["row"]["q10"]), _like(f["tokens"][1], f["row"]["q90"])
+        text = text[:base + b0] + hi + text[base + b1:]
+        text = text[:base + a0] + lo + text[base + a1:]
+    return text
+
+
 _MONTH_NUM = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
 _ISO_MONTH = re.compile(r"^\s*\**((?:19|20)\d{2})-(\d{2})(?:-\d{2})?\**\s*$")
 _WORD_MONTH = re.compile(r"^\s*\**([A-Za-z]{3})[a-z]*\.?[\s-]+((?:19|20)\d{2})\**\s*$")
@@ -1519,6 +1738,7 @@ def prediction_checks(history: Any, goal: str = "", answer: str = "") -> list[di
     out: list[dict] = []
     calls = (lambda: check_prediction_chart(history), lambda: check_flat_centre(history),
              lambda: check_grain(goal, history), lambda: check_answer_band(answer, history),
+             lambda: check_answer_ranges(answer, history),
              lambda: check_signals_gathered(history, goal), lambda: check_league_signals(history),
              lambda: check_fundamentals(history, goal), lambda: check_newest_level(history, goal),
              lambda: check_band_width(history, goal), lambda: check_market_band(history, goal),

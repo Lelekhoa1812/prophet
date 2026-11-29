@@ -1081,14 +1081,22 @@ def _official_series_step(goal: str, history: list[dict], tools: dict[str, Tool]
     if "official_series" not in tools:
         return None
     from prophet_agent.research import driver_families as dfam
-    if dfam.detect(goal or "") != "labour_market" or dfam.place_of(goal or "") != "Vietnam":
+    domain = dfam.detect(goal or "")
+    if domain == "labour_market" and dfam.place_of(goal or "") == "Vietnam":
+        series, why = "vn_unemployment_quarterly", "the harness assembles the statistics office's quarterly rate, the latest published figures"
+    elif domain == "equity_index" and SP500_GOAL.search(goal or ""):
+        # Round 20261129-163137 (SPX): FRED's ten years gave 121 months, too few to calibrate a 24-month band.
+        series, why = "sp500_monthly_long", "the harness assembles the S&P 500 monthly from 1871 so the backtest has past windows"
+    else:
         return None
     made = {h.get("tool") for h in contracts.with_delegated(history) if isinstance(h, dict) and h.get("kind") == "tool"}
     if "official_series" in made:
         return None
     return {"action": "call_tool", "tool": "official_series", "auto": "official_series",
-            "args": {"series": "vn_unemployment_quarterly"},
-            "rationale": "the harness assembles the statistics office's quarterly rate, the latest published figures"}
+            "args": {"series": series}, "rationale": why}
+
+
+SP500_GOAL = re.compile(r"\bS\s*&\s*P\s*500\b|\bS&P500\b|\bSPX\b|\^GSPC", re.I)
 
 
 GRAIN_MARK = "# harness: grain"
@@ -1664,10 +1672,11 @@ def _compose_messages(goal: str, history: list[dict], memo: Memo, context: str, 
                    "series, only averages and each day's or series' own values):\n" + trust + ("\n\n" + outside if outside else ""))
     from prophet_agent.runtime import league_table
     if league_table.table_markdown(history):
-        outside = ("A table of every team from the newest season simulation (points now, expected final points, 10-90 range, "
-                   "expected position and probabilities) is appended after your answer by code. Do not write your own "
-                   "table of expected points or probabilities; name the leading teams and their figures only as that "
-                   "simulation gives them, and refer to the appended table for the rest."
+        outside = ("Two tables are appended after your answer by code: the observed table of the played results (played, "
+                   "won, drawn, lost, goals, goal difference, points) and a table of every team from the newest season "
+                   "simulation (points now, expected final points, 10-90 range, expected position and probabilities). Do "
+                   "not write your own table of standings, expected points or probabilities; name the leading teams and "
+                   "their figures only as those tables give them, and refer to them for the rest."
                    + ("\n\n" + outside if outside else ""))
     user = (f"Goal:\n{goal}\n\n{context + chr(10) + chr(10) if context else ''}{_evidence_block(history, memo)}"
             f"\n\n{outside + chr(10) + chr(10) if outside else ''}Draft (the content to keep; its formatting was lost):\n{draft}"
@@ -3668,7 +3677,7 @@ def _checked_gap_answer(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, histo
 
 
 MECHANICAL_FIXES = frozenset({"answer_causes_cited", "answer_flat_claim_after_tilt", "answer_band_matches_pack",
-                             "market_stated", "answer_team_probability"})
+                             "market_stated", "answer_team_probability", "answer_ranges_match_pack"})
 
 
 def _mechanical_fixes(text: str, history: list[dict], claims: list[dict]) -> str:
@@ -3679,6 +3688,8 @@ def _mechanical_fixes(text: str, history: list[dict], claims: list[dict]) -> str
         text = grounding.drop_uncited_causes(text)
     if "answer_flat_claim_after_tilt" in names:
         text = contracts.replace_flat_claims(text, history)
+    if "answer_ranges_match_pack" in names:
+        text = prediction_quality.fix_named_ranges(text, history)
     if "answer_band_matches_pack" in names:
         text = prediction_quality.replace_band(text, history)
     if "market_stated" in names:

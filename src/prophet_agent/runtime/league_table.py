@@ -67,7 +67,32 @@ def table_markdown(history: list[dict]) -> str:
     tail = (f"{s.get('n_sims')} simulated seasons from {s.get('n_played')} played and {s.get('n_remaining')} remaining "
             f"matches" if s.get("n_sims") else "")
     note = "; ".join(x for x in (tail, f"signals counted: {basis}" if basis else "") if x)
-    return f"{HEADER}:\n\n" + "\n".join(lines) + (f"\n\n{note}." if note else "")
+    observed = observed_markdown(full)
+    return (observed + "\n\n" if observed else "") + f"{HEADER}:\n\n" + "\n".join(lines) + (f"\n\n{note}." if note else "")
+
+
+OBSERVED_HEADER = "Observed table (computed from the played results, not simulated)"
+
+
+def observed_markdown(full: dict) -> str:
+    """The table as it stands, from the simulation's own standings of the played matches: played, won, drawn, lost, goals
+    for and against, goal difference and points. Round 20261129-163137 (EPL): the goal asked for the current standings as a
+    table, separate from any derived ranking, and the answer had only a simulated table and a points fragment from a news
+    page; the evaluator refused it four times. "" when the standings are missing."""
+    rows = [r for r in full.get("standings") or [] if isinstance(r, dict) and r.get("team")]
+    if len(rows) < MIN_TEAMS:
+        return ""
+    head = ["Pos", "Team", "P", "W", "D", "L", "GF", "GA", "GD", "Pts"]
+    keys = ("played", "won", "drawn", "lost", "goals_for", "goals_against", "goal_difference", "points")
+    lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    for i, r in enumerate(rows, start=1):
+        cells = [str(r.get("position", i)), str(r["team"])]
+        for k in keys:
+            v = r.get(k)
+            cells.append((f"{int(v):+d}" if k == "goal_difference" else str(int(v))) if isinstance(v, (int, float)) else "")
+        lines.append("| " + " | ".join(cells) + " |")
+    played = sum(int(r.get("played") or 0) for r in rows) // 2
+    return f"{OBSERVED_HEADER}, after {played} matches:\n\n" + "\n".join(lines)
 
 
 def strip_team_tables(answer: str, history: list[dict]) -> str:

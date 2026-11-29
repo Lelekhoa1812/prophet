@@ -1614,8 +1614,14 @@ def _measured_total(history) -> tuple[dict, int] | None:
     R = 1 is independent days and R = horizon is days that move together. None when either piece is missing or the horizons
     differ (a truncated table cannot be summed)."""
     obs = [h for h in history if isinstance(h, dict)] if isinstance(history, list) else []
-    rep = next((r for h in reversed(obs) if isinstance(r := _ok_result(h, "forecast_report"), dict)), None)
-    if rep is None:
+    at = next((i for i in range(len(obs) - 1, -1, -1) if isinstance(_ok_result(obs[i], "forecast_report"), dict)), None)
+    if at is None:
+        return None
+    rep = _ok_result(obs[at], "forecast_report")
+    if any(isinstance(_ok_result(h, "scenario_forecast"), dict) for h in obs[at + 1:]):
+        # Round 20261129-163137 (AUUNEMP): a scenario pack replaced the forecast, and this sentence still gave the range of the
+        # earlier pack's average (3.96 to 5.82) beside the delivered end range (2.62 to 6.18); the evaluator refused the
+        # answer over two ranges from two packs. The range is only computed for the pack that is delivered.
         return None
     table, tr = rep.get("table"), rep.get("total_range_80")
     if not isinstance(table, dict) or table.get("rows_omitted") != 0 or not isinstance(tr, dict):
@@ -1657,7 +1663,7 @@ def measured_total_range(history) -> dict | None:
 CENTRE_WORDS = {"timesfm": "TimesFM", "global_gbm": "the pooled gradient-boosted model",
                 "global_blend": "the equal-weight blend of the pooled model and TimesFM", "naive": "the last value",
                 "seasonal_naive": "the same step a season earlier", "mean_last_season": "the average of the last season",
-                "drift": "the drift rule", "blend": "the blend",
+                "drift": "the drift rule", "blend": "the blend", "combination": "backtest-weighted combination of rules and TimesFM",
                 "damped_trend": "a damped trend", "recent_drift": "the recent average change",
                 "momentum": "the recent change", "mean_reversion": "a pull toward the recent level with the season"}
 
@@ -2195,7 +2201,13 @@ def trust_statement(history) -> str:
     head = (f"Over {f['origins']} past windows of {f['horizon']} steps, TimesFM scored MASE {f['timesfm_mase']:.3g} against "
             f"{f['baseline_mase']:.3g} for the best simple rule ({rule}).")
     v = f.get("verdict")
-    if v == "baseline_better":
+    drawn = _delivered_centre(history if isinstance(history, list) else [])
+    if v == "baseline_better" and drawn not in (None, "timesfm"):
+        # Round 20261129-163137 (AURATE): the pack drew the combination, and an instruction to put the simple rule's line
+        # under TimesFM's range led the composer to type a 60-month table of 4.60 that no pack held.
+        call = (f" The simple rule was more accurate than TimesFM alone; the delivered centre line is the "
+                f"{CENTRE_WORDS.get(drawn, drawn)}, with its own range.")
+    elif v == "baseline_better":
         call = (" The simple rule was more accurate, so use it for the centre line and treat TimesFM's range as the band; "
                 "the TimesFM centre line is shown for reference only.")
     elif v == "timesfm_better":
