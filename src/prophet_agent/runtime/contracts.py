@@ -11,6 +11,8 @@ deliverables only, the files named in them. Malformed input never raises; a chec
 """
 from __future__ import annotations
 
+import datetime as _dt
+
 import re
 
 import hashlib
@@ -2613,7 +2615,14 @@ def _latest_and_end(text: str, obs: list) -> list[dict]:
             stated = [d for d in _SPAN_END.findall(unit)]
             # A sentence that also names the last observed date (NVDA round 11: "2024-11-27 to 2026-11-27 ... last observed
             # $149.3 on 2026-11-25") gives the requested span and the real end; it does not claim data past the end.
-            later = [d for d in stated if d > end] if end not in unit else []
+            # A monthly series labelled at the start of each period holds the whole month: round 20261129-111603 (SPX)
+            # resampled daily closes to months ("MS"), so the 25 November close was dated 2026-11-01, and "daily closes to
+            # 2026-11-25" read as data past the end.
+            ceiling = end
+            if end.endswith("-01"):
+                y_, m_ = int(end[:4]), int(end[5:7])
+                ceiling = (_dt.date(y_ + (m_ == 12), m_ % 12 + 1, 1) - _dt.timedelta(days=1)).isoformat()
+            later = [d for d in stated if d > ceiling] if end not in unit else []
             if later:
                 checks.append(_check("answer_data_end", False,
                                      f"the answer says the data runs to {later[0]} ({unit.strip()[:160]}), but the last "

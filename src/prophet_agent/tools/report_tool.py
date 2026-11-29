@@ -418,6 +418,36 @@ def _season_arg(args: dict) -> int | None:
     return v
 
 
+def _horizon_within_history(args: dict, named: list) -> None:
+    """Refuses a horizon no backtest can score on a dated monthly-or-coarser history, naming the span it covers in time.
+
+    Motivation (round 20261129-111603, VNUNEMP): the user asked for 24 months; the planner forecast 24 steps of a series of
+    27 quarters, 24 quarters to 2032, which no backtest could score (backtest_series refused it: 56 points needed). A short
+    daily history may still be forecast further than it reaches; a month or a quarter per step makes the span years."""
+    import datetime as _dt
+    h = args.get("horizon")
+    n = len(named[0][1]) if named else 0
+    from prophet_agent.forecast.rolling import MIN_HISTORY
+    if not isinstance(h, int) or isinstance(h, bool) or n < 3 or n >= MIN_HISTORY + 2 * h:
+        return
+    dates = run_dates(args, named[0][0])
+    if not dates or len(dates) != n:
+        return
+    try:
+        d = [_dt.date.fromisoformat(str(x)[:10]) for x in dates]
+    except ValueError:
+        return
+    step = sorted((b - a).days for a, b in zip(d, d[1:]))[(n - 1) // 2]
+    if step < MONTH_DAYS:
+        return
+    raise ValueError(f"horizon {h} needs at least {MIN_HISTORY + 2 * h} values to be backtested and the series has {n}. The series "
+                     f"steps every {step} days, so {h} steps run about {h * step / 365.25:.1f} years: give the horizon in "
+                     "the series' own steps (two years of a quarterly series is 8, of a monthly one 24)")
+
+
+MONTH_DAYS = 28
+
+
 def _run(args: dict, key: str) -> dict[str, Any]:
     extra = sorted(set(args) - ALLOWED_ARGS)
     if extra:
@@ -426,6 +456,7 @@ def _run(args: dict, key: str) -> dict[str, Any]:
     named = resolve_series(args)
     if len(named) > 1:
         return _panel(args, named, key)
+    _horizon_within_history(args, named)
     title = str(args.get("title", "Forecast"))[:MAX_TITLE] or "Forecast"
     centre = args.get("centre", "timesfm")
     if centre not in CENTRES:

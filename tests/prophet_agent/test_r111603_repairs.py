@@ -99,3 +99,61 @@ def test_a_policy_rate_spreads_its_combination_origins_over_the_history(monkeypa
     assert seen["step"] == 3 and seen["n_origins"] == 120                 # 315 possible origins, 120 spread 3 apart
     rt._combination_centre({"point": [4.0] * 24}, [4.0] * 435, {"goal": "Forecast Australia's unemployment rate"}, "u")
     assert seen["step"] == 1
+
+
+def test_the_delivered_forecast_survives_the_clip():
+    """Round 20261129-111603: the forecast's last value and band sat past character 4,742 of an 11,500-character view."""
+    from prophet_agent.runtime import goal
+    res = {"combination": {"detail": "x" * 6000}, "window": {"first": "2026-11-01", "last": "2028-10-01", "steps": 24},
+           "forecast": {"last_observed": {"date": "2026-10-01", "value": 4.865}, "point": [4.85] * 24,
+                        "q10": [4.3] * 24, "q90": [5.4] * 24, "centre": {"rule": "combination", "band": {"x": 1}}},
+           "headline": {"verdict": "flat_expected"}}
+    obs = {"kind": "tool", "tool": "forecast_report", "args": {"horizon": 24}, "result": res}
+    text = goal._clip(goal._view(obs), 7)
+    assert '"value":4.865' in text and '"forecast.q90":[5.4' in text and "flat_expected" in text
+    sim = {"kind": "tool", "tool": "simulate_season", "args": {"n_sims": 10000},
+           "result": {"backtest": {"x": "y" * 5000}, "teams": {"rows": [["Brighton", 22, 80.4]]}}}
+    assert "Brighton" in goal._clip(goal._view(sim), 8)
+    assert "delivered" not in goal._view({"kind": "tool", "tool": "forecast_report", "error": "boom", "args": {}})
+
+
+def test_the_combination_runs_on_the_grain_series_once_it_exists():
+    """Round 20261129-111603 (SPX): two combinations ran on the daily driver file after the monthly series was built."""
+    from prophet_agent.runtime import goal
+    daily = {"run_id": "d" * 32, "file": "out/series.json"}
+    grain_run = "e" * 32
+    code = goal.GRAIN_MARK + "\nprint(1)"
+    hist = [{"kind": "tool", "tool": "backtest_series", "args": {"source": daily, "horizon": 504}, "result": {}},
+            {"kind": "tool", "tool": "sandbox_python", "args": {"code": code},
+             "result": {"ok": True, "run_id": grain_run, "outputs": ["out/series_monthly.json (2088 bytes)"]}}]
+    tools = {"forecast_report": object()}
+    g = "Forecast the S&P 500 month by month over the next 2 years"
+    assert goal._combination_step(g, hist, tools) is None                   # waits for a forecast of the monthly file
+    monthly = {"run_id": grain_run, "file": "out/series_monthly.json"}
+    hist.append({"kind": "tool", "tool": "forecast_report", "args": {"source": monthly, "horizon": 24, "centre": "drift"},
+                 "result": {}})
+    step = goal._combination_step(g, hist, tools)
+    assert step["args"]["source"] == monthly and step["args"]["horizon"] == 24
+
+
+def test_a_month_labelled_at_its_start_holds_the_whole_month():
+    """Round 20261129-111603 (SPX): the 25 November close was labelled 2026-11-01 by the monthly resample."""
+    from prophet_agent.runtime import contracts
+    hist = [{"kind": "tool", "tool": "forecast_report", "args": {"horizon": 24},
+             "result": {"forecast": {"last_observed": {"date": "2026-11-01", "value": 7182.78}}}}]
+    ok = "The data are daily closes from 2016-11-28 to 2026-11-25, resampled to months."
+    bad = "The data are daily closes from 2016-11-28 to 2026-12-03, resampled to months."
+    names = lambda a: {c["name"] for c in contracts.check_answer(a, hist) if not c["ok"]} if hasattr(contracts, "check_answer") else set()
+    assert "answer_data_end" not in names(ok)
+    assert "answer_data_end" in names(bad)
+
+
+def test_a_quarterly_horizon_longer_than_the_history_is_refused_with_its_span(tmp_path, monkeypatch):
+    from prophet_agent.tools import report_tool as rt
+    dates = [f"{2020 + k // 4}-{3 * (k % 4) + 1:02d}-01" for k in range(27)]
+    monkeypatch.setattr(rt, "run_dates", lambda args, name: dates)
+    with pytest.raises(ValueError, match="6.0 years.*quarterly series is 8"):
+        rt._horizon_within_history({"horizon": 24, "source": {}}, [("u", [2.2] * 27)])
+    rt._horizon_within_history({"horizon": 8, "source": {}}, [("u", [2.2] * 27)])
+    monkeypatch.setattr(rt, "run_dates", lambda args, name: None)
+    rt._horizon_within_history({"horizon": 150, "values": []}, [("s", [1.0] * 60)])   # undated: not judged

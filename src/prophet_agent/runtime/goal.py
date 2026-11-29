@@ -268,9 +268,44 @@ def _view(obs: dict) -> dict:
             # read_observation pages the rest.
             view["answer"] = str(view["answer"])[:LANE_VIEW_CHARS] + "...[read_observation pages the full report]"
         return view
-    if "full" in obs:
-        return {k: v for k, v in obs.items() if k != "full"}
-    return obs
+    view = {k: v for k, v in obs.items() if k != "full"} if "full" in obs else obs
+    lead = _delivered(obs)
+    return {**view, "delivered": lead} if lead else view
+
+
+DELIVERED_KEYS = {
+    "forecast_report": (("window",), ("forecast", "last_observed"), ("forecast", "point"), ("forecast", "q10"),
+                        ("forecast", "q90"), ("forecast", "centre", "rule"), ("forecast", "health", "verdict"),
+                        ("headline", "verdict")),
+    "scenario_forecast": (("end",), ("base_end",), ("weighted_last_shift",), ("base_case_probability",)),
+    "simulate_season": (("teams",), ("settings",), ("files",)),
+}
+
+
+def _delivered(obs: dict) -> dict | None:
+    """What a forecast or simulation delivered, shown first in the observation.
+
+    Motivation vs Logic
+    Motivation (audit of round 20261129-111603): observations are shown as JSON with sorted keys, clipped at OBS_CHARS. A
+    forecast_report result is about 11,500 characters and its first key, "combination", holds 4,465 characters of backtest
+    detail, so the forecast's window, last observed value, centre and band (from character 4,742) were never shown to the
+    planner, the evaluator or the composer. AUUNEMP's answer called a December 2025 news figure (4.1 %) the latest value
+    against 4.865 observed; GOLD's answer gave a band edge (4,922) that no tool produced; EPL's evaluator said the
+    simulation was not in the evidence, its team table clipped at character 4,260.
+    Logic: for these tools, the few fields that state the delivered result are copied to a "delivered" key, which sorts
+    just after "args" and survives the clip. Nothing is computed; the full result is still read by the checks."""
+    keys = DELIVERED_KEYS.get(str(obs.get("tool") or ""))
+    res = obs.get("result")
+    if not keys or obs.get("error") or not isinstance(res, dict):
+        return None
+    out: dict = {}
+    for path in keys:
+        v: Any = res
+        for k in path:
+            v = v.get(k) if isinstance(v, dict) else None
+        if v is not None:
+            out[".".join(path)] = v
+    return out or None
 
 
 LANE_VIEW_CHARS = 1_500   # a lane report's answer as the lead's planner sees it
@@ -1086,6 +1121,19 @@ def _grain_step(goal: str, history: list[dict], tools: dict[str, Tool]) -> dict 
                          f"{days[len(days) // 2]} days; the harness takes the value at the end of each period"}
 
 
+def _grain_source(flat: list[dict]) -> dict | None:
+    """{run_id, file} of the series the harness resampled to the goal's grain (_grain_step), or None."""
+    for h in flat:
+        if h.get("tool") != "sandbox_python" or h.get("error") or GRAIN_MARK not in str((h.get("args") or {}).get("code") or ""):
+            continue
+        res = h.get("result") if isinstance(h.get("result"), dict) else {}
+        made = [str(o).split(" ")[0] for o in res.get("outputs") or [] if str(o).startswith("out/series_")]
+        if res.get("ok") is not False and made and RUN_ID_RE.match(str(res.get("run_id") or "")):
+            return {"run_id": res["run_id"], "file": made[0]}
+    return None
+
+
+RUN_ID_RE = re.compile(r"^[0-9a-f]{32}$")
 FORECAST_TOOLS = ("forecast_report", "timesfm_forecast")
 CARRIED_CONTROL = ("past_covariates", "future_covariates", "context_points", "ignore_ranges", "season")
 
@@ -1143,11 +1191,18 @@ def _combination_step(goal: str, history: list[dict], tools: dict[str, Tool]) ->
         return (h.get("tool") in tools_ and not h.get("error") and isinstance(h.get("args"), dict)
                 and isinstance((h["args"].get("source") or None), dict)
                 and isinstance(h["args"].get("horizon"), int) and not isinstance(h["args"].get("horizon"), bool))
-    fc = next((h for h in reversed(flat) if usable(h, FORECAST_TOOLS)), None)
+    # Round 20261129-111603 (SPX): the harness resampled the daily close to months, then ran the combination twice on the
+    # daily driver file (504 and 24 trading days) because the newest forecast and backtest were still daily. Once the
+    # harness has built the grain series, only a forecast or backtest of that file names the combination's source.
+    grain = _grain_source(flat)
+    def on_grain(h: dict) -> bool:
+        s_ = h["args"]["source"]
+        return grain is None or (s_.get("run_id") == grain["run_id"] and str(s_.get("file") or "") == grain["file"])
+    fc = next((h for h in reversed(flat) if usable(h, FORECAST_TOOLS) and on_grain(h)), None)
     # Round 20261128-201606 (GOLD): the lead backtested the saved series (backtest_series, horizon 12), its driver scan was
     # refused, and it stalled on sandbox errors before any forecast; the mission ended with no forecast at all. A finished
     # backtest of a saved series names the source and horizon as well as a forecast does.
-    fc = fc or next((h for h in reversed(flat) if usable(h, ("backtest_series",))), None)
+    fc = fc or next((h for h in reversed(flat) if usable(h, ("backtest_series",)) and on_grain(h)), None)
     if fc is None:
         return None
     a = fc["args"]

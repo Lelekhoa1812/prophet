@@ -555,7 +555,8 @@ def test_a_commodity_search_names_the_world_bank_workbook_first(monkeypatch):
     monkeypatch.setattr(catalogue, "_get", down)
     out = catalogue.search("gold price US dollars per troy ounce monthly")
     assert out["direct"][0]["call"]["args"]["source"] == "world_bank_pink_sheet" and "call it first" in out["note"]
-    assert catalogue.search("RBA cash rate target")["direct"][0]["call"] == {"tool": "market_benchmark",
-                                                                           "args": {"kind": "au_cash_rate"}}
+    direct = catalogue.search("RBA cash rate target")["direct"]           # the history first (round 20261129-111603)
+    assert direct[0]["call"]["args"]["source"] == "rba_cash_rate"
+    assert direct[1]["call"] == {"tool": "market_benchmark", "args": {"kind": "au_cash_rate"}}
     with pytest.raises(RuntimeError):
         catalogue.search("Viet Nam unemployment rate")
