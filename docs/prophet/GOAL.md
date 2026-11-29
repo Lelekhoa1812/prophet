@@ -2332,3 +2332,18 @@ had already continued the mission (repaired in 782396f). Round 222642, read from
 | SPX | combination dated daily, 24 trading days | the harness swapped in the driver-scan file built from the daily close while the forecast used the monthly series | the driver file replaces the source only when the scan ran on that source |
 | AUUNEMP | answer_latest_value, answer_level_sentence, three untraced dates | "October 2026" read as "October 20" left "26"; "1982-09-01" against a printed "1982-09"; the repair rewrite dropped the level sentence | month and year removed first; first-of-month dates matched to the month; stored-result sentences and mechanical fixes applied again after the repair |
 | VNUNEMP | not exported (the mission record returned 404 after the round was cleaned) | | |
+
+### Mission 10, batch 2: live round 20261129-051952 on 782396f, and the repairs (2026-11-29)
+
+AURATE ended done_verified for the third round in a row. Every mission took about 300 minutes (the round before: 32 to 413).
+NIM rate limits and dropped connections were present in every earlier round too; the difference was AURATE and AUUNEMP
+each running more than 1,000 lane steps, which the lane withdrawal in 3081627 (not yet live in this round) now stops.
+GOLD read the right column this time: centre $4,121 (real staging data). Read from each ledger:
+
+| Mission | Why it was not verified | Cause | Repair |
+|---|---|---|---|
+| VNUNEMP | answer_latest_value | the answer quoted the official 2026-Q3 rate, 2.22 %, while the forecast series was monthly, derived from the quarters, and ended at 2.21348 | commit 71216a0: a figure printed with a quarter label is read as the official quarterly figure; "official" alone stays checked |
+| EPL | stalled, unverified figures | compare_outright failed the whole call on one club it had no rating for | commit 71216a0: unknown clubs are left out and named in the note |
+| SPX | answer_band_matches_pack | future covariates given as a saved-file reference were refused | commit 71216a0: covariate file references resolve like any saved series |
+| GOLD | "4,120" unverified | rounding of the stored 4,121; the rounding flag stays (see round 201606) | none |
+| AUUNEMP | answer_latest_value | the answer said "ILOSTAT to May 2026 (latest 4.1 %)"; the series ran to October 2026 at 4.865. The check is right; the composer was wrong | none to the check |
