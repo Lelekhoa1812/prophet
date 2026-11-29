@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from urllib.parse import urlsplit
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -32,10 +33,17 @@ from prophet_agent.research.primary import (REGIONAL_FAMILIES, detect_family, fa
                                             is_us_region, registry_pages, resolve_family)
 from prophet_agent.research.rank import credibility, host_of, parse_date, rank_hits, rank_report
 from prophet_agent.research.queryplan import is_data_seeking
-from prophet_agent.research.search import KINDS, REGISTRY_SOURCE, Hit, discover, normalise_url, web_search
+from prophet_agent.research.search import (KINDS, REGISTRY_SOURCE, TRANSIENT_TEXT, Hit, discover, normalise_url,
+                                           web_search)
 from prophet_agent.runtime.runner import Tool
 
 WORKERS = 4
+# Eleven panel rounds (2026-11-30): 524 of 2,374 web_research calls returned no source; 472 of them because every backend
+# timed out or refused the connection, not because nothing matched. When the same query ran again later in the mission,
+# 122 of 218 found sources; 254 were never asked again, so their lanes came back empty. A query whose search got no answer
+# from any backend and failed only on transient errors is asked once more after RETRY_WAIT_S.
+RETRY_WAIT_S = 60.0
+_sleep = time.sleep
 MAX_QUERIES = 8
 MAX_QUERY_CHARS = 300
 MAX_FETCH = 8
@@ -163,6 +171,13 @@ def _short_text(args: dict, name: str, limit: int) -> str:
     if not isinstance(value, str) or len(value) > limit:
         raise ValueError(f"{name} must be a string of up to {limit} characters or left out")
     return " ".join(value.split())
+
+
+def _transient_only(result: Any) -> bool:
+    """No hit, no backend answered, and the failures were timeouts, refused connections or rate limits."""
+    diags = list(getattr(result, "diagnostics", None) or [])
+    return (not result and not getattr(result, "answered", None) and bool(diags)
+            and any(TRANSIENT_TEXT.search(d) for d in diags))
 
 
 def _scope_queries(queries: list[str], region: str, units: str) -> tuple[list[str], list[dict]]:
@@ -526,6 +541,19 @@ def web_research_tool(args: Any, _key: str) -> dict:
     # round 1: searches for the queries, then the top new pages
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
         results = list(pool.map(lambda q: web_search(q, kind=kind, max_results=10, timelimit=timelimit), scoped))
+    stalled = [i for i, r in enumerate(results) if _transient_only(r)]
+    retried = 0
+    if stalled:
+        _sleep(RETRY_WAIT_S)
+        with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            again = list(pool.map(lambda i: web_search(scoped[i], kind=kind, max_results=10, timelimit=timelimit),
+                                  stalled))
+        for i, r in zip(stalled, again):
+            retried += 1
+            if r or not getattr(r, "diagnostics", None):
+                results[i] = r
+            else:
+                results[i].diagnostics.append(f"asked again after {RETRY_WAIT_S:g} s: " + "; ".join(r.diagnostics[-2:]))
     merged, diagnostics = [], []
     for query, result in zip(scoped, results):
         merged.extend(result)
@@ -576,6 +604,8 @@ def web_research_tool(args: Any, _key: str) -> dict:
                            "sources": sources, "failed": failed, "searched": len(ranked),
                            "new_sources": len(sources), "duplicate_sources": duplicates,
                            "metrics": _metrics(sources)}
+    if retried:
+        out["retried_queries"] = retried
     if data_files:
         out["data_files"] = data_files
     out["events"] = dated_events(sources, data_end, horizon_end)

@@ -417,3 +417,34 @@ def test_n_the_page_gives_the_current_file_and_its_valuation_covers_the_family()
     assert pq._read_families([call], "equity_index") == {"valuation"}
     stale = {**call, "result": {"series": "sp500_monthly_long", "valuation": old}}
     assert pq._read_families([stale], "equity_index") == set() and pq._read_families([call], "labour_market") == set()
+
+
+# ---------------------------------------------------------------- O: a search no backend answered is asked once more
+
+
+def test_o_a_query_every_backend_timed_out_on_is_asked_again(monkeypatch):
+    """Eleven rounds: 472 empty research calls were timeouts and refused connections on every backend; asked again later,
+    56 % found sources. Pages and hits here are synthetic."""
+    from prophet_agent.research.fetch import Page
+    from prophet_agent.research.search import Hit, SearchResult
+    from prophet_agent.tools import research_tools as rt
+    calls, waits = [], []
+
+    def search(q, **kw):
+        calls.append(q)
+        if len([c for c in calls if c == q]) == 1 and "timeout" in q:
+            return SearchResult([], diagnostics=["auto: TimeoutException: error sending request"], tried=["auto"])
+        if "nothing" in q:
+            return SearchResult([], diagnostics=["bing: no results"], tried=["bing"], answered=["bing"])
+        return SearchResult([Hit(title="Gold steady", url=f"https://news.example/{len(calls)}", snippet="gold",
+                                 source="bing", rank=1)], backend="bing", answered=["bing"])
+
+    monkeypatch.setattr(rt, "web_search", search)
+    monkeypatch.setattr(rt, "_sleep", waits.append)
+    monkeypatch.setattr(rt, "registry_pages", lambda *a, **k: [])
+    monkeypatch.setattr(rt, "fetch_page", lambda url: Page(url=url, ok=True, text="Gold traded near $4,050 on Monday. " * 40,
+                                                           title="Gold", final_url=url))
+    out = rt.web_research_tool({"queries": ["gold timeout price", "gold nothing price"], "family": "gold"}, "k")
+    assert waits == [rt.RETRY_WAIT_S] and out["retried_queries"] == 1
+    assert calls.count("gold timeout price") == 2 and calls.count("gold nothing price") == 1
+    assert out["sources"]
