@@ -298,8 +298,8 @@ def _delivered(obs: dict) -> dict | None:
     res = obs.get("result")
     if not keys or obs.get("error") or not isinstance(res, dict):
         return None
-    if obs.get("tool") == "simulate_season":
-        return _season_delivered(obs) or None
+    if obs.get("tool") == "simulate_season" and (season := _season_delivered(obs)).get("teams"):
+        return season
     out: dict = {}
     for path in keys:
         v: Any = res

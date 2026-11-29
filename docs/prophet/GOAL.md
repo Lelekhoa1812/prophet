@@ -2391,3 +2391,30 @@ months because the risk-regime repair widened it on the windows that shared toda
 Investigated and not adopted: Robert Shiller's monthly S&P 500 file (keyless, from 1871, with earnings and CAPE) would
 lengthen SPX's 121-month history, but both copies found were last saved in September 2023 and September 2024, it needs an
 .xls reader the project does not carry, and it averages each month while the FRED series is a month-end close.
+
+### Mission 10, batch 2: live round 20261129-150148 on 3b987a6, and the repairs (2026-11-29)
+
+The first round on the repairs from round 125726 took 29 minutes. SPX ended done_verified again; the other five ended
+partial (AURATE and AUUNEMP not_settled, GOLD and EPL blocked by checks, VNUNEMP on unverified figures). Read from each
+ledger:
+
+| Mission | What happened | Cause | Repair (commit 8a06050) |
+|---|---|---|---|
+| AURATE | the forecast's first month was 4.68 % while the RBA had raised the target to 4.85 % on 4 November; the monthly table ended at October (4.60) | F1.1 is published after each month ends | the months F1 daily already settles are added: the business-day mean of the daily target, rounded to two decimals, which matched the published F1.1 value in all ten months tested (2022 to 2026, with and without decisions); the current month only once a decision this month has set it (the Board does not meet twice in a month). November 2026 becomes 4.83 |
+| AURATE | "80 % range of the 60-step total: 202 to 410" of a cash rate, and "2 to 7 basis points" in the answer | the pack was titled "Forecast" and no inspect_data ran, so the level detector saw no name | a level is read from the series' own name and the goal's domain (policy rate, unemployment, prices) |
+| AUUNEMP | refused for "2.88 % to 5.92 %" against a pack of 2.877 to 5.917, and for 25 monthly steps against "2 years" | the evaluator | evaluator.v15: a figure rounded to the answer's precision matches; a horizon counts from today (data ending last month gives 25 steps for two years) |
+| VNUNEMP | answer range 2.04 to 2.40 % against a pack ending 2.173 to 2.343; the band check passed | a bare "2" ("2 windows") counted as stating 2.173 | a figure stands for a value only when its half-step is at most 2.5 % of it; replace_band skips date spans ("2026-Q4 to 2028-Q3") and percentile names ("10-90") |
+| VNUNEMP, SPX | outside context of an ECB page from 2020 on press-release times, a travel agent on Vietnam's seasons, a 2016 Federal Reserve notice on a retired download tool | every quote was on its page, so the quote and figure checks kept them | lines dated more than 18 months before today, or that say they are not an indicator or carry no signal, are left out |
+| GOLD | answer_total_withheld on "156 forecast months total"; market_stated (GVZ 35.84 never stated) | a count of backtest months read as a total; the composer left the market out after two rewrites | counts of months, windows or matches are not totals; the market sentence is written from stored figures (here: the options range 12 months ahead, 3,029 to 5,563, against the forecast's 3,680 to 5,900, narrower) |
+| EPL | a typed ten-club table with invented figures (Man City 74.3 expected points against 63.6 simulated; Brighton top places 62 % against 92.4 %) | the delivered key copied the summary's team table, which the tool had cut to one row; the planner named no earlier seasons, so the ratings stood on 110 matches | every team reaches the composer as one line from the full result; a typed team table gives way to the computed one; a football call with no history reads two earlier seasons of the same football-data.co.uk league |
+
+The EPL history default is measured, not assumed: on the eight EPL seasons 2018/19 to 2025/26 (season backtest, batch 1)
+two earlier seasons cut the final-points MAE from 7.49 to 6.53 after matchday 12 and from 5.46 to 4.67 after matchday 19.
+On this season's file (real staging data, 4,000 simulations, matchday 11) the change is large: Arsenal's title chance
+moves from 34.5 to 74.8 % and Brighton's from 43.7 to 2.9 %, because eleven matches of goals had made Brighton the
+strongest side.
+
+Still open: VNUNEMP's band at 8 quarters is 2.17 to 2.34 % from 27 quarterly points, with no combination (too short) and
+a backtest of two windows; the quarterly history moved between 2.2 and 2.9 % since 2020, so the band is likely too narrow,
+and there is not enough history to measure a repair out of sample. The research lanes still return pages that do not bear
+on the target when web search backends time out.
