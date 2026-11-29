@@ -157,3 +157,32 @@ def test_a_quarterly_horizon_longer_than_the_history_is_refused_with_its_span(tm
     rt._horizon_within_history({"horizon": 8, "source": {}}, [("u", [2.2] * 27)])
     monkeypatch.setattr(rt, "run_dates", lambda args, name: None)
     rt._horizon_within_history({"horizon": 150, "values": []}, [("s", [1.0] * 60)])   # undated: not judged
+
+
+def _season(clubs, start, played_rounds, rng):
+    from prophet_agent.forecast.sports import Match
+    pairs = [(a, b) for a in clubs for b in clubs if a != b]
+    rng.shuffle(pairs)
+    out = []
+    for k, (a, b) in enumerate(pairs):
+        day = (start + dt.timedelta(days=k // 10 * 3)).isoformat()
+        done = k < played_rounds * 10
+        out.append(Match(day, a, b, int(rng.integers(0, 4)) if done else None, int(rng.integers(0, 3)) if done else None))
+    return out
+
+
+def test_an_earlier_season_passed_as_results_fits_the_ratings_as_history():
+    """Round 20261129-111603 (EPL): 2025/26 results beside 2026/27 fixtures failed on the promoted clubs."""
+    import numpy as np
+    from prophet_agent.forecast import sports
+    rng = np.random.default_rng(4)
+    old = [f"Club {c}" for c in "ABCDEFGHIJKLMNOPQRST"]
+    new = old[:17] + ["Coventry", "Hull", "Ipswich"]
+    last = [m for m in _season(old, dt.date(2025, 8, 15), 38, rng)]
+    this = _season(new, dt.date(2026, 8, 14), 11, rng)
+    out = sports.simulate_season(last, this, n_sims=200, seed=1)
+    assert any("earlier season" in n for n in out["notes"])
+    assert {r["team"] for r in out["teams"]} == set(new)
+    with pytest.raises(ValueError, match="names do not match"):           # same dates overlapping: still a real mismatch
+        same = [m for m in _season(old, dt.date(2026, 8, 14), 11, rng) if m.played]
+        sports.simulate_season(same, this, n_sims=200, seed=1)

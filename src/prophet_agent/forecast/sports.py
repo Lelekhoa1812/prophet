@@ -1228,6 +1228,25 @@ def compare_outright(team_rows: list[dict], outright: dict, source: str = "") ->
     return {"market": market, "gaps": gaps, "note": note, **({"left_out": left_out} if left_out else {})}
 
 
+def _earlier_season(matches: list[Match], fixtures: list[Match]) -> bool:
+    """Results that are all played, all dated, and all before the first dated fixture, with a fixture list of a season
+    naming a few clubs the results never name (promoted clubs): an earlier season passed as this season's results."""
+    if not matches or not fixtures or not all(m.played and m.date for m in matches):
+        return False
+    fx_dates = [f.date for f in fixtures if f.date]
+    if not fx_dates or max(m.date for m in matches)[:10] >= min(fx_dates)[:10]:
+        return False
+    known = set(_team_list(matches))
+    renamed, _ = _same_names(list(fixtures), sorted(known))
+    clubs = {n for f in renamed for n in (f.home, f.away)}
+    new = clubs - known
+    # A season, not a stray row: at least MIN_SEASON_CLUBS clubs, and the new ones (promoted) at most a third of them.
+    return len(clubs) >= MIN_SEASON_CLUBS and 0 < len(new) <= len(clubs) // 3
+
+
+MIN_SEASON_CLUBS = 6
+
+
 def simulate_season(matches: list[Match], fixtures: list[Match] | None = None, *, sport: str = FOOTBALL,
                     n_sims: int = 10_000, seed: int = 0, points: tuple[int, int, int] = DEFAULT_POINTS,
                     half_life_days: float | None = DEFAULT_HALF_LIFE_DAYS, prior_sd: float = DEFAULT_PRIOR_SD,
@@ -1259,7 +1278,17 @@ def simulate_season(matches: list[Match], fixtures: list[Match] | None = None, *
         notes.append(f"the results file already holds {sum(1 for m in matches if not m.played)} unplayed matches, so they "
                      "are the remaining schedule; the separate fixtures file was not used")
         fixtures = None
-    if fixtures:
+    if fixtures and _earlier_season(list(matches), list(fixtures)):
+        # Round 20261129-111603 (EPL): the 2025/26 results were passed beside the 2026/27 fixtures, and the three promoted
+        # clubs (Coventry, Hull, Ipswich) made every call fail as a name mismatch. Results that all end before the first
+        # fixture are an earlier season: they fit the ratings as history, and the fixtures file is this season.
+        notes.append(f"the results end before the first fixture, so they are an earlier season: their "
+                     f"{sum(1 for m in matches if m.played)} matches fitted the ratings as history, and this season's "
+                     "played and remaining matches come from the fixtures file")
+        history = list(history or []) + list(matches)
+        matches = [f for f in fixtures if f.played]
+        fixtures = [f for f in fixtures if not f.played]
+    if fixtures and matches:
         known = _team_list(list(matches))
         fixtures, renamed_fx = _same_names(list(fixtures), known)
         if renamed_fx:
