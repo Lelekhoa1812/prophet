@@ -97,19 +97,46 @@ def aligned(target_dates: list[str], rows: list[tuple[str, float]], lag: int = L
     return [None] * lag + means[:len(means) - lag] if lag else means
 
 
+def _pearson(a: list[float], b: list[float]) -> float | None:
+    n = len(a)
+    if n < 8 or len(b) != n:
+        return None
+    ma, mb = sum(a) / n, sum(b) / n
+    sa = sum((x - ma) ** 2 for x in a) ** 0.5
+    sb = sum((y - mb) ** 2 for y in b) ** 0.5
+    if sa == 0 or sb == 0:
+        return None
+    return sum((x - ma) * (y - mb) for x, y in zip(a, b)) / (sa * sb)
+
+
 def change_corr(target: list[float], driver: list[float]) -> float | None:
     """Pearson correlation of period-on-period changes of the target and the (already lagged) driver, or None."""
+    r = _pearson([b - a for a, b in zip(target, target[1:])], [b - a for a, b in zip(driver, driver[1:])])
+    return None if r is None else round(r, 3)
+
+
+def change_corr_test(target: list[float], driver: list[float], n_perm: int = 4999, seed: int = 0) -> dict | None:
+    """The change correlation with a two-sided permutation p-value (the driver's changes shuffled, seeded), or None.
+
+    For a series too short for the control lab (Vietnam's 27 quarters, round 20261129-232627): what can be measured is
+    whether the lagged driver's changes move with the target's, and how often a shuffle does as well. It is a lead-lag
+    association on few points, not a forecast gain."""
+    import random
     dt = [b - a for a, b in zip(target, target[1:])]
     dd = [b - a for a, b in zip(driver, driver[1:])]
-    n = len(dt)
-    if n < 8:
+    r = _pearson(dt, dd)
+    if r is None:
         return None
-    mt, md = sum(dt) / n, sum(dd) / n
-    st = sum((x - mt) ** 2 for x in dt) ** 0.5
-    sd = sum((x - md) ** 2 for x in dd) ** 0.5
-    if st == 0 or sd == 0:
-        return None
-    return round(sum((x - mt) * (y - md) for x, y in zip(dt, dd)) / (st * sd), 3)
+    rng = random.Random(seed)
+    hits = 0
+    for _ in range(n_perm):
+        shuffled = dd[:]
+        rng.shuffle(shuffled)
+        c = _pearson(dt, shuffled)
+        if c is not None and abs(c) >= abs(r) - 1e-12:
+            hits += 1
+    return {"change_corr": round(r, 3), "p_value": round((hits + 1) / (n_perm + 1), 4), "changes": len(dt),
+            "permutations": n_perm}
 
 
 def describe(c: dict[str, Any]) -> str:

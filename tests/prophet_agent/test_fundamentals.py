@@ -35,9 +35,12 @@ def test_record_refuses_findings_without_evidence_or_with_an_unknown_family():
     with pytest.raises(ValueError, match="evidence"):
         _driver_map({**base, "findings": [{"family": "inflation", "signal": "CPI 3%", "kind": "researched",
                                            "evidence": ""}]}, "k")
-    with pytest.raises(ValueError, match="not one of"):
-        _driver_map({**base, "findings": [{"family": "astrology", "signal": "x", "kind": "researched",
-                                           "evidence": "https://a.example/x"}]}, "k")
+    # Round 232627: an unknown family is kept as other:<name>, and one that extends a known key is that key.
+    out = _driver_map({**base, "findings": [{"family": "astrology", "signal": "x", "kind": "researched",
+                                             "evidence": "https://a.example/x"},
+                                            {"family": "inflation_wages", "signal": "WPI 3.4%", "kind": "researched",
+                                             "evidence": "https://a.example/y"}]}, "k")
+    assert [f["family"] for f in out["findings"]] == ["other:astrology", "inflation"]
 
 
 def test_scenarios_shift_the_distribution_by_their_probability():

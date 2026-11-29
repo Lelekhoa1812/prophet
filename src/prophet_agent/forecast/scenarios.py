@@ -55,9 +55,43 @@ def _profile(h: int, start: int, ramp: int, end: int | None) -> np.ndarray:
     return up
 
 
-def validate(scenarios: Any, h: int, dates: list[str] | None) -> list[dict]:
-    """Checked scenarios: name, probability (each above 0, together at most 1), shift or shift_pct, start (step 1..h or a
-    date in the forecast window), ramp, end, shift_sd, band_scale. Raises ValueError with the fix."""
+def _hold_path(s: dict, median: list[float] | None, h: int, name: str) -> dict:
+    """A scenario given as hold_at (the value the series holds at, such as the current cash rate for a hold) becomes the
+    shift path from the base median to that value. Round 20261129-232627 (AURATE): "RBA holds through 2027" was sent as a
+    shift of 0, which is the base case, and refused three times; a hold against a centre that drifts is not a zero shift."""
+    if s.get("hold_at") is None:
+        return s
+    v = s["hold_at"]
+    if not isinstance(v, (int, float)) or isinstance(v, bool) or not np.isfinite(v):
+        raise ValueError(f"scenario {name!r}: hold_at must be the number the series holds at (for example 4.85)")
+    if any(s.get(k) is not None for k in ("shift", "shift_pct", "shift_path")):
+        raise ValueError(f"scenario {name!r}: give hold_at or a shift, not both")
+    if not median or len(median) != h:
+        raise ValueError(f"scenario {name!r}: hold_at needs the base forecast's centre line")
+    return {**{k: x for k, x in s.items() if k != "hold_at"}, "shift_path": [float(v) - float(m) for m in median]}
+
+
+def _step_of(value: Any, dates: list[str] | None, name: str, what: str, last: bool = False) -> Any:
+    """A date in the forecast window as its step (1-based): the first step on or after it for a start, the last step on or
+    before it for an end. Anything else is returned as given for the checks that follow."""
+    if not isinstance(value, str):
+        return value
+    if not dates:
+        raise ValueError(f"scenario {name!r}: {what} is a date but the forecast has no dates; give a step number")
+    if last:
+        hit = [j for j, d in enumerate(dates, start=1) if d[:len(value)] <= value]
+        if not hit:
+            raise ValueError(f"scenario {name!r}: {what} {value} is before the forecast window ({dates[0]} to {dates[-1]})")
+        return hit[-1]
+    hit = [j for j, d in enumerate(dates, start=1) if d[:len(value)] >= value]
+    if not hit:
+        raise ValueError(f"scenario {name!r}: {what} {value} is after the forecast window ({dates[0]} to {dates[-1]})")
+    return hit[0]
+
+
+def validate(scenarios: Any, h: int, dates: list[str] | None, median: list[float] | None = None) -> list[dict]:
+    """Checked scenarios: name, probability (each above 0, together at most 1), shift, shift_pct or hold_at, start and end
+    (steps 1..h or dates in the forecast window), ramp, shift_sd, band_scale. Raises ValueError with the fix."""
     if not isinstance(scenarios, list) or not 1 <= len(scenarios) <= 6:
         raise ValueError("scenarios must be a list of 1 to 6 objects {name, probability, shift or shift_pct, start, ...}")
     out = []
@@ -67,6 +101,7 @@ def validate(scenarios: Any, h: int, dates: list[str] | None) -> list[dict]:
         name = str(s.get("name") or "").strip()[:60]
         if not name:
             raise ValueError(f"scenario {i + 1} needs a name (for example 'RBA hikes in February')")
+        s = _hold_path(s, median, h, name)
         p = s.get("probability")
         if not isinstance(p, (int, float)) or isinstance(p, bool) or not 0 < p < 1:
             raise ValueError(f"scenario {name!r}: probability must be a number between 0 and 1 (0.25 for one in four)")
@@ -88,21 +123,15 @@ def validate(scenarios: Any, h: int, dates: list[str] | None) -> list[dict]:
         # M10-6: a scenario moves the forecast, and the move comes from somewhere a reader can check.
         if path is None and val == 0:
             raise ValueError(f"scenario {name!r}: a shift of 0 moves nothing; that is the base case. Give the shift the "
-                             "event implies, read from a tool output")
+                             "event implies, read from a tool output, or hold_at (the value the series holds at, for "
+                             "example the current rate for a hold)")
         if path is not None and max(abs(float(v)) for v in path) == 0:
             raise ValueError(f"scenario {name!r}: this path is the delivered median; it moves nothing")
-        start = s.get("start", 1)
-        if isinstance(start, str):
-            if not dates:
-                raise ValueError(f"scenario {name!r}: start is a date but the forecast has no dates; give a step number")
-            hit = [j for j, d in enumerate(dates, start=1) if d[:len(start)] >= start]
-            if not hit:
-                raise ValueError(f"scenario {name!r}: start {start} is after the forecast window ({dates[0]} to {dates[-1]})")
-            start = hit[0]
+        start = _step_of(s.get("start", 1), dates, name, "start")
         if not isinstance(start, int) or isinstance(start, bool) or not 1 <= start <= h:
             raise ValueError(f"scenario {name!r}: start must be a step from 1 to {h} or a date in the window")
         ramp = s.get("ramp", 1)
-        end = s.get("end")
+        end = _step_of(s.get("end"), dates, name, "end", last=True)
         if not isinstance(ramp, int) or isinstance(ramp, bool) or not 1 <= ramp <= h:
             raise ValueError(f"scenario {name!r}: ramp must be a whole number of steps from 1 to {h}")
         if end is not None and (not isinstance(end, int) or isinstance(end, bool) or not start <= end <= h):

@@ -135,7 +135,23 @@ def _run(args: dict, _key: str, engine_factory: Callable[[], Any] | None = None,
         try:
             res, h = _score(y, x, c["id"], horizon, engine)
         except (ValueError, RuntimeError) as exc:
-            not_scored.append({**c, "reason": f"not scored: {str(exc)[:200]}"})
+            test = ds.change_corr_test(y, x) if "the lab needs at least" in str(exc) else None
+            if test is None:
+                not_scored.append({**c, "reason": f"not scored: {str(exc)[:200]}"})
+                continue
+            # Round 20261129-232627 (VNUNEMP): 26 aligned quarters, one short of the lab's six folds, so no driver was
+            # measured at all. The lagged change correlation with a permutation p-value is what these points can show.
+            corr = test["change_corr"]
+            direction = "none" if abs(corr) < 0.1 or test["p_value"] > 0.1 else ("up" if corr > 0 else "down")
+            scored.append({**c, "from": dates[start][:10], "to": dates[-1][:10], "points": len(y), "horizon_scored": None,
+                           "lag_periods": ds.LAG_PERIODS, "change_corr": corr, "direction": direction,
+                           "data_last": rows[-1][0],
+                           "verdict": {"decision": "association_only", "p_value": test["p_value"],
+                                       "permutations": test["permutations"],
+                                       "reason": f"too few points for the control lab ({str(exc)[:120]}); the lagged change "
+                                                 f"correlation {corr} has a permutation p-value of {test['p_value']} "
+                                                 f"over {test['changes']} changes: a lead-lag association, not a forecast gain, "
+                                                 "and never adopted"}})
             continue
         aligned_by_id[c["id"]] = cov
         corr = ds.change_corr(y, x)
@@ -172,6 +188,11 @@ def observe(result: dict) -> dict:
     for s in result.get("drivers", []):
         v = s["verdict"]
         gain = v.get("mase_gain_pct")
+        if v.get("decision") == "association_only":
+            lines.append(f"{s['family']}: {s['label']} [{s['id']}], {s['points']} periods {s['from']} to {s['to']}: "
+                         f"association only (too few points for the lab), change corr {s['change_corr']}, permutation "
+                         f"p {v.get('p_value')} ({s['direction']}); evidence {s['url']}")
+            continue
         lines.append(f"{s['family']}: {s['label']} [{s['id']}], {s['points']} periods {s['from']} to {s['to']}, horizon "
                      f"{s['horizon_scored']}: MASE gain {'n/a' if gain is None else f'{gain:+.1f}%'}, pinball "
                      f"{v.get('pinball_gain_pct')}, wins {v.get('wins')}/{v.get('folds')}, {v.get('decision')}; change "

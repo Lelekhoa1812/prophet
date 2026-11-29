@@ -8,6 +8,8 @@ verified later. The tool is idempotent: it writes only to a fresh run folder wit
 """
 from __future__ import annotations
 
+import math
+
 from typing import Any
 
 from prophet_agent.artifacts import MAX_PANEL, build_forecast_pack, build_panel_pack
@@ -394,6 +396,41 @@ def _fetch(url: str) -> bytes:
     return market._get(url, timeout_s=45.0, resolver=None)[0]
 
 
+def _rule_fallback(fc: dict, values: list[float], args: dict, reason: str, notes: list) -> dict | None:
+    """When the combination cannot be scored, the centre is the rule the rolling backtest ranks above TimesFM, if any.
+
+    Motivation (round 20261129-232627, VNUNEMP): 27 quarters at 8 steps left no room for the combination's five origins, so
+    the pack kept TimesFM's centre; backtest_series on the same series ranked naive first (MASE 0.043 against 0.179), the
+    baseline check blocked every answer, and the mission ended partial with the switch never made.
+    Logic: the same rolling backtest backtest_series runs (12 origins, the series' season); when its best simple rule is a
+    centre this report can draw and scores a lower MASE than TimesFM, that rule draws the centre and combination_check says
+    why. Otherwise None, and TimesFM's centre stands."""
+    from prophet_agent.tools.data_tools import _rolling_with_price
+    h = len(fc["point"])
+    try:
+        bt = _rolling_with_price(values, h, 12, _season_arg(args), None, False, None)
+    except (ValueError, RuntimeError):
+        return None
+    models = bt.get("models") if isinstance(bt.get("models"), dict) else {}
+    best = bt.get("best_baseline")
+    tm = (models.get("timesfm") or {}).get("mase")
+    bm = (models.get(best) or {}).get("mase") if isinstance(best, str) else None
+    ok = all(isinstance(v, (int, float)) and math.isfinite(v) for v in (tm, bm))
+    if not (isinstance(best, str) and best in CENTRES and best not in ("timesfm", "combination", "blend") and ok and bm < tm):
+        return None
+    out = _centre(fc, values, best, _season_arg(args))
+    out["centre"] = {**out["centre"], "reason": f"the combination could not be scored on this series; the rolling backtest "
+                     f"ranked {best} above TimesFM (MASE {float(bm):.3f} against {float(tm):.3f}), so {best} draws the "
+                     "centre; the band is TimesFM's, recentred on it"}
+    out["combination_check"] = {
+        "adopt": False, "reason": reason, "notes": notes,
+        "fallback": {"rule": best, "mase": round(float(bm), 4), "timesfm_mase": round(float(tm), 4),
+                     "origins": bt.get("origins"), "horizon": h,
+                     "why": "the combination could not be scored on this series; the same rolling backtest as backtest_series "
+                            "ranked this rule above TimesFM, so it draws the centre"}}
+    return out
+
+
 def _combination_centre(fc: dict, values: list[float], args: dict, name: str) -> dict:
     """The centre and band from the backtest-weighted combination of every candidate for this target (Mission 10).
 
@@ -443,7 +480,8 @@ def _combination_centre(fc: dict, values: list[float], args: dict, name: str) ->
                      min_train=min_train, relative=rel, regimes=labels, regime_name=regime_name,
                      regime_widen=domain not in cd.MEAN_REVERTING)
     except ValueError as exc:
-        return {**fc, "combination_check": {"adopt": False, "reason": str(exc)[:300], "notes": notes}}
+        fallback = _rule_fallback(fc, values, args, str(exc)[:300], notes)
+        return fallback or {**fc, "combination_check": {"adopt": False, "reason": str(exc)[:300], "notes": notes}}
     q = np.asarray(res["forecast"]["quantiles"], dtype=float)
     keys = ["0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9"]
     quant = {k: [round(float(v), 4) for v in q[:, j]] for j, k in enumerate(keys)}

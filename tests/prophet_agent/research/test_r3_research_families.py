@@ -49,12 +49,10 @@ def test_trigger_domains_are_accepted_as_a_family(calls, family):
     assert out["family"] == family
 
 
-def test_invalid_family_error_names_the_valid_families():
-    with pytest.raises(ValueError, match="family must be one of") as err:
-        research().fn({"queries": ["x"], "family": "astrology"}, "key")
-    message = str(err.value)
-    for valid in ("oil", "electricity", "retail", "weather", "prices", "pm25"):
-        assert valid in message
+def test_an_unknown_family_is_read_from_the_query_words(calls):
+    # Round 20261129-232627: refusing an unknown family lost a lane's whole search; the query words decide instead.
+    out = research().fn({"queries": ["WTI crude oil outlook"], "family": "astrology"}, "key")
+    assert out["family"] == "oil"
 
 
 def test_trigger_wording_aliases_map_to_their_family(calls):

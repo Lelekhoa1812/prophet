@@ -150,7 +150,9 @@ def _family(args: dict, queries: list[str]) -> str | None:
         return detect_family(" ".join(queries))
     family = resolve_family(value) if isinstance(value, str) else None
     if family is None:
-        raise ValueError(f"family must be one of {family_names()} or left out")
+        # Round 20261129-232627 (AUUNEMP lane a11): a family outside the list refused the whole search. The family only
+        # picks the registry pages and the regional rule, so an unknown one is read from the query words instead.
+        return detect_family(" ".join(queries))
     return family
 
 

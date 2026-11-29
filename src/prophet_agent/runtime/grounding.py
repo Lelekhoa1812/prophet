@@ -97,6 +97,23 @@ _LABEL_NOUN = (r"(?:week|day|month|quarter|promo|store|region|product|sku|row|it
 # A slash joins two identifiers ("step 37/38"). It does not join a decimal: the closing lookahead still refuses "step 3.5".
 _IDENTIFIER = re.compile(
     rf"\b{_LABEL_NOUN}s?\s*#?\s*\d{{1,4}}(?:\s*(?:,\s+|-|\u2013|\u2014|/|to|through)\s*\d{{1,4}})*\b(?![.,]\d)", re.I)
+# A statistical catalogue number is a label: "ABS 5368.0", "ABS cat. no. 6202.0", "(6202.0)" right after ABS. Round
+# 20261129-232627 (AURATE): "External trade | ABS 5368.0, DFAT" was read as a latest value and as an untraced figure.
+CATALOGUE = re.compile(r"\b(?:ABS|cat(?:alogue)?\.?)\s*(?:cat(?:alogue)?\.?\s*)?(?:no\.?\s*)?\(?\d{4}\.\d(?:\.\d{2}\.\d{3})?\)?",
+                       re.I)
+_CATALOGUE_PAREN = re.compile(r"\(\d{4}\.\d\)")     # "ABS Labour Force (6202.0)": a bracketed number after ABS in the line
+
+
+def drop_catalogue(text: str) -> str:
+    """The text with statistical catalogue numbers blanked (same length)."""
+    for m in list(CATALOGUE.finditer(text))[::-1]:
+        text = _blank(text, m.span())
+    for m in list(_CATALOGUE_PAREN.finditer(text))[::-1]:
+        if re.search(r"\bABS\b", text[max(0, m.start() - 60):m.start()]):
+            text = _blank(text, m.span())
+    return text
+
+
 # Standard quantile levels written as a band ("10\u201390%", "5-95% interval"). Only these pairs are labels. Any other
 # range, such as an invented width "\u00b115\u201320%", is a claim the evidence has to support.
 # Round 7 (CO2): "10/90 quantiles" is the same label written with a slash.
@@ -129,7 +146,7 @@ def _drop_labels(text: str) -> str:
             text = _blank(text, m.span(1))
     for m in list(_IDENTIFIER.finditer(text))[::-1]:
         text = _blank(text, m.span())
-    return text
+    return drop_catalogue(text)
 
 
 # Labels the panel of 2026-11-26 flagged as figures: a season or fiscal year written as a range ("2026-27", "2026/27"),

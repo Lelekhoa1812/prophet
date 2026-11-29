@@ -273,8 +273,7 @@ def test_family_argument_overrides_detection_and_unknown_family_is_refused(monke
     assert out["family"] == "gold"
     assert {s["name"] for s in out["sources"] if s["origin"] == "registry"} == \
         {p["name"] for p in registry_pages("gold")}
-    with pytest.raises(ValueError, match="family must be one of"):
-        tool.fn({"queries": ["WTI"], "family": "astrology"}, "key")
+    assert tool.fn({"queries": ["WTI crude oil"], "family": "astrology"}, "key")["family"] == "oil"
 
 
 def test_a_failed_registry_page_is_listed_with_its_origin(monkeypatch):

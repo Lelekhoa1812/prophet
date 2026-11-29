@@ -206,3 +206,122 @@ def test_f_the_outlook_counts_as_a_benchmark_and_is_set_beside_the_forecast():
     assert line and "2027 IMF 4.7 vs forecast " + f"{mean27:.2f}" in line and "2028 IMF 4.8" in line and "2026" not in line.split(":")[1]
     assert pq.outlook_comparison(hist, pq.delivered_rows(hist), "Forecast the RBA cash rate") is None
     assert "official projection" in pq.pack_facts(hist, g)
+
+
+# ---------------------------------------------------------------- G: a refused combination falls back to the backtest's rule
+
+
+def test_g_a_series_too_short_for_the_combination_takes_the_rule_the_backtest_ranks_first(monkeypatch):
+    """VNUNEMP 232627: 27 quarters, 8 steps; the combination could not be scored and TimesFM's centre stayed, though
+    backtest_series ranked naive first (MASE 0.043 against 0.179). The baseline check blocked every answer."""
+    from prophet_agent.runtime import contracts
+    from prophet_agent.tools import data_tools, report_tool
+    values = [2.2 + 0.01 * ((k * 7) % 5) for k in range(27)]          # synthetic quarterly level
+    pts = [2.30 + 0.01 * k for k in range(8)]
+    fc = {"point": pts, "quantiles": {"0.1": [p - 0.1 for p in pts], "0.5": pts, "0.9": [p + 0.1 for p in pts]},
+          "config": {"horizon": 8}}
+    bt = {"best_baseline": "naive", "origins": 3, "horizon": 8,
+          "models": {"timesfm": {"mase": 0.179}, "naive": {"mase": 0.043}, "drift": {"mase": 0.09}}}
+    monkeypatch.setattr(data_tools, "_rolling_with_price", lambda *a, **k: bt)
+    out = report_tool._rule_fallback(fc, values, {"goal": "Vietnam unemployment"}, "too short: 0 origins fit", [])
+    assert out["centre"]["rule"] == "naive" and out["point"] == [values[-1]] * 8
+    assert out["combination_check"]["fallback"] == {**out["combination_check"]["fallback"], "rule": "naive", "mase": 0.043}
+    assert abs((out["quantiles"]["0.9"][0] - out["quantiles"]["0.1"][0]) - 0.2) < 1e-6     # TimesFM's band width, recentred
+    gate = contracts._baseline_gate({**out, "horizon": 8}, [bt])
+    assert gate["ok"] is True
+    # TimesFM ahead of every rule: no switch.
+    monkeypatch.setattr(data_tools, "_rolling_with_price",
+                        lambda *a, **k: {**bt, "models": {"timesfm": {"mase": 0.03}, "naive": {"mase": 0.043}}})
+    assert report_tool._rule_fallback(fc, values, {}, "r", []) is None
+
+
+# ---------------------------------------------------------------- H: a series too short for the lab is still measured
+
+
+def test_h_a_driver_on_a_series_too_short_for_the_lab_gets_an_association_test(tmp_path, monkeypatch):
+    """VNUNEMP 232627: 26 aligned quarters, one short of the lab's six folds; every driver was left unscored."""
+    import importlib
+    import json as _json
+    import numpy as np
+    from prophet_agent.forecast.types import Forecast
+    from prophet_agent.tools import series_io
+    dst = importlib.import_module("prophet_agent.tools.driver_scan_tool")
+    monkeypatch.setattr(series_io, "SANDBOX_ROOT", tmp_path)
+    quarters = [f"{2020 + (k // 4)}-{3 * (k % 4) + 1:02d}-01" for k in range(27)]
+    rng = np.random.default_rng(3)
+    drv = list(np.round(np.cumsum(rng.normal(0, 1, 27)), 4))
+    y = [2.2]
+    for k in range(1, 27):                                  # the target's change follows the driver's change a period back
+        y.append(round(y[-1] + 0.05 * ((drv[k - 1] - drv[k - 2]) if k >= 2 else 0) + rng.normal(0, 0.005), 4))
+    run = "c" * 32
+    (tmp_path / run / "out").mkdir(parents=True)
+    (tmp_path / run / "out" / "series.json").write_text(_json.dumps({"series": {"vn": y}, "dates": {"vn": quarters}}))
+
+    class Eng:
+        def forecast_controlled(self, series, horizon, control):
+            p = np.full(horizon, float(np.asarray(series)[-1]))
+            return Forecast(p, np.tile(np.linspace(-1, 1, 9), (horizon, 1)) + p[:, None])
+
+    rows = "\n".join(f"{d},{v}" for d, v in zip(quarters, drv))
+    out = dst._run({"source": {"run_id": run, "file": "out/series.json"}, "goal": "Vietnam quarterly unemployment rate",
+                    "horizon": 8}, "k", engine_factory=Eng, get=lambda u: ("observation_date,X\n" + rows).encode())
+    assoc = [d for d in out["drivers"] if d["verdict"]["decision"] == "association_only"]
+    assert assoc and out["adopted"] == []
+    best = max(assoc, key=lambda d: abs(d["change_corr"]))
+    assert best["change_corr"] > 0.5 and best["verdict"]["p_value"] < 0.05 and best["direction"] == "up"
+    assert "association only" in dst.observe(out)["drivers"][0]
+    assert pq._scanned_families([{"kind": "tool", "tool": "driver_scan", "args": {}, "result": dst.observe(out)}])
+
+
+# ---------------------------------------------------------------- I: scenarios take dates for end and a level to hold
+
+
+def test_i_a_hold_is_a_level_and_end_may_be_a_date():
+    """AURATE 232627: end '2027-12-01' was refused (steps only) and 'RBA holds through 2027' was a shift of 0, refused."""
+    from prophet_agent.forecast import scenarios as sc
+    dates = [f"{2026 + (11 + k) // 12}-{(11 + k) % 12 + 1:02d}-01" for k in range(24)]     # 2026-12 .. 2028-11
+    median = [4.85 - 0.02 * k for k in range(24)]                                          # a centre easing slowly
+    out = sc.validate([{"name": "RBA holds through 2027", "probability": 0.3, "hold_at": 4.85, "start": "2027-01-01",
+                        "end": "2027-12-01", "evidence": "market_benchmark step 5"},
+                       {"name": "RBA cuts", "probability": 0.35, "shift": -0.25, "start": "2027-02", "end": "2027-12-01",
+                        "evidence": "market_benchmark step 5"}], 24, dates, median)
+    hold, cut = out
+    assert hold["kind"] == "path" and hold["start"] == 2 and hold["end"] == 13
+    assert abs(hold["shift_path"][12] - (4.85 - median[12])) < 1e-12
+    assert cut["start"] == 3 and cut["end"] == 13
+    import pytest
+    with pytest.raises(ValueError, match="hold_at"):
+        sc.validate([{"name": "flat", "probability": 0.2, "shift": 0, "evidence": "market_benchmark"}], 24, dates, median)
+    with pytest.raises(ValueError, match="not both"):
+        sc.validate([{"name": "x", "probability": 0.2, "shift": 0.1, "hold_at": 4.0, "evidence": "market_benchmark"}],
+                    24, dates, median)
+
+
+# ---------------------------------------------------------------- J: a file the full result lists was made
+
+
+def test_j_a_chart_listed_only_in_the_full_result_counts_as_made():
+    """EPL 232627: the view cut simulate_season's file list; the check said league_forecast.png was never made."""
+    from prophet_agent.runtime import contracts
+    from prophet_agent.tools import sports_tool
+    full = {"files": [{"path": "out/league_forecast.png", "sha256": "f" * 64, "bytes": 9}], "teams": []}
+    hist = [{"kind": "tool", "tool": "simulate_season", "args": {}, "result": {"files": "1 files"}, "full": full}]
+    assert contracts.check_answer_files("See league_forecast.png for the paths.", hist)["ok"] is True
+    assert contracts.check_answer_files("See missing.png.", hist)["ok"] is False
+    out = {"files": full["files"]}
+    sports_tool._view_trims(out)[0]()
+    assert out["files"] == ["out/league_forecast.png"]
+
+
+# ---------------------------------------------------------------- K: a catalogue number is not a figure
+
+
+def test_k_an_abs_catalogue_number_is_neither_a_latest_value_nor_a_figure():
+    """AURATE 232627: "| External trade | ABS 5368.0, DFAT |" was read as the latest value and an untraced figure."""
+    from prophet_agent.runtime import contracts, grounding
+    rec = {"kind": "tool", "tool": "forecast_report", "args": {}, "result": {"ok": True},
+           "full": {"forecast": {"point": [4.8], "last_observed": {"date": "2026-11-30", "value": 4.83}}}}
+    text = "The latest figures: | External trade | ABS 5368.0, DFAT | no usable latest figures |"
+    assert not [c for c in contracts._latest_and_end(text, [rec]) if c["name"] == "answer_latest_value"]
+    assert grounding.figures("Labour force (ABS Labour Force (6202.0)) and ABS cat. no. 6401.0") == []
+    assert grounding.figures("the index rose to 6202.0") == ["6202.0"]

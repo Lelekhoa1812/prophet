@@ -36,6 +36,17 @@ def _text(v: Any, n: int) -> str:
     return re.sub(r"\s+", " ", str(v if v is not None else "")).strip()[:n]
 
 
+def _family_key(fam: str, known: set[str]) -> str:
+    """A finding's family: a known key, the known key it extends ('inflation_wages' is inflation, 'structural_migration' is
+    structural), or 'other:<name>'. Round 20261129-232627 (AUUNEMP): three record calls were refused for such names and the
+    findings were only stored on the fourth."""
+    if fam in known or fam.startswith("other:"):
+        return fam
+    parts = [p for p in re.split(r"[_\-/]+", fam) if p]
+    near = [k for k in known if fam.startswith(k + "_") or k in parts or (len(fam) >= 5 and k.startswith(fam))]
+    return max(near, key=len) if near else f"other:{fam}"
+
+
 def _findings(raw: Any, domain: str) -> list[dict]:
     if raw is None:
         return []
@@ -46,9 +57,7 @@ def _findings(raw: Any, domain: str) -> list[dict]:
     for i, f in enumerate(raw, start=1):
         if not isinstance(f, dict):
             raise ValueError(f"finding {i} must be an object {{family, signal, kind, direction, effect, evidence}}")
-        fam = _text(f.get("family"), 40).lower().replace(" ", "_")
-        if fam not in known and not fam.startswith("other:"):
-            raise ValueError(f"finding {i}: family {fam!r} is not one of {sorted(known)}; name another as 'other:<name>'")
+        fam = _family_key(_text(f.get("family"), 40).lower().replace(" ", "_"), known)
         kind = _text(f.get("kind"), 12).lower()
         if kind not in KINDS:
             raise ValueError(f"finding {i}: kind must be one of {list(KINDS)}: researched (read in a source), tested "
@@ -245,7 +254,7 @@ def _scenario_forecast(args: dict, _key: str) -> dict[str, Any]:
     d = _pack_input(args.get("pack"))
     h = len(d["point"])
     dates = d.get("future_dates") if isinstance(d.get("future_dates"), list) and len(d["future_dates"]) == h else None
-    scen = sc.validate(_member_paths(args.get("scenarios"), args.get("pack"), d), h, dates)
+    scen = sc.validate(_member_paths(args.get("scenarios"), args.get("pack"), d), h, dates, [float(v) for v in d["point"]])
     knots = {0.1: d["q10"], 0.5: d["point"], 0.9: d["q90"]}
     if isinstance(d.get("q30"), list) and len(d["q30"]) == h and isinstance(d.get("q70"), list) and len(d["q70"]) == h:
         knots.update({0.3: d["q30"], 0.7: d["q70"]})
@@ -349,9 +358,10 @@ SCENARIO_FORECAST_SPEC = {
         "scenarios": "list of 1 to 6 {name, probability (0 to 1; together at most 1), shift (in the series' units, "
                      "for example 0.25) or shift_pct (per cent of the base median, for example -8) or path_of (the name of "
                      "a candidate of the pack's combination, for example 'market_path' or 'vacancy_model': the scenario "
-                     "follows that candidate's median path), start (step or date, "
-                     "default 1), ramp (steps to reach the full shift, default 1), end (optional step after which it "
-                     "fades), shift_sd (uncertainty of the shift as a share of it, default 0.3), band_scale (0.5 to 3, "
+                     "follows that candidate's median path) or hold_at (the value the series holds at from start, for "
+                     "example the current cash rate for 'the bank holds'), start (step or date, "
+                     "default 1), ramp (steps to reach the full shift, default 1), end (optional step or date after which "
+                     "it fades), shift_sd (uncertainty of the shift as a share of it, default 0.3), band_scale (0.5 to 3, "
                      "default 1), why (one line), evidence (required: the URL or run id of the tool output the shift is read from, which the finish check looks for in this mission's calls; path_of fills it), a shift of 0 is refused, probability_source ('market' when the probability is read from market pricing such as a rate tracker, futures or outright odds, with that URL as evidence; 'judgement' when no market prices it)}",
         "floor": "optional lower bound for the values (0 for a rate or a price)",
         "title": "optional chart title",

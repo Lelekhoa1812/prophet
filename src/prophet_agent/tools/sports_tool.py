@@ -461,8 +461,10 @@ def _view_trims(out: dict) -> list:
     and the composer typed a table for the clubs it could not see. The full result keeps every field; the rows the call
     asked about are what the answer quotes."""
     def files() -> None:
-        if isinstance(out.get("files"), (list, dict)):
-            out["files"] = f"{len(out['files'])} files; read_observation lists them"
+        # The bare paths stay (about 150 characters for the league pack): round 20261129-232627 (EPL) showed only a count,
+        # and the evaluator refused the answer for a chart "not confirmed as produced".
+        if isinstance(out.get("files"), list):
+            out["files"] = [f.get("path") if isinstance(f, dict) else str(f) for f in out["files"]]
 
     def finishing() -> None:
         if isinstance(out.get("finishing"), list):

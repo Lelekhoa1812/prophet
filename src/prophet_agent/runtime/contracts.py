@@ -2616,6 +2616,7 @@ def _latest_and_end(text: str, obs: list) -> list[dict]:
             # last observed $149.3 on 2026-11-25" (NVDA) read the count. Dates are not values, and a sentence that states
             # the last observed value anywhere states it.
             # Month and year go first: "October 2026" read as the day "October 20" left "26" as a value (round 20261128-222642).
+            unit = grounding.drop_catalogue(unit)
             plain = grounding.DATE_WORDS.sub(" ", _MONTH_YEAR.sub(" ", unit))
             if any(_matches_value(f.group(1), value) for f in _FIGURE.finditer(plain)):
                 continue
@@ -2889,11 +2890,14 @@ def _made_files(history) -> set[str]:
     """Lower-case base names of every file a tool call in this mission (or a sub-agent's) listed as written."""
     names: set[str] = set()
     for h in with_delegated(history):
-        res = h.get("result") if isinstance(h, dict) and h.get("kind") == "tool" else None
-        if not isinstance(res, dict):
+        if not (isinstance(h, dict) and h.get("kind") == "tool") or h.get("error"):
             continue
-        for key in ("outputs", "files"):
-            for o in res.get(key) or []:
+        # The stored full result as well as the planner's view: round 20261129-232627 (EPL) cut simulate_season's file
+        # list from the view to fit the named clubs, and the check said league_forecast.png was never made.
+        for res in (h.get("result"), h.get("full")):
+            if not isinstance(res, dict):
+                continue
+            for o in [*(res.get("outputs") or []), *(res.get("files") or [])]:
                 path = o.split(" (")[0] if isinstance(o, str) else o.get("path") if isinstance(o, dict) else None
                 if isinstance(path, str) and path:
                     names.add(Path(path).name.lower())
