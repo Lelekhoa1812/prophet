@@ -3610,13 +3610,16 @@ def _checked_gap_answer(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, histo
     shipped a standings table with 101 cells that disagree with the printed table and four clubs not in the league, and
     AUUNEMP "4.1% in October 2026 (the latest official figure)" where the series it forecast ends at 4.865. The checks now
     run here; the composer rewrites once with the fixes; what is still wrong is returned for the reason."""
+    # Round 20261129-125726 (AUUNEMP): this path never added the sentences that follow from stored results, and the answer
+    # ended partial on the missing level sentence.
+    text = contracts.finishing_sentences(text, history)
     wrong = _gap_answer_claims(text, history, goal)
     if not wrong:
         return text, []
     rewritten = _compose(ctx, brain, f"gapclaims:{tag}:{i}", goal, history, memo, context, text,
                          fixes=contracts.summarise(wrong))
     if rewritten is not None and rewritten.strip():
-        text = rewritten
+        text = contracts.finishing_sentences(rewritten, history)
         wrong = _gap_answer_claims(text, history, goal)
     if {c["name"] for c in wrong} & MECHANICAL_FIXES:
         text = _mechanical_fixes(text, history, wrong)
@@ -3624,7 +3627,7 @@ def _checked_gap_answer(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, histo
     return text, wrong
 
 
-MECHANICAL_FIXES = frozenset({"answer_causes_cited", "answer_flat_claim_after_tilt"})
+MECHANICAL_FIXES = frozenset({"answer_causes_cited", "answer_flat_claim_after_tilt", "answer_band_matches_pack"})
 
 
 def _mechanical_fixes(text: str, history: list[dict], claims: list[dict]) -> str:
@@ -3635,6 +3638,8 @@ def _mechanical_fixes(text: str, history: list[dict], claims: list[dict]) -> str
         text = grounding.drop_uncited_causes(text)
     if "answer_flat_claim_after_tilt" in names:
         text = contracts.replace_flat_claims(text, history)
+    if "answer_band_matches_pack" in names:
+        text = prediction_quality.replace_band(text, history)
     return text
 
 

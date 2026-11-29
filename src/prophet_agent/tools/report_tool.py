@@ -388,8 +388,14 @@ def _combination_centre(fc: dict, values: list[float], args: dict, name: str) ->
     # worse, so they stay the policy rate's alone.
     step = max(1, -(-room // MAX_COMBINATION_ORIGINS)) if domain == "policy_rate" else 1
     try:
+        # The risk-regime widening is not applied to a rate that mean-reverts. Measured (2026-11-29, real staging data, the
+        # rule combination re-run at 64 to 80 past origins, Australian EPU regimes): on the cash rate (RBA F1.1) at 24 and
+        # 60 months the interval score moved +1.5 and 0.0 per cent; on unemployment (RBA H5) at 24 and 12 months +3.7 and
+        # +8.7 per cent (+7.2 and +15 at the high-regime origins), for coverage up at most one point. The high-uncertainty
+        # windows of these series are mostly 2020-21, at the zero bound, before the 2022 rises. Prices keep it (not measured).
         res = en.run(values, h, cands, n_origins=min(MAX_COMBINATION_ORIGINS, room), step=step,
-                     min_train=min_train, relative=rel, regimes=labels, regime_name=regime_name)
+                     min_train=min_train, relative=rel, regimes=labels, regime_name=regime_name,
+                     regime_widen=domain not in cd.MEAN_REVERTING)
     except ValueError as exc:
         return {**fc, "combination_check": {"adopt": False, "reason": str(exc)[:300], "notes": notes}}
     q = np.asarray(res["forecast"]["quantiles"], dtype=float)

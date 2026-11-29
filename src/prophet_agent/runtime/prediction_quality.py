@@ -275,6 +275,35 @@ def _stated(text: str, value: float) -> bool:
     return False
 
 
+def _like(token: str, value: float) -> str:
+    """``value`` printed like ``token``: its decimals and its thousands separator."""
+    raw = token.replace(",", "")
+    dec = len(raw.split(".")[1]) if "." in raw else 0
+    return f"{value:,.{dec}f}" if "," in token else f"{value:.{dec}f}"
+
+
+def replace_band(answer: str, history: Any) -> str:
+    """The answer with its first stated range replaced by the delivered pack's end-of-horizon 10th and 90th percentiles.
+
+    Round 20261129-125726 (GOLD): after two rewrites the answer still gave "an 80% range of $3,621 to $4,653": 3,621 is the
+    options-implied range one month ahead, and the pack ends at 3,670 to 5,824. The range is stored data, so the pair in the
+    first sentence that states a range is replaced, printed like the figures it replaces. Unchanged when no pack or range."""
+    text = answer if isinstance(answer, str) else ""
+    band = _delivered_band(history)
+    if band is None:
+        return text
+    lo, hi = band
+    for m in re.finditer(r"(?:[^.\n]|\.(?=\d))+[.\n]?", text):          # a decimal point does not end a sentence
+        sent = m.group(0)
+        pair = _RANGE_PAIR.search(sent) if _RANGE_WORD.search(sent) else None
+        if not pair:
+            continue
+        a, b = pair.span(1), pair.span(2)
+        new = (sent[:a[0]] + _like(pair.group(1), lo) + sent[a[1]:b[0]] + _like(pair.group(2), hi) + sent[b[1]:])
+        return text[:m.start()] + new + text[m.end():]
+    return text
+
+
 def check_answer_band(answer: str, history: Any) -> dict | None:
     """The answer that states a range must state the range the delivered pack ends with.
 
@@ -301,6 +330,7 @@ _WORD_MONTH = re.compile(r"^\s*\**([A-Za-z]{3})[a-z]*\.?[\s-]+((?:19|20)\d{2})\*
 _COL_ROLE = (("point", re.compile(r"point|centre|center|median|forecast|central|\bmid", re.I)),
              ("q10", re.compile(r"q10|p10|10th|10\s*%|lower|\blow\b", re.I)),
              ("q90", re.compile(r"q90|p90|90th|90\s*%|upper|\bhigh\b", re.I)))
+_ELLIPSIS = re.compile(r"^\s*(?:\.{2,}|…|-{1,3}|—)?\s*$")
 _CELL_NUM = re.compile(r"^\s*\**\$?\s*(-?\d[\d,]*(?:\.\d+)?)\s*%?\**\s*$")
 
 
@@ -362,7 +392,7 @@ def check_forecast_table(answer: str, history: Any) -> dict | None:
     pack = _pack_by_month(history)
     if not pack:
         return None
-    judged, wrong = 0, []
+    judged, wrong, blank = 0, [], 0
     lines = text.splitlines()
     i = 0
     while i < len(lines) - 1:
@@ -378,6 +408,8 @@ def check_forecast_table(answer: str, history: Any) -> dict | None:
             while k < len(lines) and lines[k].count("|") >= 2:
                 cells = [c.strip() for c in lines[k].strip().strip("|").split("|")]
                 month = _month_of(cells[0]) if cells else None
+                if month and len(cells) > 1 and all(_ELLIPSIS.match(c) for c in cells[1:]):
+                    blank += 1
                 if month in pack and roles:
                     for j, role in roles.items():
                         m = _CELL_NUM.match(cells[j]) if j < len(cells) else None
@@ -393,6 +425,11 @@ def check_forecast_table(answer: str, history: Any) -> dict | None:
             i = k
             continue
         i += 1
+    if blank:
+        # Round 20261129-125726 (AURATE, verified): 57 of the 60 rows of the forecast table were "| 2027-03-31 | ... | ... |".
+        return _check("answer_forecast_table_matches_pack", False,
+                      f"{blank} rows of the answer's forecast table hold '...' instead of values. Show fewer dates (for "
+                      "example every 6 or 12 months and the last step) with the pack's values in every cell")
     if not judged:
         return None
     if len(wrong) >= 2:

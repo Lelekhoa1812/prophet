@@ -97,6 +97,7 @@ def test_a_policy_rate_spreads_its_combination_origins_over_the_history(monkeypa
     fc = {"point": [4.85] * 60}
     rt._combination_centre(fc, [4.0] * 435, {"goal": "Forecast the RBA cash rate target over 5 years"}, "rate")
     assert seen["step"] == 3 and seen["n_origins"] == 120                 # 315 possible origins, 120 spread 3 apart
+    assert seen["regime_widen"] is False                                   # measured worse out of sample on rates
     rt._combination_centre({"point": [4.0] * 24}, [4.0] * 435, {"goal": "Forecast Australia's unemployment rate"}, "u")
     assert seen["step"] == 1
 
@@ -204,3 +205,58 @@ def test_a_monthly_forecast_table_must_carry_the_delivered_pack():
     assert pq.check_forecast_table(bad, [pack, {"kind": "tool", "tool": "scenario_forecast", "args": {},
                                                 "result": {"end": {"q10": 1, "q90": 2}}}]) is None
     assert pq.check_forecast_table("| Club | Pts |\n|---|---|\n| Arsenal | 30 |", [pack]) is None
+
+
+def test_placeholder_rows_in_a_forecast_table_are_refused():
+    """Round 20261129-125726 (AURATE, verified): 57 of 60 table rows held '...'."""
+    from prophet_agent.runtime import prediction_quality as pq
+    pack = {"kind": "tool", "tool": "forecast_report", "args": {}, "result": {},
+            "full": {"forecast": {"future_dates": ["2026-12-31", "2027-01-31"], "point": [4.74, 4.75],
+                                  "quantiles": {"0.1": [4.02, 3.77], "0.9": [5.10, 5.28]}}}}
+    table = "| Date | Median | 10th percentile | 90th percentile |\n|---|---|---|---|\n| 2026-12-31 | 4.74 | 4.02 | 5.10 |\n" \
+            "| 2027-01-31 | ... | ... | ... |"
+    out = pq.check_forecast_table(table, [pack])
+    assert out["ok"] is False and "'...'" in out["detail"]
+
+
+def test_the_regime_widening_can_be_reported_without_being_applied():
+    import numpy as np
+    from prophet_agent.forecast import candidates as cd
+    from prophet_agent.forecast import ensemble as en
+    rng = np.random.default_rng(7)
+    n = 300
+    labels = [None] + ["high" if (t // 25) % 2 else "low" for t in range(n)]
+    shocks = np.array([rng.normal(0, 3.0 if labels[t + 1] == "high" else 0.5) for t in range(n)])
+    y = 50 + np.cumsum(shocks)
+    labels[-1] = "high"
+    cands = cd.rule_candidates(y, log=False, season=None, mean_reverting=False)
+    on = en.run(y, 6, cands, n_origins=200, step=1, min_train=60, regimes=labels)
+    off = en.run(y, 6, cands, n_origins=200, step=1, min_train=60, regimes=labels, regime_widen=False)
+    assert on["band"]["regime"]["widened"] and not off["band"]["regime"]["widened"]
+    assert off["band"]["regime"]["scales_not_applied"] == on["band"]["regime"]["scales"]
+    w = lambda r: float(np.mean(np.asarray(r["forecast"]["quantiles"])[:, 8] - np.asarray(r["forecast"]["quantiles"])[:, 0]))
+    assert w(off) < w(on)
+
+
+def test_a_misquoted_range_is_replaced_by_the_packs_own():
+    """Round 20261129-125726 (GOLD): '$3,621 to $4,653' (a one-month options range) against a pack ending 3,670 to 5,824."""
+    from prophet_agent.runtime import prediction_quality as pq
+    pack = {"kind": "tool", "tool": "forecast_report", "args": {}, "result": {},
+            "full": {"forecast": {"quantiles": {"0.1": [3900.0, 3670.454], "0.9": [4400.0, 5824.41]}}}}
+    text = ("The gold price was $4,105 in October 2026. Over the next year it has an 80% range of **$3,621 to $4,653**.\n\n"
+            "Rates fell from 5.5 to 4.0 per cent.")
+    out = pq.replace_band(text, [pack])
+    assert "$3,670 to $5,824" in out and "5.5 to 4.0" in out and "$4,105" in out
+    assert pq.check_answer_band(out, [pack])["ok"] is True
+    assert pq.replace_band("A range of 1.5 to 2.25.", [pack]) == "A range of 3670.5 to 5824.41."
+    assert pq.replace_band(text, []) == text
+
+
+def test_the_answer_written_after_refused_finishes_gets_the_stored_sentences(monkeypatch):
+    """Round 20261129-125726 (AUUNEMP): the level sentence was never added on this path."""
+    from prophet_agent.runtime import contracts, goal
+    seen = []
+    monkeypatch.setattr(contracts, "finishing_sentences", lambda t, h: t + " LEVEL")
+    monkeypatch.setattr(goal, "_gap_answer_claims", lambda t, h, g: seen.append(t) or [])
+    text, wrong = goal._checked_gap_answer(None, None, "t", 0, "g", [], None, "", "Answer.")
+    assert text == "Answer. LEVEL" and wrong == [] and seen == ["Answer. LEVEL"]

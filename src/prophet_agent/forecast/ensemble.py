@@ -177,7 +177,8 @@ def _summary(rows: list[dict]) -> dict[str, float]:
 
 def run(values: Any, horizon: int, candidates: list[Candidate], *, n_origins: int = 12, step: int | None = None,
         min_train: int = 24, season: int = 1, relative: bool = False, method: str = "inverse",
-        kappa: float = KAPPA, regimes: list[str | None] | None = None, regime_name: str = "") -> dict[str, Any]:
+        kappa: float = KAPPA, regimes: list[str | None] | None = None, regime_name: str = "",
+        regime_widen: bool = True) -> dict[str, Any]:
     """Score the candidates, combine them, and forecast from the end of ``values``.
 
     ``season`` sets the MASE scale (the mean absolute change over that many periods in the history before the first origin).
@@ -323,7 +324,8 @@ def run(values: Any, horizon: int, candidates: list[Candidate], *, n_origins: in
     if regimes is not None and combo:
         if len(regimes) != len(y) + 1:
             raise ValueError("regimes needs one label per number of known values (len(values) + 1)")
-        regime, q_final = _regime_repair(regimes, regime_name, orig, comb_rows, actual, norm, q_final, y, relative)
+        regime, q_final = _regime_repair(regimes, regime_name, orig, comb_rows, actual, norm, q_final, y, relative,
+                                         widen=regime_widen)
     cs, es, ps = _summary(combo), _summary(equal), _summary(picked)
     significance = _significance(combo, equal, picked, comb_rows, Q, actual, scale, norm, names, best, h, step)
     calib = calibration(np.stack([actual[i] for i, _ in comb_rows]), np.stack([q for _, q in comb_rows])) if comb_rows else None
@@ -413,10 +415,11 @@ MIN_REGIME_WINDOWS = 24      # windows that share today's regime before the band
 
 
 def _regime_repair(regimes: list[str | None], name: str, orig: Any, comb_rows: list, actual: np.ndarray, norm: np.ndarray,
-                   q_final: np.ndarray, y: np.ndarray, relative: bool) -> tuple[dict[str, Any], np.ndarray]:
+                   q_final: np.ndarray, y: np.ndarray, relative: bool, widen: bool = True) -> tuple[dict[str, Any], np.ndarray]:
     """Coverage of the combination's backtest bands by regime, and a class-conditional (Mondrian) split conformal repair: when
     the windows whose origin shared today's regime would not have been held by today's band at 75 per cent, each tail is
-    widened with side scales fitted on those windows only. Never narrows."""
+    widened with side scales fitted on those windows only. Never narrows. With ``widen`` false the coverage is reported and
+    the would-be scales are recorded, but the band is not changed (see report_tool for where that is measured)."""
     labs = [regimes[orig[i]] for i, _ in comb_rows]
     inside = {lab: [] for lab in ("low", "mid", "high")}
     err_abs = {lab: [] for lab in ("low", "mid", "high")}
@@ -447,8 +450,14 @@ def _regime_repair(regimes: list[str | None], name: str, orig: Any, comb_rows: l
     if held < TARGET_COVERAGE - COVERAGE_TOLERANCE:
         lo_s, hi_s = side_scales(cur, np.broadcast_to(q_final / lv, (len(errs),) + q_final.shape))
         if any(x > 1.0 for x in lo_s + hi_s):
-            q_final = apply_side_scales(q_final, lo_s, hi_s)
-            out.update(widened=True, scales={"lower": [round(x, 3) for x in lo_s], "upper": [round(x, 3) for x in hi_s]})
+            scales = {"lower": [round(x, 3) for x in lo_s], "upper": [round(x, 3) for x in hi_s]}
+            if widen:
+                q_final = apply_side_scales(q_final, lo_s, hi_s)
+                out.update(widened=True, scales=scales)
+            else:
+                out.update(scales_not_applied=scales,
+                           note="the windows that share today's regime missed more often, but widening on them made the "
+                                "interval score worse out of sample for this domain, so the band is not conditioned")
     return out, q_final
 
 
