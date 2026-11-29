@@ -337,6 +337,83 @@ def rba_csv(raw: bytes, series: str | None = None) -> tuple[bytes, dict]:
     return buf.getvalue().encode("utf-8"), {"rba": {"series": info}}
 
 
+RBA_DAILY_TARGET = ("f1", "FIRMMCRTD")      # F1: the cash rate target, daily (business days)
+
+
+def rba_months_from_daily(monthly: bytes, daily_raw: bytes, today: str) -> tuple[bytes, list[dict]]:
+    """The F1.1 monthly cash rate target (a CSV of date and FIRMMCRT) with the months after its last one added from F1 daily.
+
+    Motivation (round 20261129-150148, AURATE): on 29 November the monthly table ended at October (4.60) while the RBA had
+    raised the target to 4.85 on 4 November; the forecast's first month was 4.68, below a rate already in force, and the
+    market's own figures said 4.85. Measured on the RBA's tables (2022 to 2026, ten months with and without decisions): the
+    F1.1 value is the mean of the daily target over the month's business days, rounded to two decimals, in every case.
+    Logic: each month after the monthly table's last, up to the daily table's last date, gets that mean. A month the daily
+    table covers in full is complete. The current month is added only when the target already changed in it: the Board
+    meets eight times a year, never twice in a month, so the target in force is then known to the month's end, and it is
+    carried over the remaining weekdays. Each added month is listed with how it was obtained. Unchanged when the daily table
+    has no newer month."""
+    import calendar
+    import io
+    from datetime import date, timedelta
+
+    rows = list(csv.reader(io.StringIO(monthly.decode("utf-8"))))
+    if len(rows) < 2 or rows[0][:2] != ["date", "FIRMMCRT"] or len(rows[0]) != 2:
+        return monthly, []
+    last_month = rows[-1][0][:7]
+    daily_csv, _ = rba_csv(daily_raw, RBA_DAILY_TARGET[1])
+    days = []
+    for r in list(csv.reader(io.StringIO(daily_csv.decode("utf-8"))))[1:]:
+        if len(r) >= 2 and r[1].strip():
+            days.append((date.fromisoformat(r[0]), float(r[1])))
+    if not days:
+        return monthly, []
+    days.sort()
+    end_day = days[-1][0]
+    added: list[dict] = []
+    y, m = int(last_month[:4]), int(last_month[5:7])
+    while True:
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+        first = date(y, m, 1)
+        if first > end_day:
+            break
+        month_end = date(y, m, calendar.monthrange(y, m)[1])
+        inside = [(d, v) for d, v in days if first <= d <= month_end]
+        if not inside:
+            break
+        before = [v for d, v in days if d < first]
+        complete = end_day >= month_end or date.fromisoformat(str(today)[:10]) > month_end
+        changed = (bool(before) and any(v != before[-1] for _, v in inside)) or len({v for _, v in inside}) > 1
+        info = {"date": month_end.isoformat(), "business_days_read": len(inside), "last_daily": inside[-1][0].isoformat()}
+        values = [v for _, v in inside]
+        if not complete:
+            if not changed:
+                break
+            carried, d = 0, inside[-1][0] + timedelta(days=1)
+            while d <= month_end:
+                if d.weekday() < 5:
+                    values.append(inside[-1][1])
+                    carried += 1
+                d += timedelta(days=1)
+            info["weekdays_carried"] = carried
+            info["how"] = (f"mean of the daily target (F1, {RBA_DAILY_TARGET[1]}) over {len(inside)} business days to "
+                           f"{inside[-1][0].isoformat()}, with the target in force ({inside[-1][1]}) carried over the "
+                           f"{carried} weekdays left in the month: the target changed this month, and the Board does not "
+                           "meet twice in a month")
+        else:
+            info["how"] = f"mean of the daily target (F1, {RBA_DAILY_TARGET[1]}) over the month's {len(inside)} business days"
+        value = round(sum(values) / len(values) + 1e-9, 2)
+        info["value"] = value
+        rows.append([month_end.isoformat(), f"{value:.2f}"])
+        added.append(info)
+        if not complete:
+            break
+    if not added:
+        return monthly, []
+    buf = io.StringIO()
+    csv.writer(buf, lineterminator="\n").writerows(rows)
+    return buf.getvalue().encode("utf-8"), added
+
+
 def dbnomics_csv(raw: bytes) -> tuple[bytes, dict]:
     """A DBnomics series document as a CSV of period, period_start_day and value, with what the mirror says about itself
     (series name, frequency, when it indexed the provider). Raises ValueError when the document holds no series."""
@@ -358,6 +435,24 @@ def dbnomics_csv(raw: bytes) -> tuple[bytes, dict]:
     info = {"series_name": str(doc.get("series_name", ""))[:300], "frequency": doc.get("@frequency"),
             "mirror_indexed_at": doc.get("indexed_at"), "last_period": periods[-1]}
     return ("\n".join(lines) + "\n").encode("utf-8"), {"dbnomics": info}
+
+
+def _with_daily_months(table_bytes: bytes, provenance: dict) -> tuple[bytes, dict]:
+    """F1.1 with the months F1 daily already settles (rba_months_from_daily), and how they were obtained in provenance. A
+    daily table that cannot be read leaves the monthly table as published, and says so."""
+    from datetime import date
+    url = sources.build_url("rba_cash_rate", {"table": RBA_DAILY_TARGET[0]})
+    try:
+        daily = fetch.download(url)["bytes"]
+        body, added = rba_months_from_daily(table_bytes, daily, date.today().isoformat())
+    except Exception as exc:                    # the monthly table stands on its own
+        return table_bytes, {**provenance, "daily_months": {"url": url, "error": str(exc)[:200], "added": []}}
+    if not added:
+        return table_bytes, provenance
+    info = (provenance.get("rba") or {}).get("series", {}).get("FIRMMCRT")
+    if isinstance(info, dict):
+        info["last_date"] = added[-1]["date"]
+    return body, {**provenance, "daily_months": {"url": url, "added": added}}
 
 
 def download_to_dataset(source_key: str, params: dict, datasets: DatasetStore, *, name: str | None = None) -> dict:
@@ -386,6 +481,8 @@ def download_to_dataset(source_key: str, params: dict, datasets: DatasetStore, *
     elif source.body_kind == "rba":
         table_bytes, extra_provenance = rba_csv(downloaded, canonical.get("series"))
         fmt = "csv"
+        if source_key == "rba_cash_rate" and canonical.get("table", "f1.1") == "f1.1" and canonical.get("series") == "FIRMMCRT":
+            table_bytes, extra_provenance = _with_daily_months(table_bytes, extra_provenance)
     table = preview(table_bytes, fmt)     # nothing is stored unless the body parses as the table it claims to be
     # The stored file is the table alone, so a reader of the file sees the header first. The location block that came
     # before it is kept as text in provenance, and the hash of the raw download is kept too.

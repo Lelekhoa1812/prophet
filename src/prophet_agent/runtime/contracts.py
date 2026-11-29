@@ -1688,6 +1688,14 @@ def is_level_name(text: str) -> bool:
     return bool(LEVEL_MEASURE.search(text or "")) and not FLOW_MEASURE.search(text or "")
 
 
+def _level_domain(goal: str) -> bool:
+    """True when the goal names a domain whose measure is a level: a policy rate, an unemployment rate, a price."""
+    from prophet_agent.forecast import candidates as cd
+    from prophet_agent.research import driver_families as dfam
+    domain = dfam.detect(goal)
+    return domain in cd.MEAN_REVERTING or domain in cd.LEVEL_LOG_DOMAINS
+
+
 def measure_is_level(history) -> bool:
     """True when the forecast measure is a level whose total over the horizon means nothing (live WTI rep9: "80% range for the
     20-day total is $1,644-$1,987" of an oil price; Beijing: a 14-day panel total of PM2.5 concentrations, 12,222 ug/m3). A
@@ -1696,8 +1704,18 @@ def measure_is_level(history) -> bool:
     for h in history:
         if not isinstance(h, dict) or h.get("kind") != "tool":
             continue
-        if h.get("tool") == "forecast_report" and isinstance((h.get("args") or {}).get("title"), str):
-            names.append(h["args"]["title"])
+        args = h.get("args") if isinstance(h.get("args"), dict) else {}
+        if h.get("tool") == "forecast_report" and isinstance(args.get("title"), str):
+            names.append(args["title"])
+        # Round 20261129-150148 (AURATE): the pack was titled "Forecast" and no inspect_data ran, so the cash rate got an
+        # "80% range of the 60-step total: 202 to 410". The series' own name (RBA_cash_rate_target) and the goal's domain
+        # say what the measure is.
+        if h.get("tool") in ("forecast_report", "backtest_series", "calibrate_intervals") and not h.get("error"):
+            src = args.get("source")
+            if isinstance(src, dict) and isinstance(src.get("name"), str):
+                names.append(src["name"])
+            if h.get("tool") == "forecast_report" and isinstance(args.get("goal"), str) and _level_domain(args["goal"]):
+                return True
         if _ok_result(h, "inspect_data") is not None:
             r = h["full"] if isinstance(h.get("full"), dict) else h["result"]
             prof = r.get("profile") if isinstance(r.get("profile"), dict) else r

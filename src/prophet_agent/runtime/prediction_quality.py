@@ -238,8 +238,26 @@ def check_grain(goal: str, history: Any) -> dict | None:
 
 
 _NUMBER = re.compile(r"(?<![\w.])-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|(?<![\w.])-?\d+(?:\.\d+)?")
-_RANGE_PAIR = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*%?\s*(?:to|–|—|and)\s*\$?(\d[\d,]*(?:\.\d+)?)", re.I)
+_RANGE_PAIR = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*%?\s*(?:to|–|—|-|and)\s*\$?(\d[\d,]*(?:\.\d+)?)", re.I)
+_PERCENTILE_PAIRS = {("10", "90"), ("5", "95"), ("20", "80"), ("25", "75"), ("2.5", "97.5")}   # names of a band, not values
 _RANGE_WORD = re.compile(r"\brange\b|\bband\b|\binterval\b|\b10(?:th)?\s*(?:–|-|to)\s*90|\bp10\b", re.I)
+
+
+def _value_pairs(sentence: str):
+    """The "A to B" pairs of a sentence that are values, not dates, quarters or years.
+
+    Round 20261129-150148 (VNUNEMP): "8 quarters (2026-Q4 to 2028-Q3) ... an 80% range of 2.04% - 2.40%" had its date span
+    replaced by the band ("2026-Q2 to 2-Q3"), because "4 to 2028" was the first pair in the sentence."""
+    for m in _RANGE_PAIR.finditer(sentence):
+        before = sentence[m.start(1) - 1] if m.start(1) > 0 else " "
+        after = sentence[m.end(2)] if m.end(2) < len(sentence) else " "
+        if before.isalpha() or before in "-/" or after.isalpha() or after in "-/":
+            continue
+        if any(re.fullmatch(r"(?:19|20)\d{2}", m.group(k)) for k in (1, 2)):
+            continue
+        if (m.group(1), m.group(2)) in _PERCENTILE_PAIRS:
+            continue
+        yield m
 
 
 def _delivered_band(history: Any) -> tuple[float, float] | None:
@@ -270,9 +288,16 @@ def _stated(text: str, value: float) -> bool:
         except ValueError:
             continue
         decimals = len(raw.split(".")[1]) if "." in raw else 0
-        if abs(n - value) <= 0.5 * 10 ** (-decimals) + 1e-9 or abs(n - value) <= 0.005 * abs(value):
+        step = 0.5 * 10 ** (-decimals)
+        # Round 20261129-150148 (VNUNEMP): the pack ended at 2.173 to 2.343 and the answer said "2.04% - 2.40%"; the check
+        # passed because the bare "2" of "2 windows" rounds to 2.173. A figure stands for a value only when its rounding is
+        # fine enough for that value (2.2 for 2.173, not 2).
+        if (abs(n - value) <= step + 1e-9 and step <= ROUNDING_SHARE * abs(value)) or abs(n - value) <= 0.005 * abs(value):
             return True
     return False
+
+
+ROUNDING_SHARE = 0.025    # a written figure's half-step may be at most this share of the value it stands for
 
 
 def _like(token: str, value: float) -> str:
@@ -295,7 +320,7 @@ def replace_band(answer: str, history: Any) -> str:
     lo, hi = band
     for m in re.finditer(r"(?:[^.\n]|\.(?=\d))+[.\n]?", text):          # a decimal point does not end a sentence
         sent = m.group(0)
-        pair = _RANGE_PAIR.search(sent) if _RANGE_WORD.search(sent) else None
+        pair = next(_value_pairs(sent), None) if _RANGE_WORD.search(sent) else None
         if not pair:
             continue
         a, b = pair.span(1), pair.span(2)
@@ -313,7 +338,7 @@ def check_answer_band(answer: str, history: Any) -> dict | None:
     None when no single-series pack or no range is stated."""
     text = answer if isinstance(answer, str) else ""
     band = _delivered_band(history)
-    if band is None or not (_RANGE_WORD.search(text) and _RANGE_PAIR.search(text)):
+    if band is None or not (_RANGE_WORD.search(text) and next(_value_pairs(text), None)):
         return None
     lo, hi = band
     if _stated(text, lo) and _stated(text, hi):
@@ -941,6 +966,83 @@ def check_market_stated(answer: str, history: Any) -> dict | None:
                       "answer does not state it. Say what the market prices, compare it with the forecast, and say why the "
                       "forecast differs where it does")
     return None
+
+
+def _delivered_points(history: Any) -> list[float] | None:
+    """The centre line of the newest single-series pack, or None."""
+    for h in reversed(_flatten(history)):
+        if isinstance(_ok_result(h, "forecast_report"), dict):
+            full = h.get("full") if isinstance(h.get("full"), dict) else {}
+            fc = full.get("forecast") if isinstance(full.get("forecast"), dict) else {}
+            pts = fc.get("point")
+            return [float(v) for v in pts] if isinstance(pts, list) and pts else None
+    return None
+
+
+def market_sentence(history: Any) -> str:
+    """One paragraph, written from stored figures alone, on what the market prices and how the forecast compares.
+
+    Motivation: round 20261129-150148 (GOLD): the mission read GVZ at 35.84 and its implied range, and after two rewrites
+    the answer still left it out, so a forecast with a range consistent with the options market ended partial on
+    market_stated. The market's figures and the delivered pack are stored data, so the sentence is written here, as the
+    accuracy paragraph is. Logic: for an options benchmark (vix, gvz), the implied 10-90 range at the horizon nearest the
+    forecast's, beside the delivered range at its last step, and whether the forecast is wider, narrower or about as wide
+    (log widths within 15 per cent); for the cash-rate curve, the implied averages beside the target and the forecast's
+    centre at the same months. "" when there is no benchmark or no pack."""
+    import math
+    bench = None
+    for h in reversed(_flatten(history)):
+        r = _ok_result(h, "market_benchmark")
+        if isinstance(r, dict):
+            bench = r
+            break
+    if bench is None:
+        return ""
+    src = f"{bench.get('source_url')}, {bench.get('as_of')}"
+    if bench.get("kind") in ("vix", "gvz"):
+        band, months = _delivered_band(history), _horizon_months(history)
+        rows = [r for r in bench.get("implied_range") or [] if isinstance(r, dict)
+                and all(isinstance(r.get(k), (int, float)) for k in ("months", "q10", "q90"))]
+        vol = bench.get("implied_vol_pct")
+        if band is None or months is None or not rows or not isinstance(vol, (int, float)) or band[0] <= 0 or band[1] <= band[0]:
+            return ""
+        row = min(rows, key=lambda r: abs(r["months"] - months))
+        if row["q10"] <= 0 or row["q90"] <= row["q10"]:
+            return ""
+        ratio = math.log(band[1] / band[0]) / math.log(row["q90"] / row["q10"])
+        cmp = "wider than" if ratio > 1.15 else "narrower than" if ratio < 1 / 1.15 else "about as wide as"
+        name = str(bench.get("kind")).upper()
+        fmt = (lambda v: f"{v:,.0f}") if row["q90"] >= 100 else (lambda v: f"{v:,.2f}")
+        return (f"**What the market prices:** {name}, the {bench.get('what') or 'options-implied volatility'}, was {vol} on "
+                f"{bench.get('as_of')} ({bench.get('source_url')}). With volatility reverting to its long-run median, the "
+                f"options market's 10-90% range {row['months']} months ahead is {fmt(row['q10'])} to {fmt(row['q90'])}; "
+                f"the forecast's range at its last step is {fmt(band[0])} to {fmt(band[1])}, {cmp} the market's. A "
+                "risk-neutral range carries no drift, so it checks the width of the forecast's range, not its centre.")
+    if bench.get("kind") == "au_cash_rate":
+        avg = bench.get("implied_average") if isinstance(bench.get("implied_average"), dict) else {}
+        target = (bench.get("target") or {}).get("value") if isinstance(bench.get("target"), dict) else None
+        pts = _delivered_points(history) or []
+        parts = []
+        for tenor, k in (("1m", 1), ("3m", 3), ("6m", 6)):
+            if isinstance(avg.get(tenor), (int, float)):
+                own = f" (forecast centre at month {k}: {pts[k - 1]:.2f}%)" if len(pts) >= k else ""
+                parts.append(f"{avg[tenor]}% over {k} month{'s' if k > 1 else ''}{own}")
+        if not parts:
+            return ""
+        return ("**What the market prices:** the bank bill curve implies an average cash rate of " + "; ".join(parts)
+                + (f", against a target of {target}%" if isinstance(target, (int, float)) else "")
+                + f" ({src}; bank bill rates less their usual spread to overnight indexed swaps, an estimate). Where the "
+                "forecast's centre differs from these, the market's own path is the better guide for the first months.")
+    return ""
+
+
+def add_market_sentence(answer: str, history: Any) -> str:
+    """The answer with market_sentence appended when it does not already state the market's figures."""
+    check = check_market_stated(answer, history)
+    if check is None or check["ok"]:
+        return answer
+    para = market_sentence(history)
+    return (answer.rstrip() + "\n\n" + para) if para else answer
 
 
 def check_table_cells(answer: str, history: Any) -> dict | None:

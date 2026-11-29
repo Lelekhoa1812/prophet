@@ -144,8 +144,8 @@ DIRECT: tuple[tuple[re.Pattern[str], dict], ...] = (
     # implied path, not a history; the planner then took the RBA decision table (A2), 100 irregular dates, as its series.
     (re.compile(r"\b(cash rate|rba|australia(?:'s|n)? (?:official |policy )?interest rate)", re.I),
      {"source": "rba_cash_rate", "frequency": "M",
-      "what": "RBA F1.1: the cash rate target, monthly average, August 1990 to last month (series FIRMMCRT): the history to "
-              "forecast",
+      "what": "RBA F1.1: the cash rate target, monthly average, August 1990 to last month (series FIRMMCRT), with the "
+              "current month added from F1 daily once a decision this month has set it: the history to forecast",
       "call": {"tool": "download_open_data", "args": {"source": "rba_cash_rate", "params": {"table": "f1.1",
                                                                                           "series": "FIRMMCRT"}}}}),
     (re.compile(r"\b(cash rate|rba|bank bill|australia\w* interest rate)", re.I),

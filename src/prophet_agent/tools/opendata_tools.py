@@ -198,6 +198,13 @@ def download_open_data_tool(ctx: OpenDataContext, live: LiveMounts) -> Tool:
         note = _month_file_note(source, params)
         if note:
             extra["note"] = note
+        daily = (meta.get("provenance") or {}).get("daily_months")
+        if isinstance(daily, dict) and daily.get("added"):
+            extra["months_from_daily"] = [
+                {"date": a["date"], "value": a["value"], "how": a["how"]} for a in daily["added"]] + [
+                {"note": "these months are in the file; the RBA publishes F1.1 after each month ends, and its figure is "
+                         "this business-day mean rounded to two decimals. Keep them in the series: they are rates "
+                         "already in force, not forecasts."}]
         return _result(meta, mount, extra)
     return Tool("download_open_data", run, idempotent=True)
 

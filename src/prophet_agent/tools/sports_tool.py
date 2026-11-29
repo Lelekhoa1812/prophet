@@ -84,7 +84,60 @@ def _adjustments(raw: Any) -> list[dict]:
     return out
 
 
-def _simulate(args: dict, _key: str, datasets: dict[str, Path]) -> dict[str, Any]:
+AUTO_HISTORY_SEASONS = 2
+AUTO_LEAGUES = ("E0", "E1", "SP1", "D1", "I1", "F1", "SC0", "N1")    # football-data.co.uk codes, tried in this order
+AUTO_OVERLAP = 0.6       # share of this season's clubs the previous season must hold for the league to be the same one
+
+
+def _auto_history(matches: list, fixtures: list | None, fetch) -> tuple[list | None, dict]:
+    """Earlier seasons of the same league from football-data.co.uk, when the call named none.
+
+    Motivation (round 20261129-150148, EPL): the planner passed no history, so the ratings were fitted on this season's 110
+    matches alone ("history_matches": 0). Measured on the eight EPL seasons 2018/19 to 2025/26 (forecast.sports, season
+    backtest): with two earlier seasons the rating model's final-points MAE was 6.53 after matchday 12 against 7.49 on this
+    season's goals alone, and 4.67 against 5.46 after matchday 19.
+    Logic: the season starts in the year of the first dated match (the year before for a date before July). For each
+    football-data.co.uk league in turn, the previous season is fetched; the first whose clubs, mapped to this season's
+    spelling, include AUTO_OVERLAP of this season's clubs is the league, and the season before it is fetched too. Nothing
+    when no league matches or the files cannot be read; the result says which seasons were used."""
+    from prophet_agent.forecast.sports import _same_names
+    from prophet_agent.tools.league_backtest_tool import BASE, season_code
+    games = list(matches) + list(fixtures or [])
+    dated = sorted(str(m.date)[:10] for m in games if m.date)
+    teams = sorted({m.home for m in games} | {m.away for m in games})
+    if not dated or len(teams) < 10:
+        return None, {}
+    year, month = int(dated[0][:4]), int(dated[0][5:7])
+    start = year if month >= 7 else year - 1
+    tried = []
+    for league in AUTO_LEAGUES:
+        url = BASE.format(code=season_code(start - 1), league=league)
+        try:
+            prev = parse_matches(fetch(url).decode("utf-8-sig", errors="replace"), f"{league}_{season_code(start - 1)}.csv")
+        except Exception as exc:                     # noqa: BLE001 - one unreadable file never stops the simulation
+            tried.append(f"{league}: {str(exc)[:80]}")
+            continue
+        mapped, _ = _same_names(prev, teams)
+        seen = {m.home for m in mapped} | {m.away for m in mapped}
+        if len(seen & set(teams)) < AUTO_OVERLAP * len(teams):
+            tried.append(f"{league}: {len(seen & set(teams))} of {len(teams)} clubs")
+            continue
+        history, urls = list(prev), [url]
+        for back in range(2, AUTO_HISTORY_SEASONS + 1):
+            older = BASE.format(code=season_code(start - back), league=league)
+            try:
+                history.extend(parse_matches(fetch(older).decode("utf-8-sig", errors="replace"),
+                                             f"{league}_{season_code(start - back)}.csv"))
+                urls.append(older)
+            except Exception:                        # noqa: BLE001
+                break
+        return history, {"league": league, "sources": urls, "matches": len(history),
+                         "note": (f"no earlier seasons were named, so {len(urls)} earlier season(s) of league {league} were "
+                                  f"read from football-data.co.uk ({', '.join(urls)}) and fitted the ratings as history")}
+    return None, {"tried": tried[:4]}
+
+
+def _simulate(args: dict, _key: str, datasets: dict[str, Path], fetch_history=None) -> dict[str, Any]:
     extra = sorted(set(args) - ALLOWED)
     if extra:
         raise ValueError(f"unknown arguments {extra}; allowed: {sorted(ALLOWED)}")
@@ -140,6 +193,9 @@ def _simulate(args: dict, _key: str, datasets: dict[str, Path]) -> dict[str, Any
             raise ValueError(f"{key} must be a number from 0 (leave the signal out) to 5")
         weights[key] = None if v is None else float(v)
     adjustments = _adjustments(args.get("adjustments"))
+    auto: dict = {}
+    if sport == FOOTBALL and "history" not in args and fetch_history is not None:
+        history, auto = _auto_history(matches, fixtures, fetch_history)
     result = simulate_season(
         matches, fixtures, sport=sport, n_sims=_int(args, "simulations", 10_000, 10, MAX_SIMS),
         seed=_int(args, "seed", 0, 0, 2**31 - 1), points=tuple(points),
@@ -153,6 +209,9 @@ def _simulate(args: dict, _key: str, datasets: dict[str, Path]) -> dict[str, Any
         cmp = compare_outright(result.get("teams") or [], args["outright"], str(args.get("outright_source") or ""))
         result["market_outright"] = cmp
         result.setdefault("notes", []).append(cmp["note"])
+    if auto.get("note"):
+        result.setdefault("notes", []).insert(0, auto["note"])
+        result["auto_history"] = {k: auto[k] for k in ("league", "sources", "matches")}
     if (placeholders := placeholder_rows(text, name)):
         result.setdefault("notes", []).append(f"{placeholders} unplayed rows whose teams are not known yet (such as 'To be "
                                               "announced') were left out of the remaining schedule")
@@ -371,15 +430,16 @@ def observe_simulate(result: dict, teams_of_interest: list | None = None) -> dic
     return out
 
 
-def simulate_season_tool(datasets: dict[str, Path] | None = None, live: Any = None) -> Tool:
+def simulate_season_tool(datasets: dict[str, Path] | None = None, live: Any = None, fetch_history: Any = None) -> Tool:
     """The tool over the person's files and, when ``live`` (the mission's LiveMounts) is given, every file the mission
-    downloaded so far, such as an openfootball JSON landed by download_web_data. Read at each call, as the sandbox does."""
+    downloaded so far, such as an openfootball JSON landed by download_web_data. Read at each call, as the sandbox does.
+    ``fetch_history`` (url -> bytes) lets a football call with no history read earlier seasons itself (_auto_history)."""
     data = dict(datasets or {})
 
     def files() -> dict[str, Path]:
         return {**data, **(live.mounts() if live is not None else {})}
 
-    return Tool("simulate_season", lambda args, key: _simulate(args, key, files()), idempotent=True,
+    return Tool("simulate_season", lambda args, key: _simulate(args, key, files(), fetch_history), idempotent=True,
                 observe=observe_simulate)
 
 

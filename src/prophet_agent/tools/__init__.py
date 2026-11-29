@@ -82,7 +82,8 @@ def default_tools(datasets: dict[str, Path] | None = None, binding: NotebookBind
         specs["web_fetch"] = (replace(tool, fn=refuse_walled_hosts(tool.fn)), spec)
     specs.update(_open_data_tools(opendata, live))
     specs.update(chart_tool_pair(datasets, opendata, live))
-    specs["simulate_season"] = (simulate_season_tool(datasets, live), SIMULATE_SEASON_SPEC)   # reads downloaded files too
+    from prophet_agent.tools.sports_tool import _fetch as _season_fetch
+    specs["simulate_season"] = (simulate_season_tool(datasets, live, _season_fetch), SIMULATE_SEASON_SPEC)   # reads downloads too
     download = specs.get("download_web_data")
     if download is not None and opendata is not None and opendata.store is not None:
         # SciRes re-run 2026-11-24 was told to call download_web_data and pasted the preview instead. Landing the file

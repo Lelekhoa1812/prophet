@@ -68,3 +68,42 @@ def table_markdown(history: list[dict]) -> str:
             f"matches" if s.get("n_sims") else "")
     note = "; ".join(x for x in (tail, f"signals counted: {basis}" if basis else "") if x)
     return f"{HEADER}:\n\n" + "\n".join(lines) + (f"\n\n{note}." if note else "")
+
+
+def strip_team_tables(answer: str, history: list[dict]) -> str:
+    """The answer without the Markdown tables it typed itself that list three or more of the simulation's teams, when the
+    computed table (table_markdown) will be appended.
+
+    Round 20261129-150148 (EPL): the composer typed a ten-club table beside the appended one; its figures were invented
+    (Brighton's top-places chance 62 per cent against 92.4 simulated) and answer_team_probability ended the mission
+    partial. The appended table carries every team's simulated figures, so a second table typed by a model adds only
+    errors. Unchanged when no table will be appended."""
+    full = newest_season(history)
+    if not answer or full is None or not table_markdown(history) or HEADER in answer:
+        return answer
+    teams = [str(r["team"]) for r in full["teams"] if isinstance(r, dict) and r.get("team")]
+    if not teams:
+        return answer
+    import re
+    names = re.compile(r"\b(?:" + "|".join(re.escape(t) for t in sorted(teams, key=len, reverse=True)) + r")\b")
+    out: list[str] = []
+    block: list[str] = []
+
+    def flush() -> None:
+        if not block:
+            return
+        rows = [ln for ln in block if names.search(ln)]
+        if len(rows) >= 3:
+            out.append("_The table computed from the season simulation, below, gives every team's expected points, range and chances._")
+        else:
+            out.extend(block)
+        block.clear()
+
+    for line in answer.splitlines():
+        if line.lstrip().startswith("|"):
+            block.append(line)
+            continue
+        flush()
+        out.append(line)
+    flush()
+    return "\n".join(out)

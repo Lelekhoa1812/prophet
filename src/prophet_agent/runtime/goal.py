@@ -298,6 +298,8 @@ def _delivered(obs: dict) -> dict | None:
     res = obs.get("result")
     if not keys or obs.get("error") or not isinstance(res, dict):
         return None
+    if obs.get("tool") == "simulate_season":
+        return _season_delivered(obs) or None
     out: dict = {}
     for path in keys:
         v: Any = res
@@ -306,6 +308,44 @@ def _delivered(obs: dict) -> dict | None:
         if v is not None:
             out[".".join(path)] = v
     return out or None
+
+
+_SEASON_PROBS = (("title", "title"), ("top_places", "top places"), ("playoff", "play-offs"), ("playoffs", "play-offs"),
+                 ("relegation", "relegation"))
+
+
+def _season_delivered(obs: dict) -> dict:
+    """Every team of a season simulation as one line, from the full result, with the settings and the file paths.
+
+    Round 20261129-150148 (EPL): the delivered key copied the summary's team table, which the tool had already cut to one
+    row (Brighton) to fit the observation; the composer wrote a table of ten clubs with invented figures (Man City 74.3
+    expected points against 63.6 simulated; Arsenal's title chance 24 per cent against 34.3). Twenty lines of about a
+    hundred characters fit beside the arguments; file hashes are left out."""
+    full = obs.get("full") if isinstance(obs.get("full"), dict) else obs.get("result")
+    if not isinstance(full, dict):
+        return {}
+    rows = [r for r in full.get("teams") or [] if isinstance(r, dict) and r.get("team")]
+    rows.sort(key=lambda r: -float(r.get("expected_final") or 0))
+    lines = []
+    for r in rows:
+        fin = r.get("final") if isinstance(r.get("final"), dict) else {}
+        bits = [f"now {r.get('current'):g}" if isinstance(r.get("current"), (int, float)) else "",
+                f"expected {float(r['expected_final']):.1f}" if isinstance(r.get("expected_final"), (int, float)) else "",
+                f"10-90 {fin['p10']:g} to {fin['p90']:g}" if all(isinstance(fin.get(k), (int, float)) for k in ("p10", "p90"))
+                else "",
+                f"position {float(r['expected_position']):.1f}" if isinstance(r.get("expected_position"), (int, float))
+                else ""]
+        bits += [f"{label} {100 * float(r[k]):.1f}%" for k, label in _SEASON_PROBS if isinstance(r.get(k), (int, float))]
+        lines.append(f"{r['team']}: " + ", ".join(b for b in bits if b))
+    out: dict = {}
+    if lines:
+        out["teams"] = lines
+    if isinstance(full.get("settings"), dict):
+        out["settings"] = full["settings"]
+    files = [f.get("path") for f in full.get("files") or [] if isinstance(f, dict) and f.get("path")]
+    if files:
+        out["files"] = files
+    return out
 
 
 LANE_VIEW_CHARS = 1_500   # a lane report's answer as the lead's planner sees it
@@ -3627,7 +3667,8 @@ def _checked_gap_answer(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, histo
     return text, wrong
 
 
-MECHANICAL_FIXES = frozenset({"answer_causes_cited", "answer_flat_claim_after_tilt", "answer_band_matches_pack"})
+MECHANICAL_FIXES = frozenset({"answer_causes_cited", "answer_flat_claim_after_tilt", "answer_band_matches_pack",
+                             "market_stated", "answer_team_probability"})
 
 
 def _mechanical_fixes(text: str, history: list[dict], claims: list[dict]) -> str:
@@ -3640,6 +3681,11 @@ def _mechanical_fixes(text: str, history: list[dict], claims: list[dict]) -> str
         text = contracts.replace_flat_claims(text, history)
     if "answer_band_matches_pack" in names:
         text = prediction_quality.replace_band(text, history)
+    if "market_stated" in names:
+        text = prediction_quality.add_market_sentence(text, history)
+    if "answer_team_probability" in names:
+        from prophet_agent.runtime import league_table
+        text = league_table.strip_team_tables(text, history)
     return text
 
 
@@ -3717,6 +3763,58 @@ def _check_outside(ctx: Ctx, answer: str) -> tuple[str, list[str]]:
     return answer[:m.end()] + body + ("\n" + answer[end:] if end < len(answer) else ""), removed
 
 
+OUTSIDE_MAX_AGE_DAYS = 548    # outside context is about current conditions: a page dated more than 18 months before today is not
+# A line whose own commentary says it does not bear on the target.
+_SELF_IRRELEVANT = re.compile(r"\bnot (?:a|an)\s+(?:[\w-]+\s+){0,4}(?:indicator|signal|driver|measure)\b"
+                              r"|\bno\s+(?:[\w-]+\s+){0,3}(?:signal|bearing|relevance)\b"
+                              r"|\b(?:not|un)related\b|\birrelevant\b|\bnot relevant\b"
+                              r"|\bno\s+(?:[\w-]+\s+){0,3}(?:figures?|data)\s*(?:$|[.;)])", re.I)
+_HEAD_DATE = re.compile(r"\b((?:19|20)\d{2}-\d{2}-\d{2})\b")
+
+
+def drop_stale_outside(answer: str, today: str | None) -> tuple[str, int]:
+    """The answer with outside-context lines removed that are stale (the cited page dated more than OUTSIDE_MAX_AGE_DAYS
+    before today) or that say themselves they do not bear on the target, and the count removed.
+
+    Motivation (round 20261129-150148, VNUNEMP): the outside context of a Vietnam unemployment forecast was an ECB page of
+    2020-01-08 on when its press releases are published ("no Vietnam-specific signal"), a World Bank line with "no monthly
+    unemployment figures", and a travel agent on Vietnam's wet and dry seasons ("not a labour market indicator"). Every
+    quote was on its page, so the quote and figure checks kept them. Logic: a bullet in the Outside context section is
+    dropped when the first date in its source label (the text before the first colon) is too old, or when its commentary
+    says it is not an indicator, carries no signal or holds no figures. The answer says how many were left out and why."""
+    from datetime import date as _date
+    m = OUTSIDE_HEAD.search(answer or "")
+    if not m:
+        return answer, 0
+    try:
+        now = _date.fromisoformat(str(today)[:10]) if today else None
+    except ValueError:
+        now = None
+    nxt = SECTION_END.search(answer[m.end():])
+    end = m.end() + nxt.start() if nxt else len(answer)
+    kept, dropped = [], 0
+    for line in answer[m.end():end].splitlines():
+        if BULLET.match(line):
+            head = line.split(":", 1)[0] if ":" in line else line
+            dated = _HEAD_DATE.search(head)
+            stale = False
+            if dated and now:
+                try:
+                    stale = (now - _date.fromisoformat(dated.group(1))).days > OUTSIDE_MAX_AGE_DAYS
+                except ValueError:
+                    stale = False
+            if stale or _SELF_IRRELEVANT.search(line):
+                dropped += 1
+                continue
+        kept.append(line)
+    if not dropped:
+        return answer, 0
+    body = "\n".join(kept).rstrip()
+    body += (f"\n\n_{dropped} outside item(s) were left out as dated more than 18 months before today or as not bearing on "
+             "the forecast._\n")
+    return answer[:m.end()] + body + ("\n" + answer[end:] if end < len(answer) else ""), dropped
+
+
 def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfig | None = None,
                  context: str = "") -> Callable[[Ctx], dict]:
     cfg = cfg or GoalConfig()
@@ -3744,14 +3842,17 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
         result = _run(ctx, brain, goal, tools, cfg, context, history)
         # Outside claims are checked against the pages first (lines whose figures no page holds are removed), then the whole
         # answer is grounded against the analysis evidence plus the text of the pages that were read.
+        stored = ctx.store.step_output(ctx.mission_id, 0)         # the contracts step ({"v": ...}): the run's stored date
+        brief = stored.get("v") if isinstance(stored, dict) else None
         if isinstance(result.get("answer"), str):
             checked, removed = _check_outside(ctx, result["answer"])
             if removed:
                 result = {**result, "answer": checked, "outside_removed": removed}
+            pruned, n_stale = drop_stale_outside(result["answer"], brief.get("today") if isinstance(brief, dict) else None)
+            if n_stale:
+                result = {**result, "answer": pruned}
         result = _ground_result(result, history + _web_evidence(ctx), goal)
         # A horizon the plan did not use is a note the answer carries, whatever the status: a partial answer names it too.
-        stored = ctx.store.step_output(ctx.mission_id, 0)         # the contracts step ({"v": ...}): the run's stored date
-        brief = stored.get("v") if isinstance(stored, dict) else None
         hz_note = horizon_note(goal, history, brief.get("today") if isinstance(brief, dict) else None)
         if hz_note and isinstance(result.get("answer"), str) and result["answer"].strip() and hz_note not in result["answer"]:
             result = {**result, "answer": result["answer"].rstrip() + "\n\n" + hz_note}

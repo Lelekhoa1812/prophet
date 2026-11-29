@@ -948,9 +948,16 @@ _WITHHELD_WORD = re.compile(r"\bwithheld\b|\bwithhold|\bnot (?:a |the )?headline
 # "Total" as a category label is not a sum: "ages 15+, total", "both sexes, total", "total (both sexes)", "the total
 # unemployment rate". Round 21 (AUUNEMP, 2026-11-27): "ages 15+, total" was read as a headline total and was the only check
 # that kept the answer partial.
+_COUNT_NOUNS = (r"(?:months?|weeks?|days?|years?|quarters?|steps?|windows?|origins?|points?|observations?|forecasts?|"
+                r"matches|games|fixtures|rows|runs|simulations|seasons|sources|pages|claims)")
 _TOTAL_LABEL = re.compile(r"\b(?:ages?\s*\d+\s*\+?(?:\s*(?:and over|years))?|both sexes|sexes|sex|persons|all ages)\s*[,:/-]?\s*total\b"
                           r"|\btotal\s*\((?:both sexes|all ages|persons|sexes)[^)]*\)"
-                          r"|\btotal\s+(?:unemployment|employment|participation|inflation|labou?r force)?\s*rates?\b", re.I)
+                          r"|\btotal\s+(?:unemployment|employment|participation|inflation|labou?r force)?\s*rates?\b"
+                          # Round 20261129-150148 (GOLD): "12 origins x 13-step horizons (156 forecast months total)" counts
+                          # backtest windows; a count of months, windows or matches is not a total of the measure.
+                          r"|\b\d[\d,]*\s+(?:[\w-]+\s+){0,2}" + _COUNT_NOUNS + r"\s+(?:in\s+)?total\b"
+                          r"|\btotal\s+of\s+\d[\d,]*\s+(?:[\w-]+\s+){0,2}" + _COUNT_NOUNS + r"\b"
+                          r"|\b(?:in\s+)?total\s*[,:]?\s*\d[\d,]*\s+(?:[\w-]+\s+){0,2}" + _COUNT_NOUNS + r"\b", re.I)
 
 
 # A source quoted in quotation marks is not the answer's claim. Round 20261128-201606 (AURATE): the quoted ABS headline
