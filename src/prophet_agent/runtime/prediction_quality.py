@@ -295,6 +295,114 @@ def check_answer_band(answer: str, history: Any) -> dict | None:
                   "its chart show, or rebuild the pack that produced the range the answer gives")
 
 
+_MONTH_NUM = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
+_ISO_MONTH = re.compile(r"^\s*\**((?:19|20)\d{2})-(\d{2})(?:-\d{2})?\**\s*$")
+_WORD_MONTH = re.compile(r"^\s*\**([A-Za-z]{3})[a-z]*\.?[\s-]+((?:19|20)\d{2})\**\s*$")
+_COL_ROLE = (("point", re.compile(r"point|centre|center|median|forecast|central|\bmid", re.I)),
+             ("q10", re.compile(r"q10|p10|10th|10\s*%|lower|\blow\b", re.I)),
+             ("q90", re.compile(r"q90|p90|90th|90\s*%|upper|\bhigh\b", re.I)))
+_CELL_NUM = re.compile(r"^\s*\**\$?\s*(-?\d[\d,]*(?:\.\d+)?)\s*%?\**\s*$")
+
+
+def _month_of(cell: str) -> str | None:
+    m = _ISO_MONTH.match(cell)
+    if m:
+        return f"{m.group(1)}-{m.group(2)}"
+    m = _WORD_MONTH.match(cell)
+    if m and m.group(1).lower() in _MONTH_NUM:
+        return f"{m.group(2)}-{_MONTH_NUM[m.group(1).lower()]:02d}"
+    return None
+
+
+def _pack_by_month(history: Any) -> dict[str, dict[str, float]] | None:
+    """{YYYY-MM: {point, q10, q90}} of the newest single-series pack; None when a newer scenario_forecast or no pack."""
+    for h in reversed(history if isinstance(history, list) else []):
+        if not isinstance(h, dict):
+            continue
+        if isinstance(_ok_result(h, "scenario_forecast"), dict):
+            return None
+        res = _ok_result(h, "forecast_report")
+        if not isinstance(res, dict):
+            continue
+        full = h.get("full") if isinstance(h.get("full"), dict) else res
+        fc = full.get("forecast") if isinstance(full.get("forecast"), dict) else {}
+        dates, point, q = fc.get("future_dates"), fc.get("point"), fc.get("quantiles") or {}
+        if not (isinstance(dates, list) and isinstance(point, list) and len(dates) == len(point)):
+            return None
+        out = {}
+        for k, d in enumerate(dates):
+            row = {"point": point[k]}
+            for role, key in (("q10", "0.1"), ("q90", "0.9")):
+                if isinstance(q.get(key), list) and len(q[key]) == len(point):
+                    row[role] = q[key][k]
+            out[str(d)[:7]] = {r: float(v) for r, v in row.items() if isinstance(v, (int, float))}
+        return out
+    return None
+
+
+TABLE_REL_TOL = 0.002
+
+
+def check_forecast_table(answer: str, history: Any) -> dict | None:
+    """A table of forecast months in the answer must carry the delivered pack's values for those months.
+
+    Motivation vs Logic
+    Motivation (round 20261129-111603, GOLD): the answer's monthly table ran Nov 4,105, Dec 4,163, Jan 4,221 ...: the last
+    observed price, then one candidate's drift path moved a month later; the delivered centre was 4,121, 4,150, 4,185. The
+    cell check reads tables keyed by a name (a club, a model), so a table keyed by month was never compared with the pack.
+    Logic: in each markdown table whose first column holds months (2026-11, 2026-11-01, Nov 2026), the columns named as the
+    centre (point, median, forecast), the lower edge (q10, p10, lower) and the upper edge (q90, p90, upper) are read; a
+    month inside the newest pack's window is compared with the pack at its printed precision or TABLE_REL_TOL (a gold
+    price rounded to tens passes; a month's shift of 15 dollars does not). Two or more
+    cells that differ fail. None when there is no such table, no dated pack, or a scenario_forecast is newer than the pack
+    (its table is the weighted one)."""
+    text = answer if isinstance(answer, str) else ""
+    if "|" not in text:
+        return None
+    pack = _pack_by_month(history)
+    if not pack:
+        return None
+    judged, wrong = 0, []
+    lines = text.splitlines()
+    i = 0
+    while i < len(lines) - 1:
+        head = lines[i]
+        if head.count("|") >= 2 and re.match(r"^\s*\|?\s*:?-{2,}", lines[i + 1]):
+            cols = [c.strip() for c in head.strip().strip("|").split("|")]
+            roles = {}
+            for j, c in enumerate(cols[1:], start=1):
+                role = next((r for r, rx in _COL_ROLE if rx.search(c)), None)
+                if role and role not in roles.values():
+                    roles[j] = role
+            k = i + 2
+            while k < len(lines) and lines[k].count("|") >= 2:
+                cells = [c.strip() for c in lines[k].strip().strip("|").split("|")]
+                month = _month_of(cells[0]) if cells else None
+                if month in pack and roles:
+                    for j, role in roles.items():
+                        m = _CELL_NUM.match(cells[j]) if j < len(cells) else None
+                        if not m or role not in pack[month]:
+                            continue
+                        raw = m.group(1).replace(",", "")
+                        stated, want = float(raw), pack[month][role]
+                        dec = len(raw.split(".")[1]) if "." in raw else 0
+                        judged += 1
+                        if abs(stated - want) > max(0.5 * 10 ** -dec + 1e-9, TABLE_REL_TOL * abs(want)):
+                            wrong.append(f"{month} {role} {raw} (pack {want:.4g})")
+                k += 1
+            i = k
+            continue
+        i += 1
+    if not judged:
+        return None
+    if len(wrong) >= 2:
+        return _check("answer_forecast_table_matches_pack", False,
+                      f"{len(wrong)} of {judged} forecast cells in the answer's table differ from the delivered pack: "
+                      + "; ".join(wrong[:5]) + ". Copy each month's centre and range from the pack's table (the delivered "
+                      "forecast), not from a candidate's path or an earlier draft")
+    return _check("answer_forecast_table_matches_pack", True, f"{judged} forecast cells match the delivered pack")
+
+
 def check_league_signals(history: Any) -> dict | None:
     """A football season simulation rests on more than this season's goals.
 
@@ -1281,7 +1389,7 @@ def prediction_checks(history: Any, goal: str = "", answer: str = "") -> list[di
              lambda: check_combination_stated(answer, history), lambda: check_league_backtest_stated(answer, history),
              lambda: check_calibration_stated(answer, history), lambda: check_scenarios_traced(answer, history),
              lambda: check_risk_stated(answer, history), lambda: check_combination_claims(answer, history),
-             lambda: check_series_column(history, goal))
+             lambda: check_series_column(history, goal), lambda: check_forecast_table(answer, history))
     for fn in calls:
         try:
             c = fn()

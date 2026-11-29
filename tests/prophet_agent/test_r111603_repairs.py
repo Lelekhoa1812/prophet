@@ -186,3 +186,21 @@ def test_an_earlier_season_passed_as_results_fits_the_ratings_as_history():
     with pytest.raises(ValueError, match="names do not match"):           # same dates overlapping: still a real mismatch
         same = [m for m in _season(old, dt.date(2026, 8, 14), 11, rng) if m.played]
         sports.simulate_season(same, this, n_sims=200, seed=1)
+
+
+def test_a_monthly_forecast_table_must_carry_the_delivered_pack():
+    """Round 20261129-111603 (GOLD): the table held a candidate's drift path moved a month later, not the delivered centre."""
+    from prophet_agent.runtime import prediction_quality as pq
+    pack = {"kind": "tool", "tool": "forecast_report", "args": {"horizon": 3}, "result": {"files": []},
+            "full": {"forecast": {"future_dates": ["2026-11-01", "2026-12-01", "2027-01-01"],
+                                  "point": [4120.7, 4150.1, 4184.9],
+                                  "quantiles": {"0.1": [3911.4, 3813.4, 3756.4], "0.9": [4396.2, 4552.1, 4686.4]}}}}
+    good = ("| Month | Centre | Lower (10%) | Upper (90%) |\n|---|---|---|---|\n| Nov 2026 | $4,121 | 3,911 | 4,396 |\n"
+            "| Dec 2026 | $4,150 | 3,813 | 4,552 |\n| 2027-01 | 4,185 | 3,756 | 4,686 |")
+    bad = ("| Month | Forecast |\n|---|---|\n| Nov 2026 | 4,105 |\n| Dec 2026 | 4,163 |\n| Jan 2027 | 4,221 |")
+    assert pq.check_forecast_table(good, [pack])["ok"] is True
+    out = pq.check_forecast_table(bad, [pack])
+    assert out["ok"] is False and "3 of 3" in out["detail"]
+    assert pq.check_forecast_table(bad, [pack, {"kind": "tool", "tool": "scenario_forecast", "args": {},
+                                                "result": {"end": {"q10": 1, "q90": 2}}}]) is None
+    assert pq.check_forecast_table("| Club | Pts |\n|---|---|\n| Arsenal | 30 |", [pack]) is None

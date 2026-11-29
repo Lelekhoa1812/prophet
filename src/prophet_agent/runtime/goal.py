@@ -3591,7 +3591,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
 
 
 ANSWER_SCOPED = frozenset({"answer_table_matches_data", "data_end_stated", "answer_band_matches_pack",
-                           "league_claims_match_fit", "market_stated"})
+                           "league_claims_match_fit", "market_stated", "answer_forecast_table_matches_pack"})
 
 
 def _gap_answer_claims(text: str, history: list[dict], goal: str) -> list[dict]:
