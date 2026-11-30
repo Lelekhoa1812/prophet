@@ -3134,4 +3134,4 @@ Three of the four partials were `answer_market_price` false positives, one a mis
 - **SPX.** The driver map was never recorded, so the answer could not tell measured drivers from source claims; the evaluator held
   it partial. This is the lead skipping the record step, not a check defect; the plan action is deterministic but the findings need
   research, so the harness does not write them.
-- **Run of rounds today:** 4/6, 2/6, 1/6, 4/6, 2/6, 4/6. The next round is the first on every repair listed in batches 9 to 15.
+- **Run of rounds today:** 4/6, 2/6, 1/6, 4/6, 2/6, 4/6. The round now running (3d42160) has every repair of batches 9 to 14; the one after it also has 95b4ba5.
