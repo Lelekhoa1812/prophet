@@ -84,7 +84,7 @@ def recession_labels(spread: Dated, rec: Dated, cut: list[dt.date]) -> tuple[lis
 
 
 def recession_mix_candidate(y: np.ndarray, cut: list[dt.date], spread: Dated, rec: Dated, *, mix: bool = True,
-                            name: str = "recession_mix") -> Candidate:
+                            name: str = "recession_mix", log: bool = True) -> Candidate:
     n = len(y)
     xs, lab = recession_labels(spread, rec, cut)
 
@@ -112,13 +112,14 @@ def recession_mix_candidate(y: np.ndarray, cut: list[dt.date], spread: Dated, re
             rows = [(i, lb) for i, lb in zip(idx, L) if i + k <= t - 1]
             if len(rows) < MIN_ORIGINS:
                 raise ValueError(f"{name}: too few windows at step {k}")
-            r = np.array([np.log(y[i + k] / y[i]) for i, _ in rows])
+            r = np.array([np.log(y[i + k] / y[i]) if log else y[i + k] - y[i] for i, _ in rows])
             lb = np.array([lb for _, lb in rows])
             n1, n0 = lb.sum(), (1 - lb).sum()
             if n1 < MIN_EVENT_ORIGINS or n0 < MIN_EVENT_ORIGINS:
                 raise ValueError(f"{name}: too few recession-ahead windows at step {k}")
             w = np.where(lb > 0, p / n1, (1 - p) / n0)
-            out[k - 1] = y[t - 1] * np.exp(weighted_quantiles(r, w))
+            q = weighted_quantiles(r, w)
+            out[k - 1] = y[t - 1] * np.exp(q) if log else y[t - 1] + q
         return out
 
     note = ("mixture of the returns that followed past origins with a recession ahead (probability from a probit on the "

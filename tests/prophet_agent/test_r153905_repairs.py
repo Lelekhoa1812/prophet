@@ -129,3 +129,21 @@ def test_league_pin_tells_the_evaluator_what_code_writes():
     pin = goal._league_pin(hist)
     assert "110 results" in pin and "points path" in pin
     assert goal._league_pin([]) == ""
+
+
+def test_a_source_reference_column_label_is_not_a_figure():
+    from prophet_agent.runtime import grounding
+    text = "Last value **$4,105** [`world_bank_pink_sheet > Gold, 99.5% ($/troy oz)`]."
+    assert "99.5" not in " ".join(grounding.figures(text))
+    assert "4,105" in " ".join(grounding.figures(text))
+
+
+def test_the_missing_scenarios_item_carries_the_call_to_make():
+    from prophet_agent.runtime import prediction_quality as pq
+    flat = [{"kind": "tool", "tool": "forecast_report", "result": {"run_id": "a" * 32, "forecast": {}}},
+            {"kind": "tool", "tool": "driver_map", "args": {"action": "record", "scenarios": [
+                {"name": "US recession", "probability": 0.109, "probability_source": "model", "evidence": "recession_probability step 5"}]},
+             "result": {}}]
+    out = pq._scenario_skeleton(flat)
+    assert "scenario_forecast" in out and "a" * 32 in out and "0.109" in out and "recession_probability step 5" in out
+    assert pq._scenario_skeleton([]) == ""

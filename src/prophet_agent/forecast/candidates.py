@@ -549,6 +549,22 @@ def structural_candidates(y: np.ndarray, cut: list[dt.date], *, domain: str, pla
             from prophet_agent.opendata import cftc
             return fm.positioning_candidate(y, cut, Dated(cftc.fetch_net_share(fetch), "COMEX managed-money net share of open interest"))
         attempt("positioning model", _positioning)
+    # Mission 11 (2026-11-30, measured on real staging data, scratchpad nfci_mix.py): the mixture of past k-step changes that
+    # followed origins with a recession ahead and without, weighted by a probit on the Chicago Fed financial conditions index
+    # (the one indicator with positive Brier skill in both halves, see recession_probability), lowered the pool's interval
+    # score by 1.8 and 0.9 % (S&P 500, 24 and 12 months), 0.7 and 1.2 % (Australian unemployment, 24 and 12) and 1.5 and
+    # 0.3 % (cash rate, 60 and 24) and raised it 0.6 % on gold (12), so gold leaves it out. One pass, overlapping windows,
+    # not significance-tested; against the same mixture at the sample base rate it was better in six of seven cases by
+    # 0.3 to 0.75 points, so most of the gain is the regime-conditional shape, the rest is the probability.
+    if (domain == "equity_index" and target == "spx") or (domain == "labour_market" and place == "Australia") \
+            or (domain == "policy_rate" and place == "Australia"):
+        def _nfci_mix() -> Candidate:
+            from prophet_agent.forecast import fundamental_models as fm
+            return fm.recession_mix_candidate(
+                y, cut, parse_fred(fetch(FRED_CSV.format(id="NFCI")), "NFCI"),
+                parse_fred(fetch(FRED_CSV.format(id="USREC")), "USREC"), mix=True, name="recession_mix",
+                log=domain in LEVEL_LOG_DOMAINS)
+        attempt("recession mixture", _nfci_mix)
     if domain == "equity_index" and target == "spx":
         def _clim() -> Candidate:
             from prophet_agent.forecast import fundamental_models as fm

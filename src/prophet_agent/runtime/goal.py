@@ -1241,6 +1241,13 @@ def _horizon_backtest_step(history: list[dict], tools: dict[str, Tool]) -> dict 
         return None
     a = fc["args"]
     horizon, src = a["horizon"], a["source"]
+    # Round 20261130-204224 (VNUNEMP): forecast_report lengthened the 24-month request to 25 steps so the path reaches the end
+    # of the asked window; the record said 25, the call said 24, the backtest ran at 24 and the baseline check held the finish.
+    # The harness backtests at the horizon the pack delivered.
+    rec = contracts._forecast_record(fc)
+    delivered = contracts._delivered_horizon(rec) if isinstance(rec, dict) else None
+    if isinstance(delivered, int) and not isinstance(delivered, bool) and delivered > horizon:
+        horizon = delivered
     for h in flat:
         if h.get("tool") != "backtest_series" or not isinstance(h.get("args"), dict):
             continue

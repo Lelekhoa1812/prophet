@@ -162,11 +162,15 @@ _HTTP_STATUS_VERB = re.compile(
     rf"(?:an?\s)?{_STATUS_CODE}(?:\s?(?:/|,|or|and)\s?{_STATUS_CODE})*\b"
     rf"|\b{_STATUS_CODE}(?:\s?/\s?{_STATUS_CODE})+\b", re.I)
 _CITATION = re.compile(r"\[\s?\d{1,3}(?:\s?,\s?\d{1,3})*\s?\]")
+# Round 20261130-204224 (GOLD): the source reference `world_bank_pink_sheet > Gold, 99.5% ($/troy oz)` names a column; the
+# "99.5%" is the metal's purity in the file's own header, not a claim of the answer. A code span of the form `file > column`
+# is a reference label.
+_SOURCE_REF = re.compile(r"`[^`\n]*\s>\s[^`\n]*`")
 
 
 def _drop_reference_labels(text: str) -> str:
     text = _DATE_DAY_RANGE.sub(lambda m: m.group(1) + " " * (len(m.group(0)) - len(m.group(1))), text)
-    for pattern in (_HTTP_STATUS, _HTTP_STATUS_VERB, _CITATION):
+    for pattern in (_SOURCE_REF, _HTTP_STATUS, _HTTP_STATUS_VERB, _CITATION):
         text = pattern.sub(lambda m: " " * len(m.group(0)), text)
     # A season range is dropped whole only when its two years run on ("2026-27"); "2026-11" is a month and stays for _DATE.
     return _SEASON.sub(lambda m: " " * len(m.group(0)) if _consecutive_years(m.group(0)) else m.group(0), text)

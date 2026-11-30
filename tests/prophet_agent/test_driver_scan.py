@@ -254,3 +254,16 @@ def test_a_daily_index_is_resampled_once_to_the_month_the_request_asks_for():
     rate = goal._grain_step("Forecast the RBA cash rate in Australia over the next 5 years", hist[:1],
                             {"sandbox_python": object()})
     assert rate is not None and "series_monthly" in rate["args"]["code"]
+
+
+def test_the_backtest_follows_the_horizon_the_pack_delivered():
+    """Round 20261130-204224 (VNUNEMP): the call asked 24, the pack delivered 25 steps; the backtest at 24 did not cover it."""
+    src = {"run_id": RUN, "file": "out/series_monthly.json"}
+    tools = {"backtest_series": object()}
+    bt24 = {"kind": "tool", "tool": "backtest_series", "args": {"source": src, "horizon": 24}, "result": {"ok": True}}
+    fc = {"kind": "tool", "tool": "forecast_report", "args": {"source": src, "horizon": 24},
+          "result": {"forecast": {"horizon": 25, "point": [0.0] * 25}}}
+    step = goal._horizon_backtest_step([bt24, fc], tools)
+    assert step and step["args"]["horizon"] == 25
+    bt25 = {**bt24, "args": {"source": src, "horizon": 25}}
+    assert goal._horizon_backtest_step([bt24, fc, bt25], tools) is None

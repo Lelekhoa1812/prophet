@@ -676,3 +676,16 @@ def test_z_a_scenario_probability_is_not_a_team_probability_and_the_simulation_i
     facts = pq.pack_facts([sim], "Who will win the Premier League?")
     assert "season simulation run r9: files out/league_forecast.csv, out/league_forecast.png" in facts
     assert "simulated Arsenal: expected final 83.5 points (10-90 75 to 92); title 75.5%, top_places 99.6%" in facts
+
+
+def test_r_stay_near_describes_the_centre_span():
+    rows = [{"date": "2026-11-01", "point": 4.83, "q10": 4.58, "q90": 5.05},
+            {"date": "2028-10-01", "point": 5.09, "q10": 3.14, "q90": 6.68}]
+    fc = {"kind": "tool", "tool": "forecast_report", "args": {},
+          "result": {"forecast": {"point": [r["point"] for r in rows],
+                                  "quantiles": {"0.1": [r["q10"] for r in rows], "0.9": [r["q90"] for r in rows]},
+                                  "future_dates": [r["date"] for r in rows]}}}
+    ok = "The rate is forecast to stay near 4.8–5.1% over the next two years, with a 10–90% range of 3.14–6.68% by October 2028."
+    assert pq.check_answer_ranges(ok, [fc])["ok"]
+    bad = "The rate is forecast to stay near 3.0–6.0% over the next two years, with a 10–90% range of 3.14–6.68% by October 2028."
+    assert not pq.check_answer_ranges(bad, [fc])["ok"]

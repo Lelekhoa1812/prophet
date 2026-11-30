@@ -497,7 +497,11 @@ def _lead_text(answer: str) -> str:
 
 # Round 20261130-101126 (AUUNEMP): "the forecast centre stays near 4.8-4.9%" was refused as a range of no step; it is the
 # span of the centre line (4.817 to 4.849), and the sentence went on to quote each step's own band.
-_CENTRE_SPAN = re.compile(r"\b(?:centre|center|central|median|midpoint|point forecast|centre line|middle)\b", re.I)
+# Round 20261130-204224 (AUUNEMP): "is forecast to stay near 4.8-5.1%" (the centre line's span, 4.83 to 5.09) was refused as a
+# range of no step; "stay near", "remain around" and "hover" describe the centre line as plainly as the word "centre" does.
+_CENTRE_SPAN = re.compile(r"\b(?:centre|center|central|median|midpoint|point forecast|centre line|middle|"
+                          r"(?:stay|stays|staying|remain|remains|remaining|hover|hovers|hovering|sit|sits)\s+"
+                          r"(?:near|around|about|close to|between|within|at))\b", re.I)
 
 
 def _brackets_centre(pm: re.Match, rows: list[dict]) -> bool:
@@ -940,6 +944,37 @@ def _traced(evidence: str, texts: list[str]) -> bool:
     return any(p in t for p in parts for t in texts)
 
 
+def _scenario_skeleton(flat: list[dict]) -> str:
+    """The scenario_forecast call the driver map's recorded scenarios already describe, written out for the planner.
+
+    Motivation (live round 20261130-204224, SPX): the lead recorded three scenarios in the driver map (a recession at a model
+    probability, a Fed surprise, a tariff truce) and finished four times without running scenario_forecast; the check named
+    "scenarios applied 0 of 2" among five gaps and the lead answered the others. Logic: with a delivered pack and recorded
+    scenarios, the missing item carries the call to make, each scenario with its probability, label and evidence, and the
+    one field only the lead can fill, a shift it can trace. Empty without a pack or recorded scenarios."""
+    pack = next((h.get("result", {}).get("run_id") for h in reversed(flat)
+                 if isinstance(_ok_result(h, "forecast_report"), dict) and isinstance(h["result"].get("run_id"), str)), None)
+    rec = None
+    for h in reversed(flat):
+        a = h.get("args") if h.get("tool") == "driver_map" and isinstance(h.get("args"), dict) and not h.get("error") else None
+        if a and a.get("action") == "record" and isinstance(a.get("scenarios"), list) and a["scenarios"]:
+            rec = a["scenarios"]
+            break
+    if not pack or not rec:
+        return ""
+    rows = []
+    for x in rec[:6]:
+        if not isinstance(x, dict) or not isinstance(x.get("probability"), (int, float)):
+            continue
+        rows.append({"name": str(x.get("name"))[:60], "probability": x["probability"],
+                     "probability_source": x.get("probability_source") or "judgement",
+                     "evidence": str(x.get("evidence"))[:60], "shift_pct": "<signed per cent of the base median, traced>"})
+    if not rows:
+        return ""
+    return (". Next call, with your own shift for each: scenario_forecast " + json.dumps({"pack": pack, "scenarios": rows})
+            + " (probabilities together at most 1)")
+
+
 def check_fundamentals(history: Any, goal: str = "") -> dict | None:
     """The forecast accounts for the fundamentals that drive the target, each traced to a call in the mission.
 
@@ -1016,7 +1051,7 @@ def check_fundamentals(history: Any, goal: str = "") -> dict | None:
     if applied < minimum["scenarios"]:
         missing.append(f"scenarios applied to the forecast: {applied} of {minimum['scenarios']} (state the political, "
                        "policy and geopolitical risks with a probability and a shift, and run scenario_forecast on the "
-                       "pack)")
+                       "pack)" + _scenario_skeleton(flat))
     if not missing:
         return _check("fundamentals_covered", True,
                       f"{len(researched)} driver families researched, {len(tested)} tested, {n_bench} benchmarks, "
@@ -2229,7 +2264,7 @@ def check_league_backtest_stated(answer: str, history: Any) -> dict | None:
 
 
 _UNIT_WORDS = frozenset("""mt kg bbl troy oz ton tonne tonnes usd dollars dollar per cents sheet cubic meter metre dmtu mmbtu
-index average avg spot price prices value values rate the and for of in""".split())
+index average avg spot price prices value values rate the and for of in obs obsvalue data series observation observations""".split())  # obs/data: SDMX 'OBS_VALUE', round 20261130-204224
 MIN_TABLE_COLUMNS = 5      # a file with this many numeric columns is a multi-asset table, where a column can be misread
 MATCH_POINTS = 12
 
