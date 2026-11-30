@@ -522,6 +522,31 @@ def structural_candidates(y: np.ndarray, cut: list[dt.date], *, domain: str, pla
             y, cut, parse_fred(fetch(FRED_CSV.format(id="T10Y3M")), "T10Y3M"),
             parse_fred(fetch(FRED_CSV.format(id="BAA10Y")), "BAA10Y"),
             parse_fred(fetch(FRED_CSV.format(id="NFCI")), "NFCI")))
+    # Mission 11 (2026-11-30, measured on real staging data, see docs/prophet/GOAL.md): the registered risk index as a centre
+    # covariate lowered the combination's interval score by 3.6 and 2.2 % (S&P 500, 24 and 12 months), 1.9 % (gold, 12) and
+    # 0.4 % (cash rate, 24) and raised it 0.6 % on Australian unemployment (12), so it is added where it helped. The S&P 500
+    # also gets the unconditional return distribution (-4.8 and -2.5 %): the pool had no candidate that carries the index's
+    # long-run growth in its quantiles. The recession-probability mixture lost to that unconditional form on the S&P 500
+    # (own interval score +8.5 and +7.2 %) and added nothing on gold, so it is not a candidate.
+    risk_key = None
+    if (domain == "equity_index" and target == "spx") or (domain == "precious_metal" and target == "gold") \
+            or (domain == "policy_rate" and place == "Australia"):
+        from prophet_agent.opendata import risk_indices
+        risk_key = risk_indices.domain_index(domain, place)
+    if risk_key:
+        def _risk() -> Candidate:
+            from prophet_agent.forecast import fundamental_models as fm
+            from prophet_agent.opendata import risk_indices
+            idx = risk_indices.fetch_index(risk_key, fetch)
+            return fm.risk_covariate_candidate(y, cut, Dated(idx["rows"], idx["label"]), log=domain in LEVEL_LOG_DOMAINS)
+        attempt("risk-index model", _risk)
+    if domain == "equity_index" and target == "spx":
+        def _clim() -> Candidate:
+            from prophet_agent.forecast import fundamental_models as fm
+            return fm.recession_mix_candidate(
+                y, cut, parse_fred(fetch(FRED_CSV.format(id="T10Y3M")), "T10Y3M"),
+                parse_fred(fetch(FRED_CSV.format(id="USREC")), "USREC"), mix=False, name="climatology")
+        attempt("unconditional return distribution", _clim)
     return out, notes
 
 

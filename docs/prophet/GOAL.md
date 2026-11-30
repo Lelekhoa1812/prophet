@@ -2744,3 +2744,75 @@ overlay ledger), then one builder per target on that design; research first thro
 `research_notes/Mission 11 fundamentals depth/`), then build, test, gate, push, live round, audit, repair.
 
 **Evidence.** Added below as each batch lands.
+
+### Mission 11, batch 1: research, discovery control, calendar, catalogue, weights, fundamentals candidates (2026-11-30)
+
+Six Haiku researchers wrote notes to `research_notes/Mission 11 fundamentals depth/` (event calendar, signal catalogue, scenario
+mix, discovery control, evidence-scaled weights, overlay and risk covariates). Each says which claims it fetched and which are
+from memory; none of the memory claims is used as a fact in code.
+
+**M11-2/M11-3 discovery control (built, gated, pushed 7a9deb2).** Audit finding (read from the code): the driver scan scores
+each driver in its own lab call, so the lab's Holm step spans one treatment and nothing corrected across drivers; the
+short-series permutation shuffled changes iid. Built `forecast/discovery.py`: Benjamini-Hochberg q-values over every driver with
+a p-value (a lab adoption stays only at q <= 0.10), and an exact circular-shift association test. A first version drew 199
+random shifts from about 56 distinct ones and reported p-values to 0.005; in a seeded null simulation (AR(1) target, 20
+pure-noise drivers, BH at q 0.10) it adopted 30 % of replicates (**measured, synthetic**). Enumerating the shifts fixed it:
+the test now holds the null adoption rate at or below 10 % + 2 se, and the p floor (1/(shifts+1), 0.018 for 55 changes) is
+reported. Held-out discovery (M11-3, embargoed Clark-West) is not built yet.
+
+**M11-1 event calendar (built, gated, pushed ab91348).** `src/prophet_agent/events/calendar.json` (43 events, version
+2026-11-30_01) and the `event_calendar` tool, read automatically once per mission for the six targets. RBA decision days
+2026-27 (16), FOMC 2026 (8) and 2027 (8, tentative), ABS Labour Force, budgets, Vietnam Party Congress and Assembly election,
+US midterms, US-China truce, OPEC+, Premier League windows. Every event carries source, read date and method; validation
+rejects an unsourced event, an 'official' event read from a snippet, an occurred event with no outcome date and a branch
+without a labelled probability. Branch probabilities are 'none' (unknown) today: no keyless futures source was confirmed.
+Open: Vietnam release calendar (nso.gov.vn did not resolve), ABS 2027 dates, Budget and MYEFO 2027 dates, RBA outcomes
+Feb to Sep 2026, the FOMC 2027 schedule question.
+
+**M11-2 signal catalogue (built, gated, pushed ab91348).** Up to twelve series per domain (was five), all fetched keyless on
+2026-11-30, families aligned to each domain's. **Target is not met:** the bar of 20 verified series per target holds for none.
+Researcher counts: Australian unemployment 16 of 20, cash rate 17, S&P 500 19, gold 9, Vietnam 3 target-specific (all FRED
+Vietnamese series return 404; ILOSTAT 403; NSO host did not resolve). The scan registers 12 because each series costs a
+TimesFM lab run. Gold's monthly price does read keyless from the World Bank commodity workbook (the pipeline already uses it);
+the researcher did not find it. Central-bank gold buying and ETF flows have no machine feed.
+
+**M11-7 evidence-scaled weights (built, measured, NOT adopted).** `ensemble.run(method='evidence')`: shrinkage from a Bartlett
+HAC t statistic of each candidate against the field, floored for multiple testing. Measured on real staging data (same
+candidates, origins and bands; interval score of the combination, change against the current rule, positive is worse):
+
+| Series, horizon | evidence vs current | evidence vs equal |
+|---|---|---|
+| Cash rate, 60 | -0.83 % | -0.81 % |
+| Cash rate, 24 | +0.96 % | +0.87 % |
+| AU unemployment, 24 | +0.94 % | +0.13 % |
+| AU unemployment, 12 | +0.81 % | +0.19 % |
+| US unemployment, 24 | -8.20 % | -9.25 % |
+| US unemployment, 12 | -1.42 % | -1.74 % |
+| S&P 500, 24 | +0.50 % | -0.13 % |
+| S&P 500, 12 | +0.87 % | +0.34 % |
+| Gold, 12 | +0.30 % | +0.39 % |
+
+Over the panel's own series (US unemployment is not a panel topic) the rule is 0.5 % worse than the current rule on average
+and 0.1 % worse than equal weights: no non-loss, so it stays selectable and off. The current rule (inverse WIS shrunk by
+k/(k+64)) stays the default. Equal weights beat the current rule on none of the panel's series by more than 0.8 %.
+
+**M11-4 scenario mix and M11-5 risk indices (built, measured).** `forecast/fundamental_models.py`. Combination interval score
+with the extra candidate against the base pool (**measured, real staging data**, negative is better):
+
+| Series, horizon | risk-index model | recession mixture | unconditional returns |
+|---|---|---|---|
+| S&P 500, 24 | -3.63 % | -3.34 % | -4.83 % |
+| S&P 500, 12 | -2.24 % | -1.26 % | -2.53 % |
+| Gold, 12 | -1.85 % | -0.08 % | +1.17 % |
+| Cash rate, 24 | -0.44 % | n/a | n/a |
+| AU unemployment, 12 | +0.59 % | n/a | n/a |
+
+The recession-probability mixture (probit on the 10-year minus 3-month spread, labels public after an 18-month announcement
+lag) does **not** beat its own unconditional form on the S&P 500 (own interval score 0.0898 against 0.0828 at 24 months, 0.0604
+against 0.0564 at 12): the yield-curve conditioning hurts there. On gold alone it helps (0.0758 against 0.0812, -6.6 %), but the
+pool gain is nil. So it is not a candidate. Adopted: the registered risk index (EPU US, GPR global, EPU Australia) as a centre
+covariate for the S&P 500, gold and the cash rate, and an unconditional-return candidate for the S&P 500. Not adopted for
+Australian unemployment. Caveat: overlapping windows, not significance-tested, one pass per series; the weights these
+candidates get are bounded (about 0.15 to 0.19 of the pool).
+**Still open:** a market-implied or model probability for scenario branches (no keyless futures source), the mixture applied to
+scenario branches the mission names, M11-6 conditional models (driver forecast error into the band), M11-8 overlay ledger.

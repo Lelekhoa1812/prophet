@@ -87,7 +87,7 @@ def test_build_adds_the_gold_forward_and_scores_it_with_the_rules():
     cands, notes, rel = cd.build(y, _months(220, (2005, 1)), domain="precious_metal", place=None, target="gold",
                                  fetch=_fake_fetch(urls))
     assert rel and [c.name for c in cands] == ["naive", "drift", "market_forward"]
-    assert notes and all("real-yield and dollar model" in n for n in notes)       # FRED DFII10 is offline in this fake
+    assert notes and all("real-yield and dollar model" in n or "risk-index model" in n for n in notes)   # both are offline in this fake
     res = en.run(y, 12, cands, n_origins=60, step=1, min_train=80, relative=True)
     assert {w["name"] for w in res["weights"]} == {"naive", "drift", "market_forward"}
     assert all(c["origins"] == res["scored_origins"] for c in res["candidates"])
