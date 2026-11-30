@@ -2618,6 +2618,59 @@ def _team_probabilities(text: str, obs: list) -> list[dict]:
     return []
 
 
+# Round 20261130-221938 (EPL): "Polymarket ... implies Arsenal 73.5%, Liverpool 14.8%, Man City 7.6%, Chelsea 3.8%, Tottenham 1.9%,
+# Brighton 1.5%" where the stored prices were Liverpool 13.2%, Man City 5.0%, Brighton 3.9%, Chelsea 1.8%, Tottenham 0.8%. Each
+# figure appears somewhere in the evidence (14.8% is City's simulated title chance), so grounding passed them. A price the
+# answer attributes to a market is read against that market's own price for that outcome.
+_MARKET_WORDS = re.compile(r"polymarket|prediction[- ]markets?|\bmarkets? (?:price[sd]?|impl\w+|put|gives?|has|have|show\w*)|"
+                           r"\bprice[sd]? (?:in|at|by)\b|market-implied|market prices?", re.I)
+_CLAUSE_BREAK = re.compile(r"\b(?:while|whereas|versus|vs\.?|but|compared|against|than)\b|;", re.I)
+
+
+def _market_prices(obs: list) -> dict[str, list[float]]:
+    """{outcome label: [price as a share, ...]} over the liquid and thin markets of every stored prediction_markets call."""
+    from prophet_agent.runtime import market_block
+    out: dict[str, list[float]] = {}
+    for _as_of, e in market_block._events(obs):
+        for m in e.get("markets") or []:
+            if isinstance(m, dict) and m.get("label") and isinstance(m.get("yes"), (int, float)):
+                out.setdefault(str(m["label"]), []).append(float(m["yes"]))
+    return out
+
+
+def _market_quotes(text: str, obs: list) -> list[dict]:
+    """Blocks a price the answer gives for an outcome as a market's when it is not that market's stored price."""
+    if not text or not _MARKET_WORDS.search(text):
+        return []
+    prices = _market_prices(obs)
+    if not prices:
+        return []
+    from prophet_agent.forecast.sports import club_key
+    aliases: list[tuple[str, str]] = []
+    for label in prices:
+        for a in {label.lower(), club_key(label)}:
+            if len(a) >= 3:
+                aliases.append((a, label))
+    aliases.sort(key=lambda t: -len(t[0]))
+    for line in text.splitlines():
+        if not _MARKET_WORDS.search(line):
+            continue
+        for clause in _CLAUSE_BREAK.split(line):
+            if not _MARKET_WORDS.search(clause) and not re.search(r"\d\s*%.*\d\s*%", clause):
+                continue
+            low = clause.lower()
+            for alias, label in aliases:
+                for m in re.finditer(r"(?<![\w])" + re.escape(alias) + r"(?![\w])[^\d%\n]{0,24}?(\d{1,3}(?:\.\d+)?)\s*%", low):
+                    token = m.group(1)
+                    if not any(_matches_value(token, 100 * v) for v in prices[label]):
+                        stored = ", ".join(f"{100 * v:.1f}%" for v in prices[label])
+                        return [_check("answer_market_price", False,
+                                       f"the answer gives {token}% for {label} as a market price ({line.strip()[:120]}), but the "
+                                       f"stored prediction_markets price for {label} is {stored}; give the stored price or leave "
+                                       "the figure out")]
+    return []
+
+
 def _matches_value(token: str, value: float) -> bool:
     """True when a written figure is the value at its own rounding, or the value as a percentage."""
     x = float(token.replace(",", ""))
@@ -3033,6 +3086,7 @@ def check_answer(answer, history, *, run_root=None, goal: str = "") -> list[dict
 
     checks.extend(_annual_word(text, obs))
     checks.extend(_team_probabilities(text, obs))
+    checks.extend(_market_quotes(text, obs))
     applied = grounding.unapplied_treatments(text, obs)
     if applied:
         checks.append(_check("answer_treatment_applied", False,

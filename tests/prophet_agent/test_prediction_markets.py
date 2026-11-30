@@ -62,3 +62,28 @@ def test_a_market_price_for_a_team_is_not_read_as_its_simulated_probability():
     assert contracts._team_probabilities(market_line, [sim]) == []
     wrong = "Arsenal title probability is 73.5%."
     assert contracts._team_probabilities(wrong, [sim])
+
+
+def _market_history():
+    ev = {"title": "EPL: 2027 Champion", "url": "https://polymarket.com/event/x", "coherent": True,
+          "markets": [{"label": "Arsenal", "yes": 0.735, "thin": False}, {"label": "Liverpool", "yes": 0.132, "thin": False},
+                      {"label": "Manchester City", "yes": 0.05, "thin": False}]}
+    return [{"kind": "tool", "tool": "prediction_markets", "result": {"events": [ev]}, "full": {"as_of": "2026-11-30", "events": [ev]}}]
+
+
+def test_a_misquoted_market_price_is_blocked():
+    from prophet_agent.runtime import contracts
+    hist = _market_history()
+    wrong = "Polymarket implies Arsenal 73.5%, Liverpool 14.8%, Man City 7.6%."
+    out = contracts._market_quotes(wrong, hist)
+    assert out and "Liverpool" in out[0]["detail"] and "13.2%" in out[0]["detail"]
+    right = "Polymarket implies Arsenal 73.5%, Liverpool 13.2%, Man City 5.0%."
+    assert contracts._market_quotes(right, hist) == []
+
+
+def test_the_models_own_figure_beside_a_market_price_is_not_read_as_the_markets():
+    from prophet_agent.runtime import contracts
+    hist = _market_history()
+    mixed = "Polymarket prices Arsenal at 73.5% while the simulation gives Liverpool 6.8%."
+    assert contracts._market_quotes(mixed, hist) == []
+    assert contracts._market_quotes("The simulation gives Liverpool 6.8%.", hist) == []
