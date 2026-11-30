@@ -3023,3 +3023,20 @@ harness defects, and two answer-quality findings, each fixed with a test:
   State Bank (403). Consequence: a Vietnam quarterly covariate needs older monthly releases stitched from the office's pages; the
   only drivers that cover 2020 to 2026 today are global (dollar, US demand). Vietnam stays a short-series target with scenario and
   event-calendar fundamentals, and its calibration line says when the backtest has too few windows.
+
+**Mission 11, batch 8 (2026-12-01): audit of round 20261201-000122 (GOLD, VNUNEMP verified; AURATE, AUUNEMP, EPL, SPX partial).**
+Run on b11c6d3, before the batch 6 and 7 repairs reached the serving API. Findings, each fixed in 325a98f with a test:
+- **`answer_market_price` false positive.** A scenario note saying the probabilities are "judgement, not market prices" was read as a
+  market claim and checked against stored prices. A sentence that says the figure is judgement, or not a market's, is now exempt.
+- **Club long names misread.** A line about "Manchester City" was attributed to Arsenal by the team-probability check; long names are
+  now mapped to the short club name through the alias table before the line is read.
+- **Fabricated Kalshi price (SPX).** The lead wrote a price that no call returned; `market_probability_traced` caught it, which is the
+  intended behaviour. No change.
+- **VNUNEMP verified with the Vietnam family hints** (statistics office, labour survey, trade and FDI queries reached the sub-agents);
+  CPI 5.09% year on year was found. Its backtest has two windows, so a few-windows caveat now follows the calibration line.
+- **GOLD verified.** Kalshi recession and Fed-meeting prices were quoted beneath the answer from stored calls. The combination
+  carries seven members within 13 to 16% each, so the centre is a near-equal blend; the TimesFM, naive and drift members
+  disagree by more than 1,000 USD at 12 months, and the answer says the band, not the centre, is the finding.
+- **Still open:** the football-data.co.uk fetch lagged the source (110 matches to 8 Nov against 120 to 29 Nov); the cash-rate
+  combination keeps a drift member ending at 9.6% (weight 10.6%, measured); EPL composer-typed "as of" dates; the next two
+  rounds (on 0ac6615, then on 325a98f) are the revalidation.
