@@ -1752,6 +1752,11 @@ def _compose_messages(goal: str, history: list[dict], memo: Memo, context: str, 
                    "not write your own table of standings, expected points or probabilities; name the leading teams and "
                    "their figures only as those tables give them, and refer to them for the rest."
                    + ("\n\n" + outside if outside else ""))
+    from prophet_agent.runtime import scan_table as _st
+    if _st.table_markdown(history):
+        outside = ("A driver-scan block (every outside driver tested, its measured gain and decision) is appended after your "
+                   "answer by code. Do not retype its figures or say those drivers were not retrieved; say in a sentence that "
+                   "the scan was run and what it found." + ("\n\n" + outside if outside else ""))
     from prophet_agent.runtime import monthly_path
     if monthly_path.derived_markdown(history, goal):
         outside = ("A monthly table derived from the quarterly forecast is appended after your answer by code (each month "
@@ -4024,6 +4029,12 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
         if months and isinstance(result.get("answer"), str) and result["answer"].strip() and monthly_path.HEADER not in result["answer"]:
             # Written by code from the delivered quarterly pack, after grounding (round 20261130-111357, VNUNEMP).
             result = {**result, "answer": result["answer"].rstrip() + "\n\n" + months}
+        from prophet_agent.runtime import scan_table
+        scan_block = scan_table.table_markdown(history)
+        if scan_block and isinstance(result.get("answer"), str) and result["answer"].strip() and scan_table.HEADER not in result["answer"]:
+            # Written by code from the stored scan, after grounding (live round 20261130-163155, GOLD): the scan's verdicts
+            # never reached the answer, which called the same drivers "not retrieved".
+            result = {**result, "answer": result["answer"].rstrip() + "\n\n" + scan_block}
         trust = contracts.trust_statement(history)
         if trust and isinstance(result.get("answer"), str) and result["answer"].strip() and "Accuracy check (computed" not in result["answer"]:
             # Written by code from the stored backtest, after grounding: the figures in it are the ledger's own.
