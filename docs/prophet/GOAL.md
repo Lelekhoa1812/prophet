@@ -3135,3 +3135,9 @@ Three of the four partials were `answer_market_price` false positives, one a mis
   it partial. This is the lead skipping the record step, not a check defect; the plan action is deterministic but the findings need
   research, so the harness does not write them.
 - **Run of rounds today:** 4/6, 2/6, 1/6, 4/6, 2/6, 4/6. The round now running (3d42160) has every repair of batches 9 to 14; the one after it also has 95b4ba5.
+
+**Mission 11, batch 16 (2026-12-01): M11-3 held-out driver discovery built (450ab29).**
+A driver adopted on the whole walk-forward must now also win the latest third of the folds (at least 3, more than half won, positive
+mean MASE gain) or it is dropped and recorded as "no evidence" with its held-out result. The lab rows carry per-fold differences
+(oldest first), so this adds no TimesFM runs. The driver-scan paragraph in the answer names drivers dropped this way. Gate 3982 passed.
+Takes effect from the first round started after this push. Open: M11-8 scoring job, M11-9 live gate (still 0 of 3 consecutive 6/6).
