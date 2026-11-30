@@ -2678,3 +2678,69 @@ best; the empty calls are a throughput limit of the keyless search backends unde
 Still open:
 - The evaluator still judges from a compacted history beyond the pinned facts (forecast pack, simulation).
 - Research lanes for Vietnam are slow (search timeouts), so its driver map comes late.
+
+## Mission 11: fundamentals depth (opened 2026-11-30)
+
+**Why (owner review, 2026-11-30; audit of round 20261130-144958 on db97335, measured, read-only).** Three of six answers were
+verified, but the forecasts still treat fundamentals as add-ons:
+- Fundamentals candidates (reaction function, output gap, real-yield and dollar, curve and credit, vacancy, RBA forecast) each
+  hold 12 to 22 % of the combination, because backtest weights are shrunk towards equal (KAPPA 64). A model that wins the
+  backtest moves the centre by about a sixth.
+- 0 of 6 missions had an adopted driver reach the delivered forecast (`adopted` empty in all six).
+- Political and geopolitical risk (GPR, EPU) widens the band only; no mission tests it as an input to the centre.
+- Scenario probabilities are judgement in 96 of 112 recorded cases (GOLD 394 of 394 judgement-labelled lines, SPX 16 of 16,
+  VNUNEMP 32 of 32, EPL 10 of 10); market-labelled probabilities appear only on AURATE (4) and AUUNEMP (10).
+- AURATE's answer lists fiscal, trade, China demand, futures and financial-conditions families as "not covered". Each mission
+  tests about 5 driver series.
+- Dated events (RBA and Fed meetings, budgets, elections, tariff deadlines, Vietnam party congress, transfer windows) are not
+  a structured input anywhere.
+
+**Owner decisions (2026-11-30, asked through questions).**
+- Fundamentals reach the forecast in four ways, all of them: (1) a measured scenario mix (scenario probabilities from a model
+  or market, mixed into the forecast distribution so median and tails move); (2) conditional models (fundamentals forecast
+  their own drivers and pass them through measured effect sizes); (3) a bounded analyst overlay (a signal ledger, labelled
+  judgement, scored on later outcomes); (4) risk indices (GPR, EPU) tested as covariates of the centre as well as the band.
+- Signal collection: a registered, versioned catalogue per target plus discovery by research. A discovered series counts
+  only after it wins on a held-out period it was not chosen on.
+- Events: a versioned dated event calendar in the repo, each event cited to a source, able to open a scenario branch on its
+  date, with measured event-study responses where history allows.
+- Weights: evidence-scaled shrinkage. A model that beats the others significantly over enough windows gets most of the
+  weight; an indistinguishable one stays near equal. The ensemble module's own measurements (equal weights are hard to beat;
+  KAPPA 8, 24, 64, 200 on gold at 12 months) bind this: the new rule is adopted only if it does not lose to equal weights on
+  the walk-forward score across the panel's series, and the answer states the measured gain.
+- Overlay cap: at most a quarter of the 10 to 90 half-width at each horizon until its past adjustments are scored and shown
+  to help; the cap rises only on that evidence.
+- Build order: all six targets at once on a shared design (one builder per target).
+- Ship gate (strict): six of six missions verified in three consecutive live rounds; every answer quantifies at least four
+  fundamentals families, each with a measured effect or an explicit "tested, no effect"; scenario probabilities from a model
+  or market where one exists; zero unverified figures; bands cover 70 to 90 % on backtest.
+
+**Success criteria.** Each needs evidence recorded below, each figure labelled measured, synthetic or source claim.
+- **M11-1 Event calendar.** Versioned file and loader; each event has date, kind, area, source URL and read date; a test fails
+  an event without a source. Covers the six topics (central-bank meetings, budgets, elections, tariff and trade deadlines,
+  Vietnam party and National Assembly dates, football transfer windows). Done when a mission can list the next 12 months of
+  events for its target from the file.
+- **M11-2 Signal catalogue.** At least 20 registered series per target across at least six families, each endpoint fetched
+  keyless and parsed in a test; the driver scan reports the family-wise or false-discovery-rate adjusted result of every
+  series tested, and no driver is adopted on an unadjusted p-value.
+- **M11-3 Held-out discovery.** A discovered series is scored on a period after the one it was chosen on; adopted only if it
+  helps there.
+- **M11-4 Measured scenario mix.** A recession or stress probability from a model (yield-curve probit and the like) or a
+  market price; scenarios are mixed into the delivered quantiles with their probabilities; the answer states both the base
+  and the mixed median and range. Done when the mixed forecast beats the unmixed one on walk-forward score, or the answer
+  states that it did not.
+- **M11-5 Risk indices in the centre.** GPR and EPU variants are tested as covariates of the centre under the same backtest;
+  kept only on a significant gain; each answer states the result either way.
+- **M11-6 Conditional models.** Fundamentals models forecast their drivers; the driver forecast error is carried into the band.
+- **M11-7 Evidence-scaled weights.** Implemented in ensemble.py, selectable, measured against KAPPA 64 on all six panel
+  series; adopted only on a non-loss.
+- **M11-8 Analyst overlay.** A signal ledger (signal, direction, size, source, date), a capped adjustment, each adjustment
+  stored and scored when its outcome date passes; the cap logic is tested.
+- **M11-9 Panel.** Strict ship gate above, checked by independent audits.
+- **M11-10 Gate.** `scripts/check.sh` passes on main after every batch.
+
+**Build plan.** Design once (event calendar, catalogue and false-discovery control, scenario mix, evidence-scaled weights,
+overlay ledger), then one builder per target on that design; research first through six Haiku fan-out researchers (notes in
+`research_notes/Mission 11 fundamentals depth/`), then build, test, gate, push, live round, audit, repair.
+
+**Evidence.** Added below as each batch lands.
