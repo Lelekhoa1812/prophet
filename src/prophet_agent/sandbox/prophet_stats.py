@@ -2242,3 +2242,19 @@ try:                                       # inside the sandbox the helpers sit 
 except ImportError:                        # pragma: no cover
     from prophet_agent.sandbox.prophet_pair import wrap_pairs as _wrap_pairs
 _wrap_pairs(globals())
+
+
+def __getattr__(name: str):
+    """``from prophet_stats import find_season``: a helper that lives in prophet_lib. Live AURATE (round 20261201-014432): the lead
+    imported find_season from prophet_stats three times and the run stalled on the ImportError. The mirror of prophet_lib's own
+    fallback; the lookup reads prophet_lib's namespace directly, so a name in neither module cannot bounce between the two."""
+    if name.startswith("_"):
+        raise AttributeError(name)
+    try:                                   # inside the sandbox the helpers sit side by side; in tests they are a package
+        import prophet_lib as _lib
+    except ImportError:                    # pragma: no cover
+        from prophet_agent.sandbox import prophet_lib as _lib
+    found = vars(_lib).get(name)
+    if callable(found) and getattr(found, "__module__", "") in ("prophet_lib", "prophet_agent.sandbox.prophet_lib"):
+        return found
+    raise AttributeError(f"module 'prophet_stats' has no attribute {name!r} (and neither has prophet_lib)")
