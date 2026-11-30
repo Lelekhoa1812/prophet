@@ -2367,6 +2367,16 @@ def stated_sentences(history: Any, names: set[str]) -> list[str]:
         if band.get("widened"):
             sentence += " The band was widened tail by tail to correct that record."
         out.append(sentence)
+    if "scenarios_traced" in names:
+        # Round 20261130-111357 (AUUNEMP): held on "3 scenario probabilities are judgement; say so", a fact of the stored
+        # scenario arguments.
+        sc = next((h for h in reversed(_flatten(history)) if isinstance(_ok_result(h, "scenario_forecast"), dict)), None)
+        scen = [x for x in ((sc or {}).get("args") or {}).get("scenarios") or [] if isinstance(x, dict)]
+        judged = [x for x in scen if str(x.get("probability_source") or "judgement").strip().lower() != "market"]
+        if judged:
+            out.append("The scenario probabilities are judgement, not market prices: "
+                       + ", ".join(f"{str(x.get('name'))[:60]} {100 * float(x['probability']):.0f}%" for x in judged
+                                   if isinstance(x.get("probability"), (int, float))) + ".")
     if "members_stated" in names and (ms := members_spread(history)):
         order = sorted(ms["ends"].items(), key=lambda kv: kv[1])
         when = f" by {ms['end_date']}" if ms["end_date"] else " at the last step"

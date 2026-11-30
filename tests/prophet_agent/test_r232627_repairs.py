@@ -589,3 +589,47 @@ def test_v_the_monthly_mean_is_not_the_target_on_a_day_after_the_decision():
     assert "4.85%" in pq.fix_current_rate(bad, [dl, fc])
     assert pq.check_current_rate("November's monthly mean of the cash rate target is 4.83%.", [dl, fc])["ok"]
     assert pq.check_current_rate("The cash rate target was 0.10% on 3 May 2022.", [dl, fc])["ok"]
+
+
+# ---------------------------------------------------------------- W: a sentence denying a flagged finding is rewritten
+
+
+def test_w_a_denial_of_flagged_level_shifts_is_rewritten_from_the_scan(tmp_path):
+    """Round 20261130-111357 (AUUNEMP): "no missing values and no level shifts were detected" against three level shifts.
+    The scan and ledger here are synthetic."""
+    import json as _json
+    from prophet_agent.runtime import contracts
+    run = "b" * 32
+    (tmp_path / run / "out").mkdir(parents=True)
+    scan = {"findings": [{"id": "changepoints.level_shift", "severity": "major",
+                          "evidence": {"count": 2, "breaks": [{"at": "1999-11-01"}, {"at": "2021-11-01"}]}}]}
+    ledger = [{"stage": "outliers and level shifts", "finding": "changepoints.level_shift",
+               "decision": "Kept as genuine regime changes. Breaks at 1991 and 2008 match recessions."}]
+    (tmp_path / run / "out" / "scan.json").write_text(_json.dumps(scan))
+    (tmp_path / run / "out" / "ledger.json").write_text(_json.dumps(ledger))
+    cell = {"kind": "tool", "tool": "sandbox_python", "args": {},
+            "result": {"run_id": run, "outputs": ["out/scan.json", "out/ledger.json"]}}
+    answer = "- The scan flagged outliers; no missing values and no level shifts were detected. The series was used as-is."
+    assert not all(c["ok"] for c in contracts._scan_contradictions(answer, [cell], tmp_path))
+    fixed = contracts.fix_scan_denials(answer, [cell], tmp_path)
+    assert ("the data scan found 2 level shifts (1999-11-01, 2021-11-01) (decided: Kept as genuine regime changes); "
+            "no missing values or gaps.") in fixed
+    assert "1991" not in fixed and all(c["ok"] for c in contracts._scan_contradictions(fixed, [cell], tmp_path))
+
+
+# ---------------------------------------------------------------- X: judgement probabilities are labelled from the record
+
+
+def test_x_judgement_probabilities_are_labelled_by_the_finish():
+    """Round 20261130-111357 (AUUNEMP) was held on "say the probabilities are judgement". Scenarios synthetic."""
+    web = {"kind": "tool", "tool": "web_fetch", "args": {"url": "https://news.example/rba"},
+           "result": {"text": "Economists see a further hike to 5.10 per cent by mid-2027."}}
+    sc = {"kind": "tool", "tool": "scenario_forecast", "result": {"forecast": {}},
+          "args": {"scenarios": [{"name": "RBA hikes further", "probability": 0.3, "shift": 0.25,
+                                  "evidence": "https://news.example/rba"}]}}
+    answer = "The rate is forecast to stay near 4.6%."
+    c = pq.check_scenarios_traced(answer, [web, sc])
+    assert c and not c["ok"] and "judgement" in c["detail"]
+    fixed = goal._mechanical_fixes(answer, [web, sc], [c])
+    assert "judgement, not market prices: RBA hikes further 30%." in fixed
+    assert pq.check_scenarios_traced(fixed, [web, sc])["ok"]

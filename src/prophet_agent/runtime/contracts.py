@@ -2286,6 +2286,50 @@ def _finding_summary(topic: str, found: list[dict]) -> str:
     return f"{n} missing values or steps"
 
 
+def fix_scan_denials(text: str, history: list, run_root) -> str:
+    """The answer with each sentence that denies a finding the saved scan flagged rewritten from the scan: what it found,
+    and the ledger's decision for it when one is recorded; topics the sentence denied that the scan did not flag stay denied.
+
+    Round 20261130-111357 (AUUNEMP): "no missing values and no level shifts were detected" against three level shifts
+    (1982-09-01, 1999-11-01, 2021-11-01) ended the mission partial; rounds 9 and 10 had the same sentence. The facts the
+    sentence needs are the scan's and the ledger's own."""
+    findings = _saved_scan_findings(history, run_root)
+    if not findings or not text:
+        return text
+    topics = _scan_topic_findings(findings)
+    texts = [(str(e.get("finding", "")) + " " + str(e.get("stage", "")), str(e.get("decision", "")))
+             for entries in _saved_ledgers(history, run_root) for e in entries if isinstance(e, dict)]
+    denied: dict[str, list[str]] = {}
+    for topic, sentence, strong_only in grounding.denied_findings(text):
+        denied.setdefault(sentence, [])
+        if topic not in denied[sentence]:
+            denied[sentence].append(topic)
+    for sentence, names in denied.items():
+        flagged = [t for t in names if topics.get(t)]
+        if not flagged or all(grounding.acknowledges(text, t, _finding_dates(topics[t])) for t in flagged):
+            continue
+        parts = []
+        for t in names:
+            found = topics.get(t)
+            if not found:
+                parts.append(f"no {TOPIC_WORDS[t]}")
+                continue
+            ids = {str(f.get("id", "")) for f in found}
+            decision = next((d for k, d in texts if d.strip() and any(i and i in k for i in ids)), "")
+            # The ledger's words are the model's: only the first sentence, and none that dates anything (a year there is a
+            # claim the date check would have to judge).
+            decision = re.split(r"(?<=[.;!?])\s+", decision.strip())[0].rstrip(".;") if decision else ""
+            if re.search(r"\b(?:18|19|20)\d\d\b", decision):
+                decision = ""
+            parts.append(_finding_summary(t, found) + (f" (decided: {decision[:140]})" if decision else ""))
+        lead = re.match(r"^\s*(?:[-*]\s+|\d+\.\s+)?", sentence).group(0)
+        body = sentence[len(lead):]
+        opening = "the data scan found " if body[:1].islower() else "The data scan found "
+        new = lead + opening + "; ".join(parts) + "."
+        text = text.replace(sentence, new, 1)
+    return text
+
+
 def _scan_contradictions(text: str, obs: list, run_root) -> list[dict]:
     """Blocks an answer that denies what the saved scan flagged, or dates a level shift where the scan found none.
 
