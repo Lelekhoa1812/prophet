@@ -89,3 +89,23 @@ def test_risk_covariate_candidate_forecasts_and_leaves_itself_out_without_the_in
     late = cd.Dated([("2030-01-31", 100.0), ("2030-02-28", 101.0)], "late")
     with pytest.raises(ValueError):
         fm.risk_covariate_candidate(y, cd.cutoffs(iso), late, log=True).predict(180, 6)
+
+
+def test_cftc_rows_are_stamped_on_their_release_day_and_the_candidate_reads_them():
+    import json
+    from prophet_agent.opendata import cftc
+    rows = [{"report_date_as_yyyy_mm_dd": (dt.date(2006, 6, 13) + dt.timedelta(days=7 * k)).isoformat() + "T00:00:00.000",
+             "open_interest_all": "400000", "m_money_positions_long_all": str(120000 + 100 * k),
+             "m_money_positions_short_all": "20000"} for k in range(1100)]
+    rows.append({"report_date_as_yyyy_mm_dd": "2020-01-07T00:00:00.000", "open_interest_all": "0"})      # skipped
+    out = cftc.parse(json.dumps(rows).encode())
+    assert out[0] == ("2006-06-16", 0.25) and len(out) == 1100
+    with pytest.raises(ValueError):
+        cftc.parse(b"[]")
+    rng = np.random.default_rng(2)
+    n = 230
+    iso = [dt.date(2006 + i // 12, i % 12 + 1, 1).isoformat() for i in range(n)]
+    y = 1000 * np.exp(np.cumsum(rng.normal(0.004, 0.04, n)))
+    cand = fm.positioning_candidate(y, cd.cutoffs(iso), cd.Dated(out, "net"))
+    q = cand.predict(200, 6)
+    assert q.shape == (6, len(QS)) and np.isfinite(q).all()

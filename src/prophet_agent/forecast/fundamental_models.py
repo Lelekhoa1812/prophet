@@ -145,3 +145,18 @@ def risk_covariate_candidate(y: np.ndarray, cut: list[dt.date], idx: Dated, *, l
     return direct_candidate(name, y, F, log=log,
                             note=f"direct regression of the target's change on {idx.label} (level and 3-month change) and the "
                                  "target's 12-month momentum")
+
+
+def positioning_candidate(y: np.ndarray, cut: list[dt.date], net: Dated, *, name: str = "positioning_model") -> Candidate:
+    """Gold's log change over k steps on managed-money net length (share of open interest), its 13-week change and the target's
+    12-month momentum, read as of the day before each cutoff (the series is stamped on its release day)."""
+    n = len(y)
+    F: list[np.ndarray | None] = []
+    for i in range(n):
+        day = cut[i] - dt.timedelta(days=1)
+        a, b = _asof(net, day), _asof(net, day - dt.timedelta(days=91))
+        ok = i >= 12 and a is not None and b is not None and net.lag_days(day) < 14
+        F.append(np.array([1.0, a, a - b, float(np.log(y[i] / y[i - 12]))]) if ok else None)
+    return direct_candidate(name, y, F, log=True,
+                            note="direct regression of gold's log change on COMEX managed-money net length as a share of open "
+                                 "interest, its 13-week change and 12-month momentum (CFTC Commitments of Traders)")

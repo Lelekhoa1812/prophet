@@ -540,6 +540,15 @@ def structural_candidates(y: np.ndarray, cut: list[dt.date], *, domain: str, pla
             idx = risk_indices.fetch_index(risk_key, fetch)
             return fm.risk_covariate_candidate(y, cut, Dated(idx["rows"], idx["label"]), log=domain in LEVEL_LOG_DOMAINS)
         attempt("risk-index model", _risk)
+    if domain == "precious_metal" and target == "gold":
+        # Mission 11: COMEX managed-money positioning (CFTC, keyless) lowered the gold pool's interval score by a further 0.8 %
+        # on top of the risk-index model (0.0737 to 0.0731, 12 months, measured on real staging data; one pass, overlapping
+        # windows, not significance-tested). Its own score is 0.836 of no change, the risk model's 0.79.
+        def _positioning() -> Candidate:
+            from prophet_agent.forecast import fundamental_models as fm
+            from prophet_agent.opendata import cftc
+            return fm.positioning_candidate(y, cut, Dated(cftc.fetch_net_share(fetch), "COMEX managed-money net share of open interest"))
+        attempt("positioning model", _positioning)
     if domain == "equity_index" and target == "spx":
         def _clim() -> Candidate:
             from prophet_agent.forecast import fundamental_models as fm
