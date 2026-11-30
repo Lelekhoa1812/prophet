@@ -2641,6 +2641,13 @@ _MARKET_WORDS = re.compile(r"polymarket|prediction[- ]markets?|\bmarkets? (?:pri
 # Round 20261201-000122 (AURATE, AUUNEMP): "The scenario probabilities are judgement, not market prices: ... 25%" was read as a
 # sentence about what a market prices. A sentence that says the figure is not a market's, or is a judgement, is not one.
 _NOT_MARKET = re.compile(r"\bnot (?:a |the |from )?(?:market|prediction)|\bjudg(?:e)?ments?\b|\bscenario probabilit", re.I)
+# Round 20261201-014432 (AURATE): an outside-context bullet, "**RBA Rate Watch (rbaratewatch.com, 27 Nov 2026):** "Markets currently
+# expect ...", quotes a page; its figures are checked against that page, not against a prediction market.
+_OUTSIDE_ITEM = re.compile(r"^\s*(?:[-*\u2022]\s*)?\*\*[^*\n]{2,80}\(\s*[\w.-]+\.[a-z]{2,}[^)\n]*\):?\*\*", re.I)
+# Round 20261201-014432 (EPL): "markets give Arsenal 73.5%, Liverpool 13.2%; the simulation's title probabilities (Arsenal 74.7%,
+# ...16.5%)" had its second clause read as market prices because it holds two percentages. A clause about the simulation, the
+# model or the forecast that names no market is not one.
+_OWN_CLAUSE = re.compile(r"\b(?:simulation|simulated|model|forecast|backtest|our)\b", re.I)
 _CLAUSE_BREAK = re.compile(r"\b(?:while|whereas|versus|vs\.?|but|compared|against|than)\b|;", re.I)
 
 
@@ -2667,7 +2674,7 @@ def _market_sentence_percents(text: str, prices: dict[str, list[float]]) -> list
     from prophet_agent.runtime import grounding
     stored = [100 * v for vs in prices.values() for v in vs]
     for unit in grounding.sentences(text):
-        if not _MARKET_WORDS.search(unit) or _NOT_MARKET.search(unit):
+        if not _MARKET_WORDS.search(unit) or _NOT_MARKET.search(unit) or _OUTSIDE_ITEM.match(unit):
             continue
         head = _MARKET_TURN.split(unit)[0]
         tokens = [m.group(1) for m in _PERCENT.finditer(head)]
@@ -2701,10 +2708,12 @@ def _market_quotes(text: str, obs: list) -> list[dict]:
                 aliases.append((a, label))
     aliases.sort(key=lambda t: -len(t[0]))
     for line in text.splitlines():
-        if not _MARKET_WORDS.search(line) or _NOT_MARKET.search(line):
+        if not _MARKET_WORDS.search(line) or _NOT_MARKET.search(line) or _OUTSIDE_ITEM.match(line):
             continue
         for clause in _CLAUSE_BREAK.split(line):
             if not _MARKET_WORDS.search(clause) and not re.search(r"\d\s*%.*\d\s*%", clause):
+                continue
+            if not _MARKET_WORDS.search(clause) and _OWN_CLAUSE.search(clause):
                 continue
             low = clause.lower()
             for alias, label in aliases:

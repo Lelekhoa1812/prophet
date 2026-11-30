@@ -264,3 +264,29 @@ def test_a_market_probability_one_thousandth_off_the_stored_price_is_a_rounding_
              "probability_source": "market", "shift_pct": 8}]}, "result": {"ok": True}}
     assert pq.check_market_probability([priced, scenario(0.023)])["ok"] is True
     assert pq.check_market_probability([priced, scenario(0.06)])["ok"] is False
+
+
+def _polymarket_history():
+    return [{"kind": "tool", "tool": "prediction_markets", "args": {}, "result": {"as_of": "2026-12-01", "events": [
+        {"title": "EPL champion", "url": "https://polymarket.com/event/epl", "exclusive": True, "coherent": True, "markets": [
+            {"label": "Arsenal", "yes": 0.735, "thin": False, "volume": 1e6},
+            {"label": "Liverpool", "yes": 0.132, "thin": False, "volume": 1e6},
+            {"label": "Manchester City", "yes": 0.05, "thin": False, "volume": 1e6}]}]}}]
+
+
+def test_a_clause_about_the_simulation_after_the_market_clause_is_not_read_as_market_prices():
+    """Round 20261201-014432 (EPL): the simulation's 16.5% for City was read as a market price."""
+    from prophet_agent.runtime import contracts
+    text = ("The prediction markets (Polymarket, 2026-12-01) give Arsenal a 73.5% title chance, Liverpool 13.2%, Manchester City "
+            "5.0%; the simulation's title probabilities (Arsenal 74.7%, Liverpool 6.6%, Manchester City 16.5%) are broadly aligned.")
+    assert [c for c in contracts.check_answer(text, _polymarket_history()) if c["name"] == "answer_market_price"] == []
+    wrong = text.replace("Manchester City 5.0%", "Manchester City 9.0%")
+    assert [c for c in contracts.check_answer(wrong, _polymarket_history()) if c["name"] == "answer_market_price"]
+
+
+def test_an_outside_context_quote_is_not_a_market_claim():
+    """Round 20261201-014432 (AURATE): a quoted rate-watch page, with its own site and date, was read as a market price."""
+    from prophet_agent.runtime import contracts
+    text = ('- **RBA Rate Watch (rbaratewatch.com, 27 Nov 2026):** "Markets currently expect the cash rate to finish 2026 broadly '
+            'unchanged at around 4.35%"')
+    assert [c for c in contracts.check_answer(text, _polymarket_history()) if c["name"] == "answer_market_price"] == []
