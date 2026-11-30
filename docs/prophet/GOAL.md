@@ -2871,3 +2871,11 @@ Not repaired: no keyless bookmaker outright odds, injuries or per-club transfer 
 JavaScript). Club Elo's page (`https://clubelo.com/ENG`, following the redirect) is reachable and lists all 20 Elo ratings and its
 own title chances (Arsenal 53 % on 2026-11-29 against the simulation's 75.5 %); its API is not reachable and gives no history to
 backtest, so Elo is not a model input and not yet a benchmark in the answer.
+
+**EPL title-probability calibration check (2026-11-30, scratchpad experiment, measured on football-data.co.uk E0 2005/06 to 2025/26).**
+At matchday 11 of each of 20 past seasons the simulation (`simulate_season`, two seasons of prior history, 2000 simulations) was
+scored on the 20 clubs' title probabilities (400 club-seasons). Brier 0.0220 against 0.0475 for a flat 1/20. Bins: 10-30 % stated,
+13.6 % observed (n 22); 30-60 % stated 43.3 %, observed 50.0 % (n 16); 60-80 % stated 68.6 %, observed 71.4 % (n 7); 80 %+
+stated 85.6 %, observed 100 % (n 3). No overconfidence is visible; the high bins are small, so this is weak evidence, not proof.
+Club Elo's 53 % for Arsenal against the simulation's 75.5 % is therefore not by itself a reason to shrink the simulation. The
+experiment script is not committed; the figures are from one run.
