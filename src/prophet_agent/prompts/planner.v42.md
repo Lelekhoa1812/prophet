@@ -381,7 +381,10 @@ C. Questions, notebooks and non-forecast analysis
        target): set probability_source 'market' and give that URL (the event url prediction_markets returned) as the
        evidence; a market marked thin is not relied on. Where no market prices it but a model with a record does (a US recession: recession_probability, which says
        whether its record is usable), set probability_source 'model' and cite that call. Only where neither prices it, use
-       your researched judgement and set probability_source 'judgement'.
+       your researched judgement and set probability_source 'judgement'. Where a liquid market and a model price the same
+       event over different spans, set the market's price for the span the scenario covers (a Kalshi 'Recession in 2027'
+       price is for a calendar year; recession_probability is for the next twelve months) and name the model's figure
+       beside it in the scenario's reason. The fed funds rate after each coming meeting is read for the Fed scenarios.
     f. Record. Call driver_map (action record) with every finding (family, signal with its figure and date, kind
        researched, tested or benchmark, direction, effect, evidence = the URL, file or run id of the call behind it), the
        benchmarks and the scenarios. It writes the driver map chart and table. The finish is held until the domain's

@@ -101,3 +101,51 @@ def test_a_market_sentence_with_no_stored_price_is_blocked():
     assert contracts._market_quotes(ok, hist) == []
     words = "Prediction markets see a recession as unlikely, which agrees with the forecast."
     assert contracts._market_quotes(words, hist) == []
+
+
+def _km(ticker, label, bid, ask, vol, close="2026-12-09T18:55:00Z"):
+    return {"ticker": ticker, "yes_sub_title": label, "yes_bid_dollars": str(bid), "yes_ask_dollars": str(ask),
+            "last_price_dollars": str(ask), "volume_fp": str(vol), "status": "active", "expected_expiration_time": close,
+            "close_time": close, "title": "t"}
+
+
+KALSHI_DOC = {"events": [
+    {"event_ticker": "KXFED-26DEC", "title": "Fed funds rate after Dec 2026 meeting?", "mutually_exclusive": False, "markets": [
+        _km("a", "Above 3.75%", 0.98, 1.0, 128611), _km("b", "Above 4.00%", 0.95, 0.96, 627937),
+        _km("c", "Above 4.25%", 0.03, 0.04, 692935), _km("d", "Above 5.00%", 0.0, 0.01, 4057)]},
+    {"event_ticker": "KXFED-27JAN", "title": "Fed funds rate after Jan 2027 meeting?", "mutually_exclusive": False, "markets": [
+        _km("e", "Above 4.00%", 0.90, 0.92, 90000, "2027-01-27T18:55:00Z")]}]}
+
+
+def test_kalshi_events_are_cumulative_dated_and_carry_their_own_address():
+    seen = []
+    r = pm._run({"query": "Fed funds rate", "venue": "kalshi"}, "k", get=lambda u: seen.append(u) or json.dumps(KALSHI_DOC).encode(),
+                today=date(2026, 11, 30))
+    assert "series_ticker=KXFED" in seen[0] and "with_nested_markets=true" in seen[0]
+    first, second = r["events"]
+    assert first["ends"] == "2026-12-09" and second["ends"] == "2027-01-27"
+    assert first["url"] != second["url"] and first["url"].endswith("#KXFED-26DEC")
+    labels = [m["label"] for m in first["markets"]]
+    assert "Above 4.00%" in labels and "Above 5.00%" not in labels, "contracts at 0 or 1 say nothing about the spread"
+    top = next(m for m in first["markets"] if m["label"] == "Above 4.00%")
+    assert top["yes"] == 0.955 and not top["thin"]
+    assert first["coherent"] is True
+
+
+def test_a_kalshi_topic_must_be_known_and_a_market_step_asks_each_venue_once():
+    import pytest
+    from prophet_agent.runtime.runner import ArgumentRejected
+    with pytest.raises(ArgumentRejected):
+        pm._run({"query": "weather", "venue": "kalshi"}, "k", get=lambda u: b"{}")
+    tools = {"prediction_markets": object()}
+    goal_text = "Forecast the S&P 500 monthly for the next 24 months"
+    h = []
+    asked = []
+    for _ in range(8):
+        step = goal._markets_step(goal_text, h, tools)
+        if step is None:
+            break
+        asked.append((step["args"]["query"], step["args"].get("venue", "polymarket")))
+        h.append({"kind": "tool", "tool": "prediction_markets", "args": step["args"], "result": {"events": []}})
+    assert ("fed funds rate", "kalshi") in asked and ("s&p 500 year end", "kalshi") in asked
+    assert len(asked) == len(set(asked))

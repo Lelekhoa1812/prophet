@@ -1097,13 +1097,17 @@ def _markets_step(goal: str, history: list[dict], tools: dict[str, Tool]) -> dic
     from prophet_agent import events as event_calendar
     from prophet_agent.research import driver_families as dfam
     target = event_calendar.target_of(dfam.detect(goal or ""), dfam.place_of(goal or ""))
-    done = {str((h.get("args") or {}).get("query")) for h in contracts.with_delegated(history)
+    done = {(str((h.get("args") or {}).get("query")), str((h.get("args") or {}).get("venue") or "polymarket"))
+            for h in contracts.with_delegated(history)
             if isinstance(h, dict) and h.get("kind") == "tool" and h.get("tool") == "prediction_markets"
             and isinstance(h.get("args"), dict)}
-    for q, words in MARKET_QUERIES.get(target or "", ()):
-        if q not in done:
-            return {"action": "call_tool", "tool": "prediction_markets", "auto": "markets",
-                    "args": {"query": q, "title_has": list(words), "max_events": 6},
+    for entry in MARKET_QUERIES.get(target or "", ()):
+        q, words = entry[0], entry[1]
+        venue = entry[2] if len(entry) > 2 else "polymarket"
+        if (q, venue) not in done:
+            args = ({"query": q, "venue": "kalshi", "max_events": 2} if venue == "kalshi"
+                    else {"query": q, "title_has": list(words), "max_events": 6})
+            return {"action": "call_tool", "tool": "prediction_markets", "auto": "markets", "args": args,
                     "rationale": "the harness reads what traded event contracts price for this target before the answer is written"}
     return None
 
@@ -1112,8 +1116,10 @@ def _markets_step(goal: str, history: list[dict], tools: dict[str, Tool]) -> dic
 # answer states by leaving the block out.
 MARKET_QUERIES = {"AURATE": (("Reserve Bank of Australia decision", ("reserve bank of australia", "rba")),),
                   "AUUNEMP": (("Reserve Bank of Australia decision", ("reserve bank of australia", "rba")),),
-                  "SPX": (("US recession", ("recession",)), ("S&P 500 close end of", ("s&p 500", "spx"))),
-                  "GOLD": (("US recession", ("recession",)), ("gold price", ("gold",))),
+                  "SPX": (("US recession", ("recession",)), ("S&P 500 close end of", ("s&p 500", "spx")),
+                          ("fed funds rate", (), "kalshi"), ("s&p 500 year end", (), "kalshi"), ("recession", (), "kalshi")),
+                  "GOLD": (("US recession", ("recession",)), ("gold price", ("gold",)),
+                           ("fed funds rate", (), "kalshi"), ("recession", (), "kalshi")),
                   "EPL": (("English Premier League winner", ("champion", "winner")),)}
 
 

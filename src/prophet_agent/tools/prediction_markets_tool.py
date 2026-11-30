@@ -22,7 +22,7 @@ from prophet_agent.runtime.runner import ArgumentRejected, Tool
 
 SEARCH = "https://gamma-api.polymarket.com/public-search"
 EVENT_PAGE = "https://polymarket.com/event/{slug}"
-ALLOWED = {"query", "max_events", "min_volume", "ends_before", "title_has"}
+ALLOWED = {"query", "max_events", "min_volume", "ends_before", "title_has", "venue"}
 MAX_EVENTS = 8
 MAX_MARKETS = 14
 THIN_GAP = 0.05          # a bid-ask gap wider than this is a price nobody stands behind
@@ -70,12 +70,97 @@ def _market_row(m: dict, min_volume: float) -> dict | None:
             "thin": bool(vol < min_volume or (gap is not None and gap > THIN_GAP))}
 
 
+# A second public venue (Mission 11, 2026-12-01). Kalshi's market list answers keyless and holds what Polymarket's search did not:
+# the Fed funds rate after each coming meeting (cumulative "Above x%" contracts, volume in the hundreds of thousands), the NBER
+# recession of this and next year, and the S&P 500's close at year end in 100-point brackets. A topic names a series.
+KALSHI = "https://api.elections.kalshi.com/trade-api/v2/events"
+KALSHI_PAGE = "https://kalshi.com/markets/{series}"
+KALSHI_TOPICS = {"fed funds rate": "KXFED", "recession": "KXRECSSNBER", "s&p 500 year end": "KXINXY"}
+KALSHI_MIN_CONTRACTS = 1000   # a contract pays $1, so volume in contracts is a dollar scale; a bracket under it is thin
+
+
+def _kalshi_row(m: dict, min_volume: float) -> dict | None:
+    if str(m.get("status") or "active") not in ("active", "open"):
+        return None
+    bid, ask, last = _num(m.get("yes_bid_dollars")), _num(m.get("yes_ask_dollars")), _num(m.get("last_price_dollars"))
+    if bid is not None and ask is not None and ask >= bid and (ask > 0 or bid > 0):
+        mid = round((bid + ask) / 2, 4)
+    elif last:
+        mid = last
+    else:
+        return None
+    vol = _num(m.get("volume_fp")) or 0.0
+    gap = round(ask - bid, 4) if bid is not None and ask is not None else None
+    label = str(m.get("yes_sub_title") or m.get("subtitle") or m.get("title") or "")[:110]
+    return {"label": label, "question": str(m.get("title") or "")[:160], "yes": mid, "bid": bid, "ask": ask,
+            "volume": round(vol), "ends": str(m.get("expected_expiration_time") or m.get("close_time") or "")[:10],
+            "thin": bool(vol < min_volume or (gap is not None and gap > THIN_GAP))}
+
+
+def _run_kalshi(args: dict, get, now: date) -> dict[str, Any]:
+    topic = str(args.get("query") or "").strip().lower()
+    if topic not in KALSHI_TOPICS:
+        raise ArgumentRejected(f"for venue kalshi the query is one of {sorted(KALSHI_TOPICS)}")
+    n = args.get("max_events", 3)
+    if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= MAX_EVENTS:
+        raise ArgumentRejected(f"max_events must be a whole number from 1 to {MAX_EVENTS}")
+    min_volume = args.get("min_volume", KALSHI_MIN_CONTRACTS)
+    if not isinstance(min_volume, (int, float)) or isinstance(min_volume, bool) or min_volume < 0:
+        raise ArgumentRejected("min_volume must be a number of contracts, 0 or more")
+    series = KALSHI_TOPICS[topic]
+    body = (get or _fetch)(KALSHI + "?" + urlencode({"series_ticker": series, "status": "open", "with_nested_markets": "true",
+                                                    "limit": 12}))
+    try:
+        doc = json.loads(body)
+    except ValueError:
+        raise ArgumentRejected("the market list answered something that is not data") from None
+    events = []
+    for e in (doc.get("events") if isinstance(doc, dict) else None) or []:
+        if not isinstance(e, dict):
+            continue
+        rows = [r for r in (_kalshi_row(m, float(min_volume)) for m in e.get("markets") or [] if isinstance(m, dict)) if r]
+        if not rows:
+            continue
+        end = min((r["ends"] for r in rows if r["ends"]), default="")
+        try:
+            if end and date.fromisoformat(end) < now:
+                continue
+        except ValueError:
+            end = ""
+        exclusive = bool(e.get("mutually_exclusive"))
+        total = round(sum(r["yes"] for r in rows), 3) if len(rows) > 1 else None
+        if not exclusive and len(rows) > 1:
+            # "Above 4.25%" contracts are cumulative: the ones at 0 or 1 say nothing, the ones between show the spread.
+            rows = [r for r in rows if 0.03 <= r["yes"] <= 0.97]
+            if not rows:
+                continue
+        rows.sort(key=lambda r: -r["yes"])
+        if len(rows) == 1 and total is None:
+            rows[0]["label"] = str(e.get("title") or rows[0]["label"])[:110]    # "Starts" or "Yes" says nothing alone
+        events.append({"title": str(e.get("title") or "")[:140], "url": KALSHI_PAGE.format(series=series.lower()) + "#" + str(e.get("event_ticker") or ""), "ends": end,
+                       "volume": round(sum(r["volume"] for r in rows)), "markets": rows[:MAX_MARKETS], "outcomes_sum": total,
+                       "exclusive": exclusive,
+                       "coherent": (not exclusive) or total is None or abs(total - 1) <= COHERENT})
+    events.sort(key=lambda e: e["ends"] or "9999")
+    return {"query": args.get("query"), "venue": "kalshi", "as_of": now.isoformat(), "events": events[:n], "found": len(events),
+            "how_to_use": ("a market's `yes` is the price of a contract that pays 1 if the label happens: read it as a probability "
+                           "only when `thin` is false. 'Above x%' contracts are cumulative (the chance the rate is above x after "
+                           "the meeting). For a scenario probability_source 'market', cite the event `url` as the evidence. An "
+                           "event of brackets that exclude each other whose prices do not sum to 1 within 0.12 is not relied on."),
+            "note": "prices of traded event contracts, not forecasts by this system; a thin or old market is shown, not relied on"}
+
+
 def _run(args: dict, _key: str, get=None, today: date | None = None) -> dict[str, Any]:
     if not isinstance(args, dict):
         raise ArgumentRejected("the arguments must be an object")
     extra = sorted(set(args) - ALLOWED)
     if extra:
         raise ArgumentRejected(f"unknown arguments {extra}; allowed: {sorted(ALLOWED)}")
+    venue = str(args.get("venue") or "polymarket").lower()
+    if venue not in ("polymarket", "kalshi"):
+        raise ArgumentRejected("venue is polymarket (default) or kalshi")
+    if venue == "kalshi":
+        return _run_kalshi(args, get, today or date.today())
     query = str(args.get("query") or "").strip()
     if not 3 <= len(query) <= 90:
         raise ArgumentRejected("query is the topic in a few words (for example 'Reserve Bank of Australia decision')")
@@ -161,5 +246,7 @@ PREDICTION_MARKETS_SPEC = {
              "max_events": "optional, 1 to 8 (default 5)",
              "title_has": "optional list of words; only events whose title holds one of them",
              "min_volume": "optional dollars below which a market is thin (default 20000)",
-             "ends_before": "optional ISO date: only events ending by then"},
+             "ends_before": "optional ISO date: only events ending by then",
+             "venue": "optional: polymarket (default) or kalshi; for kalshi the query is 'fed funds rate', 'recession' or "
+                      "'S&P 500 year end' (the rate after each coming Fed meeting, the NBER recession, the year-end close)"},
 }
