@@ -3125,5 +3125,4 @@ Three of the four partials were `answer_market_price` false positives, one a mis
 - **VNUNEMP.** "Global recession (US-led)" labelled 'model' at 0.15 with evidence naming a Fed projection never cited the call, so
   the harness repair skipped it. A scenario whose name says recession and is labelled 'model' now takes the recession model's
   probability. The answer's typed quarterly table also differed from the delivered pack (five figures unverified).
-- **Run of rounds today:** 4/6, 2/6, 1/6, 4/6, 2/6 (from 20261201-014432). GOLD and SPX are now verified in the last three rounds
-  each; AURATE, AUUNEMP, EPL and VNUNEMP fail on a different small slip in different rounds, which is what each fix above targets.
+- **Run of rounds today:** 4/6, 2/6, 1/6, 4/6, 2/6 (from 20261201-014432). GOLD and SPX were verified in each of the last two rounds; AURATE, AUUNEMP, EPL and VNUNEMP fail on a different small slip in different rounds, which is what each fix above targets.
