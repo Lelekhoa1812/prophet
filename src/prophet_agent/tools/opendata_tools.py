@@ -18,6 +18,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -27,7 +28,7 @@ from urllib.parse import unquote, urlsplit
 from prophet_agent.datasets import DatasetStore, clean_name
 from prophet_agent.opendata import catalogue, containers, fetch, html_landing, market, pdf_landing, sources
 from prophet_agent.opendata.csvlines import table_lines
-from prophet_agent.opendata.store import download_to_dataset, preview
+from prophet_agent.opendata.store import REUSE_S, download_to_dataset, preview
 from prophet_agent.runtime.runner import ArgumentRejected, Tool
 from prophet_agent.source_table.validate import GENERIC, validate_table
 from prophet_agent.tools.sandbox_tool import SANDBOX_PYTHON_SPEC, make_run, sandbox_python_tool
@@ -397,8 +398,13 @@ def _web_name(url: str, name: str | None, fmt: str) -> str:
 
 
 def _existing_web(store: DatasetStore, url: str, table_request: str | None = None) -> dict | None:
+    """The newest stored copy of this address, only while it is younger than the reuse window.
+
+    Motivation: a fixtures and results file fetched on 2026-11-27 was handed back for a mission run on 2026-12-01, so the
+    league simulation saw 110 played matches where the source held 120. A copy past the window is fetched again."""
     if not store.root.is_dir():
         return None
+    now = time.time()
     matches = []
     for folder in store.root.iterdir():
         try:
@@ -407,7 +413,8 @@ def _existing_web(store: DatasetStore, url: str, table_request: str | None = Non
             continue
         provenance = meta.get("provenance") or {}
         if (provenance.get("source") == "web" and provenance.get("url") == url
-                and provenance.get("table_request") == table_request):
+                and provenance.get("table_request") == table_request
+                and now - float(meta.get("created") or 0) <= REUSE_S):
             matches.append(meta)
     return max(matches, key=lambda meta: meta["created"]) if matches else None
 

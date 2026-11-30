@@ -168,6 +168,16 @@ def test_download_web_data_returns_the_stored_copy_for_the_same_url(served, miss
     assert served["calls"] == 1 and second["dataset_id"] == first["dataset_id"]
 
 
+def test_a_stored_copy_past_the_reuse_window_is_fetched_again(served, mission, monkeypatch):
+    """Panel EPL (2026-12-01): a fixtures file fetched on 2026-11-27 came back for a mission run four days later."""
+    from prophet_agent.tools import opendata_tools
+    tool = default_tools(opendata=mission.context())["download_web_data"]
+    first = tool.fn({"url": WEB_URL}, "k1")
+    monkeypatch.setattr(opendata_tools, "REUSE_S", -1.0)
+    second = tool.fn({"url": WEB_URL}, "k2")
+    assert served["calls"] == 2 and second["dataset_id"] != first["dataset_id"]
+
+
 def test_a_known_licence_key_is_recorded_and_an_unknown_one_is_stored_unverified(served, mission):
     tool = default_tools(opendata=mission.context())["download_web_data"]
     out = tool.fn({"url": "https://data.example.org/a.csv", "licence_key": "ecb"}, "k1")
