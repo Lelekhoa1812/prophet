@@ -3086,3 +3086,17 @@ This round ran before the batch 10 clause fix reached the API (b6ff49b serves th
 - **VNUNEMP.** The statistics office, S&P Global and other Vietnam sites timed out during the lanes, so no driver map or scenarios
   were recorded and the fundamentals check stopped the finish. A source outage, reported as partial.
 - **Strict ship gate:** 0 of 3 consecutive 6/6 rounds. Rounds 20261201-014432 (4/6) and -024556 (2/6) are the current record.
+
+**Mission 11, batch 12 (2026-12-01): audit of round 20261201-041555 on b6ff49b (VNUNEMP verified; five partial).**
+The worst round of the day (1 of 6); four of the five stops are model slips the checks caught correctly, two are sandbox
+strictness fixed in 562811e:
+- **AUUNEMP and SPX stalled on the same sandbox call three times.** `pl.save_series(frame)` with a two-column frame iterated the
+  column names ("could not convert string to float: 'time'"); `prepare_series({'dates': [...], 'values': [...]})` failed on
+  `list.astype`. `save_series` now takes a frame with one value column and a date column (or date index) and refuses anything else
+  with the columns named; `prepare_series` takes a dict of equal-length columns.
+- **AURATE.** "Dec meeting no change 73.5%": 73.5% is the February meeting's price, the December one is 97.7%. The check was right.
+- **GOLD.** The untraced 'market' 25% Fed-cuts scenario again; the harness relabel (88d8cbb) was not yet in this round's API.
+- **EPL.** The fundamentals check held it: no benchmark of the target recorded and the squad-and-transfers family not covered.
+- **Reading the record.** Eleven rounds from 20261130-221938 to now show each mission passing in some rounds and failing on a
+  different small slip in others; the checks are doing their job and each slip class is fixed once found. The next round is the first
+  on all of today's repairs (34740ea and later).
