@@ -2997,3 +2997,22 @@ and a reading of every answer found four defects, each fixed with a test:
   market figure and `answer_market_price` reads a sentence about what a market prices against every stored price.
 - **Gate evidence for this batch:** 3,953 passed on 3e3044f; the Kalshi, market-sentence and band-scale tests are in
   `tests/prophet_agent/test_prediction_markets.py` and `test_m10_scenario_paths.py`.
+
+**Mission 11, batch 7 (2026-12-01): audit of round 20261130-232113 (AURATE, EPL, GOLD, VNUNEMP verified; AUUNEMP, SPX partial).**
+Run on the commit before the batch 6 repairs (eba8f6f), so it shows what those repairs did not yet cover. Two partials, both
+harness defects, and two answer-quality findings, each fixed with a test:
+- **AUUNEMP, partial on `model_probability_traced`.** The lead typed 0.15 for a scenario labelled 'model' citing a
+  recession_probability call that returned 0.109. The check said so on three finishes, with the two ways to fix it; the lead called
+  recession_probability again and never re-ran the scenarios. The probability to use is the call's own, so the harness now
+  re-runs scenario_forecast with each 'model' probability set to it (only when the model is usable, the scenario cites the call,
+  the difference is over 0.02 and the total stays at most 1; once per set of arguments).
+- **SPX, partial on `answer_total_withheld`.** An outside note's "18% total return projection" was read as a sum of the index over
+  the horizon. "Total return", "total earnings", "total debt" and the like are labels, not totals of the forecast's steps.
+- **EPL, outside items dated after today.** Four items dated 2026-12-19 to 2026-12-30 sat in an answer written on 2026-11-30. An
+  item whose source date is after today (by more than a day) is now left out with the stale ones.
+- **EPL, the lead sentence used the simulation alone.** City 14.0% and Liverpool 7.9% in the simulation, 5.0% and 13.2% in the
+  market. The market block now names the clubs where the two differ by 4 points or more, from the two stored sets, and says that
+  neither is the settled view. No blend is built: there is no history of title prices to weigh them against.
+- **Still open from this round:** the EPL answer printed "Polymarket ... as of 2026-12-30" where the stored date is 2026-11-30
+  (composer-typed; the block beneath has the right date); VNUNEMP's backtest has two windows of eight quarters (27 observations),
+  so its calibration line says "held 100%" of two outcomes; the Vietnam family hints (batch 6) have not yet run in a round.
