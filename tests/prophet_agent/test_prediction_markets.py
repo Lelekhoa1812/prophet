@@ -212,3 +212,21 @@ def test_a_winner_event_names_where_the_simulation_and_the_market_differ_most():
     text = market_block.table_markdown([sim, call])
     assert "differ most on: Manchester City (simulation 14.0%, market 5.0%)" in text, text
     assert "Arsenal (simulation" not in text
+
+
+def test_a_clubs_long_name_is_read_against_that_club_not_the_last_one_named():
+    """Round 20261201-000122 (EPL): 'Manchester City - title 14.0%' was read against Arsenal."""
+    from prophet_agent.runtime import contracts
+    full = {"teams": [{"team": "Arsenal", "title": 0.742}, {"team": "Man City", "title": 0.14, "top_places": 0.897}]}
+    sim = {"kind": "tool", "tool": "simulate_season", "result": full, "full": full}
+    text = "Arsenal title 74.2%.\n- **Manchester City** - median 73 pts; title 14.0%; top-four 89.7%"
+    assert contracts._team_probabilities(text, [sim]) == []
+    wrong = "Arsenal title 74.2%.\n- **Manchester City** - median 73 pts; title 19.0%"
+    assert contracts._team_probabilities(wrong, [sim])
+
+
+def test_a_sentence_saying_the_figures_are_judgement_not_market_is_not_a_market_claim():
+    from prophet_agent.runtime import contracts
+    hist = _market_history()
+    text = "The scenario probabilities are judgement, not market prices: Persistent inflation 25%."
+    assert contracts._market_quotes(text, hist) == []

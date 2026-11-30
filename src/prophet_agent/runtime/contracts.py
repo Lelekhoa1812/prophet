@@ -2592,7 +2592,11 @@ def _team_probabilities(text: str, obs: list) -> list[dict]:
         if isinstance(row, dict) and isinstance(row.get("team"), str):
             probs[row["team"]] = [float(v) for k, v in row.items() if isinstance(v, (int, float)) and not isinstance(v, bool)
                                   and 0.0 <= v <= 1.0 and k not in ("current",)]
-    names = sorted(probs, key=len, reverse=True)
+    # Round 20261201-000122 (EPL): "Manchester City - title 14.0%" was read against Arsenal because the simulation spells the club
+    # "Man City" and the line's club was not found, so the last club named stayed the one the figure was read against.
+    from prophet_agent.forecast.sports import _CLUB_ALIASES, club_key
+    alias = {a.title(): t for t in probs for a, v in _CLUB_ALIASES.items() if v == club_key(t)}
+    names = sorted([*probs, *alias], key=len, reverse=True)
     if not names:
         return []
     pattern = re.compile(r"\b(?:" + "|".join(re.escape(n) for n in names) + r")\b")
@@ -2604,7 +2608,7 @@ def _team_probabilities(text: str, obs: list) -> list[dict]:
         # Round 13 (NBA): "- San Antonio Spurs: 15 -> 46 [41-52], 74%" under a legend line that says "playoff probability";
         # the row itself carries no probability word.
         section_prob = section_prob or bool(_PROB_WORDS.search(line) and not pattern.search(line))
-        found = pattern.findall(line)
+        found = [alias.get(n, n) for n in pattern.findall(line)]
         if len(set(found)) > 1:
             team = None                  # a line about several teams: no single team to read against
             continue
@@ -2631,6 +2635,9 @@ def _team_probabilities(text: str, obs: list) -> list[dict]:
 # answer attributes to a market is read against that market's own price for that outcome.
 _MARKET_WORDS = re.compile(r"polymarket|prediction[- ]markets?|\bmarkets? (?:price[sd]?|impl\w+|put|gives?|has|have|show\w*)|"
                            r"\bprice[sd]? (?:in|at|by)\b|market-implied|market prices?", re.I)
+# Round 20261201-000122 (AURATE, AUUNEMP): "The scenario probabilities are judgement, not market prices: ... 25%" was read as a
+# sentence about what a market prices. A sentence that says the figure is not a market's, or is a judgement, is not one.
+_NOT_MARKET = re.compile(r"\bnot (?:a |the |from )?(?:market|prediction)|\bjudg(?:e)?ments?\b|\bscenario probabilit", re.I)
 _CLAUSE_BREAK = re.compile(r"\b(?:while|whereas|versus|vs\.?|but|compared|against|than)\b|;", re.I)
 
 
@@ -2657,7 +2664,7 @@ def _market_sentence_percents(text: str, prices: dict[str, list[float]]) -> list
     from prophet_agent.runtime import grounding
     stored = [100 * v for vs in prices.values() for v in vs]
     for unit in grounding.sentences(text):
-        if not _MARKET_WORDS.search(unit):
+        if not _MARKET_WORDS.search(unit) or _NOT_MARKET.search(unit):
             continue
         head = _MARKET_TURN.split(unit)[0]
         tokens = [m.group(1) for m in _PERCENT.finditer(head)]
@@ -2691,7 +2698,7 @@ def _market_quotes(text: str, obs: list) -> list[dict]:
                 aliases.append((a, label))
     aliases.sort(key=lambda t: -len(t[0]))
     for line in text.splitlines():
-        if not _MARKET_WORDS.search(line):
+        if not _MARKET_WORDS.search(line) or _NOT_MARKET.search(line):
             continue
         for clause in _CLAUSE_BREAK.split(line):
             if not _MARKET_WORDS.search(clause) and not re.search(r"\d\s*%.*\d\s*%", clause):
