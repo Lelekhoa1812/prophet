@@ -2656,10 +2656,14 @@ def _market_prices(obs: list) -> dict[str, list[float]]:
     """{outcome label: [price as a share, ...]} over the liquid and thin markets of every stored prediction_markets call."""
     from prophet_agent.runtime import market_block
     out: dict[str, list[float]] = {}
+    spelled: dict[str, str] = {}
     for _as_of, e in market_block._events(obs):
         for m in e.get("markets") or []:
             if isinstance(m, dict) and m.get("label") and isinstance(m.get("yes"), (int, float)):
-                out.setdefault(str(m["label"]), []).append(float(m["yes"]))
+                # Round 20261201-064721 (AURATE): "No change" (8 Dec meeting, 97.9%) and "No Change" (February, 73.5%) were two
+                # labels, so the December price was read against the February ones. Labels that differ only in case are one.
+                label = spelled.setdefault(str(m["label"]).strip().lower(), str(m["label"]))
+                out.setdefault(label, []).append(float(m["yes"]))
     return out
 
 
@@ -2678,7 +2682,10 @@ def _market_sentence_percents(text: str, prices: dict[str, list[float]]) -> list
         if not _MARKET_WORDS.search(unit) or _NOT_MARKET.search(unit) or _OUTSIDE_ITEM.match(unit):
             continue
         head = _MARKET_TURN.split(unit)[0]
-        tokens = [m.group(1) for m in _PERCENT.finditer(head)]
+        # Round 20261201-064721 (AUUNEMP): "US recession probability (NFCI, 10.9%) and RBA meeting probabilities (prediction
+        # markets)" put a model's figure before the market words. A price follows the words that name the market.
+        first = _MARKET_WORDS.search(head)
+        tokens = [m.group(1) for m in _PERCENT.finditer(head[first.start():] if first else head)]
         if not tokens:
             continue
         if any(_matches_value(t, v) or _matches_value(t, 100 - v) for t in tokens for v in stored):
@@ -2689,6 +2696,14 @@ def _market_sentence_percents(text: str, prices: dict[str, list[float]]) -> list
                        f"prediction_markets price (the stored prices include {shown}); write the stored price, or say in words "
                        "that the markets agree or disagree without a figure")]
     return []
+
+
+def _clauses_with_tail(line: str) -> list[tuple[int, int, str]]:
+    """(start, end, clause + the next 14 characters) for each clause of the line, so a lookahead can see a "vs" that the clause
+    split took away."""
+    cuts = [0, *[m.end() for m in _CLAUSE_BREAK.finditer(line)]]
+    ends = [*[m.start() for m in _CLAUSE_BREAK.finditer(line)], len(line)]
+    return [(a, b, line[a:b + 14]) for a, b in zip(cuts, ends)]
 
 
 def _market_quotes(text: str, obs: list) -> list[dict]:
@@ -2711,14 +2726,17 @@ def _market_quotes(text: str, obs: list) -> list[dict]:
     for line in text.splitlines():
         if not _MARKET_WORDS.search(line) or _NOT_MARKET.search(line) or _OUTSIDE_ITEM.match(line):
             continue
-        for clause in _CLAUSE_BREAK.split(line):
+        for a0, b0, tailed in _clauses_with_tail(line):
+            clause = line[a0:b0]
             if not _MARKET_WORDS.search(clause) and not re.search(r"\d\s*%.*\d\s*%", clause):
                 continue
             if not _MARKET_WORDS.search(clause) and _OWN_CLAUSE.search(clause):
                 continue
-            low = clause.lower()
+            low = tailed.lower()
             for alias, label in aliases:
-                for m in re.finditer(r"(?<![\w])" + re.escape(alias) + r"(?![\w])[^\d%\n]{0,24}?(\d{1,3}(?:\.\d+)?)\s*%", low):
+                for m in re.finditer(r"(?<![\w])" + re.escape(alias) + r"(?![\w])[^\d%\n]{0,24}?(\d{1,3}(?:\.\d+)?)\s*%(?!\s*(?:vs\.?|versus)\b)", low):
+                    if m.end(1) > len(clause):
+                        continue
                     token = m.group(1)
                     if not any(_matches_value(token, 100 * v) for v in prices[label]):
                         stored = ", ".join(f"{100 * v:.1f}%" for v in prices[label])
@@ -2753,17 +2771,17 @@ def fix_market_quotes(text: str, obs: list) -> str:
                 or _OUTSIDE_ITEM.match(line)):
             out.append(line)
             continue
-        cuts = [0, *[m.end() for m in _CLAUSE_BREAK.finditer(line)]]
-        ends = [*[m.start() for m in _CLAUSE_BREAK.finditer(line)], len(line)]
         edits: dict[int, tuple[int, str]] = {}
-        for a, b in zip(cuts, ends):
+        for a, b, tailed in _clauses_with_tail(line):
             clause = line[a:b]
             if not _MARKET_WORDS.search(clause) and (not re.search(r"\d\s*%.*\d\s*%", clause) or _OWN_CLAUSE.search(clause)):
                 continue
             for alias, label in aliases:
                 if len(prices[label]) != 1:
                     continue
-                for m in re.finditer(r"(?<![\w])" + re.escape(alias) + r"(?![\w])[^\d%\n]{0,24}?(\d{1,3}(?:\.\d+)?)\s*%", low[a:b]):
+                for m in re.finditer(r"(?<![\w])" + re.escape(alias) + r"(?![\w])[^\d%\n]{0,24}?(\d{1,3}(?:\.\d+)?)\s*%(?!\s*(?:vs\.?|versus)\b)", low[a:b + 14]):
+                    if m.end(1) > b - a:
+                        continue
                     token = m.group(1)
                     if _matches_value(token, 100 * prices[label][0]):
                         continue

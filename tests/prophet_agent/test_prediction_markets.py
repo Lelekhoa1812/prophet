@@ -339,3 +339,23 @@ def test_the_mechanical_fixes_include_the_market_price_replacement():
     text = "Polymarket shows Liverpool at 8.1% for the title.\n"
     claims = [c for c in contracts.check_answer(text, hist) if c["name"] == "answer_market_price"]
     assert claims and "13.2%" in _mechanical_fixes(text, hist, claims)
+
+
+def test_three_false_positives_of_round_064721_are_not_market_claims():
+    from prophet_agent.runtime import contracts
+    hist = _polymarket_history()
+    dec = {"kind": "tool", "tool": "prediction_markets", "args": {}, "result": {"as_of": "2026-12-01", "events": [
+        {"title": "RBA December", "url": "https://polymarket.com/event/rba-dec", "exclusive": True, "coherent": True, "markets": [
+            {"label": "No change", "yes": 0.979, "thin": False, "volume": 1e5}]},
+        {"title": "RBA February", "url": "https://polymarket.com/event/rba-feb", "exclusive": True, "coherent": True, "markets": [
+            {"label": "No Change", "yes": 0.735, "thin": False, "volume": 1e5}]}]}}
+    rba = 'The prediction markets price a 97.9% chance of no change at the 8 December meeting.'
+    assert [c for c in contracts.check_answer("No change: 97.9%, Polymarket.\n" + rba, [dec]) if c["name"] == "answer_market_price"] == []
+    driver = ("Only US recession probability (NFCI, 10.9%) and RBA meeting probabilities (prediction markets) were retained as "
+              "scenario drivers.")
+    assert [c for c in contracts.check_answer(driver, [dec]) if c["name"] == "answer_market_price"] == []
+    vs = ("Outright odds from Polymarket were supplied; the model's top-four probabilities for Man City (92% vs 5% market) and "
+          "Liverpool (81% vs 13% market) imply the market prices more uncertainty.")
+    assert [c for c in contracts.check_answer(vs, hist) if c["name"] == "answer_market_price"] == []
+    wrong = "Polymarket shows Arsenal at 73.5%, Manchester City at 9.0% for the title."
+    assert [c for c in contracts.check_answer(wrong, hist) if c["name"] == "answer_market_price"]
