@@ -1286,6 +1286,29 @@ def _dated_index(s: pd.Series) -> pd.Series:
     return s.set_axis(idx)
 
 
+_DATE_COLUMNS = ("date", "time", "time_period", "period", "month", "quarter", "ds", "timestamp", "obs_date")
+
+
+def _frame_to_series(df: pd.DataFrame) -> pd.Series:
+    """One column of a DataFrame as a Series indexed by its dates, for save_series.
+
+    Live AUUNEMP (round 20261201-041555): save_series(series_df, ...) with a two-column frame iterated the column names and failed
+    with "could not convert string to float: 'time'" three times, and the run stalled. A frame with one numeric column and a date
+    column (or a date index) is that series; anything else is refused with the columns named."""
+    numeric = [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c])]
+    others = [c for c in df.columns if c not in numeric]
+    if len(numeric) != 1:
+        raise ValueError(f"save_series takes a Series, not a DataFrame with columns {list(map(str, df.columns))[:8]}: pass one "
+                         "column indexed by its dates, df.set_index('<date column>')['<value column>']")
+    values = df[numeric[0]]
+    if isinstance(df.index, pd.DatetimeIndex):
+        return values
+    pick = next((c for c in others if str(c).strip().lower() in _DATE_COLUMNS), others[0] if len(others) == 1 else None)
+    if pick is None:
+        return values.reset_index(drop=True)
+    return values.set_axis(df[pick].to_numpy())
+
+
 def save_series(series: pd.Series | list[float] | dict[str, Any], path: str = "out/series.json", *, freq: str | None = None,
                 covariates: dict[str, Any] | None = None, name: str | None = None,
                 provenance: dict[str, Any] | None = None, dates: Any = None) -> str:
@@ -1306,6 +1329,10 @@ def save_series(series: pd.Series | list[float] | dict[str, Any], path: str = "o
     """
     if name is not None and isinstance(series, dict):
         raise ValueError("name= labels one series; for a dict of series, the dict keys are the names")
+    if isinstance(series, pd.DataFrame):
+        series = _frame_to_series(series)
+    elif isinstance(series, dict):
+        series = {k: (_frame_to_series(v) if isinstance(v, pd.DataFrame) else v) for k, v in series.items()}
     if dates is not None:
         # Round 20261128-201606 (GOLD): the planner saved df["gold_price"].values (802 numbers, no dates); the driver scan
         # was refused and no forecast followed. ``dates`` dates a list or an array, one date per value.
@@ -1565,6 +1592,14 @@ def prepare_series(data: Any, value: str | None = None, time: str | None = None,
         raw = data.astype(float)
         raw = raw[raw.index.notna()].sort_index()
     else:
+        if isinstance(data, dict) and data and all(isinstance(v, (list, tuple, np.ndarray, pd.Series)) for v in data.values()):
+            # Live SPX (round 20261201-041555): prepare_series({'dates': [...], 'values': [...]}, ...) failed with "'list' object has
+            # no attribute 'astype'" and the run stalled on it. A dict of equal-length columns is a table.
+            try:
+                data = pd.DataFrame({k: list(v) for k, v in data.items()})
+            except ValueError:
+                raise ValueError("a dict passed as the table needs columns of equal length: "
+                                 f"{ {k: len(v) for k, v in data.items()} }") from None
         if value is None or time is None:
             raise ValueError("give value= and time= column names when passing a table")
         data, agg = _panel_guard(data, time, value, agg, entity, key)
