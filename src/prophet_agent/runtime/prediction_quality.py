@@ -2431,8 +2431,12 @@ def stated_sentences(history: Any, names: set[str]) -> list[str]:
                    + ", ".join(f"{k} ends at {_fmt_level(v)}" + (f" (weight {100 * ms['weights'][k]:.1f}%)"
                                                                  if k in ms["weights"] else "") for k, v in order)
                    + f"; the combined centre is {_fmt_level(ms['centre'])} with a 10-90% range of {_fmt_level(ms['lo'])} "
-                   f"to {_fmt_level(ms['hi'])}. Their spread, {_fmt_level(ms['spread'])}, is "
-                   f"{ms['spread'] / ms['width']:.0%} of the band's width.")
+                   f"to {_fmt_level(ms['hi'])}. "
+                   # Round 20261130-153905 (AURATE, GOLD): "Their spread, 7.01, is 119% of the band's width" put two derived
+                   # figures in the answer that no call returned, and the answer was held as unverified. The sentence now
+                   # compares the two without new numbers.
+                   + ("Their disagreement is wider than the band." if ms["spread"] > ms["width"]
+                      else "Their disagreement fits inside the band."))
     if "risk_stated" in names:
         for h in reversed(_flatten(history)):
             r = _ok_result(h, "risk_regime")

@@ -1,0 +1,70 @@
+"""Round 20261130-153905 repairs: a composer-typed monthly table is dropped for the code-written one; the members sentence
+carries no derived figures."""
+from prophet_agent.runtime import monthly_path as mp
+from prophet_agent.runtime import prediction_quality as pq
+
+TYPED = """# Answer
+
+The forecast is flat.
+
+### Monthly table (derived from quarterly forecast)
+*Each month carries its quarter's median.*
+
+| Month | Median (%) | 10% (%) | 90% (%) |
+|-------|------------|---------|---------|
+| 2026-10 | 2.205 | 2.120 | 2.407 |
+| 2027-01 | 2.203 | 2.098 | 2.432 |
+| 2027-02 | 2.203 | 2.098 | 2.432 |
+
+---
+
+## Not settled
+Something.
+"""
+
+
+def test_typed_month_table_and_its_heading_are_dropped_and_the_rest_kept():
+    out = mp.strip_month_tables(TYPED)
+    assert "2.098" not in out and "Monthly table" not in out and "Each month carries" not in out
+    assert "The forecast is flat." in out and "## Not settled" in out and "Something." in out
+
+
+def test_other_tables_and_the_code_table_survive():
+    other = "| Quarter | Median |\n|---|---|\n| 2026-Q4 | 2.20 |\n| 2027-Q1 | 2.19 |\n| 2027-Q2 | 2.19 |\n"
+    assert mp.strip_month_tables(other) == other
+    code = mp.HEADER + ": x\n\n| Month | Quarter | Median | 10-90 range |\n|---|---|---|---|\n" + "".join(
+        f"| 2027-0{k} | 2027-Q1 | 2.19 | 2.03 to 2.59 |\n" for k in (1, 2, 3))
+    assert "2.03 to 2.59" in mp.strip_month_tables(code)
+
+
+def test_two_row_month_table_is_kept():
+    two = "| Month | v |\n|---|---|\n| 2026-10 | 1 |\n| 2026-11 | 2 |\n"
+    assert mp.strip_month_tables(two) == two
+
+
+def _fr(ends, lo, hi):
+    members = {k: [v] for k, v in ends.items()}
+    return {"kind": "tool", "tool": "forecast_report", "args": {}, "result": {
+        "ok": True, "combination": {"members_final_median": members, "weights": {k: 0.2 for k in ends}},
+        "forecast": {"quantiles": {"0.1": [lo], "0.9": [hi], "0.5": [(lo + hi) / 2]}, "future_dates": ["2031-11-30"]}}}
+
+
+def test_members_sentence_has_no_derived_spread_or_share():
+    hist = [_fr({"a": 2.55, "b": 5.2, "c": 9.5}, 1.7, 7.6)]
+    ms = pq.members_spread(hist)
+    assert ms is not None and ms["spread"] > ms["width"]
+    names = {"members_stated"}
+    text = pq.stated_sentences(hist, names) if hasattr(pq, "stated_sentences") else None
+    if text is not None:
+        joined = " ".join(text) if isinstance(text, list) else str(text)
+        assert "% of the band" not in joined and "Their spread" not in joined
+        assert "wider than the band" in joined
+
+
+def test_total_probability_and_an_unclosed_source_quote_are_not_totals_of_the_measure():
+    from prophet_agent.runtime import grounding as g
+    assert g.claimed_totals("The scenario layer (four judged scenarios, total probability 1.0) widens the band.") == []
+    assert g.claimed_totals('- **CRFB (crfb.org, 25 Nov 2026):** "Total impact of tariffs since January 2025: '
+                            '+$2.2 trillion (conditional on permanence)') == []
+    assert g.claimed_totals('ABS says "Total dwelling approvals rise 5.1% in September" today.') == []
+    assert g.claimed_totals("The total over the 12 months is 5,400 dollars.")        # a real total still counts

@@ -3969,6 +3969,11 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
             # Round 20261129-185831 (EPL): the composer typed an observed table with clubs not in this season and a
             # simulated one for clubs it never saw; the code tables below hold both, so typed team tables go before grounding.
             result = {**result, "answer": league_table.strip_team_tables(result["answer"], history)}
+        from prophet_agent.runtime import monthly_path as _mp
+        if isinstance(result.get("answer"), str) and _mp.derived_markdown(history, goal):
+            # Round 20261130-153905 (VNUNEMP): a monthly table typed by the composer carried figures the pack does not hold;
+            # the code-written monthly path below is the one table of months.
+            result = {**result, "answer": _mp.strip_month_tables(result["answer"])}
         result = _ground_result(result, history + _web_evidence(ctx), goal,
                                 brief.get("today") if isinstance(brief, dict) else None)
         # A horizon the plan did not use is a note the answer carries, whatever the status: a partial answer names it too.

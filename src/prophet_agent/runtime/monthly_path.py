@@ -63,3 +63,43 @@ def derived_markdown(history: list[dict], goal: str) -> str:
             lines.append(f"| {m:%Y-%m} | {quarter} | {_fmt(r['point'])} | {_fmt(r['q10'])} to {_fmt(r['q90'])} |")
     return (f"{HEADER}: each month carries its quarter's forecast median and 10-90 range; the quarter's value is held for its "
             "three months and nothing is interpolated.\n\n" + "\n".join(lines))
+
+
+_MONTH_ROW = re.compile(r"^\s*\|\s*\d{4}-\d{2}(?:-\d{2})?\s*\|")
+_TABLE_LINE = re.compile(r"^\s*\|")
+_HEADING = re.compile(r"^\s*(?:#{1,6}\s+|\*\*)[^\n]*\bmonth", re.I)
+
+
+def strip_month_tables(answer: str) -> str:
+    """The answer without any markdown table the composer typed with one row per month (a first column of YYYY-MM), and the
+    heading line just above it that names months.
+
+    Motivation (round 20261130-153905, VNUNEMP): the composer was told the code appends the monthly table and still typed its
+    own, with 3-decimal bounds that widened month by month (2.098 to 2.432 for 2027-01) while the pack's quarter held 2.03 to
+    2.59, and ended at 2028-06 instead of 2028-09. Six figures were unverified and two contract checks failed, so the answer
+    was partial although the code-written table below it was right. Logic: a table block (consecutive lines starting with '|')
+    with at least three rows whose first cell is a month is dropped, with the immediately preceding month heading and note
+    line; the code's own table (HEADER) is kept."""
+    if not answer:
+        return answer
+    lines = answer.split("\n")
+    out: list[str] = []
+    i = 0
+    while i < len(lines):
+        if _TABLE_LINE.match(lines[i]):
+            j = i
+            while j < len(lines) and _TABLE_LINE.match(lines[j]):
+                j += 1
+            block = lines[i:j]
+            if sum(1 for ln in block if _MONTH_ROW.match(ln)) >= 3 and not any(HEADER in ln for ln in out[-3:]):
+                # drop a heading or an italic note directly above (blank lines between are kept out too)
+                while out and (not out[-1].strip() or _HEADING.match(out[-1]) or out[-1].strip().startswith("*")):
+                    out.pop()
+                i = j
+                continue
+            out.extend(block)
+            i = j
+            continue
+        out.append(lines[i])
+        i += 1
+    return "\n".join(out)

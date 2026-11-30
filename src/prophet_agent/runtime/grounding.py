@@ -979,7 +979,8 @@ _WITHHELD_WORD = re.compile(r"\bwithheld\b|\bwithhold|\bnot (?:a |the )?headline
 # that kept the answer partial.
 _COUNT_NOUNS = (r"(?:months?|weeks?|days?|years?|quarters?|steps?|windows?|origins?|points?|observations?|forecasts?|"
                 r"matches|games|fixtures|rows|runs|simulations|seasons|sources|pages|claims)")
-_TOTAL_LABEL = re.compile(r"\b(?:ages?\s*\d+\s*\+?(?:\s*(?:and over|years))?|both sexes|sexes|sex|persons|all ages)\s*[,:/-]?\s*total\b"
+_TOTAL_LABEL = re.compile(r"\btotal\s+probabilit(?:y|ies)\b|\bprobabilit(?:y|ies)\s+(?:sum|add)\w*\s+(?:to\s+)?(?:a\s+)?total\b"
+                          r"|\b(?:ages?\s*\d+\s*\+?(?:\s*(?:and over|years))?|both sexes|sexes|sex|persons|all ages)\s*[,:/-]?\s*total\b"
                           # Round 20261129-185831 (AUUNEMP): "(monthly, seasonally adjusted, total, ages 15+)" describes the
                           # series. "Total" standing alone as an item of a bracketed or comma list is a dimension label.
                           r"|(?:(?<=[(,;])|(?<=[(,;]\s))\s*total\s*(?=[,;)])(?![,;]\s*[-\d$\u00a3\u20ac])"
@@ -994,14 +995,18 @@ _TOTAL_LABEL = re.compile(r"\b(?:ages?\s*\d+\s*\+?(?:\s*(?:and over|years))?|bot
 
 # A source quoted in quotation marks is not the answer's claim. Round 20261128-201606 (AURATE): the quoted ABS headline
 # "Total dwelling approvals rise 5.1% in September" was read as a total of the cash rate and blocked the answer.
-_QUOTED = re.compile(r'"[^"\n]{3,400}"|\u201c[^\u201d\n]{3,400}\u201d')
+# Round 20261130-153905 (GOLD): a source's headline quoted to the end of its sentence, its closing mark cut or missing
+# ("Total impact of tariffs ...: +$2.2 trillion (conditional on permanence)"), was read as a total of the gold price. A quote
+# that opens and never closes within the sentence is the source's words to its end. (Named apart from the later _QUOTED, which
+# the quote check below uses and which, defined second, had hidden this one.)
+_QUOTED_SOURCE = re.compile(r'"[^"\n]{3,400}"|\u201c[^\u201d\n]{3,400}\u201d|"[^"\n]{3,600}$|\u201c[^\u201d\n]{3,600}$')
 
 
 def claimed_totals(answer: str) -> list[str]:
     """Sentences that state a total with a figure and do not explain why a total is withheld (quoted sources aside)."""
     out = []
     for u in sentences(answer):
-        own = _QUOTED.sub(" ", u)
+        own = _QUOTED_SOURCE.sub(" ", u)
         if _TOTAL_WORD.search(_TOTAL_LABEL.sub(" ", own)) and figures(own) and not _WITHHELD_WORD.search(u):
             out.append(u)
     return out
