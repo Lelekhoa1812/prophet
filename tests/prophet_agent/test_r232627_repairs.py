@@ -652,3 +652,25 @@ def test_y_a_monthly_goal_on_a_quarterly_forecast_gets_a_derived_monthly_table()
     monthly = {**fc, "result": {"forecast": {**fc["result"]["forecast"], "future_dates": ["2026-11-01", "2026-12-01"]}}}
     assert monthly_path.derived_markdown([monthly], goal_text) == ""
     assert "appended to the answer by code" in pq.pack_facts([fc], goal_text)
+
+
+# ---------------------------------------------------------------- Z: scenario lines and pinned simulation facts (EPL)
+
+
+def test_z_a_scenario_probability_is_not_a_team_probability_and_the_simulation_is_pinned():
+    """Round 20261130-111357 (EPL). Teams and figures synthetic."""
+    from prophet_agent.runtime import contracts
+    teams = [{"team": "Arsenal", "expected_final": 83.5, "final": {"p10": 75, "p90": 92}, "title": 0.755, "top_places": 0.996,
+              "relegation": 0.0},
+             {"team": "Chelsea", "expected_final": 60.0, "final": {"p10": 52, "p90": 68}, "title": 0.007, "top_places": 0.12,
+              "relegation": 0.001}]
+    sim = {"kind": "tool", "tool": "simulate_season", "args": {},
+           "result": {"teams": teams, "files": ["out/league_forecast.csv", "out/league_forecast.png"], "run_id": "r9"}}
+    scenarios = ("- Key Arsenal player injury: 15% probability; title probability -10 to -15 pp.\n"
+                 "- Chelsea new squad clicks early: 20% probability; top-4 probability rises from 12% to 25-30%.")
+    assert contracts._team_probabilities(scenarios, [sim]) == []
+    wrong = contracts._team_probabilities("- Arsenal title chance: 81%", [sim])
+    assert wrong and "81%" in wrong[0]["detail"]
+    facts = pq.pack_facts([sim], "Who will win the Premier League?")
+    assert "season simulation run r9: files out/league_forecast.csv, out/league_forecast.png" in facts
+    assert "simulated Arsenal: expected final 83.5 points (10-90 75 to 92); title 75.5%, top_places 99.6%" in facts

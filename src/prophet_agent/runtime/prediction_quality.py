@@ -2460,7 +2460,37 @@ def pack_facts(history: Any, goal: str = "") -> str:
         if monthly_path.derived_markdown(history, goal):
             lines.append("monthly values: the forecast is quarterly (the published grain); a monthly table derived from it "
                          "(each quarter's median and 10-90 range held for its three months) is appended to the answer by code")
+    lines += league_facts(history)
     return "\n".join(f"- {x}" for x in lines)
+
+
+def league_facts(history: Any) -> list[str]:
+    """The newest season simulation's stored facts: its run and files, and the four leading teams' expected points, range
+    and probabilities.
+
+    Round 20261130-111357 (EPL): the evaluator said the simulation's files (league_forecast.csv, .png, .json) were "not
+    present in the evidence" and the contenders' figures could not be verified; the simulate_season result listed six files
+    under its run, but compaction had folded that step away."""
+    for h in reversed(_flatten(history)):
+        r = _ok_result(h, "simulate_season")
+        if not isinstance(r, dict):
+            continue
+        full = h.get("full") if isinstance(h.get("full"), dict) else r
+        out = []
+        files = full.get("files") or r.get("files")
+        if isinstance(files, list) and files:
+            out.append(f"season simulation run {full.get('run_id') or r.get('run_id')}: files "
+                       + ", ".join(str(f.get("path") if isinstance(f, dict) else f) for f in files[:8]))
+        teams = [t for t in full.get("teams") or [] if isinstance(t, dict) and t.get("team")]
+        teams.sort(key=lambda t: -float(t.get("expected_final") or 0))
+        for t in teams[:4]:
+            fin = t.get("final") if isinstance(t.get("final"), dict) else {}
+            probs = ", ".join(f"{k} {100 * float(t[k]):.1f}%" for k in ("title", "top_places", "relegation")
+                              if isinstance(t.get(k), (int, float)))
+            out.append(f"simulated {t['team']}: expected final {float(t.get('expected_final') or 0):.1f} points"
+                       + (f" (10-90 {fin.get('p10')} to {fin.get('p90')})" if fin else "") + (f"; {probs}" if probs else ""))
+        return out
+    return []
 
 
 def outlook_comparison(history: Any, rows: list[dict], goal: str = "") -> str | None:

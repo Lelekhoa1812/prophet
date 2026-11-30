@@ -2557,6 +2557,12 @@ def _annual_word(text: str, obs: list) -> list[dict]:
 _PROB_WORDS = re.compile(r"\b(?:probabilit\w*|chance\w*|odds|likelihood|title|top[- ]?\w*|relegat\w*|playoffs?|play-in|"
                          r"champions|promotion)\b", re.I)
 _PERCENT = re.compile(r"(?<![\d.])(\d{1,3}(?:\.\d+)?)\s*%")
+# Round 20261130-111357 (EPL): "Key Arsenal player injury (Saka, Odegaard): 15% probability; title probability -10 to -15 pp"
+# is a scenario's probability and its effect, not Arsenal's simulated chance. A line about an event, a scenario or a shift
+# in percentage points is not a team's simulated probability.
+_SCENARIO_LINE = re.compile(r"\b(?:scenarios?|injur\w*|suspen\w*|sack\w*|dismiss\w*|manager\w*|shocks?|risks?|events?|"
+                            r"transfers?|pp|percentage points?|if|would|could|rises?|rising|falls?|drops?|climbs?|"
+                            r"lifts?)\b|(?:^|[\s(])[+\u2212]\d", re.I)
 
 
 def _team_probabilities(text: str, obs: list) -> list[dict]:
@@ -2596,7 +2602,8 @@ def _team_probabilities(text: str, obs: list) -> list[dict]:
             team = found[0]
         elif line.lstrip().startswith("|"):
             team = None                  # a table row names its own team ("Manchester City" when the file says "Man City")
-        if team is None or not (_PROB_WORDS.search(line) or section_prob) or _NOT_PROB.search(line):
+        if team is None or not (_PROB_WORDS.search(line) or section_prob) or _NOT_PROB.search(line) \
+                or _SCENARIO_LINE.search(line):
             continue
         for m in _PERCENT.finditer(line):
             token = m.group(1)
