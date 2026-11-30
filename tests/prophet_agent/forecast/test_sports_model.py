@@ -370,3 +370,27 @@ def test_playoff_line_per_group_sums_to_the_places_in_each_group():
     for group in ("East", "West"):
         total = sum(r["playoff"] for r in out["teams"] if r.get("group") == group)
         assert total == pytest.approx(2.0, abs=1e-9)
+
+
+def test_played_fixture_rows_the_results_lack_are_added_not_dropped():
+    """Panel audit 2026-11-30 (EPL): the fixtures site held four results the results file lacked, and they were neither
+    counted played nor simulated, so every season was four matches short. Synthetic league."""
+    allm, names, _, _ = _league(seed=4, n_teams=8, rounds=2)
+    played = allm[:36]
+    late = allm[36:40]                       # results only the fixtures file has
+    rest = allm[40:]
+    fixtures = list(played) + list(late) + [Match(None, m.home, m.away, None, None) for m in rest]
+    out = S.simulate_season(played, fixtures, n_sims=200, seed=1, backtest=False)
+    assert any("4 played matches the fixtures file holds and the results file lacks were added" in n for n in out["notes"])
+    assert any("72 remaining matches come from the fixtures file" in n for n in out["notes"])    # 112 - 40
+    points_now = sum(r["current"] for r in out["teams"])
+    assert points_now == sum(r["points"] for r in S.standings(played + late))
+
+
+def test_a_fixture_already_in_the_results_is_not_added_twice():
+    allm, names, _, _ = _league(seed=4, n_teams=8, rounds=2)
+    played = allm[:36]
+    fixtures = list(played) + [Match(None, m.home, m.away, None, None) for m in allm[36:]]
+    out = S.simulate_season(played, fixtures, n_sims=200, seed=1, backtest=False)
+    assert not any("were added to the results" in n for n in out["notes"])
+    assert any("76 remaining matches come from the fixtures file" in n for n in out["notes"])

@@ -1297,6 +1297,17 @@ def simulate_season(matches: list[Match], fixtures: list[Match] | None = None, *
         # Owner review (EPL, 2026-11-27): a fixtures file from another site (fixturedownload) also holds this season's
         # played results, and the 110 matches were counted twice. Only its unplayed rows are the remaining schedule (a
         # pairing can recur in a season, as in basketball, so rows are not matched to results by teams).
+        if sport == FOOTBALL:
+            # Panel audit 2026-11-30 (EPL): fixturedownload held round 12's results (114 scored matches) and football-data
+            # 110, so four played matches were in neither the results nor the remaining schedule and every club's season
+            # was four matches short. In football a pairing meets once at each ground, so a played fixture row whose
+            # (home, away) is not among the results is a result the results file lacks: it joins them.
+            have = {(m.home, m.away) for m in matches if m.played}
+            extra = [f for f in fixtures if f.played and (f.home, f.away) not in have]
+            if extra:
+                matches = list(matches) + extra
+                notes.append(f"{len(extra)} played matches the fixtures file holds and the results file lacks were added to "
+                             "the results: " + ", ".join(f"{m.home} {m.home_goals}-{m.away_goals} {m.away}" for m in extra[:8]))
         kept = [f for f in fixtures if not f.played]
         if len(kept) < len(fixtures):
             notes.append(f"{len(fixtures) - len(kept)} fixture rows were already played (in the results) and were not "
