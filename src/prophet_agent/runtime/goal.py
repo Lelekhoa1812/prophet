@@ -4114,8 +4114,10 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
             from prophet_agent.runtime import overlay_record
             _tk = _events.target_of(_dfam.detect(goal or ""), _dfam.place_of(goal))
             if _tk:
-                overlay_record.record(history, _tk, brief.get("today") if isinstance(brief, dict) and brief.get("today")
-                                      else _dt.date.today().isoformat())
+                _today = brief.get("today") if isinstance(brief, dict) and brief.get("today") else _dt.date.today().isoformat()
+                overlay_record.record(history, _tk, _today)
+                from prophet_agent.runtime import track_record
+                track_record.record(history, _tk, _today)
         except Exception:                 # noqa: BLE001 - the record is a side effect, never a reason to lose an answer
             pass
         from prophet_agent.runtime import market_block
