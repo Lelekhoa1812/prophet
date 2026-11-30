@@ -232,3 +232,13 @@ def test_h_a_football_call_without_history_reads_two_earlier_seasons_of_the_same
     other = _round_robin([f"Team {k}" for k in range(10)], 2025)
     none, why = sports_tool._auto_history(now[:20], now[20:], lambda url: _csv(other))
     assert none is None and len(why["tried"]) == 4
+
+
+def test_g_an_outside_item_dated_after_today_is_left_out():
+    """Round 20261130-232113 (EPL): items dated 2026-12-19 to 2026-12-30 sat in an answer written on 2026-11-30."""
+    answer = ("Answer.\n\n**Outside context**\n"
+              "- **dailycannon.com (2026-12-30):** \"Arsenal set timeline for the injury absence\" - confirms the risk.\n"
+              "- **Sky Sports (skysports.com, 2026-11-29):** \"Man City denied by a VAR decision in a draw\" - the draw is in the results.\n"
+              "\n**What this forecast does not know**\n- policy shocks\n")
+    out, n = goal.drop_stale_outside(answer, "2026-11-30")
+    assert n == 1 and "dailycannon" not in out and "Sky Sports" in out

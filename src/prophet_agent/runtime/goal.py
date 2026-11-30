@@ -4040,7 +4040,10 @@ def drop_stale_outside(answer: str, today: str | None) -> tuple[str, int]:
             stale = False
             if dated and now:
                 try:
-                    stale = (now - _date.fromisoformat(dated.group(1))).days > OUTSIDE_MAX_AGE_DAYS
+                    age = (now - _date.fromisoformat(dated.group(1))).days
+                    # Round 20261130-232113 (EPL): items dated 2026-12-19 to 2026-12-30 in an answer written on 2026-11-30. A page
+                    # cannot be dated after today; the date is misread or the page is not what its label says.
+                    stale = age > OUTSIDE_MAX_AGE_DAYS or age < -1
                 except ValueError:
                     stale = False
             if stale or _SELF_IRRELEVANT.search(line):
@@ -4050,7 +4053,7 @@ def drop_stale_outside(answer: str, today: str | None) -> tuple[str, int]:
     if not dropped:
         return answer, 0
     body = "\n".join(kept).rstrip()
-    body += (f"\n\n_{dropped} outside item(s) were left out as dated more than 18 months before today or as not bearing on "
+    body += (f"\n\n_{dropped} outside item(s) were left out as dated more than 18 months before today or after today, or as not bearing on "
              "the forecast._\n")
     return answer[:m.end()] + body + ("\n" + answer[end:] if end < len(answer) else ""), dropped
 

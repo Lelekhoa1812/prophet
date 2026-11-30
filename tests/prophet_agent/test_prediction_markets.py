@@ -198,3 +198,17 @@ def test_the_harness_sets_the_model_probability_before_the_lead_can_finish():
     step = _harness_plan("Forecast a thing", h, tools)
     assert step and step["tool"] == "scenario_forecast" and step["args"]["scenarios"][1]["probability"] == 0.109
     assert _harness_plan("Forecast a thing", [inspected, *_scenario_history(0.11)], tools) is None
+
+
+def test_a_winner_event_names_where_the_simulation_and_the_market_differ_most():
+    ev = {"title": "EPL: 2027 Champion", "url": "https://polymarket.com/event/x", "coherent": True, "ends": "2027-06-15",
+          "volume": 27000000, "markets": [{"label": "Arsenal", "yes": 0.735, "thin": False},
+                                          {"label": "Liverpool", "yes": 0.132, "thin": False},
+                                          {"label": "Manchester City", "yes": 0.05, "thin": False}]}
+    sim = {"kind": "tool", "tool": "simulate_season", "result": {"teams": []},
+           "full": {"teams": [{"team": "Arsenal", "title": 0.742}, {"team": "Liverpool", "title": 0.079},
+                              {"team": "Man City", "title": 0.14}]}}
+    call = {"kind": "tool", "tool": "prediction_markets", "result": {"events": [ev]}, "full": {"as_of": "2026-11-30", "events": [ev]}}
+    text = market_block.table_markdown([sim, call])
+    assert "differ most on: Manchester City (simulation 14.0%, market 5.0%)" in text, text
+    assert "Arsenal (simulation" not in text
