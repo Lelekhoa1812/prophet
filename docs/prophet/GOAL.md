@@ -3112,3 +3112,18 @@ label. The two partials are model slips the checks named correctly:
   the evaluator held the answer partial. The Vietnam sources were slow again in this round.
 - **Time.** The round took 77 minutes (AUUNEMP was the last to finish), against 40 to 55 earlier in the day.
 - **Strict ship gate:** 0 of 3 consecutive 6/6. Last four rounds: 4/6, 2/6, 1/6, 4/6.
+
+**Mission 11, batch 14 (2026-12-01): audit of round 20261201-064721 on b9e55d1 (GOLD, SPX verified; AURATE, AUUNEMP, EPL, VNUNEMP partial).**
+Three of the four partials were `answer_market_price` false positives, one a missed model-probability repair; fixed in fa3574a and
+3247222, each with a test:
+- **AURATE.** The December meeting's "No change" (97.9%) and February's "No Change" (73.5%) were two labels, so the December price
+  was read against February's. Labels that differ only in case are one label.
+- **AUUNEMP.** "US recession probability (NFCI, 10.9%) and RBA meeting probabilities (prediction markets)" put a model figure before
+  the market words. A price is read only from the first market word onward.
+- **EPL.** "Liverpool (81% vs 13% market)": the left side of a vs comparison was read as Liverpool's market price. A percentage
+  followed by vs is skipped, with the lookahead reaching past the clause split.
+- **VNUNEMP.** "Global recession (US-led)" labelled 'model' at 0.15 with evidence naming a Fed projection never cited the call, so
+  the harness repair skipped it. A scenario whose name says recession and is labelled 'model' now takes the recession model's
+  probability. The answer's typed quarterly table also differed from the delivered pack (five figures unverified).
+- **Run of rounds today:** 4/6, 2/6, 1/6, 4/6, 2/6 (from 20261201-014432). GOLD and SPX are now verified in the last three rounds
+  each; AURATE, AUUNEMP, EPL and VNUNEMP fail on a different small slip in different rounds, which is what each fix above targets.
