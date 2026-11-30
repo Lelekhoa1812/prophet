@@ -1114,7 +1114,7 @@ MARKET_QUERIES = {"AURATE": (("Reserve Bank of Australia decision", ("reserve ba
                   "AUUNEMP": (("Reserve Bank of Australia decision", ("reserve bank of australia", "rba")),),
                   "SPX": (("US recession", ("recession",)), ("S&P 500 close end of", ("s&p 500", "spx"))),
                   "GOLD": (("US recession", ("recession",)), ("gold price", ("gold",))),
-                  "EPL": (("English Premier League winner", ("epl", "premier league")),)}
+                  "EPL": (("English Premier League winner", ("champion", "winner")),)}
 
 
 LEAGUE_CODES = ((re.compile(r"premier league|\bepl\b", re.I), "E0"), (re.compile(r"\bchampionship\b", re.I), "E1"),
