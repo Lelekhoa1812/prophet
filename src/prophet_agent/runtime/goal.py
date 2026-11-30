@@ -4070,6 +4070,18 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
             # Written by code from the stored scan, after grounding (live round 20261130-163155, GOLD): the scan's verdicts
             # never reached the answer, which called the same drivers "not retrieved".
             result = {**result, "answer": result["answer"].rstrip() + "\n\n" + scan_block}
+        try:
+            # M11-8: the scenario-weighted forecast is written beside the unadjusted pack, to be scored when outcomes exist.
+            import datetime as _dt
+            from prophet_agent import events as _events
+            from prophet_agent.research import driver_families as _dfam
+            from prophet_agent.runtime import overlay_record
+            _tk = _events.target_of(_dfam.detect(goal or ""), _dfam.place_of(goal))
+            if _tk:
+                overlay_record.record(history, _tk, brief.get("today") if isinstance(brief, dict) and brief.get("today")
+                                      else _dt.date.today().isoformat())
+        except Exception:                 # noqa: BLE001 - the record is a side effect, never a reason to lose an answer
+            pass
         trust = contracts.trust_statement(history)
         if trust and isinstance(result.get("answer"), str) and result["answer"].strip() and "Accuracy check (computed" not in result["answer"]:
             # Written by code from the stored backtest, after grounding: the figures in it are the ledger's own.

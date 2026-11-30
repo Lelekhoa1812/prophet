@@ -2891,3 +2891,28 @@ experiment script is not committed; the figures are from one run.
   before this round's code and are awaiting a round on the new code. AUUNEMP: evaluator held on a "4.8 to 4.9 %" centre
   description against a rising centre; wide band (2.98 to 5.97 % at 24 months) is calibrated to 76 % on 12 windows, not trimmed.
 - The cash rate keeps its drift member: removing it scored 1.2 % worse at 60 months (measured, see `NO_DRIFT_DOMAINS`).
+
+**Mission 11, batch 3 (2026-11-30): audit of round 20261130-204224 (AURATE and EPL verified; AUUNEMP, GOLD, SPX, VNUNEMP partial).**
+- VNUNEMP held on "no backtest covers that horizon (backtests ran at 8, 24)": forecast_report lengthened a 24-month request to
+  25 steps to reach the end of the asked window; the harness backtest followed the call's horizon, not the pack's. It now follows
+  the delivered horizon.
+- AUUNEMP held on "4.8-5.1 is the range of no step" (the centre line's span, written "stay near 4.8-5.1%") and on a column check
+  that called the SDMX column `OBS_VALUE` something the goal did not ask for. "stay/remain/hover near/around" now reads as the
+  centre-line span, and generic column words (`obs`, `data`, `series`) are exempt.
+- GOLD held on "99.5%": the purity in the World Bank column header inside a `file > column` source reference. A code span of that
+  form is a reference label, not a figure.
+- SPX never ran scenario_forecast although the driver map recorded three scenarios (a recession at the model's 10.9 %, a Fed
+  surprise, a tariff truce): "scenarios applied 0 of 2" was one of five gaps and the lead answered the others. The missing item
+  now carries the scenario_forecast call the recorded scenarios describe (pack, probabilities, labels, evidence), leaving only the
+  traced shift to the lead. Not yet seen to work in a live round.
+- **New candidate, measured (scratchpad `nfci_mix.py`, real staging data, one pass, overlapping windows, not significance-tested).**
+  A mixture of past k-step changes that followed origins with a recession ahead and without, weighted by a probit on NFCI, joins the
+  pool for the S&P 500, Australian unemployment and the cash rate. Combination interval score against the pool without it: S&P 500
+  -1.8 % (24 months) and -0.9 % (12); Australian unemployment -0.7 % (24) and -1.2 % (12); cash rate -1.5 % (60) and -0.3 % (24);
+  gold +0.6 % (12), so gold leaves it out. Against the same mixture at the sample base rate it was better in six of seven cases by
+  0.3 to 0.75 points: most of the gain is the regime-conditional shape, the rest the probability. The effects are small; the honest
+  reading is that the recession model's information moves the centre a little and the shape of the distribution more.
+- **M11-8 started: the adjustment ledger.** Every mission that ends with a scenario forecast appends one row (unadjusted centre,
+  scenario-weighted centre, direction, each scenario's probability, label and evidence) to `data/overlay/ledger.jsonl`, once per
+  pack. Nothing changes a forecast. Still to build: the scoring job that fetches outcomes and marks rows helped or not, and the
+  cap rule's use of that record.
