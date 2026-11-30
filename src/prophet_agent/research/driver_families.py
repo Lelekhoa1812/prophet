@@ -215,6 +215,44 @@ def place_of(goal: str) -> str:
     return "the economy"
 
 
+# Data hints and queries written for Australia and the United States name ABS, RBA, FRED and "trimmed mean". Round 20261130-221938
+# (VNUNEMP) sent a researcher after "Vietnam inflation latest release trimmed mean" and "ABS 6202" for a Vietnamese target. For
+# a place named here, the family's data and queries are the place's own: its statistics office, central bank and trade ties.
+PLACE_FAMILIES: dict[str, dict[str, tuple[list[str], list[str]]]] = {
+    "Vietnam": {
+        "labour_market": (["quarterly Labour Force Survey press release (General Statistics Office, nso.gov.vn)",
+                           "ILOSTAT Vietnam unemployment and underemployment", "World Bank SL.UEM.TOTL.ZS Vietnam",
+                           "labour ministry (MOLISA) job-seeker registrations"],
+                          ["Vietnam labour force survey latest quarter unemployment rate GSO",
+                           "Vietnam underemployment informal employment youth unemployment"]),
+        "inflation": (["monthly CPI and core inflation (GSO)", "State Bank of Vietnam inflation target of 4.5 per cent",
+                       "IMF WEO PCPIPCH Vietnam"],
+                      ["Vietnam CPI core inflation latest month GSO", "Vietnam inflation target State Bank statement"]),
+        "monetary_policy": (["State Bank of Vietnam refinancing and discount rate", "interbank rates and VND exchange rate"],
+                            ["State Bank of Vietnam policy rate refinancing rate latest", "Vietnam dong exchange rate pressure"]),
+        "activity": (["quarterly GDP growth (GSO)", "industrial production index", "S&P Global Vietnam manufacturing PMI",
+                      "retail sales and services"],
+                     ["Vietnam GDP growth latest quarter GSO", "Vietnam manufacturing PMI employment latest"]),
+        "fiscal_policy": (["Ministry of Finance state budget and public investment disbursement", "VAT reduction and stimulus"],
+                          ["Vietnam public investment disbursement target latest", "Vietnam VAT cut stimulus package"]),
+        "external_trade": (["exports, imports and trade surplus (GSO)", "FDI registered and disbursed (Ministry of Finance)",
+                            "US tariff on Vietnamese goods"],
+                           ["Vietnam exports to United States tariff latest", "Vietnam FDI disbursed latest month"]),
+        "geopolitics": (["US reciprocal tariff and trade agreement with Vietnam", "supply-chain relocation from China"],
+                        ["Vietnam United States trade agreement tariff latest", "Vietnam supply chain relocation risk {year}"]),
+        "structural": (["working-age population and urbanisation (GSO)", "shift out of agriculture, informal work share",
+                        "skills shortage in manufacturing"],
+                       ["Vietnam labour shortage skills manufacturing workers", "Vietnam informal employment share structural change"]),
+        "sentiment": (["S&P Global Vietnam PMI new orders and employment", "VCCI business survey"],
+                      ["Vietnam business confidence survey latest", "Vietnam consumer confidence latest"]),
+        "financial_conditions": (["credit growth target (State Bank of Vietnam)", "10-year government bond yield"],
+                                 ["Vietnam credit growth target State Bank latest", "Vietnam government bond yield outlook"]),
+        "global_spillover": (["Fed funds rate and US dollar index against the dong", "China growth"],
+                             ["Fed outlook rate path {year}", "China growth outlook impact on Vietnam exports"]),
+    },
+}
+
+
 def plan(goal: str, domain: str | None = None, year: int | None = None) -> dict:
     """The families, benchmarks and minimums for one goal, with the search queries filled in for its place and target."""
     import datetime as dt
@@ -224,9 +262,11 @@ def plan(goal: str, domain: str | None = None, year: int | None = None) -> dict:
     target = re.sub(r"\s+", " ", (goal or "").strip())[:80] or "the target"
     yr = year or dt.date.today().year
     fams = []
+    own = PLACE_FAMILIES.get(place, {})
     for f in spec["families"]:
-        fams.append({"family": f["key"], "what": f["what"], "data": list(f["data"]),
-                     "queries": [q.format(place=place, target=target, year=yr) for q in f["queries"]]})
+        data, queries = own.get(f["key"], (f["data"], f["queries"]))
+        fams.append({"family": f["key"], "what": f["what"], "data": list(data),
+                     "queries": [q.format(place=place, target=target, year=yr) for q in queries]})
     return {"domain": name, "place": place, "families": fams, "benchmarks": list(spec["benchmarks"]),
             "minimum": dict(spec["minimum"]), "lanes": lane_briefs(target, fams, list(spec["benchmarks"]))}
 

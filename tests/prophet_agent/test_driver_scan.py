@@ -267,3 +267,16 @@ def test_the_backtest_follows_the_horizon_the_pack_delivered():
     assert step and step["args"]["horizon"] == 25
     bt25 = {**bt24, "args": {"source": src, "horizon": 25}}
     assert goal._horizon_backtest_step([bt24, fc, bt25], tools) is None
+
+
+def test_a_vietnamese_target_is_not_sent_after_australian_sources():
+    """Round 20261130-221938 (VNUNEMP): the hints said ABS 6202, RBA H5 and 'Vietnam inflation latest release trimmed mean'."""
+    from prophet_agent.research import driver_families as dfam
+    plan = dfam.plan("Vietnam quarterly unemployment forecast", "labour_market")
+    text = " ".join(" ".join(f["data"] + f["queries"]) for f in plan["families"])
+    assert plan["place"] == "Vietnam"
+    for word in ("ABS", "RBA", "trimmed mean", "FRED UNRATE"):
+        assert word not in text, word
+    assert "General Statistics Office" in text
+    au = dfam.plan("Australia monthly unemployment forecast", "labour_market")
+    assert any("ABS 6202" in " ".join(f["data"]) for f in au["families"])

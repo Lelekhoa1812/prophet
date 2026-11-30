@@ -94,3 +94,17 @@ def test_a_stall_pivots_before_it_stops_and_the_planner_sees_the_pivot(store):
     assert len(pivots) == g.MAX_PIVOTS and all(p["why"] == "stall" for p in pivots)
     assert any("Change strategy" in text for text in brain.seen), "the pivot note reaches the planner"
     assert brain.asked.count("plan") < 30, "the run still stops once the pivots are spent"
+
+
+def _check(name, detail):
+    return {"name": name, "ok": False, "severity": "block", "detail": detail}
+
+
+def test_the_same_check_with_less_missing_is_progress():
+    """Round 20261130-221938 (VNUNEMP): fundamentals_covered named "no driver map" and scenarios, then only scenarios."""
+    first = [_check("fundamentals_covered", "Missing: no driver map; scenarios 0 of 2")]
+    second = [_check("fundamentals_covered", "Missing: scenarios 0 of 2")]
+    stored = {"kind": "evaluation", "verdict": "not_met", "contract": ["fundamentals_covered"],
+              "missing": "A required check failed on the evidence: " + g.contracts.summarise(first) + ". Fix it."}
+    assert not g._may_block_again([stored, stored], first), "the same text twice still stops"
+    assert g._may_block_again([stored, stored], second), "a shorter list of what is missing is progress"

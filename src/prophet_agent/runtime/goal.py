@@ -2687,7 +2687,16 @@ def _may_block_again(history: list[dict], blocked: list[dict]) -> bool:
         return False
     now = tuple(sorted(c["name"] for c in blocked))
     recent = earlier[-(SAME_BLOCKS_TO_STOP):]
-    return not (len(recent) == SAME_BLOCKS_TO_STOP and all(r == now for r in recent))
+    if not (len(recent) == SAME_BLOCKS_TO_STOP and all(r == now for r in recent)):
+        return True
+    # Round 20261130-221938 (VNUNEMP): fundamentals_covered failed on three finishes. The first two said "no driver map" and
+    # "0 of 2 scenarios"; the driver map was then recorded, so the third named only the scenarios, with the exact call to make.
+    # By name it was the same failure, so the mission left partial one call short. Same name with a different list of what is
+    # missing is progress, and the cap above still bounds the rounds.
+    summary = contracts.summarise(blocked)
+    last = [h for h in history if h.get("kind") == "evaluation" and h.get("contract")][-1]
+    stored = str(last.get("missing") or "")
+    return bool(stored) and summary not in stored
 
 
 def _pivot(history: list[dict], why: str, repeated: str = "") -> bool:
