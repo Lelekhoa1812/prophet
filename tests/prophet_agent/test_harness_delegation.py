@@ -171,3 +171,13 @@ def test_a_question_option_with_a_figure_no_tool_printed_is_refused():
         {"label": "Liverpool (21 pts)", "description": "from the table"}]}]
     problems = _option_figure_problems(qs, h, "Research the EPL 2026/27")
     assert len(problems) == 1 and "options[0] states 28" in problems[0]
+
+
+def test_the_accuracy_paragraph_says_when_the_backtest_has_too_few_windows():
+    """Round 20261130-232113 (VNUNEMP): 'held 100% of outcomes' over two windows."""
+    def hist(origins):
+        return [{"kind": "tool", "tool": "backtest_series", "args": {}, "result": {
+            "best_baseline": "naive", "horizon": 8, "origins": origins,
+            "models": {"naive": {"mase": 0.2}, "timesfm": {"mase": 0.23}}, "timesfm_range_coverage_80": 1.0}}]
+    assert "too few to tell" in contracts.trust_statement(hist(2))
+    assert "too few to tell" not in contracts.trust_statement(hist(9))

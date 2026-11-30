@@ -2162,6 +2162,9 @@ def panel_sentence(history) -> str:
     return ""
 
 
+FEW_WINDOWS = 5     # a backtest with fewer windows than this says little about a range's width
+
+
 def trust_statement(history) -> str:
     """One computed paragraph on how far to trust the forecast: the backtest score against the best simple rule, what that
     means for the centre line, and how often the range held. It is appended to the answer as written by code, so a model can
@@ -2218,6 +2221,10 @@ def trust_statement(history) -> str:
         call += (" A variance-ratio test finds no evidence of predictability at this sample size: the changes look like a "
                  "random walk, so no method is expected to call its direction; read the range, not the line.")
     rng = f" In that backtest the 10-90% range held {_pct(f.get('backtest_coverage'))} of outcomes (target 80%)."
+    if isinstance(f.get("origins"), (int, float)) and f["origins"] < FEW_WINDOWS:
+        # Round 20261130-232113 (VNUNEMP): "held 100% of outcomes" over two windows of a 27-quarter series is two outcomes' record.
+        rng += (f" That is {int(f['origins'])} window{'s' if f['origins'] != 1 else ''} of a short series, too few to tell "
+                "whether the range is the right width.")
     if f.get("heldout_raw") is not None:
         used = "the calibrated range is used" if f.get("calibration") == "use_calibrated" else "the raw range is kept"
         rng += (f" On later held-out windows it held {_pct(f['heldout_raw'])} raw and {_pct(f.get('heldout_calibrated'))} "
