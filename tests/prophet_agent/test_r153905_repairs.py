@@ -154,3 +154,12 @@ def test_the_complement_of_a_printed_probability_is_not_a_new_figure():
     hist = [{"kind": "tool", "tool": "scenario_forecast", "result": {"base_case_probability": 0.39}}]
     assert grounding.unverified("The scenarios together carry 0.61 and the base case 0.39.", hist, "") == []
     assert grounding.unverified("The scenarios together carry 0.62.", hist, "") == ["0.62"]
+
+
+def test_a_total_return_in_an_outside_note_is_not_a_total_of_the_horizon():
+    """Round 20261130-232113 (SPX): 'an 18% total return projection' held the answer partial."""
+    from prophet_agent.runtime import grounding
+    text = ('Goldman Sachs Research (2026-11-21) sees an index level of 8,700 points by end-2027, an 18% total return projection '
+            'above the forecast median.')
+    assert grounding.claimed_totals(text) == []
+    assert grounding.claimed_totals("The total over the horizon is 91,000 points.")

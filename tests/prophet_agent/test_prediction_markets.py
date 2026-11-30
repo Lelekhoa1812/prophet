@@ -168,3 +168,33 @@ def test_bracket_prices_give_an_implied_range_set_beside_the_forecast():
     assert "2026-12" in line and "7,384" in line and "6,604" in line and "closing price" in line
     assert market_block.index_comparison([market_call]) == ""
     assert line in market_block.table_markdown([pack, market_call])
+
+
+def _scenario_history(p):
+    args = {"pack": "a" * 32, "scenarios": [
+        {"name": "RBA holds", "probability": 0.6, "probability_source": "market", "evidence": "prediction_markets step 3"},
+        {"name": "US recession", "probability": p, "probability_source": "model", "evidence": "recession_probability step 2"}]}
+    return [{"kind": "tool", "tool": "recession_probability", "result": {"usable": True, "probability": 0.109}},
+            {"kind": "tool", "tool": "scenario_forecast", "args": args, "result": {"table": []}}]
+
+
+def test_a_model_probability_the_lead_retyped_is_set_to_the_models_own():
+    """Round 20261130-232113 (AUUNEMP): 0.15 for a scenario citing a call that returned 0.109 ended the mission partial."""
+    from prophet_agent.runtime import prediction_quality as pq
+    h = _scenario_history(0.15)
+    fixed = pq.model_probability_fix(h)
+    assert fixed and [x["probability"] for x in fixed["scenarios"]] == [0.6, 0.109] and fixed["pack"] == "a" * 32
+    assert pq.model_probability_fix(_scenario_history(0.11)) is None, "within 0.02 of the model: nothing to fix"
+    h.append({"kind": "tool", "tool": "scenario_forecast", "args": fixed, "result": {"table": []}})
+    assert pq.model_probability_fix(h) is None, "the newest call already holds the fix"
+
+
+def test_the_harness_sets_the_model_probability_before_the_lead_can_finish():
+    from prophet_agent.runtime.goal import _harness_plan
+    inspected = {"kind": "tool", "tool": "inspect_data", "args": {}, "result": {"file": "a.csv", "profile": {"columns": [
+        {"kind": "time", "name": "date", "duplicate_timestamps": 0}, {"kind": "number", "name": "v"}]}}}
+    h = [inspected, *_scenario_history(0.15)]
+    tools = {"scenario_forecast": object()}
+    step = _harness_plan("Forecast a thing", h, tools)
+    assert step and step["tool"] == "scenario_forecast" and step["args"]["scenarios"][1]["probability"] == 0.109
+    assert _harness_plan("Forecast a thing", [inspected, *_scenario_history(0.11)], tools) is None

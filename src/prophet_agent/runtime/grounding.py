@@ -989,7 +989,10 @@ _WITHHELD_WORD = re.compile(r"\bwithheld\b|\bwithhold|\bnot (?:a |the )?headline
 # that kept the answer partial.
 _COUNT_NOUNS = (r"(?:months?|weeks?|days?|years?|quarters?|steps?|windows?|origins?|points?|observations?|forecasts?|"
                 r"matches|games|fixtures|rows|runs|simulations|seasons|sources|pages|claims)")
-_TOTAL_LABEL = re.compile(r"\btotal\s+probabilit(?:y|ies)\b|\bprobabilit(?:y|ies)\s+(?:sum|add)\w*\s+(?:to\s+)?(?:a\s+)?total\b"
+# Round 20261130-232113 (SPX): an outside note's "18% total return projection" was read as a total of the index over the horizon.
+# A total return is a price change plus dividends, not a sum of the forecast's steps.
+_TOTAL_LABEL = re.compile(r"\btotal\s+(?:returns?|shareholder returns?|earnings|revenues?|debt|assets)\b|"
+                          r"\btotal\s+probabilit(?:y|ies)\b|\bprobabilit(?:y|ies)\s+(?:sum|add)\w*\s+(?:to\s+)?(?:a\s+)?total\b"
                           r"|\b(?:ages?\s*\d+\s*\+?(?:\s*(?:and over|years))?|both sexes|sexes|sex|persons|all ages)\s*[,:/-]?\s*total\b"
                           # Round 20261129-185831 (AUUNEMP): "(monthly, seasonally adjusted, total, ages 15+)" describes the
                           # series. "Total" standing alone as an item of a bracketed or comma list is a dimension label.

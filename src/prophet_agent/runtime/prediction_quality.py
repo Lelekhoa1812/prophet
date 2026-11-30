@@ -1914,6 +1914,40 @@ def check_model_probability(history: Any) -> dict | None:
                   "scenario_forecast again with probability_source 'judgement' for these scenarios and say so in the answer")
 
 
+def model_probability_fix(history: Any) -> dict | None:
+    """The newest scenario_forecast arguments with each 'model' probability set to the recession_probability call's, when that
+    is the only thing wrong with them; None when nothing needs it, the model is not usable, or the fix is not mechanical.
+
+    Round 20261130-232113 (AUUNEMP): the lead typed 0.15 for a scenario labelled 'model' citing a call that returned 0.109. The
+    check said so three times with the two ways to fix it; the lead called recession_probability again and never re-ran the
+    scenarios, and the mission ended partial. The probability to use is the call's own, so the harness makes the call."""
+    flat = _flatten(history)
+    sc = next((h for h in reversed(flat) if isinstance(_ok_result(h, "scenario_forecast"), dict)), None)
+    if sc is None or not isinstance(sc.get("args"), dict):
+        return None
+    scen = [dict(x) for x in sc["args"].get("scenarios") or [] if isinstance(x, dict)]
+    calls = [h for h in flat if h.get("kind") == "tool" and h.get("tool") == "recession_probability" and _ok_call(h)]
+    res = calls[-1]["result"] if calls else None
+    if not (isinstance(res, dict) and res.get("usable") is True and isinstance(res.get("probability"), (int, float))):
+        return None
+    target, changed = float(res["probability"]), False
+    for x in scen:
+        if str(x.get("probability_source") or "").strip().lower() != "model":
+            continue
+        ev = str(x.get("evidence") or "")
+        cites = any(c.get("tool") == "recession_probability" for c in _cited_calls(ev, history)) or "recession_probability" in ev.lower()
+        p = x.get("probability")
+        if cites and isinstance(p, (int, float)) and abs(float(p) - target) > 0.02:
+            x["probability"], changed = round(target, 3), True
+    if not changed or sum(float(x.get("probability") or 0) for x in scen) > 1.0:
+        return None
+    fixed = {**sc["args"], "scenarios": scen}
+    if any(isinstance(h.get("args"), dict) and h["args"] == fixed for h in flat
+           if h.get("kind") == "tool" and h.get("tool") == "scenario_forecast"):
+        return None                                  # already tried: the lead is left with the check's own message
+    return fixed
+
+
 def check_scenarios_traced(answer: str, history: Any) -> dict | None:
     """Every scenario in the standing scenario forecast traces its shift to a call, and judgement probabilities are called
     judgement in the answer (Mission 10, M10-6).
