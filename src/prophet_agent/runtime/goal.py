@@ -1615,6 +1615,40 @@ def _health_pin(history: list[dict]) -> str:
             "required only when this verdict is flat_expected.\n\n")
 
 
+_NOTHING_FOUND = re.compile(r"\b(?:no usable|not found|none (?:was|were) found|could not (?:be )?(?:found|retriev|read|fetch|reach)|"
+                            r"unavailable|returned (?:bot|captcha|consent)|bot check|captcha|paywall|blocked|no consolidated|"
+                            r"cannot be produced|were not found)\b", re.I)
+
+
+def lane_gaps(history: list[dict]) -> list[tuple[str, str]]:
+    """(lane name, its report's opening) for each research lane that ended without meeting its brief and reported finding
+    nothing usable. Order of the history; one row per lane name."""
+    seen: dict[str, str] = {}
+    for h in history:
+        if not isinstance(h, dict) or h.get("kind") != "subagent" or h.get("status") not in ("checkpoint", "not_met", "partial"):
+            continue
+        text = " ".join(str(h.get("answer") or h.get("reason") or "").split())
+        if text and _NOTHING_FOUND.search(text[:400]):
+            seen[str(h.get("name") or h.get("agent_id") or "lane")] = text[:200]
+    return list(seen.items())
+
+
+def _lane_gaps_pin(history: list[dict]) -> str:
+    """Research lanes that searched and found nothing, pinned for the evaluator as research done.
+
+    Motivation (round 20261130-153905, EPL): the outright-odds and injury lanes reported bot checks and no usable pages. The
+    lead's finish was refused three times for "lanes remain not_met" and the driver map not holding them, and the mission ended
+    partial although the forecast was complete. The evaluator prompt already says that research that found nothing is done;
+    the lane digest showed only a status, so the rule did not meet the fact. The reports' own words are pinned here."""
+    gaps = lane_gaps(history)
+    if not gaps:
+        return ""
+    return ("Research lanes that searched and reported finding nothing usable. This research is done: the answer is met on "
+            "these points when it names each family, says it was searched and not found, and uses no figure for it. Do not "
+            "return not_met because these lanes are not_met or because the driver map lacks them:\n"
+            + "\n".join(f"- {n}: {w}" for n, w in gaps[:8]) + "\n\n")
+
+
 def _answer_channel(history: list[dict]) -> str:
     """The text the evaluator judges. It is built from the stored verdict, not from the finish note."""
     verdict = _stored_health_verdict(history)
@@ -1639,7 +1673,7 @@ def _eval_messages(goal: str, history: list[dict], memo: Memo, context: str = ""
     system = prompts.current("evaluator").text
     channel = "" if "Written answer to judge:" in (context or "") else _answer_channel(history)
     user = (f"Goal:\n{goal}\n\n{context + chr(10) + chr(10) if context else ''}{_health_pin(history)}"
-            f"{_pack_pin(history, goal)}{channel}{_evidence_block(history, memo)}"
+            f"{_pack_pin(history, goal)}{_lane_gaps_pin(history)}{channel}{_evidence_block(history, memo)}"
             + _asked_block(goal, "evaluator"))
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 

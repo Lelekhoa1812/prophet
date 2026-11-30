@@ -68,3 +68,19 @@ def test_total_probability_and_an_unclosed_source_quote_are_not_totals_of_the_me
                             '+$2.2 trillion (conditional on permanence)') == []
     assert g.claimed_totals('ABS says "Total dwelling approvals rise 5.1% in September" today.') == []
     assert g.claimed_totals("The total over the 12 months is 5,400 dollars.")        # a real total still counts
+
+
+def test_lanes_that_found_nothing_are_pinned_for_the_evaluator():
+    from prophet_agent.runtime import goal
+    hist = [
+        {"kind": "subagent", "name": "Market prices and outright", "status": "checkpoint",
+         "answer": "No usable outright odds tables were retrieved. All targeted domains returned bot checks."},
+        {"kind": "subagent", "name": "Strength", "status": "met", "answer": "No usable table needed; computed."},
+        {"kind": "subagent", "name": "Injuries", "status": "partial", "answer": "Confirmed injury lists were not found."},
+        {"kind": "subagent", "name": "xG", "status": "checkpoint", "answer": "Computed the xG table for all 20 clubs."},
+    ]
+    gaps = dict(goal.lane_gaps(hist))
+    assert set(gaps) == {"Market prices and outright", "Injuries"}
+    pin = goal._lane_gaps_pin(hist)
+    assert "Do not return not_met" in pin and "Market prices and outright" in pin and "Strength" not in pin
+    assert goal._lane_gaps_pin([]) == ""
