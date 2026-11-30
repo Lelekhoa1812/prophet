@@ -6,7 +6,7 @@ were judgement for the central-bank decision, the recession and the title race, 
 bot checks. Traded event contracts are public: a contract that pays 1 if the event happens has a price that reads as a
 probability when it is liquid (a December rate decision, "US recession by end of 2026", a season's winner, a year-end index
 bracket). Logic: one search call, active events only; each market of an event with its Yes price (the mid of the last bid and
-ask when both exist, else the last price), traded volume and a thin flag (volume under min_volume or a bid-ask gap over 0.10).
+ask when both exist, else the last price), traded volume and a thin flag (volume under min_volume or a bid-ask gap over 0.05).
 A thin price is shown and is not a probability to use. The event's page address is returned so a scenario may cite it as the
 evidence of a market-sourced probability. The tool reads; it never trades.
 """
@@ -22,10 +22,11 @@ from prophet_agent.runtime.runner import ArgumentRejected, Tool
 
 SEARCH = "https://gamma-api.polymarket.com/public-search"
 EVENT_PAGE = "https://polymarket.com/event/{slug}"
-ALLOWED = {"query", "max_events", "min_volume", "ends_before"}
+ALLOWED = {"query", "max_events", "min_volume", "ends_before", "title_has"}
 MAX_EVENTS = 8
 MAX_MARKETS = 14
-THIN_GAP = 0.10
+THIN_GAP = 0.05          # a bid-ask gap wider than this is a price nobody stands behind
+COHERENT = 0.12          # prices of exclusive outcomes should sum to 1 within this
 
 
 def _fetch(url: str) -> bytes:
@@ -84,6 +85,10 @@ def _run(args: dict, _key: str, get=None, today: date | None = None) -> dict[str
     min_volume = args.get("min_volume", 20000)
     if not isinstance(min_volume, (int, float)) or isinstance(min_volume, bool) or min_volume < 0:
         raise ArgumentRejected("min_volume must be a number of dollars, 0 or more")
+    words = args.get("title_has") or []
+    if not isinstance(words, list) or not all(isinstance(w, str) and w.strip() for w in words) or len(words) > 8:
+        raise ArgumentRejected("title_has is a list of up to 8 words, one of which the event's title must hold")
+    words = [w.strip().lower() for w in words]
     before = None
     if args.get("ends_before"):
         try:
@@ -107,19 +112,24 @@ def _run(args: dict, _key: str, get=None, today: date | None = None) -> dict[str
             end_d = None
         if end_d is not None and (end_d < now or (before is not None and end_d > before)):
             continue
+        if words and not any(w in str(e.get("title") or "").lower() for w in words):
+            continue
         rows = [r for r in (_market_row(m, float(min_volume)) for m in e.get("markets") or [] if isinstance(m, dict)) if r]
         if not rows:
             continue
         rows.sort(key=lambda r: -r["yes"])
+        total = round(sum(r["yes"] for r in rows), 3) if len(rows) > 1 else None
+        exclusive = bool(e.get("negRisk"))
         events.append({"title": str(e.get("title") or "")[:140], "url": EVENT_PAGE.format(slug=e["slug"]), "ends": end,
-                       "volume": round(_num(e.get("volume")) or 0), "markets": rows[:MAX_MARKETS],
-                       "outcomes_sum": round(sum(r["yes"] for r in rows), 3) if len(rows) > 1 else None})
+                       "volume": round(_num(e.get("volume")) or 0), "markets": rows[:MAX_MARKETS], "outcomes_sum": total,
+                       "exclusive": exclusive,
+                       "coherent": (not exclusive) or total is None or abs(total - 1) <= COHERENT})
     events.sort(key=lambda e: -e["volume"])
     return {"query": query, "as_of": now.isoformat(), "events": events[:n], "found": len(events),
             "how_to_use": ("a market's `yes` is the price of a contract that pays 1 if the label happens: read it as a probability "
                            "only when `thin` is false; for a scenario probability_source 'market', cite the event `url` as "
-                           "the evidence. In an event whose outcomes exclude each other `outcomes_sum` near 1 means the "
-                           "prices are coherent."),
+                           "the evidence. An event with outcomes that exclude each other (`exclusive`) whose prices do not "
+                           "sum to 1 within 0.12 (`coherent` false) is not relied on."),
             "note": "prices of traded event contracts, not forecasts by this system; a thin or old market is shown, not relied on"}
 
 
@@ -149,6 +159,7 @@ PREDICTION_MARKETS_SPEC = {
     "args": {"query": "the topic in a few words, for example 'Reserve Bank of Australia decision', 'US recession', "
                       "'English Premier League winner', 'S&P 500 close end of 2026', 'gold price'",
              "max_events": "optional, 1 to 8 (default 5)",
+             "title_has": "optional list of words; only events whose title holds one of them",
              "min_volume": "optional dollars below which a market is thin (default 20000)",
              "ends_before": "optional ISO date: only events ending by then"},
 }

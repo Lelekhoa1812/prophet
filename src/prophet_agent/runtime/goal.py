@@ -1100,18 +1100,21 @@ def _markets_step(goal: str, history: list[dict], tools: dict[str, Tool]) -> dic
     done = {str((h.get("args") or {}).get("query")) for h in contracts.with_delegated(history)
             if isinstance(h, dict) and h.get("kind") == "tool" and h.get("tool") == "prediction_markets"
             and isinstance(h.get("args"), dict)}
-    for q in MARKET_QUERIES.get(target or "", ()):
+    for q, words in MARKET_QUERIES.get(target or "", ()):
         if q not in done:
-            return {"action": "call_tool", "tool": "prediction_markets", "auto": "markets", "args": {"query": q},
+            return {"action": "call_tool", "tool": "prediction_markets", "auto": "markets",
+                    "args": {"query": q, "title_has": list(words), "max_events": 6},
                     "rationale": "the harness reads what traded event contracts price for this target before the answer is written"}
     return None
 
 
 # What the harness asks the event markets, by panel target (Mission 11). A target with no liquid market returns nothing, which the
 # answer states by leaving the block out.
-MARKET_QUERIES = {"AURATE": ("Reserve Bank of Australia decision",), "AUUNEMP": ("Reserve Bank of Australia decision",),
-                  "SPX": ("US recession", "S&P 500 close end of"), "GOLD": ("gold price", "US recession"),
-                  "EPL": ("English Premier League winner",)}
+MARKET_QUERIES = {"AURATE": (("Reserve Bank of Australia decision", ("reserve bank of australia", "rba")),),
+                  "AUUNEMP": (("Reserve Bank of Australia decision", ("reserve bank of australia", "rba")),),
+                  "SPX": (("US recession", ("recession",)), ("S&P 500 close end of", ("s&p 500", "spx"))),
+                  "GOLD": (("US recession", ("recession",)), ("gold price", ("gold",))),
+                  "EPL": (("English Premier League winner", ("epl", "premier league")),)}
 
 
 LEAGUE_CODES = ((re.compile(r"premier league|\bepl\b", re.I), "E0"), (re.compile(r"\bchampionship\b", re.I), "E1"),

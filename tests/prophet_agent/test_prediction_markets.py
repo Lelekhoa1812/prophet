@@ -31,14 +31,14 @@ def test_the_tool_flags_thin_markets_and_cites_the_page():
     assert e["url"] == "https://polymarket.com/event/rba-dec" and e["markets"][0]["label"] == "No change"
     assert e["markets"][0]["thin"] is False and e["markets"][1]["thin"] is True       # low volume and a wide gap
     assert abs(e["markets"][0]["yes"] - 0.975) < 1e-9                                  # the mid of bid and ask
-    assert "thin" in json.dumps(pm.observe(r))
+    assert "thin" in json.dumps(pm.observe(r)) and e["coherent"] is True
 
 
 def test_the_block_lists_liquid_events_and_the_step_asks_once_per_query():
     r = pm._run({"query": "RBA decision"}, "k", get=lambda u: _get(u.replace("RBA+decision", "RBA")), today=date(2026, 11, 30))
     h = [{"kind": "tool", "tool": "prediction_markets", "args": {"query": "Reserve Bank of Australia decision"}, "full": r}]
     text = market_block.table_markdown(h)
-    assert market_block.HEADER in text and "No change" in text and "97.5%" in text and "(thin)" in text
+    assert market_block.HEADER in text and "No change" in text and "97.5%" in text and "25 bps cut" not in text   # thin left out
     assert market_block.table_markdown([]) == ""
     tools = {"prediction_markets": object()}
     goal_text = "Find Australia's official interest rate (the Reserve Bank of Australia cash rate target) and forecast it over the next 5 years"
