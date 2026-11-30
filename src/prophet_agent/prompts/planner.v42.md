@@ -376,8 +376,10 @@ C. Questions, notebooks and non-forecast analysis
        and an impact (a signalled hike, a tariff from a date, an election stimulus, a war or a sanctions shock, a recession).
        Apply them to the delivered pack with scenario_forecast; its weighted range is then the delivered range.
        Each probability comes from market pricing where a market prices the event (the ASX rate tracker or futures for
-       a cash rate, fed funds futures, outright title odds): set probability_source 'market' and give that URL as the
-       evidence. Where no market prices it but a model with a record does (a US recession: recession_probability, which says
+       a cash rate, fed funds futures, outright title odds; prediction_markets reads traded event contracts for the next
+       central-bank decision, a recession by a date, a season's winner, and the harness has already called it for this
+       target): set probability_source 'market' and give that URL (the event url prediction_markets returned) as the
+       evidence; a market marked thin is not relied on. Where no market prices it but a model with a record does (a US recession: recession_probability, which says
        whether its record is usable), set probability_source 'model' and cite that call. Only where neither prices it, use
        your researched judgement and set probability_source 'judgement'.
     f. Record. Call driver_map (action record) with every finding (family, signal with its figure and date, kind

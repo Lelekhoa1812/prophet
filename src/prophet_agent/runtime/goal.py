@@ -961,6 +961,8 @@ def _harness_plan(goal: str, history: list[dict], tools: dict[str, Tool],
         return step
     if (step := _market_driver_step(goal, history, tools)) is not None:
         return step
+    if (step := _markets_step(goal, history, tools)) is not None:
+        return step
     if (step := _horizon_backtest_step(history, tools)) is not None:
         return step
     if (step := _combination_step(goal, history, tools)) is not None:
@@ -1084,6 +1086,32 @@ def _market_driver_step(goal: str, history: list[dict], tools: dict[str, Tool]) 
                 "args": {"source": target[0], "goal": goal, "horizon": max(1, horizon)},
                 "rationale": "the harness scores the domain's named outside drivers against the target series"}
     return None
+
+
+def _markets_step(goal: str, history: list[dict], tools: dict[str, Tool]) -> dict | None:
+    """Read what traded event contracts price for the target, once per query (Mission 11). Traded contracts give the decision,
+    recession and title-race probabilities that no keyless futures or bookmaker page does. A query already made, even one that
+    failed, is not made again; a target with no query (Vietnam) makes none."""
+    if "prediction_markets" not in tools:
+        return None
+    from prophet_agent import events as event_calendar
+    from prophet_agent.research import driver_families as dfam
+    target = event_calendar.target_of(dfam.detect(goal or ""), dfam.place_of(goal or ""))
+    done = {str((h.get("args") or {}).get("query")) for h in contracts.with_delegated(history)
+            if isinstance(h, dict) and h.get("kind") == "tool" and h.get("tool") == "prediction_markets"
+            and isinstance(h.get("args"), dict)}
+    for q in MARKET_QUERIES.get(target or "", ()):
+        if q not in done:
+            return {"action": "call_tool", "tool": "prediction_markets", "auto": "markets", "args": {"query": q},
+                    "rationale": "the harness reads what traded event contracts price for this target before the answer is written"}
+    return None
+
+
+# What the harness asks the event markets, by panel target (Mission 11). A target with no liquid market returns nothing, which the
+# answer states by leaving the block out.
+MARKET_QUERIES = {"AURATE": ("Reserve Bank of Australia decision",), "AUUNEMP": ("Reserve Bank of Australia decision",),
+                  "SPX": ("US recession", "S&P 500 close end of"), "GOLD": ("gold price", "US recession"),
+                  "EPL": ("English Premier League winner",)}
 
 
 LEAGUE_CODES = ((re.compile(r"premier league|\bepl\b", re.I), "E0"), (re.compile(r"\bchampionship\b", re.I), "E1"),
@@ -1787,6 +1815,11 @@ def _compose_messages(goal: str, history: list[dict], memo: Memo, context: str, 
         outside = ("A driver-scan block (every outside driver tested, its measured gain and decision) is appended after your "
                    "answer by code. Do not retype its figures or say those drivers were not retrieved; say in a sentence that "
                    "the scan was run and what it found." + ("\n\n" + outside if outside else ""))
+    from prophet_agent.runtime import market_block as _mb
+    if _mb.table_markdown(history):
+        outside = ("A block of event-market prices (traded contracts for the decision, the recession, the season's winner; each "
+                   "with its volume and address) is appended after your answer by code. Do not retype its figures; say in a "
+                   "sentence what the markets price and whether it agrees with the forecast." + ("\n\n" + outside if outside else ""))
     from prophet_agent.runtime import monthly_path
     if monthly_path.derived_markdown(history, goal):
         outside = ("A monthly table derived from the quarterly forecast is appended after your answer by code (each month "
@@ -4082,6 +4115,12 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
                                       else _dt.date.today().isoformat())
         except Exception:                 # noqa: BLE001 - the record is a side effect, never a reason to lose an answer
             pass
+        from prophet_agent.runtime import market_block
+        mkt_block = market_block.table_markdown(history)
+        if mkt_block and isinstance(result.get("answer"), str) and result["answer"].strip() and market_block.HEADER not in result["answer"]:
+            # Written by code from the stored market reads, after grounding (Mission 11): the decision, recession and title
+            # prices the answer would otherwise type.
+            result = {**result, "answer": result["answer"].rstrip() + "\n\n" + mkt_block}
         trust = contracts.trust_statement(history)
         if trust and isinstance(result.get("answer"), str) and result["answer"].strip() and "Accuracy check (computed" not in result["answer"]:
             # Written by code from the stored backtest, after grounding: the figures in it are the ledger's own.

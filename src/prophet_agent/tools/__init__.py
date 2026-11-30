@@ -22,6 +22,7 @@ from .report_tool import FORECAST_REPORT_SPEC, forecast_report_tool
 from .market_benchmark_tool import MARKET_BENCHMARK_SPEC, market_benchmark_tool
 from .event_calendar_tool import EVENT_CALENDAR_SPEC, event_calendar_tool
 from .recession_probability_tool import RECESSION_PROBABILITY_SPEC, recession_probability_tool
+from .prediction_markets_tool import PREDICTION_MARKETS_SPEC, prediction_markets_tool
 from .official_outlook_tool import OFFICIAL_OUTLOOK_SPEC, official_outlook_tool
 from .driver_scan_tool import DRIVER_SCAN_SPEC, driver_scan_tool
 from .league_backtest_tool import LEAGUE_BACKTEST_SPEC, league_backtest_tool
@@ -66,6 +67,7 @@ def default_tools(datasets: dict[str, Path] | None = None, binding: NotebookBind
         "official_outlook": (official_outlook_tool(), OFFICIAL_OUTLOOK_SPEC),
         "event_calendar": (event_calendar_tool(), EVENT_CALENDAR_SPEC),
         "recession_probability": (recession_probability_tool(), RECESSION_PROBABILITY_SPEC),
+        "prediction_markets": (prediction_markets_tool(), PREDICTION_MARKETS_SPEC),
         "driver_scan": (driver_scan_tool(), DRIVER_SCAN_SPEC),
         "league_backtest": (league_backtest_tool(), LEAGUE_BACKTEST_SPEC),
         "official_series": (official_series_tool(), OFFICIAL_SERIES_SPEC),

@@ -1,0 +1,47 @@
+"""prediction_markets: the tool reads a search answer, flags thin markets and cites the event page; the block and the auto step.
+The market answer below is synthetic."""
+import json
+
+from prophet_agent.runtime import goal, market_block
+import importlib
+from datetime import date
+
+pm = importlib.import_module("prophet_agent.tools.prediction_markets_tool")
+
+DOC = {"events": [
+    {"title": "RBA Decision in December", "slug": "rba-dec", "endDate": "2026-12-08T00:00:00Z", "volume": "123958", "active": True,
+     "closed": False, "markets": [
+        {"groupItemTitle": "No change", "question": "q1", "outcomes": json.dumps(["Yes", "No"]),
+         "outcomePrices": json.dumps(["0.97", "0.03"]), "bestBid": 0.97, "bestAsk": 0.98, "volumeNum": 90000},
+        {"groupItemTitle": "25 bps cut", "question": "q2", "outcomes": json.dumps(["Yes", "No"]),
+         "outcomePrices": json.dumps(["0.02", "0.98"]), "bestBid": 0.0, "bestAsk": 0.3, "volumeNum": 900}]},
+    {"title": "Old", "slug": "old", "endDate": "2025-01-01T00:00:00Z", "volume": "5", "markets": []},
+    {"title": "Closed", "slug": "c", "endDate": "2027-01-01T00:00:00Z", "closed": True, "markets": []}]}
+
+
+def _get(url):
+    assert "gamma-api" in url and "q=RBA" in url
+    return json.dumps(DOC).encode()
+
+
+def test_the_tool_flags_thin_markets_and_cites_the_page():
+    r = pm._run({"query": "RBA decision"}, "k", get=lambda u: _get(u.replace("RBA+decision", "RBA")), today=date(2026, 11, 30))
+    assert r["found"] == 1
+    e = r["events"][0]
+    assert e["url"] == "https://polymarket.com/event/rba-dec" and e["markets"][0]["label"] == "No change"
+    assert e["markets"][0]["thin"] is False and e["markets"][1]["thin"] is True       # low volume and a wide gap
+    assert abs(e["markets"][0]["yes"] - 0.975) < 1e-9                                  # the mid of bid and ask
+    assert "thin" in json.dumps(pm.observe(r))
+
+
+def test_the_block_lists_liquid_events_and_the_step_asks_once_per_query():
+    r = pm._run({"query": "RBA decision"}, "k", get=lambda u: _get(u.replace("RBA+decision", "RBA")), today=date(2026, 11, 30))
+    h = [{"kind": "tool", "tool": "prediction_markets", "args": {"query": "Reserve Bank of Australia decision"}, "full": r}]
+    text = market_block.table_markdown(h)
+    assert market_block.HEADER in text and "No change" in text and "97.5%" in text and "(thin)" in text
+    assert market_block.table_markdown([]) == ""
+    tools = {"prediction_markets": object()}
+    goal_text = "Find Australia's official interest rate (the Reserve Bank of Australia cash rate target) and forecast it over the next 5 years"
+    assert goal._markets_step(goal_text, [], tools)["args"]["query"] == "Reserve Bank of Australia decision"
+    assert goal._markets_step(goal_text, h, tools) is None
+    assert goal._markets_step(goal_text, [], {}) is None
