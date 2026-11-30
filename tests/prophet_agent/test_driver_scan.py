@@ -97,7 +97,7 @@ def test_the_scan_scores_each_fetched_driver_and_says_why_others_were_not(saved)
     ids = [d["id"] for d in out["drivers"]]
     assert "IRSTCI01AUM156N" in ids and "DCOILBRENTEU" in ids
     why = {n["id"]: n["reason"] for n in out["not_scored"]}
-    assert "ReadTimeout" in why["UNRATE"] and "overlaps the target for 9 periods" in why["IRLTLT01AUM156N"]
+    assert "ReadTimeout" in why["UNRATE"] and "overlaps the target for 8 periods" in why["IRLTLT01AUM156N"]
     row = next(d for d in out["drivers"] if d["id"] == "IRSTCI01AUM156N")
     assert row["lag_periods"] == 1 and row["points"] == len(dates) - 1 and row["verdict"]["decision"]
     assert row["horizon_scored"] <= 24 and eng.past_seen > 0

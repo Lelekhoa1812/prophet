@@ -29,8 +29,15 @@ RBA_CSV = "https://www.rba.gov.au/statistics/tables/csv/{table}-data.csv"
 QUARTERLY_LAG_DAYS = 92
 
 
-def _d(family: str, sid: str, label: str) -> dict[str, str]:
-    return {"family": family, "id": sid, "label": label, "url": FRED_CSV.format(id=sid)}
+# OECD monthly series reach FRED six to eight weeks after their month; the scan's one-period shift covers four.
+OECD_LAG_DAYS = 45
+
+
+def _d(family: str, sid: str, label: str) -> dict[str, Any]:
+    row: dict[str, Any] = {"family": family, "id": sid, "label": label, "url": FRED_CSV.format(id=sid)}
+    if "OECD" in label:
+        row["lag_days"] = OECD_LAG_DAYS
+    return row
 
 
 def _rba(family: str, table: str, sid: str, label: str) -> dict[str, Any]:
@@ -54,7 +61,11 @@ _VIX = _d("volatility", "VIXCLS", "CBOE VIX, S&P 500 30-day implied volatility (
 # data to within three months of that date. Series that did not fetch are not listed: no keyless monthly gold price, no
 # Vietnamese quarterly labour series, no China industrial output or ISM (404).
 _AU_CLI = _d("activity", "AUSLOLITOAASTSAM", "Australia OECD composite leading indicator (monthly)")
-_AU_HOUSE = _d("financial_conditions", "QAUR628BIS", "Australia real residential property prices, BIS (quarterly)")
+# A FRED quarterly series is stamped at its quarter's start and published a quarter or more after its end: read it from six
+# months after the stamp, never from the stamp itself (the scan aligns by date).
+FRED_QUARTERLY_LAG_DAYS = 183
+_AU_HOUSE = {**_d("financial_conditions", "QAUR628BIS", "Australia real residential property prices, BIS (quarterly)"),
+             "lag_days": FRED_QUARTERLY_LAG_DAYS}
 _CN_CLI = _d("global_spillover", "CHNLOLITOAASTSAM", "China OECD composite leading indicator (monthly)")
 _CN_RATE = _d("global_spillover", "IR3TIB01CNM156N", "China 3-month interbank rate (monthly, OECD)")
 _EPU_US = _d("geopolitics", "USEPUINDXM", "US economic policy uncertainty index (monthly)")
@@ -91,7 +102,14 @@ CANDIDATES: dict[str, dict[str, list[dict[str, str]]]] = {
               _d("inflation", "T10YIE", "US 10-year breakeven inflation (daily)"),
               {**_VIX, "family": "risk_appetite"}, {**_BRENT, "family": "inflation"}, _GVZ, _EPU_US, _M2, {**_BAA, "family": "risk_appetite"},
               {**_US_RATES, "family": "monetary_policy"}, _d("monetary_policy", "T10Y2Y", "US 10-year less 2-year yield (daily)"),
-              _US_CPI],
+              _US_CPI,
+              # Mission 11 batch 2 (fetched keyless 2026-11-30): liquidity, the term premium, forward inflation and public debt,
+              # the families the gold list lacked (fiscal_policy had none).
+              _d("monetary_policy", "WALCL", "Federal Reserve total assets (weekly)"),
+              _d("real_rates", "THREEFYTP10", "US 10-year Treasury term premium, ACM (daily)"),
+              _d("inflation", "T5YIFR", "US 5-year, 5-year forward inflation expectation (daily)"),
+              {**_d("fiscal_policy", "GFDEGDQ188S", "US federal debt as a share of GDP (quarterly)"),
+               "lag_days": FRED_QUARTERLY_LAG_DAYS}],
     },
     "equity_index": {
         "*": [{**_US10Y, "family": "monetary_policy"}, _d("financial_conditions", "T10Y2Y", "US 10-year less 2-year yield (daily)"),

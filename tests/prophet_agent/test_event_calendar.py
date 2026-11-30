@@ -114,14 +114,32 @@ def test_calendar_holds_no_licence_wording():
 
 
 def test_catalogue_families_are_known_to_their_domain_and_ids_are_unique():
-    """Mission 11: every registered driver names a family its domain knows, once; twelve per domain at most."""
+    """Mission 11: every registered driver names a family its domain knows, once; at most the scan's cap per domain."""
     from prophet_agent.opendata import driver_series as ds
     from prophet_agent.research import driver_families as df
+    import importlib
+    MAX_DRIVERS = importlib.import_module("prophet_agent.tools.driver_scan_tool").MAX_DRIVERS
     for dom, place in [("labour_market", "Australia"), ("labour_market", "Vietnam"), ("policy_rate", "Australia"),
                        ("precious_metal", None), ("equity_index", None)]:
         keys = {f["key"] for f in df.DOMAINS[dom]["families"]}
         rows = ds.candidates(dom, place)
-        assert 8 <= len(rows) <= 12, (dom, place, len(rows))
+        assert 8 <= len(rows) <= MAX_DRIVERS, (dom, place, len(rows))
         assert len({c["id"] for c in rows}) == len(rows)
         assert {c["family"] for c in rows} <= keys, (dom, [c for c in rows if c["family"] not in keys])
         assert len({c["family"] for c in rows}) >= 6
+
+
+def test_quarterly_fred_series_are_read_from_six_months_after_their_stamp():
+    from prophet_agent.opendata import driver_series as ds
+    for dom, place, sid in [("precious_metal", None, "GFDEGDQ188S"), ("policy_rate", "Australia", "QAUR628BIS")]:
+        row = next(c for c in ds.candidates(dom, place) if c["id"] == sid)
+        assert row["lag_days"] == ds.FRED_QUARTERLY_LAG_DAYS == 183
+
+
+def test_oecd_monthly_series_carry_their_publication_lag():
+    from prophet_agent.opendata import driver_series as ds
+    rows = [c for dom, place in [("labour_market", "Australia"), ("policy_rate", "Australia")] for c in ds.candidates(dom, place)
+            if "OECD" in c["label"]]
+    assert rows and all(c["lag_days"] == ds.OECD_LAG_DAYS for c in rows)
+    assert not any("lag_days" in c for c in ds.candidates("precious_metal", None) if "OECD" not in c["label"]
+                   and c["id"] != "GFDEGDQ188S")
