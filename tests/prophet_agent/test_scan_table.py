@@ -35,3 +35,12 @@ def test_no_scan_or_no_scored_driver_gives_nothing_and_families_keep_order():
     assert st.table_markdown([_scan([{"id": "X", "family": "f", "label": "x"}])]) == ""
     h = [_scan([_drv("A", "b_fam", 0.1), _drv("B", "a_fam", 0.1), _drv("C", "b_fam", 0.1)])]
     assert st.families(h) == ["b_fam", "a_fam"]
+
+
+def test_the_block_says_when_a_driver_was_dropped_for_not_helping_on_the_latest_windows():
+    from prophet_agent.runtime import scan_table
+    row = {"id": "A", "label": "Dollar", "family": "financial_conditions", "points": 120, "horizon_scored": 12,
+           "verdict": {"decision": "no evidence", "mase_gain_pct": 4.0, "wins": 8, "folds": 12}}
+    full = {"drivers": [row], "family": {"tested": 1, "dropped_by_held_out": ["A"]}}
+    text = scan_table.table_markdown([{"kind": "tool", "tool": "driver_scan", "result": full, "full": full}])
+    assert "did not help on the latest windows" in text

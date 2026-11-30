@@ -186,7 +186,7 @@ def test_an_adopted_driver_is_handed_over_as_a_past_covariate_file(saved, monkey
     source, dates = saved
     monkeypatch.setattr(driver_scan_tool, "_score", lambda y, x, name, h, eng: (
         {"table": [{"name": "with_covariates", "decision": "adopt" if name == "IRSTCI01AUM156N" else "no evidence",
-                    "gain_pct": 6.0}], "fold_count": 10}, h))
+                    "gain_pct": 6.0, "fold_diffs": [0.1] * 10}], "fold_count": 10}, h))
     seen = {}
 
     def save(name, ds_, target, covs):

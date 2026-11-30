@@ -87,7 +87,28 @@ def test_family_drops_a_lab_adoption_that_fails_the_correction():
 
 
 def test_family_keeps_a_strong_adoption():
-    scored = [{"id": "A", "verdict": {"decision": "adopt", "p_value": 0.001}},
+    scored = [{"id": "A", "verdict": {"decision": "adopt", "p_value": 0.001, "fold_diffs": [0.1] * 12}},
               {"id": "B", "verdict": {"decision": "no evidence", "p_value": 0.5}}]
     fam = dst._adjust_family(scored)
     assert scored[0]["verdict"]["decision"] == "adopt" and fam["adopted"] == 1
+    assert scored[0]["verdict"]["held_out"]["confirmed"] is True
+
+
+def test_held_out_confirmation_needs_the_latest_folds_to_agree():
+    """M11-3: chosen on the whole walk-forward, confirmed on the period after the earlier folds."""
+    from prophet_agent.forecast.discovery import confirm_held_out
+    early_only = [0.3] * 8 + [-0.1, -0.2, 0.0, -0.1]          # the gain was earlier; the latest four folds do not show it
+    assert confirm_held_out(early_only)["confirmed"] is False
+    late = [-0.05] * 8 + [0.2, 0.1, 0.3, -0.01]
+    got = confirm_held_out(late)
+    assert got["confirmed"] is True and got["folds"] == 4 and got["wins"] == 3
+    assert confirm_held_out([0.1] * 5)["confirmed"] is False and "too few" in confirm_held_out([0.1] * 5)["reason"]
+    assert confirm_held_out(None)["confirmed"] is False
+
+
+def test_family_drops_an_adoption_the_latest_folds_do_not_confirm():
+    scored = [{"id": "A", "verdict": {"decision": "adopt", "p_value": 0.001, "fold_diffs": [0.3] * 8 + [-0.1] * 4}},
+              {"id": "B", "verdict": {"decision": "no evidence", "p_value": 0.5}}]
+    fam = dst._adjust_family(scored)
+    assert scored[0]["verdict"]["decision"] == "no evidence" and fam["dropped_by_held_out"] == ["A"] and fam["adopted"] == 0
+    assert "not confirmed" in scored[0]["verdict"]["reason"]

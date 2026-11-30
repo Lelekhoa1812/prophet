@@ -15,6 +15,8 @@ from __future__ import annotations
 import numpy as np
 
 ADOPT_Q = 0.10        # false-discovery rate for adopting a driver among those tested
+HELD_OUT_SHARE = 1 / 3   # the latest share of the walk-forward folds is the period a driver is confirmed on
+HELD_OUT_MIN = 3         # fewer later folds than this cannot confirm anything
 MIN_SHIFT = 2
 
 
@@ -60,3 +62,24 @@ def circular_shift_test(target_changes: list[float], driver_changes: list[float]
 
 def expected_false_adoptions(n_tested: int, alpha: float = 0.05) -> float:
     return round(n_tested * alpha, 2)
+
+
+def confirm_held_out(fold_diffs: list[float] | None, share: float = HELD_OUT_SHARE, min_folds: int = HELD_OUT_MIN) -> dict:
+    """Does a driver that was chosen on the whole walk-forward also help on its latest folds?
+
+    Mission 11, M11-3: a discovered series is scored on a period after the one it was chosen on and adopted only if it helps
+    there. ``fold_diffs`` are the per-fold MASE differences against the series without the driver, oldest origin first
+    (positive: the driver has the lower error). The latest ``share`` of the folds, at least ``min_folds``, is the held-out
+    period; it confirms when the driver wins more than half of those folds and its mean difference is positive. Returns
+    {confirmed, folds, wins, mean_diff, reason}; with too few folds it does not confirm."""
+    d = [float(x) for x in (fold_diffs or []) if x is not None and np.isfinite(x)]
+    k = max(min_folds, int(round(len(d) * share)))
+    if len(d) < 2 * min_folds:
+        return {"confirmed": False, "folds": len(d), "wins": None, "mean_diff": None,
+                "reason": f"{len(d)} folds, too few to hold out the latest {min_folds} and still choose on the earlier ones"}
+    late = d[-k:]
+    wins, mean = int(sum(x > 0 for x in late)), float(np.mean(late))
+    ok = wins * 2 > len(late) and mean > 0
+    return {"confirmed": ok, "folds": len(late), "wins": wins, "mean_diff": round(mean, 4),
+            "reason": (f"on the latest {len(late)} folds the driver wins {wins} and its mean MASE difference is {mean:+.4f}"
+                       + ("" if ok else "; not confirmed after the period it was chosen on"))}

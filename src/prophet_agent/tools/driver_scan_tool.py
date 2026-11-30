@@ -27,7 +27,7 @@ from prophet_agent.opendata import market
 from prophet_agent.opendata.market_benchmark import parse_close
 from prophet_agent.research import driver_families as dfam
 from prophet_agent.runtime.runner import Tool
-from prophet_agent.forecast.discovery import ADOPT_Q, bh_adjust, expected_false_adoptions
+from prophet_agent.forecast.discovery import ADOPT_Q, bh_adjust, confirm_held_out, expected_false_adoptions
 from prophet_agent.sandbox.runner import run_python
 from prophet_agent.tools.lab_tool import _LazyEngine, _timesfm
 from prophet_agent.tools.series_io import SOURCE_HELP, resolve_series, run_dates
@@ -75,7 +75,7 @@ def _verdict(res: dict) -> dict:
         return {"decision": "not scored", "reason": str(why)[:200]}
     return {"mase_gain_pct": row.get("gain_pct"), "pinball_gain_pct": row.get("pinball_gain_pct"), "wins": row.get("wins"),
             "folds": res.get("fold_count"), "decision": row.get("decision"), "interval_pct": row.get("interval_pct"),
-            "p_value": row.get("wilcoxon_p")}
+            "p_value": row.get("wilcoxon_p"), "fold_diffs": row.get("fold_diffs")}
 
 
 def _score(values: list[float], cov: list[float], name: str, horizon: int, engine: Any) -> tuple[dict, int]:
@@ -106,9 +106,23 @@ def _adjust_family(scored: list[dict]) -> dict:
             s["verdict"]["reason"] = (f"lab adoption (p {s['verdict'].get('p_value')}) does not survive the false-discovery "
                                       f"correction across {sum(v is not None for v in q)} drivers tested (q {qv:.3f} > {ADOPT_Q})")
             dropped.append(s["id"])
+    # M11-3: an adoption that survived the correction is confirmed on the latest folds, the period after the earlier ones it was
+    # chosen on; one that does not help there is dropped.
+    unconfirmed = []
+    for s in scored:
+        v = s["verdict"]
+        if v.get("decision") != "adopt":
+            continue
+        held = confirm_held_out(v.get("fold_diffs"))
+        v["held_out"] = held
+        if not held["confirmed"]:
+            v["decision"] = "no evidence"
+            v["reason"] = f"adopted on the whole walk-forward but not confirmed on the latest folds: {held['reason']}"
+            unconfirmed.append(s["id"])
     tested = sum(v is not None for v in q)
     return {"tested": tested, "adopted": sum(s["verdict"].get("decision") == "adopt" for s in scored), "q_limit": ADOPT_Q,
-            "dropped_by_correction": dropped, "expected_false_adoptions_uncorrected": expected_false_adoptions(tested)}
+            "dropped_by_correction": dropped, "dropped_by_held_out": unconfirmed,
+            "expected_false_adoptions_uncorrected": expected_false_adoptions(tested)}
 
 
 def _run(args: dict, _key: str, engine_factory: Callable[[], Any] | None = None,

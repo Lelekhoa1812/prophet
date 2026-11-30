@@ -57,6 +57,7 @@ def table_markdown(history: Any) -> str:
     tested = fam.get("tested") if isinstance(fam.get("tested"), int) else len(rows)
     adopted = [d for d in rows if d["verdict"].get("decision") == "adopt"]
     dropped = fam.get("dropped_by_correction") or []
+    unconfirmed = fam.get("dropped_by_held_out") or []
     fams = families(history)
     horizon = rows[0].get("horizon_scored")
     folds = rows[0]["verdict"].get("folds")
@@ -71,7 +72,9 @@ def table_markdown(history: Any) -> str:
             for d in adopted) + ".")
     else:
         lines.append("None improved the forecast on the corrected test, so no driver moved the centre line."
-                     + (f" {len(dropped)} passed the uncorrected test and were dropped by the correction." if dropped else ""))
+                     + (f" {len(dropped)} passed the uncorrected test and were dropped by the correction." if dropped else "")
+                     + (f" {len(unconfirmed)} passed the corrected test but did not help on the latest windows, the period after "
+                        "the earlier ones they were chosen on, and were dropped." if unconfirmed else ""))
     lines += ["", "| Family | Driver | Periods | MASE gain | Windows won | Decision |", "|---|---|---|---|---|---|"]
     for d in rows:
         v = d["verdict"]

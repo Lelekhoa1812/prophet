@@ -516,6 +516,9 @@ def _row(name: str, kind: str, sc: dict[str, np.ndarray], d_sc: dict[str, np.nda
         "wins": None if pair is None else pair["wins"],
         "interval_pct": None if pair is None else [_round(pair["lo"] * 100, 2), _round(pair["hi"] * 100, 2)],
         "wilcoxon_p": None if pair is None else _round(pair["p"], 4),
+        # Per-fold MASE difference against the default, oldest origin first (positive: the candidate has the lower error). The
+        # driver scan confirms an adoption on the latest folds with it (Mission 11, M11-3).
+        "fold_diffs": None if pair is None else [_round(float(x), 4) for x in (d_sc["mase"] - sc["mase"])],
         "smape_pct": _round(_nanmean(sc["smape"]), 2),
         "decision": decision,
     }
