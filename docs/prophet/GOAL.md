@@ -2848,3 +2848,26 @@ split is the only guard), the NFCI series is revised so its record is optimistic
 latest origin the model reads NFCI -0.44 and a 10.9 % probability (the spread's own figure, 25.8 %, is not used).
 **Still open:** a model probability for non-recession branches (policy-rate surprise, geopolitical shock), which have no
 keyless market or record; those stay judgement and the answer says so.
+
+**M11-6 conditional models (met by design, verified in code 2026-11-30).** Every conditional model in the pool (reaction function,
+output gap, gold real-yield and dollar, equity curve and credit, risk-index, positioning) is a direct regression of the k-step
+change on features known at the origin (`direct_candidate`, `risk_covariate_candidate`, `positioning_candidate`), so no future
+driver path is forecast and the driver's forecast error is already inside the walk-forward residuals that set each candidate's
+band (`banded`, `_walk_scale`). A separate driver-error term would count it twice.
+
+**Live audit of round 20261130-153905 (pre-Mission 11 code) and repairs (2026-11-30).** Four of six targets ended partial:
+- VNUNEMP: the composer typed its own monthly table (3-decimal bounds that widened month by month, ending 2028-06) beside the
+  code-written monthly path; six figures were unverified and two contract checks failed. Repair: `strip_month_tables` drops a
+  composer-typed month table when the code's table will be appended.
+- AURATE and GOLD: the members sentence the harness writes carried a derived spread and share ("spread 7.01 is 119 % of the
+  band"), unverified figures. The sentence now states the comparison in words. GOLD also tripped `answer_total_withheld` on an
+  unclosed quoted headline; AURATE on "total probability 1.0". Both are no longer read as totals of the measure. (A second
+  `_QUOTED` in `grounding.py` had hidden the first; the total check now has its own `_QUOTED_SOURCE`.)
+- EPL: the fixtures site held four round-12 results football-data lacked; they were neither played nor remaining, so every
+  club's season was four matches short. Played fixture rows the results lack now join the results. The evaluator refused the
+  finish three times for outright-odds and injury lanes that had searched and found nothing (bot checks); those lane reports are
+  now pinned to the evaluator as research done.
+Not repaired: no keyless bookmaker outright odds, injuries or per-club transfer spend for EPL (all sources behind bot checks or
+JavaScript). Club Elo's page (`https://clubelo.com/ENG`, following the redirect) is reachable and lists all 20 Elo ratings and its
+own title chances (Arsenal 53 % on 2026-11-29 against the simulation's 75.5 %); its API is not reachable and gives no history to
+backtest, so Elo is not a model input and not yet a benchmark in the answer.
