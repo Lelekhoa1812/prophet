@@ -87,3 +87,17 @@ def test_the_models_own_figure_beside_a_market_price_is_not_read_as_the_markets(
     mixed = "Polymarket prices Arsenal at 73.5% while the simulation gives Liverpool 6.8%."
     assert contracts._market_quotes(mixed, hist) == []
     assert contracts._market_quotes("The simulation gives Liverpool 6.8%.", hist) == []
+
+
+def test_a_market_sentence_with_no_stored_price_is_blocked():
+    """Round 20261130-221938 (SPX): '~20-25%' stood above a block whose price was 2.8%."""
+    from prophet_agent.runtime import contracts
+    ev = {"title": "US recession by end of 2026?", "url": "https://polymarket.com/event/r", "coherent": True,
+          "markets": [{"label": "US recession by end of 2026?", "yes": 0.028, "thin": False}]}
+    hist = [{"kind": "tool", "tool": "prediction_markets", "result": {"events": [ev]}, "full": {"as_of": "d", "events": [ev]}}]
+    bad = "Prediction markets price a US recession by end-2026 at ~20-25%, broadly consistent with the forecast."
+    assert contracts._market_quotes(bad, hist)
+    ok = "Prediction markets price a US recession by end-2026 at 2.8%, consistent with the 10.9% model probability."
+    assert contracts._market_quotes(ok, hist) == []
+    words = "Prediction markets see a recession as unlikely, which agrees with the forecast."
+    assert contracts._market_quotes(words, hist) == []

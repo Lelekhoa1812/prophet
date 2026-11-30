@@ -1821,8 +1821,10 @@ def _compose_messages(goal: str, history: list[dict], memo: Memo, context: str, 
     from prophet_agent.runtime import market_block as _mb
     if _mb.table_markdown(history):
         outside = ("A block of event-market prices (traded contracts for the decision, the recession, the season's winner; each "
-                   "with its volume and address) is appended after your answer by code. Do not retype its figures; say in a "
-                   "sentence what the markets price and whether it agrees with the forecast." + ("\n\n" + outside if outside else ""))
+                   "with its volume and address) is appended after your answer by code. Write no market price, probability or "
+                   "percentage of your own: the block carries them (round 20261130-221938: a typed '20 to 25 per cent' "
+                   "recession price stood above the block's 2.8). Say in a sentence, in words, whether the markets' view "
+                   "agrees with the forecast." + ("\n\n" + outside if outside else ""))
     from prophet_agent.runtime import monthly_path
     if monthly_path.derived_markdown(history, goal):
         outside = ("A monthly table derived from the quarterly forecast is appended after your answer by code (each month "

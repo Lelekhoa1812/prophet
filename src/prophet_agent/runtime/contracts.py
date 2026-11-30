@@ -2638,6 +2638,34 @@ def _market_prices(obs: list) -> dict[str, list[float]]:
     return out
 
 
+_MARKET_TURN = re.compile(r"\b(?:aligned|consistent|agrees?|agreeing|in line|compared|compares|against|the (?:model|simulation|forecast)|"
+                          r"this forecast|forecast'?s|our|vs\.?|versus|while|whereas|but)\b|;", re.I)
+
+
+def _market_sentence_percents(text: str, prices: dict[str, list[float]]) -> list[dict]:
+    """Blocks a sentence that says what a market prices when none of its percentages is a stored price (or its complement).
+
+    Round 20261130-221938 (SPX): "Prediction markets price a US recession by end-2026 at ~20-25%" stood above a code-written block
+    whose price was 2.8%. The part of the sentence before it turns to the forecast ("consistent with", "while the model") is read."""
+    from prophet_agent.runtime import grounding
+    stored = [100 * v for vs in prices.values() for v in vs]
+    for unit in grounding.sentences(text):
+        if not _MARKET_WORDS.search(unit):
+            continue
+        head = _MARKET_TURN.split(unit)[0]
+        tokens = [m.group(1) for m in _PERCENT.finditer(head)]
+        if not tokens:
+            continue
+        if any(_matches_value(t, v) or _matches_value(t, 100 - v) for t in tokens for v in stored):
+            continue
+        shown = ", ".join(f"{v:.1f}%" for v in sorted(set(round(x, 1) for x in stored), reverse=True)[:8])
+        return [_check("answer_market_price", False,
+                       f"the answer says what a market prices ({unit.strip()[:140]}), but none of its percentages is a stored "
+                       f"prediction_markets price (the stored prices include {shown}); write the stored price, or say in words "
+                       "that the markets agree or disagree without a figure")]
+    return []
+
+
 def _market_quotes(text: str, obs: list) -> list[dict]:
     """Blocks a price the answer gives for an outcome as a market's when it is not that market's stored price."""
     if not text or not _MARKET_WORDS.search(text):
@@ -2645,6 +2673,9 @@ def _market_quotes(text: str, obs: list) -> list[dict]:
     prices = _market_prices(obs)
     if not prices:
         return []
+    sentence = _market_sentence_percents(text, prices)
+    if sentence:
+        return sentence
     from prophet_agent.forecast.sports import club_key
     aliases: list[tuple[str, str]] = []
     for label in prices:
