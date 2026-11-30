@@ -2953,3 +2953,32 @@ outcomes summing to 1.27); they are shown nowhere. Kalshi's market list also ans
   (2) the scoring job for the adjustment ledger's helped/hurt record and the cap rule on it (M11-8); (3) held-out discovery of
   drivers (M11-3); (4) Kalshi reads beside Polymarket and the cash-rate path anchored on liquid decision prices; (5) Vietnam
   target-specific drivers; (6) gold's driver-map record (behaviour of the lead).
+
+**Mission 11, batch 6 (2026-11-30): audit of round 20261130-221938 (AURATE, AUUNEMP, GOLD, SPX verified; EPL, VNUNEMP partial).**
+First round with the event-market block, the scenario skeleton and the NFCI mixture live. Four of six verified; the two partials
+and a reading of every answer found four defects, each fixed with a test:
+- **Scenario bands (calibration defect, all missions).** `band_scale` in `forecast/scenarios.py` was applied at every step of the
+  horizon, not inside the scenario's window. AURATE sent a one-month "RBA holds through December" scenario (market probability
+  89 %, `band_scale` 0.5), so 89 % of the paths had their five-year spread halved: the delivered 10-90 range was 3.27 to 6.45
+  against the base combination's 1.60 to 7.41 at the same date. SPX carried 1.2 and 1.5 scales on 6 to 24 month scenarios the
+  same way. The scale now follows the scenario's own ramp and fade, and is the base spread elsewhere.
+- **EPL, a misquoted market price.** The answer gave "Polymarket implies Arsenal 73.5 %, Liverpool 14.8 %, Man City 7.6 %, Chelsea
+  3.8 %, Tottenham 1.9 %, Brighton 1.5 %". The stored prices were 13.2, 5.0, 1.8, 0.8 and 3.9. Every figure appears somewhere in
+  the evidence (14.8 is City's simulated title chance), so grounding passed them. New check `answer_market_price`: a figure the
+  answer gives for an outcome on a line that names a market is read against that market's stored price for the outcome. The
+  partial itself was the opposite fault: a sentence giving the market's 73.5 % for Arsenal was read as the simulation's
+  probability. A line naming a market, bookmaker, odds or a rating is exempt from the simulated-probability check, and the
+  market check covers it.
+- **VNUNEMP stopped one call short.** `fundamentals_covered` failed three times with a different list of what was missing each
+  time ("no driver map" and scenarios, then scenarios only, with the exact call to make). The stop rule compared check names,
+  so the third finish ended the mission partial. A shorter or changed list of what is missing now counts as progress (the cap of
+  five blocks still applies).
+- **Vietnam sources.** The family hints named ABS 6202, RBA H5, FRED UNRATE and "Vietnam inflation latest release trimmed mean".
+  A place with its own entry in `PLACE_FAMILIES` (Vietnam: the statistics office's labour force survey and CPI, the State Bank,
+  PMI, trade and FDI, US tariffs) now gets its own data and queries.
+- **Not changed, measured earlier:** the cash-rate combination still carries a drift member that ends at 9.6 % in five years
+  (weight 10.6 %), and its centre (5.29 %) sits above the market path and the reaction function. The weights are the backtest's.
+- **Open, in order:** (1) a round on this code (the next round starts after 00:20 and serves the commit then at the head);
+  (2) the scoring job for the adjustment ledger (M11-8); (3) held-out discovery of drivers (M11-3); (4) Kalshi beside
+  Polymarket; (5) gold's driver-map record; (6) the EPL result files were three weeks stale (110 matches, through 8 November);
+  the answer says so, but the source's update lag is not measured.
