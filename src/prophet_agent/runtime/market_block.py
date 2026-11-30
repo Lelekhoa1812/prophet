@@ -10,6 +10,7 @@ figures are the tool's own; the composer is told it will be there.
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 HEADER = "What event markets priced (prices of traded contracts read from a public market, not forecasts of this system)"
@@ -43,6 +44,65 @@ def _sim_title(history: list[dict]) -> dict[str, float]:
             if isinstance(r, dict) and r.get("team") and isinstance(r.get("title"), (int, float))}
 
 
+_BRACKET = re.compile(r"([\d,]+(?:\.\d+)?)\s*to\s*([\d,]+(?:\.\d+)?)")
+
+
+def implied_quantiles(markets: list[dict], levels: tuple[float, ...] = (0.1, 0.5, 0.9)) -> dict[float, float] | None:
+    """Quantiles of the distribution a set of exclusive bracket prices implies ("7,400 to 7,599.99" priced 30.5%), the mass
+    spread evenly inside each bracket and the prices of the liquid brackets scaled to sum to 1. None when fewer than five
+    brackets are liquid, or they hold under 80% of the mass (a distribution read from scraps is not one)."""
+    bins = []
+    for m in markets:
+        if not isinstance(m, dict) or m.get("thin") or not isinstance(m.get("yes"), (int, float)):
+            continue
+        g = _BRACKET.search(str(m.get("label") or ""))
+        if g:
+            lo, hi = float(g.group(1).replace(",", "")), float(g.group(2).replace(",", ""))
+            if hi > lo:
+                bins.append((lo, hi, float(m["yes"])))
+    total = sum(b[2] for b in bins)
+    if len(bins) < 5 or total < 0.8:
+        return None
+    bins.sort()
+    out, cum = {}, 0.0
+    for lv in levels:
+        cum = 0.0
+        for lo, hi, w in bins:
+            share = w / total
+            if cum + share >= lv:
+                out[lv] = lo + (hi - lo) * (lv - cum) / share if share > 0 else lo
+                break
+            cum += share
+    return out if len(out) == len(levels) else None
+
+
+def index_comparison(history: list[dict]) -> str:
+    """One sentence setting a year-end index market's implied range beside the delivered forecast's range for the same month,
+    or "" when there is no liquid bracket event or no delivered row for its month.
+
+    Motivation (Mission 11, 2026-12-01): the S&P 500 answer put its first month beside the options' range but had no market
+    reading of where the index closes the year. A bracket market on the year-end close holds the crowd's median and spread. The
+    series is a monthly average and the contract a closing price, so the sentence says so."""
+    from prophet_agent.runtime import prediction_quality
+    rows = prediction_quality.delivered_rows(history)
+    if not rows:
+        return ""
+    for as_of, e in _events(history):
+        title = str(e.get("title") or "").lower()
+        if not e.get("coherent", True) or "s&p" not in title or not e.get("ends"):
+            continue
+        q = implied_quantiles(e["markets"])
+        month = str(e["ends"])[:7]
+        row = next((r for r in rows if r["date"][:7] == month), None)
+        if not q or row is None:
+            continue
+        return (f"For {month}, the bracket market on {e.get('title')} implies a median of {q[0.5]:,.0f} and a 10-90% range of "
+                f"{q[0.1]:,.0f} to {q[0.9]:,.0f} ({e.get('url')}); the forecast's {month} centre is {row['point']:,.0f} with a "
+                f"10-90% range of {row['q10']:,.0f} to {row['q90']:,.0f}. The series is a monthly average and the contract a "
+                "closing price, so the two differ a little by construction.")
+    return ""
+
+
 def table_markdown(history: list[dict]) -> str:
     """The block, or "" when no event has a liquid market."""
     events = [(a, e) for a, e in _events(history) if e.get("coherent", True)
@@ -67,4 +127,5 @@ def table_markdown(history: list[dict]) -> str:
             lines = ["| Outcome | Market price |", "|---|---|"]
             lines += [f"| {m.get('label')} | {100 * m['yes']:.1f}% |" for m in rows]
         parts.append(head + "\n\n" + "\n".join(lines))
-    return f"{HEADER}:\n\n" + "\n\n".join(parts)
+    line = index_comparison(history)
+    return f"{HEADER}:\n\n" + "\n\n".join(parts) + (f"\n\n{line}" if line else "")

@@ -149,3 +149,22 @@ def test_a_kalshi_topic_must_be_known_and_a_market_step_asks_each_venue_once():
         h.append({"kind": "tool", "tool": "prediction_markets", "args": step["args"], "result": {"events": []}})
     assert ("fed funds rate", "kalshi") in asked and ("s&p 500 year end", "kalshi") in asked
     assert len(asked) == len(set(asked))
+
+
+def test_bracket_prices_give_an_implied_range_set_beside_the_forecast():
+    bins = [("7,000 to 7,199.99", 0.10), ("7,200 to 7,399.99", 0.20), ("7,400 to 7,599.99", 0.30),
+            ("7,600 to 7,799.99", 0.20), ("7,800 to 7,999.99", 0.10), ("8,000 to 8,199.99", 0.10)]
+    mk = [{"label": a, "yes": b, "thin": False} for a, b in bins]
+    q = market_block.implied_quantiles(mk)
+    assert 7100 < q[0.1] < 7300 and 7400 < q[0.5] < 7600 and 7800 < q[0.9] < 8100
+    assert market_block.implied_quantiles(mk[:3]) is None, "three brackets are not a distribution"
+    ev = {"title": "S&P close price end of 2026?", "url": "https://kalshi.com/markets/kxinxy#X", "ends": "2026-12-31",
+          "coherent": True, "markets": mk, "volume": 5000}
+    pack = {"kind": "tool", "tool": "scenario_forecast", "result": {"table": [
+        {"date": "2026-12-01", "median": 7384.0, "q10": 6604.0, "q90": 7780.0}]}}
+    market_call = {"kind": "tool", "tool": "prediction_markets", "result": {"events": [ev]},
+                   "full": {"as_of": "2026-11-30", "events": [ev]}}
+    line = market_block.index_comparison([pack, market_call])
+    assert "2026-12" in line and "7,384" in line and "6,604" in line and "closing price" in line
+    assert market_block.index_comparison([market_call]) == ""
+    assert line in market_block.table_markdown([pack, market_call])
