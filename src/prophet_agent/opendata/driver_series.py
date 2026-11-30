@@ -142,27 +142,16 @@ def change_corr(target: list[float], driver: list[float]) -> float | None:
 
 
 def change_corr_test(target: list[float], driver: list[float], n_perm: int = 4999, seed: int = 0) -> dict | None:
-    """The change correlation with a two-sided permutation p-value (the driver's changes shuffled, seeded), or None.
+    """The change correlation with a two-sided p-value from circular shifts of the driver's changes (seeded), or None.
 
     For a series too short for the control lab (Vietnam's 27 quarters, round 20261129-232627): what can be measured is
-    whether the lagged driver's changes move with the target's, and how often a shuffle does as well. It is a lead-lag
-    association on few points, not a forecast gain."""
-    import random
+    whether the lagged driver's changes move with the target's, and how often a shifted copy does as well. Shifting keeps the
+    driver's own autocorrelation (an iid shuffle destroyed it and understated the p-value, Mission 11 audit). It is a
+    lead-lag association on few points, not a forecast gain."""
+    from prophet_agent.forecast.discovery import circular_shift_test
     dt = [b - a for a, b in zip(target, target[1:])]
     dd = [b - a for a, b in zip(driver, driver[1:])]
-    r = _pearson(dt, dd)
-    if r is None:
-        return None
-    rng = random.Random(seed)
-    hits = 0
-    for _ in range(n_perm):
-        shuffled = dd[:]
-        rng.shuffle(shuffled)
-        c = _pearson(dt, shuffled)
-        if c is not None and abs(c) >= abs(r) - 1e-12:
-            hits += 1
-    return {"change_corr": round(r, 3), "p_value": round((hits + 1) / (n_perm + 1), 4), "changes": len(dt),
-            "permutations": n_perm}
+    return circular_shift_test(dt, dd, n_perm=n_perm, seed=seed)
 
 
 def describe(c: dict[str, Any]) -> str:

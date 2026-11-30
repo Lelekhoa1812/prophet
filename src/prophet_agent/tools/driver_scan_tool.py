@@ -27,6 +27,7 @@ from prophet_agent.opendata import market
 from prophet_agent.opendata.market_benchmark import parse_close
 from prophet_agent.research import driver_families as dfam
 from prophet_agent.runtime.runner import Tool
+from prophet_agent.forecast.discovery import ADOPT_Q, bh_adjust, expected_false_adoptions
 from prophet_agent.sandbox.runner import run_python
 from prophet_agent.tools.lab_tool import _LazyEngine, _timesfm
 from prophet_agent.tools.series_io import SOURCE_HELP, resolve_series, run_dates
@@ -73,7 +74,8 @@ def _verdict(res: dict) -> dict:
             next((f.get("error") for f in res.get("failed", []) if f.get("candidate") == "with_covariates"), "not run")
         return {"decision": "not scored", "reason": str(why)[:200]}
     return {"mase_gain_pct": row.get("gain_pct"), "pinball_gain_pct": row.get("pinball_gain_pct"), "wins": row.get("wins"),
-            "folds": res.get("fold_count"), "decision": row.get("decision"), "interval_pct": row.get("interval_pct")}
+            "folds": res.get("fold_count"), "decision": row.get("decision"), "interval_pct": row.get("interval_pct"),
+            "p_value": row.get("wilcoxon_p")}
 
 
 def _score(values: list[float], cov: list[float], name: str, horizon: int, engine: Any) -> tuple[dict, int]:
@@ -89,6 +91,24 @@ def _score(values: list[float], cov: list[float], name: str, horizon: int, engin
                 raise
             h //= 2
     raise ValueError(str(last_err))
+
+
+def _adjust_family(scored: list[dict]) -> dict:
+    """Benjamini-Hochberg q-values over every driver with a p-value; a lab adoption stays only at q <= ADOPT_Q.
+
+    Mission 11: the lab's Holm step spans one treatment per call, so nothing corrected across the drivers scanned."""
+    q = bh_adjust([s["verdict"].get("p_value") for s in scored])
+    dropped = []
+    for s, qv in zip(scored, q):
+        s["verdict"]["q_value"] = None if qv is None else round(qv, 4)
+        if s["verdict"].get("decision") == "adopt" and qv is not None and qv > ADOPT_Q:
+            s["verdict"]["decision"] = "no evidence"
+            s["verdict"]["reason"] = (f"lab adoption (p {s['verdict'].get('p_value')}) does not survive the false-discovery "
+                                      f"correction across {sum(v is not None for v in q)} drivers tested (q {qv:.3f} > {ADOPT_Q})")
+            dropped.append(s["id"])
+    tested = sum(v is not None for v in q)
+    return {"tested": tested, "adopted": sum(s["verdict"].get("decision") == "adopt" for s in scored), "q_limit": ADOPT_Q,
+            "dropped_by_correction": dropped, "expected_false_adoptions_uncorrected": expected_false_adoptions(tested)}
 
 
 def _run(args: dict, _key: str, engine_factory: Callable[[], Any] | None = None,
@@ -167,6 +187,7 @@ def _run(args: dict, _key: str, engine_factory: Callable[[], Any] | None = None,
         scored.append({**c, "from": dates[start][:10], "to": dates[-1][:10], "points": len(y), "horizon_scored": h,
                        "lag_periods": ds.LAG_PERIODS, "change_corr": corr, "direction": direction,
                        "data_last": rows[-1][0], "verdict": _verdict(res)})
+    family = _adjust_family(scored)
     won = [s["id"] for s in scored if s["verdict"].get("decision") == "adopt"]
     use = None
     if won:
@@ -182,11 +203,11 @@ def _run(args: dict, _key: str, engine_factory: Callable[[], Any] | None = None,
                 "past covariates (known only up to now), never future_covariates, whose values for the forecast periods "
                 "are not known")
     return {"target": name, "domain": domain, "place": place, "points": len(target), "drivers": scored,
-            "not_scored": not_scored, "adopted": won, "use": use, "candidates": "with_covariates",
+            "not_scored": not_scored, "adopted": won, "use": use, "candidates": "with_covariates", "family": family,
             "method": ("each driver is the mean of its observations in each target period, shifted one period later (known "
                        "by the end of the period before); the target is cut to the periods the driver covers; TimesFM with the "
                        "driver as a past covariate is compared with TimesFM alone on the same rolling origins (control lab, "
-                       "Holm-adjusted). change_corr is the correlation of period changes of the target and the lagged "
+                       "Holm-adjusted within a driver, then Benjamini-Hochberg across the drivers tested). change_corr is the correlation of period changes of the target and the lagged "
                        "driver; direction is its sign where |corr| >= 0.1."),
             "next": nxt}
 
@@ -206,7 +227,7 @@ def observe(result: dict) -> dict:
                      f"{v.get('pinball_gain_pct')}, wins {v.get('wins')}/{v.get('folds')}, {v.get('decision')}; change "
                      f"corr {s['change_corr']} ({s['direction']}); evidence {s['url']}")
     return {"target": result.get("target"), "domain": result.get("domain"), "place": result.get("place"),
-            "drivers": lines, "adopted": result.get("adopted"), "use": result.get("use"),
+            "drivers": lines, "adopted": result.get("adopted"), "use": result.get("use"), "family": result.get("family"),
             "scored": [{"family": s["family"], "id": s["id"], "url": s["url"], "decision": s["verdict"].get("decision"),
                         "direction": s["direction"]} for s in result.get("drivers", [])],
             "not_scored": [f"{n['id']}: {n['reason']}" for n in result.get("not_scored", [])],
