@@ -2933,3 +2933,23 @@ outcomes summing to 1.27); they are shown nowhere. Kalshi's market list also ans
 - Not done: the cash-rate path takes no input from these prices (only the next two or three meetings are liquid); a blend of the
   title price with the simulation is not built (no history to weigh it); Kalshi is not read; whether the price is a better
   probability than the NFCI model has no record yet.
+
+**Mission 11, batch 5 (2026-11-30): audit of round 20261130-213422 (AURATE, SPX, VNUNEMP verified; AUUNEMP, EPL, GOLD partial) and the live track record.**
+- AUUNEMP: the `OBS_VALUE` column hold recurred (the fix was in 8099777, after that round's code); "probabilities sum to 0.61,
+  base case 0.39" was flagged because 0.61 was derived. The complement of a printed probability (1 minus a value that is printed)
+  is no longer a new figure.
+- EPL: the finish asked for bookmaker outright odds that no keyless page gives. A liquid, coherent event-market read now counts as
+  a market benchmark in the fundamentals check.
+- GOLD: the lead ran scenario_forecast and two lanes but never recorded a driver map; the check stayed unmet. Behaviour of the
+  lead, not a defect of a check; the next rounds show whether the harness-written blocks (scan, markets) are enough.
+- **Live track record (M11-9 evidence).** Every mission that delivers a forecast appends it (dates, centre, 10-90 range per step,
+  and the unadjusted pack's when a scenario changed it) to `data/track_record/forecasts.jsonl`, once per target, day and centre.
+  `scripts/score_track_record.py` reads the observed series keyless (S&P 500 monthly splice, RBA F1.1 and H5, the Vietnam office's
+  quarterly rate) and writes `data/track_record/scores.json`: coverage of the 10-90 range, mean absolute error of the centre and of
+  the unadjusted centre, and the interval score, by months ahead (1-3, 4-12, 13+). It is the first out-of-sample record the system
+  keeps; no row has outcomes yet, so no figure is claimed. Gold and the Premier League table are not scored yet (the gold source
+  address is not stable; the table resolves in May 2027).
+- **Open, in order:** (1) a round on this code to see whether the market block, the scenario skeleton and the NFCI mixture hold;
+  (2) the scoring job for the adjustment ledger's helped/hurt record and the cap rule on it (M11-8); (3) held-out discovery of
+  drivers (M11-3); (4) Kalshi reads beside Polymarket and the cash-rate path anchored on liquid decision prices; (5) Vietnam
+  target-specific drivers; (6) gold's driver-map record (behaviour of the lead).
