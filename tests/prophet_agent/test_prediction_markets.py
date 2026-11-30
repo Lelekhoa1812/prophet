@@ -359,3 +359,15 @@ def test_three_false_positives_of_round_064721_are_not_market_claims():
     assert [c for c in contracts.check_answer(vs, hist) if c["name"] == "answer_market_price"] == []
     wrong = "Polymarket shows Arsenal at 73.5%, Manchester City at 9.0% for the title."
     assert [c for c in contracts.check_answer(wrong, hist) if c["name"] == "answer_market_price"]
+
+
+def test_a_recession_scenario_labelled_model_is_set_to_the_models_probability_without_a_citation():
+    """Round 20261201-064721 (VNUNEMP): 0.15 labelled 'model' with evidence naming a Fed projection, not the call."""
+    from prophet_agent.runtime import prediction_quality as pq
+    args = {"pack": "a" * 32, "scenarios": [
+        {"name": "Global recession (US-led)", "probability": 0.15, "probability_source": "model",
+         "evidence": "sub-agent a11, Fed SEP Sep 2026 median path"}]}
+    h = [{"kind": "tool", "tool": "recession_probability", "result": {"usable": True, "probability": 0.109}},
+         {"kind": "tool", "tool": "scenario_forecast", "args": args, "result": {"table": []}}]
+    fixed = pq.model_probability_fix(h)
+    assert fixed and fixed["scenarios"][0]["probability"] == 0.109

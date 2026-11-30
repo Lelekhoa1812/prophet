@@ -1973,6 +1973,10 @@ def model_probability_fix(history: Any) -> dict | None:
             continue
         ev = str(x.get("evidence") or "")
         cites = any(c.get("tool") == "recession_probability" for c in _cited_calls(ev, history)) or "recession_probability" in ev.lower()
+        # Round 20261201-064721 (VNUNEMP): "Global recession (US-led)", labelled 'model' with 0.15 and evidence naming a Fed
+        # projection, never cited the call, so the fix skipped it and the check held the mission. A recession scenario labelled
+        # 'model' is the recession model's.
+        cites = cites or bool(re.search(r"\brecession\b", str(x.get("name") or ""), re.I))
         p = x.get("probability")
         if cites and isinstance(p, (int, float)) and abs(float(p) - target) > 0.02:
             x["probability"], changed = round(target, 3), True
