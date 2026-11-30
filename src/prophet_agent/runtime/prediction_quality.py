@@ -2047,6 +2047,46 @@ _WORSE = re.compile(r"\b(?:not|no|worse|trail\w*|los(?:e|es|ing|t)\b|behind|unde
                     r"fail\w*|short of|did not|does not)\b", re.I)
 
 
+def _combination_overclaims(answer: str, history: Any) -> tuple[list[tuple[str, str, float]], bool]:
+    """(sentence, comparison label, backtest gain) for each sentence that claims the combination beats a comparison it lost or
+    tied, and whether a combination comparison was found at all (False: nothing to check)."""
+    for h in reversed(_flatten(history)):
+        r = _ok_result(h, "forecast_report")
+        if not isinstance(r, dict):
+            continue
+        comb = r.get("combination")
+        cb = comb.get("gains") if isinstance(comb, dict) else None
+        if not isinstance(cb, dict):
+            return [], False
+        rows = [("equal weights", re.compile(r"\bequal[\s-]*weight", re.I), cb.get("vs_equal_wis_pct")),
+                ("the best candidate so far", re.compile(r"\bbest[\s-]+(?:\w+[\s-]+)?so[\s-]+far", re.I),
+                 cb.get("vs_best_so_far_wis_pct"))]
+        if cb.get("best_single"):
+            name = str(cb["best_single"])
+            pat = re.compile(r"\btimes\s*fm\b", re.I) if name.lower().startswith("timesfm") else _alias(name)
+            rows.append((name, pat, cb.get("vs_best_single_wis_pct")))
+        sentences = re.split(r"(?<=[.;!?])\s+|\n+", answer)
+        wrong: list[tuple[str, str, float]] = []
+        for label, pat, gain in rows:
+            if not isinstance(gain, (int, float)) or gain > 0:
+                continue
+            for sent in sentences:
+                if pat.search(sent) and _BETTER.search(sent) and not _WORSE.search(sent):
+                    wrong.append((sent.strip(), label, float(gain)))
+                    break
+        # Round 20261130-163155 (AURATE): "was adopted because it improved on any single method" names no comparison, so
+        # it passed this check's patterns while claiming a gain over every candidate; a claim over "any single" method fails
+        # when the best single candidate beat the combination.
+        gb = cb.get("vs_best_single_wis_pct")
+        if isinstance(gb, (int, float)) and gb <= 0:
+            for sent in sentences:
+                if re.search(r"\b(?:any|every|each|all)\s+(?:single|individual|one)\s+(?:method|model|candidate|forecaster)", sent, re.I) \
+                        and _BETTER.search(sent) and not _WORSE.search(sent) and sent.strip() not in {w[0] for w in wrong}:
+                    wrong.append((sent.strip(), "the best single candidate", float(gb)))
+        return wrong, True
+    return [], False
+
+
 def check_combination_claims(answer: str, history: Any) -> dict | None:
     """A sentence that says the combination beats equal weights, the best candidate so far or the best single candidate
     agrees with the sign of that comparison in the backtest.
@@ -2058,36 +2098,24 @@ def check_combination_claims(answer: str, history: Any) -> dict | None:
     word of improvement and no word of shortfall fails. None without a combination or an answer."""
     if not answer:
         return None
-    for h in reversed(_flatten(history)):
-        r = _ok_result(h, "forecast_report")
-        if not isinstance(r, dict):
-            continue
-        comb = r.get("combination")
-        cb = comb.get("gains") if isinstance(comb, dict) else None
-        if not isinstance(cb, dict):
-            return None
-        rows = [("equal weights", re.compile(r"\bequal[\s-]*weight", re.I), cb.get("vs_equal_wis_pct")),
-                ("the best candidate so far", re.compile(r"\bbest[\s-]+(?:\w+[\s-]+)?so[\s-]+far", re.I),
-                 cb.get("vs_best_so_far_wis_pct"))]
-        if cb.get("best_single"):
-            name = str(cb["best_single"])
-            pat = re.compile(r"\btimes\s*fm\b", re.I) if name.lower().startswith("timesfm") else _alias(name)
-            rows.append((name, pat, cb.get("vs_best_single_wis_pct")))
-        sentences = re.split(r"(?<=[.;!?])\s+|\n+", answer)
-        wrong = []
-        for label, pat, gain in rows:
-            if not isinstance(gain, (int, float)) or gain > 0:
-                continue
-            for sent in sentences:
-                if pat.search(sent) and _BETTER.search(sent) and not _WORSE.search(sent):
-                    wrong.append(f"'{sent.strip()[:120]}' (against {label} the backtest gain was {float(gain):+.2f}%)")
-                    break
-        if not wrong:
-            return _check("combination_claims", True, "the answer's comparisons of the combination agree with the backtest")
-        return _check("combination_claims", False,
-                      "these sentences claim the combination does better than a comparison it lost or tied on the backtest: "
-                      + "; ".join(wrong[:3]) + ". State each comparison with its sign as combination_check gives it")
-    return None
+    wrong, found = _combination_overclaims(answer, history)
+    if not found:
+        return None
+    if not wrong:
+        return _check("combination_claims", True, "the answer's comparisons of the combination agree with the backtest")
+    return _check("combination_claims", False,
+                  "these sentences claim the combination does better than a comparison it lost or tied on the backtest: "
+                  + "; ".join(f"'{s[:120]}' (against {lb} the backtest gain was {g:+.2f}%)" for s, lb, g in wrong[:3])
+                  + ". State each comparison with its sign as combination_check gives it")
+
+
+def drop_combination_claims(answer: str, history: Any) -> str:
+    """The answer without the sentences that overclaim the combination (the code-written comparison sentence states each
+    comparison with its sign). A list item left empty is removed."""
+    wrong, _ = _combination_overclaims(answer, history)
+    for sent, _label, _gain in wrong:
+        answer = answer.replace(sent, "", 1)
+    return re.sub(r"(?m)^\s*[-*]\s*$\n?", "", answer)
 
 
 def check_calibration_stated(answer: str, history: Any) -> dict | None:

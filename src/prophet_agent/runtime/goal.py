@@ -3770,7 +3770,7 @@ ANSWER_SCOPED = frozenset({"answer_table_matches_data", "data_end_stated", "answ
                            "league_claims_match_fit", "market_stated", "answer_forecast_table_matches_pack",
                            "answer_ranges_match_pack", "answer_market_range_matches_benchmark",
                            "combination_stated", "calibration_stated", "risk_stated", "answer_current_rate",
-                           "members_stated"})
+                           "members_stated", "combination_claims"})
 
 
 def _gap_answer_claims(text: str, history: list[dict], goal: str) -> list[dict]:
@@ -3810,7 +3810,7 @@ STATED_FIXES = frozenset({"combination_stated", "calibration_stated", "risk_stat
 MECHANICAL_FIXES = frozenset({"answer_causes_cited", "answer_flat_claim_after_tilt", "answer_band_matches_pack",
                              "market_stated", "answer_team_probability", "answer_ranges_match_pack",
                              "answer_market_range_matches_benchmark", "answer_table_matches_data",
-                             "answer_current_rate", "answer_scan_consistent"}) | STATED_FIXES
+                             "answer_current_rate", "answer_scan_consistent", "combination_claims"}) | STATED_FIXES
 
 
 def _mechanical_fixes(text: str, history: list[dict], claims: list[dict]) -> str:
@@ -3829,6 +3829,8 @@ def _mechanical_fixes(text: str, history: list[dict], claims: list[dict]) -> str
         text = prediction_quality.fix_current_rate(text, history)
     if "answer_scan_consistent" in names:
         text = contracts.fix_scan_denials(text, history, SANDBOX_ROOT)
+    if "combination_claims" in names:
+        text = prediction_quality.drop_combination_claims(text, history)
     if "answer_band_matches_pack" in names:
         text = prediction_quality.replace_band(text, history)
     if "market_stated" in names:

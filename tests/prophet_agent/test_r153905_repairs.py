@@ -84,3 +84,30 @@ def test_lanes_that_found_nothing_are_pinned_for_the_evaluator():
     pin = goal._lane_gaps_pin(hist)
     assert "Do not return not_met" in pin and "Market prices and outright" in pin and "Strength" not in pin
     assert goal._lane_gaps_pin([]) == ""
+
+
+def _combo(gains):
+    return {"kind": "tool", "tool": "forecast_report", "args": {}, "result": {"ok": True, "combination": {"gains": gains}}}
+
+
+def test_overclaim_over_any_single_method_is_caught_and_dropped():
+    """Round 20261130-163155 (AURATE): "adopted because it improved on any single method" while the best single candidate won."""
+    hist = [_combo({"vs_equal_wis_pct": 0.5, "vs_best_so_far_wis_pct": 1.0, "vs_best_single_wis_pct": -3.48,
+                    "best_single": "mean_reversion"})]
+    answer = ("Findings.\n- The combination forecast (weights: a 15%, b 14%) was adopted because it improved on any single "
+              "method.\n- Seven methods were backtested.\n")
+    c = pq.check_combination_claims(answer, hist)
+    assert c["ok"] is False and "-3.48%" in c["detail"]
+    fixed = pq.drop_combination_claims(answer, hist)
+    assert "improved on any single" not in fixed and "Seven methods were backtested." in fixed
+    assert pq.check_combination_claims(fixed, hist)["ok"] is True
+    assert "\n-\n" not in fixed and not fixed.rstrip().endswith("-")
+
+
+def test_an_honest_comparison_is_kept():
+    hist = [_combo({"vs_equal_wis_pct": 0.5, "vs_best_so_far_wis_pct": 1.0, "vs_best_single_wis_pct": -3.48,
+                    "best_single": "mean_reversion"})]
+    ok = "The combination did worse than the best single method, mean reversion, by 3.5% on the backtest."
+    assert pq.check_combination_claims(ok, hist)["ok"] is True
+    assert pq.drop_combination_claims(ok, hist) == ok
+    assert pq.check_combination_claims("x", [{"kind": "tool", "tool": "notes", "result": {}}]) is None
