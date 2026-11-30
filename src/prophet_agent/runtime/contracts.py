@@ -2729,6 +2729,53 @@ def _market_quotes(text: str, obs: list) -> list[dict]:
     return []
 
 
+def fix_market_quotes(text: str, obs: list) -> str:
+    """The answer with each price given for an outcome as a market's set to that market's stored price, when the outcome has one.
+
+    Round 20261201-053012 (EPL): "Polymarket shows Arsenal at 73.5%, Manchester City at 5.0% and Liverpool at 8.1%" where the stored
+    price for Liverpool is 13.2%. The stored price is the fact, so the figure is replaced, not argued over. An outcome with more
+    than one stored price (a title and a top-four market) is left to the check, and a clause about the simulation is skipped as in
+    the check."""
+    prices = _market_prices(obs)
+    if not text or not prices:
+        return text
+    from prophet_agent.forecast.sports import club_key
+    aliases: list[tuple[str, str]] = []
+    for label in prices:
+        for a in {label.lower(), club_key(label)}:
+            if len(a) >= 3:
+                aliases.append((a, label))
+    aliases.sort(key=lambda t: -len(t[0]))
+    out: list[str] = []
+    for line in text.splitlines(keepends=True):
+        low = line.lower()
+        if (len(low) != len(line) or not _MARKET_WORDS.search(line) or _NOT_MARKET.search(line)
+                or _OUTSIDE_ITEM.match(line)):
+            out.append(line)
+            continue
+        cuts = [0, *[m.end() for m in _CLAUSE_BREAK.finditer(line)]]
+        ends = [*[m.start() for m in _CLAUSE_BREAK.finditer(line)], len(line)]
+        edits: dict[int, tuple[int, str]] = {}
+        for a, b in zip(cuts, ends):
+            clause = line[a:b]
+            if not _MARKET_WORDS.search(clause) and (not re.search(r"\d\s*%.*\d\s*%", clause) or _OWN_CLAUSE.search(clause)):
+                continue
+            for alias, label in aliases:
+                if len(prices[label]) != 1:
+                    continue
+                for m in re.finditer(r"(?<![\w])" + re.escape(alias) + r"(?![\w])[^\d%\n]{0,24}?(\d{1,3}(?:\.\d+)?)\s*%", low[a:b]):
+                    token = m.group(1)
+                    if _matches_value(token, 100 * prices[label][0]):
+                        continue
+                    dec = len(token.split(".")[1]) if "." in token else 0
+                    edits.setdefault(a + m.start(1), (a + m.end(1), f"{100 * prices[label][0]:.{dec}f}"))
+        for start in sorted(edits, reverse=True):
+            end, new_token = edits[start]
+            line = line[:start] + new_token + line[end:]
+        out.append(line)
+    return "".join(out)
+
+
 def _matches_value(token: str, value: float) -> bool:
     """True when a written figure is the value at its own rounding, or the value as a percentage."""
     x = float(token.replace(",", ""))

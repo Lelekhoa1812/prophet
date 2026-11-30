@@ -317,3 +317,25 @@ def test_a_market_implied_volatility_range_is_not_a_market_price_claim():
     assert contracts._MARKET_WORDS.search("Market-implied range (VIX, as of 2026-11-27): 1-month 68% band") is None
     assert contracts._MARKET_WORDS.search("a market-implied 20% chance of a cut")
     assert contracts._MARKET_WORDS.search("The market-implied probability of a cut is 40%.")
+
+
+def test_a_wrong_market_price_for_an_outcome_is_replaced_by_the_stored_price():
+    """Round 20261201-053012 (EPL): Liverpool typed at 8.1% where the stored price is 13.2%."""
+    from prophet_agent.runtime import contracts
+    text = ("The prediction-market prices (Polymarket, 2026-12-01) show Arsenal at 73.5%, Manchester City at 5.0% and Liverpool at "
+            "8.1% for the title; the simulation gives Liverpool 6.6%.\n")
+    hist = _polymarket_history()
+    assert [c["name"] for c in contracts.check_answer(text, hist)] .count("answer_market_price") == 1
+    fixed = contracts.fix_market_quotes(text, hist)
+    assert "Liverpool at 13.2%" in fixed and "Liverpool 6.6%" in fixed and "Arsenal at 73.5%" in fixed
+    assert [c for c in contracts.check_answer(fixed, hist) if c["name"] == "answer_market_price"] == []
+
+
+def test_the_mechanical_fixes_include_the_market_price_replacement():
+    from prophet_agent.runtime import contracts
+    from prophet_agent.runtime.goal import MECHANICAL_FIXES, _mechanical_fixes
+    assert "answer_market_price" in MECHANICAL_FIXES
+    hist = _polymarket_history()
+    text = "Polymarket shows Liverpool at 8.1% for the title.\n"
+    claims = [c for c in contracts.check_answer(text, hist) if c["name"] == "answer_market_price"]
+    assert claims and "13.2%" in _mechanical_fixes(text, hist, claims)

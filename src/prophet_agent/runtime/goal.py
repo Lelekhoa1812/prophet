@@ -3899,7 +3899,8 @@ STATED_FIXES = frozenset({"combination_stated", "calibration_stated", "risk_stat
 MECHANICAL_FIXES = frozenset({"answer_causes_cited", "answer_flat_claim_after_tilt", "answer_band_matches_pack",
                              "market_stated", "answer_team_probability", "answer_ranges_match_pack",
                              "answer_market_range_matches_benchmark", "answer_table_matches_data",
-                             "answer_current_rate", "answer_scan_consistent", "combination_claims"}) | STATED_FIXES
+                             "answer_current_rate", "answer_scan_consistent", "combination_claims",
+                             "answer_market_price"}) | STATED_FIXES
 
 
 def _mechanical_fixes(text: str, history: list[dict], claims: list[dict]) -> str:
@@ -3918,6 +3919,8 @@ def _mechanical_fixes(text: str, history: list[dict], claims: list[dict]) -> str
         text = prediction_quality.fix_current_rate(text, history)
     if "answer_scan_consistent" in names:
         text = contracts.fix_scan_denials(text, history, SANDBOX_ROOT)
+    if "answer_market_price" in names:
+        text = contracts.fix_market_quotes(text, history)
     if "combination_claims" in names:
         text = prediction_quality.drop_combination_claims(text, history)
     if "answer_band_matches_pack" in names:
