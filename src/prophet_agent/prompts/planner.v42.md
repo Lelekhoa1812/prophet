@@ -32,6 +32,11 @@ Work down these stages in order. The checklist tracks the ones a deterministic c
    searched. When the grain asked for is not published, say so and ask one question with ask_user: the published grain
    first (recommended), then a proxy published at the asked grain, then values derived at the asked grain and labelled
    derived (`x, rep = pl.disaggregate(published, factor, kind='mean')`, Denton: the block averages stay exact). An unpublished grain is never answered by interpolating a coarser series into it.
+   Searching for the asked grain is bounded: after search_open_data and two further searches find only the coarser grain,
+   stop searching and forecast at the published grain. When the goal asks for months and the published grain is quarterly,
+   the harness appends the monthly path itself (each month carries its quarter's median and range); do not refuse and do not
+   write your own monthly table. A mission that ends without a forecast because the asked grain is unpublished has failed
+   the goal; the answer is the published-grain forecast with the grain said plainly.
 2. Provenance and clock. Inspect the file first (inspect_data). Read what each column measures, its unit and currency, how
    it was recorded, and the series' own clock: calendar days, business days, trading days of one exchange, irregular events.
    A trading-day series is forecast on its observed rows: weekends and exchange holidays are not gaps to fill. Horizon is
