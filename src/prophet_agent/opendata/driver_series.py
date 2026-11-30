@@ -19,10 +19,27 @@ from datetime import date
 from typing import Any
 
 FRED_CSV = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={id}"
+RBA_CSV = "https://www.rba.gov.au/statistics/tables/csv/{table}-data.csv"
+# Round 20261130-101126 (AURATE): the cash rate's scan held no inflation and no activity series, the two inputs the RBA
+# sets the rate on, and the answer listed both families as "not scored (sources unreachable)". FRED's Australian CPI stops in
+# 2025-Q1, so inflation is RBA G1's trimmed mean (year-ended, quarterly) and activity H1's real GDP growth (year-ended,
+# quarterly), both fetched keyless from the RBA. Both are stamped at the quarter's end and published about four to nine
+# weeks later, so they are shifted QUARTERLY_LAG_DAYS before alignment: a quarter's figure is read from the end of the
+# month after it was published, never the month it describes.
+QUARTERLY_LAG_DAYS = 92
 
 
 def _d(family: str, sid: str, label: str) -> dict[str, str]:
     return {"family": family, "id": sid, "label": label, "url": FRED_CSV.format(id=sid)}
+
+
+def _rba(family: str, table: str, sid: str, label: str) -> dict[str, Any]:
+    return {"family": family, "id": sid, "label": label, "url": RBA_CSV.format(table=table), "format": "rba",
+            "lag_days": QUARTERLY_LAG_DAYS}
+
+
+_AU_INFLATION = _rba("inflation", "g1", "GCPIOCPMTMYP", "Australia trimmed-mean inflation, year-ended (quarterly, RBA G1)")
+_AU_GDP = _rba("activity", "h1", "GGDPCVGDPY", "Australia real GDP growth, year-ended (quarterly, RBA H1)")
 
 
 _US_RATES = _d("monetary_policy", "FEDFUNDS", "US federal funds rate (monthly)")
@@ -34,15 +51,16 @@ _VIX = _d("volatility", "VIXCLS", "CBOE VIX, S&P 500 30-day implied volatility (
 
 CANDIDATES: dict[str, dict[str, list[dict[str, str]]]] = {
     "labour_market": {
-        "Australia": [_d("monetary_policy", "IRSTCI01AUM156N", "Australia interbank overnight rate (monthly, OECD)"),
+        "Australia": [_AU_GDP, _d("monetary_policy", "IRSTCI01AUM156N", "Australia interbank overnight rate (monthly, OECD)"),
                       _d("financial_conditions", "IRLTLT01AUM156N", "Australia 10-year government bond yield (monthly, OECD)"),
                       _US_UNEMP, _BRENT],
         "*": [_US_UNEMP, _US_RATES, _BRENT, {**_USD, "family": "financial_conditions"}],
     },
     "policy_rate": {
-        "Australia": [_d("labour_market", "LRUNTTTTAUM156S", "Australia unemployment rate (monthly, OECD harmonised)"),
+        "Australia": [_AU_INFLATION, _AU_GDP,
+                      _d("labour_market", "LRUNTTTTAUM156S", "Australia unemployment rate (monthly, OECD harmonised)"),
                       _d("financial_conditions", "IRLTLT01AUM156N", "Australia 10-year government bond yield (monthly, OECD)"),
-                      {**_US_RATES, "family": "global_spillover"}, _BRENT],
+                      {**_US_RATES, "family": "global_spillover"}],
         "*": [{**_US_RATES, "family": "global_spillover"}, _US10Y, _BRENT],
     },
     "precious_metal": {
@@ -63,6 +81,14 @@ CANDIDATES: dict[str, dict[str, list[dict[str, str]]]] = {
     },
 }
 LAG_PERIODS = 1
+
+
+def shifted(rows: list[tuple[str, float]], days: int) -> list[tuple[str, float]]:
+    """Rows restamped ``days`` later: the date a figure could first be read, for series published well after their period."""
+    if not days:
+        return rows
+    from datetime import timedelta
+    return [((date.fromisoformat(str(d)[:10]) + timedelta(days=days)).isoformat(), v) for d, v in rows]
 
 
 def candidates(domain: str, place: str | None) -> list[dict[str, str]]:

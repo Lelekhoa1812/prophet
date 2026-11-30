@@ -551,3 +551,25 @@ def test_t_a_forecast_from_older_data_than_the_official_series_is_held():
     assert pq.check_newest_series([official, fc("2026-07-01")])["ok"]
     assert pq.check_newest_series([fc("2024-10-01")]) is None
     assert pq._period_start("2026-Q3") == "2026-07-01" and pq._period_start("2026-11") == "2026-11-01"
+
+
+# ---------------------------------------------------------------- U: the cash rate's scan reads inflation and GDP from the RBA
+
+
+def test_u_rba_drivers_are_parsed_and_read_a_quarter_after_their_period():
+    """Round 20261130-101126 (AURATE): inflation and activity were "not scored (sources unreachable)". Figures synthetic."""
+    import importlib
+    from prophet_agent.opendata import driver_series as ds
+    ids = [c["id"] for c in ds.candidates("policy_rate", "Australia")]
+    assert ids[:2] == ["GCPIOCPMTMYP", "GGDPCVGDPY"]
+    g1 = next(c for c in ds.candidates("policy_rate", "Australia") if c["id"] == "GCPIOCPMTMYP")
+    assert g1["format"] == "rba" and g1["lag_days"] == ds.QUARTERLY_LAG_DAYS and "g1-data.csv" in g1["url"]
+    assert ds.shifted([("2026-09-30", 3.7)], 92) == [("2026-12-31", 3.7)]
+    # the June quarter's figure (released late July) is first read in October, the September quarter's in January
+    months = ["2026-09-01", "2026-10-01", "2026-11-01", "2026-12-01", "2027-01-01"]
+    assert ds.aligned(months, ds.shifted([("2026-06-30", 3.0), ("2026-09-30", 3.7)], 92)) == [None, 3.0, 3.0, 3.0, 3.7]
+    dst = importlib.import_module("prophet_agent.tools.driver_scan_tool")
+    body = b"Title,Trimmed mean\nSeries ID,GCPIOCPMTMYP\n30-Jun-2026,3.0\n30-Sep-2026,3.7\n"
+    from prophet_agent.opendata.market_benchmark import parse_f1
+    assert parse_f1(body)["GCPIOCPMTMYP"] == [("2026-06-30", 3.0), ("2026-09-30", 3.7)]
+    assert "parse_f1" in open(dst.__file__).read()

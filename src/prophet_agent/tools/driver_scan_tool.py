@@ -121,8 +121,16 @@ def _run(args: dict, _key: str, engine_factory: Callable[[], Any] | None = None,
     scored, not_scored, aligned_by_id = [], [], {}
     for c in cands:
         try:
-            rows = parse_close(fetch(c["url"]), c["id"])
-        except (market.MarketError, ValueError) as exc:
+            body = fetch(c["url"])
+            if c.get("format") == "rba":
+                from prophet_agent.opendata.market_benchmark import parse_f1
+                rows = parse_f1(body).get(c["id"]) or []
+                if not rows:
+                    raise ValueError(f"the RBA table holds no series {c['id']}")
+            else:
+                rows = parse_close(body, c["id"])
+            rows = ds.shifted(rows, int(c.get("lag_days") or 0))
+        except (market.MarketError, ValueError, KeyError) as exc:
             not_scored.append({**c, "reason": f"not fetched: {str(exc)[:150]}"})
             continue
         cov = ds.aligned(dates, rows)
