@@ -2879,3 +2879,15 @@ scored on the 20 clubs' title probabilities (400 club-seasons). Brier 0.0220 aga
 stated 85.6 %, observed 100 % (n 3). No overconfidence is visible; the high bins are small, so this is weak evidence, not proof.
 Club Elo's 53 % for Arsenal against the simulation's 75.5 % is therefore not by itself a reason to shrink the simulation. The
 experiment script is not committed; the figures are from one run.
+
+**Audit of round 20261130-163155 and repairs (2026-11-30; round ran on ab91348, before the later fixes).** One of six verified (SPX).
+- GOLD: "(lifting the centre from ~$4,556 to $4,670)" was the composer's own subtraction of the printed weighted shift (+114)
+  from the printed scenario median; the tool's base was 4,542. A "lifting/raising ... from X to Y" clause after a scenario forecast
+  is now dropped before grounding (`drop_derived_lift`).
+- EPL: finish was judged not settled for a missing observed table, observed/derived separation and points paths, all of which the
+  harness writes after the draft. The evaluator now has a pin saying so (`_league_pin`). The engine had used 2025/26 as history
+  (962 matches between this season's teams); the composer's "three seasons" description was wrong, not the fit.
+- AURATE (members sentence and "any single method" overclaim), VNUNEMP (stall on a monthly grain that does not exist) were fixed
+  before this round's code and are awaiting a round on the new code. AUUNEMP: evaluator held on a "4.8 to 4.9 %" centre
+  description against a rising centre; wide band (2.98 to 5.97 % at 24 months) is calibrated to 76 % on 12 windows, not trimmed.
+- The cash rate keeps its drift member: removing it scored 1.2 % worse at 60 months (measured, see `NO_DRIFT_DOMAINS`).
