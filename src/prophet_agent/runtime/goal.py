@@ -966,6 +966,9 @@ def _harness_plan(goal: str, history: list[dict], tools: dict[str, Tool],
     if "scenario_forecast" in tools and (fixed := prediction_quality.model_probability_fix(history)) is not None:
         return {"action": "call_tool", "tool": "scenario_forecast", "auto": "scenario-model-probability", "args": fixed,
                 "rationale": "a scenario labelled 'model' carried a probability other than the model's own; the harness sets it"}
+    if "scenario_forecast" in tools and (fixed := prediction_quality.market_source_fix(history)) is not None:
+        return {"action": "call_tool", "tool": "scenario_forecast", "auto": "scenario-market-source", "args": fixed,
+                "rationale": "a scenario labelled 'market' cites no page that prices it; the harness labels it a judgement"}
     if (step := _horizon_backtest_step(history, tools)) is not None:
         return step
     if (step := _combination_step(goal, history, tools)) is not None:

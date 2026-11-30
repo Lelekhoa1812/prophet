@@ -2634,10 +2634,11 @@ def _team_probabilities(text: str, obs: list) -> list[dict]:
 # figure appears somewhere in the evidence (14.8% is City's simulated title chance), so grounding passed them. A price the
 # answer attributes to a market is read against that market's own price for that outcome.
 _MARKET_WORDS = re.compile(r"polymarket|prediction[- ]markets?|\bmarkets? (?:price[sd]?|impl\w+|put|gives?|has|have|show\w*)|"
-                           r"\bprice[sd]? (?:in|at|by)\b|market-implied(?! (?:paths?|forwards?|curves?|anchors?|members?|models?|rates?\b))|"
+                           r"\bprice[sd]? (?:in|at|by)\b|market-implied(?= (?:\d|probabilit|odds|chance|price|pricing|likelihood|cuts?|hikes?))|"
                            r"market prices?", re.I)
 # Round 20261201-005358 (AURATE): "Forecast centre: 4.98% - weighted blend of TimesFM, simple rules, market-implied paths and
-# structural models" names a method, not a price; "market-implied" before a method noun is left out of the market words.
+# structural models" names a method, not a price. Round 20261201-024556 (SPX): "Market-implied range (VIX, ...)" is a volatility
+# reading. "market-implied" is a market word only before a probability word or a figure.
 # Round 20261201-000122 (AURATE, AUUNEMP): "The scenario probabilities are judgement, not market prices: ... 25%" was read as a
 # sentence about what a market prices. A sentence that says the figure is not a market's, or is a judgement, is not one.
 _NOT_MARKET = re.compile(r"\bnot (?:a |the |from )?(?:market|prediction)|\bjudg(?:e)?ments?\b|\bscenario probabilit", re.I)

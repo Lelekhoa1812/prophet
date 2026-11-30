@@ -1920,6 +1920,37 @@ def check_model_probability(history: Any) -> dict | None:
                   "scenario_forecast again with probability_source 'judgement' for these scenarios and say so in the answer")
 
 
+def market_source_fix(history: Any) -> dict | None:
+    """The newest scenario_forecast arguments with each untraced 'market' probability relabelled 'judgement'; None when every
+    market probability traces, or the same arguments were already run.
+
+    Round 20261201-024556 (SPX): a Fed-cuts scenario carried 25% labelled 'market' with no page behind it, the check said so, and
+    the mission ended partial. Its own message names the fix: the probability is the lead's judgement, so it is called one. The
+    value is not changed, only what it claims to be."""
+    flat = _flatten(history)
+    sc = next((h for h in reversed(flat) if isinstance(_ok_result(h, "scenario_forecast"), dict)), None)
+    if sc is None or not isinstance(sc.get("args"), dict):
+        return None
+    scen = [dict(x) if isinstance(x, dict) else x for x in sc["args"].get("scenarios") or []]
+    texts = [_call_text(h) for h in flat
+             if h.get("kind") == "tool" and h.get("tool") not in _SELF and not h.get("error")]
+    changed = False
+    for x in scen:
+        if not isinstance(x, dict) or str(x.get("probability_source") or "").strip().lower() != "market":
+            continue
+        ev = str(x.get("evidence") or "")
+        if _traced(ev, texts) or any(_probability_in(x.get("probability"), _call_text(c)) for c in _cited_calls(ev, history)):
+            continue
+        x["probability_source"], changed = "judgement", True
+    if not changed:
+        return None
+    fixed = {**sc["args"], "scenarios": scen}
+    if any(isinstance(h.get("args"), dict) and h["args"] == fixed for h in flat
+           if h.get("kind") == "tool" and h.get("tool") == "scenario_forecast"):
+        return None
+    return fixed
+
+
 def model_probability_fix(history: Any) -> dict | None:
     """The newest scenario_forecast arguments with each 'model' probability set to the recession_probability call's, when that
     is the only thing wrong with them; None when nothing needs it, the model is not usable, or the fix is not mechanical.

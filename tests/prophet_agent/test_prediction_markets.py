@@ -172,7 +172,7 @@ def test_bracket_prices_give_an_implied_range_set_beside_the_forecast():
 
 def _scenario_history(p):
     args = {"pack": "a" * 32, "scenarios": [
-        {"name": "RBA holds", "probability": 0.6, "probability_source": "market", "evidence": "prediction_markets step 3"},
+        {"name": "RBA holds", "probability": 0.6, "probability_source": "judgement", "evidence": "prediction_markets step 3"},
         {"name": "US recession", "probability": p, "probability_source": "model", "evidence": "recession_probability step 2"}]}
     return [{"kind": "tool", "tool": "recession_probability", "result": {"usable": True, "probability": 0.109}},
             {"kind": "tool", "tool": "scenario_forecast", "args": args, "result": {"table": []}}]
@@ -290,3 +290,30 @@ def test_an_outside_context_quote_is_not_a_market_claim():
     text = ('- **RBA Rate Watch (rbaratewatch.com, 27 Nov 2026):** "Markets currently expect the cash rate to finish 2026 broadly '
             'unchanged at around 4.35%"')
     assert [c for c in contracts.check_answer(text, _polymarket_history()) if c["name"] == "answer_market_price"] == []
+
+
+def test_an_untraced_market_probability_is_relabelled_a_judgement_by_the_harness():
+    """Round 20261201-024556 (SPX): 25% labelled 'market' with no page behind it ended the mission partial."""
+    from prophet_agent.runtime import prediction_quality as pq
+    from prophet_agent.runtime.goal import _harness_plan
+    inspected = {"kind": "tool", "tool": "inspect_data", "args": {}, "result": {"file": "a.csv", "profile": {"columns": [
+        {"kind": "time", "name": "date", "duplicate_timestamps": 0}, {"kind": "number", "name": "v"}]}}}
+    args = {"pack": "a" * 32, "scenarios": [
+        {"name": "Fed cuts", "probability": 0.25, "probability_source": "market", "evidence": "web_research step 4"},
+        {"name": "Tariffs", "probability": 0.1, "probability_source": "judgement", "evidence": "web_research step 4"}]}
+    h = [inspected, {"kind": "tool", "tool": "scenario_forecast", "args": args, "result": {"table": []}}]
+    fixed = pq.market_source_fix(h)
+    assert fixed and [x["probability_source"] for x in fixed["scenarios"]] == ["judgement", "judgement"]
+    assert [x["probability"] for x in fixed["scenarios"]] == [0.25, 0.1]
+    step = _harness_plan("Forecast a thing", h, {"scenario_forecast": object()})
+    assert step and step["auto"] == "scenario-market-source"
+    h.append({"kind": "tool", "tool": "scenario_forecast", "args": fixed, "result": {"table": []}})
+    assert pq.market_source_fix(h) is None
+
+
+def test_a_market_implied_volatility_range_is_not_a_market_price_claim():
+    """Round 20261201-024556 (SPX): "Market-implied range (VIX, as of 2026-11-27): 6,900 to 7,900 (68%)" was read as a price."""
+    from prophet_agent.runtime import contracts
+    assert contracts._MARKET_WORDS.search("Market-implied range (VIX, as of 2026-11-27): 1-month 68% band") is None
+    assert contracts._MARKET_WORDS.search("a market-implied 20% chance of a cut")
+    assert contracts._MARKET_WORDS.search("The market-implied probability of a cut is 40%.")
