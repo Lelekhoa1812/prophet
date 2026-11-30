@@ -573,3 +573,19 @@ def test_u_rba_drivers_are_parsed_and_read_a_quarter_after_their_period():
     from prophet_agent.opendata.market_benchmark import parse_f1
     assert parse_f1(body)["GCPIOCPMTMYP"] == [("2026-06-30", 3.0), ("2026-09-30", 3.7)]
     assert "parse_f1" in open(dst.__file__).read()
+
+
+# ---------------------------------------------------------------- V: a figure called the target must be the target
+
+
+def test_v_the_monthly_mean_is_not_the_target_on_a_day_after_the_decision():
+    """Round 20261130-101126 (AURATE): "The RBA cash rate target was 4.83% on 30 November 2026"; the target was 4.85."""
+    dl = {"kind": "tool", "tool": "download_open_data", "args": {},
+          "result": {"target_in_force": "4.85 per cent, in force since 2026-11-04"}}
+    fc = {"kind": "tool", "tool": "forecast_report", "args": {},
+          "result": {"forecast": {"last_observed": {"date": "2026-11-01", "value": 4.83}}}}
+    bad = "The RBA cash rate target was **4.83%** on 30 November 2026."
+    assert not pq.check_current_rate(bad, [dl, fc])["ok"]
+    assert "4.85%" in pq.fix_current_rate(bad, [dl, fc])
+    assert pq.check_current_rate("November's monthly mean of the cash rate target is 4.83%.", [dl, fc])["ok"]
+    assert pq.check_current_rate("The cash rate target was 0.10% on 3 May 2022.", [dl, fc])["ok"]

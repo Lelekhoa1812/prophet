@@ -2586,3 +2586,69 @@ Still open:
 - SPX's scenarios need evidence that traces (0 of 2 applied in this round before the level check held it).
 - Research lanes come back empty when every search backend is cooling down.
 - The Shiller CAPE file ends in mid-2024, so valuation reads two years old.
+
+### Mission 10, batch 3: live round 20261130-101126 on 38e7cdf, and the repairs (2026-11-30)
+
+The first round on the round 232627 repairs took 62 minutes. Three of six missions completed with verified answers (AURATE
+23.5 minutes, GOLD 21.3, SPX 23.9), the best round so far; AUUNEMP, EPL and VNUNEMP ended partial. Read from each ledger
+and replayed with the finish checks:
+
+| Mission | What happened | Cause | Repair |
+|---|---|---|---|
+| AUUNEMP | held on answer_ranges_match_pack: "the forecast centre stays near 4.8-4.9%" | the range check read every pair in a range sentence as a band; this one is the span of the centre line (4.817 to 4.849), and the same sentence then quoted each step's own band | a pair the clause gives for the centre (centre, median, central) that spans the centre line's lowest and highest values at its written precision is not a band (commit 0a73f2e); test R |
+| AUUNEMP | held on answer_scan_consistent: "no separate spike response was measured" read as "no outliers" against the scan's 4.4 % outlier share | the denial reader took "spike" in "spike response" (of policy-uncertainty regimes) as the scan topic | a scan word that qualifies another noun (response, risk, regime, test, model ...) is not a denial of that finding (0a73f2e); test R |
+| EPL | 19 unverified figures: "Chelsea 63.2 (54-72), Newcastle 61.8 ...", "Top-four probabilities: Arsenal 98.2% ..." | the composer typed the contenders as bullet lines from memory; the simulation had Brighton fourth (65.7) and Arsenal's top-four chance at 99.6 %; strip_team_tables removed typed Markdown tables only, and only after the unverified-figure check had sent the planner back | a line about simulated outcomes that lists three or more teams and gives one a figure its simulated row does not hold gives way to the computed table, before the unverified-figure check too; correct lines (title chances, xG, squad figures) stay; replayed, unverified figures fall from 19 to 0 (da8ff64); test S |
+| VNUNEMP | official_series assembled the statistics office's rate to 2026-Q3 (2.2178); the planner then forecast ILOSTAT's rate ending 2024-Q4 (1.452), so 8 of 15 periods were past and the "latest value" was two years old | looking for a monthly series, it found ILOSTAT's longer quarterly history and used it; data_is_current held the finish but told it only to "fetch the series from a source that has the recent figures" | forecast_uses_newest_series holds a finish whose forecast data ends more than a quarter before an official_series result in the same mission, naming that series, its file and its run (c994a6c); test T |
+| AURATE (completed) | "The RBA cash rate target was 4.83% on 30 November 2026" | 4.83 is November's mean of the daily target; the target that day was 4.85; the current-rate check skipped the past tense and accepted the monthly mean | a sentence that names the target, in the present or dated on or after the decision, must give the target unless it says it is an average or monthly mean; the mechanical fix writes 4.85 (b8ed8b0); test V |
+| AURATE (completed) | inflation and activity listed as "not scored (primary sources unreachable)" | the cash rate's driver scan held neither (unemployment, the 10-year yield, US rates, Brent); FRED's Australian CPI stops in 2025-Q1 | the scan reads RBA G1's trimmed mean and H1's real GDP growth, keyless, restamped a quarter later so no figure is read before its release (2141389); test U |
+
+Repairs from the round 232627 audit, also in this batch:
+
+| Defect | Repair | Measured |
+|---|---|---|
+| The S&P 500 file served from the fixed address ended in September 2024 (CAPE 35.2); the valuation family was always "missing" | Shiller's page is read for the current ie_data.xls address (each upload sits in a new folder); the same file gives a dated valuation reading (CAPE, total-return CAPE, excess CAPE yield, 10-year yield, CAPE's percentile), marked stale after three months; a current reading covers the valuation family as researched (79ffad8); test N | real staging data on 2026-11-30: CAPE 39.37 in 2026-11, the 98.3rd percentile of months since 1881 (median 16.61); excess CAPE yield 1.13 %; 10-year yield 4.88 % |
+| SPX held four evaluations on price_level_matches_quotes (median "24,089.6") | quotes are read from the clause after the asset's name, up to the next index named; a plain year is not a level; sector sub-indices are not the S&P 500 (8c280e4); test M | replayed: 3 quotes, median 7,201.18, against the series' 7,397.88 |
+| 524 of 2,374 web_research calls (eleven rounds) returned no source; 472 were timeouts or refused connections on every backend; asked again later, 122 of 218 found sources; 254 never were | a query no backend answered, failing only on transient errors, is asked once more after 60 seconds (35fa6e0); test O | the units text appended to queries was ruled out: 22 % empty with or without it |
+| Members ending far apart read as one view (AURATE: reaction function 2.55, drift 9.56 at 60 months) | members_stated: when the members' end values spread over half the band's width, the answer gives the lowest and highest, written from the pack at the finish if missing (dc822d8); test P | replayed on round 232627: AURATE's answer already gave them; GOLD's would gain "timesfm ends at 3,939 ... real_yield_dollar_model ends at 5,333" |
+| A member's band at long horizons rested on about one independent window (the reaction function held 26 % at 60 months) | each quantile stays at least a random walk's distance from the centre, scaled by the MAD of the last 240 one-step changes (their standard deviation when the MAD is zero) (0a73f2e); test Q | the combination's interval score against no floor, real staging data, with forecast_report's settings: see the table below |
+
+The band floor, measured (2026-11-30, real staging data; combination interval score with the floor against without; 80 %
+band coverage):
+
+| Series, horizon | Change | Coverage without, with |
+|---|---|---|
+| RBA cash rate, 60 months | -2.88 % | 70.2 %, 78.0 % |
+| RBA cash rate, 24 months | -0.80 % | 79.7 %, 85.6 % |
+| RBA unemployment, 24 months | -1.04 % | 71.5 %, 74.3 % |
+| RBA unemployment, 12 months | -0.84 % | 77.4 %, 80.0 % |
+| FRED UNRATE, 24 months | -0.27 % | 65.6 %, 67.5 % |
+| FRED UNRATE, 12 months | -0.31 % | 74.0 %, 76.2 % |
+| S&P 500 (Shiller then FRED), 24 months | -0.48 % | 63.5 %, 65.0 % |
+| S&P 500, 12 months | -0.84 % | 66.0 %, 67.6 % |
+| Gold (World Bank), 12 months | -0.10 % | 72.7 %, 73.1 % |
+
+Variants not adopted: the standard deviation of the last 240 changes (cash rate -2.9 %, but FRED UNRATE +1.3 % and +4.3 %:
+the 2020 spike over-widened it) and of the last 60 or 120 (mixed). The MAD alone leaves the cash rate unchanged (most
+months' change is zero), hence the fallback.
+
+The new RBA drivers, measured (2026-11-30, real staging data; TimesFM with the driver as a past covariate against without,
+the driver scan's folds; change correlation with a 999-permutation p-value):
+
+| Target, horizon | Driver | MASE gain | Verdict | Change correlation |
+|---|---|---|---|---|
+| Cash rate, 24 months | trimmed-mean inflation (G1), 3.7 % in 2026-Q3 | -6.51 % | no evidence | 0.109 (p 0.033) |
+| Cash rate, 24 months | real GDP growth (H1), 2.1 % in 2026-Q2 | -4.40 % | no evidence | 0.000 (p 0.99) |
+| Cash rate, 24 months | unemployment (OECD) | +3.90 % | no evidence | -0.206 (p 0.001) |
+| Cash rate, 24 months | 10-year yield (OECD) | +4.82 % | no evidence | 0.202 (p 0.001) |
+| AU unemployment, 12 months | real GDP growth (H1) | +0.26 % | no evidence | 0.022 (p 0.61) |
+| AU unemployment, 12 months | US unemployment | +10.03 % | no evidence (interval -0.01 to 24.8) | 0.229 (p 0.001) |
+
+None clears the lab's adoption test. Inflation is well above the band (3.7 % against 2 to 3 %), and the hikes of 2026 follow
+from it, but as a covariate of TimesFM over 24 months it does not improve the forecast; the reaction function, which uses it
+directly, is in the combination at 11.8 %.
+
+Still open:
+- The evaluator still judges from a compacted history when the pinned facts do not cover the point it raises.
+- VNUNEMP's goal asks for monthly figures that no public source publishes; the quarterly answer must say so once and not be
+  refused for it.
+- SPX's scenarios need evidence that traces.

@@ -2515,12 +2515,38 @@ def _current_rate_findings(answer: str, history: Any) -> list[tuple[str, str]]:
         allowed.append(float(last))
     out = []
     for sent in re.split(r"(?<=[.;!?])\s+|\n+", answer):
-        if not (_RATE_WORDS.search(sent) and _NOW_WORDS.search(sent)) or _AHEAD.search(sent) or _MARKET_WORDS.search(sent):
+        names_target = bool(_TARGET_WORD.search(sent)) and not _MEAN_WORDS.search(sent)
+        dated_now = names_target and any(d >= tif[1] for d in _days_in(sent))
+        if not (_RATE_WORDS.search(sent) and (_NOW_WORDS.search(sent) or dated_now)) or _AHEAD.search(sent) \
+                or _MARKET_WORDS.search(sent):
             continue
         figs = [m.group(1) for m in _PCT.finditer(sent)]
-        if not figs or any(abs(float(f) - a) <= 0.0051 for f in figs for a in allowed):
+        # Round 20261130-101126 (AURATE): "The RBA cash rate target was 4.83% on 30 November 2026" gave November's mean
+        # of the daily target as the target; the target on that day was 4.85. A sentence that calls the figure the target,
+        # and not an average, must give the target.
+        ok = [tif[0]] if names_target else allowed
+        if not figs or any(abs(float(f) - a) <= 0.0051 for f in figs for a in ok):
             continue
         out.append((sent, figs[0]))
+    return out
+
+
+_TARGET_WORD = re.compile(r"\btarget\b", re.I)
+_MEAN_WORDS = re.compile(r"\b(?:average\w*|mean|monthly)\b", re.I)
+_MONTH_NUMBER = {m: i for i, m in enumerate(("january", "february", "march", "april", "may", "june", "july", "august",
+                                       "september", "october", "november", "december"), start=1)}
+_DAY_TEXT = re.compile(r"\b(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|"
+                       r"December)\s+(\d{4})\b|\b(\d{4}-\d{2}-\d{2})\b", re.I)
+
+
+def _days_in(sentence: str) -> list[str]:
+    """ISO days a sentence names ("30 November 2026", "2026-11-30")."""
+    out = []
+    for m in _DAY_TEXT.finditer(sentence):
+        if m.group(4):
+            out.append(m.group(4))
+        else:
+            out.append(f"{m.group(3)}-{_MONTH_NUMBER[m.group(2).lower()]:02d}-{int(m.group(1)):02d}")
     return out
 
 
