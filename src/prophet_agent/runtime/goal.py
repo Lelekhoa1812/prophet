@@ -1649,6 +1649,29 @@ def _lane_gaps_pin(history: list[dict]) -> str:
             + "\n".join(f"- {n}: {w}" for n, w in gaps[:8]) + "\n\n")
 
 
+def _league_pin(history: list[dict]) -> str:
+    """What the harness writes into a league answer after the composer, pinned for the evaluator.
+
+    Motivation (live round 20261130-163155, EPL): the lead's finish was judged "not settled" for a missing observed standings
+    table, a missing separation of observed and derived tables, and missing points paths, although the harness appends the
+    observed table (from the played results), the simulated table of every club and the paths file from the stored
+    simulation. The evaluator saw none of them in the draft. Logic: with a successful season simulation, say what is written
+    by code, from which stored fields, so the draft is not refused for leaving them out."""
+    from prophet_agent.runtime import league_table
+    full = league_table.newest_season(history)
+    if not full:
+        return ""
+    st = full.get("settings") if isinstance(full.get("settings"), dict) else {}
+    played = st.get("n_played")
+    paths = "points_paths" in full
+    return ("The harness writes these into the answer after the draft, from the stored simulation, so the draft need not carry "
+            "them and is not unmet for leaving them out: an observed standings table computed from the "
+            f"{played if isinstance(played, int) else 'played'} results of this season (clearly labelled observed), a separate "
+            "simulated table of every club with title, top-places and relegation probabilities, "
+            + ("and the simulated points path of each club (league_paths.csv/png/svg). " if paths else "")
+            + "Judge the draft on its own words, its sources and its stated limits.\n\n")
+
+
 def _answer_channel(history: list[dict]) -> str:
     """The text the evaluator judges. It is built from the stored verdict, not from the finish note."""
     verdict = _stored_health_verdict(history)
@@ -1673,7 +1696,7 @@ def _eval_messages(goal: str, history: list[dict], memo: Memo, context: str = ""
     system = prompts.current("evaluator").text
     channel = "" if "Written answer to judge:" in (context or "") else _answer_channel(history)
     user = (f"Goal:\n{goal}\n\n{context + chr(10) + chr(10) if context else ''}{_health_pin(history)}"
-            f"{_pack_pin(history, goal)}{_lane_gaps_pin(history)}{channel}{_evidence_block(history, memo)}"
+            f"{_pack_pin(history, goal)}{_lane_gaps_pin(history)}{_league_pin(history)}{channel}{_evidence_block(history, memo)}"
             + _asked_block(goal, "evaluator"))
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 

@@ -120,3 +120,12 @@ def test_derived_lift_clause_is_dropped_after_scenario_forecast():
     out = pq.drop_derived_lift(text, hist)
     assert "4,556" not in out and "+$114" in out and "Next line." in out
     assert pq.drop_derived_lift(text, []) == text
+
+
+def test_league_pin_tells_the_evaluator_what_code_writes():
+    from prophet_agent.runtime import goal
+    hist = [{"kind": "tool", "tool": "simulate_season", "full": {"teams": [{"team": "A"}], "settings": {"n_played": 110},
+                                                                 "points_paths": {}}}]
+    pin = goal._league_pin(hist)
+    assert "110 results" in pin and "points path" in pin
+    assert goal._league_pin([]) == ""
