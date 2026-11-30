@@ -1071,6 +1071,13 @@ def _market_driver_step(goal: str, history: list[dict], tools: dict[str, Tool]) 
         if event_calendar.target_of(domain, place) is not None:
             return {"action": "call_tool", "tool": "event_calendar", "auto": "events", "args": {"goal": goal},
                     "rationale": "the harness reads the dated events ahead for this target before the answer is written"}
+    if "recession_probability" in tools and "recession_probability" not in made:
+        # Mission 11 (M11-4): a recession or credit-stress scenario takes its probability from a model with a record, not
+        # judgement; the harness reads it once for the targets a US downturn moves.
+        from prophet_agent import events as event_calendar
+        if event_calendar.target_of(domain, place) in ("SPX", "GOLD", "AURATE", "AUUNEMP"):
+            return {"action": "call_tool", "tool": "recession_probability", "auto": "recession", "args": {},
+                    "rationale": "the harness estimates the recession probability a scenario would otherwise take as judgement"}
     if target and "driver_scan" in tools and "driver_scan" not in made:
         horizon = min(target[1] or 12, SCAN_HORIZON_CAP)
         return {"action": "call_tool", "tool": "driver_scan", "auto": "drivers",

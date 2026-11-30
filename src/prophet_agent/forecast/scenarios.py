@@ -143,11 +143,15 @@ def validate(scenarios: Any, h: int, dates: list[str] | None, median: list[float
         if not isinstance(scale, (int, float)) or isinstance(scale, bool) or not 0.5 <= scale <= 3:
             raise ValueError(f"scenario {name!r}: band_scale must be from 0.5 to 3")
         src = str(s.get("probability_source") or "judgement").strip().lower()
-        if src not in ("market", "judgement"):
+        if src not in ("market", "model", "judgement"):
             raise ValueError(f"scenario {name!r}: probability_source must be 'market' (read from market pricing, with its "
-                             "URL as evidence) or 'judgement'")
+                             "URL as evidence), 'model' (read from a model with a record, such as recession_probability) "
+                             "or 'judgement'")
         if src == "market" and len(str(s.get("evidence") or "").strip()) < 6:
             raise ValueError(f"scenario {name!r}: a market probability needs the URL of the pricing as evidence")
+        if src == "model" and len(str(s.get("evidence") or "").strip()) < 6:
+            raise ValueError(f"scenario {name!r}: a model probability needs the call that produced it as evidence "
+                             "(for example 'recession_probability step 12')")
         if len(str(s.get("evidence") or "").strip()) < 6:
             raise ValueError(f"scenario {name!r}: evidence must name the tool output the shift is read from: a URL or "
                              "source id from web_research, a run id, a market price, or path_of a candidate")

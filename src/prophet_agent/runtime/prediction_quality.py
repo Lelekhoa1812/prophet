@@ -1825,6 +1825,46 @@ def check_market_probability(history: Any) -> dict | None:
                   "and say in the answer that the probability is a judgement")
 
 
+def check_model_probability(history: Any) -> dict | None:
+    """Every scenario probability labelled 'model' in the standing scenario forecast comes from a successful, usable
+    recession_probability call of this mission and equals its probability (Mission 11, M11-4).
+
+    Motivation: a 'model' label states that a model with a record produced the probability; without a check it would be a
+    second word for judgement. Logic: the newest successful scenario_forecast; each 'model' scenario must cite a
+    recession_probability call by step, or name the tool, and the newest such call must report usable true with a probability
+    within 0.02 of the scenario's. Blocks with the scenarios that fail and the two ways to fix them. None without any."""
+    flat = _flatten(history)
+    sc = next((h for h in reversed(flat) if isinstance(_ok_result(h, "scenario_forecast"), dict)), None)
+    if sc is None:
+        return None
+    model = [s for s in (sc.get("args") or {}).get("scenarios") or []
+             if isinstance(s, dict) and str(s.get("probability_source") or "").strip().lower() == "model"]
+    if not model:
+        return None
+    calls = [h for h in flat if h.get("kind") == "tool" and h.get("tool") == "recession_probability" and _ok_call(h)]
+    res = calls[-1]["result"] if calls else None
+    usable = isinstance(res, dict) and res.get("usable") is True and isinstance(res.get("probability"), (int, float))
+    bad = []
+    for s in model:
+        ev = str(s.get("evidence") or "")
+        cites = bool(_cited_calls(ev, history)) and any(c.get("tool") == "recession_probability" for c in _cited_calls(ev, history))
+        named = "recession_probability" in ev.lower()
+        p = s.get("probability")
+        if not (cites or named) or not usable or not isinstance(p, (int, float)) or abs(float(p) - res["probability"]) > 0.02:
+            bad.append(s)
+    if not bad:
+        return _check("model_probability_traced", True,
+                      f"{len(model)} model probabilities equal the usable recession_probability result ({res['probability']})")
+    why = ("no recession_probability call in this mission" if not calls else
+           "the model is not usable (no positive walk-forward record)" if not usable else
+           f"the call's probability is {res['probability']}")
+    named = "; ".join(f"{str(s.get('name'))[:60]} ({s.get('probability')}, evidence {str(s.get('evidence'))[:90]})" for s in bad[:4])
+    return _check("model_probability_traced", False,
+                  f"{len(bad)} scenario probabilities labelled 'model' do not come from recession_probability: {named}. "
+                  f"Reason: {why}. Call recession_probability and use its probability with that step as evidence, or call "
+                  "scenario_forecast again with probability_source 'judgement' for these scenarios and say so in the answer")
+
+
 def check_scenarios_traced(answer: str, history: Any) -> dict | None:
     """Every scenario in the standing scenario forecast traces its shift to a call, and judgement probabilities are called
     judgement in the answer (Mission 10, M10-6).
@@ -1844,7 +1884,7 @@ def check_scenarios_traced(answer: str, history: Any) -> dict | None:
              if h.get("kind") == "tool" and h.get("tool") not in _SELF and not h.get("error")]
     loose = [s for s in scen if not s.get("path_of") and not _traced(str(s.get("evidence") or ""), texts)
              and not _cited_calls(str(s.get("evidence") or ""), history)]
-    judged = [s for s in scen if str(s.get("probability_source") or "judgement").strip().lower() != "market"]
+    judged = [s for s in scen if str(s.get("probability_source") or "judgement").strip().lower() not in ("market", "model")]
     unlabelled = bool(judged) and bool(answer) and not re.search(r"\bjudge?ments?\b", answer, re.I)
     if not loose and not unlabelled:
         return _check("scenarios_traced", True, f"{len(scen)} scenarios trace their shifts to calls of this mission")
@@ -2246,7 +2286,8 @@ def prediction_checks(history: Any, goal: str = "", answer: str = "") -> list[di
              lambda: check_band_width(history, goal), lambda: check_market_band(history, goal),
              lambda: check_league_claims(answer, history), lambda: check_market_stated(answer, history),
              lambda: check_table_cells(answer, history), lambda: check_data_fresh(answer, history),
-             lambda: check_market_probability(history), lambda: check_price_anchor(history, goal),
+             lambda: check_market_probability(history), lambda: check_model_probability(history),
+             lambda: check_price_anchor(history, goal),
              lambda: check_combination_stated(answer, history), lambda: check_league_backtest_stated(answer, history),
              lambda: check_calibration_stated(answer, history), lambda: check_scenarios_traced(answer, history),
              lambda: check_risk_stated(answer, history), lambda: check_combination_claims(answer, history),
@@ -2372,7 +2413,13 @@ def stated_sentences(history: Any, names: set[str]) -> list[str]:
         # scenario arguments.
         sc = next((h for h in reversed(_flatten(history)) if isinstance(_ok_result(h, "scenario_forecast"), dict)), None)
         scen = [x for x in ((sc or {}).get("args") or {}).get("scenarios") or [] if isinstance(x, dict)]
-        judged = [x for x in scen if str(x.get("probability_source") or "judgement").strip().lower() != "market"]
+        judged = [x for x in scen if str(x.get("probability_source") or "judgement").strip().lower() not in ("market", "model")]
+        modelled = [x for x in scen if str(x.get("probability_source") or "").strip().lower() == "model"]
+        if modelled:
+            out.append("The recession scenario's probability is a model output (probit on the Chicago Fed financial conditions "
+                       "index, scored against the base rate on 1995 to now): "
+                       + ", ".join(f"{str(x.get('name'))[:60]} {100 * float(x['probability']):.0f}%" for x in modelled
+                                   if isinstance(x.get("probability"), (int, float))) + ".")
         if judged:
             out.append("The scenario probabilities are judgement, not market prices: "
                        + ", ".join(f"{str(x.get('name'))[:60]} {100 * float(x['probability']):.0f}%" for x in judged

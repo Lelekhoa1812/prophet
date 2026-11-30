@@ -372,7 +372,9 @@ C. Questions, notebooks and non-forecast analysis
        Apply them to the delivered pack with scenario_forecast; its weighted range is then the delivered range.
        Each probability comes from market pricing where a market prices the event (the ASX rate tracker or futures for
        a cash rate, fed funds futures, outright title odds): set probability_source 'market' and give that URL as the
-       evidence. Only where no market prices it, use your researched judgement and set probability_source 'judgement'.
+       evidence. Where no market prices it but a model with a record does (a US recession: recession_probability, which says
+       whether its record is usable), set probability_source 'model' and cite that call. Only where neither prices it, use
+       your researched judgement and set probability_source 'judgement'.
     f. Record. Call driver_map (action record) with every finding (family, signal with its figure and date, kind
        researched, tested or benchmark, direction, effect, evidence = the URL, file or run id of the call behind it), the
        benchmarks and the scenarios. It writes the driver map chart and table. The finish is held until the domain's

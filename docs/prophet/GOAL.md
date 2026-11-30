@@ -2816,3 +2816,35 @@ Australian unemployment. Caveat: overlapping windows, not significance-tested, o
 candidates get are bounded (about 0.15 to 0.19 of the pool).
 **Still open:** a market-implied or model probability for scenario branches (no keyless futures source), the mixture applied to
 scenario branches the mission names, M11-6 conditional models (driver forecast error into the band), M11-8 overlay ledger.
+
+### Mission 11, batch 2 (2026-11-30)
+
+**M11-8 bounded overlay (built, committed, not yet wired into the pipeline).** `forecast/overlay.py`: signal ledger, shift capped
+at a quarter of the 10-90 half-width (raised to a half only after a scored track record, Beta(5,5) binomial rule, suspended after
+a bad run), `apply`, `score`. The integration (signals from the driver map, ledger under `data/`, scoring job) is open.
+
+**M11-4 model-sourced scenario probabilities (built).** Owner rule: model or market where one exists. No keyless market prices a
+US recession, so `recession_probability` (`forecast/fundamental_models.recession_probability`, tool and auto step for SPX, gold,
+cash rate and AU unemployment) fits a probit of "a US recession starts within 12 months or is under way" on one indicator, with
+labels public after the 18-month announcement lag, refitted at each origin, and scores it against the base rate by Brier skill
+over 1995 to now, in two halves split at 2010. A scenario may take the probability as `probability_source: "model"` only when the
+result says `usable` (positive skill in both halves) and `check_model_probability` blocks a model label that cites no such call, an
+unusable model or a probability more than 0.02 from the call's.
+
+Measured (**measured, real staging data**; Brier skill versus the base rate, higher is better; 383 monthly origins, three
+recessions):
+
+| Indicator | 1995-2009 | 2010 on |
+|---|---|---|
+| 10-year minus 3-month spread | -0.05 | -0.51 |
+| Chicago Fed NFCI | +0.21 | +0.38 |
+| NFCI + spread | +0.39 | -0.69 |
+| NFCI + unemployment change | +0.21 | +0.30 |
+| payroll, unemployment, production changes | +0.16 | -0.01 |
+
+The yield curve alone does not beat the base rate on this record (the 2022-24 inversion without a recession), so it is shown and
+not used. NFCI alone is positive in both halves; **caveats**: it was chosen from eight indicators tried on the same record (the
+split is the only guard), the NFCI series is revised so its record is optimistic, and three recessions is a small sample. At the
+latest origin the model reads NFCI -0.44 and a 10.9 % probability (the spread's own figure, 25.8 %, is not used).
+**Still open:** a model probability for non-recession branches (policy-rate surprise, geopolitical shock), which have no
+keyless market or record; those stay judgement and the answer says so.

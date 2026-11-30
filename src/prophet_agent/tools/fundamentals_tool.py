@@ -103,10 +103,13 @@ def _probability_source(s: dict, label: str) -> str:
     where a market prices the event, and from the agent's researched judgement only where none does; a market probability
     needs the URL it was read from."""
     src = str(s.get("probability_source") or "judgement").strip().lower()
-    if src not in ("market", "judgement"):
-        raise ValueError(f"{label}: probability_source must be 'market' or 'judgement'")
+    if src not in ("market", "model", "judgement"):
+        raise ValueError(f"{label}: probability_source must be 'market', 'model' or 'judgement'")
     if src == "market" and len(str(s.get("evidence") or "").strip()) < 6:
         raise ValueError(f"{label}: a market probability needs the URL of the pricing it was read from as evidence")
+    if src == "model" and len(str(s.get("evidence") or "").strip()) < 6:
+        raise ValueError(f"{label}: a model probability needs the call that produced it (for example "
+                         "'recession_probability step 12') as evidence")
     return src
 
 
@@ -337,7 +340,7 @@ DRIVER_MAP_SPEC = {
                       "are not written on a page this mission read, or whose page is dated before the data's last point, "
                       "is left out of the map",
         "scenarios": "record: list of {name, probability (0 to 1), impact (on the target, in words and numbers), evidence, "
-                     "probability_source ('market' when the probability is read from market pricing such as a rate tracker, futures or outright odds, with that URL as evidence; 'judgement' when no market prices it)}",
+                     "probability_source ('market' when the probability is read from market pricing such as a rate tracker, futures or outright odds, with that URL as evidence; 'model' when it is read from a model with a record, such as recession_probability, citing that call; 'judgement' when neither prices it)}",
         "title": "optional chart title",
     },
 }
@@ -362,7 +365,7 @@ SCENARIO_FORECAST_SPEC = {
                      "example the current cash rate for 'the bank holds'), start (step or date, "
                      "default 1), ramp (steps to reach the full shift, default 1), end (optional step or date after which "
                      "it fades), shift_sd (uncertainty of the shift as a share of it, default 0.3), band_scale (0.5 to 3, "
-                     "default 1), why (one line), evidence (required: the URL or run id of the tool output the shift is read from, which the finish check looks for in this mission's calls; path_of fills it), a shift of 0 is refused, probability_source ('market' when the probability is read from market pricing such as a rate tracker, futures or outright odds, with that URL as evidence; 'judgement' when no market prices it)}",
+                     "default 1), why (one line), evidence (required: the URL or run id of the tool output the shift is read from, which the finish check looks for in this mission's calls; path_of fills it), a shift of 0 is refused, probability_source ('market' when the probability is read from market pricing such as a rate tracker, futures or outright odds, with that URL as evidence; 'model' when it is read from a model with a record, such as recession_probability, citing that call; 'judgement' when neither prices it)}",
         "floor": "optional lower bound for the values (0 for a rate or a price)",
         "title": "optional chart title",
         "unit": "optional unit label",

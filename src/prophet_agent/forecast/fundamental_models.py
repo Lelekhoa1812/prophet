@@ -160,3 +160,69 @@ def positioning_candidate(y: np.ndarray, cut: list[dt.date], net: Dated, *, name
     return direct_candidate(name, y, F, log=True,
                             note="direct regression of gold's log change on COMEX managed-money net length as a share of open "
                                  "interest, its 13-week change and 12-month momentum (CFTC Commitments of Traders)")
+
+
+SCORE_SPLIT = dt.date(2010, 1, 1)
+
+
+def recession_probability(x: Dated, rec: Dated, as_of: dt.date, *, series: str, first: dt.date = dt.date(1980, 1, 1),
+                          score_from: dt.date = dt.date(1995, 1, 1)) -> dict:
+    """Probability that a US recession starts within a year of as_of (or is under way), from a probit on one indicator fitted
+    on labels public by as_of, with its own walk-forward record.
+
+    Motivation (Mission 11, M11-4): scenario probabilities were the agent's judgement where no market prices the event. A
+    recession probability is a model output with a measurable record, so it can label a scenario 'model' when the record is
+    positive. Logic: month-start origins from `first`; the label at an origin is public once its year plus ANNOUNCE_LAG_DAYS
+    has passed; the model is refitted at each scored origin from `score_from` on the labels public then and scored against the
+    base rate by Brier skill (1 minus model Brier over the base-rate Brier), in two halves split at SCORE_SPLIT. `usable` is
+    true only when both halves have positive skill. Raises ValueError when too few labels are public."""
+    cut: list[dt.date] = []
+    d = first
+    while d <= as_of:
+        cut.append(d)
+        d = dt.date(d.year + (d.month == 12), d.month % 12 + 1, 1)
+    xs, lab = recession_labels(x, rec, cut)
+    day0 = as_of - dt.timedelta(days=1)
+    now_x = _asof(x, day0) if x.lag_days(day0) < 15 else None
+    if now_x is None:
+        raise ValueError(f"{series} is not current at as_of")
+
+    def fit_at(origin: dt.date):
+        idx = [i for i, c in enumerate(cut) if lab[i] is not None and xs[i] is not None
+               and c.toordinal() + LABEL_HORIZON_DAYS + ANNOUNCE_LAG_DAYS <= origin.toordinal()]
+        if len(idx) < MIN_ORIGINS:
+            raise ValueError(f"too few labelled origins ({len(idx)})")
+        L = np.array([lab[i] for i in idx], float)
+        if L.sum() < MIN_EVENT_ORIGINS or (1 - L).sum() < MIN_EVENT_ORIGINS:
+            raise ValueError("too few origins with and without a recession ahead")
+        b0, b1 = probit_fit(np.array([xs[i] for i in idx]), L)
+        return b0, b1, float(L.mean()), len(idx), int(L.sum())
+
+    b0, b1, base, n_lab, n_pos = fit_at(as_of)
+    p_now = min(max(float(ndtr(b0 + b1 * now_x)), 0.02), 0.98)
+    rows: list[tuple[dt.date, float, float, float]] = []
+    for i, c in enumerate(cut):
+        if c < score_from or lab[i] is None or xs[i] is None:
+            continue
+        try:
+            f0, f1, fb, _, _ = fit_at(c)
+        except ValueError:
+            continue
+        rows.append((c, min(max(float(ndtr(f0 + f1 * xs[i])), 0.02), 0.98), fb, float(lab[i])))
+
+    def skill(sel: list[tuple[dt.date, float, float, float]]) -> dict | None:
+        if len(sel) < 60:
+            return None
+        pm, pb, yo = (np.array([r[k] for r in sel]) for k in (1, 2, 3))
+        bm, bb = float(np.mean((pm - yo) ** 2)), float(np.mean((pb - yo) ** 2))
+        return {"brier_model": round(bm, 4), "brier_base_rate": round(bb, 4), "brier_skill": round(1 - bm / bb, 3),
+                "origins": len(sel)}
+    early, late = skill([r for r in rows if r[0] < SCORE_SPLIT]), skill([r for r in rows if r[0] >= SCORE_SPLIT])
+    whole = skill(rows)
+    usable = bool(early and late and early["brier_skill"] > 0 and late["brier_skill"] > 0)
+    return {"as_of": as_of.isoformat(), "series": series, "reading": round(now_x, 3), "probability": round(p_now, 3),
+            "horizon_months": 12, "labels_used": n_lab, "recessions_in_labels": n_pos, "base_rate": round(base, 3),
+            "intercept": round(b0, 4), "slope": round(b1, 4),
+            "walk_forward": {"scored_from": score_from.isoformat(), "split": SCORE_SPLIT.isoformat(), "all": whole,
+                             "early": early, "late": late},
+            "usable": usable}
