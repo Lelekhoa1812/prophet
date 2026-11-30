@@ -3097,6 +3097,6 @@ strictness fixed in 562811e:
 - **AURATE.** "Dec meeting no change 73.5%": 73.5% is the February meeting's price, the December one is 97.7%. The check was right.
 - **GOLD.** The untraced 'market' 25% Fed-cuts scenario again; the harness relabel (88d8cbb) was not yet in this round's API.
 - **EPL.** The fundamentals check held it: no benchmark of the target recorded and the squad-and-transfers family not covered.
-- **Reading the record.** Eleven rounds from 20261130-221938 to now show each mission passing in some rounds and failing on a
+- **Reading the record.** Seven rounds from 20261130-221938 to 20261201-041555 show each mission passing in some rounds and failing on a
   different small slip in others; the checks are doing their job and each slip class is fixed once found. The next round is the first
   on all of today's repairs (34740ea and later).
