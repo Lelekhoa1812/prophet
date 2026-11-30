@@ -3126,3 +3126,12 @@ Three of the four partials were `answer_market_price` false positives, one a mis
   the harness repair skipped it. A scenario whose name says recession and is labelled 'model' now takes the recession model's
   probability. The answer's typed quarterly table also differed from the delivered pack (five figures unverified).
 - **Run of rounds today:** 4/6, 2/6, 1/6, 4/6, 2/6 (from 20261201-014432). GOLD and SPX were verified in each of the last two rounds; AURATE, AUUNEMP, EPL and VNUNEMP fail on a different small slip in different rounds, which is what each fix above targets.
+
+**Mission 11, batch 15 (2026-12-01): audit of round 20261201-073737 on 86e06e8 (AURATE, AUUNEMP, GOLD, VNUNEMP verified; EPL, SPX partial).**
+4 of 6 again. The fa3574a and 3247222 repairs were not yet in this round's API.
+- **EPL.** "All other clubs have <1% title probability." after a blank line was read as Brighton's probability (the last club
+  listed): a blank line now ends a club's paragraph, and a line about other, remaining or every club names no single club (95b4ba5).
+- **SPX.** The driver map was never recorded, so the answer could not tell measured drivers from source claims; the evaluator held
+  it partial. This is the lead skipping the record step, not a check defect; the plan action is deterministic but the findings need
+  research, so the harness does not write them.
+- **Run of rounds today:** 4/6, 2/6, 1/6, 4/6, 2/6, 4/6. The next round is the first on every repair listed in batches 9 to 15.
