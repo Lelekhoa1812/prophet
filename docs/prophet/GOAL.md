@@ -3040,3 +3040,23 @@ Run on b11c6d3, before the batch 6 and 7 repairs reached the serving API. Findin
 - **Still open:** the football-data.co.uk fetch lagged the source (110 matches to 8 Nov against 120 to 29 Nov); the cash-rate
   combination keeps a drift member ending at 9.6% (weight 10.6%, measured); EPL composer-typed "as of" dates; the next two
   rounds (on 0ac6615, then on 325a98f) are the revalidation.
+
+**Mission 11, batch 9 (2026-12-01): audit of round 20261201-005358 on 0ac6615 (VNUNEMP verified; AURATE, AUUNEMP, EPL, GOLD, SPX partial).**
+The round ran before the batch 8 repairs reached the API. Root causes found, each fixed with a test:
+- **Stale web downloads (GOLD, EPL).** `download_web_data` returned any stored copy of an address however old. GOLD got the World
+  Bank workbook landed on 2026-11-27, before the 11-28 landing fix that joins the units row to the names row, so every column was
+  named "($/mt)", the lead picked a wrong column by index and forecast 15,436 for gold (the source says 4,105); EPL got a fixtures file
+  fetched on 11-27 (110 played matches, no xG pairs) while the source held 120. A stored copy is now reused only inside the 12-hour
+  dataset window (f534233). Both answers ended partial with the mismatch named, which is the intended behaviour.
+- **AURATE, `answer_market_price`.** "Forecast centre: 4.98% - weighted blend of ... market-implied paths ..." was read as a market
+  price. "market-implied" before a method noun (path, curve, forward, model, member, anchor) is no longer a market word.
+- **AUUNEMP, `market_probability_traced`.** 0.023 typed for a stored Polymarket price of 0.022 failed the trace. A share within
+  0.002 of one the cited call prints is a rounding slip.
+- **EPL, "as of 2026-12-30" typed.** An "as of / retrieved / accessed" date after the run date is now an untraced date (448ddb6).
+- **SPX.** The final answer matched the evidence (momentum tilt, calibrated band); the partial came from an evaluator reading an
+  earlier draft. No change.
+- **Vietnam monthly series probe (haiku, `research_notes/Mission 11 fundamentals depth/vietnam_monthly_url_patterns.md`).** The
+  statistics office has no index page but its WordPress API lists posts back to 2016-06 and media back to 2019-03; 2015 to 2016
+  monthly workbooks exist but hold growth rates, not levels. FRED has no monthly Vietnam macro series (only US-side trade, annual
+  CPI and exchange rate, quarterly WUI). Comtrade preview is not continuous; IMF DataMapper is annual; ILOSTAT, ADB, State Bank and
+  IMF portals refused. Vietnam stays a short-series target with scenario and calendar fundamentals.
