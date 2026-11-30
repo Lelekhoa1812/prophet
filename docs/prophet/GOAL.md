@@ -2916,3 +2916,20 @@ experiment script is not committed; the figures are from one run.
   scenario-weighted centre, direction, each scenario's probability, label and evidence) to `data/overlay/ledger.jsonl`, once per
   pack. Nothing changes a forecast. Still to build: the scoring job that fetches outcomes and marks rows helped or not, and the
   cap rule's use of that record.
+
+**Mission 11, batch 4 (2026-11-30): event-market prices, keyless.**
+Probe (2026-11-30): Polymarket's public search endpoint (`gamma-api.polymarket.com/public-search`) answers without a key and
+lists traded contracts the panel had no source for: the Reserve Bank of Australia decision at each coming meeting (December: no
+change 97.8 %, volume $124 k), "US recession by end of 2026" (2.9 %, $2.6 m) and 2027 (35 %, thin), and the English Premier League
+2027 champion (Arsenal 73.5 %, Liverpool 13.2 %, Manchester City 5.0 %, Brighton 3.9 %; volume $27 m), against the season
+simulation's 73.5 to 75.5 % for Arsenal. Gold and S&P 500 year-end brackets exist but are thin (spreads over 0.05, exclusive
+outcomes summing to 1.27); they are shown nowhere. Kalshi's market list also answers keyless (not yet used).
+- Built `prediction_markets` (read only): one search, active events, each market's Yes price (bid-ask mid), volume, a thin flag
+  (volume under $20 k or a gap over 0.05), exclusive events checked for prices summing to 1 within 0.12. The harness asks once per
+  query per target (RBA decision for AURATE and AUUNEMP; US recession and S&P 500 close for SPX; recession and gold price for GOLD;
+  Premier League winner for EPL), and a code-written block "What event markets priced" carries the liquid, coherent prices into the
+  answer, with the simulation's title probability beside each club's price for a winner event. The planner prompt says a liquid
+  price is a 'market' scenario probability citing the event url.
+- Not done: the cash-rate path takes no input from these prices (only the next two or three meetings are liquid); a blend of the
+  title price with the simulation is not built (no history to weigh it); Kalshi is not read; whether the price is a better
+  probability than the NFCI model has no record yet.
