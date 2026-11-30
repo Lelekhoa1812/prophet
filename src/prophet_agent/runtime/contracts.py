@@ -2602,7 +2602,13 @@ def _team_probabilities(text: str, obs: list) -> list[dict]:
     pattern = re.compile(r"\b(?:" + "|".join(re.escape(n) for n in names) + r")\b")
     team = None
     section_prob = False
+    # Round 20261201-073737 (EPL): "All other clubs have <1% title probability." after a blank line was read against Brighton, the
+    # last club listed. A blank line ends the club's paragraph, and a line about other or every club names no single club.
+    others = re.compile(r"\b(?:all |the )?(?:other|remaining) (?:clubs|teams)\b|\bevery (?:club|team)\b|\beach (?:club|team)\b", re.I)
     for line in text.splitlines():
+        if not line.strip():
+            team = None
+            continue
         if re.match(r"\s*#{1,6}\s", line):
             section_prob = False         # a new heading starts a new section
         # Round 13 (NBA): "- San Antonio Spurs: 15 -> 46 [41-52], 74%" under a legend line that says "playoff probability";
@@ -2617,7 +2623,7 @@ def _team_probabilities(text: str, obs: list) -> list[dict]:
         elif line.lstrip().startswith("|"):
             team = None                  # a table row names its own team ("Manchester City" when the file says "Man City")
         if team is None or not (_PROB_WORDS.search(line) or section_prob) or _NOT_PROB.search(line) \
-                or _SCENARIO_LINE.search(line):
+                or _SCENARIO_LINE.search(line) or others.search(line):
             continue
         for m in _PERCENT.finditer(line):
             token = m.group(1)

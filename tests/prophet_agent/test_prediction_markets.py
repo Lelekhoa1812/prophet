@@ -371,3 +371,14 @@ def test_a_recession_scenario_labelled_model_is_set_to_the_models_probability_wi
          {"kind": "tool", "tool": "scenario_forecast", "args": args, "result": {"table": []}}]
     fixed = pq.model_probability_fix(h)
     assert fixed and fixed["scenarios"][0]["probability"] == 0.109
+
+
+def test_a_line_about_all_other_clubs_after_a_blank_line_is_not_read_against_the_last_club():
+    """Round 20261201-073737 (EPL): "All other clubs have <1% title probability." was read against Brighton."""
+    from prophet_agent.runtime import contracts
+    full = {"teams": [{"team": "Arsenal", "title": 0.742}, {"team": "Brighton", "title": 0.021, "top_places": 0.516}]}
+    sim = {"kind": "tool", "tool": "simulate_season", "result": full, "full": full}
+    text = ("- **Brighton** - 2% title probability; expected 64 points\n\n"
+            "All other clubs have <1% title probability. The simulation also gives relegation probabilities.")
+    assert contracts._team_probabilities(text, [sim]) == []
+    assert contracts._team_probabilities("- **Brighton** - 9% title probability\n", [sim])
