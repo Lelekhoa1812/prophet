@@ -944,6 +944,19 @@ def _traced(evidence: str, texts: list[str]) -> bool:
     return any(p in t for p in parts for t in texts)
 
 
+def _liquid_market_read(flat: list[dict]) -> bool:
+    """True when a prediction_markets call returned an event with a liquid (not thin), coherent market: the market's own
+    pricing of the target's decision, recession or title race, which counts as a market benchmark (Mission 11, round
+    20261130-213422 EPL: the check asked for bookmaker outright odds that no keyless page gives)."""
+    for h in flat:
+        r = _ok_result(h, "prediction_markets")
+        for e in (r.get("events") if isinstance(r, dict) else None) or []:
+            if isinstance(e, dict) and e.get("coherent", True) and any(isinstance(m, dict) and not m.get("thin")
+                                                                       for m in e.get("markets") or []):
+                return True
+    return False
+
+
 def _scenario_skeleton(flat: list[dict]) -> str:
     """The scenario_forecast call the driver map's recorded scenarios already describe, written out for the planner.
 
@@ -1030,7 +1043,8 @@ def check_fundamentals(history: Any, goal: str = "") -> dict | None:
         sum(1 for f in good if f["kind"] == "benchmark") + \
         (1 if any(_ok_result(h, "market_benchmark") is not None and isinstance(h.get("args"), dict)
                   and h["args"].get("kind") == BENCHMARK_KIND.get(domain) for h in flat) else 0) + \
-        (1 if domain in OUTLOOK_DOMAINS and any(isinstance(_ok_result(h, "official_outlook"), dict) for h in flat) else 0)
+        (1 if domain in OUTLOOK_DOMAINS and any(isinstance(_ok_result(h, "official_outlook"), dict) for h in flat) else 0) + \
+        (1 if _liquid_market_read(flat) else 0)
     applied = 0
     for h in flat:
         if isinstance(_ok_result(h, "scenario_forecast"), dict) and isinstance(h.get("args"), dict):

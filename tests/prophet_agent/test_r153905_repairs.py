@@ -147,3 +147,10 @@ def test_the_missing_scenarios_item_carries_the_call_to_make():
     out = pq._scenario_skeleton(flat)
     assert "scenario_forecast" in out and "a" * 32 in out and "0.109" in out and "recession_probability step 5" in out
     assert pq._scenario_skeleton([]) == ""
+
+
+def test_the_complement_of_a_printed_probability_is_not_a_new_figure():
+    from prophet_agent.runtime import grounding
+    hist = [{"kind": "tool", "tool": "scenario_forecast", "result": {"base_case_probability": 0.39}}]
+    assert grounding.unverified("The scenarios together carry 0.61 and the base case 0.39.", hist, "") == []
+    assert grounding.unverified("The scenarios together carry 0.62.", hist, "") == ["0.62"]

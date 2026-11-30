@@ -45,3 +45,10 @@ def test_the_block_lists_liquid_events_and_the_step_asks_once_per_query():
     assert goal._markets_step(goal_text, [], tools)["args"]["query"] == "Reserve Bank of Australia decision"
     assert goal._markets_step(goal_text, h, tools) is None
     assert goal._markets_step(goal_text, [], {}) is None
+
+
+def test_a_liquid_market_read_counts_as_a_market_benchmark():
+    from prophet_agent.runtime import prediction_quality as pq
+    ok = {"kind": "tool", "tool": "prediction_markets", "result": {"events": [{"coherent": True, "markets": [{"thin": False}]}]}}
+    thin = {"kind": "tool", "tool": "prediction_markets", "result": {"events": [{"coherent": True, "markets": [{"thin": True}]}]}}
+    assert pq._liquid_market_read([ok]) and not pq._liquid_market_read([thin]) and not pq._liquid_market_read([])

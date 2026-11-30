@@ -369,6 +369,12 @@ def unverified(answer: str, history: list, goal: str, today: str | None = None) 
             continue
         if scale != 1.0 and any(_near(v, value, decimals) for v in pool):
             continue                  # "5m" that is metres, not millions, and 5 is printed
+        # A probability's complement is not a new measurement: round 20261130-213422 (AUUNEMP) wrote "probabilities sum to 0.61,
+        # base case 0.39", and 0.39 was printed. Only a number between 0 and 1 (or a percentage) one minus a printed value.
+        if scale == 1.0 and ((not pct and 0 < value < 1 and any(_near(v, 1.0 - value, decimals) for v in pool))
+                             or (pct and 0 < value < 100 and any(_near(v, (100.0 - value) / 100.0, decimals + 2) or
+                                                                 _near(v, 100.0 - value, decimals) for v in pool))):
+            continue
         if approximate and any(abs(v - t) <= APPROX_TOLERANCE * max(abs(t), 1e-9) for v in pool
                                for t in ([value * scale] + candidates)):
             continue
