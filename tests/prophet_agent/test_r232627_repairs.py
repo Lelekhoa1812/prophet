@@ -633,3 +633,22 @@ def test_x_judgement_probabilities_are_labelled_by_the_finish():
     fixed = goal._mechanical_fixes(answer, [web, sc], [c])
     assert "judgement, not market prices: RBA hikes further 30%." in fixed
     assert pq.check_scenarios_traced(fixed, [web, sc])["ok"]
+
+
+# ---------------------------------------------------------------- Y: a quarterly forecast gets a derived monthly table
+
+
+def test_y_a_monthly_goal_on_a_quarterly_forecast_gets_a_derived_monthly_table():
+    """Round 20261130-111357 (VNUNEMP): drafts gave and then dropped a monthly path. Figures synthetic."""
+    from prophet_agent.runtime import monthly_path
+    fc = {"kind": "tool", "tool": "forecast_report", "args": {},
+          "result": {"forecast": {"point": [2.22, 2.25], "quantiles": {"0.1": [2.19, 2.18], "0.9": [2.28, 2.30]},
+                                  "future_dates": ["2026-10-01", "2027-01-01"]}}}
+    goal_text = "Find Vietnam's monthly unemployment rate and forecast it month by month over the next 2 years"
+    table = monthly_path.derived_markdown([fc], goal_text)
+    assert table.startswith(monthly_path.HEADER) and "| 2026-12 | 2026-Q4 | 2.22 | 2.19 to 2.28 |" in table
+    assert "| 2027-03 | 2027-Q1 | 2.25 | 2.18 to 2.30 |" in table and table.count("\n| 20") == 6
+    assert monthly_path.derived_markdown([fc], "Forecast Vietnam's quarterly unemployment") == ""
+    monthly = {**fc, "result": {"forecast": {**fc["result"]["forecast"], "future_dates": ["2026-11-01", "2026-12-01"]}}}
+    assert monthly_path.derived_markdown([monthly], goal_text) == ""
+    assert "appended to the answer by code" in pq.pack_facts([fc], goal_text)

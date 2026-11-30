@@ -2456,6 +2456,10 @@ def pack_facts(history: Any, goal: str = "") -> str:
                      f"last step {b['date']} centre {b['point']:.4g}, 10-90 {b['q10']:.4g} to {b['q90']:.4g}")
         if (line := outlook_comparison(history, rows, goal)):
             lines.append(line)
+        from prophet_agent.runtime import monthly_path
+        if monthly_path.derived_markdown(history, goal):
+            lines.append("monthly values: the forecast is quarterly (the published grain); a monthly table derived from it "
+                         "(each quarter's median and 10-90 range held for its three months) is appended to the answer by code")
     return "\n".join(f"- {x}" for x in lines)
 
 

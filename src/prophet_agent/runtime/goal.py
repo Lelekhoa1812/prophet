@@ -1704,6 +1704,12 @@ def _compose_messages(goal: str, history: list[dict], memo: Memo, context: str, 
                    "not write your own table of standings, expected points or probabilities; name the leading teams and "
                    "their figures only as those tables give them, and refer to them for the rest."
                    + ("\n\n" + outside if outside else ""))
+    from prophet_agent.runtime import monthly_path
+    if monthly_path.derived_markdown(history, goal):
+        outside = ("A monthly table derived from the quarterly forecast is appended after your answer by code (each month "
+                   "carries its quarter's median and 10-90 range). Say that the published grain is quarterly, that no "
+                   "monthly figure is published, and that the monthly values are the quarter's forecast held for each "
+                   "month; do not write your own monthly figures." + ("\n\n" + outside if outside else ""))
     user = (f"Goal:\n{goal}\n\n{context + chr(10) + chr(10) if context else ''}{_pack_pin(history, goal)}"
             f"{_evidence_block(history, memo)}"
             f"\n\n{outside + chr(10) + chr(10) if outside else ''}Draft (the content to keep; its formatting was lost):\n{draft}"
@@ -3960,6 +3966,11 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
         if season and isinstance(result.get("answer"), str) and result["answer"].strip() and league_table.HEADER not in result["answer"]:
             # Written by code from the stored simulation, after grounding (audit of round 20261128-173823, EPL).
             result = {**result, "answer": result["answer"].rstrip() + "\n\n" + season}
+        from prophet_agent.runtime import monthly_path
+        months = monthly_path.derived_markdown(history, goal)
+        if months and isinstance(result.get("answer"), str) and result["answer"].strip() and monthly_path.HEADER not in result["answer"]:
+            # Written by code from the delivered quarterly pack, after grounding (round 20261130-111357, VNUNEMP).
+            result = {**result, "answer": result["answer"].rstrip() + "\n\n" + months}
         trust = contracts.trust_statement(history)
         if trust and isinstance(result.get("answer"), str) and result["answer"].strip() and "Accuracy check (computed" not in result["answer"]:
             # Written by code from the stored backtest, after grounding: the figures in it are the ledger's own.
