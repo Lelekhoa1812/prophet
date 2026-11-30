@@ -2982,3 +2982,18 @@ and a reading of every answer found four defects, each fixed with a test:
   (2) the scoring job for the adjustment ledger (M11-8); (3) held-out discovery of drivers (M11-3); (4) Kalshi beside
   Polymarket; (5) gold's driver-map record; (6) the EPL result files were three weeks stale (110 matches, through 8 November);
   the answer says so, but the source's update lag is not measured.
+- **Batch 6, later the same day: Kalshi read beside Polymarket.** `api.elections.kalshi.com/trade-api/v2/events?series_ticker=…&with_nested_markets=true`
+  answers keyless and holds what Polymarket's search did not. Probe (2026-11-30): the Fed funds rate after the December meeting
+  (cumulative "Above x%" contracts, volume 1.3 m; above 4.00% 95.5%, above 4.25% 3.5%), the NBER recession this year (2.5%,
+  volume 4.7 m) and in 2027 (25.5%, volume 1.2 m; the Polymarket 2027 price is 35% and thin, the NFCI model's twelve-month figure
+  is 10.9%), and the S&P 500 close at the end of 2026 in 100-point brackets (volume 10 m; prices sum to 1.11, inside the 0.12
+  tolerance; implied median 7,443 and 10-90% range 6,811 to 7,834 against the forecast's December centre 7,384 and range
+  6,604 to 7,780). The 2027 year-end bracket event sums to 1.33 and is left out as incoherent. `prediction_markets` takes
+  `venue: kalshi` with a topic ('fed funds rate', 'recession', 'S&P 500 year end'); cumulative events keep only the contracts priced
+  between 3 and 97 per cent; the harness asks for them for SPX (all three) and GOLD (Fed and recession). A year-end bracket event
+  adds a code-written sentence setting its implied median and range beside the delivered forecast's for that month.
+- **Same day: market figures typed by the composer.** The SPX answer's own "Markets:" paragraph said a recession by end-2026 was
+  priced at 20 to 25 per cent while the code-written block, two screens below, said 2.8. The composer is now told to write no
+  market figure and `answer_market_price` reads a sentence about what a market prices against every stored price.
+- **Gate evidence for this batch:** 3,953 passed on 3e3044f; the Kalshi, market-sentence and band-scale tests are in
+  `tests/prophet_agent/test_prediction_markets.py` and `test_m10_scenario_paths.py`.
