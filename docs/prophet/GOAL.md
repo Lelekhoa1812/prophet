@@ -3110,5 +3110,5 @@ label. The two partials are model slips the checks named correctly:
   the league backtest's MAE at the cut nearest the season's matchday, which `league_backtest_stated` requires.
 - **VNUNEMP.** Scenario shifts of +15%, +5% and -5% were written with no fetched page, market price or model path behind them;
   the evaluator held the answer partial. The Vietnam sources were slow again in this round.
-- **Time.** The round took 77 minutes (AUUNEMP alone ran about 75 with NIM 429 retries), against 40 to 55 earlier in the day.
+- **Time.** The round took 77 minutes (AUUNEMP was the last to finish), against 40 to 55 earlier in the day.
 - **Strict ship gate:** 0 of 3 consecutive 6/6. Last four rounds: 4/6, 2/6, 1/6, 4/6.
