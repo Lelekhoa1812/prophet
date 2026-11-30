@@ -52,3 +52,13 @@ def test_a_liquid_market_read_counts_as_a_market_benchmark():
     ok = {"kind": "tool", "tool": "prediction_markets", "result": {"events": [{"coherent": True, "markets": [{"thin": False}]}]}}
     thin = {"kind": "tool", "tool": "prediction_markets", "result": {"events": [{"coherent": True, "markets": [{"thin": True}]}]}}
     assert pq._liquid_market_read([ok]) and not pq._liquid_market_read([thin]) and not pq._liquid_market_read([])
+
+
+def test_a_market_price_for_a_team_is_not_read_as_its_simulated_probability():
+    from prophet_agent.runtime import contracts
+    sim = {"kind": "tool", "tool": "simulate_season", "result": {"teams": [{"team": "Arsenal", "title": 0.755, "top_places": 0.99}]},
+           "full": {"teams": [{"team": "Arsenal", "title": 0.755, "top_places": 0.99}]}}
+    market_line = "The prediction market prices Arsenal at 73.5% to win the title probability, close to the model."
+    assert contracts._team_probabilities(market_line, [sim]) == []
+    wrong = "Arsenal title probability is 73.5%."
+    assert contracts._team_probabilities(wrong, [sim])

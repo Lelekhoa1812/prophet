@@ -2560,7 +2560,10 @@ _PERCENT = re.compile(r"(?<![\d.])(\d{1,3}(?:\.\d+)?)\s*%")
 # Round 20261130-111357 (EPL): "Key Arsenal player injury (Saka, Odegaard): 15% probability; title probability -10 to -15 pp"
 # is a scenario's probability and its effect, not Arsenal's simulated chance. A line about an event, a scenario or a shift
 # in percentage points is not a team's simulated probability.
-_SCENARIO_LINE = re.compile(r"\b(?:scenarios?|injur\w*|suspen\w*|sack\w*|dismiss\w*|manager\w*|shocks?|risks?|events?|"
+# Round 20261130-221938 (EPL): "Polymarket prices Arsenal at 73.5% to win the title, aligned with the model" gives the market's
+# figure, not the simulation's; a line that names a market, bookmaker, odds or a rating site is another source's probability.
+_SCENARIO_LINE = re.compile(r"\b(?:polymarket|markets?|bookmakers?|odds|betting|priced?|prices?|implied|opta|clubelo|elo|"
+                            r"scenarios?|injur\w*|suspen\w*|sack\w*|dismiss\w*|manager\w*|shocks?|risks?|events?|"
                             r"transfers?|pp|percentage points?|if|would|could|rises?|rising|falls?|drops?|climbs?|"
                             r"lifts?)\b|(?:^|[\s(])[+\u2212]\d", re.I)
 
