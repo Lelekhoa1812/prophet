@@ -530,3 +530,24 @@ def test_s_a_typed_line_of_team_figures_the_simulation_lacks_is_stripped():
     assert "Title probabilities" in out and "xG difference" in out
     assert "Expected final points" not in out and "Top-four" not in out
     assert out.count("computed table below") == 1
+
+
+# ---------------------------------------------------------------- T: the forecast uses the newest official series held
+
+
+def test_t_a_forecast_from_older_data_than_the_official_series_is_held():
+    """Round 20261130-101126 (VNUNEMP): official_series held the rate to 2026-Q3; the forecast used ILOSTAT ending 2024-Q4.
+    Figures here are synthetic."""
+    official = {"kind": "tool", "tool": "official_series", "args": {"series": "vn_unemployment_quarterly"},
+                "result": {"series": "vn_unemployment_quarterly"},
+                "full": {"series": "vn_unemployment_quarterly", "label": "Vietnam unemployment, quarterly", "last": "2026-Q3",
+                         "values": [{"period": "2026-Q3", "date": "2026-07-01", "value": 2.2}],
+                         "source": {"file": "out/series_official.json", "run_id": "r1"}}}
+    def fc(last):
+        return {"kind": "tool", "tool": "forecast_report", "args": {},
+                "result": {"forecast": {"last_observed": {"date": last, "value": 1.5}}}}
+    c = pq.check_newest_series([official, fc("2024-10-01")])
+    assert c and not c["ok"] and "2026-Q3 (2.2)" in c["detail"] and "out/series_official.json" in c["detail"]
+    assert pq.check_newest_series([official, fc("2026-07-01")])["ok"]
+    assert pq.check_newest_series([fc("2024-10-01")]) is None
+    assert pq._period_start("2026-Q3") == "2026-07-01" and pq._period_start("2026-11") == "2026-11-01"

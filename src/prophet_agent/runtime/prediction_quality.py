@@ -1873,6 +1873,65 @@ def _date_forms(day: str) -> list[str]:
     return [day[:7], f"{name} {y}", f"{name[:3]} {y}", f"q{q} {y}", f"{y}-q{q}", f"{y}q{q}", f"{y} q{q}", day]
 
 
+NEWER_SERIES_DAYS = 92      # an official series ending more than this after the forecast's data is newer data left unused
+
+
+def _period_start(text: str) -> str | None:
+    """YYYY-MM-DD for a period label: 2026-Q3 -> 2026-07-01, 2026-11 -> 2026-11-01, a date as itself."""
+    t = str(text or "").strip()
+    if m := re.fullmatch(r"(\d{4})-?Q([1-4])", t):
+        return f"{m.group(1)}-{3 * int(m.group(2)) - 2:02d}-01"
+    if re.fullmatch(r"\d{4}-\d{2}", t):
+        return t + "-01"
+    return t[:10] if re.fullmatch(r"\d{4}-\d{2}-\d{2}", t[:10]) else None
+
+
+def check_newest_series(history: Any) -> dict | None:
+    """The forecast is made from the newest series of its target the mission holds.
+
+    Round 20261130-101126 (VNUNEMP): official_series assembled the statistics office's quarterly rate to 2026-Q3 (2.2178);
+    the planner then looked for a monthly series, downloaded ILOSTAT's 15-and-over rate ending 2024-Q4 (1.452) and forecast
+    that, so the answer's "latest" was two years old and its first eight quarters were already past. Logic: with a
+    successful official_series result whose last period starts more than NEWER_SERIES_DAYS after the newest forecast's last
+    observation, the finish is held: forecast from that series (its saved file), or say why it is not the target."""
+    import datetime as _dt
+    fc = None
+    for h in reversed(_flatten(history)):
+        if isinstance(_ok_result(h, "forecast_report"), dict):
+            full = h.get("full") if isinstance(h.get("full"), dict) else h.get("result")
+            fc = full.get("forecast") if isinstance(full, dict) else None
+            break
+    if not isinstance(fc, dict) or not isinstance(fc.get("last_observed"), dict):
+        return None
+    used = _period_start(str(fc["last_observed"].get("date") or ""))
+    if not used:
+        return None
+    newest = None
+    for h in _flatten(history):
+        r = _ok_result(h, "official_series")
+        if not isinstance(r, dict):
+            continue
+        full = h.get("full") if isinstance(h.get("full"), dict) else r
+        end = _period_start(str(full.get("last") or ""))
+        if end and (newest is None or end > newest[0]):
+            vals = full.get("values") if isinstance(full.get("values"), list) else []
+            last_v = vals[-1].get("value") if vals and isinstance(vals[-1], dict) else None
+            newest = (end, full.get("label") or full.get("series"), full.get("last"), last_v, full.get("source"))
+    if newest is None:
+        return None
+    gap = (_dt.date.fromisoformat(newest[0]) - _dt.date.fromisoformat(used)).days
+    if gap <= NEWER_SERIES_DAYS:
+        return _check("forecast_uses_newest_series", True, f"the forecast's data ends {used}; the newest official series "
+                      f"ends {newest[2]}")
+    src = newest[4] if isinstance(newest[4], dict) else {}
+    where = f" (saved as {src.get('file')} in run {src.get('run_id')})" if src.get("file") else ""
+    return _check("forecast_uses_newest_series", False,
+                  f"the forecast's data ends {used}, but official_series holds {newest[1]} to {newest[2]}"
+                  + (f" ({newest[3]})" if newest[3] is not None else "") + f"{where}, {gap} days newer. Forecast from "
+                  "that series (backtest_series and forecast_report with it as the source), or, if it is not the measure "
+                  "asked for, say which measure the goal needs and why")
+
+
 def check_data_fresh(answer: str, history: Any, today: str | None = None) -> dict | None:
     """When the data ends two or more forecast periods before today, the answer names when the data ends.
 
@@ -2191,7 +2250,7 @@ def prediction_checks(history: Any, goal: str = "", answer: str = "") -> list[di
              lambda: check_combination_stated(answer, history), lambda: check_league_backtest_stated(answer, history),
              lambda: check_calibration_stated(answer, history), lambda: check_scenarios_traced(answer, history),
              lambda: check_risk_stated(answer, history), lambda: check_combination_claims(answer, history),
-             lambda: check_members_stated(answer, history),
+             lambda: check_members_stated(answer, history), lambda: check_newest_series(history),
              lambda: check_series_column(history, goal), lambda: check_forecast_table(answer, history))
     for fn in calls:
         try:
