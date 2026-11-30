@@ -2652,3 +2652,29 @@ Still open:
 - VNUNEMP's goal asks for monthly figures that no public source publishes; the quarterly answer must say so once and not be
   refused for it.
 - SPX's scenarios need evidence that traces.
+
+### Mission 10, batch 3: live round 20261130-111357 on 2141389, and the repairs (2026-11-30)
+
+The first round with the band floor, the RBA drivers, the current Shiller file and the round 101126 repairs. AURATE, SPX
+and GOLD completed with verified answers again; AUUNEMP and EPL ended partial; VNUNEMP forecast from the statistics office
+series this time (forecast_uses_newest_series did its work) and was still gathering driver evidence when this was written.
+The RBA drivers ran in AURATE's scan (trimmed mean and GDP growth both "no evidence", as measured offline).
+
+| Mission | What happened | Cause | Repair |
+|---|---|---|---|
+| AUUNEMP | ended partial on answer_scan_consistent: "no missing values and no level shifts were detected" against three level shifts (1982-09-01, 1999-11-01, 2021-11-01) | a genuine contradiction the composer kept writing (rounds 9 and 10 too); the check sent it back to the planner | the sentence is rewritten from the saved scan and ledger: what the scan found, the ledger's decision (its first sentence, never one naming a year), the topics it rightly denied kept (e3280cf); test W |
+| AUUNEMP | held on scenarios_traced: "3 scenario probabilities are judgement; say so" | a fact of the stored scenario arguments, sent to the planner | the finish adds "The scenario probabilities are judgement, not market prices: ..." with each probability (e3280cf); test X |
+| EPL | held on answer_team_probability: "Key Arsenal player injury: 15% probability" and "Chelsea new squad clicks early: 20% probability; top-4 probability rises from 12% to 25-30%" | scenario probabilities read as the clubs' simulated chances | a line about an event, a scenario or a shift (injury, manager, risk, pp, rises, +5) is not a team's simulated probability; "Arsenal title chance: 81%" against 75.5 % is still refused (c6d2942); test Z |
+| EPL | the evaluator said the simulation's files were "not present in the evidence" | compaction had folded the simulate_season step away | the newest simulation's run, files and four leading clubs' figures are pinned with the stored facts (c6d2942); test Z |
+| VNUNEMP | one draft gave a monthly path and was judged met; the next dropped it and was refused | the monthly values were retyped by the composer each draft | when the goal asks for months and the forecast is quarterly, a monthly table (each quarter's median and 10-90 range held for its three months, labelled derived) is appended by code; the composer and the evaluator's pinned facts are told (e7bec3a); test Y |
+
+The search retry, measured on this round (web_research calls of all six missions): 236 calls, 47 empty (20 %, against 22 %
+over the eleven rounds before, within noise). The first version (every stalled query asked again after 60 s) fired on 142
+calls and recovered 35 of 506 queries; of the 59 calls whose every query stalled it rescued 5. 60 s is inside the backends'
+90 s transient cooldown, and most calls already had sources from other queries or the registry. It now runs only for a call
+that would come back empty (every query stalled, no registry page read), after 95 s (1200b64). The retry is a small gain at
+best; the empty calls are a throughput limit of the keyless search backends under six missions' lanes at once.
+
+Still open:
+- The evaluator still judges from a compacted history beyond the pinned facts (forecast pack, simulation).
+- Research lanes for Vietnam are slow (search timeouts), so its driver map comes late.
