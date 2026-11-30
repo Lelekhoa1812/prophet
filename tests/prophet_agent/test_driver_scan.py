@@ -102,7 +102,7 @@ def test_the_scan_scores_each_fetched_driver_and_says_why_others_were_not(saved)
     assert row["lag_periods"] == 1 and row["points"] == len(dates) - 1 and row["verdict"]["decision"]
     assert row["horizon_scored"] <= 24 and eng.past_seen > 0
     seen = driver_scan_tool.observe(out)
-    assert {s["family"] for s in seen["scored"]} >= {"monetary_policy", "commodities_energy"}
+    assert {s["family"] for s in seen["scored"]} >= {"monetary_policy", "external_trade"}
 
 
 def test_the_scan_refuses_a_series_without_dates(tmp_path, monkeypatch):

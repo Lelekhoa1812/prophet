@@ -1064,6 +1064,13 @@ def _market_driver_step(goal: str, history: list[dict], tools: dict[str, Tool]) 
         return {"action": "call_tool", "tool": "official_outlook", "auto": "outlook",
                 "args": {"country": place, "indicators": list(outlook)},
                 "rationale": "the harness reads the official projections for this economy before the answer is written"}
+    if "event_calendar" in tools and "event_calendar" not in made:
+        # Mission 11: the dated events ahead (central-bank meetings, releases, budgets, elections, trade deadlines) are read
+        # once from the versioned calendar, so scenarios name events with sources instead of each run searching for them.
+        from prophet_agent import events as event_calendar
+        if event_calendar.target_of(domain, place) is not None:
+            return {"action": "call_tool", "tool": "event_calendar", "auto": "events", "args": {"goal": goal},
+                    "rationale": "the harness reads the dated events ahead for this target before the answer is written"}
     if target and "driver_scan" in tools and "driver_scan" not in made:
         horizon = min(target[1] or 12, SCAN_HORIZON_CAP)
         return {"action": "call_tool", "tool": "driver_scan", "auto": "drivers",

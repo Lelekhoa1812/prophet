@@ -122,9 +122,69 @@ def weights(wis_rows: np.ndarray, n_cands: int, h: int, *, q_past: np.ndarray | 
     return w / w.sum(axis=0, keepdims=True), float(lam)
 
 
+def _hac_t(d: np.ndarray, lags: int) -> float:
+    """t statistic of the mean of d with a Bartlett (Newey-West) long-run variance at ``lags``; 0 when undefined."""
+    d = np.asarray(d, float)
+    d = d[np.isfinite(d)]
+    n = d.size
+    if n < 4:
+        return 0.0
+    e = d - d.mean()
+    v = float(e @ e) / n
+    for l in range(1, min(lags, n - 1) + 1):
+        v += 2.0 * (1.0 - l / (lags + 1.0)) * float(e[l:] @ e[:-l]) / n
+    if not np.isfinite(v) or v <= 1e-18:
+        return 0.0
+    return float(d.mean() / np.sqrt(v / n))
+
+
+EVIDENCE_ALPHA = 0.10        # per-family level for the noise floor on the best candidate's z
+EVIDENCE_C = 2.0             # lam = x / (x + C) for x = best z above the floor
+EVIDENCE_K0 = 24.0           # cap on lam: k / (k + K0), never above what the window count supports
+
+
+def evidence_weights(wis_rows: np.ndarray, n_cands: int, h: int) -> tuple[np.ndarray, float, dict]:
+    """Weights (n_cands, h) shrunk towards equal by how significantly candidates beat the field, not by window count alone.
+
+    Mission 11 (owner decision 2026-11-30, research_notes/Mission 11 fundamentals depth/evidence_scaled_weights.md). Per horizon
+    third, each candidate's per-origin WIS is compared with the mean WIS of all candidates at that origin (a stand-in for the
+    equal-weight pool, which is never worse than the mean of its members); the paired differences get a Bartlett long-run t
+    statistic at lag h-1 (overlapping windows). z_c = max(0, -t_c) is the evidence that candidate c is better than the field.
+    The best z above the multiple-testing floor z0 = Phi^-1(1 - ALPHA / C) sets the shrinkage, lam = x / (x + EVIDENCE_C), capped
+    at k / (k + EVIDENCE_K0); the raw shares are z / sum z. With no candidate above the floor the weights are equal. The
+    equal-weight pool is hard to beat (measured, ensemble docstring), so this rule is adopted only on a measured non-loss."""
+    from scipy import stats
+    k = wis_rows.shape[0]
+    equal = np.full((n_cands, h), 1.0 / n_cands)
+    if k < MIN_WEIGHT_ORIGINS or n_cands < 2:
+        return equal, 0.0, {"reason": "too few windows"}
+    w = np.empty((n_cands, h))
+    z0 = float(stats.norm.ppf(1.0 - EVIDENCE_ALPHA / n_cands))
+    cap = k / (k + EVIDENCE_K0)
+    info: dict = {"z_floor": round(z0, 3), "thirds": []}
+    lams = []
+    for idx in _thirds(h):
+        per = np.nanmean(wis_rows[:, :, idx], axis=2)                      # (origins, candidates)
+        field = np.nanmean(per, axis=1, keepdims=True)
+        lags = max(0, (idx[-1] + 1) - 1)                                   # overlap: the third's longest horizon less one
+        t = np.array([_hac_t((per[:, c] - field[:, 0]), lags) for c in range(n_cands)])
+        z = np.maximum(0.0, -t)
+        s_best = float(z.max())
+        x = max(0.0, s_best - z0)
+        lam = min(cap, x / (x + EVIDENCE_C)) if x > 0 else 0.0
+        raw = z / z.sum() if z.sum() > 0 else np.full(n_cands, 1.0 / n_cands)
+        w[:, idx] = (lam * raw + (1 - lam) / n_cands)[:, None]
+        lams.append(lam)
+        info["thirds"].append({"best_z": round(s_best, 3), "lam": round(lam, 4)})
+    return w / w.sum(axis=0, keepdims=True), float(np.mean(lams)), info
+
+
 def _weights_for(method, W, C, h, Q, A, norm, kappa) -> tuple[np.ndarray, float]:
     if method == "equal":
         return np.full((C, h), 1.0 / C), 0.0
+    if method == "evidence":
+        w, lam, _ = evidence_weights(W, C, h)
+        return w, lam
     if method == "stack":
         return weights(W, C, h, q_past=Q, a_past=A, norms=norm, kappa=kappa)
     return weights(W, C, h, kappa=kappa, method=method)
@@ -185,7 +245,8 @@ def run(values: Any, horizon: int, candidates: list[Candidate], *, n_origins: in
     ``relative`` scores each window relative to the last value known at its origin (for a price or an index, whose level
     moves by multiples over the history, so recent windows would otherwise dominate); WIS is then a share of the level.
     ``method`` is "inverse" (inverse mean WIS, the default), "stack" (simplex weights that minimise past WIS), "trimmed"
-    (equal weights over the candidates within TRIM of the best) or "equal".
+    (equal weights over the candidates within TRIM of the best), "evidence" (shares set by how significantly each candidate
+    beats the field, see ``evidence_weights``) or "equal".
     ``regimes`` (optional, len(values) + 1 labels such as "low", "mid", "high"; label t is what a risk index said when t values
     were known) reports the combination's backtest coverage by regime and conditions the band repair on today's regime
     (forecast.regimes). ``regime_name`` names the index.
@@ -207,8 +268,8 @@ def run(values: Any, horizon: int, candidates: list[Candidate], *, n_origins: in
     if len(orig) < MIN_WEIGHT_ORIGINS + 2:
         raise ValueError(f"the series is too short to score {h} steps ahead: {len(orig)} origins fit, "
                          f"{MIN_WEIGHT_ORIGINS + 2} are needed (shorten the horizon or the step)")
-    if method not in ("stack", "inverse", "trimmed", "equal"):
-        raise ValueError("method must be 'stack', 'inverse', 'trimmed' or 'equal'")
+    if method not in ("stack", "inverse", "trimmed", "equal", "evidence"):
+        raise ValueError("method must be 'stack', 'inverse', 'trimmed', 'equal' or 'evidence'")
     hist0 = y[:orig[0]]
     m = max(1, int(season))
     diffs = np.abs(hist0[m:] - hist0[:-m])

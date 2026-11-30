@@ -5,7 +5,7 @@ Motivation (round 20261128-110827, owner decision 2026-11-28): AUUNEMP tried to 
 scored an outside driver against its target, although the blocking checks named the step every time. The owner chose that
 the harness runs the core driver test itself and the model interprets it. That needs data the harness can fetch without a
 model choosing it: named series per domain and place.
-Logic: CANDIDATES lists, per domain (driver_families.DOMAINS) and place, up to five FRED series ids with the driver family
+Logic: CANDIDATES lists, per domain (driver_families.DOMAINS) and place, up to twelve series ids with the driver family
 each measures. Each was fetched on 2026-11-28 and holds data to within two months of that date (the OECD business and
 consumer confidence series for Australia stop in 2023 and 2024, so they are left out). ``aligned`` turns a driver's dated
 values into one value per target period: the mean of the driver's observations inside that period, then shifted one period
@@ -48,29 +48,55 @@ _BRENT = _d("commodities_energy", "DCOILBRENTEU", "Brent crude oil price (daily)
 _USD = _d("us_dollar", "DTWEXBGS", "US dollar broad trade-weighted index (daily)")
 _US10Y = _d("financial_conditions", "DGS10", "US 10-year Treasury yield (daily)")
 _VIX = _d("volatility", "VIXCLS", "CBOE VIX, S&P 500 30-day implied volatility (daily)")
+# Mission 11 (2026-11-30): the registered catalogue grows past five series per target so a scan covers the families a desk
+# reads (policy, inflation, activity, labour, credit, external, global spillover, risk, flows). Every series below was fetched
+# keyless on 2026-11-30 (research_notes/Mission 11 fundamentals depth/signal_catalogue.md, registry rows R01 to R103) and holds
+# data to within three months of that date. Series that did not fetch are not listed: no keyless monthly gold price, no
+# Vietnamese quarterly labour series, no China industrial output or ISM (404).
+_AU_CLI = _d("activity", "AUSLOLITOAASTSAM", "Australia OECD composite leading indicator (monthly)")
+_AU_HOUSE = _d("financial_conditions", "QAUR628BIS", "Australia real residential property prices, BIS (quarterly)")
+_CN_CLI = _d("global_spillover", "CHNLOLITOAASTSAM", "China OECD composite leading indicator (monthly)")
+_CN_RATE = _d("global_spillover", "IR3TIB01CNM156N", "China 3-month interbank rate (monthly, OECD)")
+_EPU_US = _d("geopolitics", "USEPUINDXM", "US economic policy uncertainty index (monthly)")
+_GVZ = _d("risk_appetite", "GVZCLS", "CBOE gold volatility index (daily)")
+_BAA = _d("financial_conditions", "BAA10Y", "Moody's Baa corporate yield less 10-year Treasury (daily)")
+_US_CPI = _d("inflation", "CPIAUCSL", "US consumer price index (monthly)")
+_US_IP = _d("activity", "INDPRO", "US industrial production (monthly)")
+_US_SENT = _d("flows_positioning", "UMCSENT", "University of Michigan consumer sentiment (monthly)")
+_US_CFNAI = _d("activity", "CFNAI", "Chicago Fed national activity index (monthly)")
+_US_CLAIMS = _d("labour_market", "ICSA", "US initial jobless claims (weekly)")
+_M2 = _d("investment_flows", "M2SL", "US M2 money stock (monthly)")
 
 CANDIDATES: dict[str, dict[str, list[dict[str, str]]]] = {
     "labour_market": {
         "Australia": [_AU_GDP, _d("monetary_policy", "IRSTCI01AUM156N", "Australia interbank overnight rate (monthly, OECD)"),
                       _d("financial_conditions", "IRLTLT01AUM156N", "Australia 10-year government bond yield (monthly, OECD)"),
-                      _US_UNEMP, _BRENT],
-        "*": [_US_UNEMP, _US_RATES, _BRENT, {**_USD, "family": "financial_conditions"}],
+                      _US_UNEMP, {**_BRENT, "family": "external_trade"}, _AU_INFLATION, _AU_CLI, _AU_HOUSE, _CN_CLI, _EPU_US,
+                      {**_USD, "family": "financial_conditions"}, {**_VIX, "family": "geopolitics"}],
+        "*": [_US_UNEMP, _US_RATES, {**_BRENT, "family": "external_trade"}, {**_USD, "family": "financial_conditions"}, _CN_CLI, _CN_RATE, _EPU_US,
+              {**_VIX, "family": "geopolitics"}, _US10Y, _US_IP],
     },
     "policy_rate": {
         "Australia": [_AU_INFLATION, _AU_GDP,
                       _d("labour_market", "LRUNTTTTAUM156S", "Australia unemployment rate (monthly, OECD harmonised)"),
                       _d("financial_conditions", "IRLTLT01AUM156N", "Australia 10-year government bond yield (monthly, OECD)"),
-                      {**_US_RATES, "family": "global_spillover"}],
-        "*": [{**_US_RATES, "family": "global_spillover"}, _US10Y, _BRENT],
+                      {**_US_RATES, "family": "global_spillover"}, _AU_CLI, _AU_HOUSE, _CN_CLI,
+                      {**_BRENT, "family": "external_trade"}, {**_USD, "family": "financial_conditions"}, _EPU_US,
+                      {**_VIX, "family": "geopolitics"}],
+        "*": [{**_US_RATES, "family": "global_spillover"}, _US10Y, _BRENT, _US_CPI, _US_UNEMP, _US_IP,
+              {**_USD, "family": "financial_conditions"}, _EPU_US],
     },
     "precious_metal": {
         "*": [_d("real_rates", "DFII10", "US 10-year real yield, TIPS (daily)"), _USD,
               _d("inflation", "T10YIE", "US 10-year breakeven inflation (daily)"),
-              {**_VIX, "family": "risk_appetite"}, {**_BRENT, "family": "inflation"}],
+              {**_VIX, "family": "risk_appetite"}, {**_BRENT, "family": "inflation"}, _GVZ, _EPU_US, _M2, {**_BAA, "family": "risk_appetite"},
+              {**_US_RATES, "family": "monetary_policy"}, _d("monetary_policy", "T10Y2Y", "US 10-year less 2-year yield (daily)"),
+              _US_CPI],
     },
     "equity_index": {
         "*": [{**_US10Y, "family": "monetary_policy"}, _d("financial_conditions", "T10Y2Y", "US 10-year less 2-year yield (daily)"),
-              _VIX, {**_USD, "family": "flows_positioning"}, {**_BRENT, "family": "inflation"}],
+              _VIX, {**_USD, "family": "flows_positioning"}, {**_BRENT, "family": "inflation"}, _BAA, _US_CPI,
+              {**_US_UNEMP, "family": "activity"}, _US_IP, _US_SENT, _US_CFNAI, {**_EPU_US, "family": "geopolitics"}],
     },
     "currency": {
         "*": [{**_USD, "family": "global_spillover"}, _US10Y, _BRENT, {**_VIX, "family": "sentiment"}],

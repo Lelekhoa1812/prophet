@@ -34,7 +34,7 @@ from prophet_agent.tools.series_io import SOURCE_HELP, resolve_series, run_dates
 
 ALLOWED = {"source", "goal", "horizon"}
 MIN_OVERLAP = 24
-MAX_DRIVERS = 5
+MAX_DRIVERS = 12     # the registered catalogue's size per domain (driver_series.CANDIDATES); the false-discovery step spans all
 
 
 ADOPTED_OUT = "out/series_drivers.json"

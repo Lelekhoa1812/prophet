@@ -1,0 +1,1340 @@
+{
+ "calendar_version": "2026-11-30_01",
+ "generated_on": "2026-11-30",
+ "schema_version": 1,
+ "events": [
+  {
+   "event_id": "rba-2026-02-03-decision",
+   "kind": "monetary_decision",
+   "title": "RBA Monetary Policy Board decision, 2026-02-03",
+   "area": "monetary_au",
+   "targets": [
+    "AURATE",
+    "AUUNEMP"
+   ],
+   "start": "2026-02-03",
+   "time_local": "14:30",
+   "tz": "Australia/Sydney",
+   "status": "unknown",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.rba.gov.au/schedules-events/calendar/?topics=mone",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Reserve Bank of Australia"
+    }
+   ],
+   "scenario": {
+    "opens_branch": false
+   }
+  },
+  {
+   "event_id": "rba-2026-03-17-decision",
+   "kind": "monetary_decision",
+   "title": "RBA Monetary Policy Board decision, 2026-03-17",
+   "area": "monetary_au",
+   "targets": [
+    "AURATE",
+    "AUUNEMP"
+   ],
+   "start": "2026-03-17",
+   "time_local": "14:30",
+   "tz": "Australia/Sydney",
+   "status": "unknown",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.rba.gov.au/schedules-events/calendar/?topics=mone",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Reserve Bank of Australia"
+    }
+   ],
+   "scenario": {
+    "opens_branch": false
+   }
+  },
+  {
+   "event_id": "rba-2026-05-05-decision",
+   "kind": "monetary_decision",
+   "title": "RBA Monetary Policy Board decision, 2026-05-05",
+   "area": "monetary_au",
+   "targets": [
+    "AURATE",
+    "AUUNEMP"
+   ],
+   "start": "2026-05-05",
+   "time_local": "14:30",
+   "tz": "Australia/Sydney",
+   "status": "unknown",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.rba.gov.au/schedules-events/calendar/?topics=mone",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Reserve Bank of Australia"
+    }
+   ],
+   "scenario": {
+    "opens_branch": false
+   }
+  },
+  {
+   "event_id": "rba-2026-06-16-decision",
+   "kind": "monetary_decision",
+   "title": "RBA Monetary Policy Board decision, 2026-06-16",
+   "area": "monetary_au",
+   "targets": [
+    "AURATE",
+    "AUUNEMP"
+   ],
+   "start": "2026-06-16",
+   "time_local": "14:30",
+   "tz": "Australia/Sydney",
+   "status": "unknown",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.rba.gov.au/schedules-events/calendar/?topics=mone",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Reserve Bank of Australia"
+    }
+   ],
+   "scenario": {
+    "opens_branch": false
+   }
+  },
+  {
+   "event_id": "rba-2026-08-11-decision",
+   "kind": "monetary_decision",
+   "title": "RBA Monetary Policy Board decision, 2026-08-11",
+   "area": "monetary_au",
+   "targets": [
+    "AURATE",
+    "AUUNEMP"
+   ],
+   "start": "2026-08-11",
+   "time_local": "14:30",
+   "tz": "Australia/Sydney",
+   "status": "unknown",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.rba.gov.au/schedules-events/calendar/?topics=mone",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Reserve Bank of Australia"
+    }
+   ],
+   "scenario": {
+    "opens_branch": false
+   }
+  },
+  {
+   "event_id": "rba-2026-09-29-decision",
+   "kind": "monetary_decision",
+   "title": "RBA Monetary Policy Board decision, 2026-09-29",
+   "area": "monetary_au",
+   "targets": [
+    "AURATE",
+    "AUUNEMP"
+   ],
+   "start": "2026-09-29",
+   "time_local": "14:30",
+   "tz": "Australia/Sydney",
+   "status": "unknown",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.rba.gov.au/schedules-events/calendar/?topics=mone",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Reserve Bank of Australia"
+    }
+   ],
+   "scenario": {
+    "opens_branch": false
+   }
+  },
+  {
+   "event_id": "rba-2026-11-03-decision",
+   "kind": "monetary_decision",
+   "title": "RBA Monetary Policy Board decision, 2026-11-03",
+   "area": "monetary_au",
+   "targets": [
+    "AURATE",
+    "AUUNEMP"
+   ],
+   "start": "2026-11-03",
+   "time_local": "14:30",
+   "tz": "Australia/Sydney",
+   "status": "occurred",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.rba.gov.au/schedules-events/calendar/?topics=mone",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Reserve Bank of Australia"
+    },
+    {
+     "url": "https://www.rba.gov.au/media-releases/2026/mr-26-30.html",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Reserve Bank of Australia"
+    }
+   ],
+   "scenario": {
+    "opens_branch": false
+   },
+   "outcome": {
+    "summary": "cash rate target +25 bp to 4.85%, vote 6-3 (three held at 4.60%)",
+    "values": {
+     "cash_rate_target": 4.85
+    },
+    "observed_on": "2026-11-04"
+   }
+  },
+  {
+   "event_id": "rba-2026-12-08-decision",
+   "kind": "monetary_decision",
+   "title": "RBA Monetary Policy Board decision, 2026-12-08",
+   "area": "monetary_au",
+   "targets": [
+    "AURATE",
+    "AUUNEMP"
+   ],
+   "start": "2026-12-08",
+   "time_local": "14:30",
+   "tz": "Australia/Sydney",
+   "status": "scheduled",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.rba.gov.au/schedules-events/calendar/?topics=mone",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Reserve Bank of Australia"
+    }
+   ],
+   "scenario": {
+    "opens_branch": true,
+    "direction_hypothesis": "two_sided",
+    "branch_id": "rba-2026-12-08",
+    "probability": {
+     "value": null,
+     "source": "none",
+     "ref": null,
+     "as_of": "2026-11-30"
+    }
+   }
+  },
+  {
+   "event_id": "rba-2027-02-09-decision",
+   "kind": "monetary_decision",
+   "title": "RBA Monetary Policy Board decision, 2027-02-09",
+   "area": "monetary_au",
+   "targets": [
+    "AURATE",
+    "AUUNEMP"
+   ],
+   "start": "2027-02-09",
+   "time_local": "14:30",
+   "tz": "Australia/Sydney",
+   "status": "scheduled",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.rba.gov.au/schedules-events/calendar/?topics=mone",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Reserve Bank of Australia"
+    }
+   ],
+   "scenario": {
+    "opens_branch": true,
+    "direction_hypothesis": "two_sided",
+    "branch_id": "rba-2027-02-09",
+    "probability": {
+     "value": null,
+     "source": "none",
+     "ref": null,
+     "as_of": "2026-11-30"
+    }
+   }
+  },
+  {
+   "event_id": "rba-2027-03-23-decision",
+   "kind": "monetary_decision",
+   "title": "RBA Monetary Policy Board decision, 2027-03-23",
+   "area": "monetary_au",
+   "targets": [
+    "AURATE",
+    "AUUNEMP"
+   ],
+   "start": "2027-03-23",
+   "time_local": "14:30",
+   "tz": "Australia/Sydney",
+   "status": "scheduled",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.rba.gov.au/schedules-events/calendar/?topics=mone",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Reserve Bank of Australia"
+    }
+   ],
+   "scenario": {
+    "opens_branch": true,
+    "direction_hypothesis": "two_sided",
+    "branch_id": "rba-2027-03-23",
+    "probability": {
+     "value": null,
+     "source": "none",
+     "ref": null,
+     "as_of": "2026-11-30"
+    }
+   }
+  },
+  {
+   "event_id": "rba-2027-05-04-decision",
+   "kind": "monetary_decision",
+   "title": "RBA Monetary Policy Board decision, 2027-05-04",
+   "area": "monetary_au",
+   "targets": [
+    "AURATE",
+    "AUUNEMP"
+   ],
+   "start": "2027-05-04",
+   "time_local": "14:30",
+   "tz": "Australia/Sydney",
+   "status": "scheduled",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.rba.gov.au/schedules-events/calendar/?topics=mone",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Reserve Bank of Australia"
+    }
+   ],
+   "scenario": {
+    "opens_branch": true,
+    "direction_hypothesis": "two_sided",
+    "branch_id": "rba-2027-05-04",
+    "probability": {
+     "value": null,
+     "source": "none",
+     "ref": null,
+     "as_of": "2026-11-30"
+    }
+   }
+  },
+  {
+   "event_id": "rba-2027-06-22-decision",
+   "kind": "monetary_decision",
+   "title": "RBA Monetary Policy Board decision, 2027-06-22",
+   "area": "monetary_au",
+   "targets": [
+    "AURATE",
+    "AUUNEMP"
+   ],
+   "start": "2027-06-22",
+   "time_local": "14:30",
+   "tz": "Australia/Sydney",
+   "status": "scheduled",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.rba.gov.au/schedules-events/calendar/?topics=mone",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Reserve Bank of Australia"
+    }
+   ],
+   "scenario": {
+    "opens_branch": true,
+    "direction_hypothesis": "two_sided",
+    "branch_id": "rba-2027-06-22",
+    "probability": {
+     "value": null,
+     "source": "none",
+     "ref": null,
+     "as_of": "2026-11-30"
+    }
+   }
+  },
+  {
+   "event_id": "rba-2027-08-10-decision",
+   "kind": "monetary_decision",
+   "title": "RBA Monetary Policy Board decision, 2027-08-10",
+   "area": "monetary_au",
+   "targets": [
+    "AURATE",
+    "AUUNEMP"
+   ],
+   "start": "2027-08-10",
+   "time_local": "14:30",
+   "tz": "Australia/Sydney",
+   "status": "scheduled",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.rba.gov.au/schedules-events/calendar/?topics=mone",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Reserve Bank of Australia"
+    }
+   ],
+   "scenario": {
+    "opens_branch": true,
+    "direction_hypothesis": "two_sided",
+    "branch_id": "rba-2027-08-10",
+    "probability": {
+     "value": null,
+     "source": "none",
+     "ref": null,
+     "as_of": "2026-11-30"
+    }
+   }
+  },
+  {
+   "event_id": "rba-2027-09-28-decision",
+   "kind": "monetary_decision",
+   "title": "RBA Monetary Policy Board decision, 2027-09-28",
+   "area": "monetary_au",
+   "targets": [
+    "AURATE",
+    "AUUNEMP"
+   ],
+   "start": "2027-09-28",
+   "time_local": "14:30",
+   "tz": "Australia/Sydney",
+   "status": "scheduled",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.rba.gov.au/schedules-events/calendar/?topics=mone",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Reserve Bank of Australia"
+    }
+   ],
+   "scenario": {
+    "opens_branch": true,
+    "direction_hypothesis": "two_sided",
+    "branch_id": "rba-2027-09-28",
+    "probability": {
+     "value": null,
+     "source": "none",
+     "ref": null,
+     "as_of": "2026-11-30"
+    }
+   }
+  },
+  {
+   "event_id": "rba-2027-11-02-decision",
+   "kind": "monetary_decision",
+   "title": "RBA Monetary Policy Board decision, 2027-11-02",
+   "area": "monetary_au",
+   "targets": [
+    "AURATE",
+    "AUUNEMP"
+   ],
+   "start": "2027-11-02",
+   "time_local": "14:30",
+   "tz": "Australia/Sydney",
+   "status": "scheduled",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.rba.gov.au/schedules-events/calendar/?topics=mone",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Reserve Bank of Australia"
+    }
+   ],
+   "scenario": {
+    "opens_branch": true,
+    "direction_hypothesis": "two_sided",
+    "branch_id": "rba-2027-11-02",
+    "probability": {
+     "value": null,
+     "source": "none",
+     "ref": null,
+     "as_of": "2026-11-30"
+    }
+   }
+  },
+  {
+   "event_id": "rba-2027-12-14-decision",
+   "kind": "monetary_decision",
+   "title": "RBA Monetary Policy Board decision, 2027-12-14",
+   "area": "monetary_au",
+   "targets": [
+    "AURATE",
+    "AUUNEMP"
+   ],
+   "start": "2027-12-14",
+   "time_local": "14:30",
+   "tz": "Australia/Sydney",
+   "status": "scheduled",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.rba.gov.au/schedules-events/calendar/?topics=mone",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Reserve Bank of Australia"
+    }
+   ],
+   "scenario": {
+    "opens_branch": true,
+    "direction_hypothesis": "two_sided",
+    "branch_id": "rba-2027-12-14",
+    "probability": {
+     "value": null,
+     "source": "none",
+     "ref": null,
+     "as_of": "2026-11-30"
+    }
+   }
+  },
+  {
+   "event_id": "fomc-2026-01-28-decision",
+   "kind": "monetary_decision",
+   "title": "FOMC decision, 2026-01-28",
+   "area": "monetary_us",
+   "targets": [
+    "GOLD",
+    "SPX"
+   ],
+   "start": "2026-01-28",
+   "time_local": "14:00",
+   "tz": "America/New_York",
+   "status": "unknown",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Federal Reserve"
+    }
+   ],
+   "scenario": {
+    "opens_branch": false
+   }
+  },
+  {
+   "event_id": "fomc-2026-03-18-decision",
+   "kind": "monetary_decision",
+   "title": "FOMC decision, 2026-03-18",
+   "area": "monetary_us",
+   "targets": [
+    "GOLD",
+    "SPX"
+   ],
+   "start": "2026-03-18",
+   "time_local": "14:00",
+   "tz": "America/New_York",
+   "status": "unknown",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Federal Reserve"
+    }
+   ],
+   "scenario": {
+    "opens_branch": false
+   }
+  },
+  {
+   "event_id": "fomc-2026-04-29-decision",
+   "kind": "monetary_decision",
+   "title": "FOMC decision, 2026-04-29",
+   "area": "monetary_us",
+   "targets": [
+    "GOLD",
+    "SPX"
+   ],
+   "start": "2026-04-29",
+   "time_local": "14:00",
+   "tz": "America/New_York",
+   "status": "unknown",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Federal Reserve"
+    }
+   ],
+   "scenario": {
+    "opens_branch": false
+   }
+  },
+  {
+   "event_id": "fomc-2026-06-17-decision",
+   "kind": "monetary_decision",
+   "title": "FOMC decision, 2026-06-17",
+   "area": "monetary_us",
+   "targets": [
+    "GOLD",
+    "SPX"
+   ],
+   "start": "2026-06-17",
+   "time_local": "14:00",
+   "tz": "America/New_York",
+   "status": "unknown",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Federal Reserve"
+    }
+   ],
+   "scenario": {
+    "opens_branch": false
+   }
+  },
+  {
+   "event_id": "fomc-2026-07-29-decision",
+   "kind": "monetary_decision",
+   "title": "FOMC decision, 2026-07-29",
+   "area": "monetary_us",
+   "targets": [
+    "GOLD",
+    "SPX"
+   ],
+   "start": "2026-07-29",
+   "time_local": "14:00",
+   "tz": "America/New_York",
+   "status": "unknown",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Federal Reserve"
+    }
+   ],
+   "scenario": {
+    "opens_branch": false
+   }
+  },
+  {
+   "event_id": "fomc-2026-09-16-decision",
+   "kind": "monetary_decision",
+   "title": "FOMC decision, 2026-09-16",
+   "area": "monetary_us",
+   "targets": [
+    "GOLD",
+    "SPX"
+   ],
+   "start": "2026-09-16",
+   "time_local": "14:00",
+   "tz": "America/New_York",
+   "status": "unknown",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Federal Reserve"
+    }
+   ],
+   "scenario": {
+    "opens_branch": false
+   }
+  },
+  {
+   "event_id": "fomc-2026-10-28-decision",
+   "kind": "monetary_decision",
+   "title": "FOMC decision, 2026-10-28",
+   "area": "monetary_us",
+   "targets": [
+    "GOLD",
+    "SPX"
+   ],
+   "start": "2026-10-28",
+   "time_local": "14:00",
+   "tz": "America/New_York",
+   "status": "occurred",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Federal Reserve"
+    },
+    {
+     "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261028a.htm",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Federal Reserve"
+    }
+   ],
+   "scenario": {
+    "opens_branch": false
+   },
+   "outcome": {
+    "summary": "range held 3.75-4.00%, vote 10-2 (two preferred +25 bp)",
+    "values": {
+     "ffr_low": 3.75,
+     "ffr_high": 4.0
+    },
+    "observed_on": "2026-10-28"
+   }
+  },
+  {
+   "event_id": "fomc-2026-12-09-decision",
+   "kind": "monetary_decision",
+   "title": "FOMC decision, 2026-12-09",
+   "area": "monetary_us",
+   "targets": [
+    "GOLD",
+    "SPX"
+   ],
+   "start": "2026-12-09",
+   "time_local": "14:00",
+   "tz": "America/New_York",
+   "status": "scheduled",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Federal Reserve"
+    }
+   ],
+   "scenario": {
+    "opens_branch": true,
+    "direction_hypothesis": "two_sided",
+    "branch_id": "fomc-2026-12-09",
+    "probability": {
+     "value": null,
+     "source": "none",
+     "ref": null,
+     "as_of": "2026-11-30"
+    }
+   }
+  },
+  {
+   "event_id": "fomc-2027-01-27-decision",
+   "kind": "monetary_decision",
+   "title": "FOMC decision, 2027-01-27",
+   "area": "monetary_us",
+   "targets": [
+    "GOLD",
+    "SPX"
+   ],
+   "start": "2027-01-27",
+   "time_local": "14:00",
+   "tz": "America/New_York",
+   "status": "scheduled",
+   "date_confidence": "media",
+   "sources": [
+    {
+     "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Federal Reserve",
+     "quote": "2027 dates tentative"
+    }
+   ],
+   "scenario": {
+    "opens_branch": true,
+    "direction_hypothesis": "two_sided",
+    "branch_id": "fomc-2027-01-27",
+    "probability": {
+     "value": null,
+     "source": "none",
+     "ref": null,
+     "as_of": "2026-11-30"
+    }
+   }
+  },
+  {
+   "event_id": "fomc-2027-03-17-decision",
+   "kind": "monetary_decision",
+   "title": "FOMC decision, 2027-03-17",
+   "area": "monetary_us",
+   "targets": [
+    "GOLD",
+    "SPX"
+   ],
+   "start": "2027-03-17",
+   "time_local": "14:00",
+   "tz": "America/New_York",
+   "status": "scheduled",
+   "date_confidence": "media",
+   "sources": [
+    {
+     "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Federal Reserve",
+     "quote": "2027 dates tentative"
+    }
+   ],
+   "scenario": {
+    "opens_branch": true,
+    "direction_hypothesis": "two_sided",
+    "branch_id": "fomc-2027-03-17",
+    "probability": {
+     "value": null,
+     "source": "none",
+     "ref": null,
+     "as_of": "2026-11-30"
+    }
+   }
+  },
+  {
+   "event_id": "fomc-2027-04-28-decision",
+   "kind": "monetary_decision",
+   "title": "FOMC decision, 2027-04-28",
+   "area": "monetary_us",
+   "targets": [
+    "GOLD",
+    "SPX"
+   ],
+   "start": "2027-04-28",
+   "time_local": "14:00",
+   "tz": "America/New_York",
+   "status": "scheduled",
+   "date_confidence": "media",
+   "sources": [
+    {
+     "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Federal Reserve",
+     "quote": "2027 dates tentative"
+    }
+   ],
+   "scenario": {
+    "opens_branch": true,
+    "direction_hypothesis": "two_sided",
+    "branch_id": "fomc-2027-04-28",
+    "probability": {
+     "value": null,
+     "source": "none",
+     "ref": null,
+     "as_of": "2026-11-30"
+    }
+   }
+  },
+  {
+   "event_id": "fomc-2027-06-09-decision",
+   "kind": "monetary_decision",
+   "title": "FOMC decision, 2027-06-09",
+   "area": "monetary_us",
+   "targets": [
+    "GOLD",
+    "SPX"
+   ],
+   "start": "2027-06-09",
+   "time_local": "14:00",
+   "tz": "America/New_York",
+   "status": "scheduled",
+   "date_confidence": "media",
+   "sources": [
+    {
+     "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Federal Reserve",
+     "quote": "2027 dates tentative"
+    }
+   ],
+   "scenario": {
+    "opens_branch": true,
+    "direction_hypothesis": "two_sided",
+    "branch_id": "fomc-2027-06-09",
+    "probability": {
+     "value": null,
+     "source": "none",
+     "ref": null,
+     "as_of": "2026-11-30"
+    }
+   }
+  },
+  {
+   "event_id": "fomc-2027-07-28-decision",
+   "kind": "monetary_decision",
+   "title": "FOMC decision, 2027-07-28",
+   "area": "monetary_us",
+   "targets": [
+    "GOLD",
+    "SPX"
+   ],
+   "start": "2027-07-28",
+   "time_local": "14:00",
+   "tz": "America/New_York",
+   "status": "scheduled",
+   "date_confidence": "media",
+   "sources": [
+    {
+     "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Federal Reserve",
+     "quote": "2027 dates tentative"
+    }
+   ],
+   "scenario": {
+    "opens_branch": true,
+    "direction_hypothesis": "two_sided",
+    "branch_id": "fomc-2027-07-28",
+    "probability": {
+     "value": null,
+     "source": "none",
+     "ref": null,
+     "as_of": "2026-11-30"
+    }
+   }
+  },
+  {
+   "event_id": "fomc-2027-09-15-decision",
+   "kind": "monetary_decision",
+   "title": "FOMC decision, 2027-09-15",
+   "area": "monetary_us",
+   "targets": [
+    "GOLD",
+    "SPX"
+   ],
+   "start": "2027-09-15",
+   "time_local": "14:00",
+   "tz": "America/New_York",
+   "status": "scheduled",
+   "date_confidence": "media",
+   "sources": [
+    {
+     "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Federal Reserve",
+     "quote": "2027 dates tentative"
+    }
+   ],
+   "scenario": {
+    "opens_branch": true,
+    "direction_hypothesis": "two_sided",
+    "branch_id": "fomc-2027-09-15",
+    "probability": {
+     "value": null,
+     "source": "none",
+     "ref": null,
+     "as_of": "2026-11-30"
+    }
+   }
+  },
+  {
+   "event_id": "fomc-2027-10-27-decision",
+   "kind": "monetary_decision",
+   "title": "FOMC decision, 2027-10-27",
+   "area": "monetary_us",
+   "targets": [
+    "GOLD",
+    "SPX"
+   ],
+   "start": "2027-10-27",
+   "time_local": "14:00",
+   "tz": "America/New_York",
+   "status": "scheduled",
+   "date_confidence": "media",
+   "sources": [
+    {
+     "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Federal Reserve",
+     "quote": "2027 dates tentative"
+    }
+   ],
+   "scenario": {
+    "opens_branch": true,
+    "direction_hypothesis": "two_sided",
+    "branch_id": "fomc-2027-10-27",
+    "probability": {
+     "value": null,
+     "source": "none",
+     "ref": null,
+     "as_of": "2026-11-30"
+    }
+   }
+  },
+  {
+   "event_id": "fomc-2027-11-17-decision",
+   "kind": "monetary_decision",
+   "title": "FOMC decision, 2027-11-17",
+   "area": "monetary_us",
+   "targets": [
+    "GOLD",
+    "SPX"
+   ],
+   "start": "2027-11-17",
+   "time_local": "14:00",
+   "tz": "America/New_York",
+   "status": "scheduled",
+   "date_confidence": "media",
+   "sources": [
+    {
+     "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Federal Reserve",
+     "quote": "2027 dates tentative"
+    }
+   ],
+   "scenario": {
+    "opens_branch": true,
+    "direction_hypothesis": "two_sided",
+    "branch_id": "fomc-2027-11-17",
+    "probability": {
+     "value": null,
+     "source": "none",
+     "ref": null,
+     "as_of": "2026-11-30"
+    }
+   }
+  },
+  {
+   "event_id": "abs-labour-force-2026-12-17",
+   "kind": "statistical_release",
+   "title": "ABS Labour Force, Australia, November 2026",
+   "area": "labour_au",
+   "targets": [
+    "AUUNEMP",
+    "AURATE"
+   ],
+   "start": "2026-12-17",
+   "status": "scheduled",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.abs.gov.au/statistics/labour/employment-and-unemployment/labour-force-australia/latest-release",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Australian Bureau of Statistics",
+     "quote": "Next Release 17/12/2026"
+    }
+   ],
+   "scenario": {
+    "opens_branch": false
+   }
+  },
+  {
+   "event_id": "abs-labour-force-2026-11-19",
+   "kind": "statistical_release",
+   "title": "ABS Labour Force, October 2026: unemployment 4.9% (seasonally adjusted)",
+   "area": "labour_au",
+   "targets": [
+    "AUUNEMP",
+    "AURATE"
+   ],
+   "start": "2026-11-19",
+   "status": "occurred",
+   "date_confidence": "official",
+   "outcome": {
+    "summary": "unemployment 4.9% SA, up 0.1 pt; trend 4.8%",
+    "values": {
+     "unemployment_rate_sa": 4.9
+    },
+    "observed_on": "2026-11-19"
+   },
+   "sources": [
+    {
+     "url": "https://www.abs.gov.au/statistics/labour/employment-and-unemployment/labour-force-australia/latest-release",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Australian Bureau of Statistics"
+    }
+   ],
+   "scenario": {
+    "opens_branch": false
+   }
+  },
+  {
+   "event_id": "au-budget-2026-27",
+   "kind": "fiscal_budget",
+   "title": "Australian Federal Budget 2026-27",
+   "area": "fiscal_au",
+   "targets": [
+    "AURATE",
+    "AUUNEMP"
+   ],
+   "start": "2026-05-12",
+   "status": "occurred",
+   "date_confidence": "third_party",
+   "outcome": {
+    "summary": "held; budget papers not read",
+    "values": {},
+    "observed_on": "2026-05-12"
+   },
+   "sources": [
+    {
+     "url": "https://www.pbo.gov.au/",
+     "read_date": "2026-11-30",
+     "method": "snippet",
+     "quote": "date 12 May (Deloitte); PBO snapshot says 13 May"
+    }
+   ],
+   "scenario": {
+    "opens_branch": false
+   }
+  },
+  {
+   "event_id": "vn-party-congress-14",
+   "kind": "party_congress",
+   "title": "Vietnam 14th Party Congress closes; To Lam re-elected General Secretary",
+   "area": "politics_vn",
+   "targets": [
+    "VNUNEMP"
+   ],
+   "start": "2026-01-23",
+   "status": "occurred",
+   "date_confidence": "media",
+   "outcome": {
+    "summary": "To Lam re-elected General Secretary",
+    "values": {},
+    "observed_on": "2026-01-23"
+   },
+   "sources": [
+    {
+     "url": "https://www.aljazeera.com/",
+     "read_date": "2026-11-30",
+     "method": "snippet",
+     "publisher": "Al Jazeera",
+     "quote": "23 Jan 2026"
+    }
+   ],
+   "scenario": {
+    "opens_branch": false
+   }
+  },
+  {
+   "event_id": "vn-na-election-2026-03-15",
+   "kind": "election",
+   "title": "Vietnam National Assembly election, 16th Assembly (500 seats)",
+   "area": "politics_vn",
+   "targets": [
+    "VNUNEMP"
+   ],
+   "start": "2026-03-15",
+   "status": "occurred",
+   "date_confidence": "media",
+   "outcome": {
+    "summary": "500 deputies elected; results and first-session date not verified",
+    "values": {
+     "seats": 500
+    },
+    "observed_on": "2026-03-15"
+   },
+   "sources": [
+    {
+     "url": "https://en.baochinhphu.vn/general-election-begins-nationwide-111260315082355505.htm",
+     "read_date": "2026-11-30",
+     "method": "snippet",
+     "publisher": "Vietnam Government news"
+    }
+   ],
+   "scenario": {
+    "opens_branch": false
+   }
+  },
+  {
+   "event_id": "us-midterms-2026-11-03",
+   "kind": "election",
+   "title": "US midterm elections: Democrats won the House",
+   "area": "politics_us",
+   "targets": [
+    "SPX",
+    "GOLD"
+   ],
+   "start": "2026-11-03",
+   "status": "occurred",
+   "date_confidence": "media",
+   "outcome": {
+    "summary": "Democrats won the House; Senate result not verified",
+    "values": {},
+    "observed_on": "2026-11-04"
+   },
+   "sources": [
+    {
+     "url": "https://www.npr.org/",
+     "read_date": "2026-11-30",
+     "method": "snippet",
+     "publisher": "NPR",
+     "quote": "3 Nov 2026"
+    }
+   ],
+   "scenario": {
+    "opens_branch": false
+   }
+  },
+  {
+   "event_id": "us-china-tariff-truce-2027-01-10",
+   "kind": "trade_deadline",
+   "title": "US-China tariff truce runs to 10 Jan 2027",
+   "area": "trade_us_cn",
+   "targets": [
+    "SPX",
+    "GOLD",
+    "VNUNEMP"
+   ],
+   "start": "2027-01-10",
+   "status": "scheduled",
+   "date_confidence": "third_party",
+   "sources": [
+    {
+     "url": "https://www.spglobal.com/",
+     "read_date": "2026-11-30",
+     "method": "snippet",
+     "publisher": "S&P Global",
+     "quote": "truce to 10 Jan 2027"
+    }
+   ],
+   "scenario": {
+    "opens_branch": true,
+    "direction_hypothesis": "two_sided",
+    "branch_id": "us-china-tariff-truce-2027-01-10",
+    "probability": {
+     "value": null,
+     "source": "none",
+     "ref": null,
+     "as_of": "2026-11-30"
+    }
+   }
+  },
+  {
+   "event_id": "opec-plus-2026-11-29",
+   "kind": "opec_meeting",
+   "title": "OPEC+ ministerial meeting, 29 Nov 2026",
+   "area": "energy_opec",
+   "targets": [
+    "GOLD",
+    "SPX"
+   ],
+   "start": "2026-11-29",
+   "status": "unknown",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.opec.org/pr-detail/2033620-1-november-2026.html",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "OPEC"
+    }
+   ],
+   "scenario": {
+    "opens_branch": false
+   }
+  },
+  {
+   "event_id": "epl-2026-27-season-start",
+   "kind": "football_fixture_release",
+   "title": "Premier League 2026/27 season starts 22 Aug 2026; final matchday 30 May 2027",
+   "area": "football_eng",
+   "targets": [
+    "EPL"
+   ],
+   "start": "2026-08-22",
+   "end": "2027-05-30",
+   "status": "occurred",
+   "date_confidence": "official",
+   "outcome": {
+    "summary": "season under way",
+    "values": {},
+    "observed_on": "2026-08-22"
+   },
+   "sources": [
+    {
+     "url": "https://www.premierleague.com/en/news/4625358/when-are-the-202627-premier-league-fixtures-released",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Premier League"
+    }
+   ],
+   "scenario": {
+    "opens_branch": false
+   }
+  },
+  {
+   "event_id": "epl-2026-summer-window",
+   "kind": "football_window",
+   "title": "Premier League summer 2026 transfer window, 15 Jun to 1 Sep 2026",
+   "area": "football_eng",
+   "targets": [
+    "EPL"
+   ],
+   "start": "2026-06-15",
+   "end": "2026-09-01",
+   "status": "occurred",
+   "date_confidence": "official",
+   "outcome": {
+    "summary": "window closed 1 Sep 2026 23:00 BST",
+    "values": {},
+    "observed_on": "2026-09-01"
+   },
+   "sources": [
+    {
+     "url": "https://www.premierleague.com/en/news/4664145/when-does-summer-2026-premier-league-transfer-window-open-and-close",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Premier League"
+    }
+   ],
+   "scenario": {
+    "opens_branch": false
+   }
+  },
+  {
+   "event_id": "epl-2027-winter-window",
+   "kind": "football_window",
+   "title": "Premier League winter transfer window, 1 Jan to 1 Feb 2027",
+   "area": "football_eng",
+   "targets": [
+    "EPL"
+   ],
+   "start": "2027-01-01",
+   "end": "2027-02-01",
+   "status": "scheduled",
+   "date_confidence": "official",
+   "sources": [
+    {
+     "url": "https://www.premierleague.com/en/news/4664145/when-does-summer-2026-premier-league-transfer-window-open-and-close",
+     "read_date": "2026-11-30",
+     "method": "fetched",
+     "publisher": "Premier League"
+    }
+   ],
+   "scenario": {
+    "opens_branch": true,
+    "direction_hypothesis": "two_sided",
+    "branch_id": "epl-2027-winter-window",
+    "probability": {
+     "value": null,
+     "source": "none",
+     "ref": null,
+     "as_of": "2026-11-30"
+    }
+   }
+  }
+ ]
+}

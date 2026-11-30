@@ -43,7 +43,7 @@ TYPES: dict[str, AgentType] = {t.name: t for t in (
         "policy, weather or news.",
         tools=("web_research", "web_search", "web_fetch", "find_in_page", "extract_page_charts", "download_web_data",
                "download_market_prices", "search_open_data", "download_open_data", "market_benchmark", "official_outlook",
-               *_COMMON),
+               "event_calendar", *_COMMON),
         skills=("web-research-playbook",), steps=14,
         role="You are a research sub-agent. Plan several different angles first, search them together, read the best "
              "passages, follow up on what is missing, and stop when new searches add nothing. Every claim you report has "
