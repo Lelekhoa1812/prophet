@@ -3016,3 +3016,10 @@ harness defects, and two answer-quality findings, each fixed with a test:
 - **Still open from this round:** the EPL answer printed "Polymarket ... as of 2026-12-30" where the stored date is 2026-11-30
   (composer-typed; the block beneath has the right date); VNUNEMP's backtest has two windows of eight quarters (27 observations),
   so its calibration line says "held 100%" of two outcomes; the Vietnam family hints (batch 6) have not yet run in a round.
+- **Vietnam keyless series probe (2026-12-01, haiku sub-agent, notes in `research_notes/Mission 11 fundamentals depth/vietnam_keyless_series.md`).**
+  Verified by fetch: FRED `DTWEXBGS` (broad dollar, daily) and `DEXCHUS`; the statistics office's xlsx releases for monthly industrial
+  production (Jan to Oct 2026), monthly CPI (one release) and the quarterly labour tables (Q1 2024 to Q3 2025, the target's own survey).
+  Not usable: DBnomics (timeouts), World Bank and IMF DataMapper (annual only for Vietnam), guessed FRED Vietnam ids (404), the
+  State Bank (403). Consequence: a Vietnam quarterly covariate needs older monthly releases stitched from the office's pages; the
+  only drivers that cover 2020 to 2026 today are global (dollar, US demand). Vietnam stays a short-series target with scenario and
+  event-calendar fundamentals, and its calibration line says when the backtest has too few windows.
