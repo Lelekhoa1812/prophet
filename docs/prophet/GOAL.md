@@ -3100,3 +3100,15 @@ strictness fixed in 562811e:
 - **Reading the record.** Seven rounds from 20261130-221938 to 20261201-041555 show each mission passing in some rounds and failing on a
   different small slip in others; the checks are doing their job and each slip class is fixed once found. The next round is the first
   on all of today's repairs (34740ea and later).
+
+**Mission 11, batch 13 (2026-12-01): audit of round 20261201-053012 on 34740ea (AURATE, AUUNEMP, GOLD, SPX verified; EPL, VNUNEMP partial).**
+The first round with the market-source relabel and the clause fixes: 4 of 6 verified, GOLD and SPX no longer stopped on a 'market'
+label. The two partials are model slips the checks named correctly:
+- **EPL.** "Liverpool at 8.1%" as a Polymarket price where the stored price is 13.2% (the same answer called City "the clear second
+  choice" at 5.0%). An outcome with a single stored price now has its typed figure replaced by that price in the finishing step
+  (5b1f5f4); an outcome with several stored prices, and a sentence-level claim, are still left to the check. The answer also omitted
+  the league backtest's MAE at the cut nearest the season's matchday, which `league_backtest_stated` requires.
+- **VNUNEMP.** Scenario shifts of +15%, +5% and -5% were written with no fetched page, market price or model path behind them;
+  the evaluator held the answer partial. The Vietnam sources were slow again in this round.
+- **Time.** The round took 77 minutes (AUUNEMP alone ran about 75 with NIM 429 retries), against 40 to 55 earlier in the day.
+- **Strict ship gate:** 0 of 3 consecutive 6/6. Last four rounds: 4/6, 2/6, 1/6, 4/6.
