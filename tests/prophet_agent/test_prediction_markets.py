@@ -230,3 +230,12 @@ def test_a_sentence_saying_the_figures_are_judgement_not_market_is_not_a_market_
     hist = _market_history()
     text = "The scenario probabilities are judgement, not market prices: Persistent inflation 25%."
     assert contracts._market_quotes(text, hist) == []
+
+
+def test_a_read_on_date_after_the_run_date_is_untraced():
+    """Round 20261130-232113 (EPL): "Polymarket ... as of 2026-12-30" in an answer written on 2026-11-30."""
+    from prophet_agent.runtime import grounding
+    text = "Polymarket prices Arsenal at 31% as of 2026-12-30. Retrieved on 2026-11-30."
+    assert grounding.untraced_dates(text, [], "g", "2026-11-30") == ["2026-12-30"]
+    assert grounding.untraced_dates(text, [], "g") == []
+    assert grounding.untraced_dates("Read as of 2026-11-30.", [], "g", "2026-11-30") == []

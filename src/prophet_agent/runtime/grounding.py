@@ -397,6 +397,7 @@ _ISO_DATE = re.compile(r"\b(?:19|20)\d\d-[01]\d-[0-3]\d\b")
 _FINDING = re.compile(r"\b(?:shift|break|outlier|spike|peak|trough|jump|drop|fell|rose|high|low|change|level|regime|"
                       r"anomal|surge|plunge|crash|rall|turning point)", re.I)
 _AS_OF = re.compile(r"\b(?:today|as of|as at|run date|retrieved|accessed|published)\b", re.I)
+_READ_ON = re.compile(r"\b(?:as of|as at|retrieved|accessed)(?:\s+on)?\s+((?:19|20)\d\d-[01]\d-[0-3]\d)\b", re.I)
 
 
 def untraced_dates(answer: str, history: list, goal: str, today: str | None = None) -> list[str]:
@@ -410,6 +411,12 @@ def untraced_dates(answer: str, history: list, goal: str, today: str | None = No
         return []
     text = evidence_text(history, goal)
     out: list[str] = []
+    # Round 20261130-232113 (EPL): "Polymarket ... as of 2026-12-30" in an answer written on 2026-11-30. A date a figure is
+    # said to be read on cannot lie after the run date, so one that does was typed, not read.
+    if today:
+        for d in _READ_ON.findall(answer):
+            if d > str(today)[:10] and d not in out:
+                out.append(d)
     for sentence in re.split(r"(?<=[.!?;])\s+|\n+", answer):
         if not _FINDING.search(sentence) or _AS_OF.search(sentence):
             continue
