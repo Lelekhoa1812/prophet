@@ -111,3 +111,12 @@ def test_an_honest_comparison_is_kept():
     assert pq.check_combination_claims(ok, hist)["ok"] is True
     assert pq.drop_combination_claims(ok, hist) == ok
     assert pq.check_combination_claims("x", [{"kind": "tool", "tool": "notes", "result": {}}]) is None
+
+
+def test_derived_lift_clause_is_dropped_after_scenario_forecast():
+    from prophet_agent.runtime import prediction_quality as pq
+    hist = [{"kind": "tool", "tool": "scenario_forecast", "result": {"end": {"median": 4670.2}}, "args": {}}]
+    text = "- Weighted scenario shift at month 12: **+$114** (lifting the centre from ~$4,556 to $4,670).\n- Next line."
+    out = pq.drop_derived_lift(text, hist)
+    assert "4,556" not in out and "+$114" in out and "Next line." in out
+    assert pq.drop_derived_lift(text, []) == text

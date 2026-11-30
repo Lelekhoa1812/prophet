@@ -2118,6 +2118,23 @@ def drop_combination_claims(answer: str, history: Any) -> str:
     return re.sub(r"(?m)^\s*[-*]\s*$\n?", "", answer)
 
 
+_LIFT_CLAUSE = re.compile(
+    r"[ \t]*[(\u2014\u2013-]+[ \t]*(?:lifting|raising|moving|shifting|taking|lifts|raises|moves|shifts|takes)\b[^()\n]{0,80}?"
+    r"\bfrom\s+~?[$\u00a3\u20ac]?\d[\d,]*(?:\.\d+)?%?\s+(?:up\s+)?to\s+~?[$\u00a3\u20ac]?\d[\d,]*(?:\.\d+)?%?[^()\n]{0,40}?\)?", re.I)
+
+
+def drop_derived_lift(answer: str, history: Any) -> str:
+    """The answer without a "(lifting the centre from ~$X to $Y)" clause after a scenario forecast.
+
+    Motivation (live round 20261130-163155, GOLD): the composer subtracted the printed weighted shift (+114) from the printed
+    scenario median (4,670) and wrote the result (~4,556) as the base centre, which the tool had printed as 4,542; the figure
+    was unverified and wrong. Logic: with a successful scenario_forecast in the history, the parenthetical that restates a
+    base-to-adjusted move is removed; the scenario table and the printed shift state it. Text without one is unchanged."""
+    if not answer or not any(isinstance(_ok_result(h, "scenario_forecast"), dict) for h in _flatten(history)):
+        return answer
+    return _LIFT_CLAUSE.sub("", answer)
+
+
 def check_calibration_stated(answer: str, history: Any) -> dict | None:
     """When the pack draws the combination, the answer says how its band did on the backtest (M10-7).
 

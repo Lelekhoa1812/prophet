@@ -4010,6 +4010,9 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
             # Round 20261129-185831 (EPL): the composer typed an observed table with clubs not in this season and a
             # simulated one for clubs it never saw; the code tables below hold both, so typed team tables go before grounding.
             result = {**result, "answer": league_table.strip_team_tables(result["answer"], history)}
+        if isinstance(result.get("answer"), str):
+            # Round 20261130-163155 (GOLD): "(lifting the centre from ~$4,556 to $4,670)" was the composer's own subtraction.
+            result = {**result, "answer": prediction_quality.drop_derived_lift(result["answer"], history)}
         from prophet_agent.runtime import monthly_path as _mp
         if isinstance(result.get("answer"), str) and _mp.derived_markdown(history, goal):
             # Round 20261130-153905 (VNUNEMP): a monthly table typed by the composer carried figures the pack does not hold;
