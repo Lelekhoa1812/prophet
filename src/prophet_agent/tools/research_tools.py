@@ -40,9 +40,12 @@ from prophet_agent.runtime.runner import Tool
 WORKERS = 4
 # Eleven panel rounds (2026-11-30): 524 of 2,374 web_research calls returned no source; 472 of them because every backend
 # timed out or refused the connection, not because nothing matched. When the same query ran again later in the mission,
-# 122 of 218 found sources; 254 were never asked again, so their lanes came back empty. A query whose search got no answer
-# from any backend and failed only on transient errors is asked once more after RETRY_WAIT_S.
-RETRY_WAIT_S = 60.0
+# 122 of 218 found sources; 254 were never asked again, so their lanes came back empty. Round 20261130-111357 measured the
+# first version (every stalled query asked again after 60 s): it fired on 142 of 236 calls and recovered 35 of 506 queries,
+# rescuing 5 of the 59 calls whose every query had stalled, because 60 s is inside the backends' 90 s transient cooldown and
+# most calls had sources from their other queries or the registry anyway. A retry now runs only for a call that would
+# come back empty (every query stalled, no registry page read), after the cooldown has passed.
+RETRY_WAIT_S = 95.0
 _sleep = time.sleep
 MAX_QUERIES = 8
 MAX_QUERY_CHARS = 300
@@ -543,7 +546,8 @@ def web_research_tool(args: Any, _key: str) -> dict:
         results = list(pool.map(lambda q: web_search(q, kind=kind, max_results=10, timelimit=timelimit), scoped))
     stalled = [i for i, r in enumerate(results) if _transient_only(r)]
     retried = 0
-    if stalled:
+    registry_ok = any(getattr(page, "ok", False) for page in registry_read)
+    if stalled and len(stalled) == len(results) and not registry_ok:
         _sleep(RETRY_WAIT_S)
         with ThreadPoolExecutor(max_workers=WORKERS) as pool:
             again = list(pool.map(lambda i: web_search(scoped[i], kind=kind, max_results=10, timelimit=timelimit),

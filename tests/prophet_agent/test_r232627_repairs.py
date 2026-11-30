@@ -445,9 +445,11 @@ def test_o_a_query_every_backend_timed_out_on_is_asked_again(monkeypatch):
     monkeypatch.setattr(rt, "fetch_page", lambda url: Page(url=url, ok=True, text="Gold traded near $4,050 on Monday. " * 40,
                                                            title="Gold", final_url=url))
     out = rt.web_research_tool({"queries": ["gold timeout price", "gold nothing price"], "family": "gold"}, "k")
-    assert waits == [rt.RETRY_WAIT_S] and out["retried_queries"] == 1
-    assert calls.count("gold timeout price") == 2 and calls.count("gold nothing price") == 1
-    assert out["sources"]
+    assert waits == [] and "retried_queries" not in out          # another query answered: the call is not empty, no wait
+    calls.clear()
+    out = rt.web_research_tool({"queries": ["gold timeout price", "silver timeout price"], "family": "gold"}, "k")
+    assert waits == [rt.RETRY_WAIT_S] and out["retried_queries"] == 2 and rt.RETRY_WAIT_S > 90
+    assert calls.count("gold timeout price") == 2 and out["sources"]
 
 
 # ---------------------------------------------------------------- P: members that end far apart are stated
