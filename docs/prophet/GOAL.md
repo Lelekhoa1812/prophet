@@ -3060,3 +3060,14 @@ The round ran before the batch 8 repairs reached the API. Root causes found, eac
   monthly workbooks exist but hold growth rates, not levels. FRED has no monthly Vietnam macro series (only US-side trade, annual
   CPI and exchange rate, quarterly WUI). Comtrade preview is not continuous; IMF DataMapper is annual; ILOSTAT, ADB, State Bank and
   IMF portals refused. Vietnam stays a short-series target with scenario and calendar fundamentals.
+
+**Mission 11, batch 10 (2026-12-01): audit of round 20261201-014432 on 448ddb6 (AUUNEMP, GOLD, SPX, VNUNEMP verified; AURATE, EPL partial).**
+First round with the stale-download fix: GOLD read the right column (4,105 for 2026-10) and EPL read 120 matches. Two false
+positives in `answer_market_price` caused the partials, both fixed in b525d52 with tests:
+- **EPL.** "Markets give Arsenal 73.5%, Liverpool 13.2%, City 5.0%; the simulation's title probabilities (... City 16.5%)": the
+  second clause, about the simulation, held two percentages and was read as market prices. A clause that names the simulation,
+  model or forecast and no market is skipped; a wrong market price in the first clause is still caught.
+- **AURATE.** A quoted outside-context bullet ("**RBA Rate Watch (rbaratewatch.com, 27 Nov 2026):** "Markets currently expect ...")
+  is checked against its page, not against a prediction market, and is skipped.
+- **Remaining:** AURATE also stalled on a sandbox import of a helper name the sandbox does not provide (`find_season`); the lead
+  repeated the step three times. The next round (9b4186a) is the revalidation; strict gate count so far is 0 of 3 rounds at 6/6.
