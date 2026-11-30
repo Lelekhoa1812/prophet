@@ -196,7 +196,12 @@ def mix(quantiles: dict[float, list[float]], scenarios: list[dict], *, n: int = 
             full = s["shift"] if s["kind"] == "level" else s["shift"] / 100.0 * median
         noise = 1.0 + s["shift_sd"] * rng.standard_normal(int(rows.sum()))
         shift = np.outer(noise, prof * full)
-        spread = (base[rows] - median[None, :]) * s["band_scale"]
+        # Round 20261130-221938 (AURATE): a one-month "RBA holds through December" scenario carried band_scale 0.5 and the market's
+        # 89% probability. The scale was applied at every step, so 89% of the paths had their five-year spread halved and the
+        # delivered 10-90% range (3.27 to 6.45) was about half the base band (1.60 to 7.41). The scale acts inside the
+        # scenario's window, with the same ramp and fade as its shift, and the spread is the base spread elsewhere.
+        scale_t = 1.0 + (s["band_scale"] - 1.0) * prof
+        spread = (base[rows] - median[None, :]) * scale_t[None, :]
         out[rows] = median[None, :] + spread + shift
         cond = median + prof * full
         per.append({"name": s["name"], "probability": s["probability"],

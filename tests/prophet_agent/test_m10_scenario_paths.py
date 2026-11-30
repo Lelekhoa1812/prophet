@@ -36,3 +36,17 @@ def test_path_of_reads_the_pack_members(tmp_path, monkeypatch):
     assert out[1] == {"name": "hike", "probability": 0.2, "shift": 0.25}
     with pytest.raises(ValueError, match="not a candidate"):
         ft._member_paths([{"name": "x", "probability": 0.1, "path_of": "nope"}], run, d)
+
+
+def test_band_scale_acts_only_inside_the_scenarios_window():
+    """Round 20261130-221938 (AURATE): a one-month hold scenario with band_scale 0.5 halved the five-year range."""
+    h = 12
+    knots = {0.1: [4.0 - 0.1 * k for k in range(1, h + 1)], 0.3: [4.5] * h, 0.5: [5.0] * h, 0.7: [5.5] * h,
+             0.9: [6.0 + 0.1 * k for k in range(1, h + 1)]}
+    base = sc.mix(knots, [], seed=3)
+    scen = sc.validate([{"name": "one month hold", "probability": 0.9, "hold_at": 5.2, "end": 2, "band_scale": 0.5,
+                         "ramp": 1, "evidence": "market"}], h, None, median=knots[0.5])
+    out = sc.mix(knots, scen, seed=3)
+    width = lambda r, j: r["quantiles"]["0.9"][j] - r["quantiles"]["0.1"][j]
+    assert width(out, 0) < 0.7 * width(base, 0), "inside the window the spread narrows"
+    assert width(out, h - 1) == pytest.approx(width(base, h - 1), rel=0.05), "after the window it is the base spread"
