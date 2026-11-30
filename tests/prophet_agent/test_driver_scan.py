@@ -99,7 +99,7 @@ def test_the_scan_scores_each_fetched_driver_and_says_why_others_were_not(saved)
     why = {n["id"]: n["reason"] for n in out["not_scored"]}
     assert "ReadTimeout" in why["UNRATE"] and "overlaps the target for 8 periods" in why["IRLTLT01AUM156N"]
     row = next(d for d in out["drivers"] if d["id"] == "IRSTCI01AUM156N")
-    assert row["lag_periods"] == 1 and row["points"] == len(dates) - 1 and row["verdict"]["decision"]
+    assert row["lag_periods"] == 1 and row["points"] == len(dates) - 2 and row["verdict"]["decision"]   # the 45-day OECD lag costs a second point
     assert row["horizon_scored"] <= 24 and eng.past_seen > 0
     seen = driver_scan_tool.observe(out)
     assert {s["family"] for s in seen["scored"]} >= {"monetary_policy", "external_trade"}
