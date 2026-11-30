@@ -1837,7 +1837,13 @@ def _probability_in(p: Any, text: str) -> bool:
     pct = 100 * share
     pats = [rf"(?<![\d.]){share:.2f}(?!\d)", rf"(?<![\d.]){share:g}(?!\d)",
             rf"(?<![\d.]){pct:g}(?:\.0+)?\s*(?:%|per ?cent|percent)"]
-    return any(re.search(pt, text) for pt in pats)
+    if any(re.search(pt, text) for pt in pats):
+        return True
+    # Round 20261201-005358 (AUUNEMP): 0.023 typed for a stored price of 0.022 (bid 0.015, ask 0.029). A share within 0.002 of
+    # one the call prints, as a share or a percentage, is a rounding slip, not a figure from another page.
+    near = [float(x) for x in re.findall(r"(?<![\d.])0\.\d{1,4}(?!\d)", text)]
+    near += [float(x) / 100 for x in re.findall(r"(?<![\d.])(\d{1,2}(?:\.\d+)?)\s*%", text)]
+    return any(abs(v - share) <= 0.002 for v in near)
 
 
 def check_market_probability(history: Any) -> dict | None:

@@ -239,3 +239,28 @@ def test_a_read_on_date_after_the_run_date_is_untraced():
     assert grounding.untraced_dates(text, [], "g", "2026-11-30") == ["2026-12-30"]
     assert grounding.untraced_dates(text, [], "g") == []
     assert grounding.untraced_dates("Read as of 2026-11-30.", [], "g", "2026-11-30") == []
+
+
+def test_a_method_line_naming_market_implied_paths_is_not_a_market_claim():
+    """Round 20261201-005358 (AURATE): the forecast centre's method line was read as a market price."""
+    from prophet_agent.runtime import contracts
+    hist = [{"kind": "tool", "tool": "prediction_markets", "result": {"events": []}}]
+    text = ("- **Forecast centre (2031-11-30):** 4.98% - weighted blend of TimesFM, simple rules, market-implied paths and "
+            "structural models.")
+    assert contracts._MARKET_WORDS.search(text) is None
+    assert contracts._MARKET_WORDS.search("The market-implied probability of a cut is 40%.")
+    assert [c for c in contracts.check_answer(text, hist) if c["name"] == "answer_market_price"] == []
+
+
+def test_a_market_probability_one_thousandth_off_the_stored_price_is_a_rounding_slip():
+    """Round 20261201-005358 (AUUNEMP): 0.023 typed for a stored price of 0.022."""
+    from prophet_agent.runtime import prediction_quality as pq
+    priced = {"kind": "tool", "tool": "prediction_markets", "args": {}, "result": {"events": [{"markets": [
+        {"label": "25 bps increase", "yes": 0.022, "bid": 0.015, "ask": 0.029}]}]}}
+
+    def scenario(p):
+        return {"kind": "tool", "tool": "scenario_forecast", "args": {"scenarios": [
+            {"name": "RBA hikes 25bp", "evidence": "prediction_markets step 1", "probability": p,
+             "probability_source": "market", "shift_pct": 8}]}, "result": {"ok": True}}
+    assert pq.check_market_probability([priced, scenario(0.023)])["ok"] is True
+    assert pq.check_market_probability([priced, scenario(0.06)])["ok"] is False
