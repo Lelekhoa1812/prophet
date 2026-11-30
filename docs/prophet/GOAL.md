@@ -3071,3 +3071,18 @@ positives in `answer_market_price` caused the partials, both fixed in b525d52 wi
   is checked against its page, not against a prediction market, and is skipped.
 - **Remaining:** AURATE also stalled on a sandbox import of a helper name the sandbox does not provide (`find_season`); the lead
   repeated the step three times. The next round (9b4186a) is the revalidation; strict gate count so far is 0 of 3 rounds at 6/6.
+
+**Mission 11, batch 11 (2026-12-01): audit of round 20261201-024556 on 9b4186a (AUUNEMP, GOLD verified; AURATE, EPL, SPX, VNUNEMP partial).**
+This round ran before the batch 10 clause fix reached the API (b6ff49b serves the next one). Findings:
+- **SPX, two defects, both fixed in 88d8cbb.** A 25% Fed-cuts scenario was labelled 'market' with no page behind it; the harness now
+  re-runs the scenario forecast with each untraced 'market' probability relabelled 'judgement' (the value is kept, only its claim
+  changes; once per set of arguments). "Market-implied range (VIX, ...)" was read as a prediction-market price: "market-implied"
+  is now a market word only before a probability word or a figure.
+- **AURATE, composer errors caught correctly.** The answer said the last observation was 4.83% (the series holds 4.35%) and 6 of 18
+  table cells differed from the delivered pack; six figures were left unverified. The lead had also imported `find_season` from
+  `prophet_stats` three times; it lives in `prophet_lib`, and `prophet_stats` now resolves a `prophet_lib` helper (b6ff49b).
+- **EPL.** The answer still said expected goals were part of the fit while the simulation reported 0 xG pairs and 722 priced
+  matches; the evaluator held it partial. The mission also ran 90 minutes (177 steps) before stopping.
+- **VNUNEMP.** The statistics office, S&P Global and other Vietnam sites timed out during the lanes, so no driver map or scenarios
+  were recorded and the fundamentals check stopped the finish. A source outage, reported as partial.
+- **Strict ship gate:** 0 of 3 consecutive 6/6 rounds. Rounds 20261201-014432 (4/6) and -024556 (2/6) are the current record.
