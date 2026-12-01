@@ -2794,6 +2794,7 @@ SUB_PIVOT_NOTE = ("You sent a call you had already made, and it gave the same re
                   "either search other wording or another source for what is still missing, read one listed page with "
                   "web_fetch or find_in_page, or finish now with your report of what you found and what you could not.")
 MAX_SUB_PIVOTS = 2     # repeats a sub-agent is turned back from before its report is written from what it has
+SUB_REJECTED_FINISHES = 2   # finishes of a sub-agent judged short before it hands back what it has, marked partial
 
 
 def _pivot(history: list[dict], why: str, repeated: str = "", note: str = LEAD_PIVOT_NOTE, limit: int | None = None) -> bool:
@@ -3778,7 +3779,11 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         # 400-character rationale. The evaluator now sees the written answer. A resume replays the same step.
         judge_context = context
         prewritten = None
-        if plan["action"] == "finish" and _stored_health_verdict(history):
+        # A sub-agent starts with the lead's results, so its history holds the lead's forecast verdict too. Its pre-written
+        # finish then came out as the lead's forecast (SPX a5, AUUNEMP a14 in round 20261201-122033: "The forecast for the
+        # S&P 500 index over the next 24 months...") and was judged against the research brief. A sub-agent is judged on its
+        # own evidence.
+        if plan["action"] == "finish" and cfg.depth == 0 and _stored_health_verdict(history):
             draft = _answer_channel(history).split(": ", 1)[-1].strip()
             prewritten = _compose(ctx, brain, f"precompose:{tag}:{i}", goal, history, memo, context, draft)
             if prewritten and prewritten.strip():
@@ -3971,6 +3976,14 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             if (rejected_finishes == PIVOT_AFTER_REJECTIONS and cfg.depth == 0 and not cfg.finish_now
                     and _pivot(history, "rejected finishes: " + str(verdict.get("reason") or "")[:200])):
                 continue
+            if cfg.depth > 0 and rejected_finishes >= SUB_REJECTED_FINISHES:
+                # Round 20261201-122033 (EPL): three of five lanes finished, were judged short, finished again and ran out of
+                # steps with no report. The lead judges a sub-agent's report (as Claude Code's parent does); the sub-agent
+                # hands back what it found, marked partial, with the evaluator's reading of what is missing.
+                return {"status": "partial", "iterations": i + 1, "evidence": history,
+                        "answer": partial_report(history, "its finish was judged short of the brief twice",
+                                                 verdict.get("reason", ""), verdict.get("answer", "")),
+                        "reason": "The sub-agent finished short of its brief: " + str(verdict.get("reason") or "")[:300]}
             if rejected_finishes >= MAX_REJECTED_FINISHES:
                 # The planner keeps saying it is done and the evaluator keeps saying it is not: more passes will not settle
                 # it. Write up what is established, say what is not, and label it partial (seen live: 90 rejected finishes).

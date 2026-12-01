@@ -156,3 +156,25 @@ def test_a_mission_file_named_with_its_sandbox_folder_is_that_file(tmp_path):
     assert name == "epl-2026-GMTStandardTime.csv" and "Arsenal" in text
     with pytest.raises(ValueError):
         sports_tool._named_text("in/other.csv", datasets, "fixtures")
+
+
+def test_a_sub_agent_whose_finish_is_judged_short_twice_hands_back_what_it_found(store):
+    # Round 20261201-122033 (EPL): lanes finished, were judged short, finished again and ran out of steps with no report.
+    call = {"action": "call_tool", "tool": "web_research", "args": ARGS, "rationale": "search"}
+    finish = {"action": "finish", "rationale": "done"}
+    short = {"verdict": "not_met", "answer": "", "reason": "the November minutes were not read"}
+    obs, brain = _run(store, [call, finish, dict(finish), dict(finish)], [short, dict(short), dict(short)])
+    assert obs["status"] == "partial" and brain.asked.count("plan") == 3, brain.asked
+    assert obs["answer"].startswith("PARTIAL REPORT:") and "judged short of the brief twice" in obs["answer"]
+    assert "the November minutes were not read" in obs["answer"] and "S1 (2026-11-05)" in obs["answer"]
+    assert "write" not in brain.asked
+
+
+def test_a_sub_agent_finish_is_judged_without_the_lead_forecast_write_up(store, monkeypatch):
+    # Round 20261201-122033: a lane's pre-written finish came out as the lead's forecast and was judged against its brief.
+    monkeypatch.setattr(goal, "_stored_health_verdict", lambda history: "ok")     # the lead's forecast sits in the seed
+    call = {"action": "call_tool", "tool": "web_research", "args": ARGS, "rationale": "search"}
+    met = {"verdict": "met", "answer": "S1 states the decision.", "reason": "done", "findings": ["decision read"], "figures": []}
+    obs, brain = _run(store, [call, {"action": "finish", "rationale": "done"}], [met])
+    assert obs["status"] == "met"
+    assert brain.asked.index("eval") < brain.asked.index("write"), brain.asked      # judged first, written after
