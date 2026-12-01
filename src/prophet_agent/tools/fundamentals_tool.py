@@ -131,8 +131,15 @@ def _scenario_notes(raw: Any) -> list[dict]:
         src = _probability_source(s, f"scenario {i}")
         out.append({"name": name, "probability": float(p), "impact": impact, "evidence": _text(s.get("evidence"), 300),
                     "probability_source": src})
-    if sum(s["probability"] for s in out) > 1 + 1e-9:
-        raise ValueError("scenario probabilities must add to at most 1")
+    total = sum(s["probability"] for s in out)
+    if total > 1 + 1e-9:
+        # Round 20261201-135440 (GOLD): "Fed hikes" 0.7, "Fed holds" 0.25, "US recession" 0.11 and "geopolitical escalation"
+        # 0.15 were refused twice with the same message, and the record was never made. The error says how to repair it.
+        listed = ", ".join(f"{s['name']} {s['probability']:g}" for s in out)
+        raise ValueError(f"scenario probabilities add to {total:.2f} ({listed}); they must add to at most 1, because "
+                         "scenarios are other branches of one future and the rest is the base case. Keep the branches that "
+                         "exclude each other (for example the policy outcomes), and record a risk that can happen alongside "
+                         "them (a recession, an escalation) as a finding of its family, or fold it into one branch")
     return out
 
 
@@ -163,6 +170,9 @@ def _driver_map(args: dict, _key: str) -> dict[str, Any]:
     action = args.get("action", "plan")
     target = _text(args.get("target"), 300)
     domain = args.get("domain")
+    if isinstance(domain, str):
+        # Round 20261201-135440 (GOLD): "precious metal" was refused; the spelling with a space or hyphen names the same domain.
+        domain = re.sub(r"[\s-]+", "_", domain.strip().lower()) or None
     if domain is not None and domain not in dfam.DOMAINS:
         raise ValueError(f"domain must be one of {sorted(dfam.DOMAINS)}, or left out to read it from the target")
     if action == "plan":

@@ -767,6 +767,10 @@ def claimed_shift_dates(answer: str) -> list[tuple[int, str, "date | None"]]:
         for m in _SHIFT_DATE.finditer(unit):
             if negated(unit, m.start()):
                 continue
+            # Round 20261201-135440 (SPX): "volatility regime change at 2008-10 kept" names a change in the spread, which the
+            # scan reports apart from its level shifts; it is not a level shift.
+            if re.search(r"\b(?:volatility|variance|vol)\s+(?:regime\s+)?$", unit[max(0, m.start() - 25):m.start()], re.I):
+                continue
             tail = m.group(1)
             if re.match(r"\s*(?:since|from|between|over|across|during|throughout|beyond)\b", tail, re.I):
                 continue

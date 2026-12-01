@@ -211,3 +211,15 @@ def test_a_sub_agent_that_found_nothing_is_not_continued(store, monkeypatch):
     assert obs["status"] == "partial" and "no written answer" in obs["reason"]       # its calls found sources
     assert not any(h.get("kind") == "continued" for h in obs["evidence"])
     assert obs["answer"].startswith("PARTIAL REPORT:")
+
+
+def test_driver_map_reads_a_domain_written_with_a_space_and_explains_probabilities_over_one():
+    # Round 20261201-135440 (GOLD): "precious metal" was refused, then the record was refused twice with the same message.
+    from prophet_agent.tools import fundamentals_tool as ft
+    out = ft._driver_map({"action": "plan", "domain": "precious metal", "target": "Gold price, monthly, 12 months"}, "k")
+    assert out["domain"] == "precious_metal"
+    with pytest.raises(ValueError, match=r"add to 1\.21 .*Fed hikes 0\.7.*branches of one future"):
+        ft._scenario_notes([{"name": "Fed hikes", "probability": 0.7, "impact": "-$50/oz"},
+                            {"name": "Fed holds", "probability": 0.25, "impact": "+$100/oz"},
+                            {"name": "US recession", "probability": 0.11, "impact": "+$300/oz"},
+                            {"name": "Escalation", "probability": 0.15, "impact": "+$200/oz"}])
