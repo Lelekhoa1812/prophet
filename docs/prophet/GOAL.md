@@ -3224,3 +3224,24 @@ call of its own; `usable_reports`, added in this batch).
   ClubElo's title column was read but not recorded. Judge 21a1a4b and c1e806e on the next round's `subagent_health`
   (queries failed everywhere, out of steps, usable reports). Run of rounds today: 4/6, 2/6, 1/6, 4/6, 2/6, 4/6, 4/6, 5/6, 3/6,
   4/6, 5/6, 4/6, 2/6, 2/6.
+
+**Mission 11, batch 20 (2026-12-01): first round on the continuation and search-pacing code; backend order.**
+Round 20261201-145115 (on 6a165dd, before the batch-19 code): 4/6 (EPL and VNUNEMP partial). Round 20261201-152944, the first
+on 339f7b3: **6/6 verified** (AURATE, AUUNEMP, EPL, GOLD, SPX, VNUNEMP), zero unverified figures: 1 of the 3 consecutive
+rounds the strict ship gate needs (the next round, 20261201-170403, is on the same commit). Run of rounds today: 4/6, 2/6, 1/6,
+4/6, 2/6, 4/6, 4/6, 5/6, 3/6, 4/6, 5/6, 4/6, 2/6, 2/6, 4/6, 6/6.
+- **Sub-agent health of -152944** (`summary.json`): 53 sub-agents, 2 met, 9 repeat stops, 7 out of steps, 1 without a report,
+  34 other (handed back partial), 51 usable reports, 48 pivots; 327 research calls, 174 without a source.
+- **Search got slower, not better, under the new pacing.** 1,253 of 1,740 queries (72 %) failed on every backend, and the
+  missions ran longer (SPX 94 min, AUUNEMP 64 min; the earlier rounds were 40 to 55 min). Diagnostics tallied from the
+  missions: most refusals are "busy with other searches, skipped" (the paced backends are saturated by about fifty lanes), and
+  the real network errors are timeouts to html.duckduckgo.com, startpage and search.yahoo.com, hosts that the ddgs `auto`,
+  `google` and `bing` backends all re-ask, so pacing them separately does not protect those hosts.
+- **Probe, one query at a time while a round was running** (two queries, serial): bing 7 results in 3.8 s both times, google
+  7 in 7.5 and 12.8 s, yahoo 0 then 7 in 2 s, bingnews 0 then 8 in under 4 s, auto 7 in 17.3 s then a connect error after
+  17.9 s, brave and mojeek 0. The machine is not blocked; `auto` is the slowest and the least reliable.
+- **Change.** DEFAULT_BACKENDS is now yahoo, bingnews, bing, google, auto, brave, mojeek (auto moved from third to fifth).
+  Effect not yet measured live. Not changed: PACE_S, the 20 s gap cap and lane fan-out; the next measure is whether
+  failed-everywhere falls below 72 % and the rounds return to 40 to 55 min.
+- **Open.** EPL passed this round without the benchmark repair (its run was 24.7 min); `api.clubelo.com` times out from this
+  machine, so no keyless rating-system benchmark can be built on it. VNUNEMP 125 of 136 queries failed everywhere.

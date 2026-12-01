@@ -42,7 +42,9 @@ from prophet_agent.research.queryplan import MAX_VARIANTS, plan_query
 # Probe of 2026-12-01 on the panel machine, idle: yahoo answered; auto and google timed out on html.duckduckgo.com, bing failed a
 # DNS lookup (wt.wikipedia.org), brave and mojeek returned nothing. In round 20261201-105237, 343 of 622 lane queries
 # failed on every backend. yahoo goes first, then the native Bing News feed (keyless RSS, real article links), then the rest.
-DEFAULT_BACKENDS = ("yahoo", "bingnews", "auto", "bing", "google", "brave", "mojeek")
+# Probed one at a time on the panel machine (2026-12-01): bing 4 s, google 8-13 s, yahoo 2 s, auto 17 s and often a connect
+# error, so auto goes after bing and google; it re-asks the same engines they do.
+DEFAULT_BACKENDS = ("yahoo", "bingnews", "bing", "google", "auto", "brave", "mojeek")
 NATIVE_BACKENDS = ("bingnews",)   # answered by this module over HTTP, not by ddgs
 BING_NEWS_RSS = "https://www.bing.com/news/search"
 NATIVE_TIMEOUT_S = 15.0
