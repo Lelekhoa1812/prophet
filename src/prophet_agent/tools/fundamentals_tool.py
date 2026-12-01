@@ -47,6 +47,14 @@ def _family_key(fam: str, known: set[str]) -> str:
     return max(near, key=len) if near else f"other:{fam}"
 
 
+KIND_SYNONYMS = {"model": "researched", "modelled": "researched", "modeled": "researched", "source": "researched",
+                 "read": "researched", "data": "researched", "found": "researched", "observed": "researched",
+                 "estimate": "researched", "signal": "researched", "research": "researched", "news": "researched",
+                 "measured": "tested", "test": "tested", "backtest": "tested", "backtested": "tested", "scored": "tested",
+                 "regression": "tested", "market": "benchmark", "official": "benchmark", "outlook": "benchmark",
+                 "forecast": "benchmark", "consensus": "benchmark"}
+
+
 def _findings(raw: Any, domain: str) -> list[dict]:
     if raw is None:
         return []
@@ -59,6 +67,10 @@ def _findings(raw: Any, domain: str) -> list[dict]:
             raise ValueError(f"finding {i} must be an object {{family, signal, kind, direction, effect, evidence}}")
         fam = _family_key(_text(f.get("family"), 40).lower().replace(" ", "_"), known)
         kind = _text(f.get("kind"), 12).lower()
+        # Round 20261201-221845 (SPX): two record calls failed whole on one finding with kind "model" (a model's probability, read
+        # from a call), and the mission ended partial with "no driver map". A word that names one of the three kinds is read as
+        # it; whether a "tested" finding counts is still decided by its evidence (a call that measured it), not its word.
+        kind = KIND_SYNONYMS.get(kind, kind)
         if kind not in KINDS:
             raise ValueError(f"finding {i}: kind must be one of {list(KINDS)}: researched (read in a source), tested "
                              "(measured against the target: a covariate backtest, a lead-lag or regression test), or "

@@ -2716,6 +2716,16 @@ def _market_sentence_percents(text: str, prices: dict[str, list[float]]) -> list
     return []
 
 
+# Round 20261201-221845 (AURATE): "price the December decision at 98.3% no change, 1.7% for a 25 bp hike, and 0% for a cut" puts
+# each figure before its label. Read label-then-figure, "no change" took the 1.7% that belongs to the hike, and the repair
+# then rewrote it to 98.3%. A label with a figure right before it owns that figure.
+_FIGURE_BEFORE = re.compile(r"\d\s*%\s*(?:for|on|in|of|at)?\s*$")
+
+
+def _figure_precedes(prefix: str) -> bool:
+    return bool(_FIGURE_BEFORE.search(prefix))
+
+
 def _clauses_with_tail(line: str) -> list[tuple[int, int, str]]:
     """(start, end, clause + the next 14 characters) for each clause of the line, so a lookahead can see a "vs" that the clause
     split took away."""
@@ -2753,7 +2763,7 @@ def _market_quotes(text: str, obs: list) -> list[dict]:
             low = tailed.lower()
             for alias, label in aliases:
                 for m in re.finditer(r"(?<![\w])" + re.escape(alias) + r"(?![\w])[^\d%\n]{0,24}?(\d{1,3}(?:\.\d+)?)\s*%(?!\s*(?:vs\.?|versus)\b)", low):
-                    if m.end(1) > len(clause):
+                    if m.end(1) > len(clause) or _figure_precedes(low[:m.start()]):
                         continue
                     token = m.group(1)
                     if not any(_matches_value(token, 100 * v) for v in prices[label]):
@@ -2798,7 +2808,7 @@ def fix_market_quotes(text: str, obs: list) -> str:
                 if len(prices[label]) != 1:
                     continue
                 for m in re.finditer(r"(?<![\w])" + re.escape(alias) + r"(?![\w])[^\d%\n]{0,24}?(\d{1,3}(?:\.\d+)?)\s*%(?!\s*(?:vs\.?|versus)\b)", low[a:b + 14]):
-                    if m.end(1) > b - a:
+                    if m.end(1) > b - a or _figure_precedes(low[a:b + 14][:m.start()]):
                         continue
                     token = m.group(1)
                     if _matches_value(token, 100 * prices[label][0]):

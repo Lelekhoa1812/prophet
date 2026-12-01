@@ -89,3 +89,25 @@ def test_a_refusal_quoting_the_answer_stands():
 def test_a_quoted_demand_is_not_a_claim_about_the_answer():
     reason = "The answer must state 'the centre line is a level because the history shows no pattern' and does not."
     assert not goal.refusal_quotes_absent(reason, "The forecast is 2.2%.")
+
+
+def test_a_figure_written_before_its_label_is_not_the_previous_labels_price():
+    from prophet_agent.runtime import contracts
+    ev = {"kind": "tool", "tool": "prediction_markets", "result": {"as_of": "2026-12-01", "events": [
+        {"ends": "2026-12-09", "markets": [{"label": "No change", "yes": 0.983}, {"label": "25 bp hike", "yes": 0.017}]}]}}
+    text = ("The prediction markets price the December 2026 decision at 98.3% no change, 1.7% for a 25 bp hike, and 0% for a "
+            "cut.")
+    assert contracts._figure_precedes("price the decision at 98.3% ")
+    assert not contracts._figure_precedes("price the decision at ")
+    # whatever the stored shape, the repair never rewrites the hike's 1.7% into the no-change price
+    assert "1.7%" in contracts.fix_market_quotes(text, [ev])
+
+
+def test_a_finding_kind_that_names_a_known_kind_is_read_as_it():
+    from prophet_agent.tools import fundamentals_tool as ft
+    base = {"family": "risk", "signal": "NFCI recession probability 10.9%", "direction": "down", "evidence": "recession_probability step 5"}
+    out = ft._findings([{**base, "kind": "model"}, {**base, "kind": "measured"}, {**base, "kind": "market"}], "equity_index")
+    assert [f["kind"] for f in out] == ["researched", "tested", "benchmark"]
+    import pytest
+    with pytest.raises(ValueError):
+        ft._findings([{**base, "kind": "vibes"}], "equity_index")

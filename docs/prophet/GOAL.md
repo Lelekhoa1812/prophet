@@ -3310,3 +3310,15 @@ pushed after this round started; it passed without needing it).
   slots. An empty answer and a busy skip are not refusals and are asked again.
 - **Partial answers**: `_checked_gap_answer` now snaps copying slips in large figures to the printed value, as a finished answer
   does (SPX "11,640" for a printed 11,635.5 reached a partial answer as an unverified figure; snap turns it into 11,636).
+
+**Mission 11, batch 26 (2026-12-01): round 20261201-221845 (on 2c610fd) and two repairs.**
+Round -221845: 4/6 (AUUNEMP, EPL, GOLD, VNUNEMP verified; AURATE and SPX partial); 41 sub-agents, 4 met, 5 repeat stops, 4 out
+of steps, 2 no report, 40 usable reports; 740 of 1,277 queries (58 %) failed everywhere; 93 minutes. First round in which GOLD, EPL
+and VNUNEMP all verified. Strict ship gate: 0 consecutive 6/6.
+- **SPX** "no driver map": both `driver_map record` calls were rejected whole because one finding had kind "model" (a model's
+  probability, read from a call); with no record the fundamentals check had nothing. Kinds that name one of the three kinds
+  (model, source, measured, market, official, ...) are read as it. A tested finding still counts only when its evidence is a
+  call that measured it.
+- **AURATE** `answer_market_price`: "price the December decision at 98.3% no change, 1.7% for a 25 bp hike, and 0% for a cut"
+  was read label-then-figure, so "no change" took the hike's 1.7 %, and the mechanical repair would then have rewritten 1.7 % to
+  98.3 %. A label with a figure right before it owns that figure; the check and the repair both skip the next one.
