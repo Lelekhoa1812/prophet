@@ -3197,3 +3197,30 @@ share of queries that failed everywhere; the ddgs backends failed as before.
   unemployment series, and stalled at 14.7 minutes. EPL: the answer left out the league backtest result the evaluator asked
   for. Judge 7a57a45 on the next round's `subagent_health` before any change to sub-agent step budgets. Run of rounds today:
   4/6, 2/6, 1/6, 4/6, 2/6, 4/6, 4/6, 5/6, 3/6, 4/6, 5/6, 4/6.
+
+**Mission 11, batch 19 (2026-12-01): rounds on 7a57a45, search under load, sub-agent continuation (21a1a4b, 4f64652, c1e806e).**
+Rounds 20261201-131143 and -135440 ran on 7a57a45: 2/6 each. Sub-agent health of -135440 (`summary.json`): 50 sub-agents,
+2 met their brief, 7 stopped on a repeat, 15 out of steps, 14 ended without writing their own report, 12 finished short and
+handed back what they had; 33 pivots. Every one of the 50 handed back a usable report (text and at least one successful
+call of its own; `usable_reports`, added in this batch).
+- **Why "met" stays low.** The evaluator's reasons, read lane by lane: briefs ask for primary sources the network refuses
+  (federalreserve.gov and ASX behind bot checks, Transfermarkt and bookmakers blocked, RBA and NAB pages 404), the mission's
+  ten-file limit stopped EPL a8 downloading three seasons, and searches failed. "Met" measures how much of a maximal brief the
+  web allowed; `usable_reports` measures whether the sub-agent came back with something the lead can use.
+- **Search under load (21a1a4b).** -135440 in five-minute bins: 70 to 93 % of queries failed on every backend at the fan-out
+  peak (about two queries a second), 14 to 45 % in quieter stretches; an idle probe the same afternoon had auto, bing, google
+  and yahoo answering in every region, and ddgs is the newest release (9.16.1). The engines refuse bursts. Each backend's gap
+  now doubles after a transient failure (to 20 s) and shrinks after an answer; a paced call is not resent at once; a query that
+  finds every backend busy waits up to 60 s for the soonest slot.
+- **Continuation (21a1a4b).** A sub-agent whose allowance ran out while its own calls still succeeded (4 or more in the part)
+  continues its own loop for one more part, history kept (GoalConfig.start: the part begins at the next step index, so a
+  resumed run replays both parts in order). One that wrote no report but did work comes back partial with that work listed.
+- **Round repairs.** GOLD (4f64652): driver_map refused "precious metal", then refused the record twice for probabilities
+  adding to 1.21 (Fed hikes 0.7, holds 0.25, recession 0.11, escalation 0.15); the domain is normalised and the error now
+  lists the sum and says how to split exclusive branches from concurrent risks. SPX (4f64652): "volatility regime change at
+  2008-10" was read as a level shift. AURATE (c1e806e): scenario evidence "sub-agent a10" did not trace; a sub-agent named by
+  its id now cites its own calls.
+- **Open.** EPL: the evaluator wants a bookmaker or model benchmark recorded in the driver map; bookmakers are blocked and
+  ClubElo's title column was read but not recorded. Judge 21a1a4b and c1e806e on the next round's `subagent_health`
+  (queries failed everywhere, out of steps, usable reports). Run of rounds today: 4/6, 2/6, 1/6, 4/6, 2/6, 4/6, 4/6, 5/6, 3/6,
+  4/6, 5/6, 4/6, 2/6, 2/6.
