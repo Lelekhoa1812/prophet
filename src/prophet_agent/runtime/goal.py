@@ -4125,6 +4125,10 @@ def _checked_gap_answer(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, histo
     run here; the composer rewrites once with the fixes; what is still wrong is returned for the reason."""
     # Round 20261129-125726 (AUUNEMP): this path never added the sentences that follow from stored results, and the answer
     # ended partial on the missing level sentence.
+    # Round 20261201-190738 (SPX): "11,640" for a printed 11,635.5 reached a partial answer as an unverified figure; the
+    # copying slip is corrected here as it is on a finished answer.
+    text, slipped = snap(text, history, goal)
+    text += snap_note(slipped)
     text = contracts.finishing_sentences(text, history)
     wrong = _gap_answer_claims(text, history, goal)
     if not wrong:

@@ -3303,3 +3303,10 @@ pushed after this round started; it passed without needing it).
   what the answer says, when none of the quotes is in the judged answer, does not stand (a quoted demand never counts). Contract
   checks still run on the accepted answer.
 - Run of rounds today: ..., 4/6, 4/6, 2/6, 4/6. Strict ship gate: 0 consecutive 6/6.
+
+**Mission 11, batch 25 (2026-12-01): load relief and a copying slip in partial answers.**
+- **Search**: words that every backend refused with an error (none answered, even empty) are not asked again for 120 s
+  (`NEGATIVE_TTL_S`); a lane that repeats another lane's failed words gets the same nothing at once instead of spending paced
+  slots. An empty answer and a busy skip are not refusals and are asked again.
+- **Partial answers**: `_checked_gap_answer` now snaps copying slips in large figures to the printed value, as a finished answer
+  does (SPX "11,640" for a printed 11,635.5 reached a partial answer as an unverified figure; snap turns it into 11,636).

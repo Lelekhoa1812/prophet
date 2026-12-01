@@ -234,3 +234,19 @@ def test_a_saturated_search_tries_fewer_wordings(monkeypatch):
     seen.clear()
     s.discover("unemployment rate Australia monthly abs", search=fake)
     assert len(seen) > s.LOADED_VARIANTS          # an idle search keeps every wording
+
+
+def test_words_every_backend_refused_are_not_asked_again_at_once(fake_ddgs, monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(search, "_clock", lambda: now[0])
+    monkeypatch.setattr(search, "PACE_S", 0)               # unpaced: the cascade asks each backend in turn
+    fake_ddgs.plan = {b: RuntimeError("blocked") for b in search.DEFAULT_BACKENDS}
+    assert len(search.web_search("brent forecast 2027", backoff_s=0, use_cache=True)) == 0
+    asked = len(fake_ddgs.calls)
+    assert asked > 0
+    again = search.web_search("brent forecast 2027", backoff_s=0)
+    assert len(again) == 0 and len(fake_ddgs.calls) == asked          # no new call
+    assert "not asked again" in " ".join(again.diagnostics)
+    now[0] += search.NEGATIVE_TTL_S + 1
+    search.web_search("brent forecast 2027", backoff_s=0)
+    assert len(fake_ddgs.calls) > asked                                # after the window it is asked again

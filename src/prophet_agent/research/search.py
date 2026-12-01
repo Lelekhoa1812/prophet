@@ -121,6 +121,10 @@ _HEALTH: dict[str, _BackendState] = {}
 _HEALTH_LOCK = threading.Lock()
 _clock = time.monotonic      # tests replace this to move time
 _PACE = HostThrottle(PACE_S)
+# Queries that every backend refused or answered empty, with when: another lane asking the same words soon after gets the same
+# nothing, and only spends the paced slots the other lanes need (round 20261201-203335: 53 % of queries failed everywhere).
+NEGATIVE_TTL_S = 120.0
+_FAILED: dict[str, float] = {}
 
 
 def normalise_url(url: str) -> str:
@@ -252,6 +256,7 @@ def reset_backend_health() -> None:
         _HEALTH.clear()
     with _HEALTH_LOCK:
         _GAPS.clear()
+        _FAILED.clear()
 
 
 def _http_get(url: str) -> bytes:
@@ -394,6 +399,12 @@ def web_search(query: str, *, kind: str = "text", max_results: int = 8, timelimi
                                 tried=[], answered=[cached.get("backend")])
 
     diagnostics: list[str] = []
+    with _HEALTH_LOCK:
+        failed_at = _FAILED.get(key)
+    if use_cache and failed_at is not None and _clock() - failed_at < NEGATIVE_TTL_S:
+        return SearchResult([], backend=None, tried=[], answered=[], diagnostics=[
+            f"every backend failed on these words {int(_clock() - failed_at)} s ago; not asked again for "
+            f"{int(NEGATIVE_TTL_S)} s. Try other wording or another source"])
     live = [b for b in names if _cooling_left(b) <= 0]
     for backend in names:
         if backend not in live:
@@ -450,6 +461,9 @@ def web_search(query: str, *, kind: str = "text", max_results: int = 8, timelimi
             if found is not None:
                 return found
     diagnostics.append("every backend failed or returned nothing; try another wording, or check the network")
+    if tried and not answered:           # asked, and only errors came back; an empty answer or a busy skip is not a refusal
+        with _HEALTH_LOCK:
+            _FAILED[key] = _clock()
     return SearchResult([], backend=None, diagnostics=diagnostics, tried=tried, answered=answered)
 
 
