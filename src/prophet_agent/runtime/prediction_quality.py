@@ -1630,9 +1630,18 @@ def _cited_calls(evidence: str, history: Any) -> list[dict]:
                 continue
             if not name or c.get("tool") == name:
                 out.append(c)
+    # Round 20261201-135440 (AURATE): a scenario cited "sub-agent a10 (EIA STEO: Brent $86 2027) + sub-agent a11"; a sub-agent
+    # named by its id cites its own successful calls, as a step number that lands on its report does.
+    named = set(_AGENT_CITE.findall(evidence or ""))
+    if named:
+        for h in history:
+            if isinstance(h, dict) and h.get("kind") == "subagent" and h.get("agent_id") in named:
+                out += [c for c in h.get("evidence") or [] if isinstance(c, dict) and c.get("kind") == "tool"
+                        and not c.get("seeded") and _ok_call(c) and c.get("tool") not in _SELF]
     return out
 
 
+_AGENT_CITE = re.compile(r"\b(?:sub-?agents?|researcher|analyst|modeler|verifier|lane|agent)\s+(a\d{1,3})\b", re.I)
 _RESEARCH_TOOLS = ("web_research", "web_fetch", "web_search", "find_in_page")
 _SOURCE_ID = re.compile(r"\bS(\d{1,3})\b")
 _URLISH = re.compile(r"(?:https?://)?(?:www\.)?[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:/[^\s,;)\]]*)?", re.I)

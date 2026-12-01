@@ -223,3 +223,14 @@ def test_driver_map_reads_a_domain_written_with_a_space_and_explains_probabiliti
                             {"name": "Fed holds", "probability": 0.25, "impact": "+$100/oz"},
                             {"name": "US recession", "probability": 0.11, "impact": "+$300/oz"},
                             {"name": "Escalation", "probability": 0.15, "impact": "+$200/oz"}])
+
+
+def test_a_scenario_citing_a_sub_agent_by_id_traces_to_its_own_calls():
+    # Round 20261201-135440 (AURATE): "sub-agent a10 (EIA STEO: Brent $86 2027)" was held untraced.
+    from prophet_agent.runtime import prediction_quality as pq
+    own = {"kind": "tool", "tool": "web_research", "args": {"queries": ["eia steo"]}, "result": {"sources": [{"id": "S51"}]}}
+    seeded = {**own, "seeded": True, "args": {"queries": ["lead"]}}
+    history = [{"kind": "subagent", "agent_id": "a10", "evidence": [seeded, own]}]
+    cited = pq._cited_calls("sub-agent a10 (EIA STEO: Brent $86 2027) + sub-agent a11 (sentiment)", history)
+    assert cited == [own]
+    assert pq._cited_calls("researcher a7 step 27", [{"kind": "subagent", "agent_id": "a10", "evidence": [own]}]) == []
