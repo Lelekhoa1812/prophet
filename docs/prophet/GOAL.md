@@ -3364,3 +3364,12 @@ before took up to 175). Strict ship gate: 0 consecutive 6/6.
 - **GOLD** `scan_decisions_recorded`: the cell decided `censoring.repeated_values`, an id the scan does not hold; the scan's id was
   `censoring.plateau`, named in a printed note the lead did not read. `Ledger.decide` now also records the decision under the one
   blocker or major id of the same family that the scan does hold, and says so. The entry as written is kept.
+
+**Mission 11, batch 31 (2026-12-02): round 20261202-055502 (on 7fadc23) and two repairs.**
+Round -055502: 4/6 (AUUNEMP, EPL, GOLD, VNUNEMP verified; AURATE, SPX partial); 60 sub-agents, 3 met, 4 repeat stops, 5 out of
+steps, 1 no report; 635 of 1,296 queries (49 %) failed everywhere. Strict ship gate: 0 consecutive 6/6.
+- **SPX** `answer_market_price`: "| Recession risk (NFCI, prediction markets) | ... | NFCI 12-month probability 10.9%; prediction
+  markets show a low recession risk |" read the NFCI figure as a market price. A table cell or a clause cut by `|` or `;` is read alone.
+- **AURATE** `scan_decisions_recorded`: the evaluator's reason named `censoring.plateau` and `changepoints.level_shift` but not the
+  cell that records them; the lead read `scan["blockers"]` (not a key), found nothing and finished three times. A not-met verdict
+  at depth 0 now carries the check's own recipe (`led.decide(id, ...)` in this run's carry names) when decisions are missing.

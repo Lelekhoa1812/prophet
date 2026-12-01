@@ -183,3 +183,12 @@ def test_decide_resolves_an_unknown_id_to_the_one_finding_of_its_family(tmp_path
     assert led.entries[1]["finding"].startswith("censoring.plateau") and led.entries[1]["decision"] == "The plateau is a real floor."
     led.decide("coverage.gaps", "none")
     assert len(led.entries) == 3 and led.entries[2]["finding"] == "coverage.gaps"
+
+
+def test_a_model_figure_in_its_own_table_cell_is_not_a_market_price():
+    """Round 20261202-055502 (SPX): "NFCI 12-month probability 10.9%; prediction markets show a low recession risk" was read as a price."""
+    from prophet_agent.runtime import contracts
+    text = ("| Recession risk (NFCI, prediction markets) | Researched | Scenario | NFCI 12-month probability 10.9%; "
+            "prediction markets show a low recession risk |")
+    assert contracts._market_sentence_percents(text, {"x": [0.96, 0.94]}) == []
+    assert contracts._market_sentence_percents("Prediction markets price a US recession at 22%.", {"x": [0.96]})

@@ -2706,12 +2706,17 @@ def _market_sentence_percents(text: str, prices: dict[str, list[float]]) -> list
         head = _MARKET_TURN.split(unit)[0]
         # Round 20261201-064721 (AUUNEMP): "US recession probability (NFCI, 10.9%) and RBA meeting probabilities (prediction
         # markets)" put a model's figure before the market words. A price follows the words that name the market.
-        first = _MARKET_WORDS.search(head)
-        if first is None:
-            # Round 20261201-105237 (GOLD): "| Risk appetite | GVZ implied vol 31.78% (...); ... | options market prices wide
-            # uncertainty |" names the market only after the turn; the implied volatility before it is not a market's price.
-            continue
-        tokens = [m.group(1) for m in _PERCENT.finditer(head[first.start():])]
+        # Round 20261202-055502 (SPX): "| Recession risk (NFCI, prediction markets) | ... | NFCI 12-month probability 10.9%;
+        # prediction markets show a low recession risk |" put a model's figure in a table cell of its own, before the market
+        # words of the next cell. A cell or a clause cut by | or ; is read alone: a figure there needs a market word before it.
+        tokens: list[str] = []
+        for part in re.split(r"[|;]", head):
+            first = _MARKET_WORDS.search(part)
+            if first is None:
+                # Round 20261201-105237 (GOLD): "| Risk appetite | GVZ implied vol 31.78% (...); ... | options market prices wide
+                # uncertainty |" names the market only after the turn; the implied volatility before it is not a market's price.
+                continue
+            tokens += [m.group(1) for m in _PERCENT.finditer(part[first.start():])]
         if not tokens:
             continue
         if any(_matches_value(t, v) or _matches_value(t, 100 - v) for t in tokens for v in stored):

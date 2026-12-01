@@ -4044,6 +4044,16 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             return out
         if verdict["verdict"] == "impossible":
             return {"status": "impossible", "iterations": i + 1, "reason": verdict["reason"], "evidence": history}
+        if cfg.depth == 0 and verdict["verdict"] == "not_met":
+            # Round 20261202-055502 (AURATE): the evaluator said the scan's blockers had no ledger decision; its reason named the
+            # ids and no way to record them. The lead read scan["blockers"] (a key that is not there), found nothing and finished
+            # three more times until the mission ended partial. The check holds the one cell that closes it, in this run's names.
+            try:
+                undecided = contracts.check_scan_decisions(history, SANDBOX_ROOT)
+            except Exception:                                      # the recipe is help, never a reason to fail the loop
+                undecided = None
+            if undecided is not None and not undecided["ok"] and "led.decide" not in str(verdict.get("reason") or ""):
+                verdict["reason"] = f"{verdict.get('reason') or ''} {undecided['detail']}".strip()
         if cfg.finish_now:
             # The person asked for the answer now. A best answer from the evidence, with what is missing, beats no answer,
             # and it is labelled partial, because the person chose to stop before the goal was met.
