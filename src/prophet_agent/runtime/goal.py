@@ -3329,6 +3329,27 @@ def fundamentals_demand_misapplied(reason: str, history: list[dict], goal: str =
     return isinstance(res, dict) and bool(res.get("ok"))
 
 
+_MONTHLY_ABSENT = re.compile(r"\bmonth(?:ly)?\b[^.;]{0,60}\b(?:table|path|values|figures)\b[^.;]{0,120}"
+                             r"\b(?:not present|not in|isn'?t in|is absent|missing|not appear|does not appear|no such)\b", re.I)
+_OTHER_GAP_MONTHLY = re.compile(r"\b(?:backtest|chart|workbook|total|unverified|horizon|coverage)s?\b", re.I)
+
+
+def monthly_demand_misapplied(reason: str, history: list[dict], goal: str = "") -> bool:
+    """True when the evaluator refuses for a monthly table "not present" and code appends that table after the verdict.
+
+    Round 20261202-090056 (VNUNEMP): the quarterly forecast was delivered, the monthly path was written by code after grounding
+    (and the evaluator's facts say so), and three evaluations still refused a draft that lacked it; the answer left partial
+    with the table in it. The table is code-written from the stored pack, so its absence from a draft is not a gap."""
+    text = reason or ""
+    if _MONTHLY_ABSENT.search(text) is None or _OTHER_GAP_MONTHLY.search(text):
+        return False
+    from prophet_agent.runtime import monthly_path
+    try:
+        return bool(monthly_path.derived_markdown(history, goal))
+    except Exception:                                   # a check that cannot run never turns a refusal into a pass
+        return False
+
+
 def _accept_despite_level_demand(history: list[dict]) -> dict:
     verdict = _stored_health_verdict(history) or "unknown"
     return {
@@ -3885,6 +3906,10 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 str(verdict.get("reason") or ""), history, goal):
             verdict = {"verdict": "met", "answer": "",
                        "reason": "the driver map is accepted by the fundamentals check on the stored evidence"}
+        if verdict.get("verdict") == "not_met" and cfg.depth == 0 and monthly_demand_misapplied(
+                str(verdict.get("reason") or ""), history, goal):
+            verdict = {"verdict": "met", "answer": "",
+                       "reason": "the monthly table is written by code from the delivered quarterly pack and appended to the answer"}
         # Round 20261201-203335 (VNUNEMP): three evaluations in a row quoted "a 'TimesFM + naive combination' ... 'the combination was
         # not adopted'" from a draft that two rewrites had already replaced; the written answer held neither phrase and stated the
         # level sentence. A refusal that rests on quoted text the judged answer does not contain describes another draft.

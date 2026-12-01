@@ -202,3 +202,15 @@ def test_another_indexs_value_on_the_last_day_is_not_the_latest_value():
     text = "VIX, the CBOE Volatility Index (30-day implied volatility), was 21.96 on 2026-11-30 [8]."
     assert contracts._latest_and_end(text, fc) == []
     assert contracts._latest_and_end("The index closed at 7,000 on 2026-11-30.", fc)
+
+
+def test_a_monthly_table_the_code_appends_is_not_a_gap(monkeypatch):
+    """Round 20261202-090056 (VNUNEMP): three refusals for a monthly table "not present" in a draft the code later completes."""
+    from prophet_agent.runtime import goal, monthly_path
+    reason = ("The goal asks for a month-by-month forecast. The evidence shows a quarterly forecast, but the monthly table in the "
+              "written answer is not present in any tool output file.")
+    monkeypatch.setattr(monthly_path, "derived_markdown", lambda h, g="": "| Month |")
+    assert goal.monthly_demand_misapplied(reason, [], "month by month")
+    assert not goal.monthly_demand_misapplied(reason + " The backtest is missing.", [], "month by month")
+    monkeypatch.setattr(monthly_path, "derived_markdown", lambda h, g="": "")
+    assert not goal.monthly_demand_misapplied(reason, [], "month by month")

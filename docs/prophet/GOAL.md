@@ -3382,3 +3382,13 @@ failed everywhere. Strict ship gate: 0 consecutive 6/6. AURATE verified for the 
   the figure is not the target's. The scan-decision gap in the same answer is what df6319a's recipe addresses.
 - **VNUNEMP** held back for a PMI of 52.1 quoted from news pages that no tool output printed (its PMI lane ran out of budget): the
   evaluator was right; not a harness defect.
+
+**Mission 11, batch 33 (2026-12-02): round 20261202-090056 (on df6319a) and one repair.**
+Round -090056: 5/6 (AURATE, AUUNEMP, EPL, GOLD, SPX verified; VNUNEMP partial); 51 sub-agents, 4 met; 1,162 of 1,642 queries (71 %)
+failed everywhere. Strict ship gate: 0 consecutive 6/6, but the first 5/6 in this series. SPX verified with the scan-decision recipe
+(df6319a) in place.
+- **VNUNEMP**: three evaluations refused a draft for a monthly table "not present in any tool output file"; the final answer held
+  the code-written monthly path and nothing else failed, but the mission stopped partial on repeated refusals. A refusal for an
+  absent monthly table does not stand when code appends the table from the delivered quarterly pack
+  (`goal.monthly_demand_misapplied`); every contract check still runs on the answer.
+- Open: 71 % of queries failing everywhere is the highest share yet; the search cascade, not the harness, is now the main limit.
