@@ -151,7 +151,16 @@ def _score(mission: dict) -> dict:
         "unverified_figures": [f for r in outcome.get("reasons") or [] for f in (r.get("figures") or [])],
         "stop_reason": (outcome.get("developer") or {}).get("stop_reason"),
         "steps": len(mission.get("steps") or []),
+        "subagent_health": _subagent_health(mission),
     }
+
+
+def _subagent_health(mission: dict) -> dict | None:
+    try:
+        from prophet_agent.runtime.agents import health
+        return health(mission.get("steps") or [])
+    except Exception as exc:     # a measure must never sink the record
+        return {"error": f"{type(exc).__name__}: {exc}"[:200]}
 
 
 def run_one(key: str, out_root: Path) -> dict:
@@ -219,6 +228,18 @@ def run_one(key: str, out_root: Path) -> dict:
     return record
 
 
+def _health_total(rows: list) -> dict:
+    """The round's sub-agent health: each count summed over its missions."""
+    total: dict = {}
+    for row in rows:
+        for k, v in (row or {}).items():
+            if isinstance(v, int) and not isinstance(v, bool):
+                total[k] = total.get(k, 0) + v
+    if total.get("subagents"):
+        total["met_share"] = round(total.get("met", 0) / total["subagents"], 3)
+    return total
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Run the Mission 9 open research panel over the local API.")
     parser.add_argument("keys", nargs="*", help=f"mission keys (default all): {', '.join(PANEL)}")
@@ -236,8 +257,9 @@ def main(argv: list[str]) -> int:
     summary = {"run": out_root.name, "missions": len(records), "met_or_completed": met,
                "by_status": dict(collections.Counter(r.get("final_status") or "error" for r in records)),
                "records": [{k: r.get(k) for k in ("key", "final_status", "reason_codes", "sandbox_cells", "blocked_pages",
-                                                   "tool_errors", "unverified_figures", "minutes", "error")}
-                           for r in records]}
+                                                   "tool_errors", "unverified_figures", "minutes", "error", "subagent_health")}
+                           for r in records],
+               "subagent_health": _health_total([r.get("subagent_health") for r in records])}
     (out_root / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0

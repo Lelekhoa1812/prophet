@@ -122,3 +122,52 @@ def playbooks(agent: AgentType) -> str:
         except KeyError:
             continue
     return "\n\n".join(parts)
+
+
+HEALTH_CLASSES = ("met", "repeat_stop", "out_of_steps", "no_report", "other")
+
+
+def health(steps: list[dict]) -> dict:
+    """How a mission's sub-agents ended, read from its stored steps, and how their own web searches went.
+
+    Motivation vs Logic
+    Motivation (owner, 2026-12-01): sub-agents failed often and came back short. Rounds 20261201-100524 and -105237: 14 of 67
+    met their brief, 31 stopped on a repeated call, 16 ran out of steps, 5 gave no report; in -105237, 343 of 622 of their
+    search queries failed on every backend. The panel now records this per mission, so a change is judged on its rounds, not by hand.
+    Logic: each stored sub-agent report is classed by its status and reason; the web_research calls in its own evidence (seeded
+    results from the lead and answered repeats left out) count queries and those that every search backend failed."""
+    counts = dict.fromkeys(HEALTH_CLASSES, 0)
+    pivots = queries = failed_queries = sourceless = research_calls = 0
+    for step in steps or []:
+        out = step.get("output") if isinstance(step, dict) else None
+        if not (isinstance(out, dict) and out.get("kind") == "subagent"):
+            continue
+        reason = str(out.get("reason") or "")
+        if out.get("status") == "met":
+            cls = "met"
+        elif "no written answer" in reason:
+            cls = "no_report"
+        elif "repeating the same step" in reason:
+            cls = "repeat_stop"
+        elif out.get("status") == "checkpoint" or "out of steps" in reason:
+            cls = "out_of_steps"
+        else:
+            cls = "other"
+        counts[cls] += 1
+        for h in out.get("evidence") or []:
+            if not isinstance(h, dict):
+                continue
+            if h.get("kind") == "pivot":
+                pivots += 1
+            if (h.get("tool") != "web_research" or h.get("seeded")
+                    or str(h.get("note") or "").startswith("this call was already")):
+                continue
+            res = h.get("result") if isinstance(h.get("result"), dict) else {}
+            research_calls += 1
+            queries += len(res.get("searched_queries") or res.get("queries") or [])
+            failed_queries += len(res.get("search_diagnostics") or [])
+            sourceless += 0 if res.get("sources") else 1
+    total = sum(counts.values())
+    return {"subagents": total, **counts, "met_share": round(counts["met"] / total, 3) if total else None,
+            "pivots": pivots, "research_calls": research_calls, "research_calls_without_source": sourceless,
+            "queries": queries, "queries_failed_everywhere": failed_queries}

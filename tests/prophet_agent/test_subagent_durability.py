@@ -1,8 +1,8 @@
 """Sub-agents see what their calls found, are turned back from a repeat before they are stopped, and always hand back a report.
 
-Audit of rounds 20261201-100524 and -105237: of 57 sub-agents, 14 met their brief, 24 were stopped as stalled after sending the
-same web_research call again (the clipped observation had lost the sources and the tool's name), and four handed back no
-report. Synthetic results only.
+Audit of rounds 20261201-100524 and -105237: of 67 sub-agents, 14 met their brief, 31 were stopped as stalled after sending the
+same call again (the clipped observation had lost the sources and the tool's name), and five handed back no report.
+Synthetic results only.
 """
 from __future__ import annotations
 

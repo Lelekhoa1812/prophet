@@ -284,9 +284,8 @@ DELIVERED_KEYS = {
                         ("headline", "verdict")),
     "scenario_forecast": (("end",), ("base_end",), ("weighted_last_shift",), ("base_case_probability",)),
     "simulate_season": (("teams",), ("settings",), ("files",)),
-    # Audit of rounds 20261201-100524 and -105237: these results clipped before their verdict in most calls (backtest 56 of 67,
-    # driver_scan 49 of 49, driver_map 57 of 57, downloads 21 of 35), so the reading, the next step and the stored file were
-    # never shown to the planner that asked for them.
+    # Audit of rounds 20261201-100524 and -105237: these results clipped before their verdict in most of their observations,
+    # so the reading, the next step and the stored file were never shown to the planner that asked for them.
     "backtest_series": (("best_baseline",), ("wins_out_of",), ("reading",), ("season_used",)),
     "driver_scan": (("use",), ("next",), ("scored",), ("not_scored",)),
     "driver_map": (("next",), ("minimum",), ("place",)),
@@ -304,11 +303,12 @@ def _research_delivered(res: dict) -> dict:
     could not be read, and the counts.
 
     Motivation vs Logic
-    Motivation (audit of rounds 20261201-100524 and -105237): 24 of 57 sub-agents were stopped as stalled, every one after
-    sending the same web_research call again. The observation is canonical JSON with sorted keys clipped at OBS_CHARS; a
-    research result opens with "events" (5,530 characters of dated sentences, often old and off-topic), so the sources, the
-    metrics and even the tool's name were cut off in 215 of 256 research observations. The planner saw its own arguments
-    followed by old dates, wrote "Starting monetary_policy research" again, and sent the call again.
+    Motivation (audit of rounds 20261201-100524 and -105237): 31 of 67 sub-agents were stopped as stalled after sending the
+    same call again. The observation is canonical JSON with sorted keys clipped at OBS_CHARS; a research result opens with
+    "events" (dated sentences, often old and off-topic), so the sources, the metrics and even the tool's name were cut off:
+    in round -105237 the name was visible in 36 and the sources in 56 of the sub-agents' 134 research observations. The
+    planner saw its own arguments followed by old dates, wrote "Starting monetary_policy research" again, and sent the call
+    again.
     Logic: copy the sources (without passages or hashes), the failures and the metrics into "delivered", which sorts after
     "args" and survives the clip. Nothing is computed; the full result stays in the ledger and read_observation pages it."""
     out: dict = {}
@@ -2812,8 +2812,8 @@ def partial_report(history: list[dict], why: str, assessment: str = "", draft: s
     """The report of a sub-agent that stopped before meeting its brief, from its own steps.
 
     Motivation vs Logic
-    Motivation: 18 of 57 sub-agents in rounds 20261201-100524 and -105237 ended at their step limit or stalled; four came back
-    with no report at all ("gave no written answer") and one stalled lane came back with the lead's forecast. Claude Code
+    Motivation: of 67 sub-agents in rounds 20261201-100524 and -105237, 31 stalled, 16 ended at their step limit and five came
+    back with no report at all ("gave no written answer"); one stalled lane came back with the lead's forecast. Claude Code
     (2.1.304, read from the shipped bundle) never returns nothing: a sub-agent at its turn limit hands back its last text under
     "The text below is PARTIAL output", or says it "was still calling tools and had produced no report".
     Logic: say it is partial and why, give the evaluator's last reading and the draft when there is one, then list what the
