@@ -399,6 +399,11 @@ class HostThrottle:
         self._next: dict[str, float] = {}
         self._lock = threading.Lock()
 
+    def next_slot(self, host: str) -> float:
+        """When the host's next free slot comes, on this throttle's clock (now or earlier when it is free)."""
+        with self._lock:
+            return self._next.get(host, self._clock())
+
     def wait(self, host: str, min_interval: float | None = None, deadline: float | None = None) -> float | None:
         """Reserve the host's next slot and sleep until it comes. ``min_interval`` (robots.txt Crawl-delay) lengthens the
         gap after this request when it is longer than the throttle's own interval. When the slot would come at or after

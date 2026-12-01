@@ -178,3 +178,36 @@ def test_a_sub_agent_finish_is_judged_without_the_lead_forecast_write_up(store, 
     obs, brain = _run(store, [call, {"action": "finish", "rationale": "done"}], [met])
     assert obs["status"] == "met"
     assert brain.asked.index("eval") < brain.asked.index("write"), brain.asked      # judged first, written after
+
+
+def _short_researcher(monkeypatch, steps=4):
+    import dataclasses
+    from prophet_agent.runtime import agents
+    monkeypatch.setitem(agents.TYPES, "researcher", dataclasses.replace(agents.TYPES["researcher"], steps=steps))
+
+
+def test_a_sub_agent_still_finding_things_at_its_step_limit_gets_one_more_part(store, monkeypatch):
+    _short_researcher(monkeypatch)
+    # Claude Code resumes a sub-agent with its own transcript; a Prophet sub-agent that ran out of steps while its calls still
+    # found things continues its own loop once, with its history kept.
+    calls = [{"action": "call_tool", "tool": "web_research", "args": {**ARGS, "queries": [f"q{k}"]}, "rationale": "search"}
+             for k in range(5)]
+    finish = {"action": "finish", "rationale": "done"}
+    short = {"verdict": "not_met", "answer": "", "reason": "more to find"}
+    met = {"verdict": "met", "answer": "S1 states the decision.", "reason": "done", "findings": ["read"], "figures": []}
+    obs, brain = _run(store, calls[:4] + [calls[4], finish], [short, met], steps=4)
+    assert obs["status"] == "met", (obs["status"], obs.get("reason"))
+    marks = [h for h in obs["evidence"] if h.get("kind") == "continued"]
+    assert marks and marks[0]["note"] == goal.SUB_CONTINUE_NOTE
+
+
+def test_a_sub_agent_that_found_nothing_is_not_continued(store, monkeypatch):
+    _short_researcher(monkeypatch)
+    monkeypatch.setattr(goal, "SUB_PROGRESS_CALLS", 99)
+    calls = [{"action": "call_tool", "tool": "web_research", "args": {**ARGS, "queries": [f"q{k}"]}, "rationale": "search"}
+             for k in range(4)]
+    short = {"verdict": "not_met", "answer": "", "reason": "more to find"}
+    obs, brain = _run(store, calls, [short], steps=4)
+    assert obs["status"] == "partial" and "no written answer" in obs["reason"]       # its calls found sources
+    assert not any(h.get("kind") == "continued" for h in obs["evidence"])
+    assert obs["answer"].startswith("PARTIAL REPORT:")

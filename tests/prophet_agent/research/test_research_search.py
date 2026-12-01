@@ -180,3 +180,37 @@ def test_the_default_cascade_asks_yahoo_then_the_news_feed_first(fake_ddgs):
     result = web_search("WTI crude oil price outlook", backoff_s=0, use_cache=False)
     assert result.backend == "bingnews"
     assert [b for _, b in fake_ddgs.calls] == ["yahoo", "bingnews"]
+
+
+def test_a_backend_gap_grows_on_a_transient_failure_and_shrinks_on_an_answer(monkeypatch):
+    monkeypatch.setattr(search, "PACE_S", 1.5)
+    search.reset_backend_health()
+    search._record("yahoo", "failed", transient=True)
+    search._record("yahoo", "failed", transient=True)
+    assert search._gap("yahoo") == 6.0
+    for _ in range(10):
+        search._record("yahoo", "failed", transient=True)
+    assert search._gap("yahoo") == search.PACE_MAX_S
+    search._record("yahoo", "ok")
+    assert search._gap("yahoo") == search.PACE_MAX_S * search.GAP_DECAY
+    for _ in range(30):
+        search._record("yahoo", "ok")
+    assert search._gap("yahoo") == 1.5
+    search._record("bing", "failed", transient=False)     # a real refusal is the cooldown's business, not the pace's
+    assert search._gap("bing") == 1.5
+
+
+def test_a_query_that_finds_every_backend_busy_waits_for_the_soonest_slot(fake_ddgs, monkeypatch):
+    from prophet_agent.research.netguard import HostThrottle
+    clock = {"now": 0.0}
+    throttle = HostThrottle(1.5, clock=lambda: clock["now"], sleep=lambda s: clock.__setitem__("now", clock["now"] + s))
+    monkeypatch.setattr(search, "_PACE", throttle)
+    monkeypatch.setattr(search, "PACE_S", 1.5)
+    monkeypatch.setattr(search, "time", type("T", (), {"monotonic": staticmethod(lambda: clock["now"]),
+                                                       "sleep": staticmethod(lambda s: None)}))
+    throttle._next.update({"auto": 30.0, "google": 25.0})        # both busier than PACE_WAIT_S
+    fake_ddgs.plan = {"google": ROWS}
+    result = web_search("WTI crude oil price outlook", backoff_s=0.5, use_cache=False, backends=("auto", "google"))
+    assert result.backend == "google" and len(result) == 2
+    assert any("waited for a free slot" in d for d in result.diagnostics)
+    assert [b for _, b in fake_ddgs.calls] == ["google"]

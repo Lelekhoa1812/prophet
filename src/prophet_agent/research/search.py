@@ -59,6 +59,15 @@ COOLDOWN_S = 600.0          # seconds a cooling backend is skipped
 TRANSIENT_COOLDOWN_S = 90.0 # a streak ended by a timeout, connection error or rate limit cools for this long only
 PACE_S = float(os.environ.get("PROPHET_SEARCH_PACE_S", "1.5"))   # least gap between two calls to one backend
 PACE_WAIT_S = 20.0          # longest wait for a backend's slot; a busier backend is skipped for this call
+# Round 20261201-135440: at the lanes' fan-out peak (about two queries a second, ten to twenty minutes in) 70 to 93 % of queries
+# failed on every backend, against 14 to 45 % in the quieter stretches; the same backends answered an idle probe. The
+# engines refuse bursts, and a refused query went on to ask every other backend, which adds to the burst. Each backend's gap
+# now doubles after a transient failure (up to PACE_MAX_S) and shrinks after an answer, and a query that finds every backend
+# busy waits for the soonest slot (up to BUSY_WAIT_S) instead of failing.
+PACE_MAX_S = 20.0
+BUSY_WAIT_S = 60.0
+GAP_GROWTH = 2.0
+GAP_DECAY = 0.7
 DISCOVER_WORKERS = 3
 VARIANT_FETCH = 10          # hits asked from each variant before ranking
 TRANSIENT_NAMES = frozenset({"RatelimitException", "TimeoutException", "ConnectionException"})
@@ -179,10 +188,25 @@ def _cooling_left(backend: str) -> float:
         return max(0.0, state.cooling_until - _clock())
 
 
+_GAPS: dict[str, float] = {}
+
+
+def _gap(backend: str) -> float:
+    """The backend's current least gap between calls: PACE_S, grown by transient failures and shrunk by answers."""
+    with _HEALTH_LOCK:
+        return _GAPS.get(backend, PACE_S)
+
+
 def _record(backend: str, outcome: str, transient: bool = False) -> None:
     """Note one answer: ``ok``, ``empty`` or ``failed``. Three bad answers in a row start a cooldown: ten minutes, or 90
-    seconds when the answer that ended the streak was a transient failure (a timeout, connection error or rate limit)."""
+    seconds when the answer that ended the streak was a transient failure (a timeout, connection error or rate limit).
+    A transient failure also doubles the backend's gap (to PACE_MAX_S at most); an answer shrinks it back toward PACE_S."""
     with _HEALTH_LOCK:
+        gap = _GAPS.get(backend, PACE_S)
+        if outcome == "failed" and transient:
+            _GAPS[backend] = min(PACE_MAX_S, max(gap, PACE_S, 0.5) * GAP_GROWTH)
+        elif outcome in ("ok", "empty"):
+            _GAPS[backend] = max(PACE_S, gap * GAP_DECAY)
         state = _HEALTH.setdefault(backend, _BackendState())
         state.calls += 1
         if outcome == "ok":
@@ -210,6 +234,8 @@ def backend_health() -> dict[str, dict]:
 def reset_backend_health() -> None:
     with _HEALTH_LOCK:
         _HEALTH.clear()
+    with _HEALTH_LOCK:
+        _GAPS.clear()
 
 
 def _http_get(url: str) -> bytes:
@@ -363,21 +389,17 @@ def web_search(query: str, *, kind: str = "text", max_results: int = 8, timelimi
 
     tried: list[str] = []
     answered: list[str] = []
-    for index, backend in enumerate(live):
-        if backoff_s > 0 and PACE_S > 0:
-            # One process runs many research lanes at once; unpaced, their bursts make every backend refuse together.
-            if _PACE.wait(backend, deadline=time.monotonic() + PACE_WAIT_S) is None:
-                diagnostics.append(f"{backend}: busy with other searches, skipped")
-                continue
-        elif index and backoff_s > 0:
-            time.sleep(backoff_s)
+    busy: list[str] = []
+    paced = backoff_s > 0 and PACE_S > 0
+
+    def attempt(backend: str) -> SearchResult | None:
         tried.append(backend)
         raw, error = _ask(kind, query, backend, timelimit=timelimit, region=region, max_results=max_results,
-                          backoff_s=backoff_s)
+                          backoff_s=0.0 if paced else backoff_s)   # paced: a refused call widens the gap, it is not resent
         if error is not None:
             diagnostics.append(f"{backend}: {type(error).__name__}: {_short(error)}")
             _record(backend, "failed", transient=_is_transient(error))
-            continue
+            return None
         answered.append(backend)
         hits = _to_hits(raw, kind, backend)
         if hits:
@@ -389,6 +411,28 @@ def web_search(query: str, *, kind: str = "text", max_results: int = 8, timelimi
                                 answered=answered)
         _record(backend, "empty")
         diagnostics.append(f"{backend}: no results")
+        return None
+
+    for index, backend in enumerate(live):
+        if paced:
+            # One process runs many research lanes at once; unpaced, their bursts make every backend refuse together.
+            if _PACE.wait(backend, min_interval=_gap(backend), deadline=time.monotonic() + PACE_WAIT_S) is None:
+                diagnostics.append(f"{backend}: busy with other searches, skipped")
+                busy.append(backend)
+                continue
+        elif index and backoff_s > 0:
+            time.sleep(backoff_s)
+        found = attempt(backend)
+        if found is not None:
+            return found
+    if busy and not answered:
+        # Every backend that could answer was busy: wait for the soonest slot rather than fail the query.
+        soonest = min(busy, key=lambda b: _PACE.next_slot(b))
+        if _PACE.wait(soonest, min_interval=_gap(soonest), deadline=time.monotonic() + BUSY_WAIT_S) is not None:
+            diagnostics.append(f"{soonest}: waited for a free slot")
+            found = attempt(soonest)
+            if found is not None:
+                return found
     diagnostics.append("every backend failed or returned nothing; try another wording, or check the network")
     return SearchResult([], backend=None, diagnostics=diagnostics, tried=tried, answered=answered)
 

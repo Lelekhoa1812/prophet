@@ -34,7 +34,7 @@ import json
 import re
 import time
 import tokenize
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Protocol
 
 from prophet_agent import prompts
@@ -229,6 +229,7 @@ class GoalConfig:
     depth: int = 0                    # 0 for the goal, 1 for a delegated sub-agent (which cannot delegate)
     sub_steps: int = SUB_STEPS
     segment: int = 0                  # which part of the work this run is: 0 first, 1 after one Continue, ...
+    start: int = 0                    # first step index this call runs; a sub-agent's continuation starts after its first part
     view_chars: int = VIEW_CHARS      # uncompacted observations the planner sees before older ones fold into memory
     keep_recent: int = KEEP_RECENT    # newest observations that are never folded
     memory_chars: int = MEMORY_CHARS  # cap on the folded memory
@@ -2807,6 +2808,19 @@ def _pivot(history: list[dict], why: str, repeated: str = "", note: str = LEAD_P
 
 
 PARTIAL_SOURCES = 15   # sources a partial report lists
+SUB_CONTINUES = 1      # further parts a sub-agent gets when its allowance ran out while it was still finding things
+SUB_PROGRESS_CALLS = 4  # own successful, non-repeated tool calls in a part that count as still finding things
+SUB_CONTINUE_NOTE = ("Your step allowance ran out while you were still finding things, so you get one more part. Your earlier "
+                     "steps are above: do not repeat a call. Close the most important open item, then finish with your "
+                     "report of what you found and what you could not.")
+
+
+def _own_progress(part: list[dict]) -> int:
+    """Successful tool calls of a sub-agent's own in one part: not seeded from the lead, not an answered repeat, not failed."""
+    return sum(1 for h in part if isinstance(h, dict) and h.get("kind") == "tool" and not h.get("seeded")
+               and "result" in h and not h.get("error") and not h.get("repeat_of")
+               and not str(h.get("note") or "").startswith("this call was already")
+               and not (isinstance(h.get("result"), dict) and h["result"].get("ok") is False))
 
 
 def partial_report(history: list[dict], why: str, assessment: str = "", draft: str = "") -> str:
@@ -2964,6 +2978,7 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
     # again, then read the same pages, and the step stalled. They start with the lead's tool results so far, so an identical
     # call is answered with the earlier result, as it is for the lead.
     sub_history: list[dict] = list(prior["evidence"]) if prior else seed_history(history)
+    seeded_len = len(sub_history)
     sub_tools = _sub_observation_tools(sub_tools, sub_history)
     goal = _brief(spec, agent, agent_id, prior is not None)
     if lane:
@@ -2978,6 +2993,16 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
     prev_lane, ctx.lane = ctx.lane, "delegated"
     try:
         sub = _run(ctx, brain, goal, sub_tools, sub_cfg, sub_context.strip(), sub_history)
+        for part in range(1, SUB_CONTINUES + 1):
+            # Claude Code resumes a sub-agent with its own transcript; here a sub-agent whose step allowance ran out while it
+            # was still finding things gets another part of its own loop, with its history kept. The decision is read from
+            # the stored history, and the part starts at the next step index, so a resumed run replays both parts in order.
+            if sub.get("status") != "checkpoint" or _own_progress(sub_history[seeded_len:]) < SUB_PROGRESS_CALLS:
+                break
+            sub_history.append({"kind": "continued", "note": SUB_CONTINUE_NOTE})
+            seeded_len = len(sub_history)
+            sub = _run(ctx, brain, goal, sub_tools, replace(sub_cfg, segment=part, start=part * sub_cfg.max_iterations),
+                       sub_context.strip(), sub_history)
     finally:
         ctx.lane = prev_lane
     answer = sub.get("answer", "") or sub.get("draft", "")
@@ -2989,6 +3014,8 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
         status, reason = "not_met", "the sub-agent gave no written answer" + (f": {reason}" if reason else "")
         answer = partial_report(sub_history, "it ran out of steps before writing a report" if sub.get("status") == "checkpoint"
                                 else "it ended without writing a report", sub.get("reason", ""), sub.get("draft", ""))
+        if _own_progress(sub_history) > 0:
+            status = "partial"      # it did work the lead can use; "not met" is kept for a sub-agent that found nothing
     task = str(spec["task"]).strip()
     # A sub-agent's figures are checked against the tool results it saw, never against its brief: the task is the lead
     # agent's own words, so a figure repeated from it would pass without any tool having printed it (audit item 3).
@@ -3505,7 +3532,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
     rescue = False                     # set by the first stall: the next step hands the stuck item to a fresh analyst
     contract_blocks = 0       # times a deterministic check sent a "met" answer back for more work
     repair_granted = False    # the one repair allowance, granted when a blocked answer met a spent tool budget
-    for i in range(cfg.end):
+    for i in range(cfg.start, cfg.end):
         if i and i % seg_len == 0:
             # A new part of the work starts here. The marker is an observation, so the planner and the replay see it.
             history.append({"kind": "continued", "segment": i // seg_len})
