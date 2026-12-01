@@ -3284,6 +3284,24 @@ def level_demand_misapplied(reason: str, history: list[dict]) -> bool:
     return verdict is not None and verdict != "flat_expected"
 
 
+_FUNDAMENTALS_DEMAND = re.compile(r"fundamentals_covered|driver map|driver_map|quantified,? tested covariates", re.I)
+# A refusal that also names another missing result is not only the driver map demand.
+_OTHER_RESULT_GAP = re.compile(r"\b(?:horizon|grain|monthly|quarterly|total|workbook|chart|unverified|figure|band|coverage|"
+                               r"benchmark|scenario|backtest)s?\b", re.I)
+
+
+def fundamentals_demand_misapplied(reason: str, history: list[dict], goal: str = "") -> bool:
+    """True when the evaluator's only demand is the driver map and the fundamentals check passes on the stored history."""
+    text = reason or ""
+    if _FUNDAMENTALS_DEMAND.search(text) is None or _OTHER_RESULT_GAP.search(text):
+        return False
+    try:
+        res = prediction_quality.check_fundamentals(history, goal)
+    except Exception:                                   # a check that cannot run never turns a refusal into a pass
+        return False
+    return isinstance(res, dict) and bool(res.get("ok"))
+
+
 def _accept_despite_level_demand(history: list[dict]) -> dict:
     verdict = _stored_health_verdict(history) or "unknown"
     return {
@@ -3832,6 +3850,14 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         # and it judged the finish rationale. That refusal does not stand. The sentence stays required for flat_expected.
         if verdict.get("verdict") == "not_met" and level_demand_misapplied(str(verdict.get("reason") or ""), history):
             verdict = _accept_despite_level_demand(history)
+        # Round 20261201-190738 (SPX): the evaluator refused six finishes for "a completed driver map ... (fundamentals_covered)"
+        # and "step 33 called driver_map record but the evidence does not show it was accepted", while the harness check for
+        # that very name passed on the stored history. The check is the authority on what it measures; a refusal that demands
+        # what it already accepted does not stand, and the answer still meets every contract check below.
+        if verdict.get("verdict") == "not_met" and cfg.depth == 0 and fundamentals_demand_misapplied(
+                str(verdict.get("reason") or ""), history, goal):
+            verdict = {"verdict": "met", "answer": "",
+                       "reason": "the driver map is accepted by the fundamentals check on the stored evidence"}
         if verdict["verdict"] == "met":
             answer = verdict.get("answer", "")
             # A finish that already wrote the answer keeps that text. The evaluator judged it. A second write
@@ -4080,7 +4106,8 @@ def _checked_gap_answer(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, histo
     return text, wrong
 
 
-STATED_FIXES = frozenset({"combination_stated", "calibration_stated", "risk_stated", "members_stated", "scenarios_traced"})
+STATED_FIXES = frozenset({"combination_stated", "calibration_stated", "risk_stated", "members_stated", "scenarios_traced",
+                          "league_backtest_stated"})
 MECHANICAL_FIXES = frozenset({"answer_causes_cited", "answer_flat_claim_after_tilt", "answer_band_matches_pack",
                              "market_stated", "answer_team_probability", "answer_ranges_match_pack",
                              "answer_market_range_matches_benchmark", "answer_table_matches_data",

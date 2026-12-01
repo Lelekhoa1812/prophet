@@ -1601,6 +1601,9 @@ def check_price_anchor(history: Any, goal: str = "") -> dict | None:
 _CITED_STEP = re.compile(r"\b([a-z][a-z_]*)?\s*(?:step|observation|#)\s*(\d+)\b", re.I)
 
 
+_CITED_TOOL = re.compile(r"\b(\d{1,4})\s*:\s*([a-z][a-z_]{3,})\b", re.I)
+
+
 def _cited_calls(evidence: str, history: Any) -> list[dict]:
     """The tool calls an evidence string cites by step ("web_research step 20", "step 9"): step N is history[N-1], the
     numbering read_observation pages by. A cited sub-agent report yields its calls of the named tool. Only successful calls
@@ -1630,6 +1633,16 @@ def _cited_calls(evidence: str, history: Any) -> list[dict]:
                 continue
             if not name or c.get("tool") == name:
                 out.append(c)
+    # Round 20261201-190738 (AUUNEMP): a scenario cited "12:recession_probability (NFCI model 10.9%)", the planner's own "N:tool"
+    # form, with N two off the call's step. The tool named is what the evidence points at, and the number is a pointer to it:
+    # the newest successful call of that tool cites it when the numbered step is not that tool.
+    if not out:
+        for m in _CITED_TOOL.finditer(evidence or ""):
+            tool = m.group(2).lower()
+            calls = [x for x in history if isinstance(x, dict) and x.get("kind") == "tool" and x.get("tool") == tool
+                     and _ok_call(x) and tool not in _SELF]
+            if calls:
+                out.append(calls[-1])
     # Round 20261201-135440 (AURATE): a scenario cited "sub-agent a10 (EIA STEO: Brent $86 2027) + sub-agent a11"; a sub-agent
     # named by its id cites its own successful calls, as a step number that lands on its report does.
     named = set(_AGENT_CITE.findall(evidence or ""))
@@ -2602,6 +2615,27 @@ def stated_sentences(history: Any, names: set[str]) -> list[str]:
             out.append("The scenario probabilities are judgement, not market prices: "
                        + ", ".join(f"{str(x.get('name'))[:60]} {100 * float(x['probability']):.0f}%" for x in judged
                                    if isinstance(x.get("probability"), (int, float))) + ".")
+    if "league_backtest_stated" in names:
+        # Round 20261201-190738 (EPL): held on "state the final-points MAE at the cut nearest this season's matchday and the
+        # paired wins", all in the stored backtest; the composer left them out through six rewrites.
+        for h in reversed(_flatten(history)):
+            r = _ok_result(h, "league_backtest")
+            if not isinstance(r, dict):
+                continue
+            full = h.get("full") if isinstance(h.get("full"), dict) else {}
+            rows = [x for x in (full.get("summary") or []) if isinstance(x, dict) and x.get("model") == "history_market"
+                    and isinstance(x.get("mae"), (int, float)) and isinstance(x.get("cut"), int)]
+            if not rows:
+                break
+            row = max(rows, key=lambda x: x["cut"])
+            paired = {x.get("against"): x for x in (full.get("paired") or []) if isinstance(x, dict) and x.get("cut") == row["cut"]}
+            wins = [f"{label} in {paired[k]['wins']} of {paired[k]['seasons']} seasons"
+                    for k, label in (("last_season", "last season's points"), ("goals_only", "the goals-only rating"))
+                    if k in paired and isinstance(paired[k].get("wins"), int) and isinstance(paired[k].get("seasons"), int)]
+            out.append(f"Measured on past seasons, the rating model with earlier seasons and closing prices missed final points "
+                       f"by {row['mae']:.2f} on average after matchday {row['cut']}"
+                       + ("; it beat " + " and ".join(wins) if wins else "") + ".")
+            break
     if "members_stated" in names and (ms := members_spread(history)):
         order = sorted(ms["ends"].items(), key=lambda kv: kv[1])
         when = f" by {ms['end_date']}" if ms["end_date"] else " at the last step"

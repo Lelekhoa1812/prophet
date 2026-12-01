@@ -3272,3 +3272,19 @@ lanes ran, not the order). One data query makes up to six searches (1,206 search
   tool result holds 2.8 (stored prices: 99.5, 96.0, 95.5, 94.0, 74.5, 68.5, 66.0, 58.5 %), and gave scan breaks 2009-11-01 and
   2020-04-01 that no stored tool output prints (the stored scan line is clipped at the first break). Not repaired; a typed figure.
 - **EPL** partial in 19 min: 7 lead tool calls, the five research lanes found nothing usable, the answer was a table frame.
+
+**Mission 11, batch 23 (2026-12-01): round 20261201-190738 (on 87c6c5e) and three repairs.**
+Round -190738: 2/6 (AURATE, GOLD verified; AUUNEMP, EPL, SPX, VNUNEMP partial) in 85 min. Sub-agent health: 43 sub-agents, 3 met, 8
+repeat stops, 1 out of steps, 3 no report, 43 usable reports; 610 of 941 queries (65 %) failed on every backend; 110 of 178
+research calls returned no source. This round ran before the load-aware cap (d2eb9c4), so it is the baseline: 5.3 searches per
+research call, 65 % failed everywhere. Strict ship gate: 0 consecutive 6/6.
+- **SPX**: the evaluator refused six finishes for "a completed driver map ... (fundamentals_covered)" while `check_fundamentals`
+  passed on the stored history (the lead had recorded plan and record). `fundamentals_demand_misapplied` accepts the finish when
+  the refusal's only demand is the driver map and the check passes; the contract checks still run on the answer. Also an
+  unverified "11,640": the stored 90th percentile is 11,635.5 (the composer rounded to the tens); the check is right. Open.
+- **AUUNEMP**: `scenarios_traced` held on a scenario that cited "12:recession_probability (NFCI model 10.9%)": the planner's
+  "N:tool" form with N two off the call's step, and 10.9 % against a stored 0.109. The tool named is now what the evidence cites.
+- **EPL**: `league_backtest_stated` held on the final-points MAE and paired wins, all in the stored backtest, through six
+  rewrites. It is now a mechanical sentence (MAE at the latest cut, wins against last season and goals-only).
+- **VNUNEMP** partial: the evaluator demanded monthly grain after the person chose "quarterly only (published grain)", and said
+  the driver map failed. Open; same evaluator-versus-check conflict as SPX, grain version.
