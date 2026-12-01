@@ -2428,6 +2428,7 @@ _ON_DAY = re.compile(r"\b(?:closed|close|stood|settled|ended|finished|was|read|r
 _OUTSIDE = re.compile(r"\bS\d{1,3}\b|release|reported|according|announced|survey|statement|forecast|predict|expected|"
                       r"range|band|centre|median|naive|baseline|\bMASE\b|\brule\b|repeat|\bmean\b|average|"
                       r"\bQ[1-4]\b|-Q[1-4]\b", re.I)
+_CITATION_MARKS = re.compile(r"`[^`\n]{0,80}`|\[\s*\d+(?:\s*[,\u2013-]\s*\d+)*\s*\]")
 _FIGURE = re.compile(r"(?<![\w.,-])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?![\d-])")
 _COUNT_AFTER = re.compile(r"\s+(?:\w+\s+)?(?:points?|rows?|observations?|days?|weeks?|months?|years?|values?|records?|"
                           r"intervals?|readings?|closes|games?|matches)\b", re.I)
@@ -2859,6 +2860,9 @@ def _latest_and_end(text: str, obs: list) -> list[dict]:
     day = str(last.get("date") or "")[:10]
     if value is not None:
         for unit in grounding.sentences(text):
+            # Round 20261201-233308 (AUUNEMP): "other drivers lacked tier-1 latest values `a4`, `a6`, `a7` [8,9,10]." read the
+            # citation number 8 as the latest value. Citation lists and code spans name sources; they are not figures.
+            unit = _CITATION_MARKS.sub(" ", unit)
             m = _LATEST.search(unit)
             if not m and day and day in unit:
                 # Round 10 (NVDA): "closed at $148.82 on 2026-11-25", where 148.82 was the mean of the last four closes and
@@ -3185,6 +3189,9 @@ def check_answer_files(answer, history) -> dict | None:
                   "it in sandbox_python and save it under out/, or take the file name out and say the image was not made")
 
 
+_LABELLING = re.compile(r"\b(?:label+ed|labell?ing|kept (?:apart|separate)|separate from)\b", re.I)
+
+
 def check_answer_real_series(answer, goal: str = "") -> dict | None:
     """The answer may not say it used approximate or synthetic data in place of a requested real series.
 
@@ -3197,7 +3204,11 @@ def check_answer_real_series(answer, goal: str = "") -> dict | None:
     """
     if SYNTHETIC_GOAL.search(goal or ""):
         return None
-    phrase = invented_data_phrase(answer if isinstance(answer, str) else "")
+    # Round 20261201-233308 (EPL): "simulated figures are labelled as such" blocked an answer that kept the played results
+    # apart from the season simulation. A sentence about how simulated figures are labelled or kept apart claims no use of them.
+    kept = "\n".join(u for u in re.split(r"(?<=[.!?;])\s+|\n+", answer if isinstance(answer, str) else "")
+                     if not _LABELLING.search(u))
+    phrase = invented_data_phrase(kept)
     if phrase is None:
         return None
     return _check("answer_real_series", False,

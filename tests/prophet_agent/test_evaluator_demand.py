@@ -111,3 +111,22 @@ def test_a_finding_kind_that_names_a_known_kind_is_read_as_it():
     import pytest
     with pytest.raises(ValueError):
         ft._findings([{**base, "kind": "vibes"}], "equity_index")
+
+
+def test_citation_numbers_are_not_a_latest_value():
+    """Round 20261201-233308 (AUUNEMP): [8,9,10] after "latest values" was read as the latest value 8."""
+    from prophet_agent.runtime import contracts
+    fc = [{"kind": "tool", "tool": "timesfm_forecast",
+           "result": {"point": [1.0], "last_observed": {"date": "2026-10-01", "value": 4.864833}}}]
+    text = "Other drivers lacked tier-1 latest values `a4`, `a6`, `a7` [8,9,10]."
+    assert contracts._latest_and_end(text, fc) == []
+    assert contracts._latest_and_end("- Latest observed value: **4.1%** (October 2026) [8].", fc)
+
+
+def test_a_sentence_about_labelling_simulated_figures_is_not_a_substitute():
+    """Round 20261201-233308 (EPL): "simulated figures are labelled as such" blocked an answer that kept played results apart."""
+    from prophet_agent.runtime.contracts import check_answer_real_series
+    goal = "Research who can win the English Premier League in 2026/27 and forecast the points path."
+    assert check_answer_real_series("Observed standings come from the results file; simulated figures are labelled as such.",
+                                    goal) is None
+    assert check_answer_real_series("We used simulated figures for the standings.", goal) is not None

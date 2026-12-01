@@ -3322,3 +3322,14 @@ and VNUNEMP all verified. Strict ship gate: 0 consecutive 6/6.
 - **AURATE** `answer_market_price`: "price the December decision at 98.3% no change, 1.7% for a 25 bp hike, and 0% for a cut"
   was read label-then-figure, so "no change" took the hike's 1.7 %, and the mechanical repair would then have rewritten 1.7 % to
   98.3 %. A label with a figure right before it owns that figure; the check and the repair both skip the next one.
+
+**Mission 11, batch 27 (2026-12-02): round 20261201-233308 (on 50db970) and two harness false positives.**
+Round -233308: 3/6 (AURATE, GOLD, SPX verified; AUUNEMP, EPL, VNUNEMP partial); 31 sub-agents, none met, 2 repeat stops, 5 out of
+steps, 2 no report; 604 of 944 queries (64 %) failed everywhere; 74 minutes for VNUNEMP. Strict ship gate: 0 consecutive 6/6.
+- **AUUNEMP** `answer_latest_value`: "other drivers lacked tier-1 latest values `a4`, `a6`, `a7` [8,9,10]" took the citation number
+  8 as the latest value (last observed 4.86). Citation lists and code spans are removed from a sentence before its figure is read.
+- **EPL** `answer_real_series`: "simulated figures are labelled as such" (observed standings kept apart from the season
+  simulation) was read as a claim of using simulated data in place of the series. A sentence about labelling or separating
+  simulated figures claims no use of them.
+- **VNUNEMP** `scenarios_traced`: one scenario ("Global growth slowdown (IMF downside)", evidence "IMF WEO downside risks") cites
+  words no call returned. The block is right; no repair made. Open: the lead should trace the shift or drop the scenario.
