@@ -39,3 +39,13 @@ def test_prepare_series_takes_a_dict_of_equal_length_columns():
     assert len(series) == 8 and float(series.iloc[-1]) == 8.0
     with pytest.raises(ValueError, match="equal length"):
         prophet_lib.prepare_series({"dates": ["2026-01-01", "2026-02-01"], "values": [1.0]}, value="values", time="dates")
+
+
+def test_changepoints_reads_period_one_as_no_season():
+    # Round 20261201-105237 (AURATE): period=1 ("no seasonality") raised twice and the run stalled on it.
+    import numpy as np
+    from prophet_agent.sandbox import prophet_stats as ps
+    x = np.r_[np.zeros(40), np.ones(40) * 5] + np.random.default_rng(0).normal(0, 0.1, 80)
+    with_one, _ = ps.changepoints(x, min_size=10, period=1)
+    without, _ = ps.changepoints(x, min_size=10)
+    assert [c["index"] for c in with_one] == [c["index"] for c in without] == [40]

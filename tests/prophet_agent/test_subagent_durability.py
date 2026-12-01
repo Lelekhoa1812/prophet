@@ -133,3 +133,14 @@ def test_a_sub_agent_that_changes_course_after_the_pivot_finishes_normally(store
     obs, _ = _run(store, [call, dict(call), dict(call), other, finish], [met])
     assert obs["status"] == "met", obs.get("reason")
     assert any(h.get("kind") == "pivot" for h in obs["evidence"])
+
+
+def test_a_call_of_another_tool_after_a_run_of_failing_cells_is_not_a_stall():
+    # Round 20261201-105237 (AURATE): after three failing cells, backtest_series, driver_scan and forecast_report were each
+    # judged a stall, because the newest cells were still the near-duplicate run.
+    cell = lambda k: {"kind": "tool", "tool": "sandbox_python", "step": k, "args": {"code": "print(len(plateau))"},
+                      "result": {"ok": False, "stderr_tail": "NameError: name 'plateau' is not defined"}}
+    history = [cell(1), cell(2), cell(3)]
+    assert goal._stalled(history, 3)
+    history.append({"kind": "tool", "tool": "backtest_series", "step": 4, "args": {"horizon": 12}, "result": {"ok": True}})
+    assert not goal._stalled(history, 3)

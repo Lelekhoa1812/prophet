@@ -2751,9 +2751,13 @@ def _stalled(history: list[dict], window: int) -> bool:
         return True
     # Mission 9: `window` sandbox cells that are near-duplicates of the newest one (same files, shapes and rows) are the same loop.
     # The pointers are resolved against the full history, so the positions they carry still point at the right calls.
-    if len(_near_run(full)) >= window or len(_stale_run(full)) >= window:
-        return True
     tool_obs = [h for h in history if h.get("kind") == "tool"]
+    # Round 20261201-105237 (AURATE): three failing cells made a near-duplicate run, and every later call (backtest_series,
+    # driver_scan, forecast_report) was judged a stall again, because the newest cells were still that run. The two pivots
+    # were spent on progress and the mission ended. The sandbox rules judge a new cell, so they apply when the newest call is one.
+    if tool_obs and tool_obs[-1].get("tool") == "sandbox_python" and (len(_near_run(full)) >= window
+                                                                     or len(_stale_run(full)) >= window):
+        return True
     if len(tool_obs) < window:
         return False
     last = [_progress_key(h) for h in tool_obs[-window:]]

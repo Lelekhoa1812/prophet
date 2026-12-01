@@ -577,10 +577,12 @@ def changepoints(
         raise ValueError("min_size must be at least 2")
     if max_changes < 0:
         raise ValueError("max_changes must be zero or more")
+    if period is not None and int(period) <= 1:
+        # Round 20261201-105237 (AURATE): period=1 was written for "no seasonality" and raised twice; the run stalled on it.
+        # A cycle of one step removes nothing, so it is the raw search.
+        period = None
     if period is not None:
         period = int(period)
-        if period < 2:
-            raise ValueError("period must be at least 2")
         min_size = max(min_size, period)  # a segment must hold a whole cycle, or a seasonal step reads as a shift (A2-05)
     pos = np.flatnonzero(np.isfinite(arr))
     raw = arr[pos]

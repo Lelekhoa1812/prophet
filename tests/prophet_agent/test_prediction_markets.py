@@ -382,3 +382,12 @@ def test_a_line_about_all_other_clubs_after_a_blank_line_is_not_read_against_the
             "All other clubs have <1% title probability. The simulation also gives relegation probabilities.")
     assert contracts._team_probabilities(text, [sim]) == []
     assert contracts._team_probabilities("- **Brighton** - 9% title probability\n", [sim])
+
+
+def test_a_market_word_after_the_turn_does_not_make_the_figures_before_it_market_prices():
+    # Round 20261201-105237 (GOLD): implied volatility in the first clause, "options market prices" only after the semicolon.
+    from prophet_agent.runtime import contracts
+    row = ("| Risk appetite | GVZ implied vol 31.78% (2026-11-27); 1-mo implied range $3,670–$4,591 | **Adopted** – options "
+           "market prices wide uncertainty; equity drawdowns could drive haven flows. |")
+    assert contracts._market_sentence_percents(row, {"Yes": [0.5]}) == []
+    assert contracts._market_sentence_percents("Prediction markets price a cut at 30%.", {"Yes": [0.5]})
