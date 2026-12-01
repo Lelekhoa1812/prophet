@@ -3333,3 +3333,13 @@ steps, 2 no report; 604 of 944 queries (64 %) failed everywhere; 74 minutes for 
   simulated figures claims no use of them.
 - **VNUNEMP** `scenarios_traced`: one scenario ("Global growth slowdown (IMF downside)", evidence "IMF WEO downside risks") cites
   words no call returned. The block is right; no repair made. Open: the lead should trace the shift or drop the scenario.
+
+**Mission 11, batch 28 (2026-12-02): round 20261202-004654 (on d07d60c) and one more false positive.**
+Round -004654: 4/6 (EPL, GOLD, SPX, VNUNEMP verified; AURATE, AUUNEMP partial); 42 sub-agents, 1 met, 5 repeat stops, 4 out of
+steps, 1 no report; 718 of 1,187 queries (60 %) failed everywhere; 74 minutes. Strict ship gate: 0 consecutive 6/6. EPL and
+VNUNEMP verified in this round, the two that failed in -233308.
+- **AUUNEMP** `answer_latest_value`: the citation-number case of batch 27 (the round ran before that repair); the stored answer
+  now passes it.
+- **AURATE** `answer_market_price`: "Market prices shallow cuts ... bank-bill implied forwards (1m 4.705%, 3m 4.72%) [market_benchmark
+  step 5]" gave interest rates from the market benchmark and was read as prediction-market prices. Bank-bill, implied-forward
+  and market_benchmark sentences are not prediction-market prices.

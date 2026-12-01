@@ -2656,7 +2656,10 @@ _MARKET_WORDS = re.compile(r"polymarket|prediction[- ]markets?|\bmarkets? (?:pri
 # reading. "market-implied" is a market word only before a probability word or a figure.
 # Round 20261201-000122 (AURATE, AUUNEMP): "The scenario probabilities are judgement, not market prices: ... 25%" was read as a
 # sentence about what a market prices. A sentence that says the figure is not a market's, or is a judgement, is not one.
-_NOT_MARKET = re.compile(r"\bnot (?:a |the |from )?(?:market|prediction)|\bjudg(?:e)?ments?\b|\bscenario probabilit", re.I)
+# Round 20261202-004654 (AURATE): "Market prices shallow cuts within 3 months - confirmed by bank-bill implied forwards (1m 4.705%,
+# 3m 4.72%) [`market_benchmark step 5`]" gives interest rates from the market benchmark, not a prediction market's prices.
+_NOT_MARKET = re.compile(r"\bnot (?:a |the |from )?(?:market|prediction)|\bjudg(?:e)?ments?\b|\bscenario probabilit|"
+                         r"\bbank[- ]bills?\b|\bimplied forwards?\b|\bmarket_benchmark\b", re.I)
 # Round 20261201-014432 (AURATE): an outside-context bullet, "**RBA Rate Watch (rbaratewatch.com, 27 Nov 2026):** "Markets currently
 # expect ...", quotes a page; its figures are checked against that page, not against a prediction market.
 _OUTSIDE_ITEM = re.compile(r"^\s*(?:[-*\u2022]\s*)?\*\*[^*\n]{2,80}\(\s*[\w.-]+\.[a-z]{2,}[^)\n]*\):?\*\*", re.I)

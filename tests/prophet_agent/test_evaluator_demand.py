@@ -130,3 +130,12 @@ def test_a_sentence_about_labelling_simulated_figures_is_not_a_substitute():
     assert check_answer_real_series("Observed standings come from the results file; simulated figures are labelled as such.",
                                     goal) is None
     assert check_answer_real_series("We used simulated figures for the standings.", goal) is not None
+
+
+def test_bank_bill_rates_are_not_prediction_market_prices():
+    """Round 20261202-004654 (AURATE): rates from market_benchmark were read as a prediction market's prices."""
+    from prophet_agent.runtime import contracts
+    text = ("- *Market prices shallow cuts within 3 months* - confirmed by bank-bill implied forwards (1m 4.705%, 3m 4.72%, "
+            "6m 4.87% as of 2026-11-30 [`market_benchmark step 5`]).")
+    assert contracts._market_sentence_percents(text, {"x": [0.98, 0.795]}) == []
+    assert contracts._market_sentence_percents("Prediction markets price a December hike at 12%.", {"x": [0.98]})
