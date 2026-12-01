@@ -3141,3 +3141,30 @@ A driver adopted on the whole walk-forward must now also win the latest third of
 mean MASE gain) or it is dropped and recorded as "no evidence" with its held-out result. The lab rows carry per-fold differences
 (oldest first), so this adds no TimesFM runs. The driver-scan paragraph in the answer names drivers dropped this way. Gate 3982 passed.
 Takes effect from the first round started after this push. Open: M11-8 scoring job, M11-9 live gate (still 0 of 3 consecutive 6/6).
+
+**Mission 11, batch 17 (2026-12-01): durable sub-agents (84d5956) and round 20261201-105237 repairs (8bac84c).**
+Owner report: sub-agent tasks were not durable, failed often and came back short. Measured on the two rounds on disk
+(20261201-100524, -105237): 57 sub-agents, 14 met their brief (25 %), 24 stopped as stalled (42 %), 14 out of steps, 4 with no
+report. Every stalled one had sent the same web_research call again.
+- **Root cause.** The planner sees each observation as sorted JSON clipped at 4,000 characters. A research result opens with
+  `events` (5,530 characters of old dated sentences), so in 215 of 256 research observations the sources, the metrics and the
+  tool's own name were cut off. The lane's plan after its first call read "Starting monetary_policy research" again.
+  backtest_series (56 of 67), driver_scan (49 of 49), driver_map (57 of 57) and the downloads lost their verdicts the same way.
+- **Read from Claude Code 2.1.304 (the shipped bundle, REA plus three haiku readers, key snippets re-checked by hand).** No
+  identical-call stall rule for sub-agents; a turn limit and a no-progress watchdog only. At the turn limit the parent gets the
+  last text under "The text below is PARTIAL output", or "It was still calling tools and had produced no report". Per-agent
+  transcripts with resume by id and a guard against resuming a running agent; agents carried into a new process are marked
+  failed. Tool errors return to the model as tool results. API calls retry with capped backoff (500 ms base, 32 s cap).
+- **Built (84d5956).** A clipped observation starts with the tool name; research and data tools carry a `delivered` digest
+  (sources read, pages not read, verdicts) that survives the clip. A sub-agent that repeats a call is turned back twice with a
+  note naming what it can do. A sub-agent that stops short hands back `partial_report` (marked partial, its last assessment,
+  the sources its own calls read), never the lead's answer: the stalled SPX lane a3 had come back as an S&P 500 forecast.
+- **Search.** 343 of 622 lane queries failed on every ddgs backend. Idle probe: yahoo answered; auto and google timed out,
+  bing failed a DNS lookup (wt.wikipedia.org), brave and mojeek were empty. Bing News RSS (keyless) answered in under a second
+  with real article links and dates; it now runs second. Bing web RSS was tested and rejected (unrelated pages); Google News
+  RSS links need JavaScript to resolve and were not used.
+- **Round 20261201-105237: AUUNEMP, EPL, SPX, VNUNEMP verified; AURATE, GOLD partial (8bac84c).** AURATE: after three
+  failing cells every later call of another tool was judged a stall, and `ps.changepoints(period=1)` raised; both fixed. GOLD:
+  two false positives (implied volatility read as a market price across a semicolon; "~63% of total" read as a total).
+- **Open.** Lanes out of steps (14 of 57) are not continued; decide after a round on 84d5956 shows how many still run out
+  once repeats stop costing steps. Run of rounds today (from 20261201-014432, loop log): 4/6, 2/6, 1/6, 4/6, 2/6, 4/6, 4/6, 5/6, 3/6, 4/6.
