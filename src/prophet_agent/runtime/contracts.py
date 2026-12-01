@@ -2395,6 +2395,7 @@ def _scan_contradictions(text: str, obs: list, run_root) -> list[dict]:
 # stationarity, time, censoring, trend.strength), so those two were invented.
 _INVENTED = re.compile(r"\b(?:variance (?:changes?|shifts?|breaks?)|volatility (?:changes?|shifts?|breaks?|regimes?)|"
                        r"trend (?:bends?|breaks?|changes?|kinks?)|heteroscedasticity)\b", re.I)
+_SHIFT_FINDING = re.compile(r"\blevel[ -]shifts?\b|\bstructural breaks?\b|\bchange-?points?\b", re.I)
 _SCAN_CONTEXT = re.compile(r"\bscan\b|\bfindings?\b|\bdetected\b|\bflagged\b|\bledger\b", re.I)
 
 
@@ -2405,6 +2406,10 @@ def _invented_categories(text: str, findings: list) -> tuple[str, str] | None:
     for unit in grounding.sentences(text):
         m = _INVENTED.search(unit)
         if m and _SCAN_CONTEXT.search(unit) and not grounding.negated(unit, m.start()):
+            # Round 20261201-170403 (GOLD): "Four structural breaks detected at ... where the series steps up and volatility
+            # changes" describes the level shifts the scan did find; the volatility there is a verb of that finding.
+            if _SHIFT_FINDING.search(unit) and re.match(r"(?:volatility|variance)\b", m.group(0), re.I):
+                continue
             return m.group(0), unit.strip()
     return None
 
@@ -2427,6 +2432,8 @@ _COUNT_AFTER = re.compile(r"\s+(?:\w+\s+)?(?:points?|rows?|observations?|days?|w
                           r"intervals?|readings?|closes|games?|matches)\b", re.I)
 _DATA_WORDS = re.compile(r"\b(?:observations?|observed|closes|rows|data|series|history|record|readings)\b", re.I)
 _AHEAD_WORDS = re.compile(r"\b(?:forecasts?|window|horizon|ahead|next|predict\w*|projected|steps?)\b", re.I)
+_OTHER_SOURCE_DATE = re.compile(r"\b(?:outflows?|inflows?|net flows?|holdings|positioning|CFTC|COT|ETFs?|GLD|IAU|SPY)\b", re.I)
+_TARGET_SERIES_WORDS = re.compile(r"\b(?:series|observations?|closes|history|monthly averages?|last observed)\b", re.I)
 _SPAN_END = re.compile(r"(?:\bto\b|\bthrough\b|\buntil\b|\bending\b|[–—]|\s-\s)\s*(\d{4}-\d{2}-\d{2})")
 
 
@@ -2882,6 +2889,10 @@ def _latest_and_end(text: str, obs: list) -> list[dict]:
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}", end):
         for unit in grounding.sentences(text):
             if not _DATA_WORDS.search(unit) or _AHEAD_WORDS.search(unit):
+                continue
+            # Round 20261201-170403 (GOLD): a driver-table row, "GLD outflow 20.4t week to 2026-11-20; CFTC gold rows not
+            # parsed", dates another source (fund flows), not the target series.
+            if _OTHER_SOURCE_DATE.search(unit) and not _TARGET_SERIES_WORDS.search(unit):
                 continue
             stated = [d for d in _SPAN_END.findall(unit)]
             # A sentence that also names the last observed date (NVDA round 11: "2024-11-27 to 2026-11-27 ... last observed

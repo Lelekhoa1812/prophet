@@ -3245,3 +3245,17 @@ rounds the strict ship gate needs (the next round, 20261201-170403, is on the sa
   failed-everywhere falls below 72 % and the rounds return to 40 to 55 min.
 - **Open.** EPL passed this round without the benchmark repair (its run was 24.7 min); `api.clubelo.com` times out from this
   machine, so no keyless rating-system benchmark can be built on it. VNUNEMP 125 of 136 queries failed everywhere.
+
+**Mission 11, batch 21 (2026-12-01): round 20261201-170403 (second on 339f7b3) and two GOLD check repairs.**
+Round -170403: 4/6 (AURATE, AUUNEMP, SPX, VNUNEMP verified; EPL and GOLD partial); 50 min against 95 for -152944. Sub-agent health:
+31 sub-agents, 1 met, 7 repeat stops, 3 out of steps, 19 other, 31 usable reports; 383 of 990 queries (39 %) failed on every
+backend, against 72 % in -152944 (the engine order change of 19f9869 was not in this round). Strict ship gate: 6/6 rounds in a
+row now 0 (the 6/6 of -152944 was followed by 4/6).
+- **GOLD** (two false positives, repaired): `answer_scan_consistent` read "Four structural breaks detected at ... where the series
+  steps up and volatility changes" as an invented volatility-change category (the scan had level shifts); a sentence that names
+  the level-shift finding no longer counts a volatility or variance word as a new category. `answer_data_end` read a driver-table
+  row, "GLD outflow 20.4t week to 2026-11-20; CFTC gold rows not parsed", as the series running to 2026-11-20 (last observation
+  2026-10-01); a sentence about fund flows, positioning or an ETF without series words no longer states the series end.
+- **EPL** partial: five driver families (market prices, squad value, availability, management, fixture load) came back from
+  research lanes without usable evidence (the sources are blocked or bot-checked). Not a code defect; open.
+- Run of rounds today: ..., 4/6, 6/6, 4/6.

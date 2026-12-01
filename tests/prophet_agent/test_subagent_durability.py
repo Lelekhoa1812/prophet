@@ -234,3 +234,24 @@ def test_a_scenario_citing_a_sub_agent_by_id_traces_to_its_own_calls():
     cited = pq._cited_calls("sub-agent a10 (EIA STEO: Brent $86 2027) + sub-agent a11 (sentiment)", history)
     assert cited == [own]
     assert pq._cited_calls("researcher a7 step 27", [{"kind": "subagent", "agent_id": "a10", "evidence": [own]}]) == []
+
+
+# Round 20261201-170403 (GOLD): two answer checks misread descriptions as claims.
+def test_a_level_shift_finding_that_mentions_volatility_is_not_an_invented_category():
+    from prophet_agent.runtime import contracts
+    findings = [{"id": "changepoints.level_shift"}, {"id": "outliers.share"}]
+    ok = ("- **Level shifts (changepoints.level_shift, major):** Four structural breaks detected at 1979-05-01 and 2009-11-01 "
+          "where the series steps up and volatility changes.")
+    assert contracts._invented_categories(ok, findings) is None
+    assert contracts._invented_categories("- Scan findings: 2 outliers, 1 volatility change.", findings)[0] == "volatility change"
+
+
+def test_a_fund_flow_date_in_a_driver_row_is_not_the_end_of_the_target_series():
+    from prophet_agent.runtime import contracts
+    hist = [{"kind": "tool", "tool": "forecast_report", "args": {"horizon": 12},
+             "result": {"forecast": {"last_observed": {"date": "2026-10-01", "value": 4100.0}}}}]
+    row = "| Investment flows | Researched. GLD outflow 20.4t week to 2026-11-20 (largest since June); CFTC gold rows not parsed. |"
+    bad = "The series data run to 2026-11-20 and the last close was recorded then."
+    names = lambda a: {c["name"] for c in contracts.check_answer(a, hist) if not c["ok"]}
+    assert "answer_data_end" not in names(row)
+    assert "answer_data_end" in names(bad)
