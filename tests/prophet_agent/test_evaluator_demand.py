@@ -57,3 +57,35 @@ def test_the_league_backtest_sentence_is_written_from_the_stored_result():
     assert "7.29" in text and "after matchday 16" in text
     assert "last season's points in 5 of 5 seasons" in text and "goals-only rating in 4 of 5 seasons" in text
     assert prediction_quality.check_league_backtest_stated(text, history)["ok"]
+
+
+def test_a_model_label_without_the_recession_model_is_relabelled_judgement():
+    scen = [{"name": "Geopolitical escalation", "probability": 0.25, "probability_source": "model",
+             "evidence": "risk_regime step 21 (GPR 90th percentile)"},
+            {"name": "Fed cuts", "probability": 0.35, "probability_source": "market", "evidence": "prediction_markets step 10"}]
+    history = [{"kind": "tool", "tool": "scenario_forecast", "args": {"pack": "p", "scenarios": scen}, "result": {"ok": True}}]
+    fixed = prediction_quality.model_probability_fix(history)
+    assert fixed is not None
+    assert [x["probability_source"] for x in fixed["scenarios"]] == ["judgement", "market"]
+    assert scen[0]["probability_source"] == "model"          # the stored arguments are not edited in place
+
+
+VN_REASON = ("The written answer still describes the centre line as a 'TimesFM + naive combination' and says 'the combination was "
+             "not adopted; the centre line is the naive rule's level at 2.218%' - these two statements contradict each other.")
+
+
+def test_a_refusal_quoting_text_the_answer_lacks_describes_another_draft():
+    answer = "The centre line is a level at 2.218% because the history shows no repeating pattern."
+    assert goal.refusal_quotes_absent(VN_REASON, answer)
+
+
+def test_a_refusal_quoting_the_answer_stands():
+    answer = "The centre line is the TimesFM + naive combination, and the combination was not adopted; the centre line is " \
+             "the naive rule's level at 2.218%."
+    assert not goal.refusal_quotes_absent(VN_REASON, answer)
+    assert not goal.refusal_quotes_absent("the band is wrong and nothing is quoted", answer)
+
+
+def test_a_quoted_demand_is_not_a_claim_about_the_answer():
+    reason = "The answer must state 'the centre line is a level because the history shows no pattern' and does not."
+    assert not goal.refusal_quotes_absent(reason, "The forecast is 2.2%.")

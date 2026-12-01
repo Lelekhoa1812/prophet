@@ -3284,6 +3284,33 @@ def level_demand_misapplied(reason: str, history: list[dict]) -> bool:
     return verdict is not None and verdict != "flat_expected"
 
 
+_QUOTED = re.compile(r"(?<![A-Za-z])[\'\u2018\"\u201c]([^\'\"\u2018\u2019\u201c\u201d\n]{0,160}?(?:[\'\u2019][a-z][^\'\"\u2019\n]{0,80})*)[\'\u2019\"\u201d](?![A-Za-z])")
+
+
+def _plain(text: str) -> str:
+    return re.sub(r"[\s*_`]+", " ", (text or "").lower().replace("\u2019", "'")).strip()
+
+
+_CLAIMING = re.compile(r"\b(?:says?|states?|stated|describes?|described|calls?|claims?|writes?|wrote|reads?|repeats?)\b", re.I)
+_DEMANDING = re.compile(r"\b(?:not|never|requires?|required|must|missing|should|needs?|lacks?|without|omits?|fails?)\b", re.I)
+
+
+def refusal_quotes_absent(reason: str, answer: str) -> bool:
+    """True when the refusal quotes what the answer says (12 characters or more) and none of those quotes is in the answer it
+    judged. A quote that names a required sentence ("must state '...'") is a demand and never counts."""
+    claimed = []
+    for m in _QUOTED.finditer(reason or ""):
+        if len(m.group(1).strip()) < 12:
+            continue
+        lead = (reason or "")[max(0, m.start() - 60):m.start()]
+        if _CLAIMING.search(lead) and not _DEMANDING.search(lead):
+            claimed.append(_plain(m.group(1)))
+    if not claimed:
+        return False
+    body = _plain(answer)
+    return not any(q in body for q in claimed)
+
+
 _FUNDAMENTALS_DEMAND = re.compile(r"fundamentals_covered|driver map|driver_map|quantified,? tested covariates", re.I)
 # A refusal that also names another missing result is not only the driver map demand.
 _OTHER_RESULT_GAP = re.compile(r"\b(?:horizon|grain|monthly|quarterly|total|workbook|chart|unverified|figure|band|coverage|"
@@ -3858,6 +3885,13 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 str(verdict.get("reason") or ""), history, goal):
             verdict = {"verdict": "met", "answer": "",
                        "reason": "the driver map is accepted by the fundamentals check on the stored evidence"}
+        # Round 20261201-203335 (VNUNEMP): three evaluations in a row quoted "a 'TimesFM + naive combination' ... 'the combination was
+        # not adopted'" from a draft that two rewrites had already replaced; the written answer held neither phrase and stated the
+        # level sentence. A refusal that rests on quoted text the judged answer does not contain describes another draft.
+        if (verdict.get("verdict") == "not_met" and cfg.depth == 0 and prewritten
+                and refusal_quotes_absent(str(verdict.get("reason") or ""), prewritten)):
+            verdict = {"verdict": "met", "answer": "",
+                       "reason": "the quoted text the refusal rests on is not in the written answer"}
         if verdict["verdict"] == "met":
             answer = verdict.get("answer", "")
             # A finish that already wrote the answer keeps that text. The evaluator judged it. A second write

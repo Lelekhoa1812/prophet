@@ -1987,14 +1987,20 @@ def model_probability_fix(history: Any) -> dict | None:
     scen = [dict(x) for x in sc["args"].get("scenarios") or [] if isinstance(x, dict)]
     calls = [h for h in flat if h.get("kind") == "tool" and h.get("tool") == "recession_probability" and _ok_call(h)]
     res = calls[-1]["result"] if calls else None
-    if not (isinstance(res, dict) and res.get("usable") is True and isinstance(res.get("probability"), (int, float))):
-        return None
-    target, changed = float(res["probability"]), False
+    usable = isinstance(res, dict) and res.get("usable") is True and isinstance(res.get("probability"), (int, float))
+    target, changed = (float(res["probability"]) if usable else 0.0), False
     for x in scen:
         if str(x.get("probability_source") or "").strip().lower() != "model":
             continue
         ev = str(x.get("evidence") or "")
         cites = any(c.get("tool") == "recession_probability" for c in _cited_calls(ev, history)) or "recession_probability" in ev.lower()
+        # Round 20261201-203335 (GOLD): "Geopolitical escalation", 0.25 labelled 'model', its evidence a risk-regime event study
+        # and a price: no validated probability model produced it. The label it can honestly carry is the default, judgement.
+        if not cites and not re.search(r"\brecession\b", str(x.get("name") or ""), re.I):
+            x["probability_source"], changed = "judgement", True
+            continue
+        if not usable:
+            continue
         # Round 20261201-064721 (VNUNEMP): "Global recession (US-led)", labelled 'model' with 0.15 and evidence naming a Fed
         # projection, never cited the call, so the fix skipped it and the check held the mission. A recession scenario labelled
         # 'model' is the recession model's.

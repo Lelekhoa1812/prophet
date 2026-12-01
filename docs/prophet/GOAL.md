@@ -3288,3 +3288,18 @@ research call, 65 % failed everywhere. Strict ship gate: 0 consecutive 6/6.
   rewrites. It is now a mechanical sentence (MAE at the latest cut, wins against last season and goals-only).
 - **VNUNEMP** partial: the evaluator demanded monthly grain after the person chose "quarterly only (published grain)", and said
   the driver map failed. Open; same evaluator-versus-check conflict as SPX, grain version.
+
+**Mission 11, batch 24 (2026-12-01): round 20261201-203335 (on d2eb9c4, load-aware cap) and two repairs.**
+Round -203335: 4/6 (AURATE, AUUNEMP, EPL, SPX verified; GOLD and VNUNEMP partial) in 105 min. Sub-agent health: 54 sub-agents, 3 met,
+5 repeat stops, 8 out of steps, 2 no report, 54 usable reports; 884 of 1,664 queries (53 %) failed on every backend (65 % before
+the cap); `queries` counts the queries in each call's list, so it does not measure the cap (5.9 per research call). The failed
+share fell, the rounds did not get shorter. EPL verified (the stated-sentence repair of batch 23 was not live yet: 2c610fd was
+pushed after this round started; it passed without needing it).
+- **GOLD**: "Geopolitical escalation" 0.25 labelled 'model' with a risk-regime event study as evidence: no validated model made
+  it. `model_probability_fix` now relabels a 'model' scenario that cites no recession_probability call (and is not a recession
+  scenario) as judgement, which the answer then says.
+- **VNUNEMP**: three evaluations quoted "a 'TimesFM + naive combination' ... 'the combination was not adopted'" from drafts two
+  rewrites old; the written answer had neither phrase and stated the level sentence. `refusal_quotes_absent`: a refusal that quotes
+  what the answer says, when none of the quotes is in the judged answer, does not stand (a quoted demand never counts). Contract
+  checks still run on the accepted answer.
+- Run of rounds today: ..., 4/6, 4/6, 2/6, 4/6. Strict ship gate: 0 consecutive 6/6.
