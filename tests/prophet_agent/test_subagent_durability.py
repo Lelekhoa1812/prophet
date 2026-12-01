@@ -144,3 +144,15 @@ def test_a_call_of_another_tool_after_a_run_of_failing_cells_is_not_a_stall():
     assert goal._stalled(history, 3)
     history.append({"kind": "tool", "tool": "backtest_series", "step": 4, "args": {"horizon": 12}, "result": {"ok": True}})
     assert not goal._stalled(history, 3)
+
+
+def test_a_mission_file_named_with_its_sandbox_folder_is_that_file(tmp_path):
+    # Round 20261201-113319 (EPL): "in/epl-2026-GMTStandardTime.csv" was refused three times and the mission stalled.
+    from prophet_agent.tools import sports_tool
+    f = tmp_path / "epl.csv"
+    f.write_text("Round Number,Home Team\n1,Arsenal\n", encoding="utf-8")
+    datasets = {"epl-2026-GMTStandardTime.csv": f}
+    text, name = sports_tool._named_text("in/epl-2026-GMTStandardTime.csv", datasets, "fixtures")
+    assert name == "epl-2026-GMTStandardTime.csv" and "Arsenal" in text
+    with pytest.raises(ValueError):
+        sports_tool._named_text("in/other.csv", datasets, "fixtures")

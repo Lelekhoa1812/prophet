@@ -44,6 +44,12 @@ def _named_text(name: Any, datasets: dict[str, Path], label: str) -> tuple[str, 
     if isinstance(name, str) and (m := FOOTBALL_DATA.match(name.strip())):
         url = f"https://football-data.co.uk/mmz4281/{m.group(1)}/{m.group(2)}.csv"
         return _fetch(url).decode("utf-8-sig", errors="replace"), f"{m.group(2)}_{m.group(1)}.csv"
+    if isinstance(name, str) and name not in datasets:
+        # Round 20261201-113319 (EPL): "in/epl-2026-GMTStandardTime.csv", the path a sandbox cell reads the file at, was
+        # refused three times and the mission stalled. A mission file named with its sandbox folder is that file.
+        bare = re.sub(r"^(?:\./)?(?:in/)?", "", name.strip())
+        if bare in datasets:
+            name = bare
     if not isinstance(name, str) or name not in datasets:
         raise ValueError(f"{label} must be one of the mission's file names {sorted(datasets)}, a football-data.co.uk "
                          "season URL (https://football-data.co.uk/mmz4281/2526/E0.csv), or {run_id, file} of a file a "
