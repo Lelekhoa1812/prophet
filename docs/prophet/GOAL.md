@@ -3170,3 +3170,30 @@ writing its files; these are the complete counts, from `agents.health`.)
   two false positives (implied volatility read as a market price across a semicolon; "~63% of total" read as a total).
 - **Open.** Sub-agents out of steps (16 of 67) are not continued; decide after a round on 84d5956 shows how many still run out
   once repeats stop costing steps. Run of rounds today (from 20261201-014432, loop log): 4/6, 2/6, 1/6, 4/6, 2/6, 4/6, 4/6, 5/6, 3/6, 4/6.
+
+**Mission 11, batch 18 (2026-12-01): first round on the sub-agent fixes, 20261201-122033 on 2bb89d6; two more repairs.**
+AURATE, GOLD, SPX, VNUNEMP verified; AUUNEMP, EPL partial (4/6). Sub-agent health from the round's own summary
+(`agents.health`), against round 20261201-113319 on 072aeea, the last round before the fixes:
+
+| | 113319 (before) | 122033 (2bb89d6) |
+|---|---|---|
+| sub-agents | 40 | 39 |
+| met their brief | 9 (22.5 %) | 3 (7.7 %) |
+| stopped on a repeat | 14 | 3 |
+| out of steps | 11 | 16 |
+| ended with no report of their own | 5 | 13 (each now hands back a partial report) |
+| pivots | 0 | 24 |
+| queries failed on every backend | 664 of 1,093 (61 %) | 614 of 981 (63 %) |
+
+Repeats nearly stopped, but the steps they freed went to finishes the evaluator judged short, so fewer met their brief. The
+ledger showed why (fixed in 7a57a45, which this round did not have): a sub-agent starts with the lead's results, so its
+history holds the lead's forecast verdict, and its pre-written finish came out as the lead's forecast (SPX a5, AUUNEMP a14:
+"The forecast for the S&P 500 index over the next 24 months ..."), judged against a research brief. A sub-agent is now judged
+on its own evidence, and a finish judged short twice hands back what it found, marked partial. Bing News did not lower the
+share of queries that failed everywhere; the ddgs backends failed as before.
+- **EPL (0a81e92, before this round).** simulate_season refused "in/epl-2026-GMTStandardTime.csv" three times in round
+  20261201-113319; a mission file named with its sandbox folder is now that file.
+- **Open.** AUUNEMP: the lead re-read the ABS SDMX file (585 rows, 14 dimension columns) six times without cutting it to the
+  unemployment series, and stalled at 14.7 minutes. EPL: the answer left out the league backtest result the evaluator asked
+  for. Judge 7a57a45 on the next round's `subagent_health` before any change to sub-agent step budgets. Run of rounds today:
+  4/6, 2/6, 1/6, 4/6, 2/6, 4/6, 4/6, 5/6, 3/6, 4/6, 5/6, 4/6.
