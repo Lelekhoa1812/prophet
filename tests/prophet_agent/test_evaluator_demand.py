@@ -157,3 +157,29 @@ def test_record_keeps_findings_when_scenario_odds_exceed_one():
                                {"name": "Liverpool injury crisis", "probability": 0.15, "impact": "-5 pts"}], dropped)
     assert [s["name"] for s in kept] == ["Saka returns early", "Liverpool injury crisis"]
     assert [s["name"] for s in dropped] == ["Rodri absent all season"]
+
+
+def test_an_outlier_value_in_a_named_period_is_not_a_share():
+    """Round 20261202-045600 (VNUNEMP): "The single outlier is 2020-Q1 (2.3447%)" is a value, not an outlier share."""
+    from prophet_agent.runtime import contracts
+    ok = "The single outlier is 2020-Q1 (2.3447%), the first observation."
+    obs = [{"kind": "tool", "tool": "driver_scan", "result": {"outlier_share": 0.013}}]
+    assert contracts._named_measures("Outliers are 2.3% of points.", obs, None)
+    assert contracts._named_measures(ok, obs, None) == []
+
+
+def test_decide_resolves_an_unknown_id_to_the_one_finding_of_its_family(tmp_path, monkeypatch, capsys):
+    """Round 20261202-045600 (GOLD): 'censoring.repeated_values' was decided; the scan's id was 'censoring.plateau'."""
+    import json
+    from prophet_agent.sandbox import prophet_stats as ps
+    (tmp_path / "in").mkdir()
+    (tmp_path / "in" / "scan.json").write_text(json.dumps({"findings": [
+        {"id": "censoring.plateau", "severity": "major", "scope": "all", "evidence": {"floor": 35.0}},
+        {"id": "outliers.share", "severity": "major", "scope": "all", "evidence": {}}]}))
+    monkeypatch.chdir(tmp_path)
+    led = ps.Ledger()
+    led.decide("censoring.repeated_values", "The plateau is a real floor.")
+    assert led.entries[0]["finding"] == "censoring.repeated_values"
+    assert led.entries[1]["finding"].startswith("censoring.plateau") and led.entries[1]["decision"] == "The plateau is a real floor."
+    led.decide("coverage.gaps", "none")
+    assert len(led.entries) == 3 and led.entries[2]["finding"] == "coverage.gaps"

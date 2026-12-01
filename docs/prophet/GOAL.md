@@ -3354,3 +3354,13 @@ Round -020040: 2/6 (GOLD, SPX verified; AURATE, AUUNEMP, EPL, VNUNEMP partial); 
   order given, and names the rest in the result (`scenarios_not_recorded`); the findings and benchmarks are no longer lost to the sum.
 - Open: VNUNEMP derived 21 months of 24 asked (8 quarters from 2026-Q3 end at 2028-Q3; 24 months from December need 9);
   AURATE left four families unrecorded and an unexplained Bank of Korea 3.25% beside the RBA level.
+
+**Mission 11, batch 30 (2026-12-02): round 20261202-045600 (on 9f7367c) and two repairs.**
+Round -045600: 4/6 (AURATE, AUUNEMP, EPL, SPX verified; GOLD, VNUNEMP partial); 41 sub-agents, none met, 3 repeat stops, 5 out of
+steps, 3 no report; 464 of 1,213 queries (38 %) failed everywhere, the lowest share yet; missions took 34 to 59 minutes (the two
+before took up to 175). Strict ship gate: 0 consecutive 6/6.
+- **VNUNEMP** `answer_measures_match`: "The single outlier is 2020-Q1 (2.3447%)" gives an outlier's value in a named period; it was
+  read as an outlier share (the scan measured 1.3 to 18.5 %). A figure that follows a date or period label is that period's value.
+- **GOLD** `scan_decisions_recorded`: the cell decided `censoring.repeated_values`, an id the scan does not hold; the scan's id was
+  `censoring.plateau`, named in a printed note the lead did not read. `Ledger.decide` now also records the decision under the one
+  blocker or major id of the same family that the scan does hold, and says so. The entry as written is kept.

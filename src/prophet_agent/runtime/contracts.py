@@ -2513,6 +2513,10 @@ def _named_measures(text: str, obs: list, run_root) -> list[dict]:
     shares = None
     for m in _OUTLIER_CLAIM.finditer(text):
         token = m.group(1) or m.group(2)
+        # Round 20261202-045600 (VNUNEMP): "The single outlier is 2020-Q1 (2.3447%)" gives the outlier's value in a named period,
+        # not a share of the points. A figure that follows a date or period label is that period's value.
+        if m.group(1) and re.search(r"\b(?:19|20)\d{2}\b|\bQ[1-4]\b", text[m.start():m.start(1)]):
+            continue
         shares = shares if shares is not None else _measured(
             obs, run_root, lambda k: "share" in k.lower() or "outlier" in k.lower() or k.lower() in ("hampel", "stl_remainder"),
             "outlier")

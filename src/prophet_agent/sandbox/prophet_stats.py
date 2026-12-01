@@ -1280,6 +1280,14 @@ class Ledger:
         text = f"{finding_id} ({scope})" + (f": {measured}" if measured and measured != "null" else "") if found else finding_id
         prefix = finding_id.split(".")[0]
         self.add(_STAGE_OF.get(prefix, prefix), text, decision)
+        if known and not found:
+            # Round 20261202-045600 (GOLD): 'censoring.repeated_values' was decided, the scan's id was 'censoring.plateau', and the
+            # note naming it was not read; the answer finished partial for a missing decision. When one id of the same family
+            # needs a decision, it is the one meant: the decision is recorded under it as well.
+            family = [k for k in known if k.split(".")[0] == prefix]
+            if len(family) == 1:
+                print(f"note: the {family[0]!r} finding is of the same family, so the decision is recorded under that id too")
+                self.decide(family[0], decision)
 
     def to_dict(self) -> list[dict[str, Any]]:
         """All entries in order, each with its running index (1, 2, 3 and so on)."""
