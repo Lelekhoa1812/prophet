@@ -39,7 +39,15 @@ from prophet_agent.config import DATA
 from prophet_agent.research.netguard import HostThrottle
 from prophet_agent.research.queryplan import MAX_VARIANTS, plan_query
 
-DEFAULT_BACKENDS = ("auto", "bing", "google", "yahoo", "brave", "mojeek")
+# Probe of 2026-12-01 on the panel machine, idle: yahoo answered; auto and google timed out on html.duckduckgo.com, bing failed a
+# DNS lookup (wt.wikipedia.org), brave and mojeek returned nothing. In rounds 20261201-100524 and -105237, 343 of 622 lane queries
+# failed on every backend. yahoo goes first, then the native Bing News feed (keyless RSS, real article links), then the rest.
+DEFAULT_BACKENDS = ("yahoo", "bingnews", "auto", "bing", "google", "brave", "mojeek")
+NATIVE_BACKENDS = ("bingnews",)   # answered by this module over HTTP, not by ddgs
+BING_NEWS_RSS = "https://www.bing.com/news/search"
+NATIVE_TIMEOUT_S = 15.0
+NATIVE_MAX_BYTES = 2_000_000
+TIMELIMIT_DAYS = {"d": 1, "w": 7, "m": 31, "y": 366}
 KINDS = ("text", "news")
 TIMELIMITS = ("d", "w", "m", "y")
 TTL_SECONDS = {"text": 24 * 3600, "news": 6 * 3600}
@@ -204,7 +212,66 @@ def reset_backend_health() -> None:
         _HEALTH.clear()
 
 
+def _http_get(url: str) -> bytes:
+    """GET a fixed search endpoint with a browser user agent; at most NATIVE_MAX_BYTES are read."""
+    import urllib.request
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/rss+xml, text/xml"})
+    with urllib.request.urlopen(req, timeout=NATIVE_TIMEOUT_S) as resp:     # noqa: S310 - fixed https endpoint
+        return resp.read(NATIVE_MAX_BYTES)
+
+
+def _market(region: str) -> str | None:
+    """'au-en' -> 'en-AU'; the worldwide 'wt-wt' and anything unreadable -> None."""
+    m = re.fullmatch(r"([a-z]{2})-([a-z]{2})", str(region or "").lower())
+    if not m or m.group(1) == "wt":
+        return None
+    return f"{m.group(2)}-{m.group(1).upper()}"
+
+
+def _bing_news(query: str, *, timelimit: str | None, region: str, max_results: int) -> list[dict]:
+    """Bing News search as RSS: no key, real article links (the url parameter of Bing's click link), a date and a source.
+
+    Motivation: on the panel machine ddgs answered from one backend at most (see DEFAULT_BACKENDS). The feed answered the same
+    probes in under a second, and it returns nothing, not unrelated pages, when it has no match (a site: query, for one), so
+    it does not crowd out a better backend later in the cascade."""
+    import xml.etree.ElementTree as ET
+    from datetime import datetime, timedelta, timezone
+    from email.utils import parsedate_to_datetime
+
+    params = {"q": query, "format": "rss"}
+    if (mkt := _market(region)):
+        params["setmkt"] = mkt
+    root = ET.fromstring(_http_get(f"{BING_NEWS_RSS}?{urlencode(params)}"))
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=TIMELIMIT_DAYS[timelimit])) if timelimit in TIMELIMIT_DAYS else None
+    rows = []
+    for item in root.iter("item"):
+        link = (item.findtext("link") or "").strip()
+        real = dict(parse_qsl(urlsplit(link).query)).get("url") or link
+        when = None
+        try:
+            when = parsedate_to_datetime(item.findtext("pubDate") or "")
+        except (TypeError, ValueError):
+            pass
+        if cutoff is not None and when is not None and when < cutoff:
+            continue
+        source = next((c.text for c in item if c.tag.endswith("}Source") and c.text), "")
+        rows.append({"title": item.findtext("title") or "", "href": real, "body": item.findtext("description") or "",
+                     "date": when.date().isoformat() if when else None, "source": source})
+        if len(rows) >= max_results:
+            break
+    return rows
+
+
+def _native_rows(kind: str, query: str, backend: str, *, timelimit: str | None, region: str, max_results: int):
+    """Rows from a backend this module answers itself (NATIVE_BACKENDS), in the shape ddgs returns."""
+    if backend == "bingnews":
+        return _bing_news(query, timelimit=timelimit, region=region, max_results=max_results)
+    raise ValueError(f"no native backend {backend!r}")
+
+
 def _call_backend(kind: str, query: str, backend: str, *, timelimit: str | None, region: str, max_results: int):
+    if backend in NATIVE_BACKENDS:
+        return _native_rows(kind, query, backend, timelimit=timelimit, region=region, max_results=max_results)
     from ddgs import DDGS   # looked up at call time so tests can replace ddgs.DDGS
 
     client = DDGS()
@@ -246,8 +313,8 @@ def _to_hits(raw, kind: str, backend: str) -> list[Hit]:
             title=" ".join(str(item.get("title") or "").split()),
             url=url,
             snippet=" ".join(str(item.get("body") or item.get("snippet") or "").split()),
-            date=(str(item["date"]) if kind == "news" and item.get("date") else None),
-            source=str(item.get("source") or "") if kind == "news" else "",
+            date=(str(item["date"]) if (kind == "news" or backend in NATIVE_BACKENDS) and item.get("date") else None),
+            source=str(item.get("source") or "") if (kind == "news" or backend in NATIVE_BACKENDS) else "",
             backend=backend,
             rank=len(hits) + 1,
         ))

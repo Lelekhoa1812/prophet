@@ -14,3 +14,15 @@ def old_stop_gate(monkeypatch):
     monkeypatch.setattr(goal, "MAX_PIVOTS", 0)
     monkeypatch.setattr(goal, "PIVOT_AFTER_REJECTIONS", 99)
     monkeypatch.setattr(goal, "MAX_REJECTED_FINISHES", 3)
+
+
+@pytest.fixture(autouse=True)
+def no_native_search_network(monkeypatch):
+    """The native search backends (search.NATIVE_BACKENDS) fetch over HTTP. No test reaches the network: they fail as a
+    backend would, unless a test replaces search._native_rows or search._http_get itself."""
+    from prophet_agent.research import search
+
+    def offline(url):
+        raise ConnectionError("tests run offline")
+
+    monkeypatch.setattr(search, "_http_get", offline)

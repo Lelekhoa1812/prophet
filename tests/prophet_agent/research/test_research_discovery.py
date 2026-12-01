@@ -55,6 +55,7 @@ def fake(monkeypatch, tmp_path, clock):
     monkeypatch.setenv("PROPHET_RESEARCH_CACHE", str(tmp_path / "cache"))
     monkeypatch.delenv("PROPHET_SEARCH_BACKENDS", raising=False)
     monkeypatch.setattr(ddgs, "DDGS", FakeDDGS)
+    monkeypatch.setattr(search, "_native_rows", lambda kind, query, backend, **kw: FakeDDGS()._answer(query, backend=backend))
     FakeDDGS.calls = []
     FakeDDGS.handler = lambda backend, query: []
     reset_backend_health()

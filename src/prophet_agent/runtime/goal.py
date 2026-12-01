@@ -284,7 +284,70 @@ DELIVERED_KEYS = {
                         ("headline", "verdict")),
     "scenario_forecast": (("end",), ("base_end",), ("weighted_last_shift",), ("base_case_probability",)),
     "simulate_season": (("teams",), ("settings",), ("files",)),
+    # Audit of rounds 20261201-100524 and -105237: these results clipped before their verdict in most calls (backtest 56 of 67,
+    # driver_scan 49 of 49, driver_map 57 of 57, downloads 21 of 35), so the reading, the next step and the stored file were
+    # never shown to the planner that asked for them.
+    "backtest_series": (("best_baseline",), ("wins_out_of",), ("reading",), ("season_used",)),
+    "driver_scan": (("use",), ("next",), ("scored",), ("not_scored",)),
+    "driver_map": (("next",), ("minimum",), ("place",)),
+    "download_web_data": (("sandbox_file",), ("series_bound",), ("row_count",), ("source",)),
+    "download_open_data": (("name",), ("row_count",), ("sandbox_file",)),
+    "risk_regime": (("today",),),
 }
+DELIVERED_CHARS = 1_800   # a digest larger than this is cut item by item, so the clip never reaches the tool's own name
+
+RESEARCH_SOURCES = 10     # sources one research digest lists
+
+
+def _research_delivered(res: dict) -> dict:
+    """What a web research call found, first in its observation: the sources read (id, date, title, site), the pages that
+    could not be read, and the counts.
+
+    Motivation vs Logic
+    Motivation (audit of rounds 20261201-100524 and -105237): 24 of 57 sub-agents were stopped as stalled, every one after
+    sending the same web_research call again. The observation is canonical JSON with sorted keys clipped at OBS_CHARS; a
+    research result opens with "events" (5,530 characters of dated sentences, often old and off-topic), so the sources, the
+    metrics and even the tool's name were cut off in 215 of 256 research observations. The planner saw its own arguments
+    followed by old dates, wrote "Starting monetary_policy research" again, and sent the call again.
+    Logic: copy the sources (without passages or hashes), the failures and the metrics into "delivered", which sorts after
+    "args" and survives the clip. Nothing is computed; the full result stays in the ledger and read_observation pages it."""
+    out: dict = {}
+    sources = [s for s in res.get("sources") or [] if isinstance(s, dict)]
+    lines = []
+    for s in sources[:RESEARCH_SOURCES]:
+        site = re.sub(r"^https?://(?:www\.)?", "", str(s.get("final_url") or s.get("url") or "")).split("/")[0]
+        passages = s.get("passages") if isinstance(s.get("passages"), list) else []
+        lines.append(" ".join(b for b in (str(s.get("id") or ""), f"({s['date']})" if s.get("date") else "(undated)",
+                                          str(s.get("title") or s.get("name") or "")[:90], f"[{site}]",
+                                          f"{len(passages)} passages" if passages else "no passage matched") if b))
+    out["sources_read"] = lines if lines else "no page was read"
+    if len(sources) > RESEARCH_SOURCES:
+        out["sources_more"] = len(sources) - RESEARCH_SOURCES
+    failed = [f for f in res.get("failed") or [] if isinstance(f, dict)]
+    if failed:
+        out["not_read"] = [f"{str(f.get('url') or '')[:90]}: {str(f.get('why') or '')[:60]}" for f in failed[:5]]
+    for k in ("new_sources", "metrics", "observation_note"):
+        if res.get(k) not in (None, "", [], {}):
+            out[k] = res[k]
+    if res.get("search_diagnostics"):
+        out["search_failures"] = len(res["search_diagnostics"]) if isinstance(res["search_diagnostics"], list) else 1
+    return _fit_digest(out)
+
+
+def _fit_digest(out: dict) -> dict:
+    """A digest cut to DELIVERED_CHARS: long lists lose their tail items, long strings their tail, first the largest."""
+    while len(canonical(out)) > DELIVERED_CHARS:
+        key = max(out, key=lambda k: len(canonical(out[k])))
+        v = out[key]
+        if isinstance(v, list) and len(v) > 1:
+            out[key] = v[:-1]
+        elif isinstance(v, str) and len(v) > 120:
+            out[key] = v[: max(80, len(v) - 400)] + "..."
+        else:
+            out[key] = canonical(v)[:200] + "..."
+            if len(canonical(out)) > DELIVERED_CHARS:
+                out.pop(key)
+    return out
 
 
 def _delivered(obs: dict) -> dict | None:
@@ -301,6 +364,8 @@ def _delivered(obs: dict) -> dict | None:
     just after "args" and survives the clip. Nothing is computed; the full result is still read by the checks."""
     keys = DELIVERED_KEYS.get(str(obs.get("tool") or ""))
     res = obs.get("result")
+    if obs.get("tool") in ("web_research", "web_search") and not obs.get("error") and isinstance(res, dict):
+        return _research_delivered(res)
     if not keys or obs.get("error") or not isinstance(res, dict):
         return None
     if obs.get("tool") == "simulate_season" and (season := _season_delivered(obs)).get("teams"):
@@ -312,7 +377,7 @@ def _delivered(obs: dict) -> dict | None:
             v = v.get(k) if isinstance(v, dict) else None
         if v is not None:
             out[".".join(path)] = v
-    return out or None
+    return _fit_digest(out) if out else None
 
 
 _SEASON_PROBS = (("title", "title"), ("top_places", "top places"), ("playoff", "play-offs"), ("playoffs", "play-offs"),
@@ -360,6 +425,9 @@ def _clip(obj: Any, step: int | None = None) -> str:
     s = canonical(obj)
     if len(s) <= OBS_CHARS:
         return s
+    if isinstance(obj, dict) and obj.get("tool"):
+        # Sorted keys put "tool" after "result", so a clipped observation lost the name of the call that made it.
+        s = f"[{obj['tool']}] " + s
     # Round 3, A5-02: the rest is not lost. The planner is told the step to page it back with read_observation.
     where = f"read_observation with step {step} pages the rest" if step else "clipped"
     return s[:OBS_CHARS] + f"...[clipped; {where}]"
@@ -2713,15 +2781,73 @@ def _may_block_again(history: list[dict], blocked: list[dict]) -> bool:
     return bool(stored) and summary not in stored
 
 
-def _pivot(history: list[dict], why: str, repeated: str = "") -> bool:
-    """Turn a stop into a change of strategy while pivots remain. Returns True when a pivot was added."""
-    if sum(1 for h in history if h.get("kind") == "pivot") >= MAX_PIVOTS:
+LEAD_PIVOT_NOTE = ("This path is exhausted; do not repeat it. Change strategy: another source or method for the open item, a "
+                   "fan-out of research lanes on the open question (action lanes, each lane a different angle), or a question "
+                   "to the person if a decision blocks you. Then finish when the checks pass.")
+# A sub-agent cannot start lanes or ask the person, so its pivot names what it can do.
+SUB_PIVOT_NOTE = ("You sent a call you had already made, and it gave the same result: that result is in your evidence above, under "
+                  "its step number, with what it read listed under 'delivered'. Do not send it again. Read that result, then "
+                  "either search other wording or another source for what is still missing, read one listed page with "
+                  "web_fetch or find_in_page, or finish now with your report of what you found and what you could not.")
+MAX_SUB_PIVOTS = 2     # repeats a sub-agent is turned back from before its report is written from what it has
+
+
+def _pivot(history: list[dict], why: str, repeated: str = "", note: str = LEAD_PIVOT_NOTE, limit: int | None = None) -> bool:
+    """Turn a stop into a change of strategy while pivots remain. Returns True when a pivot was added. ``limit`` defaults to
+    MAX_PIVOTS read at call time."""
+    if sum(1 for h in history if h.get("kind") == "pivot") >= (MAX_PIVOTS if limit is None else limit):
         return False
-    history.append({"kind": "pivot", "why": why, **({"repeated": repeated} if repeated else {}),
-                    "note": "This path is exhausted; do not repeat it. Change strategy: another source or method for the "
-                            "open item, a fan-out of research lanes on the open question (action lanes, each lane a different "
-                            "angle), or a question to the person if a decision blocks you. Then finish when the checks pass."})
+    history.append({"kind": "pivot", "why": why, **({"repeated": repeated} if repeated else {}), "note": note})
     return True
+
+
+PARTIAL_SOURCES = 15   # sources a partial report lists
+
+
+def partial_report(history: list[dict], why: str, assessment: str = "", draft: str = "") -> str:
+    """The report of a sub-agent that stopped before meeting its brief, from its own steps.
+
+    Motivation vs Logic
+    Motivation: 18 of 57 sub-agents in rounds 20261201-100524 and -105237 ended at their step limit or stalled; four came back
+    with no report at all ("gave no written answer") and one stalled lane came back with the lead's forecast. Claude Code
+    (2.1.304, read from the shipped bundle) never returns nothing: a sub-agent at its turn limit hands back its last text under
+    "The text below is PARTIAL output", or says it "was still calling tools and had produced no report".
+    Logic: say it is partial and why, give the evaluator's last reading and the draft when there is one, then list what the
+    sub-agent's own calls read (seeded results from the lead are left out) and the pages it could not read. Every line comes
+    from stored results, so the lead can cite the sources and nothing here is a figure no tool printed."""
+    own = [h for h in history if isinstance(h, dict) and h.get("kind") == "tool" and not h.get("seeded")
+           and "result" in h and not h.get("repeat_of") and not str(h.get("note") or "").startswith("this call was already")]
+    read: dict[str, str] = {}
+    failed: list[str] = []
+    for h in own:
+        res = h.get("result") if isinstance(h.get("result"), dict) else {}
+        for src in res.get("sources") or []:
+            if isinstance(src, dict) and src.get("id") and src["id"] not in read:
+                url = str(src.get("final_url") or src.get("url") or "")
+                read[src["id"]] = (f"{src['id']} ({src.get('date') or 'undated'}) {str(src.get('title') or src.get('name') or '')[:100]}"
+                                   f" {url}").strip()
+        if h.get("tool") == "web_fetch" and (res.get("url") or res.get("final_url")):
+            sid = str(res.get("source_id") or res.get("id") or res.get("url"))
+            read.setdefault(sid, f"{sid if sid != res.get('url') else ''} {str(res.get('title') or '')[:100]} "
+                                 f"{res.get('final_url') or res.get('url')}".strip())
+        for f in res.get("failed") or []:
+            if isinstance(f, dict) and f.get("url"):
+                failed.append(f"{str(f['url'])[:120]}: {str(f.get('why') or '')[:80]}")
+    tools = sorted({str(h.get("tool")) for h in own})
+    parts = [f"PARTIAL REPORT: this sub-agent stopped before meeting its brief because {why}. Treat it as incomplete."]
+    if str(assessment).strip():
+        parts.append("Last assessment of what is missing: " + str(assessment).strip())
+    if str(draft).strip():
+        parts.append("Draft findings:\n" + str(draft).strip())
+    if read:
+        parts.append(f"Sources its own calls read ({len(read)}):\n" + "\n".join(f"- {v}" for v in list(read.values())[:PARTIAL_SOURCES]))
+    else:
+        parts.append("Its own calls read no source." if own else "It made no tool call of its own.")
+    if failed:
+        parts.append("Pages it could not read:\n" + "\n".join(f"- {f}" for f in list(dict.fromkeys(failed))[:8]))
+    if tools:
+        parts.append("Tools it used: " + ", ".join(tools) + ".")
+    return "\n\n".join(parts)
 
 
 def _specs(plan: dict) -> list[dict]:
@@ -2853,8 +2979,11 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
     status, reason = sub.get("status"), sub.get("reason", "")
     if not str(answer).strip():
         # Round 3, A5-05: live, an analyst that wrote no answer was reported as "partial" with its run status, and the lead read
-        # the empty report as work done. No written answer is not met, whatever the run status says.
+        # the empty report as work done. No written answer is not met, whatever the run status says. The lead still gets
+        # what the sub-agent read (partial_report), as Claude Code hands back a sub-agent's partial output at its turn limit.
         status, reason = "not_met", "the sub-agent gave no written answer" + (f": {reason}" if reason else "")
+        answer = partial_report(sub_history, "it ran out of steps before writing a report" if sub.get("status") == "checkpoint"
+                                else "it ended without writing a report", sub.get("reason", ""), sub.get("draft", ""))
     task = str(spec["task"]).strip()
     # A sub-agent's figures are checked against the tool results it saw, never against its brief: the task is the lead
     # agent's own words, so a figure repeated from it would pass without any tool having printed it (audit item 3).
@@ -3563,10 +3692,22 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             if (cfg.depth == 0 and not cfg.finish_now and not out_of_calls and i < cfg.end - 1
                     and _pivot(history, "stall", _stall_label(_run_of_same_result(history) or [obs]))):
                 continue
+            if (cfg.depth > 0 and not out_of_calls and i < cfg.end - 1
+                    and _pivot(history, "stall", _stall_label(_run_of_same_result(history) or [obs]), note=SUB_PIVOT_NOTE,
+                               limit=MAX_SUB_PIVOTS)):
+                continue
             # Repeating the same call will not help. Judge what was found so far: a best answer, labelled partial,
             # beats an empty "stalled".
             verdict = ctx.step(f"evalstall:{tag}:{i}", lambda c: brain.decide(_eval_messages(goal, history, memo, context),
                                                                           EVAL_SCHEMA, "eval"))
+            if cfg.depth > 0:
+                # A sub-agent's report goes to the lead, not to the person: the lead's answer writer turned a stalled research
+                # lane into an S&P 500 forecast (round 20261201-100524, SPX a3). Its report is what it found, marked partial.
+                why = ("it kept repeating the same step (" + _stall_label(_run_of_same_result(history) or [obs]) + ")")
+                return {"status": "partial", "iterations": i + 1, "evidence": history,
+                        "answer": partial_report(history, why, verdict.get("reason", ""), verdict.get("answer", "")),
+                        "reason": "The analysis kept repeating the same step, so this report rests on what was found "
+                                  "before that."}
             draft = _gap_draft(verdict)
             written = _compose(ctx, brain, f"composestall:{tag}:{i}", goal, history, memo, context, draft)
             text = written if written is not None else verdict.get("answer", "")

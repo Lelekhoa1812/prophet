@@ -46,6 +46,8 @@ def fake_ddgs(monkeypatch):
     FakeDDGS.calls = []
     FakeDDGS.plan = {}
     monkeypatch.setattr(ddgs, "DDGS", FakeDDGS)
+    # The native backends (bingnews) answer from the same plan, so no test reaches the network.
+    monkeypatch.setattr(search, "_native_rows", lambda kind, query, backend, **kw: FakeDDGS()._answer(kind, query, backend=backend))
     return FakeDDGS
 
 
@@ -57,7 +59,7 @@ ROWS = [
 
 def test_cascade_returns_first_non_empty_backend(fake_ddgs):
     fake_ddgs.plan = {"auto": [], "bing": RuntimeError("blocked"), "google": ROWS}
-    result = web_search("WTI crude oil price outlook", backoff_s=0, use_cache=False)
+    result = web_search("WTI crude oil price outlook", backoff_s=0, use_cache=False, backends=("auto", "bing", "google"))
     assert result.backend == "google"
     assert [h.url for h in result] == ["https://www.eia.gov/outlook", "https://www.reuters.com/markets/oil"]
     assert [h.rank for h in result] == [1, 2]
@@ -141,3 +143,40 @@ def test_normalise_url_drops_tracking_and_fragment():
 def test_invalid_arguments_are_refused(kwargs):
     with pytest.raises(ValueError):
         web_search(**kwargs)
+
+
+BING_RSS = b"""<?xml version="1.0" encoding="utf-8" ?><rss version="2.0" xmlns:News="https://www.bing.com/news/search?q=x&amp;format=rss">
+<channel><title>x</title>
+<item><title>RBA holds the cash rate</title>
+<link>http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;aid=&amp;tid=1&amp;url=https%3a%2f%2fwww.rba.gov.au%2fmedia-releases%2f2026%2fmr-26-30.html&amp;c=1</link>
+<description>The Board decided to leave the cash rate unchanged.</description><pubDate>Tue, 03 Nov 2026 03:30:00 GMT</pubDate>
+<News:Source>Reserve Bank of Australia</News:Source></item>
+<item><title>An old story</title><link>https://example.com/old</link><description>old</description>
+<pubDate>Mon, 03 Nov 2025 03:30:00 GMT</pubDate></item>
+</channel></rss>"""
+
+
+def test_bing_news_feed_gives_the_article_link_date_and_source(monkeypatch):
+    asked = []
+    monkeypatch.setattr(search, "_http_get", lambda url: asked.append(url) or BING_RSS)
+    rows = search._bing_news("RBA cash rate", timelimit=None, region="au-en", max_results=5)
+    assert rows[0] == {"title": "RBA holds the cash rate", "href": "https://www.rba.gov.au/media-releases/2026/mr-26-30.html",
+                       "body": "The Board decided to leave the cash rate unchanged.", "date": "2026-11-03",
+                       "source": "Reserve Bank of Australia"}
+    assert "setmkt=en-AU" in asked[0] and "format=rss" in asked[0]
+    hits = search._to_hits(rows, "text", "bingnews")
+    assert hits[0].date == "2026-11-03" and hits[0].source == "Reserve Bank of Australia"
+
+
+def test_bing_news_feed_drops_items_older_than_the_time_limit(monkeypatch):
+    monkeypatch.setattr(search, "_http_get", lambda url: BING_RSS)
+    monkeypatch.setattr(search, "TIMELIMIT_DAYS", {"y": 100_000, "d": 1})
+    assert len(search._bing_news("x", timelimit="y", region="wt-wt", max_results=5)) == 2
+    assert search._bing_news("x", timelimit="d", region="wt-wt", max_results=5) == []
+
+
+def test_the_default_cascade_asks_yahoo_then_the_news_feed_first(fake_ddgs):
+    fake_ddgs.plan = {"yahoo": RuntimeError("busy"), "bingnews": ROWS}
+    result = web_search("WTI crude oil price outlook", backoff_s=0, use_cache=False)
+    assert result.backend == "bingnews"
+    assert [b for _, b in fake_ddgs.calls] == ["yahoo", "bingnews"]
