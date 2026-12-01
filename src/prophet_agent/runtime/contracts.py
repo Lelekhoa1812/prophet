@@ -2408,8 +2408,9 @@ def _invented_categories(text: str, findings: list) -> tuple[str, str] | None:
         if m and _SCAN_CONTEXT.search(unit) and not grounding.negated(unit, m.start()):
             # Round 20261201-170403 (GOLD): "Four structural breaks detected at ... where the series steps up and volatility
             # changes" describes the level shifts the scan did find; the volatility there is a verb of that finding.
-            if _SHIFT_FINDING.search(unit) and re.match(r"(?:volatility|variance)\b", m.group(0), re.I):
-                continue
+            if (_SHIFT_FINDING.search(unit) and re.match(r"(?:volatility|variance)\b", m.group(0), re.I)
+                    and re.search(r"\b(?:and|where|while|as|with)\s+$", unit[max(0, m.start() - 20):m.start()], re.I)):
+                continue            # a verb clause of the shift finding ("steps up and volatility changes"), not a list item
             return m.group(0), unit.strip()
     return None
 
