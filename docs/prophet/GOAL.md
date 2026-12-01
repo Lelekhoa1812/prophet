@@ -3373,3 +3373,12 @@ steps, 1 no report; 635 of 1,296 queries (49 %) failed everywhere. Strict ship g
 - **AURATE** `scan_decisions_recorded`: the evaluator's reason named `censoring.plateau` and `changepoints.level_shift` but not the
   cell that records them; the lead read `scan["blockers"]` (not a key), found nothing and finished three times. A not-met verdict
   at depth 0 now carries the check's own recipe (`led.decide(id, ...)` in this run's carry names) when decisions are missing.
+
+**Mission 11, batch 32 (2026-12-02): round 20261202-080205 (on 82c11ef) and one repair.**
+Round -080205: 4/6 (AURATE, AUUNEMP, EPL, GOLD verified; SPX, VNUNEMP partial); 30 sub-agents, 1 met; 385 of 651 queries (59 %)
+failed everywhere. Strict ship gate: 0 consecutive 6/6. AURATE verified for the first time in this series of rounds.
+- **SPX** `answer_latest_value`: "VIX, the CBOE Volatility Index, was 21.96 on 2026-11-30" gave another index's reading for the last
+  day and was read as the S&P 500's last value (7,390.2). A reading of a named index (VIX, GVZ, NFCI, DXY, implied volatility) before
+  the figure is not the target's. The scan-decision gap in the same answer is what df6319a's recipe addresses.
+- **VNUNEMP** held back for a PMI of 52.1 quoted from news pages that no tool output printed (its PMI lane ran out of budget): the
+  evaluator was right; not a harness defect.

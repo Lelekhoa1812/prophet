@@ -192,3 +192,13 @@ def test_a_model_figure_in_its_own_table_cell_is_not_a_market_price():
             "prediction markets show a low recession risk |")
     assert contracts._market_sentence_percents(text, {"x": [0.96, 0.94]}) == []
     assert contracts._market_sentence_percents("Prediction markets price a US recession at 22%.", {"x": [0.96]})
+
+
+def test_another_indexs_value_on_the_last_day_is_not_the_latest_value():
+    """Round 20261202-080205 (SPX): "VIX, the CBOE Volatility Index, was 21.96 on 2026-11-30" was read as the S&P 500's last value."""
+    from prophet_agent.runtime import contracts
+    fc = [{"kind": "tool", "tool": "timesfm_forecast",
+           "result": {"point": [1.0], "last_observed": {"date": "2026-11-30", "value": 7390.2}}}]
+    text = "VIX, the CBOE Volatility Index (30-day implied volatility), was 21.96 on 2026-11-30 [8]."
+    assert contracts._latest_and_end(text, fc) == []
+    assert contracts._latest_and_end("The index closed at 7,000 on 2026-11-30.", fc)

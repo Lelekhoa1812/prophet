@@ -2854,6 +2854,9 @@ def _last_observed(obs: list) -> dict | None:
     return None
 
 
+_OTHER_INDEX = re.compile(r"\b(?:VIX|VXN|GVZ|OVX|NFCI|DXY)\b|\b(?:volatility|dollar) index\b|\bimplied vol(?:atility)?\b", re.I)
+
+
 def _latest_and_end(text: str, obs: list) -> list[dict]:
     """Blocks a "latest value" that is not the last observed value, and a data span that ends after the last observation.
 
@@ -2884,6 +2887,10 @@ def _latest_and_end(text: str, obs: list) -> list[dict]:
                 m = next((v for v in _ON_DAY.finditer(unit)
                           if re.match(r"\s*\$?" + _FIGURE.pattern + r"[^.;]{0,30}?\b(?:on|for)\s+" + re.escape(day),
                                       unit[v.end():])), None)
+                # Round 20261202-080205 (SPX): "VIX, the CBOE Volatility Index, was 21.96 on 2026-11-30" gives another series'
+                # value for the last day; the S&P 500's close that day was 7,390.2. A reading of a named index is not the target's.
+                if m and _OTHER_INDEX.search(unit[:m.start()]):
+                    m = None
             if not m or _OUTSIDE.search(unit):
                 continue
             # Round 11: "latest observation 20 Nov 2026 = 3,858 Bcf" (NGSTORAGE) read the day as the value, and "521 points,
