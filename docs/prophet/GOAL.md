@@ -3343,3 +3343,14 @@ VNUNEMP verified in this round, the two that failed in -233308.
 - **AURATE** `answer_market_price`: "Market prices shallow cuts ... bank-bill implied forwards (1m 4.705%, 3m 4.72%) [market_benchmark
   step 5]" gave interest rates from the market benchmark and was read as prediction-market prices. Bank-bill, implied-forward
   and market_benchmark sentences are not prediction-market prices.
+
+**Mission 11, batch 29 (2026-12-02): round 20261202-020040 (on fa08c2e) and two repairs.**
+Round -020040: 2/6 (GOLD, SPX verified; AURATE, AUUNEMP, EPL, VNUNEMP partial); 66 sub-agents, 1 met; 978 of 1,755 queries
+(56 %) failed everywhere; slow: AURATE 175 minutes (1,219 steps), VNUNEMP 139. Strict ship gate: 0 consecutive 6/6.
+- **AUUNEMP** `answer_shift_dates_match`: "structural breaks after October 2026 are not captured" (a limit, not a shift) was read as a
+  level shift placed in 2026. A bound ("after", "before") dates no break, and a tail that denies it does not either.
+- **EPL** `fundamentals_covered`, "no driver map": the same `driver_map record` call (four findings, a benchmark) was refused four
+  times for scenario odds adding to 1.35, and the map was never recorded. Record now keeps the scenarios that fit within 1, in the
+  order given, and names the rest in the result (`scenarios_not_recorded`); the findings and benchmarks are no longer lost to the sum.
+- Open: VNUNEMP derived 21 months of 24 asked (8 quarters from 2026-Q3 end at 2028-Q3; 24 months from December need 9);
+  AURATE left four families unrecorded and an unexplained Bank of Korea 3.25% beside the RBA level.

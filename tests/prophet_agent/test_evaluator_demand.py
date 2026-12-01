@@ -139,3 +139,21 @@ def test_bank_bill_rates_are_not_prediction_market_prices():
             "6m 4.87% as of 2026-11-30 [`market_benchmark step 5`]).")
     assert contracts._market_sentence_percents(text, {"x": [0.98, 0.795]}) == []
     assert contracts._market_sentence_percents("Prediction markets price a December hike at 12%.", {"x": [0.98]})
+
+
+def test_a_bound_or_a_denied_break_is_not_a_dated_shift():
+    """Round 20261202-020040 (AUUNEMP): "structural breaks after October 2026 are not captured" placed a shift in 2026."""
+    from prophet_agent.runtime import grounding
+    assert grounding.claimed_shift_dates("Calibration assumes past windows hold; structural breaks after October 2026 are not captured.") == []
+    assert grounding.claimed_shift_dates("The scan found a level shift in 2021.")
+
+
+def test_record_keeps_findings_when_scenario_odds_exceed_one():
+    """Round 20261202-020040 (EPL): one record call was refused four times for scenario odds of 1.35 and the map was never made."""
+    from prophet_agent.tools import fundamentals_tool as ft
+    dropped: list = []
+    kept = ft._scenario_notes([{"name": "Saka returns early", "probability": 0.3, "impact": "+2 pts"},
+                               {"name": "Rodri absent all season", "probability": 0.9, "impact": "-6 pts"},
+                               {"name": "Liverpool injury crisis", "probability": 0.15, "impact": "-5 pts"}], dropped)
+    assert [s["name"] for s in kept] == ["Saka returns early", "Liverpool injury crisis"]
+    assert [s["name"] for s in dropped] == ["Rodri absent all season"]

@@ -774,6 +774,11 @@ def claimed_shift_dates(answer: str) -> list[tuple[int, str, "date | None"]]:
             tail = m.group(1)
             if re.match(r"\s*(?:since|from|between|over|across|during|throughout|beyond)\b", tail, re.I):
                 continue
+            # Round 20261202-020040 (AUUNEMP): "structural breaks after October 2026 are not captured" is a limit on what the model
+            # knows, not a level shift placed in 2026: a bound ("after", "before") dates no break, and a tail that denies does not.
+            if re.match(r"\s*(?:after|before|following|past|until|till|post)\b", tail, re.I) or \
+                    re.search(r"\b(?:not|never|cannot|can't|nor)\b", tail, re.I):
+                continue
             for d in _DATE_IN.finditer(tail):
                 y, mo, dd = int(d.group(1)), d.group(2), d.group(3)
                 try:

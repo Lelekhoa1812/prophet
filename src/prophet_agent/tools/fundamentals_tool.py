@@ -125,7 +125,7 @@ def _probability_source(s: dict, label: str) -> str:
     return src
 
 
-def _scenario_notes(raw: Any) -> list[dict]:
+def _scenario_notes(raw: Any, dropped: list | None = None) -> list[dict]:
     if raw is None:
         return []
     if not isinstance(raw, list) or len(raw) > 6:
@@ -144,6 +144,18 @@ def _scenario_notes(raw: Any) -> list[dict]:
         out.append({"name": name, "probability": float(p), "impact": impact, "evidence": _text(s.get("evidence"), 300),
                     "probability_source": src})
     total = sum(s["probability"] for s in out)
+    if total > 1 + 1e-9 and dropped is not None:
+        # Round 20261202-020040 (EPL): the same record call, four findings and a benchmark with it, was refused four times for
+        # scenario odds of 1.35, and the map was never recorded. The scenarios that fit within 1, in the order given, are kept;
+        # the rest are named in the result, so the findings are not lost to a sum the lead can repair afterwards.
+        kept, used = [], 0.0
+        for s in out:
+            if used + s["probability"] <= 1 + 1e-9:
+                kept.append(s)
+                used += s["probability"]
+            else:
+                dropped.append(s)
+        return kept
     if total > 1 + 1e-9:
         # Round 20261201-135440 (GOLD): "Fed hikes" 0.7, "Fed holds" 0.25, "US recession" 0.11 and "geopolitical escalation"
         # 0.15 were refused twice with the same message, and the record was never made. The error says how to repair it.
@@ -204,7 +216,8 @@ def _driver_map(args: dict, _key: str) -> dict[str, Any]:
     dom = domain or dfam.detect(target)
     findings = _findings(args.get("findings"), dom)
     benchmarks = _benchmarks(args.get("benchmarks"))
-    scenarios = _scenario_notes(args.get("scenarios"))
+    dropped: list[dict] = []
+    scenarios = _scenario_notes(args.get("scenarios"), dropped)
     if not findings:
         raise ValueError("record needs findings: at least one {family, signal, kind, direction, effect, evidence}")
     cov = coverage(dom, findings, benchmarks, scenarios)
@@ -219,7 +232,11 @@ def _driver_map(args: dict, _key: str) -> dict[str, Any]:
     return {"domain": dom, "coverage": cov, "findings": findings, "benchmarks": benchmarks, "scenarios": scenarios,
             "run_id": pack.run_id, "manifest": f"{pack.workdir}/manifest.json",
             "files": [{"path": o.path, "sha256": o.sha256, "bytes": o.bytes} for o in pack.outputs],
-            "note": "the finish check traces each evidence to a call in this mission and drops what it cannot trace"}
+            "note": "the finish check traces each evidence to a call in this mission and drops what it cannot trace"} | (
+        {"scenarios_not_recorded": [f"{x['name']} {x['probability']:g}" for x in dropped],
+         "scenarios_note": "these scenarios were left out because the probabilities of all scenarios must add to at most 1 "
+                           "(they are branches of one future); record a risk that can happen alongside the others as a finding "
+                           "of its family, or fold it into one branch, then record again"} if dropped else {})
 
 
 def _observe_map(result: dict) -> dict:
