@@ -3259,3 +3259,16 @@ row now 0 (the 6/6 of -152944 was followed by 4/6).
 - **EPL** partial: five driver families (market prices, squad value, availability, management, fixture load) came back from
   research lanes without usable evidence (the sources are blocked or bot-checked). Not a code defect; open.
 - Run of rounds today: ..., 4/6, 6/6, 4/6.
+
+**Mission 11, batch 22 (2026-12-01): round on 19f9869 (engine order) and a load-aware cap on wordings.**
+Round 20261201-175429 (19f9869): 4/6 (AURATE, AUUNEMP, SPX, VNUNEMP verified; EPL and GOLD partial); 49 sub-agents, 0 met, 6
+repeat stops, 5 out of steps, 37 other, 47 usable reports; **825 of 1,206 queries (68 %) failed on every backend**, so putting
+`auto` behind `bing` and `google` did not change the failure share (72 %, 39 %, 68 % in the last three rounds: it follows how many
+lanes ran, not the order). One data query makes up to six searches (1,206 searches from 234 research calls).
+- **Change.** `under_load()` is true when half or more of the backends have a gap past twice PACE_S or are cooling; `discover`
+  then tries LOADED_VARIANTS = 2 wordings instead of MAX_VARIANTS = 6. Effect not yet measured live: judge on the next round's
+  `queries` per research call (was 5.2) and `queries_failed_everywhere`.
+- **GOLD** partial, both checks right: the answer quoted "prediction markets price a US recession ... at 2.8% (Kalshi)" and no
+  tool result holds 2.8 (stored prices: 99.5, 96.0, 95.5, 94.0, 74.5, 68.5, 66.0, 58.5 %), and gave scan breaks 2009-11-01 and
+  2020-04-01 that no stored tool output prints (the stored scan line is clipped at the first break). Not repaired; a typed figure.
+- **EPL** partial in 19 min: 7 lead tool calls, the five research lanes found nothing usable, the answer was a table frame.

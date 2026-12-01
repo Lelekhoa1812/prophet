@@ -199,6 +199,20 @@ def _gap(backend: str) -> float:
         return _GAPS.get(backend, PACE_S)
 
 
+LOADED_VARIANTS = 2         # wordings tried per data query while the backends are saturated (otherwise MAX_VARIANTS)
+
+
+def under_load() -> bool:
+    """True while the search backends are saturated: most of them have a widened gap (a transient failure doubled it past twice
+    PACE_S) or are cooling. Round 20261201-175429: one data query made up to six searches, 1,206 searches came from 234
+    research calls, and 68 % of them failed on every backend; fewer wordings per query is less load on the same engines."""
+    names = configured_backends()
+    if not names:
+        return False
+    slow = sum(1 for b in names if _gap(b) > 2 * PACE_S or _cooling_left(b) > 0)
+    return slow * 2 >= len(names)
+
+
 def _record(backend: str, outcome: str, transient: bool = False) -> None:
     """Note one answer: ``ok``, ``empty`` or ``failed``. Three bad answers in a row start a cooldown: ten minutes, or 90
     seconds when the answer that ended the streak was a transient failure (a timeout, connection error or rate limit).
@@ -459,7 +473,7 @@ def discover(query: str, *, kind: str = "text", max_results: int = 8, timelimit:
 
     run = search or web_search      # a caller (the web_search tool) may pass its own search function
     plan = plan_query(query)
-    variants = list(plan.variants[:max_variants])
+    variants = list(plan.variants[:LOADED_VARIANTS if under_load() else max_variants])
     with ThreadPoolExecutor(max_workers=max(1, min(DISCOVER_WORKERS, len(variants)))) as pool:
         results = list(pool.map(
             lambda v: run(v, kind=kind, max_results=max(max_results, VARIANT_FETCH), timelimit=timelimit,

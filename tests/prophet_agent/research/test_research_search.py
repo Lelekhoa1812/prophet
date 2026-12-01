@@ -214,3 +214,23 @@ def test_a_query_that_finds_every_backend_busy_waits_for_the_soonest_slot(fake_d
     assert result.backend == "google" and len(result) == 2
     assert any("waited for a free slot" in d for d in result.diagnostics)
     assert [b for _, b in fake_ddgs.calls] == ["google"]
+
+
+def test_a_saturated_search_tries_fewer_wordings(monkeypatch):
+    from prophet_agent.research import search as s
+    s.reset_backend_health()
+    assert not s.under_load()
+    for b in s.configured_backends():
+        s._GAPS[b] = 4 * s.PACE_S
+    assert s.under_load()
+    seen = []
+
+    def fake(variant, **kw):
+        seen.append(variant)
+        return s.SearchResult([], diagnostics=["x"], tried=[], answered=[])
+    s.discover("unemployment rate Australia monthly abs", search=fake)
+    assert len(seen) == s.LOADED_VARIANTS
+    s.reset_backend_health()
+    seen.clear()
+    s.discover("unemployment rate Australia monthly abs", search=fake)
+    assert len(seen) > s.LOADED_VARIANTS          # an idle search keeps every wording
