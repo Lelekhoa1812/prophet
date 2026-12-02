@@ -3546,3 +3546,16 @@ SPX is partial for three faults of the lead's own, none a harness defect, so no 
   `series`/`dates`), whose two blocker findings then needed ledger decisions the lead did not record in time.
 Strict ship gate: 0 consecutive 6/6 on current code (5/6, 5/6, 4/6, 3/6 on healthy chains since the repairs began). The first round on
 d98cce2 (batches 43 and 44) is running.
+
+**Mission 11, batch 46 (2026-12-03): round 20261202-234353 (on d98cce2), 5/6 on a healthy chain.**
+Round -234353: 5/6 (AURATE, AUUNEMP, EPL, GOLD, SPX verified; VNUNEMP partial), the third 5/6 in a row; the largest model served 94 %
+of calls. It is the first round on code with batches 42 to 44: SPX verified, EPL verified, and no scenario call was refused.
+- **VNUNEMP** `not_settled` with no failed contract check: the lead re-issued the same finish eight times and the evaluator answered
+  not_met each time with one reason ("presents the scenario-adjusted range 2.155-2.826 % as the delivered forecast without separating
+  the base 2.152-2.381 %"). The composed answer does name both (a "Delivered forecast (scenario-adjusted)" line and a "Base forecast (no
+  scenarios)" line), but its headline range is the scenario-adjusted one, and the finish rationale never changed. The loop stopped on
+  repeated refusals, as designed. Not repaired: a deterministic check cannot tell a stubborn evaluator from a fair one without a rule for
+  this one wording, and a rule written for it would only fit this answer. Open item: evaluator not_met loops that the checks do not back.
+- 904 queries, 533 failed everywhere (59 %); 1 of 27 sub-agents met.
+Strict ship gate: 0 consecutive 6/6 on current code (5/6, 5/6, 5/6 on healthy chains). Each round's one miss is a different mission and
+a different cause, so there is no single repair left that moves the whole panel.
