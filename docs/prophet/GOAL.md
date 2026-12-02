@@ -3599,3 +3599,13 @@ failing everywhere (63 %), 52 sub-agents, 3 met; 92 minutes. Three different mis
   1.3 to 18.5 %. The lead's own errors; not repaired.
 Strict ship gate: 0 consecutive 6/6 on current code (3/6 here; 4/6, 5/6, 5/6, 5/6 before it). Batch 47's EPL repair (a liquid prediction
 market counts) was in this round, and EPL did not fail on it.
+
+**Mission 11, batch 50 (2026-12-03): round 20261203-040423 (on 327ec0e), 5/6 on a chain at 89 % largest model.**
+Round -040423: 5/6 (AURATE, AUUNEMP, GOLD, SPX, VNUNEMP verified; EPL partial). 1,771 queries, 1,231 failing everywhere (70 %); none of 49
+sub-agents met (the first round with no met sub-agent, with 8 stopped on repeats), yet five missions verified: the lead's own tools carry
+the answer. This round had batch 48's `prepare_series` repair; GOLD verified.
+- **EPL** `answer_team_probability`: "Liverpool's defensive stability supports current points pace (judgement, 60% probability)", an
+  outside-context bullet carrying the lead's own scenario probability, was read against Liverpool's simulated 0.0, 6.9 and 77.5 %. A line
+  that calls its figure a judgement is the lead's, not the simulation's; it joins the scenario/market/odds words that already exempt a line.
+Strict ship gate: 0 consecutive 6/6 on current code (5/6 here, after 3/6). Batches 47 and 49's EPL repairs were in this round: the
+club-selection question was answered with the widest option and the benchmark was counted.

@@ -2604,10 +2604,12 @@ _PERCENT = re.compile(r"(?<![\d.])(\d{1,3}(?:\.\d+)?)\s*%")
 # in percentage points is not a team's simulated probability.
 # Round 20261130-221938 (EPL): "Polymarket prices Arsenal at 73.5% to win the title, aligned with the model" gives the market's
 # figure, not the simulation's; a line that names a market, bookmaker, odds or a rating site is another source's probability.
+# Round 20261203-040423 (EPL): "Liverpool's defensive stability supports current points pace (judgement, 60% probability)" is the lead's
+# own scenario probability; a line that calls its figure a judgement is not the simulation's.
 _SCENARIO_LINE = re.compile(r"\b(?:polymarket|markets?|bookmakers?|odds|betting|priced?|prices?|implied|opta|clubelo|elo|"
                             r"scenarios?|injur\w*|suspen\w*|sack\w*|dismiss\w*|manager\w*|shocks?|risks?|events?|"
                             r"transfers?|pp|percentage points?|if|would|could|rises?|rising|falls?|drops?|climbs?|"
-                            r"lifts?)\b|(?:^|[\s(])[+\u2212]\d", re.I)
+                            r"lifts?|judg\w+)\b|(?:^|[\s(])[+\u2212]\d", re.I)
 
 
 def _team_probabilities(text: str, obs: list) -> list[dict]:

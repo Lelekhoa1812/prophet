@@ -595,3 +595,13 @@ def test_a_heading_ends_a_clubs_section_so_outside_context_is_not_read_against_i
     assert contracts._team_probabilities(text, [sim]) == []
     wrong = text.replace("76.4%", "70%")
     assert contracts._team_probabilities(wrong, [sim])
+
+
+def test_a_probability_a_line_calls_a_judgement_is_not_the_simulated_value():
+    """Round 20261203-040423 (EPL): "Liverpool's defensive stability supports current points pace (judgement, 60% probability)"."""
+    sim = {"kind": "tool", "tool": "simulate_season", "args": {},
+           "result": {"teams": [{"team": "Liverpool", "title": 0.069, "top_places": 0.775, "relegation": 0.0}]}}
+    line = ('- **BBC Sport (1 Dec 2026):** "Van Dijk played every minute" - so Liverpool’s defensive stability supports '
+            'current points pace (judgement, 60% probability).')
+    assert contracts._team_probabilities(line, [sim]) == []
+    assert contracts._team_probabilities("Liverpool top four probability 60%.", [sim])
