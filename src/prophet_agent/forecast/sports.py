@@ -1183,6 +1183,10 @@ def _known_adjustments(adjustments: list[dict], teams: list[str], notes: list[st
     return out
 
 
+_OUTRIGHT_ALIASES = {"winner": "title", "outright": "title", "champion": "title", "champions": "title", "top4": "top_places",
+                     "top_4": "top_places", "top_four": "top_places", "top four": "top_places", "relegated": "relegation"}
+
+
 def compare_outright(team_rows: list[dict], outright: dict, source: str = "") -> dict:
     """The model's chances beside the market's outright prices, per club: {market: {chance: {team: p}}, gaps, note}.
 
@@ -1196,9 +1200,15 @@ def compare_outright(team_rows: list[dict], outright: dict, source: str = "") ->
     market: dict[str, dict[str, float]] = {}
     gaps = []
     left_out: list[str] = []
+    skipped: list[str] = []
     for chance, prices in outright.items():
+        chance = _OUTRIGHT_ALIASES.get(str(chance).strip().lower(), chance)
+        # Round 20261202-133559 (EPL): the call carried "relegation": {} and "top_places": 4 (the number of places, a
+        # parameter of its own), and the whole simulation was refused three times. A market with no prices is left out
+        # with a note; the simulation and the markets that do carry prices stand.
         if chance not in expected or not isinstance(prices, dict) or not prices:
-            raise ValueError("outright takes title, top_places and relegation, each {club: decimal odds or probability}")
+            skipped.append(str(chance))
+            continue
         raw = {}
         for club, v in prices.items():
             if not isinstance(v, (int, float)) or isinstance(v, bool) or v <= 0:
@@ -1225,7 +1235,11 @@ def compare_outright(team_rows: list[dict], outright: dict, source: str = "") ->
                          for g in gaps[:5]) if gaps else "the model is within 10 points of the market for every priced club"))
     if left_out:
         note += "; left out (no club of that name in this season's results): " + ", ".join(left_out[:6])
-    return {"market": market, "gaps": gaps, "note": note, **({"left_out": left_out} if left_out else {})}
+    if skipped:
+        note += ("; no prices read for " + ", ".join(skipped[:4]) + " (each market takes {club: decimal odds or probability}; "
+                 "title, top_places and relegation are the markets)")
+    return {"market": market, "gaps": gaps, "note": note, **({"left_out": left_out} if left_out else {}),
+            **({"skipped": skipped} if skipped else {})}
 
 
 def _earlier_season(matches: list[Match], fixtures: list[Match]) -> bool:

@@ -197,3 +197,50 @@ def test_record_draws_the_map_when_benchmark_values_hold_two_dollar_amounts():
                        "findings": [{"family": "real_rates", "signal": "DFII10 2.79%", "kind": "researched",
                                      "evidence": "https://a.example/x"}]}, "k")
     assert out["findings"]
+
+
+def test_a_shift_written_as_signed_text_is_a_number_and_a_placeholder_is_not():
+    """Round 20261202-133559 (GOLD): "+8" and "-6" were refused ("the shift must be a number") and the scenarios never ran."""
+    from prophet_agent.forecast import scenarios as sc
+    ok = sc.validate([{"name": "a", "probability": 0.2, "shift_pct": "+8", "start": 1, "evidence": "recession_probability step 8"},
+                      {"name": "b", "probability": 0.2, "shift_pct": "-6%", "start": 1, "evidence": "risk_regime step 21"},
+                      {"name": "c", "probability": 0.1, "shift": "−0.25", "start": 1, "evidence": "risk_regime step 21"}], 12, None)
+    assert [s["shift"] for s in ok] == [8.0, -6.0, -0.25]
+    with pytest.raises(ValueError, match="must be a number"):
+        sc.validate([{"name": "a", "probability": 0.2, "shift_pct": "<signed per cent>", "start": 1,
+                      "evidence": "recession_probability step 8"}], 12, None)
+
+
+def test_the_scenario_hint_leaves_the_shift_empty_not_as_text():
+    import json
+    from prophet_agent.runtime import prediction_quality as pq
+    flat = [{"kind": "tool", "tool": "forecast_report", "result": {"ok": True, "run_id": "r1"}},
+            {"kind": "tool", "tool": "driver_map", "args": {"action": "record", "scenarios": [
+                {"name": "Recession", "probability": 0.1, "probability_source": "model", "evidence": "recession_probability step 5",
+                 "impact": "-10%"}]}, "result": {"ok": True}}]
+    text = pq._scenario_skeleton(flat)
+    assert text, "a recorded scenario and a pack give the next call"
+    body = json.loads(text.split("scenario_forecast ", 1)[1].split(" (shift_pct", 1)[0])
+    assert body["scenarios"][0]["shift_pct"] is None
+    assert "signed number" in text
+
+
+def test_the_map_reads_a_scenarios_impact_from_its_shift_when_none_is_given():
+    from prophet_agent.tools.fundamentals_tool import _scenario_notes
+    out = _scenario_notes([{"name": "US recession", "probability": 0.1, "shift_pct": -12.0, "probability_source": "model",
+                            "evidence": "recession_probability step 5", "why": "a recession would pressure the index"}])
+    assert out[0]["impact"].startswith("-12% of the base median")
+    with pytest.raises(ValueError, match="impact"):
+        _scenario_notes([{"name": "No shift", "probability": 0.1, "probability_source": "judgement"}])
+
+
+def test_an_outright_market_with_no_prices_is_left_out_not_a_refusal_of_the_whole_call():
+    """Round 20261202-133559 (EPL): "relegation": {} and "top_places": 4 refused the simulation three times."""
+    from prophet_agent.forecast.sports import compare_outright
+    rows = [{"team": "Arsenal", "title": 0.6, "top_places": 0.9, "relegation": 0.0},
+            {"team": "Liverpool", "title": 0.4, "top_places": 0.8, "relegation": 0.0}]
+    cmp = compare_outright(rows, {"title": {"Arsenal": 1.5, "Liverpool": 3.0}, "relegation": {}, "top_places": 4})
+    assert set(cmp["market"]) == {"title"} and cmp["skipped"] == ["relegation", "top_places"]
+    assert "no prices read for relegation, top_places" in cmp["note"]
+    cmp = compare_outright(rows, {"winner": {"Arsenal": 1.5, "Liverpool": 3.0}})
+    assert set(cmp["market"]) == {"title"}

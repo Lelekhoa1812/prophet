@@ -15,6 +15,7 @@ each scenario's own median path, and the probability-weighted shift at the last 
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import numpy as np
@@ -53,6 +54,22 @@ def _profile(h: int, start: int, ramp: int, end: int | None) -> np.ndarray:
         down = np.clip(1.0 - (k - end) / max(ramp, 1), 0.0, 1.0)
         up = np.minimum(up, down)
     return up
+
+
+_PLAIN_NUMBER = re.compile(r"^\s*([+\-\u2212]?\d+(?:\.\d+)?)\s*%?\s*$")
+
+
+def _plain_number(v: Any) -> Any:
+    """A shift written as text ("+8", "-6", "-8%", "0.25") read as the number it states; anything else is returned as given.
+
+    Round 20261202-133559 (GOLD): the next-call hint carried a text placeholder for the shift, the lead wrote "+8" and "-6",
+    the call was refused ("the shift must be a number"), and the mission left without its scenarios. A signed figure
+    in text is a number; a placeholder such as '<signed per cent>' still is not."""
+    if isinstance(v, str):
+        m = _PLAIN_NUMBER.match(v)
+        if m:
+            return float(m.group(1).replace("\u2212", "-"))
+    return v
 
 
 def _hold_path(s: dict, median: list[float] | None, h: int, name: str) -> dict:
@@ -117,7 +134,7 @@ def validate(scenarios: Any, h: int, dates: list[str] | None, median: list[float
                 raise ValueError(f"scenario {name!r}: shift_path must hold {h} numbers, one per step")
             val = 0.0
         else:
-            val = s.get("shift") if has_abs else s.get("shift_pct")
+            val = _plain_number(s.get("shift") if has_abs else s.get("shift_pct"))
         if not isinstance(val, (int, float)) or isinstance(val, bool) or not np.isfinite(val):
             raise ValueError(f"scenario {name!r}: the shift must be a number")
         # M10-6: a scenario moves the forecast, and the move comes from somewhere a reader can check.

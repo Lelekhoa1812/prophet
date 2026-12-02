@@ -108,3 +108,28 @@ def test_the_same_check_with_less_missing_is_progress():
               "missing": "A required check failed on the evidence: " + g.contracts.summarise(first) + ". Fix it."}
     assert not g._may_block_again([stored, stored], first), "the same text twice still stops"
     assert g._may_block_again([stored, stored], second), "a shorter list of what is missing is progress"
+
+
+class WritingQueue(Queue):
+    def write(self, messages):
+        return "The cash rate is 4.1%."
+
+
+def test_a_finish_while_the_fundamentals_check_still_fails_is_refused_before_it_is_written_or_judged(store, monkeypatch):
+    """Round 20261202-133559 (AUUNEMP, GOLD, SPX, VNUNEMP): after the check had sent a finish back, the planner finished again
+    with the map only planned; each finish cost a written answer and an evaluation and used up a block."""
+    failing = {"name": "fundamentals_covered", "ok": False, "severity": "block",
+               "detail": "Missing: no driver map; scenarios applied 0 of 2"}
+    monkeypatch.setattr(g.prediction_quality, "check_fundamentals", lambda history, goal="": dict(failing))
+    tools = {"a": Tool("a", lambda args, key: {"ok": True}, idempotent=True)}
+    finish = {"action": "finish", "rationale": "done"}
+    met = {"verdict": "met", "answer": "The cash rate is 4.1%.", "reason": "ok"}
+    brain = WritingQueue(plans=[finish] * 30, evals=[met] * 30)
+    goal = "forecast the RBA cash rate for the next 12 months"
+    mid = store.create_mission(goal, {})
+    out = Runtime(store).run(mid, goal_program(goal, tools, brain, GoalConfig(max_iterations=25)))
+    assert out["status"] != "failed", out
+    refused = [h for h in out["result"]["evidence"] if h.get("kind") == "finish_refused" and h.get("standing")]
+    assert len(refused) == g.MAX_STANDING_REFUSALS
+    assert "no driver map" in refused[0]["note"] and "Make that call now" in refused[0]["note"]
+    assert brain.asked.count("eval") < brain.asked.count("plan"), "a refused finish is not sent to the evaluator"

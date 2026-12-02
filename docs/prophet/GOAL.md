@@ -3424,3 +3424,20 @@ took 21 to 70 minutes. 27 sub-agents, 0 met (2 stopped on repeat, 2 out of steps
 (36 %) failed everywhere, down from 66 % in the previous round. Strict ship gate: 1 consecutive 6/6 (needs 3). This round ran on 12670bf and
 lacks the sports-family repair in 1b3dfa1, so the EPL pass here does not yet show that repair working; the next round (on 1b3dfa1) does.
 - Open: sub-agents still do not reach "met" on their own briefs; two rounds more on the same SHA are needed for the gate.
+
+**Mission 11, batch 37 (2026-12-02): round 20261202-133559 (on 1b3dfa1), 1/6, and four repairs.**
+Round -133559: 1/6 (AURATE verified in 14 minutes; AUUNEMP, EPL, GOLD, SPX, VNUNEMP partial on `fundamentals_covered`). The round before
+it, on 12670bf, was 6/6, so the strict ship gate is back to 0 consecutive. 55 sub-agents, 2 met; 672 of 1,015 queries (66 %) failed
+everywhere. A finding, not noise: in four missions the lead finished again after the check had sent a finish back, with the driver
+map only planned or the scenario call refused, and each finish cost a written answer, an evaluation and one of the allowed blocks.
+- **Finish while the check still fails** (AUUNEMP, VNUNEMP, SPX, GOLD): a finish while `fundamentals_covered` still fails on the stored
+  evidence, after it has already sent one finish back, is refused before the answer is written or judged, with what is missing and
+  the call to make; at most four times (`MAX_STANDING_REFUSALS`), then the old path.
+- **GOLD** `scenario_forecast` refused ("the shift must be a number") for "+8" and "-6": the next-call hint carried a text placeholder
+  for the shift. Signed text ("+8", "-6%", a true minus sign) is read as the number it states; a placeholder still is not; the hint now
+  leaves `shift_pct` empty and says it is a signed number.
+- **SPX** `driver_map record` refused a scenario written with scenario_forecast's own fields (`shift_pct`, `why`) for lacking `impact`:
+  the impact is read from those fields.
+- **EPL** `simulate_season` refused three times for `"relegation": {}` and `"top_places": 4` (the number of places, a parameter of its
+  own): a market with no prices is left out with a note and the simulation and the other markets stand; "winner", "top4" and the like
+  are read as title and top_places.

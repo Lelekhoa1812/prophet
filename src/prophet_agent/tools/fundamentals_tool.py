@@ -22,6 +22,7 @@ import json
 import re
 from typing import Any
 
+from prophet_agent.forecast.scenarios import _plain_number
 from prophet_agent.research import driver_families as dfam
 from prophet_agent.runtime.runner import Tool
 from prophet_agent.sandbox.runner import SANDBOX_ROOT
@@ -138,6 +139,13 @@ def _scenario_notes(raw: Any, dropped: list | None = None) -> list[dict]:
         if not isinstance(p, (int, float)) or isinstance(p, bool) or not 0 < p < 1:
             raise ValueError(f"scenario {i}: probability must be between 0 and 1")
         name, impact = _text(s.get("name"), 60), _text(s.get("impact"), 200)
+        if name and not impact:
+            # Round 20261202-133559 (SPX): the scenario carried scenario_forecast's own fields (shift_pct, why) and the map
+            # record was refused for lacking "impact". The impact those fields state is read from them, not asked again.
+            shift = _plain_number(s.get("shift_pct", s.get("shift")))
+            if isinstance(shift, (int, float)) and not isinstance(shift, bool):
+                unit = "% of the base median" if s.get("shift_pct") is not None else " in the series' units"
+                impact = _text(f"{shift:+g}{unit}" + (f": {_text(s.get('why'), 120)}" if s.get("why") else ""), 200)
         if not name or not impact:
             raise ValueError(f"scenario {i}: give a name and the impact on the target (for example '+0.25 pp from May')")
         src = _probability_source(s, f"scenario {i}")

@@ -166,6 +166,7 @@ REPAIR_CALLS = 8          # one extra allowance, granted once, when a blocked an
 # lacking a "high-risk:" rationale. A request that asks to be asked is the person's own decision that the question is worth it.
 ASKED_TO_ASK = re.compile(r"\bask me\b|\bcheck with me\b|\bconfirm with me\b", re.I)
 CLAIM_REWRITES = 2       # composer rewrites for an answer claim the stored output does not support
+MAX_STANDING_REFUSALS = 4   # finishes refused while the fundamentals check, already sent back once, still fails on the stored evidence
 MAX_PREMATURE_FINISHES = 2  # round 3, A5-04: finishes refused for checklist items still to do, per run, before the evaluator judges
 MAX_REJECTED_FINISHES = 5  # finishes the evaluator may reject in a row before the work is written up as it stands
 PIVOT_AFTER_REJECTIONS = 3  # rejections in a row that first turn into a change of strategy
@@ -3854,13 +3855,30 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             # Round 3, A5-04: live, a forecast was finished with the checklist's data scan and forecast still undone, and the
             # evaluator wrote a verdict on it. A finish with items still to do is refused here, before the evaluator is asked,
             # and the refusal names the next item. Decided from the stored history, so a resumed run refuses the same finish.
-            refused = sum(1 for h in history if h.get("kind") == "finish_refused")
+            refused = sum(1 for h in history if h.get("kind") == "finish_refused" and not h.get("standing"))
             items = contracts.progress(history, run_root=SANDBOX_ROOT, wants_files=bool(FILES_GOAL.search(goal)),
                                        external=bool(EXTERNAL_GOAL.search(goal)), asks=bool(ASKED_TO_ASK.search(goal)))
             nxt = next((it["item"] for it in items if it.get("status") != "done"), None)
             if nxt and refused < MAX_PREMATURE_FINISHES:
                 history.append({"kind": "finish_refused", "rationale": plan.get("rationale", ""), "next": nxt,
                                 "note": f"the work is not finished: '{nxt}' is still to do. Do it before finishing."})
+                continue
+        # Round 20261202-133559 (AUUNEMP, GOLD, SPX, VNUNEMP): after the fundamentals check had sent a finish back, the planner
+        # finished again with the driver map only planned or the scenario call refused. Each finish cost a written answer and an
+        # evaluation, and each one the check refused used up one of the blocks; the answer left partial with the map never
+        # recorded and the scenarios never run. A finish while that check still stands on the stored evidence is refused here,
+        # before the answer is written, with what is missing and the call to make. A few times only: a planner that cannot
+        # act on it leaves through the checks below, as before.
+        if (plan["action"] == "finish" and cfg.depth == 0 and FORECAST_GOAL.search(goal)
+                and not (at_part_end or spent or cfg.finish_now or last)):
+            standing = contracts.blocking([c for c in [prediction_quality.check_fundamentals(history, goal)] if c])
+            if standing and sum(1 for h in history if h.get("kind") == "finish_refused" and h.get("standing")) < MAX_STANDING_REFUSALS \
+                    and any(h.get("kind") == "evaluation" and "fundamentals_covered" in (h.get("contract") or []) for h in history):
+                history.append({"kind": "finish_refused", "standing": True, "rationale": plan.get("rationale", ""),
+                                "next": "the fundamentals check",
+                                "note": "the finish is refused: the fundamentals check still fails on the stored evidence, and "
+                                        "finishing again does not change it. " + contracts.summarise(standing)
+                                        + " Make that call now."})
                 continue
         # The evaluator is a judgement on a finished piece of work, so it runs when the planner says it is done, or on the
         # last step of this run to turn whatever was found into an answer or a checkpoint. Between those, it only costs time.

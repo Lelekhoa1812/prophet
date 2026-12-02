@@ -999,11 +999,12 @@ def _scenario_skeleton(flat: list[dict]) -> str:
             continue
         rows.append({"name": str(x.get("name"))[:60], "probability": x["probability"],
                      "probability_source": x.get("probability_source") or "judgement",
-                     "evidence": str(x.get("evidence"))[:60], "shift_pct": "<signed per cent of the base median, traced>"})
+                     "evidence": str(x.get("evidence"))[:60], "shift_pct": None})
     if not rows:
         return ""
     return (". Next call, with your own shift for each: scenario_forecast " + json.dumps({"pack": pack, "scenarios": rows})
-            + " (probabilities together at most 1)")
+            + " (shift_pct is a signed number, per cent of the base median, for example -8, each read from a tool output; "
+            "probabilities together at most 1)")
 
 
 def check_fundamentals(history: Any, goal: str = "") -> dict | None:
