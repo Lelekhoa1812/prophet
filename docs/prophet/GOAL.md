@@ -3571,3 +3571,15 @@ of calls; 205 of 752 queries (27 %) failed everywhere, the lowest yet (59 % to 7
   It now reads both; the compact form is coherent when its outcomes sum within 0.12 of 1. A thin or incoherent market still does not
   count.
 Strict ship gate: 0 consecutive 6/6 on current code (5/6 four times running on healthy chains).
+
+**Mission 11, batch 48 (2026-12-03): round 20261203-014253 (on cff302b), 4/6 on a healthy chain.**
+Round -014253: 4/6 (AURATE, EPL, SPX, VNUNEMP verified; AUUNEMP, GOLD partial); the largest model served 95 % of calls; 528 of 802
+queries (66 %) failed everywhere; 2 of 23 sub-agents met. Both partials are repeated failing cells, "the analysis kept repeating the
+same step":
+- **GOLD** `prepare_series(s.reset_index(), value=..., time='date')` raised a bare `KeyError: 'date'` four times (the reset frame's
+  date column is called `index`). `prepare_series` now takes the dates from a DatetimeIndex or from the table's one datetime column when
+  `time` is not a column, and otherwise raises a ValueError that lists the columns the table has.
+- **AUUNEMP** a filter of an ABS table on `TSEST == '20'` (text) matched no rows (the column is numeric) and `iloc[-1]` raised
+  "single positional indexer is out-of-bounds" twice. The cell had printed `SA series rows: 0` first, so this is the lead's own error
+  and no code changed.
+Strict ship gate: 0 consecutive 6/6 on current code (4/6 here). Round -004721's EPL repair (0cad381) is in this round's successor.

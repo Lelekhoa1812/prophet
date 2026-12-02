@@ -1558,6 +1558,26 @@ def _infer_freq(idx: pd.DatetimeIndex) -> str | None:
     return None
 
 
+def _table_with_columns(data: pd.DataFrame, value: str, time: str) -> pd.DataFrame:
+    """The table with a ``time`` column and a ``value`` column, or an error that names the columns it has.
+
+    Live GOLD (round 20261203-014253): ``prepare_series(s.reset_index(), value=..., time='date')`` raised a bare ``KeyError: 'date'``
+    four times in a row (the frame's date column was called ``index``) and the cell was stopped as a repeat. The dates may sit in
+    a DatetimeIndex, or in the one datetime column of the table whatever it is called; both are the time column. Anything else
+    is refused with the columns listed, so the next call can name one."""
+    if time not in data.columns:
+        stamps = [c for c in data.columns if pd.api.types.is_datetime64_any_dtype(data[c])]
+        if isinstance(data.index, pd.DatetimeIndex):
+            data = data.rename_axis(time).reset_index()
+        elif len(stamps) == 1:
+            data = data.rename(columns={stamps[0]: time})
+    missing = [c for c in (value, time) if c not in data.columns]
+    if missing:
+        raise ValueError(f"prepare_series: the table has no column {missing[0]!r}; its columns are {[str(c) for c in data.columns][:12]}"
+                         "; pass value= and time= as two of them")
+    return data
+
+
 def prepare_series(data: Any, value: str | None = None, time: str | None = None, *, freq: str | None = None,
                    agg: str | None = None, max_short_gap: int | None = None, trim_tail: bool = True,
                    entity: str | None = None, key: Any = None, closed: list[str] | None = None) -> tuple[pd.Series, dict]:
@@ -1602,6 +1622,8 @@ def prepare_series(data: Any, value: str | None = None, time: str | None = None,
                                  f"{ {k: len(v) for k, v in data.items()} }") from None
         if value is None or time is None:
             raise ValueError("give value= and time= column names when passing a table")
+        if isinstance(data, pd.DataFrame):
+            data = _table_with_columns(data, value, time)
         data, agg = _panel_guard(data, time, value, agg, entity, key)
         num, _ = to_number(data[value])
         ts, _ = to_datetime(data[time])
