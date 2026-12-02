@@ -3632,3 +3632,10 @@ newest-level check failed.
 Strict ship gate: 0 consecutive 6/6 on current code. Five rounds in the last six were 5/6 on a healthy chain, each missing a different
 mission for a different cause, and every cause that was a harness fault has been repaired; what remains is the lead reading or
 printing a figure it then writes.
+
+**Mission 11, batch 53 (2026-12-03): round 20261203-064451 (on 6a3761a), 5/6 on a chain at 91 % largest model.**
+Round -064451: 5/6 (AURATE, AUUNEMP, GOLD, SPX, VNUNEMP verified; EPL partial). 1,261 queries, 907 failing everywhere (72 %), 5 of 41
+sub-agents met. Batches 51 and 52 held: no per cent, base-case or other-economy check failed, and VNUNEMP verified.
+- **EPL**: "Forest 14th (45.2 pts)" in the outside-context bullets. The simulation table printed Forest 12th on 46.5 points; no tool
+  printed 45.2 anywhere in the run. The lead wrote a number it had not read, so the check was right and no code changed.
+Strict ship gate: 0 consecutive 6/6 on current code. The remaining misses are the lead writing figures from memory into prose.
