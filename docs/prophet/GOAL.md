@@ -3490,3 +3490,15 @@ calls (`round_models.py`), between the 62 % round (1/6) and the 73 % round (2/6)
 - Not repaired: AUUNEMP's `answer_market_price` ("a 30 % chance of an RBA cut" against stored prices of 99.0, 78.5 ... %) is a figure no
   tool printed, so the check stands; VNUNEMP passed `carry` to `load_series` instead of the sandbox call four times and read the same
   observation three times (a weaker-model fault, on a chain that was 58 % the largest model).
+
+**Mission 11, batch 41 (2026-12-02): round 20261202-180609 (on 56dac92), 3/6 on a healthy chain.**
+Round -180609: 3/6 (AUUNEMP, EPL, VNUNEMP verified; AURATE, GOLD, SPX partial). The largest model served 94 % of calls, so the score is
+the code's and the search's: 695 of 883 queries (79 %) failed everywhere, the worst yet, and 3 of 40 sub-agents met. No mission paused
+for a question (the sub-agent refusal of batch 40 held), EPL verified for the first time since the 12:25 round, and VNUNEMP verified
+with the carry and ledger repairs in place. The three partials are checks that held on real faults:
+- **AURATE** `answer_market_price`: a scenario "Market pricing baseline" at 50 % labelled `market`, citing the bank-bill benchmark, which
+  states no probability; the stored prediction-market prices were 99.0, 78.5, 72.5 ... %. The 50 % was the lead's own figure.
+- **GOLD** one figure (5,100) no tool printed. **SPX** `scenarios_traced`: two shifts cite "a3 FOMC dot plot" and "a4 risk_regime GPR
+  acts p69" (sub-agent names), not a call this mission returned.
+Strict ship gate: 0 consecutive 6/6 (3/6 on a healthy chain, 6/6 on 12670bf, 12:25). Open: the search cascade (79 % failing) and
+leads that label a judgement as a market or cite sub-agent names as evidence.
