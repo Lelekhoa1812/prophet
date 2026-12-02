@@ -163,3 +163,10 @@ def test_a_total_return_in_an_outside_note_is_not_a_total_of_the_horizon():
             'above the forecast median.')
     assert grounding.claimed_totals(text) == []
     assert grounding.claimed_totals("The total over the horizon is 91,000 points.")
+
+
+def test_a_hyphenated_total_return_index_is_not_a_total_of_the_horizon():
+    """Round 20261202-190732 (SPX): 'not the official S&P 500 total-return index' held the answer partial (answer_total_withheld)."""
+    from prophet_agent.runtime import grounding
+    text = "The series is a monthly average of daily closes (Shiller/FRED splice), not the official S&P 500 total-return index."
+    assert grounding.claimed_totals(text) == []

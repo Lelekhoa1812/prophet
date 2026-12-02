@@ -1410,6 +1410,25 @@ def check_frame(history, run_root) -> dict | None:
                   "forecasting", "warn")
 
 
+def _source_from_saved_run(args: dict, run_root) -> bool:
+    """Whether a forecast read its series from a file a sandbox run saved (source {run_id, file}) that exists on disk.
+
+    Panel round 20261202-190732 (AUUNEMP): the lead delegated the data inspection to an analyst, its own first sandbox call
+    failed, and it forecast from the analyst's saved series_final.json. The analyst's runs are not in the lead's history, so
+    data_inspected failed and the answer stayed partial although the data had been profiled and prepared. A series file that a
+    run saved is the evidence that the data was inspected; a forecast on a typed-in or missing file does not have it."""
+    src = args.get("source") if isinstance(args, dict) else None
+    if not (isinstance(src, dict) and run_root is not None):
+        return False
+    run_id, name = src.get("run_id"), src.get("file")
+    if not (isinstance(run_id, str) and isinstance(name, str)) or not run_id or ".." in run_id or ".." in name or name.startswith("/"):
+        return False
+    try:
+        return (Path(run_root) / run_id / name).is_file()
+    except OSError:
+        return False
+
+
 def check_evidence(history, *, run_root=None) -> list[dict]:
     """Checks on a mission's observations, in order. Never raises: a missing or malformed piece skips its check."""
     obs = [h for h in history if isinstance(h, dict)] if isinstance(history, list) else []
@@ -1427,7 +1446,7 @@ def check_evidence(history, *, run_root=None) -> list[dict]:
 
     if forecasts:
         delivered = forecasts[-1][0]      # the forecast that stands must follow an inspection, so a re-run after one repairs it
-        inspected = any(i < delivered for i in inspections)
+        inspected = any(i < delivered for i in inspections) or _source_from_saved_run(forecasts[-1][2], run_root)
         checks.append(_check("data_inspected", inspected,
                              "the data was inspected before the forecast that stands" if inspected
                              else "the forecast was run before any sandbox or data inspection step succeeded"))

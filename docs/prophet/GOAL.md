@@ -3502,3 +3502,16 @@ with the carry and ledger repairs in place. The three partials are checks that h
   acts p69" (sub-agent names), not a call this mission returned.
 Strict ship gate: 0 consecutive 6/6 (3/6 on a healthy chain, 6/6 on 12670bf, 12:25). Open: the search cascade (79 % failing) and
 leads that label a judgement as a market or cite sub-agent names as evidence.
+
+**Mission 11, batch 42 (2026-12-02): round 20261202-190732 (on 56dac92), 4/6 on a healthy chain.**
+Round -190732: 4/6 (AURATE, EPL, GOLD, VNUNEMP verified; AUUNEMP, SPX partial). The largest model served 93 % of calls. Three of the
+six that failed in the previous round on the same commit (AURATE, GOLD) verified this time, so the leads' labelling faults are
+intermittent, not constant. 458 of 969 queries (47 %) failed everywhere (79 % before), 3 of 37 sub-agents met. Both partials were
+harness faults, repaired:
+- **SPX** `answer_total_withheld`: "not the official S&P 500 total-return index" was read as a headline total of the horizon. The
+  label pattern accepted "total return" and not "total-return"; it now takes either.
+- **AUUNEMP** `data_inspected`: the lead delegated the profiling to an analyst, its own first sandbox call failed, and it forecast from
+  the analyst's saved `series_final.json`. The analyst's runs are not in the lead's history, so the check said the data was never
+  inspected. A forecast whose source is a file a sandbox run saved (run folder and file exist, no path escape) now counts as inspected;
+  a typed-in or missing file still does not.
+Strict ship gate: 0 consecutive 6/6 on current code (4/6 and 3/6 on healthy chains).

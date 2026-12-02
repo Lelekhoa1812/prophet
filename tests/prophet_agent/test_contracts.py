@@ -331,6 +331,21 @@ def test_failed_inspection_does_not_count_as_data_inspected():
     assert _by_name(check_evidence(history), "data_inspected")["ok"] is False
 
 
+def test_a_forecast_from_a_saved_run_file_counts_as_data_inspected(tmp_path):
+    """Round 20261202-190732 (AUUNEMP): an analyst inspected the data, the lead's own sandbox call failed, and it forecast from the
+    analyst's saved series file. The analyst's runs are not in the lead's history."""
+    (tmp_path / "an1" / "out").mkdir(parents=True)
+    (tmp_path / "an1" / "out" / "series.json").write_text("[1, 2, 3]")
+    src = {"run_id": "an1", "file": "out/series.json"}
+    fc = _tool("timesfm_forecast", _forecast_result(), {"source": src, "horizon": HORIZON})
+    history = [_tool("sandbox_python", error="boom"), _tool("backtest_series", _backtest()), fc]
+    assert _by_name(check_evidence(history, run_root=tmp_path), "data_inspected")["ok"] is True
+    missing = _tool("timesfm_forecast", _forecast_result(), {"source": {"run_id": "an1", "file": "out/nope.json"}, "horizon": HORIZON})
+    assert _by_name(check_evidence([_tool("sandbox_python", error="boom"), missing], run_root=tmp_path), "data_inspected")["ok"] is False
+    escape = _tool("timesfm_forecast", _forecast_result(), {"source": {"run_id": "..", "file": "x"}, "horizon": HORIZON})
+    assert _by_name(check_evidence([escape], run_root=tmp_path), "data_inspected")["ok"] is False
+
+
 def test_no_forecast_yet_warns_forecast_exists_and_blocks_nothing():
     checks = check_evidence([_inspect(), _tool("backtest_series", _backtest())])
     c = _by_name(checks, "forecast_exists")
