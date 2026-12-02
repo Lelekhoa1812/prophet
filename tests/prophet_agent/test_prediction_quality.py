@@ -263,6 +263,17 @@ def test_forecasts_old_sources_and_other_targets_do_not_count():
     assert not c["ok"] and c["severity"] == "warn"
 
 
+def test_a_level_a_source_gives_for_another_economy_is_not_the_targets_newest_level():
+    """Round 20261203-023953 (AURATE): a South Korea export article said "Indonesia had previously increased its interest rate by
+    +25bps to 6.00%" and the finish was held for Australia's cash rate not starting from 6.00."""
+    goal = "Find Australia's official interest rate (the Reserve Bank of Australia cash rate target) and forecast it"
+    abroad = "Indonesia had previously increased its interest rate by +25bps to 6.00%, the fourth rise this cycle."
+    assert pq.check_newest_level([news("2026-12-01", abroad), rate_pack(4.86, 4.83, "2026-11-30")], goal) is None
+    home = "The RBA lifted the cash rate to 5.10 per cent."
+    c = pq.check_newest_level([news("2026-12-01", home), rate_pack(4.86, 4.83, "2026-11-30")], goal)
+    assert c is not None and not c["ok"]
+
+
 def band_pack(lo, hi, h=12):
     p = pack([5.0] * h)
     p["full"]["forecast"]["quantiles"] = {"0.1": [lo] * h, "0.9": [hi] * h}

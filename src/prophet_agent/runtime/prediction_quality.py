@@ -1181,6 +1181,30 @@ _LEVEL_FUTURE = re.compile(r"\b(?:expect\w*|forecast\w*|predict\w*|project\w*|wi
                            r"should|tip\w*|bet\w*|price[sd]? in|anticipat\w*|see[sn]?|if)\b", re.I)
 _LEVEL_SUBGROUP = re.compile(r"\byouth|urban|rural|women|men\b|female|male|underemployment|participation", re.I)
 LEVEL_SEVERITY = {"policy_rate": "block", "labour_market": "warn"}
+# Round 20261203-023953 (AURATE): "Indonesia had previously increased its interest rate by +25bps to 6.00%", in an article about South
+# Korea's exports, was read as the newest level of Australia's cash rate and held the finish. A sentence that names an economy the goal
+# does not name is about that economy's rate, not the target's.
+_ECONOMIES = ("australia|new zealand|united states|america|canada|mexico|brazil|argentina|chile|colombia|peru|united kingdom|"
+              "britain|england|euro area|eurozone|germany|france|italy|spain|netherlands|sweden|norway|denmark|switzerland|poland|"
+              "hungary|czech|turkey|russia|ukraine|south africa|nigeria|egypt|israel|saudi|india|pakistan|bangladesh|sri lanka|china|"
+              "hong kong|taiwan|japan|south korea|korea|indonesia|malaysia|singapore|thailand|vietnam|philippines|cambodia")
+_ADJECTIVES = {"australia": "australian", "indonesia": "indonesian", "china": "chinese", "japan": "japanese", "india": "indian",
+               "canada": "canadian", "mexico": "mexican", "brazil": "brazilian", "korea": "korean", "vietnam": "vietnamese",
+               "thailand": "thai", "turkey": "turkish", "russia": "russian", "britain": "british", "germany": "german"}
+_ECONOMY = re.compile(rf"\b(?:{_ECONOMIES}|{'|'.join(_ADJECTIVES.values())})\b|\bu\.s\.", re.I)
+
+
+def _names_another_economy(sentence: str, goal: str) -> bool:
+    """Whether the sentence names an economy that the goal does not."""
+    wanted = (goal or "").lower()
+    for m in _ECONOMY.finditer(sentence):
+        word = m.group(0).lower()
+        stem = next((k for k, a in _ADJECTIVES.items() if a == word), word)
+        home = (stem == "australia" and "rba" in wanted) or (
+            stem in ("u.s.", "united states", "america") and re.search(r"\b(?:us|u\.s\.|fed|federal)\b", wanted))
+        if stem not in wanted and word not in wanted and not home:
+            return True
+    return False
 
 
 def _dated_texts(x: Any, out: list[tuple[str, str, str]], depth: int = 0) -> None:
@@ -1202,7 +1226,7 @@ def _dated_texts(x: Any, out: list[tuple[str, str, str]], depth: int = 0) -> Non
             _dated_texts(v, out, depth + 1)
 
 
-def newest_levels(history: Any, domain: str, after: str) -> list[dict]:
+def newest_levels(history: Any, domain: str, after: str, goal: str = "") -> list[dict]:
     """Levels of the target that sources dated after ``after`` report as set or released (not forecast), newest first:
     {value, date, url, quote}."""
     target = _LEVEL_TARGET.get(domain)
@@ -1219,6 +1243,8 @@ def newest_levels(history: Any, domain: str, after: str) -> list[dict]:
                 continue
             for sentence in re.split(r"(?<=[.!?])\s+|\n+", text):
                 if not target.search(sentence) or _LEVEL_FUTURE.search(sentence) or _LEVEL_SUBGROUP.search(sentence):
+                    continue
+                if _names_another_economy(sentence, goal):
                     continue
                 m = _LEVEL_SET.search(sentence)
                 if m:
@@ -1256,7 +1282,7 @@ def check_newest_level(history: Any, goal: str = "") -> dict | None:
         end, last_v, first = str(last["date"])[:10], float(last["value"]), float(fc["point"][0])
     except (KeyError, TypeError, ValueError, IndexError):
         return None
-    levels = newest_levels(history, domain, end)
+    levels = newest_levels(history, domain, end, goal)
     if not levels:
         return None
     counts: dict[float, int] = {}

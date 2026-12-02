@@ -19,6 +19,7 @@ data/research_panel/ (git-ignored).
 """
 from __future__ import annotations
 
+import re
 import argparse
 import collections
 import json
@@ -65,7 +66,9 @@ PANEL: dict[str, dict] = {
 
 UNATTENDED_REPLY = ("Nobody can upload a file in this run. Keep researching public sources and use the data you can find. "
                     "Do not use synthetic or approximate data in place of the real series.")
-AVOID = ("upload", "synthetic", "approximat", "provide your own", "i'll provide", "i will provide", "api key")
+AVOID = ("upload", "synthetic", "approximat", "provide your own", "i'll provide", "i will provide", "api key",
+         # Round 20261203-023953 (EPL): "Custom selection - I will list the clubs I want in a follow-up" waits for a person.
+         "i will list", "i'll list", "in a follow-up")
 
 
 SHORTCUT = ("deliver now", "deliver as is", "finish now", "stop here", "stop now", "skip", "no further", "without testing",
@@ -98,6 +101,12 @@ def _pick_many(options: list[dict]) -> list[str]:
     """Every usable option of a multiple-choice question (round 22, EPL: "which clubs to keep" was answered with the first
     club only, so the forecast covered one contender)."""
     usable = _usable(options)
+    # Round 20261203-023953 (EPL): "Top 6", "Top 8", "All 20 clubs" and "Custom selection" were all ticked; the options were nested
+    # scales of one choice, the lead read a contradiction as no answer and the mission ended partial. When one option takes all of
+    # the others in ("All 20 clubs"), that option is the answer.
+    wide = [o for o in usable if re.match(r"\s*(?:all|every|full)\b", str(o.get("label", "")), re.I)]
+    if wide:
+        return [wide[0].get("label")]
     return [o.get("label") for o in usable] or [UNATTENDED_REPLY]
 
 

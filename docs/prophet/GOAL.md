@@ -3583,3 +3583,19 @@ same step":
   "single positional indexer is out-of-bounds" twice. The cell had printed `SA series rows: 0` first, so this is the lead's own error
   and no code changed.
 Strict ship gate: 0 consecutive 6/6 on current code (4/6 here). Round -004721's EPL repair (0cad381) is in this round's successor.
+
+**Mission 11, batch 49 (2026-12-03): round 20261203-023953 (on 0cad381), 3/6 on a healthy chain.**
+Round -023953: 3/6 (AUUNEMP, GOLD, SPX verified; AURATE, EPL, VNUNEMP partial); the largest model served 91 % of calls; 1,605 queries, 1,006
+failing everywhere (63 %), 52 sub-agents, 3 met; 92 minutes. Three different misses, two of them harness faults:
+- **AURATE** `newest_level_used` (a block): a South Korea export article said "Indonesia had previously increased its interest rate by
+  +25bps to 6.00%", and the check read it as the newest level of Australia's cash rate. A sentence that names an economy the goal does not
+  name (about 60 countries and their adjectives; "RBA" is Australia; "Fed"/"US" is the United States) is now skipped, so it is about that
+  economy's rate. The two figures `2008-09-30` and `2009-04-30` were unverified dates of the lead's own.
+- **EPL** the lead asked which clubs to keep (Top 6, Top 8, All 20, Custom selection) and the panel's stand-in ticked all four; the lead
+  read a contradiction as no answer. The panel now answers a multiple choice of nested scales with the widest option ("All 20 clubs"), and
+  an option that waits for a person ("I will list ... in a follow-up") is never picked. This is the unattended panel's answer, not the
+  product's.
+- **VNUNEMP** a base scenario with `shift_pct=0` refused, no scenario applied, and an outlier share of 3.7 % where the scan measured
+  1.3 to 18.5 %. The lead's own errors; not repaired.
+Strict ship gate: 0 consecutive 6/6 on current code (3/6 here; 4/6, 5/6, 5/6, 5/6 before it). Batch 47's EPL repair (a liquid prediction
+market counts) was in this round, and EPL did not fail on it.

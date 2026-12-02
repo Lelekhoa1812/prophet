@@ -21,3 +21,15 @@ def test_a_univariate_shortcut_is_not_picked_even_when_marked():
     assert panel._pick(opts) == "Download the yield and test it"
     assert panel._pick([{"label": "Deliver now", "description": ""}, {"label": "Keep testing (Recommended)",
                                                                        "description": ""}]) == "Keep testing (Recommended)"
+
+
+def test_a_multiple_choice_of_nested_scales_is_answered_with_the_widest_and_never_waits_for_a_person():
+    """Round 20261203-023953 (EPL): Top 6, Top 8, All 20 clubs and Custom selection were all ticked and the mission ended partial."""
+    panel = _panel()
+    opts = [{"label": "Top 6 by current points", "description": "Arsenal, Liverpool ..."},
+            {"label": "Top 8 by current points", "description": "Adds Bournemouth, Brentford"},
+            {"label": "All 20 clubs", "description": "Full league table with every club's points path"},
+            {"label": "Custom selection", "description": "I will list the clubs I want in a follow-up"}]
+    assert panel._pick_many(opts) == ["All 20 clubs"]
+    flat = [{"label": "Arsenal", "description": ""}, {"label": "Chelsea", "description": ""}]
+    assert panel._pick_many(flat) == ["Arsenal", "Chelsea"]
