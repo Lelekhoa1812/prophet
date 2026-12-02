@@ -39,6 +39,7 @@ PANELS = DATA / "research_panel"
 PORT = int(os.environ.get("PROPHET_API_PORT", "8010"))
 BASE = f"http://127.0.0.1:{PORT}"
 PYTHON = ROOT / ".venv" / "bin" / "python"
+MAX_WAIT_S = 6 * 3600     # the longest a round waits for the first model; after that it runs on what answers
 
 
 def log(msg: str) -> None:
@@ -54,6 +55,25 @@ def healthy() -> bool:
         with urllib.request.urlopen(f"{BASE}/api/health", timeout=5) as r:
             return r.status == 200
     except OSError:
+        return False
+
+
+def top_model_down() -> bool:
+    """True when the first model of the chain is not answering. Any trouble reading the answer is "not down": a setup problem
+    must not hold the rounds back.
+
+    Motivation vs Logic
+    Motivation: on 2026-12-02 the largest model answered HTTP 503 for over two hours; rounds on the remaining models scored 0/6 and
+    1/6 against 6/6 with the largest model serving 89 % of calls, so those rounds said nothing about the code and spent the keys.
+    Logic: one tiny completion for that model (prophet_agent.nim.probe.top_model_state); a round starts when it answers."""
+    try:
+        sys.path.insert(0, str(ROOT / "src"))
+        from prophet_agent.nim import NimClient
+        from prophet_agent.nim.probe import top_model_state
+        with NimClient.from_env() as client:
+            return top_model_state(client) == "down"
+    except Exception as exc:        # noqa: BLE001 - a broken probe never stops the loop
+        log(f"the first-model check could not run ({type(exc).__name__}); starting the round")
         return False
 
 
@@ -168,6 +188,11 @@ def main(argv: list[str]) -> int:
     while not STOP.exists() and (args.rounds == 0 or done < args.rounds):
         while panel_running():          # a round started by hand finishes first
             time.sleep(30)
+        waited = 0
+        while not STOP.exists() and waited < MAX_WAIT_S and top_model_down():
+            log("the first model of the chain is not answering; no round until it does (checked every 10 minutes)")
+            time.sleep(600)
+            waited += 600
         sync_api(state)
         started = datetime.now()
         log(f"round starts on {state['api_sha'][:7]}")

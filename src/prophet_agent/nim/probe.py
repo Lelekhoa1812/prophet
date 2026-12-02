@@ -79,6 +79,29 @@ def probe_models(client: NimClient, *, thinking: bool) -> list[dict]:
     return rows
 
 
+HEALTH_PROMPT = [{"role": "user", "content": "Reply with the word ok."}]
+
+
+def top_model_state(client: NimClient, *, budget_s: float = 60.0) -> str:
+    """"up", "down" or "unknown" for the first model of the chain, from one tiny completion (no failover, no retries).
+
+    Round 20261202-152245: the largest model answered HTTP 503, every call fell to the smaller models, and the round scored 0/6
+    where rounds with 89 % of calls on the largest model scored 6/6. A round on a chain without its first model measures the
+    service, not the code. A 429 is a model in demand and counts as up; a verified answer is up; a server error, or no answer in
+    the budget, is down; a refused key or an unconfigured pool is unknown, so a setup problem never holds a round back."""
+    row = client.check_model(DEFAULT_CHAIN[0], HEALTH_PROMPT, max_tokens=16, budget_s=budget_s)
+    if row.get("status") == "verified":
+        return "up"
+    code = row.get("http_status")
+    if code == 429:
+        return "up"
+    if isinstance(code, int) and (code >= 500 or code in (408, 425)):
+        return "down"
+    if code is None and row.get("error"):
+        return "down"
+    return "unknown"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="prophet_agent.nim.probe")
     parser.add_argument("what", choices=["keys", "models"])

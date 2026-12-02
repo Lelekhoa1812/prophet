@@ -3452,3 +3452,24 @@ Round -144026: no mission verified (AURATE, AUUNEMP, SPX `waiting_user` after 25
   never extracted"; EPL: the 22-page simulation result read in part, the answer never written). A blanket refusal of a repeated
   finish would also stop the answer-wording fixes that need one, so this stays a planner behaviour to watch. VNUNEMP repeated a sandbox
   step that failed for a missing carried file.
+
+**Mission 11, batch 39 (2026-12-02): round 20261202-152245 (on d34caf9), 0/6, and why it says nothing about the code.**
+Round -152245: 0/6 verified (AURATE, AUUNEMP, GOLD, SPX, VNUNEMP partial; EPL waiting_user), and in three missions no forecast had
+been built when they ended. Search was healthy (23 of 136 queries failed everywhere). The cause is the model service. The share of
+model calls the largest model of the chain served (data/usage.sqlite, `scripts/workflows/round_models.py`):
+| round | commit | largest model's share | verified |
+| 20261202-095821 | 1ccd53e | 73 % | 2/6 |
+| 20261202-112638 | 2f26f1d | 80 % | 5/6 |
+| 20261202-122544 | 12670bf | 89 % | 6/6 |
+| 20261202-133559 | 1b3dfa1 | 62 % | 1/6 |
+| 20261202-144026 | 1583e97 | 1 % | 0/6 |
+| 20261202-152245 | d34caf9 | 2 % | 0/6 |
+From about 14:30 the largest model answered HTTP 503 on every key (a live check at 16:25 said down), every call fell to the 120B and
+30B models, and those omit required fields (about 850 replies refused for a missing `args` in one round) and skip steps. Rounds on
+a chain without its first model measure the service and spend the keys, so they do not count for or against the strict ship gate.
+- **The loop waits for the first model** (`panel_loop.py`, `nim.probe.top_model_state`): before a round, one tiny completion for the
+  first model of the chain; a server error or no answer holds the round back, rechecked every 10 minutes, for at most six hours, and
+  a 429 or a refused key never holds it back.
+- **`round_models.py`** prints each round's model mix beside its verified count, so a round is read with the service it ran on.
+- Repairs of batches 37 and 38 (standing fundamentals refusal, signed-text shifts, impact from shifts, empty outright markets, lane
+  evaluators not asking) have not yet been seen live on a healthy chain: the 12:25 round, the last healthy one, predates them.
