@@ -244,3 +244,13 @@ def test_an_outright_market_with_no_prices_is_left_out_not_a_refusal_of_the_whol
     assert "no prices read for relegation, top_places" in cmp["note"]
     cmp = compare_outright(rows, {"winner": {"Arsenal": 1.5, "Liverpool": 3.0}})
     assert set(cmp["market"]) == {"title"}
+
+
+def test_a_scenario_end_after_the_horizon_holds_the_shift_and_one_before_start_is_refused():
+    """Round 20261202-201223 (VNUNEMP, 8 quarters): "end": 24 was refused, the call was not retried, and no scenario ran."""
+    from prophet_agent.forecast import scenarios as sc
+    base = {"name": "a", "probability": 0.2, "shift_pct": 5, "start": 2, "evidence": "event_calendar step 5"}
+    held = sc.validate([dict(base, end=24)], 8, None)
+    assert held[0].get("end") in (None, 8)
+    with pytest.raises(ValueError, match="end must be a step"):
+        sc.validate([dict(base, end=1)], 8, None)

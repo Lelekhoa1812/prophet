@@ -151,6 +151,10 @@ def validate(scenarios: Any, h: int, dates: list[str] | None, median: list[float
         end = _step_of(s.get("end"), dates, name, "end", last=True)
         if not isinstance(ramp, int) or isinstance(ramp, bool) or not 1 <= ramp <= h:
             raise ValueError(f"scenario {name!r}: ramp must be a whole number of steps from 1 to {h}")
+        # Round 20261202-201223 (VNUNEMP, 8 quarters): end 24 (months) after the horizon refused every scenario, the call was not
+        # retried and the fundamentals check failed on "no scenario run". An end after the last step is the shift held to the end.
+        if isinstance(end, int) and not isinstance(end, bool) and end > h:
+            end = None
         if end is not None and (not isinstance(end, int) or isinstance(end, bool) or not start <= end <= h):
             raise ValueError(f"scenario {name!r}: end must be a step from start to {h}, or left out to hold the shift")
         sd = s.get("shift_sd", 0.3)

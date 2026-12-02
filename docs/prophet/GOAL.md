@@ -3515,3 +3515,13 @@ harness faults, repaired:
   inspected. A forecast whose source is a file a sandbox run saved (run folder and file exist, no path escape) now counts as inspected;
   a typed-in or missing file still does not.
 Strict ship gate: 0 consecutive 6/6 on current code (4/6 and 3/6 on healthy chains).
+
+**Mission 11, batch 43 (2026-12-02): round 20261202-201223 (on efdfcd4), 4/6 on a healthy chain.**
+Round -201223: 4/6 (AURATE, AUUNEMP, EPL, GOLD verified; SPX, VNUNEMP partial). The largest model served 92 % of calls; 7 of 34
+sub-agents met (21 %, the best share yet); 662 of 926 queries (71 %) failed everywhere. This round ran before batch 42's repairs.
+- **VNUNEMP** (8 quarters): every scenario was refused with "end must be a step from start to 8" because the lead wrote `end: 24`
+  (months); it did not retry, so no scenario ran and the fundamentals check failed. An `end` after the last step now holds the shift to
+  the end (`end` left out); an end before `start` is still refused.
+- **SPX** one unverified figure, `2023-12-31`: the lead named a second level shift whose date no tool printed (the scan printed only the
+  first break, 2020-12-31, before its output was cut). A true failure of the check, not repaired.
+Strict ship gate: 0 consecutive 6/6 on current code; the round on 4e62774 (batch 42's repairs) is running.
