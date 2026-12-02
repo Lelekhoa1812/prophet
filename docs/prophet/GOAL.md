@@ -3417,3 +3417,10 @@ Strict ship gate: 0 consecutive 6/6.
   fixtures (fixture_load) and bookmaker price weighting or outright odds (market_prices). Outright odds passed to the simulation count
   as a benchmark when another call read the page they cite. In this round the retry of simulate_season dropped its outright odds (the
   first call was refused for the odds format), so the benchmark gap itself stands: Polymarket's title market was thin.
+
+**Mission 11, batch 36 (2026-12-02): round 20261202-122544 (on 12670bf), the first 6/6.**
+Round -122544: 6/6 (AURATE, AUUNEMP, EPL, GOLD, SPX, VNUNEMP all done_verified; no contract failures, no unverified figures). Missions
+took 21 to 70 minutes. 27 sub-agents, 0 met (2 stopped on repeat, 2 out of steps, 23 other, 26 usable reports); 354 of 987 queries
+(36 %) failed everywhere, down from 66 % in the previous round. Strict ship gate: 1 consecutive 6/6 (needs 3). This round ran on 12670bf and
+lacks the sports-family repair in 1b3dfa1, so the EPL pass here does not yet show that repair working; the next round (on 1b3dfa1) does.
+- Open: sub-agents still do not reach "met" on their own briefs; two rounds more on the same SHA are needed for the gate.
