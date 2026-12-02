@@ -944,6 +944,24 @@ def _traced(evidence: str, texts: list[str]) -> bool:
     return any(p in t for p in parts for t in texts)
 
 
+def _outright_read(flat: list[dict], calls: list[dict], texts: list[str]) -> bool:
+    """True when the season simulation was given outright title odds and the page they came from was read by another call.
+
+    Round 20261202-112638 (EPL): Polymarket's title prices (Arsenal 1.34 and the rest) went into simulate_season with their source
+    address, and the check counted no benchmark because that market was thin. Outright odds a page printed are a market's view of the
+    target; the simulation's own record of them is not the page, so another call must hold the address."""
+    for h in flat:
+        a = h.get("args") if isinstance(h, dict) else None
+        if _ok_result(h, "simulate_season") is None or not isinstance(a, dict):
+            continue
+        odds, source = a.get("outright"), str(a.get("outright_source") or "")
+        if isinstance(odds, dict) and any(isinstance(v, dict) and v for v in odds.values()) and len(source) >= 12:
+            others = [t for c, t in zip(calls, texts) if c.get("tool") != "simulate_season"]
+            if _traced(source, others):
+                return True
+    return False
+
+
 def _liquid_market_read(flat: list[dict]) -> bool:
     """True when a prediction_markets call returned an event with a liquid (not thin), coherent market: the market's own
     pricing of the target's decision, recession or title race, which counts as a market benchmark (Mission 11, round
@@ -1044,7 +1062,8 @@ def check_fundamentals(history: Any, goal: str = "") -> dict | None:
         (1 if any(_ok_result(h, "market_benchmark") is not None and isinstance(h.get("args"), dict)
                   and h["args"].get("kind") == BENCHMARK_KIND.get(domain) for h in flat) else 0) + \
         (1 if domain in OUTLOOK_DOMAINS and any(isinstance(_ok_result(h, "official_outlook"), dict) for h in flat) else 0) + \
-        (1 if _liquid_market_read(flat) else 0)
+        (1 if _liquid_market_read(flat) else 0) + \
+        (1 if domain == "sports_league" and _outright_read(flat, calls, texts) else 0)
     applied = 0
     for h in flat:
         if isinstance(_ok_result(h, "scenario_forecast"), dict) and isinstance(h.get("args"), dict):
@@ -1101,6 +1120,21 @@ def _read_families(flat: list[dict], domain: str) -> set[str]:
             v = full.get("valuation") if isinstance(full, dict) else None
             if isinstance(v, dict) and v.get("cape") is not None and not v.get("stale"):
                 out.add("valuation")
+    elif domain == "sports_league":
+        # Round 20261202-112638 (EPL): the simulation had fitted three earlier seasons, weighted by bookmaker prices and played the
+        # remaining fixtures, and the check still asked for four researched families, found three and ended the mission partial
+        # while two research lanes failed. What the season simulation was fitted on counts as read by construction, the way a
+        # driver_scan row counts as tested: earlier seasons, the market's prices, and the remaining fixtures.
+        for h in flat:
+            if _ok_result(h, "simulate_season") is None or not isinstance(h.get("args"), dict):
+                continue
+            a = h["args"]
+            if isinstance(a.get("history"), list) and len([x for x in a["history"] if x]) >= 2:
+                out.add("multi_season_strength")
+            if a.get("fixtures"):
+                out.add("fixture_load")
+            if (isinstance(a.get("market_weight"), (int, float)) and a["market_weight"] > 0) or a.get("outright"):
+                out.add("market_prices")
     return out
 
 

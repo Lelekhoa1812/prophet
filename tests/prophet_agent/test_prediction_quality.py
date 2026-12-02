@@ -310,3 +310,22 @@ def test_an_answer_cannot_claim_xg_the_fit_did_not_have():
     honest = "No xG columns were available, so the ratings are fitted on goals and two earlier seasons only."
     assert pq.check_league_claims(honest, [_season()]) is None
     assert pq.check_league_claims(claim, []) is None
+
+
+def test_what_the_season_simulation_was_fitted_on_counts_as_read_and_traced_outright_odds_as_a_benchmark():
+    """Round 20261202-112638 (EPL): three earlier seasons, bookmaker weighting, remaining fixtures and Polymarket title prices fed
+    simulate_season; the check counted three families and no benchmark, and the mission ended partial."""
+    from prophet_agent.runtime import prediction_quality as pq
+    sim = {"kind": "tool", "tool": "simulate_season",
+           "args": {"history": ["https://football-data.co.uk/mmz4281/2526/E0.csv", "https://football-data.co.uk/mmz4281/2425/E0.csv"],
+                    "fixtures": "in/fixtures.csv", "market_weight": 1,
+                    "outright": {"title": {"Arsenal": 1.34, "Liverpool": 7.58}},
+                    "outright_source": "https://polymarket.com/event/epl-2027-champion"},
+           "result": {"ok": True, "files": []}}
+    read = pq._read_families([sim], "sports_league")
+    assert {"multi_season_strength", "fixture_load", "market_prices"} <= read
+    page = {"kind": "tool", "tool": "fetch_url", "args": {"url": "https://polymarket.com/event/epl-2027-champion"},
+            "result": {"ok": True, "text": "Arsenal 74%"}}
+    calls, texts = [sim, page], [pq._call_text(sim), pq._call_text(page)]
+    assert pq._outright_read([sim, page], calls, texts)
+    assert not pq._outright_read([sim], [sim], [pq._call_text(sim)])

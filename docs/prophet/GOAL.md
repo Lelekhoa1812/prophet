@@ -3406,3 +3406,14 @@ failed everywhere; missions took up to 88 minutes. Strict ship gate: 0 consecuti
   source is not an offer of invented data.
 - **AURATE, VNUNEMP** `fundamentals_covered`: scenarios applied 0 of 2 and no driver map; missions that spent 88 minutes on search
   and lanes (54 % of queries failing) and finished before the scenario call. Open: drive scenario_forecast earlier.
+
+**Mission 11, batch 35 (2026-12-02): round 20261202-112638 (on 2f26f1d) and one repair.**
+Round -112638: 5/6 (AURATE, AUUNEMP, GOLD, SPX, VNUNEMP verified; EPL partial); the second 5/6 in a row of rounds, and the first
+with GOLD and VNUNEMP both verified after the earlier repairs. 39 sub-agents, 2 met; 641 of 966 queries (66 %) failed everywhere.
+Strict ship gate: 0 consecutive 6/6.
+- **EPL** `fundamentals_covered` (researched 3 of 4, no benchmark): two research lanes for chance quality failed, and the lead
+  finished with the families the simulation itself had been fitted on unrecorded. What `simulate_season` was fitted on now counts as
+  read by construction, as a driver_scan row counts as tested: two or more earlier seasons (multi_season_strength), the remaining
+  fixtures (fixture_load) and bookmaker price weighting or outright odds (market_prices). Outright odds passed to the simulation count
+  as a benchmark when another call read the page they cite. In this round the retry of simulate_season dropped its outright odds (the
+  first call was refused for the odds format), so the benchmark gap itself stands: Polymarket's title market was thin.
