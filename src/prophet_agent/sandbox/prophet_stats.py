@@ -1252,8 +1252,7 @@ class Ledger:
         self._entries.append(entry)
         self._added += 1
 
-    def decide(self, finding_id: str, decision: str | None = None, *, rationale: str | None = None, why: str | None = None,
-               reason: str | None = None, note: str | None = None) -> None:
+    def decide(self, finding_id: str, *text: str, **kw: str) -> None:
         """Record the decision on one scan finding, named by its id (such as "calendar.closed_days"). The stage and the
         finding text (the id, the series it covers and what the scan measured) come from the saved scan, so only the
         decision is written by hand. One call covers every series the finding names.
@@ -1269,7 +1268,11 @@ class Ledger:
             raise ValueError("decide needs a finding id such as 'calendar.closed_days'")
         # Round 20261202-164831 (GOLD): led.decide('schema.bad_frequency', rationale='...') raised a TypeError, the cell failed, and
         # the answer finished partial for the one missing decision. The text of the decision under another name is the decision.
-        decision = next((str(v) for v in (decision, rationale, why, reason, note) if isinstance(v, str) and v.strip()), None)
+        unknown = sorted(set(kw) - {"decision", "rationale", "why", "reason", "note"})
+        if unknown:
+            raise TypeError(f"decide takes the finding id and the decision, not {unknown[0]}=: led.decide(finding_id, '<your decision and why>')")
+        decision = next((str(v) for v in (*text, *(kw.get(k) for k in ("decision", "rationale", "why", "reason", "note")))
+                         if isinstance(v, str) and v.strip()), None)
         if decision is None:
             raise ValueError("decide needs the decision as its second argument: led.decide(finding_id, '<your decision and why>')")
         found, known = _scan_findings(finding_id)

@@ -234,8 +234,12 @@ def test_a_ledger_decision_written_under_another_keyword_is_the_decision():
     led.decide("outliers.share", "kept as real prices")
     decisions = [e["decision"] for e in led.to_dict()]
     assert decisions == ["The series is monthly; the stored frequency label is wrong.", "none", "kept as real prices"]
+    led.decide("schema.other", decision="given by keyword")
+    assert led.to_dict()[-1]["decision"] == "given by keyword"
     with pytest.raises(ValueError, match="decision as its second argument"):
         led.decide("schema.bad_frequency")
+    with pytest.raises(TypeError, match="not stage="):
+        led.decide("schema.bad_frequency", "x", stage="scan")
 
 
 def test_a_change_in_points_in_a_quoted_release_is_not_the_latest_value():
