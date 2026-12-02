@@ -43,8 +43,8 @@ TYPES: dict[str, AgentType] = {t.name: t for t in (
         "policy, weather or news.",
         tools=("web_research", "web_search", "web_fetch", "find_in_page", "extract_page_charts", "download_web_data",
                "download_market_prices", "search_open_data", "download_open_data", "market_benchmark", "official_outlook",
-               "event_calendar", "recession_probability", "prediction_markets", *_COMMON),
-        skills=("web-research-playbook",), steps=14,
+               "event_calendar", "recession_probability", "prediction_markets", "inspect_data", *_COMMON),
+        skills=("web-research-playbook",), steps=20,
         role="You are a research sub-agent. Plan several different angles first, search them together, read the best "
              "passages, follow up on what is missing, and stop when new searches add nothing. Every claim you report has "
              "a source id, a date and a quote that appears in the fetched text. Say what you could not find. Never put a "
@@ -138,7 +138,7 @@ def health(steps: list[dict]) -> dict:
     sub-agent made at least one successful call of its own (what the lead can build on); the web_research calls in its own evidence (seeded
     results from the lead and answered repeats left out) count queries and those that every search backend failed."""
     counts = dict.fromkeys(HEALTH_CLASSES, 0)
-    pivots = queries = failed_queries = sourceless = research_calls = usable = 0
+    pivots = queries = failed_queries = sourceless = research_calls = usable = scaffolds = 0
     for step in steps or []:
         out = step.get("output") if isinstance(step, dict) else None
         if not (isinstance(out, dict) and out.get("kind") == "subagent"):
@@ -173,8 +173,11 @@ def health(steps: list[dict]) -> dict:
             queries += len(res.get("searched_queries") or res.get("queries") or [])
             failed_queries += len(res.get("search_diagnostics") or [])
             sourceless += 0 if res.get("sources") else 1
-        usable += 1 if str(out.get("answer") or "").strip() and own_ok else 0
+        text = str(out.get("answer") or "").strip()
+        if text.startswith("PARTIAL REPORT:"):
+            scaffolds += 1          # the harness's hand-back of what a stopped sub-agent read, not a report it wrote
+        usable += 1 if text and own_ok else 0
     total = sum(counts.values())
     return {"subagents": total, **counts, "met_share": round(counts["met"] / total, 3) if total else None,
-            "usable_reports": usable, "pivots": pivots, "research_calls": research_calls, "research_calls_without_source": sourceless,
+            "usable_reports": usable, "scaffold_reports": scaffolds, "pivots": pivots, "research_calls": research_calls, "research_calls_without_source": sourceless,
             "queries": queries, "queries_failed_everywhere": failed_queries}

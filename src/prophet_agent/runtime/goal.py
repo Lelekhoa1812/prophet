@@ -1812,8 +1812,17 @@ def _pack_pin(history: list[dict], goal: str = "") -> str:
             "produced them were folded into the summary below):\n" + facts + "\n\n") if facts else ""
 
 
-def _eval_messages(goal: str, history: list[dict], memo: Memo, context: str = "") -> list[dict]:
-    system = prompts.current("evaluator").text
+SUB_EVAL_NOTE = (
+    "\n\nYou are judging a sub-agent's report to a lead agent, not a final answer. A brief is met when the findings it asked for "
+    "are there with their sources, and when what is missing is a limit of access that the sub-agent named after real tries: a site "
+    "that answers a bot check or a login, a paid feed, a figure no source publishes, or a search that returned nothing on several "
+    "wordings. Judge met then, and list what could not be established in findings. Judge not_met only when a step that could "
+    "still work was not tried, and name that step."
+)
+
+
+def _eval_messages(goal: str, history: list[dict], memo: Memo, context: str = "", sub: bool = False) -> list[dict]:
+    system = prompts.current("evaluator").text + (SUB_EVAL_NOTE if sub else "")
     channel = "" if "Written answer to judge:" in (context or "") else _answer_channel(history)
     user = (f"Goal:\n{goal}\n\n{context + chr(10) + chr(10) if context else ''}{_health_pin(history)}"
             f"{_pack_pin(history, goal)}{_lane_gaps_pin(history)}{_league_pin(history)}{channel}{_evidence_block(history, memo)}"
@@ -3757,7 +3766,11 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             if stand_in:
                 obs = {"kind": "tool", "tool": name, "args": args, "error": stand_in}     # derived from args and goal: replays alike
             elif name not in tools:
-                obs = {"kind": "tool", "tool": name, "args": args, "error": f"unknown tool {name!r}"}
+                # Round 20261203-093650: nine calls of a researcher to sandbox_python, a tool it was never given, because the
+                # lead's results it starts with came from that tool. The refusal names what the agent may call.
+                have = ", ".join(sorted(tools)[:30])
+                obs = {"kind": "tool", "tool": name, "args": args,
+                       "error": f"unknown tool {name!r}" + (f"; this agent can call: {have}" if have else "")}
             else:
                 if (pos := _repeat_of(name, args, history)) is not None:
                     obs = _repeat_obs(name, args, history, pos)     # not sent again: the earlier result stands
@@ -3800,7 +3813,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 continue
             # Repeating the same call will not help. Judge what was found so far: a best answer, labelled partial,
             # beats an empty "stalled".
-            verdict = ctx.step(f"evalstall:{tag}:{i}", lambda c: brain.decide(_eval_messages(goal, history, memo, context),
+            verdict = ctx.step(f"evalstall:{tag}:{i}", lambda c: brain.decide(_eval_messages(goal, history, memo, context, bool(cfg.depth)),
                                                                           EVAL_SCHEMA, "eval"))
             if cfg.depth > 0:
                 # A sub-agent's report goes to the lead, not to the person: the lead's answer writer turned a stalled research
@@ -3903,7 +3916,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             if prewritten and prewritten.strip():
                 judge_context = ((context + "\n\n") if context else "") + "Written answer to judge:\n" + prewritten.strip()
         eval_schema = SUB_EVAL_SCHEMA if cfg.depth else EVAL_SCHEMA
-        verdict = ctx.step(f"eval:{tag}:{i}", lambda c: brain.decide(_eval_messages(goal, history, memo, judge_context),
+        verdict = ctx.step(f"eval:{tag}:{i}", lambda c: brain.decide(_eval_messages(goal, history, memo, judge_context, bool(cfg.depth)),
                                                                  eval_schema, "eval"))
         # The evaluator may find that one decision by the person would change the answer. It is asked once per run,
         # then the evaluator judges again with the answer in the evidence.
@@ -3917,7 +3930,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         if qs and not any(h.get("kind") == "evaluator_question" for h in history):
             answers = ctx.step(f"evalask:{tag}:{i}", lambda c: c.ask({"questions": qs}))
             history.append({"kind": "evaluator_question", "questions": qs, "answers": answers})
-            verdict = ctx.step(f"eval2:{tag}:{i}", lambda c: brain.decide(_eval_messages(goal, history, memo, judge_context),
+            verdict = ctx.step(f"eval2:{tag}:{i}", lambda c: brain.decide(_eval_messages(goal, history, memo, judge_context, bool(cfg.depth)),
                                                                        eval_schema, "eval"))
         # SciRes-20261124-124543: the evaluator demanded the flat_expected level sentence for a check verdict,
         # and it judged the finish rationale. That refusal does not stand. The sentence stays required for flat_expected.

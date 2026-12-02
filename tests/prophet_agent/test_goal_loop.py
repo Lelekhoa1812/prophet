@@ -163,6 +163,7 @@ def test_unknown_tool_is_an_observation_not_a_crash(store):
     _, out = run(store, program)
     assert out["result"]["status"] == "met"
     assert "unknown tool" in out["result"]["evidence"][0]["error"]
+    assert "this agent can call: a" in out["result"]["evidence"][0]["error"]     # round 20261203-093650: the refusal names the tools it has
 
 
 def test_tool_error_is_passed_to_the_planner_as_evidence(store):

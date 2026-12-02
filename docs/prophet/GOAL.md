@@ -3660,3 +3660,24 @@ sub-agents met. The 6/6 of round -083349 did not repeat, so the strict gate is b
   the fix, 2 passed with it.
 Strict ship gate: 0 consecutive 6/6 on current code (the repair is a code change, so a run of 6/6 must be counted from the round that
 serves it).
+
+**Mission 11, batch 56 (2026-12-03, owner message): unemployment missions skipped; search and sub-agent reliability.**
+Owner's instruction: skip AUUNEMP and VNUNEMP in the next rounds; deepen the fundamentals expected of each forecast; make sub-agents
+bounded and durable (learn from Claude Code and ChatGPT-style agents). The panel's default set is now AURATE, EPL, GOLD and SPX
+(`SKIPPED_BY_DEFAULT` in research_panel.py; explicit keys still run the others), so the ship gate reads 4/4 of the active panel.
+Three Haiku sub-agents (reverse-engineering of Claude Code 2.1.304, primary-source research on long-horizon agent designs, an audit of
+round -093650) wrote notes to data/agent_notes/ (git-ignored). Findings checked against the code before use:
+- **Search (harness defect, repaired)**: a live probe found every ddgs engine (yahoo, bing, google, auto, brave, mojeek) failing on the
+  panel machine; only the native Bing News feed worked, and 68 to 78 % of a round's queries failed everywhere. Bing's web search as RSS
+  answered 10 real pages in 0.3 s, so `bingweb` is now the first native backend, behind an on-topic guard (it returns unrelated pages for
+  some long queries). A native feed's empty answer no longer counts toward a ten-minute cooldown (three site: queries in a row used to
+  cool the best backend). Probe of 10 queries that mostly failed before: 8 answered.
+- **Sub-agents (harness defects, repaired)**: 2 of 41 met their brief in -093650. The sub-evaluator refused reports that named what no
+  source would give (a bot check, a paid feed); it is now told that a brief is met when the gaps are access limits named after real
+  tries. A researcher called sandbox_python nine times, a tool it never had (the lead's seeded results came from it): the refusal now
+  lists the tools it can call. A researcher downloaded a FRED file it could not read: it now has inspect_data, and 20 steps, not 14.
+  `agents.health()` now counts the harness's "PARTIAL REPORT" scaffolds apart (`scaffold_reports`); 36 of 41 reports were scaffolds
+  though the old count called all 41 usable.
+- **Not done yet** (from the notes, ranked): a progress file the sub-agent re-reads each step (Manus, Anthropic memory tool); forcing a
+  tool call after a rejected finish; fewer concurrent lanes on web tools, to be judged on the next rounds' failure rate.
+Strict ship gate: 0 consecutive 6/6 on current code; 4/4 of the new panel from the first round that serves these changes.
