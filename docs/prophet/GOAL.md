@@ -3639,3 +3639,12 @@ sub-agents met. Batches 51 and 52 held: no per cent, base-case or other-economy 
 - **EPL**: "Forest 14th (45.2 pts)" in the outside-context bullets. The simulation table printed Forest 12th on 46.5 points; no tool
   printed 45.2 anywhere in the run. The lead wrote a number it had not read, so the check was right and no code changed.
 Strict ship gate: 0 consecutive 6/6 on current code. The remaining misses are the lead writing figures from memory into prose.
+
+**Mission 11, batch 54 (2026-12-03): rounds 20261203-074522 (on 0f8007b, 3/6) and 20261203-083349 (on b1a61d8, 6/6).**
+Round -074522: 3/6 (AURATE, AUUNEMP, SPX verified; EPL, GOLD and VNUNEMP partial_unverified, the last two with unverified_figures) on a
+chain at 93 % largest model. Its folder was cleaned before it was read, so the missing figures are not audited; rounds.jsonl keeps
+only the stop codes. No code changed for it. Rule from this: read each round's folder before the next round finishes.
+Round -083349: **6/6** on a chain at 88 % largest model, 1,298 queries with 1,015 failing everywhere (78 %), 1 of 40 sub-agents met.
+The code is that of 6a3761a (b1a61d8 added only GOAL text).
+Strict ship gate: 1 consecutive 6/6 on current code; two more are needed, with the other criteria (four fundamentals families,
+market-anchored probabilities, zero unverified figures, 70 to 90 % band coverage) read from each round's folder.
