@@ -4492,7 +4492,10 @@ def _ground_result(result: dict, history: list[dict], goal: str, today: str | No
             out["status"] = "partial"
             out["reason"] = "This answer states something the analysis output does not support: " + contracts.summarise([named])
     bad: list[str] = []
-    for text in (result.get("answer") or "", result.get("reason") or ""):
+    # A reason written by the contract check quotes the saved scan's own dates and counts (the scan file, not a tool
+    # output the lead printed): those are the check's figures, not the answer's, so only the answer is read then.
+    texts = (result.get("answer") or "",) if out.get("contract_failures") else (result.get("answer") or "", result.get("reason") or "")
+    for text in texts:
         for token in unverified(text, history, goal, today):
             if token not in bad:
                 bad.append(token)

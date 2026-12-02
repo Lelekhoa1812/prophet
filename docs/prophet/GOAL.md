@@ -3648,3 +3648,15 @@ Round -083349: **6/6** on a chain at 88 % largest model, 1,298 queries with 1,01
 The code is that of 6a3761a (b1a61d8 added only GOAL text).
 Strict ship gate: 1 consecutive 6/6 on current code; two more are needed, with the other criteria (four fundamentals families,
 market-anchored probabilities, zero unverified figures, 70 to 90 % band coverage) read from each round's folder.
+
+**Mission 11, batch 55 (2026-12-03): round 20261203-093650 (on b1a61d8), 5/6 on a chain at 83 % largest model.**
+Round -093650: 5/6 (AUUNEMP, EPL, GOLD, SPX, VNUNEMP verified; AURATE partial). 1,160 queries, 794 failing everywhere (68 %), 2 of 41
+sub-agents met. The 6/6 of round -083349 did not repeat, so the strict gate is back to 0 consecutive 6/6 on current code.
+- **AURATE**: the answer dated level shifts "2008 and 2020" against a saved scan whose breaks were 1992, 2008, 2013 and 2023: a
+  genuine failure of `answer_shift_dates_match`, the lead's own, so no change there. The same outcome also listed four "unverified
+  figures": 1992-04-30, 2008-12-31, 2013-08-31 and 2023-02-28. They were the scan's dates quoted in the contract check's own reason,
+  and `_ground_result` read that reason as if the lead had written it. **Repaired**: when contract failures wrote the reason, only the
+  answer is read for figures (`goal.py`); a reason the lead wrote is still read. `test_contract_reason_figures.py`: 1 failed without
+  the fix, 2 passed with it.
+Strict ship gate: 0 consecutive 6/6 on current code (the repair is a code change, so a run of 6/6 must be counted from the round that
+serves it).
