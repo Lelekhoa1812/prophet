@@ -3559,3 +3559,15 @@ of calls. It is the first round on code with batches 42 to 44: SPX verified, EPL
 - 904 queries, 533 failed everywhere (59 %); 1 of 27 sub-agents met.
 Strict ship gate: 0 consecutive 6/6 on current code (5/6, 5/6, 5/6 on healthy chains). Each round's one miss is a different mission and
 a different cause, so there is no single repair left that moves the whole panel.
+
+**Mission 11, batch 47 (2026-12-03): round 20261203-004721 (on 314a124), 5/6 on a healthy chain.**
+Round -004721: 5/6 (AURATE, AUUNEMP, GOLD, SPX, VNUNEMP verified; EPL partial), the fourth 5/6 in a row; the largest model served 94 %
+of calls; 205 of 752 queries (27 %) failed everywhere, the lowest yet (59 % to 79 % before), 2 of 30 sub-agents met.
+- **EPL** "no official or market benchmark": the lead had read Polymarket's title market (Arsenal 74.5 %, volume 27 million, outcomes
+  summing to 1.012) and recorded it as a benchmark with three figures it had mis-copied (12.3, 8.1, 3.2 for 13.2, 5.7, 1.5), so the
+  trace dropped the record, correctly. But the harness's own read of a liquid prediction market (`_liquid_market_read`, owner decision
+  2026-11-28: it counts without a hand-written record) never saw this one: the stored result is the compact form the model reads
+  (`"Arsenal: 74.5%"`, a "(thin)" tag, no `coherent` flag) and the read looked only for the raw form, which sits beside it as `full`.
+  It now reads both; the compact form is coherent when its outcomes sum within 0.12 of 1. A thin or incoherent market still does not
+  count.
+Strict ship gate: 0 consecutive 6/6 on current code (5/6 four times running on healthy chains).

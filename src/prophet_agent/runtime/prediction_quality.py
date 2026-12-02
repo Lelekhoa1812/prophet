@@ -965,13 +965,26 @@ def _outright_read(flat: list[dict], calls: list[dict], texts: list[str]) -> boo
 def _liquid_market_read(flat: list[dict]) -> bool:
     """True when a prediction_markets call returned an event with a liquid (not thin), coherent market: the market's own
     pricing of the target's decision, recession or title race, which counts as a market benchmark (Mission 11, round
-    20261130-213422 EPL: the check asked for bookmaker outright odds that no keyless page gives)."""
+    20261130-213422 EPL: the check asked for bookmaker outright odds that no keyless page gives).
+
+    Round 20261203-004721 (EPL): Polymarket's title market (Arsenal 74.5 %, volume 27 million, outcomes summing to 1.012) was read
+    in full and the check still asked for a benchmark, because the stored result is the compact form the model sees (markets
+    written as "Arsenal: 74.5%", a "(thin)" tag, no `coherent` flag) and this read only the raw form (markets as dicts), which is
+    kept beside it as `full`. Both forms are read now; the compact form is coherent when its outcomes sum within 0.12 of 1."""
     for h in flat:
-        r = _ok_result(h, "prediction_markets")
-        for e in (r.get("events") if isinstance(r, dict) else None) or []:
-            if isinstance(e, dict) and e.get("coherent", True) and any(isinstance(m, dict) and not m.get("thin")
-                                                                       for m in e.get("markets") or []):
-                return True
+        if _ok_result(h, "prediction_markets") is None:
+            continue
+        for r in (h.get("full"), h.get("result")):
+            for e in (r.get("events") if isinstance(r, dict) else None) or []:
+                if not isinstance(e, dict):
+                    continue
+                total = e.get("outcomes_sum")
+                coherent = e.get("coherent", True) and not (isinstance(total, (int, float)) and abs(total - 1) > 0.12
+                                                            and e.get("exclusive", True))
+                liquid = any((isinstance(m, dict) and not m.get("thin"))
+                             or (isinstance(m, str) and m.strip() and "(thin)" not in m) for m in e.get("markets") or [])
+                if coherent and liquid:
+                    return True
     return False
 
 
