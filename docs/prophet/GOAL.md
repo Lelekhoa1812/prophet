@@ -3620,3 +3620,15 @@ honest and both grounding faults:
 - **43.3**: "Base case (no scenario) 43.3 %" under scenarios of 25, 20 and 11.7 per cent. One minus the probabilities a scenario_forecast
   call was given is the base case's own probability, not a new figure (the earlier complement rule covered one printed value only).
 Strict ship gate: 0 consecutive 6/6 on current code.
+
+**Mission 11, batch 52 (2026-12-03): round 20261203-054408 (on 5bfd066), 5/6 on a chain at 92 % largest model.**
+Round -054408: 5/6 (AURATE, AUUNEMP, EPL, GOLD, SPX verified; VNUNEMP partial). 877 queries, 553 failing everywhere (63 %), none of 31
+sub-agents met. Batches 47, 49 and 50 held: EPL verified for the third round running, and no scenario call, club-selection question or
+newest-level check failed.
+- **VNUNEMP**: "2020-Q2 (3.15 %) flagged as outlier" was written into the ledger decision and the answer, but no tool printed 3.15 for that
+  quarter (the scan printed the share, 3.7 %, and the lead had not printed the quarter's value). The check held a figure the lead had not
+  read; it is the lead's own, so no code changed. Its outside-context bullets also cited Australian sources for a Vietnam target; the
+  evaluator named that too.
+Strict ship gate: 0 consecutive 6/6 on current code. Five rounds in the last six were 5/6 on a healthy chain, each missing a different
+mission for a different cause, and every cause that was a harness fault has been repaired; what remains is the lead reading or
+printing a figure it then writes.
