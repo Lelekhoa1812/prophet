@@ -3211,6 +3211,9 @@ def check_answer_files(answer, history) -> dict | None:
 _LABELLING = re.compile(r"\b(?:label+ed|labell?ing|kept (?:apart|separate)|separate from)\b", re.I)
 
 
+_REAL_SOURCE_USE = re.compile(r"\b(?:uses?|used|from|taken from|drawn from|sourced from)\b[^.;\n]{0,80}\b[\w-]+\.(?:co\.uk|com|org|gov|net|edu)\b", re.I)
+
+
 def check_answer_real_series(answer, goal: str = "") -> dict | None:
     """The answer may not say it used approximate or synthetic data in place of a requested real series.
 
@@ -3225,8 +3228,10 @@ def check_answer_real_series(answer, goal: str = "") -> dict | None:
         return None
     # Round 20261201-233308 (EPL): "simulated figures are labelled as such" blocked an answer that kept the played results
     # apart from the season simulation. A sentence about how simulated figures are labelled or kept apart claims no use of them.
+    # Round 20261202-095821 (EPL): "The simulation history uses earlier Premier League seasons from football-data.co.uk" names the
+    # real public files the simulator's history comes from; "simulation history" there is the model's input, not made-up data.
     kept = "\n".join(u for u in re.split(r"(?<=[.!?;])\s+|\n+", answer if isinstance(answer, str) else "")
-                     if not _LABELLING.search(u))
+                     if not _LABELLING.search(u) and not _REAL_SOURCE_USE.search(u))
     phrase = invented_data_phrase(kept)
     if phrase is None:
         return None

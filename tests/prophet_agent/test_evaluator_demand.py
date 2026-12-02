@@ -214,3 +214,11 @@ def test_a_monthly_table_the_code_appends_is_not_a_gap(monkeypatch):
     assert not goal.monthly_demand_misapplied(reason + " The backtest is missing.", [], "month by month")
     monkeypatch.setattr(monthly_path, "derived_markdown", lambda h, g="": "")
     assert not goal.monthly_demand_misapplied(reason, [], "month by month")
+
+
+def test_a_simulation_history_from_a_named_public_source_is_not_invented_data():
+    """Round 20261202-095821 (EPL): "The simulation history uses earlier seasons from football-data.co.uk" was read as made-up data."""
+    from prophet_agent.runtime.contracts import check_answer_real_series
+    goal = "Research who can win the English Premier League in 2026/27 and forecast the points path."
+    assert check_answer_real_series("The simulation history uses earlier Premier League seasons from football-data.co.uk.", goal) is None
+    assert check_answer_real_series("We used simulated data for the standings.", goal) is not None

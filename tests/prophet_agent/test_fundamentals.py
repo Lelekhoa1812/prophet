@@ -180,3 +180,20 @@ def test_plan_gives_ready_lane_briefs_that_cover_every_family_once():
     assert covered == [f["family"] for f in p["families"]]
     assert all(len(ln["name"].split()) <= 4 and ln["deliverable"] and ln["agent_type"] == "researcher" for ln in lanes)
     assert "market pricing" in lanes[-1]["task"] and "The other lanes cover" in lanes[0]["task"]
+
+
+def test_record_draws_the_map_when_benchmark_values_hold_two_dollar_amounts():
+    """Round 20261202-095821 (GOLD): "$4,650/oz by end-2027; $5,600/oz by end-2028" was read as mathtext (ParseException), so the
+    driver map was never built and the answer finished for want of one."""
+    out = _driver_map({"action": "record", "target": "Gold price (US dollars per troy ounce)",
+                       "benchmarks": [{"source": "Goldman Sachs", "value": "$4,650/oz by end-2027; $5,600/oz by end-2028",
+                                       "what": "Gold price target", "evidence": "a6 lane step 26"},
+                                      {"source": "JPMorgan", "value": "$4,500/oz by end-2027", "what": "Gold price target",
+                                       "evidence": "a6 lane step 26"},
+                                      {"source": "UBS", "value": "$5,000/oz by December 2027", "what": "Gold price target",
+                                       "evidence": "a6 lane step 26"},
+                                      {"source": "Polymarket (thin)", "value": "Dec 2026 brackets: >$3,700 70%, >$3,800 47.5%",
+                                       "what": "Market-implied probabilities", "evidence": "prediction_markets step 8"}],
+                       "findings": [{"family": "real_rates", "signal": "DFII10 2.79%", "kind": "researched",
+                                     "evidence": "https://a.example/x"}]}, "k")
+    assert out["findings"]

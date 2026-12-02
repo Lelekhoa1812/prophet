@@ -3392,3 +3392,17 @@ failed everywhere. Strict ship gate: 0 consecutive 6/6, but the first 5/6 in thi
   absent monthly table does not stand when code appends the table from the delivered quarterly pack
   (`goal.monthly_demand_misapplied`); every contract check still runs on the answer.
 - Open: 71 % of queries failing everywhere is the highest share yet; the search cascade, not the harness, is now the main limit.
+
+**Mission 11, batch 34 (2026-12-02): round 20261202-095821 (on 1ccd53e) and two repairs.**
+Round -095821: 2/6 (AUUNEMP, SPX verified; AURATE, EPL, GOLD, VNUNEMP partial); 65 sub-agents, 4 met; 639 of 1,173 queries (54 %)
+failed everywhere; missions took up to 88 minutes. Strict ship gate: 0 consecutive 6/6.
+- **GOLD** `fundamentals_covered` ("no driver map"): the lead did call `driver_map record` (step 22) and it failed with
+  `ParseException: Expected end of text, found '$'`. The driver-map chart writes the benchmark values as text, and matplotlib read
+  "$4,650/oz ... $5,600/oz ..." as mathtext, cut at 220 characters mid-expression. Any gold or price benchmark with dollar amounts
+  could do this. The chart templates (driver map, scenario chart, forecast, league charts) and `prophet_lib.chart` now set
+  `text.parse_math = False`. Reproduced in a test with the round's own benchmark values; it fails without the setting.
+- **EPL** `answer_real_series`: "The simulation history uses earlier Premier League seasons from football-data.co.uk" named the
+  real files the simulator's history comes from and was read as made-up data. A sentence that uses or draws from a named public
+  source is not an offer of invented data.
+- **AURATE, VNUNEMP** `fundamentals_covered`: scenarios applied 0 of 2 and no driver map; missions that spent 88 minutes on search
+  and lanes (54 % of queries failing) and finished before the scenario call. Open: drive scenario_forecast earlier.

@@ -24,6 +24,7 @@ import json
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+plt.rcParams["text.parse_math"] = False   # "$4,650/oz ... $5,600/oz" is text, not two mathtext delimiters
 
 # Times-style serif to match the console; STIXGeneral ships with matplotlib, so it is always present.
 plt.rcParams["font.family"] = "serif"
@@ -160,6 +161,7 @@ import csv, json, os
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+plt.rcParams["text.parse_math"] = False   # "$4,650/oz ... $5,600/oz" is text, not two mathtext delimiters
 import numpy as np
 
 plt.rcParams["font.family"] = "serif"
@@ -297,6 +299,7 @@ from datetime import datetime
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+plt.rcParams["text.parse_math"] = False   # "$4,650/oz ... $5,600/oz" is text, not two mathtext delimiters
 import matplotlib.dates as mdates
 
 plt.rcParams["font.family"] = "serif"

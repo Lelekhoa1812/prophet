@@ -2016,6 +2016,7 @@ def chart(kind: str, data: Any = None, *, title: str, subtitle: str = "", unit: 
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    plt.rcParams["text.parse_math"] = False       # a title with two "$" amounts is text, not mathtext
 
     if kind not in CHART_KINDS:
         raise ValueError(f"unknown chart kind {kind!r}; use one of {', '.join(CHART_KINDS)}")

@@ -17,6 +17,7 @@ import csv, json, os
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+plt.rcParams["text.parse_math"] = False   # "$4,650/oz ... $5,600/oz" is text, not two mathtext delimiters
 
 plt.rcParams["font.family"] = "serif"
 plt.rcParams["font.serif"] = ["Times New Roman", "Times", "STIXGeneral", "DejaVu Serif"]
@@ -96,6 +97,7 @@ from datetime import datetime
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+plt.rcParams["text.parse_math"] = False   # "$4,650/oz ... $5,600/oz" is text, not two mathtext delimiters
 
 plt.rcParams["font.family"] = "serif"
 plt.rcParams["font.serif"] = ["Times New Roman", "Times", "STIXGeneral", "DejaVu Serif"]
