@@ -2646,6 +2646,9 @@ def _team_probabilities(text: str, obs: list) -> list[dict]:
             continue
         if re.match(r"\s*#{1,6}\s", line):
             section_prob = False         # a new heading starts a new section
+            # Round 20261202-211132 (EPL): "## Outside context" followed a club's rows, and a Bank of England line ("inflation about 5%
+            # by mid-2027") was read as Arsenal's probability. A heading ends the club's section; its own text may name another.
+            team = None
         # Round 13 (NBA): "- San Antonio Spurs: 15 -> 46 [41-52], 74%" under a legend line that says "playoff probability";
         # the row itself carries no probability word.
         section_prob = section_prob or bool(_PROB_WORDS.search(line) and not pattern.search(line))

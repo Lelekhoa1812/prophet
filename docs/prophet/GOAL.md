@@ -3525,3 +3525,12 @@ sub-agents met (21 %, the best share yet); 662 of 926 queries (71 %) failed ever
 - **SPX** one unverified figure, `2023-12-31`: the lead named a second level shift whose date no tool printed (the scan printed only the
   first break, 2020-12-31, before its output was cut). A true failure of the check, not repaired.
 Strict ship gate: 0 consecutive 6/6 on current code; the round on 4e62774 (batch 42's repairs) is running.
+
+**Mission 11, batch 44 (2026-12-02): round 20261202-211132 (on 4e62774), 5/6 on a healthy chain.**
+Round -211132: 5/6 (AURATE, AUUNEMP, GOLD, SPX, VNUNEMP verified; EPL partial), the best round on the strict-gate code so far. The
+largest model served 92 % of calls; 2 of 29 sub-agents met; 615 of 895 queries (69 %) failed everywhere. Batch 42's repairs held: SPX
+and AUUNEMP, the two partials of the previous round, both verified. The one partial was a harness fault:
+- **EPL** `answer_team_probability`: under "## Outside context" a Bank of England bullet ("inflation is expected to reach about 5% by
+  mid-2027") was read as Arsenal's probability, the last club named before the heading, because the section carried a "relegation"
+  word from the bullet above it. A heading now ends the club's section (a blank line already did).
+Strict ship gate: 0 consecutive 6/6 on current code; 5/6 on 4e62774. The round on 7d857b5 (batch 43) is running.

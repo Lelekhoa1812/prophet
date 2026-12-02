@@ -581,3 +581,17 @@ def test_a_date_before_level_shifts_is_not_a_count():
     assert grounding.claimed_shift_counts("Since the 29/10/2026 level shift the range widened.") == []
     assert grounding.claimed_shift_counts("Three level shifts (2025-07-09, 2026-04-14).")[0][0] == 3
     assert grounding.claimed_shift_counts("The scan found 3 level shifts.")[0][0] == 3
+
+
+def test_a_heading_ends_a_clubs_section_so_outside_context_is_not_read_against_it():
+    """Round 20261202-211132 (EPL): under "## Outside context" a Bank of England line ("inflation about 5% by mid-2027") was read as
+    Arsenal's probability, the last club named before the heading."""
+    sim = {"kind": "tool", "tool": "simulate_season", "args": {},
+           "result": {"teams": [{"team": "Arsenal", "title": 0.764, "top_places": 0.993, "relegation": 0.0},
+                                {"team": "Chelsea", "title": 0.1, "top_places": 0.5, "relegation": 0.01}]}}
+    text = ("- Arsenal title chance: **76.4%**\n## Outside context\n"
+            "- football365.com: wage bills reinforce relegation risk for newly promoted sides.\n"
+            "- bankofengland.co.uk (5 Nov 2026): inflation is expected to reach about 5% by mid-2027.")
+    assert contracts._team_probabilities(text, [sim]) == []
+    wrong = text.replace("76.4%", "70%")
+    assert contracts._team_probabilities(wrong, [sim])
