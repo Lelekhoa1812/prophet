@@ -163,7 +163,7 @@ def test_a_report_figure_no_tool_printed_is_flagged_to_the_lead_agent(store):
     brain = Brain([{"action": "delegate", "task": "rates", "agent_type": "analyst", "rationale": "r"}, {"action": "finish", "rationale": "d"}],
                   {"rates": [{"action": "finish", "rationale": "d"}]})
     _, out = _run(store, goal_program("g", {"sandbox_python": _tool("sandbox_python")}, brain))
-    assert "7.77" in out["result"]["evidence"][0]["unverified"]
+    assert any(f.startswith("7.77") for f in out["result"]["evidence"][0]["unverified"])    # "7.77 percent": the unit stays on the token
 
 
 def test_the_harness_starts_a_researcher_for_a_market_goal_and_a_replay_asks_the_model_nothing(store):

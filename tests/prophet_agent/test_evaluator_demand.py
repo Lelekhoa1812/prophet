@@ -251,3 +251,23 @@ def test_a_change_in_points_in_a_quoted_release_is_not_the_latest_value():
             '43,500; participation rate 66.7%, down 0.2 pts" \u2014 confirms the latest print and shows labour market easing).')
     assert contracts._latest_and_end(text, fc) == []
     assert contracts._latest_and_end("The latest value was 4.1% in October.", fc), "a level that is not the last value still blocks"
+
+
+def test_a_probability_written_in_per_cent_matches_the_printed_fraction():
+    """Round 20261203-045706 (AUUNEMP): "US recession (11.7 per cent probability)" against a printed probability of 0.117 was an
+    unverified figure; only "11.7%" was read as a percentage."""
+    from prophet_agent.runtime import grounding
+    hist = [{"kind": "tool", "tool": "recession_probability", "result": {"models": {"NFCI": {"probability": 0.117}}}}]
+    assert grounding.unverified("US recession (11.7 per cent probability).", hist, "") == []
+    assert grounding.unverified("US recession probability is 11.7 percent.", hist, "") == []
+    assert grounding.unverified("US recession probability is 12.9 per cent.", hist, "") == ["12.9 per cent"]
+
+
+def test_the_base_case_probability_is_what_the_scenario_probabilities_leave():
+    """Round 20261203-045706 (AUUNEMP): "Base case 43.3 %" under scenarios of 25, 20 and 11.7 per cent was an unverified figure."""
+    from prophet_agent.runtime import grounding
+    hist = [{"kind": "tool", "tool": "scenario_forecast", "result": {"ok": True},
+             "args": {"scenarios": [{"name": "a", "probability": 0.25}, {"name": "b", "probability": 0.2},
+                                    {"name": "c", "probability": 0.117}]}}]
+    assert grounding.unverified("| Base case (no scenario) | **43.3 %** |", hist, "") == []
+    assert grounding.unverified("| Base case (no scenario) | **44.3 %** |", hist, "") == ["44.3 %"]

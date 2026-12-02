@@ -17,7 +17,7 @@ import re
 # A number as people write it: optional sign, digits with thousands separators, optional decimals, then an optional
 # per cent or a scale word attached to it ("27.9k", "1.2m", "3.4bn"). The scale must touch the digits and end the word, so
 # "5 min" and "12 km" are not read as five million and twelve thousand.
-_NUM = re.compile(r"(?<![A-Za-z_\d.])-?\d[\d,]*(?:\.\d+)?(?:[  ]?%|(?:[kKmM]|bn|BN|Bn)(?![A-Za-z]))?(?!\d|(?:st|nd|rd|th)\b)")
+_NUM = re.compile(r"(?<![A-Za-z_\d.])-?\d[\d,]*(?:\.\d+)?(?:[  ]?%|[\u00a0\u202f ]?(?:per ?cent|percent)\b|(?:[kKmM]|bn|BN|Bn)(?![A-Za-z]))?(?!\d|(?:st|nd|rd|th)\b)")
 _SCALES = {"k": 1e3, "m": 1e6, "bn": 1e9}
 # A date is a label, not a figure: "2026-01-19", "Jan 2026" and "3 June 2027" are dropped whole.
 _MONTH = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?"
@@ -44,8 +44,11 @@ def _scale_of(token: str) -> float:
 
 
 def _parse(token: str) -> tuple[float, int, bool]:
-    pct = token.endswith("%")
-    raw = re.sub(r"[kKmM%]$|bn$|BN$|Bn$", "", token.strip()).strip().replace(",", "").rstrip(",")
+    # Round 20261203-045706 (AUUNEMP): "US recession (11.7 per cent probability, ...)" against a printed probability of 0.117 was an
+    # unverified figure, because only "11.7%" was read as a percentage that matches a fraction. "per cent" is the same unit.
+    word = re.search(r"\s*(?:per ?cent|percent)$", token)
+    pct = token.endswith("%") or word is not None
+    raw = re.sub(r"[kKmM%]$|bn$|BN$|Bn$", "", token[:word.start()] if word else token.strip()).strip().replace(",", "").rstrip(",")
     decimals = len(raw.split(".")[1]) if "." in raw else 0
     return float(raw), decimals, pct
 
@@ -348,6 +351,20 @@ def _computed(history: list):
         yield " ".join(f"{rng[k]:,.0f} {rng[k]:.2f}" for k in ("q10", "q90", "centre", "mean", "mean_q10", "mean_q90"))
 
 
+def _base_case_probabilities(history: Any) -> list[float]:
+    """One minus the scenario probabilities of each scenario_forecast call (as fractions), when they sum to at most 1."""
+    out: list[float] = []
+    for h in _flat(history if isinstance(history, list) else []):
+        if not (isinstance(h, dict) and h.get("kind") == "tool" and h.get("tool") == "scenario_forecast" and not h.get("error")):
+            continue
+        args = h.get("args") if isinstance(h.get("args"), dict) else {}
+        probs = [x.get("probability") for x in args.get("scenarios") or [] if isinstance(x, dict)]
+        if probs and all(isinstance(p, (int, float)) and not isinstance(p, bool) and 0 <= p <= 1 for p in probs) \
+                and sum(probs) <= 1 + 1e-9:
+            out.append(round(1.0 - sum(probs), 6))
+    return out
+
+
 def unverified(answer: str, history: list, goal: str, today: str | None = None) -> list[str]:
     """Figures in the answer that no number in the evidence or the goal supports. Empty means grounded. ``today`` is the
     run's stored date (YYYY-MM-DD), when known."""
@@ -357,6 +374,7 @@ def unverified(answer: str, history: list, goal: str, today: str | None = None) 
         v, _, _ = _parse(t)
         pool.append(abs(v) * _scale_of(t))
     missing: list[str] = []
+    base_case = _base_case_probabilities(history)
     for token, approximate in _figures_in_context(answer):
         if _YEAR.fullmatch(token):
             continue                  # a bare year such as 2026 names a period; a forecast period is not in the evidence
@@ -374,6 +392,10 @@ def unverified(answer: str, history: list, goal: str, today: str | None = None) 
         if scale == 1.0 and ((not pct and 0 < value < 1 and any(_near(v, 1.0 - value, decimals) for v in pool))
                              or (pct and 0 < value < 100 and any(_near(v, (100.0 - value) / 100.0, decimals + 2) or
                                                                  _near(v, 100.0 - value, decimals) for v in pool))):
+            continue
+        # The base case's own probability is what the scenarios leave: round 20261203-045706 (AUUNEMP) wrote "Base case 43.3 %" under
+        # scenarios of 25, 20 and 11.7 per cent. One minus the probabilities a scenario_forecast call was given is not a new figure.
+        if scale == 1.0 and any(_near(c * (100.0 if pct else 1.0), value, decimals) for c in base_case):
             continue
         if approximate and any(abs(v - t) <= APPROX_TOLERANCE * max(abs(t), 1e-9) for v in pool
                                for t in ([value * scale] + candidates)):

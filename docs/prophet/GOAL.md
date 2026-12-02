@@ -3609,3 +3609,14 @@ the answer. This round had batch 48's `prepare_series` repair; GOLD verified.
   that calls its figure a judgement is the lead's, not the simulation's; it joins the scenario/market/odds words that already exempt a line.
 Strict ship gate: 0 consecutive 6/6 on current code (5/6 here, after 3/6). Batches 47 and 49's EPL repairs were in this round: the
 club-selection question was answered with the widest option and the benchmark was counted.
+
+**Mission 11, batch 51 (2026-12-03): round 20261203-045706 (on a923314), 5/6 on a chain at 90 % largest model.**
+Round -045706: 5/6 (AURATE, EPL, GOLD, SPX, VNUNEMP verified; AUUNEMP partial), the fifth 5/6 in six rounds; 762 of 1,087 queries (70 %)
+failing everywhere, 1 of 41 sub-agents met. Batches 47 and 49 held (EPL verified again). AUUNEMP's two unverified figures were both
+honest and both grounding faults:
+- **11.7**: "US recession (11.7 per cent probability)" against a printed probability of 0.117. Only "11.7%" was read as a percentage that
+  matches a fraction; "per cent" and "percent" are now the same unit. A figure the answer rounds wrongly ("12.9 per cent") is still
+  reported, with its unit on the token.
+- **43.3**: "Base case (no scenario) 43.3 %" under scenarios of 25, 20 and 11.7 per cent. One minus the probabilities a scenario_forecast
+  call was given is the base case's own probability, not a new figure (the earlier complement rule covered one printed value only).
+Strict ship gate: 0 consecutive 6/6 on current code.
