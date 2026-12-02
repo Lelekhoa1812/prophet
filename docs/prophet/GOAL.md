@@ -3534,3 +3534,15 @@ and AUUNEMP, the two partials of the previous round, both verified. The one part
   mid-2027") was read as Arsenal's probability, the last club named before the heading, because the section carried a "relegation"
   word from the bullet above it. A heading now ends the club's section (a blank line already did).
 Strict ship gate: 0 consecutive 6/6 on current code; 5/6 on 4e62774. The round on 7d857b5 (batch 43) is running.
+
+**Mission 11, batch 45 (2026-12-02): round 20261202-221148 (on 7d857b5), 5/6 on a healthy chain.**
+Round -221148: 5/6 (AURATE, AUUNEMP, EPL, GOLD, VNUNEMP verified; SPX partial), the second 5/6 in a row. The largest model served 93 %
+of calls. It ran 92 minutes (EPL and SPX leads finished last, 54 sub-agents, 1,822 queries, 818 of them failing everywhere), so the
+panel round is now longer than before, and sub-agents are spent faster than they are met (1 of 54).
+SPX is partial for three faults of the lead's own, none a harness defect, so no code changed:
+- `answer_market_price`: "the prediction markets show a 2.8 % chance of a US recession"; no tool printed 2.8 or its complement (the
+  stored prices were 96.0, 95.0, 68.3 ...).
+- One unverified figure (10,220) and a scan of the wrong table (`schema.missing_column` for `date` and `value`: the file held
+  `series`/`dates`), whose two blocker findings then needed ledger decisions the lead did not record in time.
+Strict ship gate: 0 consecutive 6/6 on current code (5/6, 5/6, 4/6, 3/6 on healthy chains since the repairs began). The first round on
+d98cce2 (batches 43 and 44) is running.
