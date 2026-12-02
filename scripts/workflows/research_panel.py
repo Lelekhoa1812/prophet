@@ -37,6 +37,10 @@ MAX_ANSWERS = 3
 MAX_REFUSALS = 5     # refused continues (lease still held) retried before the panel stops watching
 MAX_MINUTES = 10**9     # no wall-clock limit
 
+# Owner instruction, 2026-12-03: the two unemployment missions are not run in the next rounds. They stay in PANEL (a round on
+# explicit keys still runs them) so their goals, tests and history are kept; the default set is the other four.
+SKIPPED_BY_DEFAULT = ("VNUNEMP", "AUUNEMP")
+
 PANEL: dict[str, dict] = {
     # The owner's six topics (2026-11-27). Every other mission was dropped from the panel and its notebooks deleted.
     "VNUNEMP": {"domain": "economics", "goal": (
@@ -251,10 +255,10 @@ def _health_total(rows: list) -> dict:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Run the Mission 9 open research panel over the local API.")
-    parser.add_argument("keys", nargs="*", help=f"mission keys (default all): {', '.join(PANEL)}")
+    parser.add_argument("keys", nargs="*", help=f"mission keys (default: all but {', '.join(SKIPPED_BY_DEFAULT)}): {', '.join(PANEL)}")
     parser.add_argument("--parallel", type=int, default=3, help="missions run at the same time (default 3)")
     args = parser.parse_args(argv[1:])
-    keys = args.keys or list(PANEL)
+    keys = args.keys or [k for k in PANEL if k not in SKIPPED_BY_DEFAULT]
     unknown = [k for k in keys if k not in PANEL]
     if unknown:
         parser.error(f"unknown keys: {', '.join(unknown)}")

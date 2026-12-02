@@ -44,9 +44,13 @@ from prophet_agent.research.queryplan import MAX_VARIANTS, plan_query
 # failed on every backend. yahoo goes first, then the native Bing News feed (keyless RSS, real article links), then the rest.
 # Probed one at a time on the panel machine (2026-12-01): bing 4 s, google 8-13 s, yahoo 2 s, auto 17 s and often a connect
 # error, so auto goes after bing and google; it re-asks the same engines they do.
-DEFAULT_BACKENDS = ("yahoo", "bingnews", "bing", "google", "auto", "brave", "mojeek")
-NATIVE_BACKENDS = ("bingnews",)   # answered by this module over HTTP, not by ddgs
+# Probe of 2026-12-03 (a panel round running): yahoo, bing, google, auto, brave and mojeek failed or returned nothing on every
+# probe, and 68 to 78 % of a round's queries failed everywhere; Bing's web search as RSS answered 10 real pages in 0.3 s, with the
+# page's own address, so it goes first and is native, like the news feed.
+DEFAULT_BACKENDS = ("bingweb", "yahoo", "bingnews", "bing", "google", "auto", "brave", "mojeek")
+NATIVE_BACKENDS = ("bingweb", "bingnews")   # answered by this module over HTTP, not by ddgs
 BING_NEWS_RSS = "https://www.bing.com/news/search"
+BING_WEB_RSS = "https://www.bing.com/search"
 NATIVE_TIMEOUT_S = 15.0
 NATIVE_MAX_BYTES = 2_000_000
 TIMELIMIT_DAYS = {"d": 1, "w": 7, "m": 31, "y": 366}
@@ -225,10 +229,15 @@ def _record(backend: str, outcome: str, transient: bool = False) -> None:
         gap = _GAPS.get(backend, PACE_S)
         if outcome == "failed" and transient:
             _GAPS[backend] = min(PACE_MAX_S, max(gap, PACE_S, 0.5) * GAP_GROWTH)
-        elif outcome in ("ok", "empty"):
+        elif outcome in ("ok", "empty", "quiet"):
             _GAPS[backend] = max(PACE_S, gap * GAP_DECAY)
         state = _HEALTH.setdefault(backend, _BackendState())
         state.calls += 1
+        if outcome == "quiet":
+            # A feed this module reads itself answered, and had nothing for these words (a site: query, an off-topic page
+            # list): that says nothing about the feed's health, so the streak is left as it was.
+            state.empty += 1
+            return
         if outcome == "ok":
             state.ok += 1
             state.streak = 0
@@ -275,7 +284,7 @@ def _market(region: str) -> str | None:
     return f"{m.group(2)}-{m.group(1).upper()}"
 
 
-def _bing_news(query: str, *, timelimit: str | None, region: str, max_results: int) -> list[dict]:
+def _bing_news(query: str, *, timelimit: str | None, region: str, max_results: int, endpoint: str | None = None) -> list[dict]:
     """Bing News search as RSS: no key, real article links (the url parameter of Bing's click link), a date and a source.
 
     Motivation: on the panel machine ddgs answered from one backend at most (see DEFAULT_BACKENDS). The feed answered the same
@@ -288,7 +297,7 @@ def _bing_news(query: str, *, timelimit: str | None, region: str, max_results: i
     params = {"q": query, "format": "rss"}
     if (mkt := _market(region)):
         params["setmkt"] = mkt
-    root = ET.fromstring(_http_get(f"{BING_NEWS_RSS}?{urlencode(params)}"))
+    root = ET.fromstring(_http_get(f"{endpoint or BING_NEWS_RSS}?{urlencode(params)}"))
     cutoff = (datetime.now(timezone.utc) - timedelta(days=TIMELIMIT_DAYS[timelimit])) if timelimit in TIMELIMIT_DAYS else None
     rows = []
     for item in root.iter("item"):
@@ -309,10 +318,44 @@ def _bing_news(query: str, *, timelimit: str | None, region: str, max_results: i
     return rows
 
 
+_STOP = frozenset("the and for with from that this into over than then are was were has have not but you your about after before "
+                  "between per via vs".split())
+
+
+def _terms(text: str) -> list[str]:
+    return [t for t in re.findall(r"[a-z0-9]+", str(text).lower()) if (len(t) >= 3 or t.isdigit()) and t not in _STOP]
+
+
+def _on_topic(rows: list[dict], query: str) -> list[dict]:
+    """Rows that carry enough of the query's own words, in their title, text or address.
+
+    Motivation (probe of 2026-12-03): Bing's web feed answers a long query with unrelated pages some of the time ("Australia
+    geopolitical risk trade disputes China 2026" returned family-court forms, then crypto-lending guides, on the same words), and an
+    agent that is handed them reads a source where there is none, while the engines after it in the cascade are never asked.
+    Logic: a query site:host needs that host in the address; its other words are the content words (three letters or more, or a
+    number). With three or more, a row keeps when at least 40 % of them (two at the least) appear in its title, text or address; with
+    fewer, when all do. A feed that returns nothing on topic returns nothing, and the cascade goes on."""
+    host = re.search(r"\bsite:([^\s]+)", query)
+    words = list(dict.fromkeys(_terms(re.sub(r"\bsite:[^\s]+", " ", query))))
+    need = len(words) if len(words) < 3 else max(2, -(-len(words) * 2 // 5))
+    kept = []
+    for row in rows:
+        if host and host.group(1).lower().lstrip(".") not in str(row.get("href", "")).lower():
+            continue
+        seen = set(_terms(" ".join(str(row.get(k, "")) for k in ("title", "body", "href"))))
+        if not words or sum(1 for w in words if w in seen) >= need:
+            kept.append(row)
+    return kept
+
+
 def _native_rows(kind: str, query: str, backend: str, *, timelimit: str | None, region: str, max_results: int):
     """Rows from a backend this module answers itself (NATIVE_BACKENDS), in the shape ddgs returns."""
     if backend == "bingnews":
         return _bing_news(query, timelimit=timelimit, region=region, max_results=max_results)
+    if backend == "bingweb":
+        # The web feed carries a date only on some pages: a page without one is kept under a time limit (it cannot be dated).
+        return _on_topic(_bing_news(query, timelimit=timelimit, region=region, max_results=max(max_results, 10),
+                                    endpoint=BING_WEB_RSS), query)[:max_results]
     raise ValueError(f"no native backend {backend!r}")
 
 
@@ -436,7 +479,7 @@ def web_search(query: str, *, kind: str = "text", max_results: int = 8, timelimi
                                    "hits": [asdict(h) for h in hits]})
             return SearchResult(hits[:max_results], backend=backend, diagnostics=diagnostics, tried=tried,
                                 answered=answered)
-        _record(backend, "empty")
+        _record(backend, "quiet" if backend in NATIVE_BACKENDS else "empty")
         diagnostics.append(f"{backend}: no results")
         return None
 

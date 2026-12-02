@@ -175,11 +175,21 @@ def test_bing_news_feed_drops_items_older_than_the_time_limit(monkeypatch):
     assert search._bing_news("x", timelimit="d", region="wt-wt", max_results=5) == []
 
 
-def test_the_default_cascade_asks_yahoo_then_the_news_feed_first(fake_ddgs):
-    fake_ddgs.plan = {"yahoo": RuntimeError("busy"), "bingnews": ROWS}
+def test_the_default_cascade_asks_the_web_feed_then_yahoo_then_the_news_feed(fake_ddgs):
+    fake_ddgs.plan = {"bingweb": RuntimeError("busy"), "yahoo": RuntimeError("busy"), "bingnews": ROWS}
     result = web_search("WTI crude oil price outlook", backoff_s=0, use_cache=False)
     assert result.backend == "bingnews"
-    assert [b for _, b in fake_ddgs.calls] == ["yahoo", "bingnews"]
+    assert [b for _, b in fake_ddgs.calls] == ["bingweb", "yahoo", "bingnews"]
+
+
+def test_the_web_feed_answers_first_with_the_pages_own_address(monkeypatch):
+    """Probe 2026-12-03: every ddgs engine failed on the panel machine while Bing's web search as RSS answered in 0.3 s."""
+    asked = []
+    monkeypatch.setattr(search, "_http_get", lambda url: asked.append(url) or BING_RSS)
+    rows = search._native_rows("text", "RBA cash rate", "bingweb", timelimit=None, region="wt-wt", max_results=5)
+    assert asked[0].startswith("https://www.bing.com/search?") and "format=rss" in asked[0]
+    assert rows[0]["href"] == "https://www.rba.gov.au/media-releases/2026/mr-26-30.html"
+    assert search.DEFAULT_BACKENDS[0] == "bingweb" and "bingweb" in search.NATIVE_BACKENDS
 
 
 def test_a_backend_gap_grows_on_a_transient_failure_and_shrinks_on_an_answer(monkeypatch):
@@ -250,3 +260,30 @@ def test_words_every_backend_refused_are_not_asked_again_at_once(fake_ddgs, monk
     now[0] += search.NEGATIVE_TTL_S + 1
     search.web_search("brent forecast 2027", backoff_s=0)
     assert len(fake_ddgs.calls) > asked                                # after the window it is asked again
+
+
+def test_a_native_feed_with_nothing_for_three_queries_is_not_cooled(fake_ddgs):
+    """Probe 2026-12-03: three queries in a row that Bing's feed had nothing for (site: queries, off-topic pages) put the best
+    backend in a ten-minute cooldown, so the next good query skipped it. An answer with no rows is not a failure of a native feed."""
+    search.reset_backend_health()
+    fake_ddgs.plan = {"bingweb": [], "bingnews": [], "yahoo": RuntimeError("x")}
+    for i in range(4):
+        web_search(f"site:example{i}.org nothing here {i}", backoff_s=0, use_cache=False, backends=("bingweb",))
+    assert search._cooling_left("bingweb") == 0.0
+    assert search.backend_health()["bingweb"]["empty"] == 4
+
+
+def test_a_ddgs_backend_that_answers_empty_three_times_still_cools(fake_ddgs):
+    search.reset_backend_health()
+    fake_ddgs.plan = {"brave": []}
+    for i in range(3):
+        web_search(f"nothing {i}", backoff_s=0, use_cache=False, backends=("brave",))
+    assert search._cooling_left("brave") > 0
+
+
+def test_the_web_feed_drops_pages_that_miss_the_query():
+    rows = [{"title": "Forms | Federal Circuit and Family Court of Australia", "href": "https://www.fcfcoa.gov.au/forms", "body": "Family law forms"},
+            {"title": "Australia China trade dispute raises geopolitical risk", "href": "https://www.abc.net.au/x", "body": "tariffs on exports"}]
+    kept = search._on_topic(rows, "Australia geopolitical risk trade disputes China 2026")
+    assert [r["href"] for r in kept] == ["https://www.abc.net.au/x"]
+    assert search._on_topic(rows, "site:abc.net.au China trade") == [rows[1]]

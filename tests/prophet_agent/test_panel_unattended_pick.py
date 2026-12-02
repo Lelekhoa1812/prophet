@@ -33,3 +33,10 @@ def test_a_multiple_choice_of_nested_scales_is_answered_with_the_widest_and_neve
     assert panel._pick_many(opts) == ["All 20 clubs"]
     flat = [{"label": "Arsenal", "description": ""}, {"label": "Chelsea", "description": ""}]
     assert panel._pick_many(flat) == ["Arsenal", "Chelsea"]
+
+
+def test_default_panel_skips_the_unemployment_missions():
+    """Owner instruction 2026-12-03: the next rounds run AURATE, EPL, GOLD and SPX; explicit keys can still name the others."""
+    mod = _panel()
+    assert [k for k in mod.PANEL if k not in mod.SKIPPED_BY_DEFAULT] == ["AURATE", "EPL", "GOLD", "SPX"]
+    assert set(mod.SKIPPED_BY_DEFAULT) <= set(mod.PANEL)
