@@ -3473,3 +3473,20 @@ a chain without its first model measure the service and spend the keys, so they 
 - **`round_models.py`** prints each round's model mix beside its verified count, so a round is read with the service it ran on.
 - Repairs of batches 37 and 38 (standing fundamentals refusal, signed-text shifts, impact from shifts, empty outright markets, lane
   evaluators not asking) have not yet been seen live on a healthy chain: the 12:25 round, the last healthy one, predates them.
+
+**Mission 11, batch 40 (2026-12-02): round 20261202-164831 (on 24047f7), 2/6, the first round after the first model returned.**
+Round -164831: 2/6 (AURATE and SPX verified; AUUNEMP, GOLD, VNUNEMP partial; EPL waiting_user). The largest model served 58 % of
+calls (`round_models.py`), between the 62 % round (1/6) and the 73 % round (2/6): a mixed chain, so the score is read with that.
+15 sub-agents, 1 met; 144 of 479 queries failed everywhere. Three repairs, each a real harness fault:
+- **EPL** `waiting_user` after 16 minutes: four delegated sub-agents (not lanes) asked the person seven questions (date parsing,
+  calendar, value column), and the panel's three automatic answers ran out. The refusal that stopped lanes from asking now covers every
+  sub-agent (`cfg.lane or cfg.depth > 0`); it posts the question to the lead on the board. Batch 38 had stopped only the sub-agent
+  evaluators.
+- **GOLD** `Ledger.decide(id, rationale=...)` raised a TypeError, the cell failed, and the answer finished partial for one missing
+  decision: the decision under `rationale`, `why`, `reason` or `note` is the decision; with none, the error names the call.
+- **AUUNEMP** `answer_latest_value`: a quoted release ("... participation rate 66.7%, down 0.2 pts" - confirms the latest print) gave
+  0.2 as the latest unemployment rate. A figure in points or percentage points is a change, not a level, and figures before a closing
+  quotation mark are a source's own words.
+- Not repaired: AUUNEMP's `answer_market_price` ("a 30 % chance of an RBA cut" against stored prices of 99.0, 78.5 ... %) is a figure no
+  tool printed, so the check stands; VNUNEMP passed `carry` to `load_series` instead of the sandbox call four times and read the same
+  observation three times (a weaker-model fault, on a chain that was 58 % the largest model).

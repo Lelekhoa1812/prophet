@@ -3688,8 +3688,11 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         bench_notes: list[str] = []
         if plan["action"] == "finish":
             obs = {"kind": "finish", "rationale": plan["rationale"]}
-        elif plan["action"] == "ask_user" and cfg.lane:
-            obs = {"kind": "ask_user", "error": "a research lane cannot ask the person. Post the question to the lead on the "
+        elif plan["action"] == "ask_user" and (cfg.lane or cfg.depth > 0):
+            # Round 20261202-164831 (EPL): four delegated sub-agents (not lanes) asked about date parsing, the calendar and the
+            # value column seven times; the panel's three automatic answers ran out and the mission ended waiting_user after 16
+            # minutes. Only the lead asks the person; a sub-agent of any kind posts its question to the lead.
+            obs = {"kind": "ask_user", "error": "a research lane or sub-agent cannot ask the person. Post the question to the lead on the "
                    "board (board action=post to=lead kind=question) and carry on with what you can establish."}
         elif plan["action"] == "ask_user":
             # Mission 9 (M9-7): one question object, or more than four, is repaired in place; the notes ride on the observation.

@@ -222,3 +222,28 @@ def test_a_simulation_history_from_a_named_public_source_is_not_invented_data():
     goal = "Research who can win the English Premier League in 2026/27 and forecast the points path."
     assert check_answer_real_series("The simulation history uses earlier Premier League seasons from football-data.co.uk.", goal) is None
     assert check_answer_real_series("We used simulated data for the standings.", goal) is not None
+
+
+def test_a_ledger_decision_written_under_another_keyword_is_the_decision():
+    """Round 20261202-164831 (GOLD): led.decide(id, rationale='...') raised a TypeError and the answer finished partial."""
+    import pytest
+    from prophet_agent.sandbox import prophet_stats as ps
+    led = ps.Ledger()
+    led.decide("schema.bad_frequency", rationale="The series is monthly; the stored frequency label is wrong.")
+    led.decide("coverage.gaps", why="none")
+    led.decide("outliers.share", "kept as real prices")
+    decisions = [e["decision"] for e in led.to_dict()]
+    assert decisions == ["The series is monthly; the stored frequency label is wrong.", "none", "kept as real prices"]
+    with pytest.raises(ValueError, match="decision as its second argument"):
+        led.decide("schema.bad_frequency")
+
+
+def test_a_change_in_points_in_a_quoted_release_is_not_the_latest_value():
+    """Round 20261202-164831 (AUUNEMP): '... participation rate 66.7%, down 0.2 pts" - confirms the latest print' gave 0.2."""
+    from prophet_agent.runtime import contracts
+    fc = [{"kind": "tool", "tool": "timesfm_forecast",
+           "result": {"point": [4.8], "last_observed": {"date": "2026-10-01", "value": 4.86483}}}]
+    text = ('Labour force data say ("Unemployment rate 4.9% (seasonally adjusted), up 0.1 pts from September 2026; employment fell '
+            '43,500; participation rate 66.7%, down 0.2 pts" \u2014 confirms the latest print and shows labour market easing).')
+    assert contracts._latest_and_end(text, fc) == []
+    assert contracts._latest_and_end("The latest value was 4.1% in October.", fc), "a level that is not the last value still blocks"

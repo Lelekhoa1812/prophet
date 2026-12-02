@@ -2432,6 +2432,9 @@ _CITATION_MARKS = re.compile(r"`[^`\n]{0,80}`|\[\s*\d+(?:\s*[,\u2013-]\s*\d+)*\s
 _FIGURE = re.compile(r"(?<![\w.,-])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?![\d-])")
 _COUNT_AFTER = re.compile(r"\s+(?:\w+\s+)?(?:points?|rows?|observations?|days?|weeks?|months?|years?|values?|records?|"
                           r"intervals?|readings?|closes|games?|matches)\b", re.I)
+# Round 20261202-164831 (AUUNEMP): a quoted release "... participation rate 66.7%, down 0.2 pts" - confirms the latest print" gave 0.2 as the
+# latest value. A figure in points, percentage points or basis points is a change, not a level.
+_CHANGE_AFTER = re.compile(r"\s*(?:pts?|ppts?|pp|percentage[- ]points?|basis[- ]points?|bps)\b", re.I)
 _DATA_WORDS = re.compile(r"\b(?:observations?|observed|closes|rows|data|series|history|record|readings)\b", re.I)
 _AHEAD_WORDS = re.compile(r"\b(?:forecasts?|window|horizon|ahead|next|predict\w*|projected|steps?)\b", re.I)
 _OTHER_SOURCE_DATE = re.compile(r"\b(?:outflows?|inflows?|net flows?|holdings|positioning|CFTC|COT|ETFs?|GLD|IAU|SPY)\b", re.I)
@@ -2904,12 +2907,17 @@ def _latest_and_end(text: str, obs: list) -> list[dict]:
             tail = grounding.DATE_WORDS.sub(" ", _MONTH_YEAR.sub(" ", unit[m.end():m.end() + 60]))
             # A count ("882 weekly points", "521 rows") is not a value.
             fig = next((f for f in _FIGURE.finditer(tail) if not re.fullmatch(r"(?:19|20)\d{2}", f.group(1))
-                        and not _COUNT_AFTER.match(tail[f.end():])), None)
+                        and not _COUNT_AFTER.match(tail[f.end():])
+                        and not _CHANGE_AFTER.match(tail[f.end():])), None)
             if fig is None:
                 # "was 4.1% in October 2026 (the latest official figure)": the phrase follows the figure it names.
                 head = grounding.DATE_WORDS.sub(" ", _MONTH_YEAR.sub(" ", unit[max(0, m.start() - 80):m.start()]))
+                # Figures before a closing quotation mark are a source's own words ("... participation rate 66.7%, down 0.2
+                # pts" - confirms the latest print), not the answer's claim of the latest value (round 20261202-164831).
+                head = head[max(head.rfind('"'), head.rfind("\u201d")) + 1:]
                 fig = next((f for f in reversed(list(_FIGURE.finditer(head)))
-                            if not re.fullmatch(r"(?:19|20)\d{2}", f.group(1)) and not _COUNT_AFTER.match(head[f.end():])),
+                            if not re.fullmatch(r"(?:19|20)\d{2}", f.group(1)) and not _COUNT_AFTER.match(head[f.end():])
+                                and not _CHANGE_AFTER.match(head[f.end():])),
                            None)
             if fig is None:
                 continue

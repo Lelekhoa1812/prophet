@@ -1061,3 +1061,16 @@ def test_a_sub_agents_evaluator_does_not_ask_the_person(store):
                            GoalConfig(depth=1, tag="d1.a1", max_iterations=6))
     _, out = run(store, program)
     assert out["status"] != "waiting_user", out
+
+
+def test_a_delegated_sub_agent_cannot_ask_the_person_even_with_a_high_risk_rationale(store):
+    """Round 20261202-164831 (EPL): delegated sub-agents (not lanes) asked seven questions and the mission ended waiting_user."""
+    ask = {"action": "ask_user", "rationale": "high-risk: a wrong date format changes every month of the series",
+           "questions": [{"question": "Which date format?", "header": "Dates", "multiSelect": False,
+                          "options": [{"label": "Day first", "description": "DD/MM/YYYY"},
+                                      {"label": "Month first", "description": "MM/DD/YYYY"}]}]}
+    brain = ScriptedBrain(plans=[ask, finish(), finish()], evals=[met("done."), met("done.")])
+    program = goal_program("total units", {"a": _tool("a", lambda args, key: {"units": 5})}, brain,
+                           GoalConfig(depth=1, tag="d1.a1", max_iterations=4))
+    mid, out = run(store, program)
+    assert out["status"] != "waiting_user" and not store.open_questions(mid), out
