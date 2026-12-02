@@ -3441,3 +3441,14 @@ map only planned or the scenario call refused, and each finish cost a written an
 - **EPL** `simulate_season` refused three times for `"relegation": {}` and `"top_places": 4` (the number of places, a parameter of its
   own): a market with no prices is left out with a note and the simulation and the other markets stand; "winner", "top4" and the like
   are read as title and top_places.
+
+**Mission 11, batch 38 (2026-12-02): round 20261202-144026 (on 1583e97), 0/6 verified, and one repair.**
+Round -144026: no mission verified (AURATE, AUUNEMP, SPX `waiting_user` after 25 to 34 minutes; EPL, GOLD, VNUNEMP partial after 16 to 22).
+25 sub-agents, 3 met; 105 of 184 queries failed everywhere. The round was shorter than any before it, which is the finding.
+- **Sub-agent evaluators asked the person** (AURATE "which budget balance figure", SPX "which source page", AUUNEMP): each sub-agent's
+  evaluator may ask once, each question paused the whole mission, the panel's three automatic answers ran out, and three missions
+  ended `waiting_user`. Only the lead's evaluator asks now; a sub-agent's planner was already refused the same way.
+- Not repaired, named: EPL and GOLD ended on three rejected finishes in a row with no tool call between them (GOLD: "the series was
+  never extracted"; EPL: the 22-page simulation result read in part, the answer never written). A blanket refusal of a repeated
+  finish would also stop the answer-wording fixes that need one, so this stays a planner behaviour to watch. VNUNEMP repeated a sandbox
+  step that failed for a missing carried file.

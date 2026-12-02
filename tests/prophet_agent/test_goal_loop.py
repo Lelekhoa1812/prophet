@@ -1048,3 +1048,16 @@ def test_resume_with_a_tool_set_that_grew_follows_the_ledger(store):
     assert out["status"] == "completed", out
     assert out["result"]["status"] == "met"
     assert ran["late"] == 0, "the stored run did not call it, so the replay does not either"
+
+
+def test_a_sub_agents_evaluator_does_not_ask_the_person(store):
+    """Round 20261202-144026 (AURATE, AUUNEMP, SPX): sub-agent evaluators asked the person, each question paused the mission,
+    and the panel's automatic answers ran out. Only the lead's evaluator asks."""
+    question = {"verdict": "not_met", "reason": "which product", "questions": [
+        {"question": "Which product should I total?", "header": "Product", "multiSelect": False,
+         "options": [{"label": "Widgets", "description": ""}, {"label": "Gadgets", "description": ""}]}]}
+    brain = ScriptedBrain(plans=[call("a"), finish(), finish(), finish()], evals=[question, met("5 units."), met("5 units."), met("5 units.")])
+    program = goal_program("total units", {"a": _tool("a", lambda args, key: {"units": 5})}, brain,
+                           GoalConfig(depth=1, tag="d1.a1", max_iterations=6))
+    _, out = run(store, program)
+    assert out["status"] != "waiting_user", out

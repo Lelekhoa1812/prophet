@@ -3904,7 +3904,11 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                                                                  eval_schema, "eval"))
         # The evaluator may find that one decision by the person would change the answer. It is asked once per run,
         # then the evaluator judges again with the answer in the evidence.
-        qs = _usable_questions(verdict, goal) if verdict["verdict"] != "met" else None
+        # Round 20261202-144026 (AURATE, AUUNEMP, SPX): evaluators of sub-agents asked the person ("which budget balance figure",
+        # "which source page"), once per sub-agent. Each question paused the whole mission, the panel's three automatic answers
+        # ran out, and three missions ended waiting_user after 25 to 34 minutes. A sub-agent does not ask the person (its
+        # planner is refused the same way); only the lead's evaluator does, and it asks once.
+        qs = _usable_questions(verdict, goal) if verdict["verdict"] != "met" and cfg.depth == 0 and not cfg.lane else None
         if qs:
             qs, _ = _already_asked(qs, history)
         if qs and not any(h.get("kind") == "evaluator_question" for h in history):
