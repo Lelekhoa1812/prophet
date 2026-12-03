@@ -3783,3 +3783,15 @@ GOLD verified on the batch 63 repair (its supply row no longer blocks). AURATE's
 Sub-agents 25, met 1, scaffolds 22; 137 of 559 queries (25 %) failed everywhere. Coverage statements: AURATE 64 % (TimesFM range), 82 %
 (combination); GOLD 73 % and 70 %; SPX 74 % (best rule), 45 % and 59 % for TimesFM and a structural model, none on the delivered band.
 Streak: 0 of 3 (this round was 3/4; the round that started on 7c0c27a carries the AURATE repair, the next one this SPX repair).
+
+**Mission 11, batch 66 (2026-12-03): round 20261203-171752 (on 7c0c27a, AURATE and GOLD repairs in), 3/4.**
+Round -171752: AURATE (15.4 min), GOLD and SPX `done_verified`; both repairs held (AURATE's recession-model citation, SPX's batch 65 repair
+was not in this round and SPX verified anyway). EPL `partial_unverified`, `not_settled`, 60.2 min: the lead recorded the driver map for the
+management family only; chance quality, squad and transfers and availability stayed partial with no traced evidence (research lanes
+returned scaffolds). Sub-agents 25, met 6 (24 %, the best share so far), scaffolds 17; 126 of 546 queries (23 %) failed everywhere.
+Open design item (not a check mistake): simulate_season already reads the season's expected goals and closing prices (`_auto_signals`), so
+chance quality and market prices are measured inside the tool, but the driver map only counts them when the lead records them with a step
+citation. EPL fails two rounds in three on this; candidates: an automatic record of the families the simulation itself measured, flagged as
+tool-measured (not researched), or a nudge step that asks the lead to record them. To be weighed against the rule that a family counts only
+when someone weighed it.
+Streak: 0 of 3.
