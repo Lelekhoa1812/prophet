@@ -63,3 +63,16 @@ def test_scenario_shifts_trace_to_calls_and_judgement_is_named():
     bad = pq.check_scenarios_traced("judgement", [page, loose])
     assert bad["ok"] is False and "war" in bad["detail"]
     assert pq.check_scenarios_traced("x", [page]) is None
+
+
+def test_a_research_source_id_a_call_read_traces_a_scenario_shift():
+    """Round 20261203-192856 (GOLD): 'web_research S12, S16' named two pages the mission fetched; an id no call printed still traces to nothing."""
+    page = {"kind": "tool", "tool": "web_fetch", "args": {"url": "https://example.org/wgc"},
+            "result": {"id": "S12", "final_url": "https://example.org/wgc", "ok": True, "passages": []}}
+
+    def sc(evidence):
+        return {"kind": "tool", "tool": "scenario_forecast", "result": {"end": {}}, "args": {"pack": "r1", "scenarios": [
+            {"name": "buying", "probability": 0.2, "shift_pct": 5, "evidence": evidence}]}}
+    assert pq.check_scenarios_traced("A 20% judgement.", [page, sc("web_research S12 (321t in Q3 2026)")])["ok"] is True
+    assert pq.check_scenarios_traced("A 20% judgement.", [page, sc("web_research S99 (321t in Q3 2026)")])["ok"] is False
+    assert pq.check_scenarios_traced("A 20% judgement.", [page, sc("my own view")])["ok"] is False

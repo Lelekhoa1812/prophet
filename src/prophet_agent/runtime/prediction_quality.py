@@ -2136,6 +2136,24 @@ def model_probability_fix(history: Any) -> dict | None:
     return fixed
 
 
+_SOURCE_ID = re.compile(r"\bS(\d{1,3})\b")
+
+
+def _source_ids(texts: list[str]) -> set[str]:
+    """Research source ids ("s12") that a call of this mission printed as the id of a page it read (``"id": "S12"``)."""
+    return {f"s{m.group(1)}" for t in texts for m in re.finditer(r'"id":\s*"s(\d{1,3})"', t)}
+
+
+def _cites_read_source(evidence: str, texts: list[str]) -> bool:
+    """True when the evidence names a research source id (S12) that a call of this mission read.
+
+    Round 20261203-192856 (GOLD): "web_research S12, S16 (321t in Q3 2026)" named two pages the sub-agent had fetched (S12 is
+    thefintechtimes.com, S16 upstox.com), the form every answer cites sources in, and the trace took it for nothing because a
+    three-character id is under the six-character floor of the text match. An id that no call printed still traces to nothing."""
+    ids = _source_ids(texts)
+    return any(f"s{m.group(1)}" in ids for m in _SOURCE_ID.finditer(evidence or ""))
+
+
 def check_scenarios_traced(answer: str, history: Any) -> dict | None:
     """Every scenario in the standing scenario forecast traces its shift to a call, and judgement probabilities are called
     judgement in the answer (Mission 10, M10-6).
@@ -2154,7 +2172,8 @@ def check_scenarios_traced(answer: str, history: Any) -> dict | None:
     texts = [_call_text(h) for h in flat
              if h.get("kind") == "tool" and h.get("tool") not in _SELF and not h.get("error")]
     loose = [s for s in scen if not s.get("path_of") and not _traced(str(s.get("evidence") or ""), texts)
-             and not _cited_calls(str(s.get("evidence") or ""), history)]
+             and not _cited_calls(str(s.get("evidence") or ""), history)
+             and not _cites_read_source(str(s.get("evidence") or ""), texts)]
     judged = [s for s in scen if str(s.get("probability_source") or "judgement").strip().lower() not in ("market", "model")]
     unlabelled = bool(judged) and bool(answer) and not re.search(r"\bjudge?ments?\b", answer, re.I)
     if not loose and not unlabelled:
