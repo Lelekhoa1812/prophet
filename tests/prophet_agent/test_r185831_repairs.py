@@ -200,3 +200,12 @@ def test_scenario_probabilities_adding_up_is_not_a_total_of_the_measure():
     assert grounding.claimed_totals("The scenario probabilities add up to 90% in total.") == []
     assert grounding.claimed_totals("The total over the next 24 months is 118.2 points.") != []
     assert grounding.claimed_totals("Total sales over the horizon: 12,400 units.") != []
+
+
+def test_a_total_beside_a_weight_unit_is_not_a_total_of_the_price():
+    # Round 20261203-181808 (GOLD): ETF holdings in tonnes were read as a total of the gold price.
+    line = "- **Investment flows**: Gold ETF holdings declined 45 tonnes in Oct-Nov 2026 to 3,180 tonnes total (Western outflows)."
+    assert grounding.claimed_totals(line) == []
+    assert grounding.claimed_totals("Total of 321 tonnes of official purchases in Q3.") == []
+    assert grounding.claimed_totals("The total over the next 12 months is 52,000 dollars.") != []
+    assert grounding.claimed_totals("Total sales over the horizon: 12,400 units.") != []
