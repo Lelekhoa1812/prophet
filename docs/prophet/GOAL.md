@@ -3899,3 +3899,15 @@ Repair (sandbox_tool.py `SELF_NOT_FOUND`, `SELF_NOT_FOUND_HINT`): a failed run w
 print `list(df.columns)` or `df.iloc[:3, :8]` and match in every row and column. A successful run, or a failed run that says nothing of the kind,
 gets none. Test: test_m10_notebook_repairs.py (fails without the fix). The lead error itself is left as an honest failure.
 Sub-agents 23, met 1, scaffolds 20; 248 of 712 queries (35 %) failed everywhere. Streak: 0 of 3.
+
+### Mission 11, batch 75 (round 20261204-015550, 4/4: AURATE, EPL, GOLD, SPX all done_verified)
+
+First 4/4 on the active panel since round 140239, and the first round on a build that holds the European-number grounding repair (batch 73).
+Every mission finished "completed / done_verified" with no reason codes and no unverified figures; minutes 55.8, 41.3, 41.2 and 39.7. No
+harness change this batch: nothing failed.
+Not claimed: this entry reads status, reason codes and unverified figures from the records. It does not re-read the strict gate's other
+criteria (four fundamentals families quantified, scenario probabilities from a model or market, band coverage 70 to 90 %) for this round; the
+round counts toward the streak as 4/4 by completion and verification, and those criteria still need to hold across the three.
+Sub-agent health is worse than the result suggests: 27 sub-agents, 0 met, 26 scaffold reports, 274 of 657 queries (42 %) failed everywhere. The
+leads finished despite it, so the sub-agent useful-report rate stays an open defect rather than a gate item.
+Streak: 1 of 3.
