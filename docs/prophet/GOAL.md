@@ -3959,3 +3959,18 @@ on the same key, that data must not be written into a reply and the saved series
 not doubled; if it repeats, the model is dropped for this call and the next model is tried, as a loop is. Tests: test_nim_transport.py (the
 first fails without the fix). The transport knows no tool names: the check is a long run of numbers in a cut reply.
 Not yet shown: that the planner then passes `source`. That needs a round on the repaired build.
+
+### Mission 11, batch 79 (round 20261204-045512, closed by hand: AURATE, EPL done_verified; GOLD partial_unverified; SPX voided)
+
+Round result 2/4 with SPX voided, not counted as a 4/4 or a failure of SPX's answer: its process was stopped at 07:04 after the stall of batch 78
+(SPX had no record; the mission remains a checkpoint in the store). Cancel does nothing for a mission parked at a checkpoint, so the round's
+process was stopped; the loop recorded the three finished missions and started the next round on 9084631, the build with the batch 78 repair.
+GOLD, unverified "4,800": "Goldman cuts gold forecasts to $4,150 for 2026, $4,800 for 2027" was in a page lane a7 read (its step
+act:d1.a7:18 prints it), and the lead quoted it from the board. Lane a7 then reached its own call allowance, and the lane handler (lanes.py)
+stored its report as `status budget, answer "", evidence []`, discarding the 19 steps of tool results it had read; so no evidence the mission
+held printed "4,800" and the answer failed as unverified. The answer was honest and the figure real; the harness had thrown the proof away.
+Repair (goal.py `_one_agent`): a lane that stops on its own allowance (any BudgetExceeded other than the mission's own max_seconds) now falls
+through to the normal tail, so its report is built from the history it kept (`partial_report`, evidence, files, claim checks), with status
+"budget" and its reason. Only the lane path changes; a non-lane sub-agent and the mission's own time still propagate as before. Test:
+test_lanes.py (fails without the fix); related lane, durability and goal-loop tests pass.
+Sub-agents in this round's GOLD: 7, one with status budget. Streak: 0 of 3.

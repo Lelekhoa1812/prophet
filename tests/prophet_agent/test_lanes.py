@@ -198,3 +198,32 @@ def test_a_brief_can_name_mission_tools_outside_its_type(store):
     sub = next(h for h in out["result"]["evidence"] if h.get("kind") == "subagent")
     assert "download_open_data" in sub["tools"]
     assert any(e.get("tool") == "download_open_data" and "result" in e for e in sub.get("evidence") or [])
+
+
+def test_a_lane_that_stops_on_its_own_allowance_keeps_what_it_read(store):
+    """Gold round 20261204-045512: lane a7 read a forecast page, then reached its call allowance; its report was stored empty,
+    so a figure the lead took from the board failed the answer as one no tool had printed."""
+    from prophet_agent.runtime.runner import BudgetExceeded
+
+    class BudgetBrain(LaneBrain):
+        def decide(self, messages, schema, name):
+            head = messages[1]["content"].split("Available tools")[0]
+            if "Task: angle 0" in head and name != "eval" and self.calls_for_lane >= 1:
+                raise BudgetExceeded("max_delegated_calls")
+            if "Task: angle 0" in head and name != "eval":
+                self.calls_for_lane += 1
+            return super().decide(messages, schema, name)
+        calls_for_lane = 0
+
+    page = {"ok": True, "text": "Goldman cuts gold forecasts to $4,150 for 2026, $4,800 for 2027"}
+    plans = {"angle 0": [{"action": "call_tool", "tool": "web_search", "args": {"q": "goldman"}, "rationale": "x"}]}
+    brain = BudgetBrain([_fan_out(1), {"action": "finish", "rationale": "d"}], plans)
+    tools = {"web_search": _tool("web_search", lambda args, key: page)}
+    out = Runtime(store).run(store.create_mission("g", {}), goal_program("g", tools, brain))
+    assert out["status"] == "completed"
+    sub = next(h for h in out["result"]["evidence"] if h.get("kind") == "subagent")
+    assert sub["status"] == "budget" and "allowance" in sub["reason"]
+    assert sub["evidence"], "the lane's tool results are kept"
+    assert "$4,800 for 2027" in str(sub["evidence"])
+    assert "4,800" not in __import__("prophet_agent.runtime.grounding", fromlist=["x"]).unverified(
+        "Goldman's end-2027 target is $4,800.", out["result"]["evidence"], "")

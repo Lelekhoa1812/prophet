@@ -3004,9 +3004,22 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
     # replays them. They are not wrapped in an outer ctx.step, which would nest their numbers inside one another.
     # Round 3 (A5-01): the sub-agent's calls run on the delegated lane, so they draw on its own grant, not the lead's.
     prev_lane, ctx.lane = ctx.lane, "delegated"
+    budget_stop: BudgetExceeded | None = None
     try:
-        sub = _run(ctx, brain, goal, sub_tools, sub_cfg, sub_context.strip(), sub_history)
+        try:
+            sub = _run(ctx, brain, goal, sub_tools, sub_cfg, sub_context.strip(), sub_history)
+        except BudgetExceeded as exc:
+            # Gold round 20261204-045512: lane a7 read a Goldman forecast page (the lead cited "$4,800 for 2027" from the board),
+            # then reached its own call allowance. The lane's handler stored an empty report with no evidence, so the figure no
+            # tool had printed, as far as the mission knew, failed the answer as unverified. A lane that stops on its own
+            # allowance keeps what it read: only the mission's own time (a checkpoint the person continues) still propagates.
+            if not lane or exc.which == "max_seconds":
+                raise
+            budget_stop = exc
+            sub = {"status": "budget", "reason": f"the lane reached its {exc.which} allowance"}
         for part in range(1, SUB_CONTINUES + 1):
+            if budget_stop is not None:
+                break
             # Claude Code resumes a sub-agent with its own transcript; here a sub-agent whose step allowance ran out while it
             # was still finding things gets another part of its own loop, with its history kept. The decision is read from
             # the stored history, and the part starts at the next step index, so a resumed run replays both parts in order.
@@ -3029,6 +3042,8 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
                                 else "it ended without writing a report", sub.get("reason", ""), sub.get("draft", ""))
         if _own_progress(sub_history) > 0:
             status = "partial"      # it did work the lead can use; "not met" is kept for a sub-agent that found nothing
+    if budget_stop is not None:
+        status = "budget"                # the lane's own words: it stopped on an allowance, and the lead reads what it had read
     task = str(spec["task"]).strip()
     # A sub-agent's figures are checked against the tool results it saw, never against its brief: the task is the lead
     # agent's own words, so a figure repeated from it would pass without any tool having printed it (audit item 3).
