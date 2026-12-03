@@ -1621,6 +1621,9 @@ _QUOTED_ASSETS = (
                 r"materials|real estate|consumer|communication|equal|growth|value|dividend|esg|vix|volatility|"
                 r"sector|low vol|momentum|quality|pure|top \d))", re.I)),
 )
+# Round 20261204-090648 (GOLD): Indian news quotes MCX gold in rupees per 10 grams with lakh grouping ("Rs 1,26,631"); the regex read
+# "26,631" from it, three such quotes outvoted the three dollar ones and the right series was held. A level is not read from the tail of
+# a number grouped in twos, and a sentence in rupees (Rs, per 10 grams, MCX) is not a dollar quote.
 # Round 20261129-232627 (SPX): one sentence quotes several indices ("the Nasdaq Composite leaped 6.51% to close at
 # 24,089.56, while the S&P 500 jumped 4.73% to 7,237.17"), and the first level in it was read as the S&P 500's. A quote is
 # now read only from the clause after the asset's name, up to the next index or asset named.
@@ -1628,11 +1631,12 @@ _OTHER_ASSET = re.compile(r"\b(?:nasdaq|dow\b|djia|russell|ftse|nikkei|dax|stoxx
                           r"topix|tsx|bitcoin|ether|treasur\w*|yields?\b|oil|crude|brent|wti|silver|copper|platinum|"
                           r"palladium|dollar index|dxy|vix|euro\b|yen\b)", re.I)
 _QUOTE = re.compile(r"\b(?:trad\w*|settled|closed|ended|rose|fell|slipp\w*|dipp\w*|dropp\w*|gain\w*|los[ets]\w*|up|down|"
-                    r"was|is|at|near|around|to)\b[^.$\n]{0,25}?\$?\s?(?P<v>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{4,5}(?:\.\d+)?)"
+                    r"was|is|at|near|around|to)\b[^.$\n]{0,25}?\$?\s?(?<![\d,])(?P<v>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{4,5}(?:\.\d+)?)"
                     r"(?!\d|,\d|\s*(?:%|per ?cent|bp|basis|tonnes|t\b|million|billion|baht))", re.I)
 _NOT_A_QUOTE = re.compile(r"\brecord\b|\bpeak\b|\btarget|\bforecast|\bsupport\b|\bresistance\b|\bline in\b|\btoward|"
                           r"\bbelow\b|\babove\b|\bhigh of\b|\blow of\b|\baverage|\brealized\b|\breach\w*|\bby (?:end|december|"
-                          r"january|the end)|\bfrom \$|[₹€£¥]|\bper gram\b|\brupees?\b|\byuan\b|\bbaht\b|\bA\$|\bC\$|\bAUD\b|\bINR\b", re.I)
+                          r"january|the end)|\bfrom \$|[₹€£¥]|\bper gram\b|\brupees?\b|\byuan\b|\bbaht\b|\bA\$|\bC\$|\bAUD\b|\bINR\b|"
+                          r"\bRs\.?(?=\s?\d)|\bper 10 ?g(?:rams?)?\b|\bMCX\b", re.I)
 QUOTE_RATIO = 1.5      # the series' last value and the median quote may differ by this factor before the check holds
 
 

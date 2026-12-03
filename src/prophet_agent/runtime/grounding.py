@@ -1313,6 +1313,17 @@ def _entity_records(name: str, history: list) -> tuple[list[float], list[float]]
                             pass
     for obj in _tool_objects(history):
         walk(obj)
+    # A scenario's own inputs (probability, shift_pct) are stored in the scenario_forecast call's arguments; the result prints the shift
+    # in price. Gold round 20261204-090648: the row "Fed hikes continue ... -8%" was judged against the result's last_shift of -330.3 and
+    # listed as unverified, though shift_pct -8 was the call's own input (the prose path already read it as a source).
+    for h in _flat(history if isinstance(history, list) else []):
+        if not (isinstance(h, dict) and h.get("kind") == "tool" and h.get("tool") == "scenario_forecast" and not h.get("error")):
+            continue
+        args = h.get("args") if isinstance(h.get("args"), dict) else {}
+        for x in args.get("scenarios") or []:
+            if isinstance(x, dict) and isinstance(x.get("name"), str) and _norm_name(x["name"]) == want:
+                hit = True
+                _scalars_in(x, scalars)
     if not hit:
         return None
     return scalars + lines, series

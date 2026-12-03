@@ -4011,3 +4011,22 @@ empty or where the dates live. Repair (prophet_scan.py): when every value of the
 the frame to build (`pd.DataFrame({time: s.index, value: s.values})`). A column of unparsable strings keeps the old message.
 Test: test_m10_notebook_repairs.py (fails without the fix).
 Sub-agents 26, met 3; 246 of 768 queries (32 %) failed everywhere.
+
+### Mission 11, batch 83 (round 20261204-090648, 2/4: AURATE, EPL done_verified; GOLD, SPX partial_unverified)
+
+Streak stays 0 of 3 (first round on 94bbd4f follows). Two genuine harness defects were behind GOLD's block; SPX failed honestly.
+GOLD (29.9 min, 357 steps) was blocked by `price_level_matches_quotes` and listed "8%" and "12%" as unverified.
+1. Price anchor: MCX gold is quoted in rupees with lakh grouping ("Rs 1,26,631 per 10 grams"). The quote regex read "26,631" from the tail
+   of that number, three such quotes (26,631; 27,832; 51,680) outvoted the three dollar quotes (3,650; 3,649.5; 3,621.23), and a series
+   ending at 3,821 was held as the wrong asset. Repair (prediction_quality.py): a level is never read from the tail of a number grouped in
+   twos (`(?<![\d,])`), and a sentence in rupees (Rs before a number, "per 10 grams", MCX) is not a dollar quote. Reproduced on the real
+   history: held with a median of 26,631 before, ok with a median of 3,649.5 after. Test: test_r27_freshness_latest.py (fails without the fix).
+2. Scenario rows: the table's "Fed hikes continue ... -8%" and "Geopolitical escalation ... +12%" are the scenario_forecast call's own
+   `shift_pct` inputs (the result prints the shift in price, -330.3 and +495.4, i.e. -8.0 % and +12.0 % of the 4,129 base). The prose path
+   already read shift_pct from the call's arguments; the row check (`_entity_records`) read results only. Repair (grounding.py): a
+   scenario's arguments are part of its record. A wrong shift (-9%) still fails. Reproduced: unverified ['8%', '12%'] before, [] after.
+   Test: test_r185831_repairs.py (fails without the fix).
+SPX stays an honest failure: the lead typed Kalshi brackets 30.5 / 24.8 / 18.2 % where the stored prices for 7,800 to 7,999.99 are 6.5 and
+11.0 % (answer_market_price, correct), and wrote four level-shift dates (1996-11-01, 2017-01-01, 2020-11-01, 2024-02-01) of which the scan
+cell printed only the first (its own print cut each finding at 80 characters).
+Sub-agents 15, met 2 (13 %), scaffold reports 13; 158 of 452 queries (35 %) failed everywhere.

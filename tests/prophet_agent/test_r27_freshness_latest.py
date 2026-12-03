@@ -140,3 +140,24 @@ def test_a_moving_line_called_flat_is_described_by_its_own_values():
     assert contracts._flat_claim_after_tilt(fixed, [pack]) is None
     level = {**pack, "full": {"forecast": {"point": [5.0] * 24, "quantiles": {"0.1": [4.0] * 24, "0.9": [6.0] * 24}}}}
     assert contracts.replace_flat_claims(text, [level]) == text
+
+
+def test_rupee_quotes_with_lakh_grouping_are_not_read_as_dollar_levels():
+    """Round 20261204-090648 (GOLD): "Rs 1,26,631 per 10 grams" was read as 26,631 and three such MCX quotes outvoted three dollar quotes,
+    so a series ending at 3,821 (spot gold near 3,650) was held as the wrong asset."""
+    def page(date, text):
+        return {"kind": "tool", "tool": "web_research", "args": {},
+                "result": {"sources": [{"url": f"https://news.example/{date}", "date": date, "text": text}]}}
+    pages = [page("2026-12-03", "MCX gold futures scheduled for February 2027 expiry traded volatile on Thursday to around Rs 1,26,631 per 10 "
+                                "grams with nearly 0.4% decline."),
+             page("2026-12-03", "MCX gold erased its early gains of Rs 1,27,832 per 10 grams intraday high."),
+             page("2026-12-03", "Gold rate down by Rs 51,680 from January all-time high: Is it time to buy?"),
+             page("2026-12-02", "Meanwhile, spot gold traded around $3,650 per ounce and in red."),
+             page("2026-12-02", "COMEX gold February futures traded at $3,649.50 an ounce at 09:25 UK time on December 2, 2026."),
+             page("2026-12-02", "Spot gold recovered from early losses on Wednesday, trading at $3,621.23 an ounce by mid-morning.")]
+    c = pq.check_price_anchor(_fc("2026-11-30", ["2026-12-31"], value=3821.0) + pages, "Forecast the gold price month by month")
+    assert c and c["ok"] and "3 quotes" in c["detail"] and "median of 3649.5" in c["detail"]
+    target = pq._QUOTED_ASSETS[0][1]
+    assert pq._asset_quote("Gold traded around Rs 1,26,631 per 10 grams.", target) is None
+    assert pq._asset_quote("Gold traded around 1,26,631 in the evening.", target) is None
+    assert pq._asset_quote("Spot gold traded around $3,650 per ounce.", target) == 3650.0

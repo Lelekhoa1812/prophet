@@ -268,3 +268,20 @@ def test_a_shift_year_before_a_comma_is_read_and_a_neighbouring_outlier_date_is_
     """SPX round 20261204-040239: the check named 1987 (an outlier's date) and never read the invented 1982."""
     text = "- Scan found six issues: a level shift in 1982, two outliers (1987-10, 2020-03), and a long memory tail."
     assert [y for y, _, _ in grounding.claimed_shift_dates(text)] == [1982]
+
+
+def test_a_scenario_row_may_state_the_shift_pct_the_call_was_given():
+    """Gold round 20261204-090648: "Fed hikes continue | 30% | ... | -8%" was judged against the result's last_shift of -330.3 and
+    listed as unverified; shift_pct -8 was the scenario_forecast call's own input."""
+    scenarios = [{"name": "Fed hikes continue", "probability": 0.3, "probability_source": "market", "shift_pct": -8,
+                  "evidence": "LiveMint (2026-12-03)"},
+                 {"name": "Geopolitical escalation", "probability": 0.25, "probability_source": "judgement", "shift_pct": 12,
+                  "evidence": "GPR high regime"}]
+    call = {"kind": "tool", "tool": "scenario_forecast", "args": {"pack": "p", "scenarios": scenarios},
+            "result": {"scenarios": [{"name": "Fed hikes continue", "probability": 0.3, "last_shift": -330.3},
+                                     {"name": "Geopolitical escalation", "probability": 0.25, "last_shift": 495.4}]}}
+    row = "| Fed hikes continue | 30% | LiveMint (2026-12-03) | –8% |\n| Geopolitical escalation | 25% | GPR high regime | +12% |"
+    table = "| Scenario | Probability | Source | Shift vs base |\n|---|---|---|---|\n" + row
+    assert grounding.entity_row_mismatches(table, [call]) == []
+    wrong = table.replace("–8%", "–9%")
+    assert grounding.entity_row_mismatches(wrong, [call]) == ["9%"]
