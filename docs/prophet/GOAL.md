@@ -3750,3 +3750,13 @@ delivered one (AURATE 81.9 %, GOLD 76.3 %; both inside 70 to 90 %), and TimesFM'
 delivered band of AURATE and GOLD therefore meets the bar; SPX's answer states only TimesFM's 69 %, so its delivered band's coverage is
 not read from the text, and that is the one figure left to confirm in the next round's folder.
 Strict gate: 2 consecutive 4/4 on the new panel (needs 3), other criteria to be read from each folder.
+
+**Mission 11, batch 63 (2026-12-03): round 20261203-144143 (on ee27463), 3/4; GOLD partial on a harness false positive, repaired.**
+Round -144143: AURATE, EPL and SPX verified; GOLD `partial_unverified` with one failed check, `answer_total_withheld`. The sentence it
+named was a World Gold Council source row ("total supply 1,368.6 t (-1% YoY)"), a different quantity from the gold price, so no total of the
+forecast measure was stated. Repair (grounding.py `_TOTAL_LABEL`): "total" before supply, demand, production, consumption, output, reserves,
+holdings, inflows or outflows is a label, unless it is followed by a window ("total demand over the horizon" stays a total; "total sales"
+was left out on purpose). Tests: test_r185831_repairs.py (fails without the fix); the first version also exempted "sales" and the existing
+test_r150148 caught it, so the gate did its job. Gate: 4077 passed, 0 failed.
+Sub-agents 28, met 4, scaffolds 23; 275 of 638 queries failed everywhere (43 %, up from 28 %: a worse search day, not a regression).
+Strict gate: the 4/4 streak restarts at 0 (-131817 and -140239 were 4/4, -144143 is 3/4 on a defect now fixed).
