@@ -3795,3 +3795,16 @@ citation. EPL fails two rounds in three on this; candidates: an automatic record
 tool-measured (not researched), or a nudge step that asks the lead to record them. To be weighed against the rule that a family counts only
 when someone weighed it.
 Streak: 0 of 3.
+
+**Mission 11, batch 67 (2026-12-03): round 20261203-181808 (on 0ba94c2, every repair through batch 65), 2/4; GOLD's blocker repaired, EPL stalled.**
+Round -181808: AURATE and SPX `done_verified` (SPX on the batch 65 repair). GOLD `partial_unverified`, one failed check, `answer_total_withheld`, on
+"Gold ETF holdings declined 45 tonnes ... to 3,180 tonnes total": a stock of metal in weight, not a total of the price. Repair
+(grounding.py `_TOTAL_LABEL`): a "total" within 12 characters of a figure in tonnes, tons, kt, mt, moz or kg is a label. Test:
+test_r185831_repairs.py (fails without the fix; "total over the next 12 months" and "total sales" still count). Gate: 4080 passed, 0 failed.
+GOLD's record also lists '662' (a count of months from a scan note), '10%' and '6%'. The last two are the lead's scenario shifts and pass grounding
+when reproduced against the scenario call's arguments (so the list is an earlier pass's), and '662' is the lead's. Not repaired.
+EPL `partial_unverified`, `stalled` plus 17 unverified figures (league-table points differences), 70.7 min: the loop repeated one sandbox step
+("Cleaned results shape: (380, 5)") until the stall detector stopped it. That is the detector working. Not repaired.
+Sub-agents 35, met 9 (26 %, the best share so far), scaffolds 24; 208 of 605 queries (34 %) failed everywhere.
+Streak: 0 of 3. Three of the last four rounds failed on a different mission each time and only one of those was a defect in a check; EPL is
+the persistent weak mission (3 partials in the last 5 rounds).
