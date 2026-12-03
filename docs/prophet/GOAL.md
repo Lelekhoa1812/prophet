@@ -3974,3 +3974,16 @@ through to the normal tail, so its report is built from the history it kept (`pa
 "budget" and its reason. Only the lane path changes; a non-lane sub-agent and the mission's own time still propagate as before. Test:
 test_lanes.py (fails without the fix); related lane, durability and goal-loop tests pass.
 Sub-agents in this round's GOLD: 7, one with status budget. Streak: 0 of 3.
+
+### Mission 11, batch 80 (round 20261204-070425, 4/4: AURATE, EPL, GOLD, SPX all done_verified)
+
+Streak 1 of 3, counted by completion and verification only (all four "completed / done_verified", no reason codes, no unverified figures).
+First round on the batch 78 build; SPX finished in 23 minutes at 433 steps with no checkpoint (no continues on any mission), where the
+previous round's SPX stalled for 90 minutes. That is consistent with the transport repair but is one round, not proof; whether the planner
+now passes the series by reference was not checked here.
+Not claimed, and worth reading before the streak is trusted: the round was fast and light. AURATE finished in 9.7 minutes and 83 steps
+(earlier rounds ran 55 minutes and 800 steps); 12 sub-agents in all (earlier rounds 25 to 33), 2 met, 10 scaffold reports, 173 of 526
+queries (33 %) failed everywhere. EPL's answer carries no scenario or driver wording (checked by the words "scenario" and "driver"
+appearing at all), so its fundamentals depth is unverified here. The strict gate's other criteria (four families quantified, scenario
+probabilities from a model or market, band coverage 70 to 90 %) were not re-read for this round.
+Batch 79 (lane budget exit keeps its evidence) is not in this round's build; the next round is the first with it.
