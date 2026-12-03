@@ -3710,3 +3710,12 @@ the sub-agent's status is a poor measure and is not the next lever (a report wit
   (scenario_forecast refused the panel pack), and "Model gives Arsenal about 45 per cent" beside figures the simulation printed
   differently. The check was right.
 Strict ship gate: 0 consecutive 4/4 on the new panel.
+
+**Mission 11, batch 59 (2026-12-03): round 20261203-115401 (on 6060490; four missions), 3/4 on a chain at 93 % largest model.**
+Round -115401: AURATE, EPL and GOLD verified; SPX partial. Queries failing everywhere: **260 of 912 (28 %)**, the lowest in any round
+(the three before: 67 to 78 %); the native Bing web feed carries the load. 1 of 32 sub-agents met; 28 of 32 reports were scaffolds.
+- **SPX (lead's own, not repaired)**: the answer wrote the last step's upper bound as "11,230", the table printed 11,234.77 (an earlier
+  draft wrote 11,235); and the fundamentals check still failed because no scenario_forecast ran for recession, an AI productivity case
+  or a fiscal case, and the driver map cited strategist targets that the research lanes never read from a primary source. Both are the
+  lead's work, and the gate was right to refuse.
+Strict ship gate: 0 consecutive 4/4 on the new panel (this round 3/4). The next round serves every repair of batches 56 to 58.
