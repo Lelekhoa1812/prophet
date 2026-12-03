@@ -3730,3 +3730,13 @@ of 23 reports scaffolds. First round with the scenario-shift repair; no scenario
   played matches and the simulated table with title, top-places and relegation probabilities), so "the draft does not present them" is
   false on its face. `test_league_pin_puts_the_tables_before_the_evaluator` failed without the change.
 Strict ship gate: 0 consecutive 4/4 on the new panel (rounds -111234, -115401 and -124258 were 2/4, 3/4 and 3/4).
+
+**Mission 11, batch 61 (2026-12-03): round 20261203-131817 (on 192879b), 4/4 on a chain at 93 % largest model.**
+Round -131817: **AURATE, EPL, GOLD and SPX all verified**, the first full round of the four-mission panel, with no contract failure and
+no unverified figure. Queries failing everywhere: 206 of 596 (35 %). **6 of 27 sub-agents met (22 %), the best of any round** (the
+others 0 to 12 %); 20 of 27 reports were still scaffolds. The round served the repairs of batches 56 to 59; the league-pin repair of
+batch 60 (157ea14) came after it started.
+Strict gate, read honestly against its other criteria: families quantified were 7 (AURATE), 8 (GOLD) and 7 (SPX), above the four
+required; but the backtest band coverage the answers report was **64 % (AURATE) and 69 % (SPX)**, below the 70 to 90 % bar, and
+76 % for GOLD. So this round counts for verification (1 of 3 consecutive 4/4 on the new panel) and not yet for the coverage criterion.
+Next lever: interval calibration for AURATE and SPX.
