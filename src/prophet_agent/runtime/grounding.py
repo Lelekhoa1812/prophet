@@ -400,6 +400,22 @@ def _scenario_shifts(history: Any) -> list[float]:
     return out
 
 
+_BAND_UPPER = re.compile(r"(?:\bto|\band|[-\u2013\u2014])\s*(\d[\d,]*)\.99\d*(?![\d])")
+
+
+def _band_edges(text: str) -> set[float]:
+    """The whole numbers a traded band's upper edge is written as: a venue prints "7,600 to 7,799.99" so that bands do not
+    overlap, and an answer that writes the band as 7,600-7,799 repeats the same edge (SPX round 20261204-025143). Only an edge
+    after a range word, never a price such as "$5.99"."""
+    out: set[float] = set()
+    for m in _BAND_UPPER.finditer(text or ""):
+        try:
+            out.add(float(m.group(1).replace(",", "")))
+        except ValueError:
+            continue
+    return out
+
+
 def unverified(answer: str, history: list, goal: str, today: str | None = None) -> list[str]:
     """Figures in the answer that no number in the evidence or the goal supports. Empty means grounded. ``today`` is the
     run's stored date (YYYY-MM-DD), when known."""
@@ -411,6 +427,7 @@ def unverified(answer: str, history: list, goal: str, today: str | None = None) 
     missing: list[str] = []
     base_case = _base_case_probabilities(history)
     shifts = _scenario_shifts(history)
+    band_edges = _band_edges(evidence_text(history, goal))
     for token, approximate in _figures_in_context(answer):
         if _YEAR.fullmatch(token):
             continue                  # a bare year such as 2026 names a period; a forecast period is not in the evidence
@@ -435,6 +452,8 @@ def unverified(answer: str, history: list, goal: str, today: str | None = None) 
             continue
         if scale == 1.0 and pct and any(_near(c, abs(value), decimals) for c in shifts):
             continue                  # a scenario's own shift, as the call was given it
+        if scale == 1.0 and not pct and decimals == 0 and value in band_edges:
+            continue                  # "7,600-7,799" for a traded band printed "7,600 to 7,799.99"
         if approximate and any(abs(v - t) <= APPROX_TOLERANCE * max(abs(t), 1e-9) for v in pool
                                for t in ([value * scale] + candidates)):
             continue
@@ -833,6 +852,11 @@ def claimed_shift_dates(answer: str) -> list[tuple[int, str, "date | None"]]:
                 continue
             tail = m.group(1)
             if re.match(r"\s*(?:since|from|between|over|across|during|throughout|beyond)\b", tail, re.I):
+                continue
+            # Round 20261204-025143 (SPX): "US-China tariff truce breaks down Jan 2027 (30%, judgement)" is a scenario's event,
+            # and "breaks down" is a verb, not a break the scan could have found. "Break down", "breaks out" and "break up" likewise.
+            if unit[m.start():m.start(1)].strip().lower() in ("break", "breaks") and \
+                    re.match(r"\s*(?:down|up|out|off|through|apart|even)\b", tail, re.I):
                 continue
             # Round 20261202-020040 (AUUNEMP): "structural breaks after October 2026 are not captured" is a limit on what the model
             # knows, not a level shift placed in 2026: a bound ("after", "before") dates no break, and a tail that denies does not.
@@ -1438,7 +1462,10 @@ def entity_row_mismatches(answer: str, history: list) -> list[str]:
                 token = m.group().rstrip(",")
                 value, decimals, pct = _parse(token if not token.startswith(".") else "0" + token)
                 options = [value] + ([value / 100.0] if pct else [])
-                if not any(_near(r, o, decimals + (2 if (pct and o != value) else 0)) for r in records for o in options):
+                # A table cell is read as a magnitude ("-5" and "\u2212$206" give 5 and 206: the minus is a sign, not part of
+                # the number), so a recorded -5 or -206.437 is its magnitude too (Gold round 20261204-025143: the scenario row
+                # "\u2212$206/oz" was flagged against the call's own last_shift of -206.437).
+                if not any(_near(abs(r), o, decimals + (2 if (pct and o != value) else 0)) for r in records for o in options):
                     if token not in out:
                         out.append(token)
     return out

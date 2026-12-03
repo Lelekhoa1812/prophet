@@ -3911,3 +3911,18 @@ round counts toward the streak as 4/4 by completion and verification, and those 
 Sub-agent health is worse than the result suggests: 27 sub-agents, 0 met, 26 scaffold reports, 274 of 657 queries (42 %) failed everywhere. The
 leads finished despite it, so the sub-agent useful-report rate stays an open defect rather than a gate item.
 Streak: 1 of 3.
+
+### Mission 11, batch 76 (round 20261204-025143, 2/4: AURATE, EPL done_verified; GOLD, SPX partial_unverified)
+
+Both failures were harness false positives, not lead errors; each real answer is clean once repaired.
+GOLD, unverified "206": the scenario row "Dollar rally on US exceptionalism | 20% | ... | -$206/oz" is the scenario call's own `last_shift` of
+-206.437. The row check (grounding.entity_row_mismatches) reads a table cell as a magnitude (its pattern has no sign) but kept the recorded
+value signed, so any negative record (a scenario's downward shift, a negative goal difference) failed against the cell that stated it. Repair:
+compare the magnitude of the record. Test: test_r185831_repairs.py (fails without the fix); a wrong figure (260) still fails.
+SPX, blocked by `answer_shift_dates_match`: "US-China tariff truce breaks down Jan 2027 (30%, judgement): -5% from month 2" was read as a level
+shift placed in 2027, because the scan-contradiction check takes "breaks" as a noun. Repair (grounding.claimed_shift_dates): "break(s)"
+followed by down, up, out, off, through, apart or even is a verb and places no shift; "a break in 2027" still does. Test: same file.
+SPX, unverified "7,799": the venue prints the traded band as "7,600 to 7,799.99" and the answer wrote "7,600-7,799". Repair
+(grounding._band_edges): the whole number before a ".99" edge that follows a range word (to, and, a dash) is a printed edge; "$5.99" read as
+"5" still fails. Test: same file.
+Sub-agents 33, met 4 (12 %), scaffolds 29; 239 of 818 queries (29 %) failed everywhere. Streak: 0 of 3 (the 4/4 of batch 75 does not carry).

@@ -221,3 +221,34 @@ def test_european_number_format_in_a_source_grounds_the_english_figure_an_answer
     # a figure the page does not print is still unverified, and English separators are untouched
     assert "1,500m" in grounding.unverified("Net spend was €1,500m.", src, "goal")
     assert grounding.figures("revenue 1,487.1 and 12,345", references=False) == ["1,487.1", "12,345"]
+
+
+def test_a_negative_recorded_value_matches_the_magnitude_a_table_cell_states():
+    """Gold round 20261204-025143: "| Dollar rally | 20% | ... | \u2212$206/oz |" was listed as unverified against the scenario call's
+    own last_shift of -206.437, because a cell is read as a magnitude and the record kept its sign."""
+    history = [{"kind": "tool", "tool": "scenario_forecast", "args": {},
+                "result": {"scenarios": [{"name": "Dollar rally on US exceptionalism", "probability": 0.2,
+                                          "last_shift": -206.43735000000004}]}}]
+    row = "| Scenario | Probability | Shift |\n|---|---|---|\n| Dollar rally on US exceptionalism | 20% | \u2212$206/oz |\n"
+    assert grounding.entity_row_mismatches(row, history) == []
+    wrong = row.replace("206", "260")
+    assert grounding.entity_row_mismatches(wrong, history) == ["260"]
+
+
+def test_the_verb_break_down_does_not_place_a_level_shift():
+    """SPX round 20261204-025143: a scenario "US-China tariff truce breaks down Jan 2027" was read as a level shift in 2027."""
+    verb = "- US–China tariff truce breaks down Jan 2027 (30%, judgement): −5% from month 2 for 12 months."
+    assert grounding.claimed_shift_dates(verb) == []
+    assert grounding.claimed_shift_dates("The scan found a break in 2027.") != []
+    assert grounding.claimed_shift_dates("One structural break around 2024-02.") != []
+
+
+def test_a_traded_band_edge_written_without_its_cents_is_the_printed_edge():
+    """SPX round 20261204-025143: Kalshi prints "7,600 to 7,799.99"; the answer's "7,600-7,799" was listed as unverified."""
+    history = [{"kind": "tool", "tool": "prediction_markets", "args": {},
+                "result": {"text": "S&P close price end of 2026?\n| 7,600 to 7,799.99 | 19.5% |\n| 7,400 to 7,599.99 | 29.0% |"}}]
+    assert grounding.unverified("The 7,600–7,799 band trades at 19.5%.", history, "forecast") == []
+    assert grounding.unverified("The 7,600-7,799 band trades at 19.5%.", history, "forecast") == []
+    assert grounding.unverified("The band to 7,801 trades at 19.5%.", history, "forecast") == ["7,801"]
+    priced = [{"kind": "tool", "tool": "x", "args": {}, "result": {"text": "a coffee costs 5.99 here"}}]
+    assert grounding.unverified("It costs 5.", priced, "forecast") == ["5"]
