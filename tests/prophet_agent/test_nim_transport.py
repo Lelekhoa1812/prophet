@@ -942,3 +942,33 @@ def test_a_long_outage_reports_the_provider_unreachable_after_the_network_wait()
     with pytest.raises(Exhausted, match="nim-unreachable"):
         client.complete([M1, M2], MSGS)
     assert NETWORK_WAIT_LIMIT_S <= clock.t - 1000.0 <= NETWORK_WAIT_LIMIT_S + 120.0
+
+
+INLINE_SERIES = '{"action": "call_tool", "tool": "backtest_series", "args": {"values": [' + ", ".join(
+    f"{4.44 + 0.13 * i:.2f}" for i in range(400))
+
+
+def test_a_reply_cut_while_writing_a_long_list_of_numbers_is_told_so_and_the_allowance_is_not_doubled():
+    """SPX round 20261204-045512: a 1,872-point series written inline was cut at 4k, 8k and 16k tokens, each retry slower, until the
+    call's budget was spent; every automatic part replayed to the same step and did it again for 90 minutes."""
+    schema = {"type": "object", "properties": {"a": {"type": "integer"}}, "required": ["a"]}
+    seen = []
+
+    def inline(request, payload):
+        seen.append((payload.get("model"), payload.get("max_tokens"), payload["messages"][-1]["content"]))
+        return sse([INLINE_SERIES], finish="length")
+
+    script = Script().on(inline, model=M1).on(lambda r, p: sse(['{"a": 7}'], finish="stop"), model=M2)
+    client, _ = make(script)
+    reply = client.complete([M1, M2], MSGS, schema=schema, max_tokens=1000)
+    assert reply.model == M2 and json.loads(reply.text) == {"a": 7}
+    assert len(seen) == 2, "one correction on the first model, then the next model"
+    assert seen[1][1] == 1000, "the allowance was not doubled for data written inline"
+    assert "long list of numbers" in seen[1][2]
+
+
+def test_long_number_list_needs_a_long_run_of_numbers():
+    from prophet_agent.nim.transport import long_number_list
+    assert long_number_list(INLINE_SERIES)
+    assert not long_number_list('{"action": "call_tool", "args": {"values": [1, 2, 3, 4, 5]}}')
+    assert not long_number_list('{"rationale": "' + "word " * 200 + '"}')

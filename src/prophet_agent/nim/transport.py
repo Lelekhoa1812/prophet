@@ -396,6 +396,21 @@ def rate_cooldown(retry_after: str | None, raw: str, headers: Mapping[str, str] 
     return _retry_after(retry_after, COOL_429_S)
 
 
+# SPX round 20261204-045512: the planner wrote a 1,872-point series inline ("values": [4.44, 4.5, 4.61, ...]) as the argument of a
+# backtest call. The reply was cut at 4,096, 8,192 and 16,384 tokens in turn, each retry larger and slower, until the 420 s
+# budget was spent; the mission checkpointed, the next part replayed to the same step and did it again, for 90 minutes and
+# nine parts. A longer allowance cannot finish a list that is the mistake, so the first cut says so and does not grow it.
+NUMBER_LIST = re.compile(r"(?:-?\d+(?:\.\d+)?\s*,\s*){60,}")
+NUMBER_LIST_PROMPT = ("Your reply was cut off while it wrote a long list of numbers inline. Do not write data values into a reply: "
+                      "the series is already saved in a file or a tool result. Refer to it (a source with run_id and file, a "
+                      "file name, or the step that holds it) and reply again with only the short JSON object.")
+
+
+def long_number_list(text: str) -> bool:
+    """Whether a reply holds a run of 60 or more numbers: data written out, not a decision."""
+    return bool(NUMBER_LIST.search(text or ""))
+
+
 LOOP_PROMPT = ("Your reply repeated {unit!r} until it was cut off. Do not guess identifiers or codes by repeating a pattern. "
                "Reply again with only the JSON object, short: use a code you have seen in a tool result, or choose a step "
                "that finds it.")
@@ -612,6 +627,7 @@ class NimClient:
             for model in chain:
                 shape = _Shape("strict")
                 reshapes, tried, key, reuse, repairs, truncations, loops = 0, 0, None, False, 0, 0, 0
+                number_lists = 0
                 repair: list[dict] = []   # the model's last reply and the reason it was refused, when repairing
                 while tried < MAX_KEYS_PER_MODEL and dispatched < MAX_DISPATCH:
                     if self.clock() >= deadline:
@@ -687,6 +703,18 @@ class NimClient:
                             loops += 1
                             repair = [{"role": "assistant", "content": out.text[:400]},
                                       {"role": "user", "content": LOOP_PROMPT.format(unit=repeating_tail(out.text))}]
+                            tried -= 1
+                            reuse = True
+                            continue
+                        dead.add(model)
+                        break
+                    if out.kind == "truncated" and long_number_list(out.text):
+                        # Data written inline is the mistake, not the allowance: name it once on this model, then move on
+                        # to the next model, as a loop is.
+                        if number_lists < 1:
+                            number_lists += 1
+                            repair = [{"role": "assistant", "content": out.text[:400]},
+                                      {"role": "user", "content": NUMBER_LIST_PROMPT}]
                             tried -= 1
                             reuse = True
                             continue

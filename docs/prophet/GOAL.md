@@ -3942,3 +3942,20 @@ though: it read "1987" (an outlier's date, within the tail of "level shift") and
 excluded by the date pattern. Repair (grounding.claimed_shift_dates, `_DATE_IN`): a year before a comma is read, and the tail stops at
 outliers, spikes, variance or volatility. The check now names 1982. Test: same file (fails without the fix).
 Sub-agents 25, met 3 (12 %), scaffolds 22; 285 of 800 queries (36 %) failed everywhere. Streak: 0 of 3.
+
+### Mission 11, batch 78 (round 20261204-045512, in progress: AURATE, EPL, GOLD finished; SPX stalled 90 minutes at one planner step)
+
+Not a harness false positive: a durability defect in the model transport, found because the round did not end. SPX stopped at step 34 (its
+last stored step at 05:32) and then checkpointed and auto-continued nine times, once every 12 minutes, each part replaying 34 stored
+steps in under a second and failing again on the same planner call with "nim budget spent before a usable answer ... budget spent while
+reading". The model service was healthy throughout (the probe answered in under a second on every key; a 35,000-token prompt returned in
+5.8 s). The API log shows the cause: the planner was calling `backtest_series` with the whole 1,872-point series written inline as
+"values": [4.44, 4.5, 4.61, ...] (the numbers are not S&P 500 levels), the reply was cut at 4,096 tokens, then 8,192, then 16,384 (the
+transport doubles the allowance on a cut), each attempt slower, until the call's 420 s budget was spent. A larger allowance cannot finish a
+list that is the mistake, and the loop is deterministic, so no part could escape it; with no wall-clock limit by the owner's rule, the
+round would never have ended.
+Repair (nim/transport.py `long_number_list`, `NUMBER_LIST_PROMPT`): a reply cut off while holding a run of 60 or more numbers is told once,
+on the same key, that data must not be written into a reply and the saved series is to be referred to (source, file or step); the allowance is
+not doubled; if it repeats, the model is dropped for this call and the next model is tried, as a loop is. Tests: test_nim_transport.py (the
+first fails without the fix). The transport knows no tool names: the check is a long run of numbers in a cut reply.
+Not yet shown: that the planner then passes `source`. That needs a round on the repaired build.
