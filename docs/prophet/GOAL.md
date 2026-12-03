@@ -3859,3 +3859,14 @@ GOLD and SPX: one failed check each, `answer_market_price`.
 AURATE `not_settled` (25.4 min): the lead's scenario used a recession probability of 0.05 labelled 'model' against the call's 0.117 (the
 check is right), and the answer's 4.83 % latest rate against a 4.85 % that a later source printed on 2026-12-02. Lead errors; not repaired.
 Sub-agents 23, met 4, scaffolds 19; 223 of 586 queries (38 %) failed everywhere. Streak: 0 of 3.
+
+**Mission 11, batch 72 (2026-12-04): round 20261203-230138 (on d4e5a73, before the batch 71 repair), 3/4; EPL's blocker repaired.**
+Round -230138: AURATE (36.4 min), GOLD (41.7 min) and SPX (20.6 min) `done_verified`; the market-price tolerance of batch 71 was not in this
+round, and none of the three needed it. EPL `partial_unverified`, one failed check, `answer_team_probability`, 62.3 min: the bullet
+"**statsultra.com (28 Dec 2025):** "Premier League 2026/27: Arsenal 67% to win the league" earlier simulation, lower" is an outside page's quoted
+figure under a "title probability" legend, and was read against the simulation's 74.2 % for Arsenal. Repair (contracts.py
+`_team_probabilities`): a bullet led by a bold site name (`_OUTSIDE_LEAD`, beside the existing `_OUTSIDE_ITEM`) is skipped, and a figure inside
+quotation marks is removed before the search. An unquoted 67 % for Arsenal still blocks, and so does a quoted one on a line that has its own
+unquoted figure. Test: test_m9_round9_repairs.py (fails without the fix; the first fixture did not reproduce the legend and passed without
+it, so the test was rebuilt around the real shape). Gate: 4084 passed, 0 failed.
+Sub-agents 28, met 1, scaffolds 25; 316 of 834 queries (38 %) failed everywhere. Streak: 0 of 3.
