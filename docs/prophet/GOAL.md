@@ -3760,3 +3760,16 @@ was left out on purpose). Tests: test_r185831_repairs.py (fails without the fix)
 test_r150148 caught it, so the gate did its job. Gate: 4077 passed, 0 failed.
 Sub-agents 28, met 4, scaffolds 23; 275 of 638 queries failed everywhere (43 %, up from 28 %: a worse search day, not a regression).
 Strict gate: the 4/4 streak restarts at 0 (-131817 and -140239 were 4/4, -144143 is 3/4 on a defect now fixed).
+
+**Mission 11, batch 64 (2026-12-03): round 20261203-152957 (on 2226082, before the batch 63 repair), 2/4.**
+Round -152957: GOLD and SPX verified. AURATE `partial_unverified` on one check, `model_probability_traced`: the scenario "US recession pulls
+rates down" took 0.117, exactly the usable NFCI result of the harness's own recession_probability call (step 74), and its evidence read
+"US recession probability 11.7 % (NFCI) / 24.2 % (T10Y3M); risk_regime step 14". The check wanted the snake_case tool name and refused a value
+that equals the call's. Repair (prediction_quality.py `check_model_probability`): the phrase "recession probability" or a model name of the
+call (NFCI, T10Y3M) names the call; the within-0.02 value test still binds, so 0.4 against 0.117, or an evidence of "my own view", still fails.
+Test: test_recession_probability.py (fails without the fix). Gate: 4078 passed, 0 failed.
+EPL `partial_unverified` (`not_settled`, 55.5 min): the driver map was never planned or recorded for the four required families (chance
+quality, squad and transfers, availability, management); the research lanes returned partial reports. Not repaired: that is the lead not
+doing the work, not a check mistaking right work. Sub-agents 33, met 1, scaffolds 31; 369 of 964 queries (38 %) failed everywhere.
+The batch 63 repair (GOLD total supply) was not in this round (it started on 2226082); GOLD verified anyway.
+Streak: 0 of 3 on the active panel (the round after this one is the first to carry both repairs).
