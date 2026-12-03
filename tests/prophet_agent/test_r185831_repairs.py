@@ -252,3 +252,19 @@ def test_a_traded_band_edge_written_without_its_cents_is_the_printed_edge():
     assert grounding.unverified("The band to 7,801 trades at 19.5%.", history, "forecast") == ["7,801"]
     priced = [{"kind": "tool", "tool": "x", "args": {}, "result": {"text": "a coffee costs 5.99 here"}}]
     assert grounding.unverified("It costs 5.", priced, "forecast") == ["5"]
+
+
+def test_a_citation_in_a_scenario_evidence_cell_is_not_a_figure():
+    """AURATE round 20261204-040239: "[driver_map step 17]" in an Evidence cell was listed as unverified."""
+    history = [{"kind": "tool", "tool": "scenario_forecast", "args": {},
+                "result": {"scenarios": [{"name": "Inflation stickier than expected", "probability": 0.3, "shift": 0.3}]}}]
+    row = ("| Scenario | Probability | Shift | Evidence |\n|---|---|---|---|\n"
+           "| Inflation stickier than expected | 30% | +0.30 | Trimmed mean [driver_map step 17] |\n")
+    assert grounding.entity_row_mismatches(row, history) == []
+    assert grounding.entity_row_mismatches(row.replace("+0.30", "+0.45"), history) == ["0.45"]
+
+
+def test_a_shift_year_before_a_comma_is_read_and_a_neighbouring_outlier_date_is_not_its_date():
+    """SPX round 20261204-040239: the check named 1987 (an outlier's date) and never read the invented 1982."""
+    text = "- Scan found six issues: a level shift in 1982, two outliers (1987-10, 2020-03), and a long memory tail."
+    assert [y for y, _, _ in grounding.claimed_shift_dates(text)] == [1982]

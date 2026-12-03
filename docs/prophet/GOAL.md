@@ -3926,3 +3926,19 @@ SPX, unverified "7,799": the venue prints the traded band as "7,600 to 7,799.99"
 (grounding._band_edges): the whole number before a ".99" edge that follows a range word (to, and, a dash) is a printed edge; "$5.99" read as
 "5" still fails. Test: same file.
 Sub-agents 33, met 4 (12 %), scaffolds 29; 239 of 818 queries (29 %) failed everywhere. Streak: 0 of 3 (the 4/4 of batch 75 does not carry).
+
+### Mission 11, batch 77 (round 20261204-040239, 2/4: EPL, GOLD done_verified; AURATE, SPX partial_unverified)
+
+This round ran on def137c, before the batch 76 repairs; the AURATE "0.67" is the signed-record defect batch 76 already fixed (the
+scenario row "-0.67" against a recorded shift of -0.67).
+AURATE, unverified "17": the step number in "[driver_map step 17]", inside the Evidence cell of a scenario table. The row check read
+every number in each cell and judged it against the scenario's record; the prose check drops such labels, the row check did not. Repair
+(grounding.entity_row_mismatches): a cell is cleaned of labels and citations before its numbers are read. Test: test_r185831_repairs.py
+(fails without the fix); a wrong cell figure (0.45) still fails. The real answer now grounds with no unverified figure.
+SPX, blocked by `answer_shift_dates_match`: the block is right and stays. The answer wrote "Scan found six issues: a level shift in 1982, a
+variance break in 2008, two outliers..." and the saved scan holds four level shifts (1996, 2017, 2020, 2024); the lead's 1982 and 2008 are not
+in any scan (the string appears only in the lead's own prose), so this is a lead error and an honest failure. The check named the wrong year,
+though: it read "1987" (an outlier's date, within the tail of "level shift") and never read "1982" because a year followed by a comma was
+excluded by the date pattern. Repair (grounding.claimed_shift_dates, `_DATE_IN`): a year before a comma is read, and the tail stops at
+outliers, spikes, variance or volatility. The check now names 1982. Test: same file (fails without the fix).
+Sub-agents 25, met 3 (12 %), scaffolds 22; 285 of 800 queries (36 %) failed everywhere. Streak: 0 of 3.

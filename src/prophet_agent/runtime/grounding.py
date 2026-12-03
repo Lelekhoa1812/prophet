@@ -831,7 +831,7 @@ def acknowledges(answer: str, topic: str, dates: list[str] = ()) -> bool:
 
 _SHIFT_DATE = re.compile(r"\b(?:level[- ]shifts?|structural breaks?|breaks?|regime (?:changes?|shifts?)|changepoints?)\b"
                          r"([^.;\n]{0,45})", re.I)
-_DATE_IN = re.compile(r"(?<![\d.,])((?:19|20)\d{2})(?:-(\d{2})(?:-(\d{2}))?)?(?![\d,])")
+_DATE_IN = re.compile(r"(?<![\d.,])((?:19|20)\d{2})(?:-(\d{2})(?:-(\d{2}))?)?(?!\d|,\d)")
 
 
 def claimed_shift_dates(answer: str) -> list[tuple[int, str, "date | None"]]:
@@ -851,6 +851,9 @@ def claimed_shift_dates(answer: str) -> list[tuple[int, str, "date | None"]]:
             if re.search(r"\b(?:volatility|variance|vol)\s+(?:regime\s+)?$", unit[max(0, m.start() - 25):m.start()], re.I):
                 continue
             tail = m.group(1)
+            # SPX round 20261204-040239: "a level shift in 1982, two outliers (1987-10, 2020-03)": the outliers' dates are not the
+            # shift's, and "1982," (a year before a comma) was not read at all, so the check named 1987 and never 1982.
+            tail = re.split(r"\b(?:outliers?|spikes?|variance|volatility)\b", tail, maxsplit=1, flags=re.I)[0]
             if re.match(r"\s*(?:since|from|between|over|across|during|throughout|beyond)\b", tail, re.I):
                 continue
             # Round 20261204-025143 (SPX): "US-China tariff truce breaks down Jan 2027 (30%, judgement)" is a scenario's event,
@@ -1458,7 +1461,9 @@ def entity_row_mismatches(answer: str, history: list) -> list[str]:
         if not records:
             continue
         for cell in cells[at + 1:]:
-            for m in _CELL_NUM.finditer(cell.replace("\u2011", "-")):
+            # A cell's citation is a label, not a figure: "[driver_map step 17]" in an evidence cell (AURATE round
+            # 20261204-040239) was judged against the scenario's record and listed as unverified, as the prose never is.
+            for m in _CELL_NUM.finditer(_cleaned(cell.replace("\u2011", "-"))):
                 token = m.group().rstrip(",")
                 value, decimals, pct = _parse(token if not token.startswith(".") else "0" + token)
                 options = [value] + ([value / 100.0] if pct else [])
