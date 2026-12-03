@@ -278,6 +278,12 @@ FREQ_HINT = ("pandas 3 removed the old frequency codes: use 'YE' (year end) or '
              "'MS', 'W', 'D', 'h', 'min'. pl.freq_alias('A') gives the current code; pl.prepare_series accepts either")
 
 
+DATE_HINT = ("pd.to_datetime was given a format that the strings do not match (a time of day or a timezone after the date, "
+             "for example '21/08/2026 20:00' against '%d/%m/%Y'). Add the rest to the format ('%d/%m/%Y %H:%M'), or for "
+             "day-first text use pd.to_datetime(s, dayfirst=True, format='mixed') (not pl.as_dates, which reads 03/12/2026 "
+             "month first); print s.head() first to see the strings. Do not run the same format again")
+
+
 def _mounted_sources(inputs: dict[str, Path]) -> dict[str, str]:
     """in/<name> -> the address the dataset was downloaded from, read from the dataset's meta.json.
 
@@ -313,6 +319,10 @@ def _error_hint(result: dict) -> str | None:
         return NETWORK_HINT
     if "Invalid frequency" in err or ("is no longer supported" in err and "freq" in err.lower()):
         return FREQ_HINT
+    # Round 20261203-200750 (EPL): format="%d/%m/%Y" on fixturedownload's "21/08/2026 20:00" failed in 12 cells over 60 minutes with the
+    # answer in the last line of the error ("unconverted data remains ... ' 20:00'"), and the run stopped as a stall.
+    if "unconverted data remains" in err or ("time data" in err and "doesn't match format" in err) or "Unknown datetime string format" in err:
+        return DATE_HINT
     if "FileNotFoundError" in err and ("in/" in err or "carried" in err or "'/in" in err):
         files = _inputs(str(result.get("run_id", "")))
         src = result.get("mounted_from") if isinstance(result.get("mounted_from"), dict) else {}

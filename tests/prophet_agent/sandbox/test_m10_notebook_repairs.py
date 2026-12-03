@@ -102,3 +102,14 @@ def test_quarter_labels_and_sdmx_month_codes_parse_to_the_period_start(cells, ex
     """Code-generation audit (2026-11-27): 'Q3 2026' parsed to NaT and the row was dropped without a word."""
     dates, _ = pl.to_datetime(pd.Series(cells))
     assert [str(d.date()) for d in dates] == expected
+
+
+def test_a_date_format_that_the_strings_do_not_match_gets_the_next_step():
+    # Round 20261203-200750 (EPL): '%d/%m/%Y' on '21/08/2026 20:00' failed in a dozen cells and ended as a stall.
+    err = ('ValueError: unconverted data remains when parsing with format "%d/%m/%Y": " 20:00". You might want to try:\n'
+           "    - passing `format='mixed'`, and the format will be inferred for each element individually.")
+    hint = st.observe(_result(err))["hint"]
+    assert "dayfirst=True" in hint and "%H:%M" in hint
+    other = st.observe(_result('ValueError: time data "x" doesn\'t match format "%Y-%m-%d", at position 0'))
+    assert "dayfirst=True" in other["hint"]
+    assert "hint" not in st.observe(_result("ZeroDivisionError: division by zero"))
