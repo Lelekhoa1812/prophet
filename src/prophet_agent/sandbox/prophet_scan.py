@@ -1377,9 +1377,16 @@ def _run(df: Any, time_col: Any, value_col: Any, entity_cols: Any, freq: Any, ma
     keep = ~t_nat
     n_used = int(keep.sum())
     if n_used == 0:
+        # Gold round 20261204-082930: the frame was built from `loaded.attrs.get('dates')`, which does not exist, so every date was
+        # None; the scan said only "no row has a readable time" and the lead rebuilt the same frame ten times until the run stalled.
+        empty = bool(t_raw.isna().all())
         findings.append(_finding(
-            "schema.no_valid_rows", "blocker", "all", {"rows_in": n_rows},
-            "No row has a readable time. Nothing can be analysed until the time column is fixed.",
+            "schema.no_valid_rows", "blocker", "all", {"rows_in": n_rows, **({"time_column_empty": True} if empty else {})},
+            "No row has a readable time. Nothing can be analysed until the time column is fixed."
+            + (f" Every value of {time_col!r} is missing: the dates never reached this frame. A series from pl.load_series carries "
+               "its dates in its index, not in an attribute: build the frame with "
+               f"pd.DataFrame({{{time_col!r}: s.index, {value_col!r}: s.values}}), or call sc.scan on the series itself. A frame "
+               "read from a file: print its columns and take the date column by its real name." if empty else ""),
             f"print(df[{time_col!r}].head(20))"))
         return _result(findings, base)
 

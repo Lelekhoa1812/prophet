@@ -3999,3 +3999,15 @@ blends, uses, weights, combines, takes, reads, incorporates, starts from or rest
 and is not read as one. "We used simulated prices for the standings" and "The simulation prices stand in for the real series" still block.
 Test: test_evaluator_demand.py (fails without the fix); the real answer passes the check.
 Sub-agents 28, met 3, scaffolds 25; 298 of 849 queries (35 %) failed everywhere.
+
+### Mission 11, batch 82 (round 20261204-082930, 3/4: AURATE, EPL, SPX done_verified; GOLD partial_unverified, stalled)
+
+Streak stays 0 of 3. GOLD stalled after 20.9 minutes and 100 steps: the lead built the scan frame as
+`pd.DataFrame({'date': loaded.attrs.get('dates'), 'value': loaded.values})` from a pl.load_series result. A loaded series keeps its dates
+in its index, not in an attribute, so every date was None, `sc.scan` returned the blocker `schema.no_valid_rows` ("No row has a readable
+time"), and the lead rebuilt the same frame about ten times until the stall detector stopped it. The message did not say the column was
+empty or where the dates live. Repair (prophet_scan.py): when every value of the time column is missing, the finding records
+`time_column_empty` and its text says the dates never reached the frame, that a pl.load_series result carries them in its index, and gives
+the frame to build (`pd.DataFrame({time: s.index, value: s.values})`). A column of unparsable strings keeps the old message.
+Test: test_m10_notebook_repairs.py (fails without the fix).
+Sub-agents 26, met 3; 246 of 768 queries (32 %) failed everywhere.

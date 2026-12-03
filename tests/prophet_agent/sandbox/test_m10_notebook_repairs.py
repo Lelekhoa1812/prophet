@@ -121,3 +121,17 @@ def test_a_cell_that_prints_its_own_not_found_and_exits_names_the_next_step():
     assert "list(df.columns)" in out["hint"]
     assert "hint" not in st.observe(_result(stdout="Shape: (804, 89)\n", ok=False))
     assert "hint" not in st.observe(_result(stdout="ERROR: Gold column not found in row 1\n", ok=True))
+
+
+def test_a_scan_of_an_empty_date_column_says_where_a_loaded_series_keeps_its_dates():
+    """Gold round 20261204-082930: dates taken from a series attribute that does not exist were all None; the scan said only that no row
+    had a readable time, and the same frame was rebuilt ten times until the run stalled."""
+    from prophet_agent.sandbox import prophet_scan as sc
+    df = pd.DataFrame({"date": [None] * 12, "value": [float(i) for i in range(12)]})
+    res = sc.scan(df, time_col="date", value_col="value")
+    blocker = next(f for f in res["findings"] if f["id"] == "schema.no_valid_rows")
+    assert blocker["evidence"].get("time_column_empty") is True
+    assert "s.index" in blocker["decision_needed"] and "pl.load_series" in blocker["decision_needed"]
+    unreadable = pd.DataFrame({"date": ["not a date"] * 12, "value": [float(i) for i in range(12)]})
+    other = next(f for f in sc.scan(unreadable, time_col="date", value_col="value")["findings"] if f["id"] == "schema.no_valid_rows")
+    assert "s.index" not in other["decision_needed"]
