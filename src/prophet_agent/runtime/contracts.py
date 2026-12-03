@@ -2716,11 +2716,25 @@ def _market_prices(obs: list) -> dict[str, list[float]]:
     return out
 
 
+# Round 20261203-221947 (SPX): "US recession by end-2026 and end-2027 are well below the 11.7% model probability" gives the model's
+# figure as the thing the market is compared with. What follows "below", "above" or "lower than" is the comparator, not a price.
 _MARKET_TURN = re.compile(r"\b(?:aligned|consistent|agrees?|agreeing|in line|compared|compares|against|the (?:model|simulation|forecast)|"
-                          r"this forecast|forecast'?s|our|vs\.?|versus|while|whereas|but)\b|;", re.I)
+                          r"this forecast|forecast'?s|our|vs\.?|versus|while|whereas|but|(?:well |far |much |slightly )?"
+                          r"(?:below|above|under|over)|(?:lower|higher|less|more|smaller|larger|greater) than)\b|;", re.I)
 
 
-def _market_sentence_percents(text: str, prices: dict[str, list[float]]) -> list[dict]:
+def _market_spreads(obs: list) -> list[tuple[float, float]]:
+    """(bid, ask) as percentages, for every stored market that prints both."""
+    from prophet_agent.runtime import market_block
+    out: list[tuple[float, float]] = []
+    for _as_of, e in market_block._events(obs):
+        for m in e.get("markets") or []:
+            if isinstance(m, dict) and isinstance(m.get("bid"), (int, float)) and isinstance(m.get("ask"), (int, float)):
+                out.append((100 * float(m["bid"]), 100 * float(m["ask"])))
+    return out
+
+
+def _market_sentence_percents(text: str, prices: dict[str, list[float]], spreads: list[tuple[float, float]] | None = None) -> list[dict]:
     """Blocks a sentence that says what a market prices when none of its percentages is a stored price (or its complement).
 
     Round 20261130-221938 (SPX): "Prediction markets price a US recession by end-2026 at ~20-25%" stood above a code-written block
@@ -2747,6 +2761,11 @@ def _market_sentence_percents(text: str, prices: dict[str, list[float]]) -> list
         if not tokens:
             continue
         if any(_matches_value(t, v) or _matches_value(t, 100 - v) for t in tokens for v in stored):
+            continue
+        # Round 20261203-221947 (GOLD): "(1.5-2.8%)" for Polymarket's 2.7% (bid 2.5, ask 2.9) and Kalshi's 1.5%. A figure between a
+        # market's bid and ask is a price that market printed, as the market probability check reads it.
+        if spreads and all(any(lo - 0.05 <= float(t) <= hi + 0.05 for lo, hi in spreads) or
+                           any(_matches_value(t, v) or _matches_value(t, 100 - v) for v in stored) for t in tokens):
             continue
         shown = ", ".join(f"{v:.1f}%" for v in sorted(set(round(x, 1) for x in stored), reverse=True)[:8])
         return [_check("answer_market_price", False,
@@ -2781,7 +2800,7 @@ def _market_quotes(text: str, obs: list) -> list[dict]:
     prices = _market_prices(obs)
     if not prices:
         return []
-    sentence = _market_sentence_percents(text, prices)
+    sentence = _market_sentence_percents(text, prices, _market_spreads(obs))
     if sentence:
         return sentence
     from prophet_agent.forecast.sports import club_key

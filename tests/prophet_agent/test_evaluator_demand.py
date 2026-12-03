@@ -282,3 +282,19 @@ def test_a_scenarios_own_shift_is_the_lead_s_input_and_traceable():
              "args": {"scenarios": [{"name": "a", "probability": 0.25, "shift_pct": 8}, {"name": "b", "probability": 0.2, "shift_pct": -6}]}}]
     assert grounding.unverified("| Fed cuts faster | 25% | +8% |\n| Dollar rally | 20% | –6% |", hist, "") == []
     assert grounding.unverified("| Dollar rally | 20% | –7% |", hist, "") == ["-7%"]
+
+
+def test_a_price_inside_the_bid_ask_and_a_comparator_after_below_are_not_misquoted_prices():
+    # Round 20261203-221947: GOLD "(1.5-2.8%)" for a market at 2.7% (bid 2.5, ask 2.9); SPX "well below the 11.7% model probability".
+    from prophet_agent.runtime import contracts
+    stored = {"US recession by end of 2026?": [0.027], "Recession this year?": [0.015]}
+    gold = "The prediction markets' recession probability (1.5–2.8%) is below the model's 11.7%."
+    assert contracts._market_sentence_percents(gold, stored) != []
+    assert contracts._market_sentence_percents(gold, stored, [(2.5, 2.9), (1.0, 2.0)]) == []
+    spx = ("The market prices for a US recession by end-2026 and end-2027 are well below the 11.7% model probability used "
+           "in the scenario blend.")
+    assert contracts._market_sentence_percents(spx, stored) == []
+    # a price outside every spread, and a market's own figure before the comparison, still block
+    assert contracts._market_sentence_percents("Prediction markets price a US recession at 22%.", stored, [(2.5, 2.9)]) != []
+    assert contracts._market_sentence_percents("Prediction markets price a US recession at 22%, well below the model.",
+                                               stored, [(2.5, 2.9)]) != []
