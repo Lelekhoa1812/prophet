@@ -3681,3 +3681,17 @@ round -093650) wrote notes to data/agent_notes/ (git-ignored). Findings checked 
 - **Not done yet** (from the notes, ranked): a progress file the sub-agent re-reads each step (Manus, Anthropic memory tool); forcing a
   tool call after a rejected finish; fewer concurrent lanes on web tools, to be judged on the next rounds' failure rate.
 Strict ship gate: 0 consecutive 6/6 on current code; 4/4 of the new panel from the first round that serves these changes.
+
+**Mission 11, batch 57 (2026-12-03): round 20261203-102356 (on 1a2b2cf, before the search and sub-agent repairs), 5/6, chain at 89 %.**
+Round -102356: 5/6 (AURATE, AUUNEMP, EPL, GOLD, VNUNEMP verified; SPX partial). 1,307 queries, 874 failing everywhere (67 %), 2 of 39
+sub-agents met; the round served neither the search repair nor the sub-agent repair of batch 56.
+- **SPX, fundamentals**: 5 of 11 driver families (earnings, valuation, inflation, volatility, concentration) had no researched evidence
+  with traced sources and none of two required families was scored as a covariate. The gate did its job (it was the search outage
+  that left them unread); no change.
+- **SPX, market_stated (harness defect, repaired)**: the answer did not state the VIX read, and the code that writes that sentence
+  returned nothing: the stored forecast had 24 steps and no dates, so the horizon in months was unknown. The request said "month by
+  month", so the steps are now counted at the grain it names (no grain named: nothing is guessed). A sub-agent had also asked the
+  benchmark for its range around the VIX's own 15.5, not the index's 7,404.2; the range is now carried to the series' last observed
+  level. On the stored history the sentence now reads "24 months ahead is 5,355 to 10,238 ... narrower than the market's" and the check
+  passes. `test_market_sentence_undated.py`: 2 failed without the fix.
+Strict ship gate: 0 consecutive 6/6 on current code; the next rounds serve the search and sub-agent repairs on four missions.

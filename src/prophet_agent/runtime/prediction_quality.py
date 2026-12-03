@@ -1410,6 +1410,40 @@ def _horizon_months(history: Any) -> float | None:
     return None
 
 
+_GRAIN_MONTHS = ((re.compile(r"\bmonth(?:ly| by month)\b", re.I), 1.0), (re.compile(r"\bquarter(?:ly| by quarter)\b", re.I), 3.0),
+                 (re.compile(r"\b(?:annual|yearly|year by year)\b", re.I), 12.0))
+
+
+def _steps_months(history: Any) -> float | None:
+    """Months of the newest forecast pack counted from its steps and the grain its request names, for a pack that has no dates.
+
+    Round 20261203-102356 (SPX): the stored forecast had 24 steps and no future_dates, so _horizon_months was None and
+    market_sentence returned "" without a word: the check market_stated then could not be met by the code that writes that
+    sentence. The request said "month by month", so 24 steps are 24 months. None when the request names no grain."""
+    for h in reversed(_flatten(history)):
+        if not isinstance(_ok_result(h, "forecast_report"), dict):
+            continue
+        full = h.get("full") if isinstance(h.get("full"), dict) else {}
+        fc = full.get("forecast") if isinstance(full.get("forecast"), dict) else {}
+        point = fc.get("point") if isinstance(fc.get("point"), list) else None
+        goal = str((h.get("args") or {}).get("goal") or "") if isinstance(h.get("args"), dict) else ""
+        for pattern, months in _GRAIN_MONTHS:
+            if point and pattern.search(goal):
+                return len(point) * months
+        return None
+    return None
+
+
+def _last_observed_value(history: Any) -> float | None:
+    for h in reversed(_flatten(history)):
+        if isinstance(_ok_result(h, "forecast_report"), dict):
+            full = h.get("full") if isinstance(h.get("full"), dict) else {}
+            fc = full.get("forecast") if isinstance(full.get("forecast"), dict) else {}
+            v = (fc.get("last_observed") or {}).get("value") if isinstance(fc.get("last_observed"), dict) else None
+            return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else None
+    return None
+
+
 def check_market_band(history: Any, goal: str = "") -> dict | None:
     """The delivered range is not far narrower than the options market prices at the same horizon.
 
@@ -1508,9 +1542,15 @@ def market_sentence(history: Any) -> str:
         return ""
     src = f"{bench.get('source_url')}, {bench.get('as_of')}"
     if bench.get("kind") in ("vix", "gvz"):
-        band, months = _delivered_band(history), _horizon_months(history)
+        band, months = _delivered_band(history), _horizon_months(history) or _steps_months(history)
         rows = [r for r in bench.get("implied_range") or [] if isinstance(r, dict)
                 and all(isinstance(r.get(k), (int, float)) for k in ("months", "q10", "q90"))]
+        # The range is the benchmark's width around the level it was asked about. A sub-agent asked for it around the VIX's own
+        # 15.5 (round 20261203-102356), so the sentence compared 12 to 20 with a forecast of 6,600 to 11,000; the width carries
+        # over to the series' last observed level.
+        last, at = _last_observed_value(history), bench.get("level")
+        if rows and isinstance(at, (int, float)) and at > 0 and last and abs(last / at - 1) > 0.1:
+            rows = [{**r, "q10": r["q10"] * last / at, "q90": r["q90"] * last / at} for r in rows]
         vol = bench.get("implied_vol_pct")
         if band is None or months is None or not rows or not isinstance(vol, (int, float)) or band[0] <= 0 or band[1] <= band[0]:
             return ""
