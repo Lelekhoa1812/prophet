@@ -182,3 +182,11 @@ def test_g_the_backtest_scale_reads_recent_changes_not_the_whole_history():
     assert abs(price._scale(x, 12) - rolling._mase_scale(x, 12)) < 1e-9
     short = np.arange(30, dtype=float)
     assert rolling._mase_scale(short, 12) == 12.0
+
+
+def test_total_supply_row_is_a_source_line_not_a_total_of_the_measure():
+    # Round 20261203-144143 (GOLD): a WGC supply row was read as a total of the gold price and kept the answer partial.
+    row = "| Supply | WGC Q3 2026: mine production 1,070.9 t (+3% YoY), total supply 1,368.6 t (-1% YoY) (S104) | Researched |"
+    assert grounding.claimed_totals(row) == []
+    assert grounding.claimed_totals("Total demand of 4,700 t was reported (S12).") == []
+    assert grounding.claimed_totals("The total over the next 12 months is 52,000 dollars.") != []
