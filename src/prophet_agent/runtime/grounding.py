@@ -1067,6 +1067,11 @@ _TOTAL_LABEL = re.compile(r"\bof\s+(?:the\s+)?total\b|\btotal[\s-]+(?:returns?|s
                           r"|\b(?:in\s+)?total\s*[,:]?\s*\d[\d,]*\s+(?:[\w-]+\s+){0,2}" + _COUNT_NOUNS + r"\b"
                           # Round 20261203-144143 (GOLD): a source row "total supply 1,368.6 t (-1% YoY)" names the World Gold
                           # Council's supply line, a different quantity from the forecast measure; it is not a sum of the price.
+                          # Round 20261203-162533 (SPX): "The two scenarios do not sum to 100% (total 86.7%)" is the scenario
+                          # probabilities adding up, not a total of the index over the horizon.
+                          r"|\b(?:sum|adds?)(?:s|med)?\s+(?:up\s+)?to\s+(?:only\s+|just\s+)?\d[\d.]*\s*%[^.;]{0,60}?\btotal\b"
+                          r"|\btotal\b[^.;]{0,30}?\bprobabilit(?:y|ies)\b"
+                          r"|\b(?:total\s+(?:of\s+)?)?(?:scenario|branch)\s+(?:probabilit(?:y|ies)|weights?)\b[^.;]{0,50}?\btotal\b"
                           r"|\btotal\s+(?:(?:mine|recycled|gold|physical|global|world|annual|quarterly)\s+){0,2}"
                           r"(?:supply|demand|production|consumption|output|reserves|holdings|inflows?|outflows?)\b"
                           # a sum over the forecast window of the measure itself stays a total: "total demand over the horizon"

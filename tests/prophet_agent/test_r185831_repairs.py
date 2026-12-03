@@ -191,3 +191,12 @@ def test_total_supply_row_is_a_source_line_not_a_total_of_the_measure():
     assert grounding.claimed_totals("Total demand of 4,700 t was reported (S12).") == []
     assert grounding.claimed_totals("The total over the next 12 months is 52,000 dollars.") != []
     assert grounding.claimed_totals("Total demand over the horizon is 52,000 MWh.") != []
+
+
+def test_scenario_probabilities_adding_up_is_not_a_total_of_the_measure():
+    # Round 20261203-162533 (SPX): the sum of two scenario probabilities was read as a total of the index.
+    line = "The two scenarios do not sum to 100% (total 86.7%); the remainder is the model's base case."
+    assert grounding.claimed_totals(line) == []
+    assert grounding.claimed_totals("The scenario probabilities add up to 90% in total.") == []
+    assert grounding.claimed_totals("The total over the next 24 months is 118.2 points.") != []
+    assert grounding.claimed_totals("Total sales over the horizon: 12,400 units.") != []
