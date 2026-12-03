@@ -137,3 +137,15 @@ def test_model_probabilities_are_not_called_judgement():
     hist = [_rp(0.11), _scen("model", 0.11, "recession_probability step 1")]
     c = pq.check_scenarios_traced("The probability is a model output.", hist)
     assert c["ok"] is True       # no 'judgement' wording demanded of a model probability
+
+
+def test_model_probability_check_accepts_the_phrase_or_the_model_name_of_the_call():
+    # Round 20261203-152957 (AURATE): the evidence named the NFCI model and the probability, not the snake_case tool name.
+    call = {"kind": "tool", "tool": "recession_probability", "args": {},
+            "result": {"usable": True, "probability": 0.117, "model": "NFCI", "models": {"NFCI": {"probability": 0.117}}}}
+    ev = "US recession probability 11.7% (NFCI) / 24.2% (T10Y3M); risk_regime step 14"
+    assert pq.check_model_probability([call, _scen("model", 0.117, ev)])["ok"] is True
+    assert pq.check_model_probability([call, _scen("model", 0.117, "NFCI reading of -0.41")])["ok"] is True
+    # the value still binds, and a label that names nothing of the call is still refused
+    assert pq.check_model_probability([call, _scen("model", 0.4, ev)])["ok"] is False
+    assert pq.check_model_probability([call, _scen("model", 0.117, "my own view of the cycle")])["ok"] is False

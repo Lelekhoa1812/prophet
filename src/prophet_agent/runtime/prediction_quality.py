@@ -2039,7 +2039,12 @@ def check_model_probability(history: Any) -> dict | None:
     for s in model:
         ev = str(s.get("evidence") or "")
         cites = bool(_cited_calls(ev, history)) and any(c.get("tool") == "recession_probability" for c in _cited_calls(ev, history))
-        named = "recession_probability" in ev.lower()
+        # Round 20261203-152957 (AURATE): "US recession probability 11.7% (NFCI) / 24.2% (T10Y3M)" carried the stored 0.117 of
+        # the usable NFCI call and named its model, and was blocked for not writing the tool's snake_case name. The value test
+        # below (within 0.02 of the call) still binds, so a phrase or a model name of the call is enough to name it.
+        models = [str(k) for k in (res.get("models") or {})] if usable and isinstance(res.get("models"), dict) else []
+        named = ("recession_probability" in ev.lower() or bool(re.search(r"recession[\s_-]+probabilit", ev, re.I))
+                 or any(re.search(rf"\b{re.escape(k)}\b", ev) for k in models))
         p = s.get("probability")
         if not (cites or named) or not usable or not isinstance(p, (int, float)) or abs(float(p) - res["probability"]) > 0.02:
             bad.append(s)
