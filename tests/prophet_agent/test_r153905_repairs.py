@@ -170,3 +170,17 @@ def test_a_hyphenated_total_return_index_is_not_a_total_of_the_horizon():
     from prophet_agent.runtime import grounding
     text = "The series is a monthly average of daily closes (Shiller/FRED splice), not the official S&P 500 total-return index."
     assert grounding.claimed_totals(text) == []
+
+
+def test_league_pin_puts_the_tables_before_the_evaluator():
+    """Round 20261203-124258 (EPL): told in words that code appends the tables, the evaluator still refused the same finish six times
+    for leaving them out. The tables themselves are in the pin now."""
+    from prophet_agent.runtime import goal
+    teams = [{"team": f"Club{i}", "current": i, "expected_final": 80.0 - i, "title": 0.05, "expected_position": float(i)}
+             for i in range(1, 13)]
+    standings = [{"team": f"Club{i}", "position": i, "played": 12, "won": 5, "drawn": 3, "lost": 4, "goals_for": 15,
+                  "goals_against": 12, "goal_difference": 3, "points": 18} for i in range(1, 13)]
+    hist = [{"kind": "tool", "tool": "simulate_season", "full": {"teams": teams, "standings": standings,
+                                                                 "settings": {"n_played": 72}}}]
+    pin = goal._league_pin(hist)
+    assert "| 1 | Club1 |" in pin and "Simulated final table" in pin and "Observed table" in pin

@@ -3719,3 +3719,14 @@ Round -115401: AURATE, EPL and GOLD verified; SPX partial. Queries failing every
   or a fiscal case, and the driver map cited strategist targets that the research lanes never read from a primary source. Both are the
   lead's work, and the gate was right to refuse.
 Strict ship gate: 0 consecutive 4/4 on the new panel (this round 3/4). The next round serves every repair of batches 56 to 58.
+
+**Mission 11, batch 60 (2026-12-03): round 20261203-124258 (on 2a0d5e2; four missions), 3/4 on a chain at 95 % largest model.**
+Round -124258: AURATE, GOLD and SPX verified; EPL partial. Queries failing everywhere: 168 of 579 (29 %); 1 of 23 sub-agents met, 21
+of 23 reports scaffolds. First round with the scenario-shift repair; no scenario or market-sentence check failed.
+- **EPL (harness defect, repaired)**: the lead's finish was judged `met` at iteration 10, then six later finishes (the same text each
+  time) were refused as "no observed standings table, no simulated table of all 20 clubs, no points paths", and the run ended partial
+  through `composeloop`. The harness appends exactly those tables after the draft, and the evaluator's pin said so in words
+  (`_league_pin`), yet it refused six times. The pin now carries the tables themselves, as they will stand (observed table of the 121
+  played matches and the simulated table with title, top-places and relegation probabilities), so "the draft does not present them" is
+  false on its face. `test_league_pin_puts_the_tables_before_the_evaluator` failed without the change.
+Strict ship gate: 0 consecutive 4/4 on the new panel (rounds -111234, -115401 and -124258 were 2/4, 3/4 and 3/4).

@@ -1789,7 +1789,10 @@ def _league_pin(history: list[dict]) -> str:
             f"{played if isinstance(played, int) else 'played'} results of this season (clearly labelled observed), a separate "
             "simulated table of every club with title, top-places and relegation probabilities, "
             + ("and the simulated points path of each club (league_paths.csv/png/svg). " if paths else "")
-            + "Judge the draft on its own words, its sources and its stated limits.\n\n")
+            + "Judge the draft on its own words, its sources and its stated limits.\n\n"
+            # Round 20261203-124258 (EPL): the evaluator was told this and still refused the same finish six times for "no observed
+            # table, no simulated table", then the run ended partial. The tables themselves are put before it, as they will stand.
+            + "The tables as the harness will write them (verbatim):\n" + league_table.table_markdown(history)[:7000] + "\n\n")
 
 
 def _answer_channel(history: list[dict]) -> str:
