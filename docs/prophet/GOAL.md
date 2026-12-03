@@ -3818,3 +3818,16 @@ printed as a source id traces the shift; an id no call printed (S99) and "my own
 without the fix). Gate: 4081 passed, 0 failed.
 Sub-agents 26, met 0 of 26, scaffolds 24; 237 of 839 queries (28 %) failed everywhere. Streak: 0 of 3.
 Round -181808's GOLD repair (weight units) and this one are both after this round's start; the round now running (started on 05a098c) has the first.
+
+**Mission 11, batch 69 (2026-12-03): round 20261203-200750 (on 05a098c), 3/4; EPL stalled on a repeated date format, hint added.**
+Round -200750: AURATE (15.4 min), GOLD (57.8 min, verified on the batch 67 repair) and SPX `done_verified`. EPL `partial_unverified`, `stalled`, 63 min:
+73 sandbox cells, about a dozen of them the same `pd.to_datetime(df['Date'], format='%d/%m/%Y')` on fixturedownload's "21/08/2026 20:00",
+each failing with the answer in the error's last line ("unconverted data remains ... ' 20:00'"). The lead model read it and ran the same
+format again until the stall detector stopped the run. The previous EPL stall (round -181808) was a repeated sandbox step too. The detector is right to
+stop it; what was missing is the next step in the error, as the sandbox already gives for a missing file, a network call, a frequency code
+and a preamble (VN Unemployment, 2026-11-27). Repair (sandbox_tool.py `_error_hint`, `DATE_HINT`): "unconverted data remains",
+"time data ... doesn't match format" and "Unknown datetime string format" now carry the next step (add the time to the format, or
+`pd.to_datetime(s, dayfirst=True, format='mixed')`). pl.as_dates is deliberately not offered: it reads "03/12/2026" month first (checked).
+Test: test_m10_notebook_repairs.py (fails without the fix). Gate: 4082 passed, 0 failed.
+Sub-agents 25, met 2, scaffolds 20; 182 of 647 queries (28 %) failed everywhere. EPL's 17 unverified figures are the league points it
+printed in the stalled cell's answer. Streak: 0 of 3; rounds -192856 and -200750 were each 3/4 on a different mission.
