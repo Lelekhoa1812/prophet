@@ -3870,3 +3870,18 @@ quotation marks is removed before the search. An unquoted 67 % for Arsenal still
 unquoted figure. Test: test_m9_round9_repairs.py (fails without the fix; the first fixture did not reproduce the legend and passed without
 it, so the test was rebuilt around the real shape). Gate: 4084 passed, 0 failed.
 Sub-agents 28, met 1, scaffolds 25; 316 of 834 queries (38 %) failed everywhere. Streak: 0 of 3.
+
+**Mission 11, batch 73 (2026-12-04): round 20261204-000402 (on 9b9cf7d), 3/4; EPL's blocker was a number-format defect in grounding, repaired.**
+Round -000402: AURATE (12.3 min, the fastest so far), GOLD (59.4 min) and SPX (32.9 min) `done_verified`. EPL `partial_unverified`, 41.8 min, one
+unverified figure, "1,487m": the lead's "net -EUR1,487m" for the league's summer transfers, quoted from fussballeuropa.com, a German page that
+prints "Bilanz -1.487,1 Mio. EUR" (and "4.032,2 Mio.", "524,7 Mio."). Grounding read European format as English: "-1.487,1" became 1.487
+and 1, "524,7" became 5,247, so no printed figure matched what an answer rounds from it. The figure was real and sourced (the sub-agent's
+tool results hold it at five steps); the harness could not read it. Repair (grounding.py `_european_numbers`, applied in `_cleaned`, so to
+evidence and answers alike): dots for thousands with a comma decimal, or a one- or two-digit comma decimal before Mio, Mrd, Mill, Tsd, EUR, a
+euro sign or a per cent, become the English number, and "Mio" and "Mrd" become the m and bn suffix. Only unambiguous shapes are touched; English
+"1,487.1" and "12,345" are unchanged. A figure the page does not print (1,500m) still fails. Test: test_r185831_repairs.py (fails without the
+fix). Gate: 4085 passed, 0 failed.
+This also explains, for the first time, why German- and French-language sources (football, energy, statistics offices) never grounded
+their figures; every earlier "unverified" EPL figure from such a page may have been this.
+Sub-agents 18, met 2, scaffolds 15; 140 of 570 queries (25 %) failed everywhere. Streak: 0 of 3 (3/4 again; each of the last six rounds failed a
+different mission or a different check).
