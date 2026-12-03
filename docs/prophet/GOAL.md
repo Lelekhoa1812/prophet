@@ -3831,3 +3831,14 @@ and a preamble (VN Unemployment, 2026-11-27). Repair (sandbox_tool.py `_error_hi
 Test: test_m10_notebook_repairs.py (fails without the fix). Gate: 4082 passed, 0 failed.
 Sub-agents 25, met 2, scaffolds 20; 182 of 647 queries (28 %) failed everywhere. EPL's 17 unverified figures are the league points it
 printed in the stalled cell's answer. Streak: 0 of 3; rounds -192856 and -200750 were each 3/4 on a different mission.
+
+**Mission 11, batch 70 (2026-12-03): round 20261203-211054 (on eafdbfd, every repair through batch 68), 3/4.**
+Round -211054: EPL (54.3 min; the date-hint repair of batch 69 was not in this round), GOLD (39.4 min) and SPX (68.7 min) `done_verified`.
+AURATE `partial_unverified`, `not_settled`, 60.9 min, no failed check and no unverified figure: the lead-level evaluator said not_met six times in
+a row on the answer's latest cash rate. The answer's 4.83 % (2026-11-30) is the stored last observation (`forecast.last_observed` = 4.83 on
+2026-11-30, and the pinned "stored facts" line says the same); the evaluator's reasons flip between "the answer states 4.83 but the series shows
+4.35" and "the answer states 4.35 but the forecast shows 4.83" (4.35 is the July and August values of the same table). That is evaluator
+noise on a figure the deterministic latest-value check had passed, not an error in the answer, so no check is repaired for it. Candidate for
+later: a deterministic guard that refuses an evaluator not_met whose only stated defect is a figure the stored facts contradict; held back
+because it would let code overrule the evaluator on a judgement, and one occurrence is not a pattern.
+Sub-agents 44, met 8, scaffolds 35; 231 of 848 queries (27 %) failed everywhere. Streak: 0 of 3 (three rounds in a row at 3/4, each on a different mission).
