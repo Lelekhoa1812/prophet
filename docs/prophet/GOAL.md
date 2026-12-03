@@ -3885,3 +3885,17 @@ This also explains, for the first time, why German- and French-language sources 
 their figures; every earlier "unverified" EPL figure from such a page may have been this.
 Sub-agents 18, met 2, scaffolds 15; 140 of 570 queries (25 %) failed everywhere. Streak: 0 of 3 (3/4 again; each of the last six rounds failed a
 different mission or a different check).
+
+### Mission 11, batch 74 (round 20261204-010329, 3/4: AURATE, EPL, SPX done_verified; GOLD partial_unverified)
+
+GOLD stalled after 30 minutes on one unverified figure, "2,642.73", the October 2026 World Bank Pink Sheet gold price. The figure never reached
+a tool result because the cell that would have printed it never ran: ten sandbox cells (steps 61 to 105) were the same program, which read the
+Pink Sheet with `header=None`, searched row 1 for a column containing "gold", printed "ERROR: Gold column not found in row 1" and exited. The
+names were in row 0 (the tool's own column listing at step 8 shows them). The lead wrote the wrong row, so the error is the lead's, but the
+harness gave no hint: the sandbox hints read stderr only, and this cell printed its own failure on stdout with an empty stderr. The stall
+detector then (correctly) ended the run on the fifth identical step, and the compose step quoted a number from a file it had written in an
+earlier cell and not printed.
+Repair (sandbox_tool.py `SELF_NOT_FOUND`, `SELF_NOT_FOUND_HINT`): a failed run with no stderr whose own stdout says "not found" gets a hint to
+print `list(df.columns)` or `df.iloc[:3, :8]` and match in every row and column. A successful run, or a failed run that says nothing of the kind,
+gets none. Test: test_m10_notebook_repairs.py (fails without the fix). The lead error itself is left as an honest failure.
+Sub-agents 23, met 1, scaffolds 20; 248 of 712 queries (35 %) failed everywhere. Streak: 0 of 3.

@@ -113,3 +113,11 @@ def test_a_date_format_that_the_strings_do_not_match_gets_the_next_step():
     other = st.observe(_result('ValueError: time data "x" doesn\'t match format "%Y-%m-%d", at position 0'))
     assert "dayfirst=True" in other["hint"]
     assert "hint" not in st.observe(_result("ZeroDivisionError: division by zero"))
+
+
+def test_a_cell_that_prints_its_own_not_found_and_exits_names_the_next_step():
+    """Gold round 20261204-010329: 'ERROR: Gold column not found in row 1' came back from 10 identical cells."""
+    out = st.observe(_result(stdout="Shape: (804, 89)\n\nRow 1 (commodity names):\nERROR: Gold column not found in row 1\n", ok=False))
+    assert "list(df.columns)" in out["hint"]
+    assert "hint" not in st.observe(_result(stdout="Shape: (804, 89)\n", ok=False))
+    assert "hint" not in st.observe(_result(stdout="ERROR: Gold column not found in row 1\n", ok=True))

@@ -261,6 +261,8 @@ def observe(result: dict) -> dict:
     hint = _error_hint(result)
     if hint and "hint" not in out:
         out["hint"] = hint
+    if not result["ok"] and not result["stderr"] and "hint" not in out and SELF_NOT_FOUND.search(result["stdout"]):
+        out["hint"] = SELF_NOT_FOUND_HINT
     if result["ok"] and NETWORK_BLOCKED in result["stdout"]:
         # VN Unemployment (2026-11-27): a cell caught the refusal, printed it and reported ok, so the planner read a success.
         out["blocked"] = True
@@ -269,6 +271,14 @@ def observe(result: dict) -> dict:
         out["timed_out"] = True
     return out
 
+
+# Gold round 20261204-010329: the same cell, which searched row 1 of a header=None frame for the "Gold" column, printed
+# "ERROR: Gold column not found in row 1" and exited in 10 runs; the names were in row 0, and the run stopped as a stall.
+SELF_NOT_FOUND = re.compile(r"(?im)^\s*(?:error:?\s*)?.{0,60}\bnot found\b")
+SELF_NOT_FOUND_HINT = ("your own check printed 'not found' and the cell exited, so the search looked in the wrong place; running it "
+                       "again prints the same line. Print what the file holds first: list(df.columns) from pd.read_csv(path) "
+                       "(the column names are usually the first row), or df.iloc[:3, :8] and df.shape when header=None, then "
+                       "match the name in every row and column instead of one assumed row")
 
 NETWORK_BLOCKED = "network access is blocked in the sandbox"
 NETWORK_HINT = ("the sandbox has no network. Fetch data in a planner step instead: download_open_data (a source key; "
