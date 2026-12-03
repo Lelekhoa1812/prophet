@@ -3987,3 +3987,15 @@ queries (33 %) failed everywhere. EPL's answer carries no scenario or driver wor
 appearing at all), so its fundamentals depth is unverified here. The strict gate's other criteria (four families quantified, scenario
 probabilities from a model or market, band coverage 70 to 90 %) were not re-read for this round.
 Batch 79 (lane budget exit keeps its evidence) is not in this round's build; the next round is the first with it.
+
+### Mission 11, batch 81 (round 20261204-073847, 3/4: AURATE, GOLD, SPX done_verified; EPL partial_unverified)
+
+Streak broken (it was 1 of 3 after batch 80); now 0 of 3. EPL was blocked by `answer_real_series` on one clause of its outside-context list:
+"City adapting post-Guardiola; simulation already blends market prices that reflect this uncertainty." The check
+(contracts.check_answer_real_series, via questions.invented_data_phrase) reads "simulation" followed within three words by "prices" as invented
+prices in place of a real series. Here the season simulation is the model taking real market prices as an input. A false positive on
+a finished answer with no unverified figure and nothing else wrong. Repair (contracts `_SIM_ACTS`): a sentence in which a simulation
+blends, uses, weights, combines, takes, reads, incorporates, starts from or rests on its inputs is the model acting, not a made-up series,
+and is not read as one. "We used simulated prices for the standings" and "The simulation prices stand in for the real series" still block.
+Test: test_evaluator_demand.py (fails without the fix); the real answer passes the check.
+Sub-agents 28, met 3, scaffolds 25; 298 of 849 queries (35 %) failed everywhere.

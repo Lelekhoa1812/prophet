@@ -298,3 +298,14 @@ def test_a_price_inside_the_bid_ask_and_a_comparator_after_below_are_not_misquot
     assert contracts._market_sentence_percents("Prediction markets price a US recession at 22%.", stored, [(2.5, 2.9)]) != []
     assert contracts._market_sentence_percents("Prediction markets price a US recession at 22%, well below the model.",
                                                stored, [(2.5, 2.9)]) != []
+
+
+def test_a_simulation_that_blends_market_prices_is_not_invented_prices():
+    """EPL round 20261204-073847: "simulation already blends market prices" blocked a finished answer as invented data."""
+    from prophet_agent.runtime.contracts import check_answer_real_series
+    goal = "Research who can win the English Premier League in 2026/27 and forecast the final table."
+    ok = "City adapting post-Guardiola; simulation already blends market prices that reflect this uncertainty."
+    assert check_answer_real_series(ok, goal) is None
+    assert check_answer_real_series("The simulation uses bookmaker prices and Elo ratings as inputs.", goal) is None
+    assert check_answer_real_series("We used simulated prices for the standings.", goal) is not None
+    assert check_answer_real_series("The simulation prices stand in for the real series.", goal) is not None
