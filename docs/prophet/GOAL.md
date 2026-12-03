@@ -3773,3 +3773,13 @@ quality, squad and transfers, availability, management); the research lanes retu
 doing the work, not a check mistaking right work. Sub-agents 33, met 1, scaffolds 31; 369 of 964 queries (38 %) failed everywhere.
 The batch 63 repair (GOLD total supply) was not in this round (it started on 2226082); GOLD verified anyway.
 Streak: 0 of 3 on the active panel (the round after this one is the first to carry both repairs).
+
+**Mission 11, batch 65 (2026-12-03): round 20261203-162533 (on 9d2fb9e, GOLD total-supply repair in), 3/4; SPX partial on a harness false positive, repaired.**
+Round -162533: AURATE, EPL and GOLD `done_verified`; SPX `partial_unverified`, one failed check, `answer_total_withheld`, on the sentence
+"The two scenarios do not sum to 100% (total 86.7%)": the sum of scenario probabilities, not a total of the index. Repair (grounding.py
+`_TOTAL_LABEL`): "sum/add up to N% ... total", "total ... probability" and "scenario probabilities/weights ... total" are labels. Test:
+test_r185831_repairs.py (fails without the fix; a total over the horizon and "total sales" still count). Gate: 4079 passed, 0 failed.
+GOLD verified on the batch 63 repair (its supply row no longer blocks). AURATE's batch 64 repair was not in this round (started on 9d2fb9e).
+Sub-agents 25, met 1, scaffolds 22; 137 of 559 queries (25 %) failed everywhere. Coverage statements: AURATE 64 % (TimesFM range), 82 %
+(combination); GOLD 73 % and 70 %; SPX 74 % (best rule), 45 % and 59 % for TimesFM and a structural model, none on the delivered band.
+Streak: 0 of 3 (this round was 3/4; the round that started on 7c0c27a carries the AURATE repair, the next one this SPX repair).
