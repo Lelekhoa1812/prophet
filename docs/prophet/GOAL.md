@@ -4045,3 +4045,21 @@ AURATE (done_verified) against the gate: 12 drivers across 7 families quantified
 backtest (inside 70 to 90 %); the recession scenario's probability is a model output, but three scenarios (RBA holds then eases 50 %, hikes
 once more 15 %, China hard landing 15 %) are judgement while a market path exists in the same answer (market_path ends at 4.55): the
 "probabilities from a model or market where one exists" criterion is open for AURATE. Not repaired here (a lead choice, not a harness defect).
+
+### Mission 11, batch 85 (round 20261204-093648, GOLD `not_settled` after 61 minutes with no series, scan or forecast)
+
+Round -093648 on 94bbd4f (batch 82 in): EPL and SPX `done_verified`; GOLD `partial_unverified`, `not_settled`, 61.0 min, 99 steps, no failed
+check and no unverified figure (the answer said so plainly: "the Gold column values have never been extracted ... no forecast has been
+produced"); AURATE still running at 70 minutes when this was written.
+Cause: the lead's one sandbox cell printed the Pink Sheet's shape and head and never extracted the Gold column; it then planned `lanes`
+four times with a researcher whose deliverable was "out/series.json with gold price series". A researcher has search and download tools
+and no sandbox (agents.py), so neither lane could write a file; both reported "values never printed", the lanes took about 55 minutes, and
+the lead then chose `finish` seven times in a row (two refused by the checklist, five by the evaluator) on the same unchanged gap.
+Repair (lanes.py `run_lanes`): a lane whose agent type has no sandbox and whose task or deliverable asks for a file (`out/...`,
+`series.json`, "save the series") is refused at once, before any sub-agent starts, with the cell to run instead (sandbox_python, print the
+columns, then `pl.save_series(series, 'out/series.json')`). Reading briefs for researchers, and file deliverables for analysts (who have a
+sandbox), are not refused. Test: test_lanes.py (fails without the fix).
+Not repaired, named again: seven identical finishes on one gap with no tool call between them (batch 39 and 55 notes). A blanket refusal of
+a repeated finish would stop the wording fixes that need one; this round's cause was upstream (the lane brief), now closed. Watch whether
+the planner calls the sandbox after this refusal.
+Strict-gate read of the previous round's passing answers is in batch 84.

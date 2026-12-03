@@ -132,6 +132,13 @@ def specs(plan: dict) -> list[dict]:
     return [{k: t.get(k) for k in keys} for t in raw if isinstance(t, dict) and str(t.get("task") or "").strip()][:MAX_LANES]
 
 
+_WANTS_FILE = re.compile(r"\bout/[\w./-]+|\bseries\.json\b|\bwrites?\s+(?:the\s+)?(?:series|file|csv|json)\b|\bsave[sd]?\s+(?:the\s+)?(?:series|file|csv|json)\b", re.I)
+
+
+def _brief_text(spec: dict) -> str:
+    return " ".join(str(spec.get(k) or "") for k in ("task", "deliverable"))
+
+
 def _lane_keys(spec: dict) -> set[str]:
     task = " ".join(str(spec.get("task") or "").lower().split())[:200]
     name = " ".join(str(spec.get("name") or "").lower().split())
@@ -236,6 +243,19 @@ def run_lanes(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Any
     unknown = [sp["agent_type"] for sp in lane_specs if sp.get("agent_type") and agents.get(sp["agent_type"]) is None]
     if unknown:
         return [{"kind": "lanes", "error": f"unknown agent_type {unknown}; types: {', '.join(agents.TYPES)}"}]
+    no_files = [sp for sp in lane_specs if agents.get(sp.get("agent_type") or "researcher") is not None
+                and "sandbox_python" not in agents.get(sp.get("agent_type") or "researcher").tools
+                and "*" not in agents.get(sp.get("agent_type") or "researcher").tools and _WANTS_FILE.search(_brief_text(sp))]
+    if no_files:
+        # Gold round 20261204-093648: the lead sent four plans of researcher lanes whose deliverable was "out/series.json". A researcher
+        # has search and download tools and no sandbox, so neither lane could write it, both reported "values never printed", the lead
+        # finished seven times on the same gap and the mission ended partial after 61 minutes with no series, scan or forecast.
+        names_ = "; ".join(str(sp.get("name") or sp.get("task"))[:60] for sp in no_files[:3])
+        return [{"kind": "lanes", "error": f"a {no_files[0].get('agent_type') or 'researcher'} lane cannot write files (it has no sandbox): "
+                 f"{names_}. The series and every file under out/ are yours to build: call sandbox_python, read the downloaded file "
+                 "(print its columns, then the target column's first and last rows), and save it with "
+                 "pl.save_series(series, 'out/series.json'). Use lanes for outside reading, or agent_type analyst for a slice of "
+                 "the data."}]
     started = sum(1 for h in history if h.get("kind") == "subagent")
     if started + len(lane_specs) > MAX_LANE_AGENTS:
         return [{"kind": "lanes", "error": f"this mission already started {started} sub-agents; at most {MAX_LANE_AGENTS}. "

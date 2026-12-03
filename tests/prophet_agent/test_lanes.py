@@ -227,3 +227,32 @@ def test_a_lane_that_stops_on_its_own_allowance_keeps_what_it_read(store):
     assert "$4,800 for 2027" in str(sub["evidence"])
     assert "4,800" not in __import__("prophet_agent.runtime.grounding", fromlist=["x"]).unverified(
         "Goldman's end-2027 target is $4,800.", out["result"]["evidence"], "")
+
+
+def test_a_researcher_lane_is_not_asked_to_write_the_series():
+    """Gold round 20261204-093648: four plans sent researcher lanes to deliver "out/series.json"; a researcher has no sandbox, both
+    lanes reported the values were never printed, and the mission ended partial after 61 minutes with no series."""
+    class Cfg:
+        depth = 0
+    brief = {"action": "lanes", "rationale": "series not available",
+             "lanes": [{"agent_type": "researcher", "name": "Gold price series open",
+                        "task": "Search for gold price series in open data sources", "deliverable": "out/series.json with gold price series",
+                        "tools": ["search_open_data", "download_open_data"]}]}
+    out = lanes.run_lanes(None, None, brief, {}, Cfg(), "", [], None, 100_000)
+    assert len(out) == 1 and "cannot write files" in out[0]["error"] and "pl.save_series" in out[0]["error"]
+    briefing = {"action": "lanes", "rationale": "events", "lanes": [
+        {"agent_type": "researcher", "task": "Find the latest news on central bank gold buying",
+         "deliverable": "A dated briefing: the current regime and level, each with source id, site and date"}]}
+    # a reading brief is not refused (it proceeds to the checks after this one; with no store it fails there, not here)
+    try:
+        res = lanes.run_lanes(None, None, briefing, {}, Cfg(), "", [], None, 100_000)
+        assert "cannot write files" not in str(res)
+    except AttributeError:
+        pass
+    analyst = {"action": "lanes", "rationale": "x", "lanes": [{"agent_type": "analyst", "task": "Extract the gold column",
+                                                              "deliverable": "out/series.json"}]}
+    try:
+        res = lanes.run_lanes(None, None, analyst, {}, Cfg(), "", [], None, 100_000)
+        assert "cannot write files" not in str(res)
+    except AttributeError:
+        pass
