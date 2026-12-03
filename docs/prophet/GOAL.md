@@ -3808,3 +3808,13 @@ EPL `partial_unverified`, `stalled` plus 17 unverified figures (league-table poi
 Sub-agents 35, met 9 (26 %, the best share so far), scaffolds 24; 208 of 605 queries (34 %) failed everywhere.
 Streak: 0 of 3. Three of the last four rounds failed on a different mission each time and only one of those was a defect in a check; EPL is
 the persistent weak mission (3 partials in the last 5 rounds).
+
+**Mission 11, batch 68 (2026-12-03): round 20261203-192856 (on c865682), 3/4; GOLD's scenario citation repaired.**
+Round -192856: AURATE (36 min), EPL (31.9 min, the first EPL verified since -144143) and SPX `done_verified`. GOLD `partial_unverified`, one failed
+check, `scenarios_traced`: the scenario "Central bank buying accelerates" cited "web_research S12, S16 (321t in Q3 2026)", two pages the
+sub-agent fetched (S12 thefintechtimes.com, S16 upstox.com, printed as `"id": "S12"` in the call's result), and the text match took the
+three-character ids for nothing (six-character floor). Repair (prediction_quality.py `_cites_read_source`): an S-id that a call of this mission
+printed as a source id traces the shift; an id no call printed (S99) and "my own view" still fail. Test: test_m10_answer_checks.py (fails
+without the fix). Gate: 4081 passed, 0 failed.
+Sub-agents 26, met 0 of 26, scaffolds 24; 237 of 839 queries (28 %) failed everywhere. Streak: 0 of 3.
+Round -181808's GOLD repair (weight units) and this one are both after this round's start; the round now running (started on 05a098c) has the first.
