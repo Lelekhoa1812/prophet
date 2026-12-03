@@ -905,6 +905,47 @@ def check_league_claims(answer: str, history: Any) -> dict | None:
     return None
 
 
+_ALL_CLUBS = re.compile(r"\b(?:all|every|each of the)\s+(?:\d+|twenty|eighteen|twenty-four)\s+(?:\w+\s+)?(?:clubs?|teams?)\b", re.I)
+_ZERO_PCT = re.compile(r"(?<![\d.])0(?:\.0+)?\s?(?:%|per ?cent)", re.I)
+_CHANCE_WORDS = {"relegation": re.compile(r"\brelegat\w*", re.I), "title": re.compile(r"\btitle\b", re.I),
+                 "top_places": re.compile(r"\btop[- ]?(?:four|4|places?)\b", re.I)}
+
+
+def check_league_chances_stated(answer: str, history: Any) -> dict | None:
+    """The answer does not say every club has a zero chance of an outcome that the season simulation spreads across the clubs.
+
+    Live EPL (round 20261204-090648, finished done_verified): "All 20 clubs have relegation probability 0.0% in this simulation",
+    beside Manchester United 19th in the table; the simulation's own per-club relegation chances summed to about 3 (Coventry 0.47,
+    Hull 0.15, 0.74 for the worst) and no check read prose. Logic: a sentence that says all N clubs have 0 per cent and names
+    the title, top four or relegation blocks when the newest football simulation's chances for that outcome sum above 0.5 (they
+    sum to about 1, 4 and 3). None without a simulation or such a sentence."""
+    if not answer:
+        return None
+    for h in reversed(_flatten(history)):
+        res = _ok_result(h, "simulate_season")
+        if not isinstance(res, dict):
+            continue
+        full = h.get("full") if isinstance(h.get("full"), dict) else res
+        teams = full.get("teams") if isinstance(full.get("teams"), list) else res.get("teams")
+        if not isinstance(teams, list) or not teams:
+            return None
+        sums = {k: sum(float(t[k]) for t in teams if isinstance(t, dict) and isinstance(t.get(k), (int, float))) for k in _CHANCE_WORDS}
+        wrong = []
+        for sentence in re.split(r"(?<=[.!?])\s+|\n+", answer):
+            if not (_ALL_CLUBS.search(sentence) and _ZERO_PCT.search(sentence)):
+                continue
+            for key, rx in _CHANCE_WORDS.items():
+                if rx.search(sentence) and sums[key] > 0.5:
+                    wrong.append(f"{key} (the simulation's chances sum to {sums[key]:.2f}): \"{sentence.strip()[:140]}\"")
+        if not wrong:
+            return None
+        return _check("league_chances_match_sim", False,
+                      "the answer gives every club a zero chance of an outcome the simulation spreads across the clubs: "
+                      + "; ".join(wrong[:3]) + ". Read the per-club chances the simulation printed (its teams table) and quote them, "
+                      "or leave the sentence out")
+    return None
+
+
 # Calls whose result can show a driver measured against the target, and the code words of a measurement in a cell.
 _TEST_TOOLS = ("control_lab", "backtest_series", "panel_backtest", "build_drivers", "timesfm_forecast", "forecast_report",
                "simulate_season")
@@ -2623,7 +2664,8 @@ def prediction_checks(history: Any, goal: str = "", answer: str = "") -> list[di
              lambda: check_signals_gathered(history, goal), lambda: check_league_signals(history),
              lambda: check_fundamentals(history, goal), lambda: check_newest_level(history, goal),
              lambda: check_band_width(history, goal), lambda: check_market_band(history, goal),
-             lambda: check_league_claims(answer, history), lambda: check_market_stated(answer, history),
+             lambda: check_league_claims(answer, history), lambda: check_league_chances_stated(answer, history),
+             lambda: check_market_stated(answer, history),
              lambda: check_table_cells(answer, history), lambda: check_data_fresh(answer, history),
              lambda: check_market_probability(history), lambda: check_model_probability(history),
              lambda: check_price_anchor(history, goal),

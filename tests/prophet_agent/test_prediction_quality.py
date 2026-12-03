@@ -340,3 +340,21 @@ def test_what_the_season_simulation_was_fitted_on_counts_as_read_and_traced_outr
     calls, texts = [sim, page], [pq._call_text(sim), pq._call_text(page)]
     assert pq._outright_read([sim, page], calls, texts)
     assert not pq._outright_read([sim], [sim], [pq._call_text(sim)])
+
+
+def test_an_answer_cannot_give_every_club_zero_chance_of_an_outcome_the_simulation_spreads():
+    """Round 20261204-090648 (EPL): "All 20 clubs have relegation probability 0.0% in this simulation" finished done_verified; the
+    simulation's per-club relegation chances summed to about 3."""
+    rel = [0.0, 0.0, 0.0, 0.0002, 0.0034, 0.0188, 0.0518, 0.1484, 0.4747, 0.6684, 0.7425, 0.4458, 0.1718, 0.1663, 0.0865, 0.0079,
+           0.0066, 0.0047, 0.0017, 0.0005]
+    teams = [{"team": f"Club {i}", "relegation": r, "title": 0.05, "top_places": 0.2} for i, r in enumerate(rel)]
+    sim = {"kind": "tool", "tool": "simulate_season", "args": {}, "result": {"ok": True, "teams": teams[:3]}, "full": {"teams": teams}}
+    claim = "Arsenal lead. All 20 clubs have relegation probability 0.0% in this simulation."
+    c = pq.check_league_chances_stated(claim, [sim])
+    assert c and not c["ok"] and c["severity"] == "block" and "relegation" in c["detail"]
+    assert pq.check_league_chances_stated("Coventry have a 47.5% relegation chance; all 20 clubs are shown in the chart.", [sim]) is None
+    assert pq.check_league_chances_stated("All 20 clubs have title probability 0.0%.", [sim])["name"] == "league_chances_match_sim"
+    zero = [{"team": "A", "relegation": 0.0}, {"team": "B", "relegation": 0.0}]
+    flat_sim = {"kind": "tool", "tool": "simulate_season", "args": {}, "result": {"ok": True, "teams": zero}}
+    assert pq.check_league_chances_stated(claim, [flat_sim]) is None      # a simulation that really gives every club 0 is not contradicted
+    assert pq.check_league_chances_stated(claim, []) is None

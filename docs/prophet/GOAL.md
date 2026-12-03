@@ -4030,3 +4030,18 @@ SPX stays an honest failure: the lead typed Kalshi brackets 30.5 / 24.8 / 18.2 %
 11.0 % (answer_market_price, correct), and wrote four level-shift dates (1996-11-01, 2017-01-01, 2020-11-01, 2024-02-01) of which the scan
 cell printed only the first (its own print cut each finding at 80 characters).
 Sub-agents 15, met 2 (13 %), scaffold reports 13; 158 of 452 queries (35 %) failed everywhere.
+
+### Mission 11, batch 84 (validity read of round 20261204-090648's two passing answers; EPL done_verified was wrong)
+
+Reading the 4/4-style answers against the strict gate, not only their statuses (the folder is cleaned when the next round finishes).
+EPL (done_verified) said "All 20 clubs have relegation probability 0.0% in this simulation", and "simulation gives [United] 0% relegation"
+beside Manchester United 19th in the table. The harness's own simulate_season result printed per-club relegation chances summing to 3.00
+(Coventry 0.47, Hull 0.15, 0.74 for the worst); the lead's prose contradicted it and no check read prose (only table cells).
+Added `check_league_chances_stated` (prediction_quality.py, blocking name `league_chances_match_sim`, answer-scoped in goal.py): a sentence
+that says all N clubs have 0 per cent and names the title, top four or relegation blocks when the newest simulation's chances for that
+outcome sum above 0.5 (they should sum to about 1, 4 and 3). A simulation that really gives every club 0 is not contradicted. Test:
+test_prediction_quality.py (fails without the fix); on the real answer it blocks with "sum to 3.00".
+AURATE (done_verified) against the gate: 12 drivers across 7 families quantified (met); the combination's 10 to 90 % band held 81.9 % in the
+backtest (inside 70 to 90 %); the recession scenario's probability is a model output, but three scenarios (RBA holds then eases 50 %, hikes
+once more 15 %, China hard landing 15 %) are judgement while a market path exists in the same answer (market_path ends at 4.55): the
+"probabilities from a model or market where one exists" criterion is open for AURATE. Not repaired here (a lead choice, not a harness defect).
