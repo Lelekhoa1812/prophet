@@ -2612,6 +2612,11 @@ _SCENARIO_LINE = re.compile(r"\b(?:polymarket|markets?|bookmakers?|odds|betting|
                             r"lifts?|judg\w+)\b|(?:^|[\s(])[+\u2212]\d", re.I)
 
 
+_OUTSIDE_LEAD = re.compile(r"^\s*(?:[-*\u2022]\s*)?\*\*[^*\n]{0,80}?\b[\w-]+\.(?:com|org|net|co|io|uk|au|gov|edu|info|news)\b[^*\n]{0,60}\*\*",
+                           re.I)
+_QUOTED_FIGURES = re.compile(r"\u201c[^\u201d\n]{3,400}\u201d|\"[^\"\n]{3,400}\"")
+
+
 def _team_probabilities(text: str, obs: list) -> list[dict]:
     """Blocks a percentage given for a team's simulated probability that is none of that team's probabilities.
 
@@ -2665,6 +2670,12 @@ def _team_probabilities(text: str, obs: list) -> list[dict]:
         if team is None or not (_PROB_WORDS.search(line) or section_prob) or _NOT_PROB.search(line) \
                 or _SCENARIO_LINE.search(line) or others.search(line):
             continue
+        # Round 20261203-230138 (EPL): "- **statsultra.com (28 Dec 2025):** \u201cPremier League 2026/27: Arsenal 67% to win the league\u201d
+        # earlier simulation, lower" is an outside page's figure in its own bullet, quoted; it is checked against that page, not
+        # against this simulation. A bullet led by a site's name, and a figure inside quotation marks, are another source's.
+        if _OUTSIDE_ITEM.match(line) or _OUTSIDE_LEAD.match(line):
+            continue
+        line = _QUOTED_FIGURES.sub(" ", line)
         for m in _PERCENT.finditer(line):
             token = m.group(1)
             if not any(_matches_value(token, 100 * v) for v in probs[team]):

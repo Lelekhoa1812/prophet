@@ -605,3 +605,15 @@ def test_a_probability_a_line_calls_a_judgement_is_not_the_simulated_value():
             'current points pace (judgement, 60% probability).')
     assert contracts._team_probabilities(line, [sim]) == []
     assert contracts._team_probabilities("Liverpool top four probability 60%.", [sim])
+
+
+def test_a_quoted_outside_page_figure_is_not_read_as_the_simulated_team_probability():
+    # Round 20261203-230138 (EPL): an outside page's quoted "Arsenal 67% to win the league" was read against the simulation.
+    sim = {"kind": "tool", "tool": "simulate_season", "args": {},
+           "result": {"teams": [{"team": "Arsenal", "title": 0.742, "top_places": 0.994, "relegation": 0.0}]}}
+    page = ("Title probability by club:\n- **statsultra.com (28 Dec 2025):** “Premier League 2026/27: Arsenal 67% to win the "
+            "league” earlier simulation, lower.")
+    assert contracts._team_probabilities(page, [sim]) == []
+    assert contracts._team_probabilities('**Arsenal**\n- Title probability: 67% (quoted: "Arsenal 74% to win")', [sim])
+    assert contracts._team_probabilities("**Arsenal**\n- Probability to win the title: **67%**", [sim])
+    assert contracts._team_probabilities("**Arsenal**\n- Probability to win the title: **74%**", [sim]) == []
