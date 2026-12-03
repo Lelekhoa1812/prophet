@@ -3842,3 +3842,20 @@ noise on a figure the deterministic latest-value check had passed, not an error 
 later: a deterministic guard that refuses an evaluator not_met whose only stated defect is a figure the stored facts contradict; held back
 because it would let code overrule the evaluator on a judgement, and one occurrence is not a pattern.
 Sub-agents 44, met 8, scaffolds 35; 231 of 848 queries (27 %) failed everywhere. Streak: 0 of 3 (three rounds in a row at 3/4, each on a different mission).
+
+**Mission 11, batch 71 (2026-12-03): round 20261203-221947 (on de737ab, date hint in), 1/4; two of three failures repaired.**
+Round -221947: EPL `done_verified` (41.8 min, the first with the date hint). AURATE, GOLD, SPX `partial_unverified`.
+GOLD and SPX: one failed check each, `answer_market_price`.
+- GOLD wrote "recession probability (1.5-2.8%)" for Polymarket's 2.7 % (stored bid 0.025, ask 0.029) and Kalshi's 1.5 %: 2.8 lies between that
+  market's own bid and ask, and the 1.5 has no % sign so it was not read. SPX wrote "by end-2026 at 2.8 %; by end-2027 at 1.5 %" (the second
+  figure is wrong: end-2027 is 35.0 % and 30.5 %), the repair step rewrote it without those figures to "well below the 11.7 % model probability", and
+  the check still read the 11.7 % (the model's, after "below") as a market price.
+- Repair (contracts.py): `_market_spreads` (a written price inside a stored market's bid-ask counts as a price that market printed, as the
+  market-probability check already reads it) and `_MARKET_TURN` ends the market's part of a sentence at "below / above / under / over / lower than
+  / higher than". A price far outside every spread ("22 %") and a market's own figure before the comparison still block.
+  Test: test_evaluator_demand.py (fails without the fix). Gate: 4083 passed, 0 failed.
+- The SPX draft's "by end-2027 at 1.5 %" was a real lead error that the check was right to catch; it was rewritten away, and what blocked the
+  rewrite was the tolerance gap above.
+AURATE `not_settled` (25.4 min): the lead's scenario used a recession probability of 0.05 labelled 'model' against the call's 0.117 (the
+check is right), and the answer's 4.83 % latest rate against a 4.85 % that a later source printed on 2026-12-02. Lead errors; not repaired.
+Sub-agents 23, met 4, scaffolds 19; 223 of 586 queries (38 %) failed everywhere. Streak: 0 of 3.
