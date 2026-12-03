@@ -3740,3 +3740,13 @@ Strict gate, read honestly against its other criteria: families quantified were 
 required; but the backtest band coverage the answers report was **64 % (AURATE) and 69 % (SPX)**, below the 70 to 90 % bar, and
 76 % for GOLD. So this round counts for verification (1 of 3 consecutive 4/4 on the new panel) and not yet for the coverage criterion.
 Next lever: interval calibration for AURATE and SPX.
+
+**Mission 11, batch 62 (2026-12-03): round 20261203-140239 (on 157ea14, every repair of batches 56 to 60), 4/4 on a chain at 90 %.**
+Round -140239: **AURATE, EPL, GOLD and SPX verified**, no contract failure, no unverified figure. Queries failing everywhere: 178 of 626
+(28 %). 3 of 31 sub-agents met; 25 of 31 reports were scaffolds. Two rounds in a row now verify 4/4 on the four-mission panel
+(-131817 and -140239); the gate asks for three.
+Correction to batch 61: the coverage figures there mixed two measures. The answers give the combination's own band, which is the
+delivered one (AURATE 81.9 %, GOLD 76.3 %; both inside 70 to 90 %), and TimesFM's range alone (AURATE 64 %, GOLD and SPX 69 %). The
+delivered band of AURATE and GOLD therefore meets the bar; SPX's answer states only TimesFM's 69 %, so its delivered band's coverage is
+not read from the text, and that is the one figure left to confirm in the next round's folder.
+Strict gate: 2 consecutive 4/4 on the new panel (needs 3), other criteria to be read from each folder.
