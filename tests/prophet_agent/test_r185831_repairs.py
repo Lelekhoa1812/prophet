@@ -209,3 +209,15 @@ def test_a_total_beside_a_weight_unit_is_not_a_total_of_the_price():
     assert grounding.claimed_totals("Total of 321 tonnes of official purchases in Q3.") == []
     assert grounding.claimed_totals("The total over the next 12 months is 52,000 dollars.") != []
     assert grounding.claimed_totals("Total sales over the horizon: 12,400 units.") != []
+
+
+def test_european_number_format_in_a_source_grounds_the_english_figure_an_answer_rounds_from_it():
+    # Round 20261204-000402 (EPL): fussballeuropa.com prints "Bilanz -1.487,1 Mio. EUR"; the answer's "EUR1,487m" matched nothing.
+    src = [{"kind": "tool", "tool": "web_fetch", "args": {},
+            "result": {"text": "Ausgaben 4.032,2 Mio. € Einnahmen 2.545,2 Mio. € Bilanz -1.487,1 Mio. € | Manchester City | 524,7 Mio. € |"}}]
+    answer = "Net spend was -€1,487m on €4,032m out and €2,545m in; Manchester City spent €524.7m."
+    assert grounding.unverified(answer, src, "goal") == []
+    assert grounding.figures("Bilanz -1.487,1 Mio. €", references=False) == ["-1487.1m"]
+    # a figure the page does not print is still unverified, and English separators are untouched
+    assert "1,500m" in grounding.unverified("Net spend was €1,500m.", src, "goal")
+    assert grounding.figures("revenue 1,487.1 and 12,345", references=False) == ["1,487.1", "12,345"]

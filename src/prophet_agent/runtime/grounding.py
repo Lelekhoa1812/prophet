@@ -184,10 +184,26 @@ def _consecutive_years(token: str) -> bool:
     return len(digits) == 2 and int(digits[1]) == (int(digits[0]) + 1) % 100
 
 
+# European number format, as a German or French page prints it: "-1.487,1 Mio. \u20ac", "524,7 Mio.", "4.032,2". Read as English it is
+# "1.487" and "1" (and "524,7" is 5247), so the figure an answer rounds from it ("\u20ac1,487m") matches nothing printed. Round
+# 20261204-000402 (EPL, fussballeuropa.com): the squad-value bullet was the only thing that kept the mission partial. Only the
+# unambiguous shapes are converted: dots for thousands with a comma decimal, or a comma decimal of one or two digits that a
+# currency, a per cent or a million/billion word follows.
+_EURO_THOUSANDS = re.compile(r"(?<![\d.,])(-?\d{1,3}(?:\.\d{3})+),(\d{1,2})(?!\d)")
+_EURO_DECIMAL = re.compile(r"(?<![\d.,])(-?\d{1,3}),(\d{1,2})(?=\s*(?:Mio|Mrd|Mill|Tsd|\u20ac|EUR|%))")
+_EURO_SCALE = re.compile(r"(\d)\s+(Mio|Mrd)\b\.?")
+
+
+def _european_numbers(text: str) -> str:
+    text = _EURO_THOUSANDS.sub(lambda m: m.group(1).replace(".", "") + "." + m.group(2), text)
+    text = _EURO_DECIMAL.sub(lambda m: m.group(1) + "." + m.group(2), text)
+    return _EURO_SCALE.sub(lambda m: m.group(1) + ("m" if m.group(2) == "Mio" else "bn"), text)
+
+
 def _cleaned(text: str, references: bool = True) -> str:
     """The text with dates and labels blanked. ``references`` drops the reference labels of written answers (seasons,
     HTTP statuses, citation lists); evidence keeps them, since a JSON list such as [360, 365] holds real figures."""
-    text = _drop_row_indexes((text or "").translate(_DASHES))
+    text = _drop_row_indexes(_european_numbers(text or "").translate(_DASHES))
     if references:
         text = _drop_reference_labels(text)
     # Dates are read before labels are blanked: "Week 2026-01-05" must not leave "-01" and "05" behind as figures.
