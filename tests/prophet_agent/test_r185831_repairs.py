@@ -190,3 +190,4 @@ def test_total_supply_row_is_a_source_line_not_a_total_of_the_measure():
     assert grounding.claimed_totals(row) == []
     assert grounding.claimed_totals("Total demand of 4,700 t was reported (S12).") == []
     assert grounding.claimed_totals("The total over the next 12 months is 52,000 dollars.") != []
+    assert grounding.claimed_totals("Total demand over the horizon is 52,000 MWh.") != []

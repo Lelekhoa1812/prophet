@@ -1068,8 +1068,9 @@ _TOTAL_LABEL = re.compile(r"\bof\s+(?:the\s+)?total\b|\btotal[\s-]+(?:returns?|s
                           # Round 20261203-144143 (GOLD): a source row "total supply 1,368.6 t (-1% YoY)" names the World Gold
                           # Council's supply line, a different quantity from the forecast measure; it is not a sum of the price.
                           r"|\btotal\s+(?:(?:mine|recycled|gold|physical|global|world|annual|quarterly)\s+){0,2}"
-                          r"(?:supply|demand|production|consumption|output|reserves|holdings|purchases|sales|inflows?|outflows?|"
-                          r"imports?|exports?)\b", re.I)
+                          r"(?:supply|demand|production|consumption|output|reserves|holdings|inflows?|outflows?)\b"
+                          # a sum over the forecast window of the measure itself stays a total: "total demand over the horizon"
+                          r"(?!\s+(?:over|across|for|in|during|through)\s+(?:the|next|these|all|each)\b)", re.I)
 
 
 # A source quoted in quotation marks is not the answer's claim. Round 20261128-201606 (AURATE): the quoted ABS headline
