@@ -271,3 +271,14 @@ def test_the_base_case_probability_is_what_the_scenario_probabilities_leave():
                                     {"name": "c", "probability": 0.117}]}}]
     assert grounding.unverified("| Base case (no scenario) | **43.3 %** |", hist, "") == []
     assert grounding.unverified("| Base case (no scenario) | **44.3 %** |", hist, "") == ["44.3 %"]
+
+
+def test_a_scenarios_own_shift_is_the_lead_s_input_and_traceable():
+    """Round 20261203-111234 (GOLD): "Shift vs base +8%" and "-6%" were the scenario_forecast call's own shift_pct; the result prints
+    prices, so 8% and 6% were listed as figures no tool printed."""
+    from prophet_agent.runtime import grounding
+    hist = [{"kind": "tool", "tool": "scenario_forecast", "result": {"ok": True, "scenarios": [{"name": "a", "last_shift": 363.9, "probability": 0.25},
+                                                        {"name": "b", "last_shift": -210.0, "probability": 0.2}]},
+             "args": {"scenarios": [{"name": "a", "probability": 0.25, "shift_pct": 8}, {"name": "b", "probability": 0.2, "shift_pct": -6}]}}]
+    assert grounding.unverified("| Fed cuts faster | 25% | +8% |\n| Dollar rally | 20% | –6% |", hist, "") == []
+    assert grounding.unverified("| Dollar rally | 20% | –7% |", hist, "") == ["-7%"]

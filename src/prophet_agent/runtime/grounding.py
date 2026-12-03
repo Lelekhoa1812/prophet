@@ -365,6 +365,25 @@ def _base_case_probabilities(history: Any) -> list[float]:
     return out
 
 
+def _scenario_shifts(history: Any) -> list[float]:
+    """The percentage shifts the lead gave each scenario of a scenario_forecast call (shift_pct), as magnitudes.
+
+    Round 20261203-111234 (GOLD): the table's "Shift vs base +8%" and "-6%" were the lead's own scenario inputs, stored in the
+    call's arguments; the result prints each scenario's shift in price, not in per cent, so 8% and 6% were listed as figures no
+    tool printed (10 and 15 passed only because those numbers appear elsewhere). An input the ledger holds verbatim is
+    traceable, so it is a source, as the scenario's probability is. The sign is the prose's (a minus or "down")."""
+    out: list[float] = []
+    for h in _flat(history if isinstance(history, list) else []):
+        if not (isinstance(h, dict) and h.get("kind") == "tool" and h.get("tool") == "scenario_forecast" and not h.get("error")):
+            continue
+        args = h.get("args") if isinstance(h.get("args"), dict) else {}
+        for x in args.get("scenarios") or []:
+            v = x.get("shift_pct") if isinstance(x, dict) else None
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                out.append(abs(float(v)))
+    return out
+
+
 def unverified(answer: str, history: list, goal: str, today: str | None = None) -> list[str]:
     """Figures in the answer that no number in the evidence or the goal supports. Empty means grounded. ``today`` is the
     run's stored date (YYYY-MM-DD), when known."""
@@ -375,6 +394,7 @@ def unverified(answer: str, history: list, goal: str, today: str | None = None) 
         pool.append(abs(v) * _scale_of(t))
     missing: list[str] = []
     base_case = _base_case_probabilities(history)
+    shifts = _scenario_shifts(history)
     for token, approximate in _figures_in_context(answer):
         if _YEAR.fullmatch(token):
             continue                  # a bare year such as 2026 names a period; a forecast period is not in the evidence
@@ -397,6 +417,8 @@ def unverified(answer: str, history: list, goal: str, today: str | None = None) 
         # scenarios of 25, 20 and 11.7 per cent. One minus the probabilities a scenario_forecast call was given is not a new figure.
         if scale == 1.0 and any(_near(c * (100.0 if pct else 1.0), value, decimals) for c in base_case):
             continue
+        if scale == 1.0 and pct and any(_near(c, abs(value), decimals) for c in shifts):
+            continue                  # a scenario's own shift, as the call was given it
         if approximate and any(abs(v - t) <= APPROX_TOLERANCE * max(abs(t), 1e-9) for v in pool
                                for t in ([value * scale] + candidates)):
             continue

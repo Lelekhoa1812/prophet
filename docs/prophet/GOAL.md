@@ -3695,3 +3695,18 @@ sub-agents met; the round served neither the search repair nor the sub-agent rep
   level. On the stored history the sentence now reads "24 months ahead is 5,355 to 10,238 ... narrower than the market's" and the check
   passes. `test_market_sentence_undated.py`: 2 failed without the fix.
 Strict ship gate: 0 consecutive 6/6 on current code; the next rounds serve the search and sub-agent repairs on four missions.
+
+**Mission 11, batch 58 (2026-12-03): round 20261203-111234 (on 6f4de3d; four missions), 2/4 on a chain at 93 % largest model.**
+Round -111234: AURATE and SPX verified; EPL and GOLD partial. First round with the native Bing web feed and the sub-agent changes of
+batch 56: **328 of 884 queries failed everywhere (37 %), against 67 to 78 % in the three rounds before**. 1 of 29 sub-agents met; 26
+of 29 reports were scaffolds (the new `scaffold_reports` count). The evaluator note did not change that: sub-agents still stop on
+403s, consent walls and paywalls and are still judged `not_met` on them; the lead's answers are verified on the lead's own figures, so
+the sub-agent's status is a poor measure and is not the next lever (a report with dated, sourced findings is).
+- **GOLD (harness defect, repaired)**: the scenario table's "Shift vs base +8%" and "-6%" were the scenario_forecast call's own
+  shift_pct, which the result prints only as prices, so 8% and 6% were listed as figures no tool printed (10 and 15 passed because those
+  numbers appear elsewhere in the evidence). A scenario's shift_pct is now a source, as its probability is
+  (`grounding._scenario_shifts`); a shift the call was not given (-7%) is still reported. 1 test failed without the fix.
+- **EPL (lead's own, not repaired)**: the draft carried a scenario table with shifts, durations and probabilities that no tool printed
+  (scenario_forecast refused the panel pack), and "Model gives Arsenal about 45 per cent" beside figures the simulation printed
+  differently. The check was right.
+Strict ship gate: 0 consecutive 4/4 on the new panel.
