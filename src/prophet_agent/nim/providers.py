@@ -164,6 +164,7 @@ class Provider:
     shared_quota: bool = False
     local: bool = False                    # a server on this machine (Ollama, vLLM): no key, models found at run time
     max_tokens_cap: int | None = None      # largest answer to ask for; a local server's window holds prompt and answer
+    schema_expand: bool = False            # rewrite root if/then rules as anyOf branches (grammar engines that ignore if/then)
     schema_drop: frozenset = frozenset()   # schema keywords the server is known to refuse, stripped before the first try
 
     def wire(self, model: str) -> str:
@@ -268,6 +269,8 @@ PROVIDERS: dict[str, Provider] = {
         # mission stopped at its first step ("nim-exhausted: matilda: HTTP 502"). The keyword is dropped from the wire body;
         # the reply is still checked against the full schema locally, so the rules are enforced, not lost.
         schema_drop=frozenset({"allOf"}),
+        # Measured 2026-12-04: max_tokens above 32768 is HTTP 400 "max_tokens must not be greater than 32768".
+        max_tokens_cap=32768,
     ),
     # OpenRouter (openrouter.ai/api/v1, OpenAI chat-completions, Bearer auth). Keys: OPEN_ROUTER_API_KEY_1..9, the names
     # free-router and .env use. Free models are listed with a ":free" suffix and share one account-wide daily request
@@ -297,7 +300,7 @@ PROVIDERS: dict[str, Provider] = {
     # model loads for tens of seconds before its first token, so the silence limit is long; pacing is not a vendor quota.
     "ollama": Provider(
         name="ollama", label="Ollama", key_list_var="OLLAMA_API_KEY", key_prefix=None, base_url=None,
-        local=True, rpm=600, silence_s=300.0, max_tokens_cap=8192,
+        local=True, rpm=600, silence_s=300.0, max_tokens_cap=8192, schema_expand=True,
     ),
     # vLLM serves one model per process with a fixed window (--max-model-len); prompt plus max_tokens must fit inside it.
     "vllm": Provider(

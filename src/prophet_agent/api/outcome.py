@@ -110,8 +110,15 @@ def outcome_for(status: str, answer: Any, budget: dict | None, events: list[dict
     kind = str(answer.get("status") or status)
     reasons: list[dict] = []
     if status == "checkpoint":
-        which = next((e["payload"].get("which") for e in reversed(events) if e.get("kind") == "mission.checkpoint"), None)
-        reasons.append(_reason("budget_spent", which=which, user_reason=BUDGET_REASON.get(str(which), USER_REASON["budget_spent"])))
+        last = next((e.get("payload") or {} for e in reversed(events) if e.get("kind") == "mission.checkpoint"), {})
+        which = last.get("which")
+        extra: dict[str, Any] = {}
+        if which == "model_service" and isinstance(last.get("detail"), str) and last["detail"].strip():
+            # What the provider said (already redacted when the checkpoint was written), so a person can tell an outage from a
+            # refused request. Matilda's "upstream error" on the planner schema read only "HTTP 502" before this, 2026-12-04.
+            extra["detail"] = last["detail"].strip()[:300]
+        reasons.append(_reason("budget_spent", which=which, user_reason=BUDGET_REASON.get(str(which), USER_REASON["budget_spent"]),
+                               **extra))
     elif kind == "partial":
         reasons.extend(_partial_reasons(answer, budget))
     elif kind == "stalled":

@@ -326,3 +326,22 @@ def test_ollama_start_restarts_its_own_server_for_another_window(tmp_path, monke
     monkeypatch.setattr(ollama, "version", lambda: "0.40")
     monkeypatch.setattr(ollama, "status", lambda: {"running": True})
     assert ollama.start(32768) == {"running": True} and calls == []   # same window: untouched
+
+
+def test_expand_conditionals_turns_the_planner_if_then_into_whole_branches():
+    from prophet_agent.nim.schema import expand_conditionals, validate
+    from prophet_agent.runtime.goal import PLAN_SCHEMA
+    out = expand_conditionals(PLAN_SCHEMA)
+    assert set(out) == {"anyOf"}                                   # nothing beside anyOf: llama.cpp ignores siblings
+    call = [b for b in out["anyOf"] if b["properties"]["action"] == {"const": "call_tool"}]
+    assert {tuple(b["required"]) for b in call} == {("action", "args", "rationale", "tool"), ("action", "args", "name", "rationale")}
+    assert all("properties" in b and b["additionalProperties"] is False for b in out["anyOf"])
+    assert any(b["properties"]["action"].get("enum") == ["ask_user", "delegate", "finish"] for b in out["anyOf"])
+    # an unrecognised shape is returned untouched
+    odd = {"type": "object", "allOf": [{"if": {"required": ["a"]}, "then": {}}]}
+    assert expand_conditionals(odd) is odd
+
+
+def test_ollama_wire_body_uses_the_expanded_schema():
+    from prophet_agent.nim import providers
+    assert providers.PROVIDERS["ollama"].schema_expand and not providers.PROVIDERS["vllm"].schema_expand

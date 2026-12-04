@@ -65,3 +65,58 @@ def validate(instance: Any, schema: dict) -> str | None:
         return f"{path}: {e.message}"[:300]
     except jsonschema.SchemaError as e:
         return f"invalid schema: {e.message}"[:300]
+
+
+def expand_conditionals(schema: dict) -> dict:
+    """Rewrite root-level ``allOf: [{if: {properties: {K: {const: c}}}, then: T}]`` as an ``anyOf`` of branches, for servers
+    whose grammar engine ignores ``if``/``then``. Ollama (llama.cpp) enforced everything except the planner's "a call_tool
+    plan carries args", so the model left args out and the local check refused the reply three times (measured 2026-12-04).
+    Each constant gets a branch ``{K: const c} + T``; the remaining values of K's enum get one branch with no extra rule.
+    A ``then`` that holds an ``anyOf`` of ``required`` lists becomes one branch per alternative. Anything this does not
+    recognise leaves the schema as it was. The local check keeps the original schema, so this only narrows what is decoded."""
+    conds = schema.get("allOf")
+    if not isinstance(conds, list) or not conds:
+        return schema
+    parsed, key = [], None
+    for c in conds:
+        i, t = (c.get("if"), c.get("then")) if isinstance(c, dict) else (None, None)
+        props = i.get("properties") if isinstance(i, dict) else None
+        if not (isinstance(props, dict) and len(props) == 1 and isinstance(t, dict) and "else" not in c):
+            return schema
+        (k, spec), = props.items()
+        if not (isinstance(spec, dict) and set(spec) == {"const"}) or (key not in (None, k)):
+            return schema
+        key = k
+        parsed.append((spec["const"], t))
+    enum = ((schema.get("properties") or {}).get(key) or {}).get("enum")
+    if not isinstance(enum, list):
+        return schema
+
+    def variants(t: dict) -> list[dict]:
+        rest = {a: b for a, b in t.items() if a != "anyOf"}
+        alts = t.get("anyOf")
+        if not alts:
+            return [rest]
+        if not all(isinstance(a, dict) and set(a) == {"required"} for a in alts):
+            return [t]
+        return [{**rest, "required": sorted({*rest.get("required", []), *a["required"]})} for a in alts]
+
+    base = {k: v for k, v in schema.items() if k != "allOf"}
+    if "anyOf" in base:
+        return schema
+
+    def branch(key_spec: dict, extra: dict) -> dict:
+        b = dict(base)
+        b["properties"] = {**base.get("properties", {}), key: key_spec}
+        b["required"] = sorted({*base.get("required", []), *extra.get("required", [])})
+        return b
+
+    branches = []
+    for const, t in parsed:
+        for v in variants(t):
+            branches.append(branch({"const": const}, v))
+    others = [e for e in enum if e not in {c for c, _ in parsed}]
+    if others:
+        branches.append(branch({"enum": others}, {}))
+    # llama.cpp's grammar builder reads a node's anyOf and ignores its siblings, so each branch is a whole schema.
+    return {"anyOf": branches}

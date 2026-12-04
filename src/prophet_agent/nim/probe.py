@@ -3,6 +3,12 @@
     PYTHONPATH=src .venv/bin/python -m prophet_agent.nim.probe keys              # one 1-token call per key
     PYTHONPATH=src .venv/bin/python -m prophet_agent.nim.probe models            # claim schema, thinking off
     PYTHONPATH=src .venv/bin/python -m prophet_agent.nim.probe models --thinking  # also thinking on (slow, 25-60 s each)
+    PYTHONPATH=src .venv/bin/python -m prophet_agent.nim.probe schemas --provider matilda
+                                                                                  # every schema the platform sends, one call each
+
+``--provider NAME`` points any of them at another provider (default: NIM). ``schemas`` exists because a vendor's schema decoder
+can refuse a keyword that only one platform schema uses (Matilda and the planner's two if/then rules under allOf, 2026-12-04):
+a toy schema passes, and the first mission fails at step one. A row says whether the call needed the plain-JSON fallback.
 """
 from __future__ import annotations
 
@@ -58,9 +64,48 @@ def _budget_checkpoint(client: NimClient, limit: float):
     return checkpoint
 
 
-def probe_models(client: NimClient, *, thinking: bool) -> list[dict]:
+def platform_schemas() -> dict[str, dict]:
+    """Every response schema the platform sends to a model, by the name it is sent under. Imported here, not at module level:
+    the runtime imports the transport, and a probe must not make that a cycle."""
+    from ..research import chart_vision, text_figures
+    from ..runtime import goal, questions
+    return {"plan": goal.PLAN_SCHEMA, "plan_nested": goal.PLAN_SCHEMA_NESTED, "eval": goal.EVAL_SCHEMA,
+            "sub_eval": goal.SUB_EVAL_SCHEMA, "questions": questions.QUESTIONS_SCHEMA,
+            "text_figures": text_figures.PROPOSAL_SCHEMA, "chart_axes": chart_vision.PROPOSAL_SCHEMA}
+
+
+SCHEMA_PROMPT = [{"role": "user", "content": "Fill the JSON for the schema with plausible minimal values. Topic: a monthly gold "
+                                              "price forecast. Keep every text field short."}]
+
+
+def probe_schemas(client: NimClient, models: tuple[str, ...] | list[str] | None = None, *,
+                  schemas: dict[str, dict] | None = None) -> list[dict]:
+    """One schema-bound call per platform schema on the first model that answers. A row says whether the reply passed the local
+    check and whether the call fell back to plain JSON mode (``fell_back``): that is a schema this vendor's decoder refuses."""
     rows = []
-    for model in DEFAULT_CHAIN:
+    chain = list(models or client.chain or DEFAULT_CHAIN)
+    for name, schema in (schemas or platform_schemas()).items():
+        started = time.monotonic()
+        row: dict = {"schema": name, "model": chain[0]}
+        client.degraded.pop(name, None)             # a remembered fallback would hide the first strict attempt
+        try:
+            reply = client.complete(chain, SCHEMA_PROMPT, thinking=False, schema=schema, schema_name=name, max_tokens=2048,
+                                    budget_s=PROBE_BUDGET_S, checkpoint=_budget_checkpoint(client, PROBE_BUDGET_S))
+            row.update(ok=True, model=reply.model, finish=reply.finish_reason,
+                       schema_valid=validate(json.loads(reply.text), schema) is None, fell_back=name in client.degraded)
+        except NimError as exc:
+            row.update(ok=False, error=type(exc).__name__, detail=str(exc)[:200],
+                       schema_valid=False if isinstance(exc, SchemaViolation) else None)
+        except ValueError as exc:                    # the reply was not JSON
+            row.update(ok=False, error="ValueError", detail=str(exc)[:200], schema_valid=False)
+        row["elapsed_s"] = round(time.monotonic() - started, 2)
+        rows.append(row)
+    return rows
+
+
+def probe_models(client: NimClient, *, thinking: bool, chain: tuple[str, ...] | list[str] | None = None) -> list[dict]:
+    rows = []
+    for model in (chain or DEFAULT_CHAIN):
         started = time.monotonic()
         row: dict = {"model": model, "thinking": "on" if thinking else "off"}
         try:
@@ -104,11 +149,12 @@ def top_model_state(client: NimClient, *, budget_s: float = 60.0) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="prophet_agent.nim.probe")
-    parser.add_argument("what", choices=["keys", "models"])
+    parser.add_argument("what", choices=["keys", "models", "schemas"])
     parser.add_argument("--thinking", action="store_true", help="also run thinking-on for each model")
+    parser.add_argument("--provider", default=None, help="probe this provider instead of NIM (matilda, gemini, openai, ...)")
     args = parser.parse_args(argv)
     try:
-        client = NimClient.from_env()
+        client = NimClient.for_provider(args.provider) if args.provider else NimClient.from_env()
     except NimError as exc:
         print(f"not configured: {exc}")
         return 2
@@ -119,10 +165,16 @@ def main(argv: list[str] | None = None) -> int:
             for row in key_rows:
                 print(json.dumps(row))
             return 0 if keys_ok(key_rows) else 1
+        if args.what == "schemas":
+            rows = probe_schemas(client)
+            for row in rows:
+                print(json.dumps(row, default=str))
+            return 0 if all(r["ok"] and r["schema_valid"] for r in rows) else 1
         runs = [False, True] if args.thinking else [False]
         all_ok = True
+        chain = client.chain if args.provider else None
         for thinking in runs:
-            for row in probe_models(client, thinking=thinking):
+            for row in probe_models(client, thinking=thinking, chain=chain):
                 print(json.dumps(row, default=str))
                 all_ok = all_ok and row["ok"]
         return 0 if all_ok else 1

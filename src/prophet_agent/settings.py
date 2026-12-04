@@ -626,6 +626,7 @@ def view(settings: Settings, store, datasets, pool_status: dict | None) -> dict[
             status = model_check(info.id, checks)
             models.append({"id": info.id, "label": info.label, "enabled": settings.model_enabled(info.id),
                            "status": status["status"], "checked_at": status["checked_at"],
+                           "planner_schema": status["planner_schema"], "planner_schema_error": status["planner_schema_error"],
                            "servable": settings._servable(info.id)})
         endpoint = spec.resolve_base_url()
         providers.append({

@@ -33,7 +33,7 @@ import httpx
 
 from .errors import Exhausted, NimError, NotConfigured, SchemaViolation, redact
 from .providers import NIM_BASE_URL, NIM_DEFAULT_CHAIN, PROVIDERS, Provider, active_provider_name, load_provider_keys
-from .schema import STRIP_ALWAYS, is_format_error, strip_schema, unimplemented_keys, validate
+from .schema import STRIP_ALWAYS, expand_conditionals, is_format_error, strip_schema, unimplemented_keys, validate
 
 log = logging.getLogger("prophet.nim")
 
@@ -46,6 +46,9 @@ _NIM = PROVIDERS["nim"]
 MAX_DISPATCH = 7                  # per logical call (NIM.md §4.2)
 MAX_KEYS_PER_MODEL = 3
 MAX_RESHAPES = 2                  # schema reshapes per model before demotion
+UNEXPLAINED_BEFORE_PLAIN_JSON = 2  # server errors with no cause on strict decoding before the call asks in plain JSON mode
+DEGRADED_S = 600.0                # a schema that only works in plain JSON mode skips strict decoding this long (per client)
+VENDOR_NOTE_CHARS = 80            # how much of a 5xx's own message goes into the failure reason a person reads
 PER_MINUTE = 30                   # client-side pacing per key; free tier is about 40 rpm (NIM.md §4.3)
 DEMOTE_S = 120.0                  # model demotion, process-wide (§4.4)
 RETIRE_S = 600.0                  # 401/403 retirement, re-admitted afterwards (F4)
@@ -143,6 +146,7 @@ class _Outcome:
     detail: str = ""                   # redacted, shortened response body for a failed attempt (model checks show it)
     hung: bool = False                 # the provider sent nothing within its silence limit (not a refusal)
     network: bool = False              # the connection itself failed (no route, reset, refused): a wait, not a refusal
+    unexplained: bool = False          # a 5xx (not an overload) that names no cause: a request the server's decoder may be failing on
     text: str = ""                     # "model" with invalid=True: the reply that failed the schema, for the repair turn
     max_tokens: int | None = None      # "shrink" only: the answer allowance that fits the server's context window
 
@@ -294,10 +298,31 @@ def build_body(model: str, messages: Sequence[Mapping[str, Any]], opts: _Opts, s
         else:
             body["response_format"] = {"type": "json_schema", "json_schema": {
                 "name": _wire_name(opts.schema_name),
-                "schema": strip_schema(opts.schema, STRIP_ALWAYS | shape.drop),
+                "schema": strip_schema(expand_conditionals(opts.schema) if provider.schema_expand else opts.schema,
+                                       STRIP_ALWAYS | shape.drop),
                 "strict": True,
             }}
     return body
+
+
+def _vendor_message(raw: str | None) -> str:
+    """The short human message in an error body ({"error": {"message": ...}} or a plain string), redacted and cut. Empty when
+    there is none. Never carries a key: redact() removes key-shaped text, and the text is the vendor's, not the request's."""
+    if not raw:
+        return ""
+    text = ""
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        data = None
+    if isinstance(data, dict):
+        err = data.get("error", data.get("message"))
+        text = err.get("message") if isinstance(err, dict) else err
+        text = text if isinstance(text, str) else ""
+    elif data is None and not raw.lstrip().startswith(("<", "{", "[")):
+        text = raw
+    text = " ".join(text.split())
+    return redact(text, limit=VENDOR_NOTE_CHARS) if text else ""
 
 
 def _tool_calls(acc: Mapping[int, dict]) -> tuple[dict, ...]:
@@ -574,6 +599,7 @@ class NimClient:
         self.cool: dict[tuple[str, str], float] = {}
         self.bad: dict[str, float] = {}           # key -> re-admitted at
         self.demoted: dict[str, float] = {}       # model -> usable again at
+        self.degraded: dict[str, float] = {}      # schema name -> strict decoding skipped until (a server error it never explains)
         self.overload: dict[str, tuple[int, float]] = {}   # model -> (503s in a row, when the last one came)
         self.inflight: dict[str, int] = {k: 0 for k in self.keys}   # requests running now, per key
         self.http = httpx.Client(
@@ -655,6 +681,9 @@ class NimClient:
             dispatched, waitable, dead, rate_seen = 0, False, set(), False
             for model in chain:
                 shape = _Shape("strict", self.provider.schema_drop)
+                if schema is not None and not opts.tools and self.degraded.get(schema_name, 0.0) > self.clock():
+                    shape = _Shape("json_object", shape.drop)     # learned: strict decoding of this schema fails on this server
+                server_errors = 0
                 reshapes, tried, key, reuse, repairs, truncations, loops, shrinks = 0, 0, None, False, 0, 0, 0, 0
                 number_lists = 0
                 repair: list[dict] = []   # the model's last reply and the reason it was refused, when repairing
@@ -688,6 +717,10 @@ class NimClient:
                              self.clock() - attempt_started, out.reason)
                     if out.kind == "ok":
                         self.overload.pop(model, None)
+                        if server_errors >= UNEXPLAINED_BEFORE_PLAIN_JSON and shape.mode == "json_object":
+                            self.degraded[schema_name] = self.clock() + DEGRADED_S
+                            log.warning("nim: %s: %r failed strict decoding with unexplained server errors and answered in plain "
+                                        "JSON mode; strict decoding is skipped for it for %.0fs", model, schema_name, DEGRADED_S)
                         reply = replace(out.reply, text=_join_continuation(carried, out.raw)) if carried else out.reply
                         self._record(reply)
                         yield "done", reply
@@ -780,6 +813,16 @@ class NimClient:
                         tried -= 1
                         reuse = True
                         continue
+                    if (out.kind == "key" and out.unexplained and shape.mode == "strict" and schema is not None
+                            and not opts.tools and self.provider.schema_mode != "prompt"):
+                        # Matilda, 2026-12-04: a schema its decoder could not build came back as "upstream error" on every key.
+                        # The same request in JSON mode, with the schema in the prompt and the local check, was answered.
+                        server_errors += 1
+                        if server_errors == UNEXPLAINED_BEFORE_PLAIN_JSON:
+                            log.warning("nim: %s answered %d server errors with no cause for %r on strict decoding; "
+                                        "asking in plain JSON mode (the reply is still checked against the schema)",
+                                        model, server_errors, schema_name)
+                            shape = _Shape("json_object", shape.drop)
                     if out.kind == "model":
                         if out.demote:
                             self._demote(model)
@@ -857,18 +900,21 @@ class NimClient:
         return done
 
     def check_model(self, model: str, messages: Sequence[Mapping[str, Any]], *, max_tokens: int = 64,
-                    budget_s: float = 60.0) -> dict:
+                    budget_s: float = 60.0, schema: dict | None = None, schema_name: str = "check") -> dict:
         """One tiny completion for one model on one key: no failover, no retries, no demotion. Returns
         {"model", "status": "verified" | "failed", "http_status", "error"}. ``error`` is redacted and short; it never
-        holds the key. A 200 with no text is "failed", because the check asks for a completion."""
+        holds the key. A 200 with no text is "failed", because the check asks for a completion. With ``schema`` the call is
+        schema-bound (strict decoding, the provider's own drops, the local check), so a vendor that refuses the schema fails
+        the check instead of passing a plain "ok" and failing the first mission (Matilda, 2026-12-04)."""
         deadline = self.clock() + budget_s
         try:
             key = self._acquire(model, deadline)
         except NimError as exc:
             return {"model": model, "status": "failed", "http_status": None, "error": str(exc)}
-        opts = _Opts(thinking=False, max_tokens=max_tokens, schema=None, schema_name="check", tools=None)
+        opts = _Opts(thinking=False, max_tokens=max_tokens, schema=schema, schema_name=schema_name, tools=None)
         try:
-            gen = self._attempt(key, model, [dict(m) for m in messages], opts, _Shape("strict"), deadline)
+            gen = self._attempt(key, model, [dict(m) for m in messages], opts,
+                                _Shape("strict", self.provider.schema_drop if schema is not None else frozenset()), deadline)
             out: _Outcome | None = None
             while out is None:
                 try:
@@ -1169,6 +1215,13 @@ class NimClient:
         """NIM.md §4.2, one row per branch. Reason strings carry the model and status, never the key."""
         note = f"{model}: HTTP {status}"
         log.warning("nim: %s slot=%d HTTP %s after %.1fs", model, slot, status, self.clock() - started)
+        if status >= 500 and status != 503:
+            # A server fault used to be classified and then forgotten: Matilda's "upstream error" never reached the log or the
+            # checkpoint, and finding the cause took a hand-made replay. The vendor's own short text goes into both (redacted).
+            vendor = _vendor_message(raw)
+            if vendor:
+                note = f"{note} ({vendor})"
+                log.warning("nim: %s server error body: %s", model, redact(raw, limit=300))
         if status in (400, 413, 422) and raw:
             # The reason a request was refused, so a person can act on it. Keys are removed; bodies are the vendor's text.
             excerpt = raw[:400]
@@ -1207,7 +1260,7 @@ class NimClient:
         if status == 429 and self.provider.shared_quota:      # an account-wide limit binds every key, so rest them all
             for other in self.keys:
                 self._cool(other, model, wait)
-        return _Outcome("key", note)
+        return _Outcome("key", note, unexplained=status >= 500)
 
 
 # -- the process-wide client ----------------------------------------------------------------------------------------
