@@ -18,8 +18,13 @@ const ADVANCE_MS = 260;
 // step to review every answer before sending. A single question skips the rail and the review. Single choice uses native
 // radios and multiple choice native checkboxes (visually hidden, so arrow keys, focus and screen readers keep working).
 // Every question can be skipped; the agent is told to use its own judgement.
-export function QuestionCard({ question, onAnswered }: { question: OpenQuestion; onAnswered: () => void }) {
-  const specs = question.payload.questions ?? [];
+//
+// The agent may have several open asks at once. They are all one stepper here, never a stack of cards: each question
+// keeps its own id, and Send answers posts one answer per ask.
+export function QuestionCard({ questions, onAnswered }: { questions: OpenQuestion[]; onAnswered: () => void }) {
+  // The answer key is unique across asks (two asks may both use the header "Scope"); the header is only for display.
+  const specs = questions.flatMap((q) => (q.payload.questions ?? []).map((spec) => ({ ...spec, qid: q.id, key: `${q.id}|${spec.header}` })));
+  const sentIds = useRef<Set<string>>(new Set()); // asks already posted, so a retry after a failure does not post them twice
   const total = specs.length;
   const [answers, setAnswers] = useState<Answers>({});
   const [custom, setCustom] = useState<Record<string, string>>({});
@@ -47,7 +52,7 @@ export function QuestionCard({ question, onAnswered }: { question: OpenQuestion;
     if (a === OTHER) return (custom[header] ?? "").trim() || null;
     return a;
   };
-  const isAnswered = (i: number) => resolved(specs[i].header, specs[i].multiSelect) !== null;
+  const isAnswered = (i: number) => resolved(specs[i].key, specs[i].multiSelect) !== null;
   const answeredCount = specs.filter((_, i) => isAnswered(i)).length;
   const complete = total > 0 && answeredCount === total;
   // The furthest step that can be opened: the first question without an answer, or the review when all have one.
@@ -100,14 +105,14 @@ export function QuestionCard({ question, onAnswered }: { question: OpenQuestion;
     const spec = specs[si];
     const opts = spec.options;
     const label = optIndex < opts.length ? opts[optIndex].label : OTHER;
-    if (spec.multiSelect) return toggleMulti(spec.header, label);
-    setSingle(spec.header, label);
+    if (spec.multiSelect) return toggleMulti(spec.key, label);
+    setSingle(spec.key, label);
     if (viaPointer && label !== OTHER) advanceSoon(si);
   };
 
   const skip = (si: number) => {
     const spec = specs[si];
-    setAnswers((p) => ({ ...p, [spec.header]: spec.multiSelect ? [SKIPPED] : SKIPPED }));
+    setAnswers((p) => ({ ...p, [spec.key]: spec.multiSelect ? [SKIPPED] : SKIPPED }));
     if (si < lastStep) {
       cancelAdvance();
       show(si + 1);
@@ -119,9 +124,13 @@ export function QuestionCard({ question, onAnswered }: { question: OpenQuestion;
     setBusy(true);
     setError(null);
     try {
-      const out: Answers = {};
-      for (const s of specs) out[s.header] = resolved(s.header, s.multiSelect) as string | string[];
-      await api.answer(question.id, out);
+      for (const q of questions) {
+        if (sentIds.current.has(q.id)) continue;
+        const out: Answers = {};
+        for (const sp of specs.filter((x) => x.qid === q.id)) out[sp.header] = resolved(sp.key, sp.multiSelect) as string | string[];
+        await api.answer(q.id, out);
+        sentIds.current.add(q.id);
+      }
       onAnswered();
     } catch (err) {
       setError(errorMessage(err, "Couldn't send your answer. Try again."));
@@ -162,10 +171,10 @@ export function QuestionCard({ question, onAnswered }: { question: OpenQuestion;
   const spec = specs[Math.min(step, total - 1)];
   const nextLabel = step < lastStep ? (hasReview && step === total - 1 ? "Review" : "Next") : "Send answers";
   const canAdvance = onReview ? complete : isAnswered(step);
-  const sel = answers[spec.header];
+  const sel = answers[spec.key];
   const skipped = sel === SKIPPED || (Array.isArray(sel) && sel[0] === SKIPPED);
   const display = (i: number): string[] => {
-    const r = resolved(specs[i].header, specs[i].multiSelect);
+    const r = resolved(specs[i].key, specs[i].multiSelect);
     if (r === null) return [];
     return Array.isArray(r) ? r : [r];
   };
@@ -182,13 +191,13 @@ export function QuestionCard({ question, onAnswered }: { question: OpenQuestion;
             </span>
           </div>
           {hasReview && (
-            <div className="flex shrink-0 items-center gap-0.5">
+            <div className="flex shrink-0 items-center gap-1.5">
               <IconButton
                 label="Previous question"
                 icon={<ChevronLeft aria-hidden="true" className="size-4" />}
                 onClick={() => go(step - 1)}
                 disabled={step === 0}
-                className="size-9"
+                className="size-9 border border-sand-2/40 hover:border-sand-1"
               />
               <span className="min-w-14 text-center text-caption text-sand-1 tabular-nums">
                 {`${onReview ? total : step + 1} of ${total}`}
@@ -198,7 +207,7 @@ export function QuestionCard({ question, onAnswered }: { question: OpenQuestion;
                 icon={<ChevronRight aria-hidden="true" className="size-4" />}
                 onClick={() => go(step + 1)}
                 disabled={onReview || step >= reach}
-                className="size-9"
+                className="size-9 border border-sand-2/40 hover:border-sand-1"
               />
             </div>
           )}
@@ -296,7 +305,7 @@ export function QuestionCard({ question, onAnswered }: { question: OpenQuestion;
                   >
                     <input
                       type={spec.multiSelect ? "checkbox" : "radio"}
-                      name={`${question.id}-${step}`}
+                      name={`${spec.qid}-${step}`}
                       checked={checked}
                       onChange={() => pick(step, oi, false)}
                       className="sr-only"
@@ -318,8 +327,8 @@ export function QuestionCard({ question, onAnswered }: { question: OpenQuestion;
                         <input
                           type="text"
                           autoFocus
-                          value={custom[spec.header] ?? ""}
-                          onChange={(e) => setCustom((p) => ({ ...p, [spec.header]: e.target.value }))}
+                          value={custom[spec.key] ?? ""}
+                          onChange={(e) => setCustom((p) => ({ ...p, [spec.key]: e.target.value }))}
                           aria-label={`Your answer to: ${spec.question}`}
                           placeholder="Type your answer"
                           className="mt-1.5 w-full rounded-md border border-sand-2/50 bg-night-0 px-2.5 py-1.5 text-base text-sand-0 placeholder:text-sand-2 focus:border-ember focus:outline-none"

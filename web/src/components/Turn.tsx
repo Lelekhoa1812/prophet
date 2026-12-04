@@ -449,9 +449,9 @@ export function Turn({
 
         <Decisions items={mission.answered_questions ?? []} />
 
-        {mission.questions.map((q) => (
-          <QuestionCard key={q.id} question={q} onAnswered={onAnswered} />
-        ))}
+        {mission.questions.length > 0 && (
+          <QuestionCard key={mission.questions.map((q) => q.id).join("+")} questions={mission.questions} onAnswered={onAnswered} />
+        )}
 
         {answer?.status === "partial" && (
           <Card role="status" className="grid gap-2 border-ember/40 p-4">
