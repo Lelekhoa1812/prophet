@@ -197,7 +197,8 @@ def as_question_action(plan: dict) -> dict:
             inner = dict(inner["args"])
         if isinstance(inner.get("tool"), str) and inner["tool"] == plan.get("tool"):
             inner.pop("tool")
-        plan = {**plan, "args": inner}
+        if inner != plan["args"]:
+            plan = {**plan, "args": inner}
     args = plan.get("args") if isinstance(plan.get("args"), dict) else {}
     # Round 7 (CO2): the planner also sent finish as a tool call; "unknown tool 'finish'" repeated until the run stalled.
     if plan.get("action") == "call_tool" and plan.get("tool") == "finish":
