@@ -131,6 +131,22 @@ def start(context_length: int = DEFAULT_CONTEXT, wait_s: float = 30.0) -> dict:
     raise RuntimeError("ollama serve did not answer within 30 s")
 
 
+def unload_all() -> list[str]:
+    """Ask the server to drop every model it holds in memory (keep_alive 0); they reload on the next request. Returns the names.
+    vLLM sizes its KV cache from free memory, so a 22 GB model sitting idle in Ollama made it refuse a 64K window (measured
+    2026-12-04: 4.96 GiB free of the 6.0 needed)."""
+    names = []
+    try:
+        for m in loaded():
+            name = m.get("name") if isinstance(m, dict) else None
+            if name:
+                httpx.post(base_url() + "/api/generate", json={"model": name, "keep_alive": 0}, timeout=10.0)
+                names.append(name)
+    except (httpx.HTTPError, ValueError, OSError):
+        pass
+    return names
+
+
 def stop() -> dict:
     st = _state()
     pid = st.get("pid")

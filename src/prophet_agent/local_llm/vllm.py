@@ -239,15 +239,20 @@ def serve(job, repo: str, max_model_len: int = DEFAULT_MAX_LEN, ready_s: float =
             # the next, then refused the second with HTTP 400 "only supports one backend per engine" (measured
             # 2026-12-04, vllm-metal 0.34.0.dev). Guidance covers the planner's schemas once if/then are dropped.
             "--structured-outputs-config", '{"backend": "guidance"}']
+    from . import ollama
+    freed = ollama.unload_all()
+    if freed:
+        job.say(f"Unloaded from Ollama to free memory: {', '.join(freed)} (it reloads on the next request)")
+        time.sleep(2.0)
     requested = max_model_len
-    for attempt in (1, 2):
+    for attempt in (1, 2, 3):
         try:
             return _launch(job, repo, argv_base, max_model_len, ready_s)
         except _WindowTooBig as big:
             # The KV cache must hold one full window; free memory decides how large that can be, and it changes with
             # whatever else is running (measured 2026-12-04: 65 536 needed 6.0 GiB, 4.96 GiB was free). vLLM prints the
             # largest window that fits, so retry once at that, rounded down to a multiple of 1024.
-            if attempt == 2 or big.fits < 4096:
+            if attempt == 3 or big.fits < 4096:
                 raise RuntimeError(f"vllm cannot fit a {max_model_len}-token window in the memory available "
                                    f"(it estimates {big.fits}); free memory or pick a smaller window") from None
             max_model_len = big.fits // 1024 * 1024

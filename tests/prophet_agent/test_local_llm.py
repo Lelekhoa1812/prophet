@@ -373,3 +373,12 @@ def test_local_models_get_more_time_per_part_once():
     assert b["max_seconds"] == 5400 and scale_for_local(b)["max_seconds"] == 5400          # once
     assert scale_for_local({"max_seconds": 1800, "model": "nim/some-model"})["max_seconds"] == 1800
     assert scale_for_local({"max_seconds": 9000, "model": "ollama/qwen3:8b"})["max_seconds"] == 14400   # capped
+
+
+def test_ollama_unload_all_drops_every_loaded_model(monkeypatch):
+    from prophet_agent.local_llm import ollama
+    sent = []
+    monkeypatch.setattr(ollama, "loaded", lambda: [{"name": "a"}, {"name": "b"}])
+    monkeypatch.setattr(ollama.httpx, "post", lambda url, json=None, timeout=None: sent.append((url, json)))
+    assert ollama.unload_all() == ["a", "b"]
+    assert all(j["keep_alive"] == 0 for _, j in sent) and sent[0][0].endswith("/api/generate")
