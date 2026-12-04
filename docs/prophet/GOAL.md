@@ -4178,3 +4178,17 @@ Strict ship gate, criterion by criterion (Mission 11, docs/prophet/GOAL.md):
 - Zero unverified figures: met in all four answers.
 - Bands covering 70 to 90 %: met: AURATE 81.9 %, GOLD 77 to 80 %, SPX 75.4 % on backtest (82 % after calibration).
 Open, not repaired (a lead choice, no harness defect found): market-sourced scenario probabilities; EPL fundamentals depth.
+
+### Mission 12, batch 90 (EPL availability depth; no round yet on the new code)
+
+Open item from batch 89: the EPL answer said "no explicit adjustment for European congestion or key injuries was made", and the research
+lanes found no structured injury data for any of 20 clubs. Repair (b40f6e8): `simulate_season` now reads the Fantasy Premier League's public
+bootstrap file (keyless JSON: each player's status, chance of playing the next round, season points) for a season under way, and gives each
+club with players out or doubtful a bounded, time-limited shift in log goals (-0.3 x the club's lost share of season points, cap 0.08, 28 days;
+a shift under 0.005 is not applied). A club the call adjusted itself keeps its own adjustment; `availability: false` skips; a finished season,
+another league (under 60 % of the clubs) or an unreadable source adds nothing and says why. Measured: the statuses, chances, points and shares.
+Assumed, and named in the result: the elasticity, cap and horizon (no status history was available to fit them). Check: the `availability`
+family now counts as read for sports_league when a shift was applied. Run on today's real file with a synthetic season (clearly synthetic),
+16 of 20 clubs took a shift, the largest -0.080 (Sunderland, 9 players out or doubtful). Seven tests in tests/prophet_agent/test_availability.py.
+Still open: market-sourced scenario probabilities (a lead choice); management and transfer depth for EPL. The next three rounds must each be 4/4
+on code that includes this change before the streak counts again.
