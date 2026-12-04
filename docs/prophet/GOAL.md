@@ -4253,3 +4253,27 @@ succeeds. The API on port 8010 was restarted onto it and the notebook's mission 
 - **M14-8 Gate.** `scripts/check.sh` passes after every batch; every batch is committed and pushed to `origin/main`.
 
 **Evidence.** Added below as each batch lands.
+
+### Mission 14, batch 1 and 2 (3190aa6, 1215f16, 103fb72; gate 4161 passed, 6 skipped)
+
+Measured, live against Matilda, 2026-12-04:
+- M14-1 met. Replaying the real planner request reproduced the failure (HTTP 200, then an error frame `upstream error`, on all six keys, about 1 to 2 s
+  each). Bisect: the plain prompt, `stream_options`, `json_object`, a toy `json_schema` and a 200 000-character prompt all answered; the planner
+  schema failed with a one-line prompt; removing `allOf` fixed it; one `allOf` entry (either rule) answered; two entries failed, three runs of three,
+  every time. After 3190aa6 the same request answered in 6.8 s. The restarted API took the notebook past step 1; its checklist reached 8 of 8.
+- M14-2 met for the schemas: `nim.probe schemas --provider matilda` sent PLAN, PLAN_NESTED, EVAL, SUB_EVAL, QUESTIONS, TEXT_FIGURES and CHART_AXES; all
+  seven answered, schema-valid, none needed the fallback (1.6 to 5.9 s each). The probe is new and repeats against any provider.
+- M14-3 met. A 5xx or an error frame now keeps the vendor's short message in the log (redacted body) and in the failure reason
+  (`nim-exhausted: matilda: HTTP 502 (upstream error)`); the checkpoint outcome carries it as `reasons[].detail` and the card shows it.
+- M14-4 met. Two server errors with no cause on strict decoding switch that call to plain JSON mode plus the local check (`UNEXPLAINED_BEFORE_PLAIN_JSON`);
+  a success after the switch is remembered for 600 s per schema name; one blip, a prompt-mode provider and tool calls are untouched; a real outage
+  still ends the call and remembers nothing. Sixteen tests in tests/prophet_agent/test_matilda_schema_fallback.py (mock server, synthetic).
+- M14-5 met. A bad key answers 401 `invalid_api_key` (the key is retired); `max_tokens` above 32 768 is HTTP 400, so the provider declares the cap; an
+  unknown model id is accepted and ignored by Matilda; 18 simultaneous calls on six keys all answered 200 in 1.4 s wall (no 429 seen at that rate).
+- M14-7 partly met. Settings and the model check now also make one call with the planner's schema (`model_checks --planner-schema`, merged into the stored
+  file); Matilda reads "Verified, Planner schema accepted" in the browser pane (checked on an isolated API). The checkpoint card used to say "used its
+  tool-call allowance" for every cause but time, including a model-service failure; it now names the real cause.
+- G7 measured: a "ping" costs 18 086 to 18 217 prompt tokens on Matilda (a hidden prompt, mostly cached after the first call). Over 970 recorded
+  Matilda calls the ledger shows 28.9 M prompt tokens (about 29.8 k per call). Budgets count it; nothing marks it yet.
+Process note: commit 1215f16 (Mission 13, Ollama) swept in this session's uncommitted backend edits from the shared working tree; the code is on main,
+the commit message does not describe it. Open: M14-6 (a finished real notebook run), G6 (the automatic retries re-send an identical request), G7 display.
