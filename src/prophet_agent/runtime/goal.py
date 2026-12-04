@@ -2836,10 +2836,12 @@ LEAD_PIVOT_NOTE = ("This path is exhausted; do not repeat it. Change strategy: a
                    "fan-out of research lanes on the open question (action lanes, each lane a different angle), or a question "
                    "to the person if a decision blocks you. Then finish when the checks pass.")
 # A sub-agent cannot start lanes or ask the person, so its pivot names what it can do.
-SUB_PIVOT_NOTE = ("You sent a call you had already made, and it gave the same result: that result is in your evidence above, under "
-                  "its step number, with what it read listed under 'delivered'. Do not send it again. Read that result, then "
-                  "either search other wording or another source for what is still missing, read one listed page with "
-                  "web_fetch or find_in_page, or finish now with your report of what you found and what you could not.")
+# Round 20261204-232717 (AURATE): nine repeat stops in one mission, after this note said "Read that result" and named no tool, as
+# the call note had. The note names read_observation and the step.
+SUB_PIVOT_NOTE = ("You sent a call you had already made, and it gave the same result: that result is at step N in your evidence, "
+                  "with what it read listed under 'delivered'. Do not send it again. To read it, call read_observation with that "
+                  "step number. Then either search other wording or another source for what is still missing, read one listed "
+                  "page with web_fetch or find_in_page, or finish now with your report of what you found and what you could not.")
 MAX_SUB_PIVOTS = 2     # repeats a sub-agent is turned back from before its report is written from what it has
 SUB_REJECTED_FINISHES = 2   # finishes of a sub-agent judged short before it hands back what it has, marked partial
 

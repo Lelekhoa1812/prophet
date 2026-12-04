@@ -4479,3 +4479,10 @@ is the planner asking instead of deciding, which is D5 again. Throughput: one re
 no transport error. Reading so far: a long, slow planner loop with few tool calls, not a crash. Final outcome and error rate to follow.
 Repairs that would change this: D5 (the planner decides measured facts itself and states its assumption) and a planner turn budget that
 stops long single replies.
+
+### Mission 12, batch 95 (round 20261204-232717 on dadce25: GOLD, SPX done_verified; AURATE partial_unverified; EPL running at the time of the audit)
+
+Audit of 232717, partial. AURATE ended `partial_unverified` with `not_settled` and nine repeat stops in one mission (the round on d5d43fd had
+one). The repeat-call note (batch 94) was in use: 155 notes named read_observation. The sub-agent pivot note (SUB_PIVOT_NOTE) still said
+"Read that result" with no tool named, the same defect. Repair: it names read_observation and the step. Gate 4200 passed, 6 skipped.
+Next: check the next round for repeat stops against the nine.

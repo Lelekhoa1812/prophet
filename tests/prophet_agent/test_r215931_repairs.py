@@ -62,3 +62,10 @@ def test_a_repeated_call_names_the_tool_that_reads_its_earlier_result():
     obs = goal._repeat_obs("web_fetch", {"url": "https://example.org/a"}, history, 1)
     assert "was not run again" in obs["note"]
     assert "call read_observation with step 1" in obs["note"]
+
+
+def test_the_sub_agent_pivot_names_the_tool_that_reads_its_earlier_result():
+    """Round 20261204-232717 (AURATE): nine repeat stops in one mission. The pivot note said "Read that result" and named no tool."""
+    from prophet_agent.runtime import goal
+    assert "call read_observation with that step number" in goal.SUB_PIVOT_NOTE
+    assert "Read that result" not in goal.SUB_PIVOT_NOTE
