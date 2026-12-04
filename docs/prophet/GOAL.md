@@ -4306,3 +4306,19 @@ grounding accepts the highest-to-lowest distance. Tests in tests/prophet_agent/t
 restart instead of recording an error (round 20261204-132101, AURATE), a catalogue test counts hosted providers only, and an advisory check
 flags a judgement-labelled scenario whose evidence cites a market price (warn; it did not fire in this round). Gate 4173 passed.
 Streak: 0 of 3 on the new code. Still open: lead-invented figures in long answers, market-sourced scenario probabilities, EPL management depth.
+
+### Mission 14, batch 4 (8e4360c): the error rate of the gold notebook, and the defect it exposed
+
+Measured from the mission record, the usage ledger and the API logs (notebook 2dd2c448460b432facfa4bba115f5140, Matilda):
+- Tool calls: 5 failed of 212 started (2.4 %): two GC=F price pulls (keyless endpoints answered HTTP 429 and 400), one post over the 1 200-character
+  limit, two `read_observation` calls naming a step that has no observation. None was a model-transport failure.
+- Model calls before 3190aa6: every planner call failed (HTTP 502 after classification, all keys) and the mission checkpointed five times: 100 %.
+- Model calls after the fix, before this batch: the usage ledger counts 284 successful Matilda calls from 03:07Z (about 30 of them this session's own
+  probes, so about 250 are the notebook's); the logs hold 375 replies refused by the local schema check, each re-asked by the repair turn: about 60 % of
+  attempts were refused first time. By category: missing field 261 (70 %, almost all "'args' is a required property"), not JSON 92 (25 %), other schema
+  mismatch 21 (6 %), cut by the allowance 1. No call ended unanswered, so the cost was repeated calls and time, not failed steps.
+- Cause: the 3190aa6 repair dropped `allOf`, which removed the "a call_tool plan carries args" rule from what Matilda decodes. Matilda accepts the same
+  rule written as `anyOf` branches (`expand_conditionals`, the Mission 13 transform). On the real planner request, 10 trials each: dropped, 5 valid, 3 missing
+  `args`, 2 not JSON; branches, 10 valid. This batch sets `schema_expand` for Matilda; all seven platform schemas still answer strict, schema-valid.
+- Not re-measured on a full run yet: the next Matilda notebook should show the refusal rate (in the logs) well under the 60 % above. Matilda's strict
+  decoding does not guarantee well-formed JSON (one malformed reply in the probe after this change), so the repair turn stays needed.
