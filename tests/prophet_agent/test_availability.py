@@ -117,3 +117,11 @@ def test_a_scenario_labelled_judgement_cannot_cite_a_market_price_as_its_evidenc
     assert pq.check_scenario_label_consistent(sc({**bad, "probability_source": "market"}))["ok"] is True
     assert pq.check_scenario_label_consistent([]) is None
     assert any(c["name"] == "scenario_label_consistent" for c in pq.prediction_checks(sc(bad)))
+
+
+def test_the_view_shows_the_time_decay_the_ratings_were_fitted_with():
+    """Round 20261204-183655 (EPL): the view left out half_life_days (365, the default), the answer wrote 'half-life 180 days' and
+    'market-weight 0.5' from nowhere, and ended partial on 180."""
+    view = st.observe_simulate({"teams": [{"team": "A"}], "settings": {"half_life_days": 365.0, "prior_sd": 0.5, "market_weight": 1.0,
+                                                                        "xg_weight": 1.0, "seed": 3}})
+    assert view["settings"]["half_life_days"] == 365.0 and view["settings"]["prior_sd"] == 0.5 and "seed" not in view["settings"]

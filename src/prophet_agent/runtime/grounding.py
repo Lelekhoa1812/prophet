@@ -433,6 +433,16 @@ def unverified(answer: str, history: list, goal: str, today: str | None = None) 
             pool.append(abs(float(ms["spread"])))
     except Exception:                                    # noqa: BLE001 - grounding stands without it
         pass
+    # The market paragraph the harness writes from stored figures rescales the benchmark's range to the series' own level (round
+    # 20261204-183655, GOLD: "2,914 to 5,011" was the harness's sentence for a range asked at level 15,646 and held as unverified).
+    # Figures in that paragraph come from stored values by construction.
+    try:
+        from prophet_agent.runtime.prediction_quality import market_sentence
+        for t in figures(market_sentence(history), references=False):
+            v, _, _ = _parse(t)
+            pool.append(abs(v) * _scale_of(t))
+    except Exception:                                    # noqa: BLE001 - grounding stands without it
+        pass
     missing: list[str] = []
     base_case = _base_case_probabilities(history)
     shifts = _scenario_shifts(history)

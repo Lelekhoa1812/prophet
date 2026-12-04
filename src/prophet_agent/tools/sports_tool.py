@@ -592,7 +592,7 @@ def observe_simulate(result: dict, teams_of_interest: list | None = None) -> dic
     if isinstance(result.get("settings"), dict):    # the fields an answer cites; the rest stay in the full result
         out["settings"] = {k: v for k, v in result["settings"].items()
                            if k in ("model", "n_played", "n_remaining", "n_sims", "points_rule", "games_per_team",
-                                    "signals", "xg_weight", "market_weight", "adjustments")}
+                                    "signals", "xg_weight", "market_weight", "adjustments", "half_life_days", "prior_sd")}
     if isinstance(out.get("auto_availability"), dict):    # the largest shifts only; every club and player stays in the full result
         av = out["auto_availability"]
         out["auto_availability"] = {**{k: v for k, v in av.items() if k != "clubs"},

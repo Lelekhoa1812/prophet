@@ -23,3 +23,22 @@ def test_the_distance_between_the_highest_and_lowest_member_end_is_not_an_unveri
     answer = "The members end 1,571 apart, from 3,430 to 5,001."
     assert grounding.unverified(answer, [_fc()], "forecast gold") == []
     assert "1,600" in grounding.unverified("The members end 1,600 apart.", [_fc()], "forecast gold")
+
+
+def test_the_market_paragraph_rescaled_to_the_series_level_is_not_an_unverified_figure():
+    """Round 20261204-183655 (GOLD): market_benchmark was called at level 15,646 (not gold's); the harness's own paragraph rescaled the
+    range to the series' last value and the rescaled figures were held as unverified. Every figure here is synthetic."""
+    from prophet_agent.runtime import prediction_quality as pq
+    months = [f"2027-{k:02d}-28" for k in range(1, 13)]
+    fc = {"point": [4000.0] * 12, "quantiles": {"0.1": [3400.0] * 12, "0.5": [4000.0] * 12, "0.9": [4700.0] * 12},
+          "last_observed": {"date": "2026-11-01", "value": 4000.0}, "future_dates": months}
+    pack = {"kind": "tool", "tool": "forecast_report", "args": {}, "result": {"ok": True}, "full": {"forecast": fc}}
+    bench = {"kind": "tool", "tool": "market_benchmark", "args": {"kind": "gvz", "level": 16000.0},
+             "result": {"ok": True, "kind": "gvz", "implied_vol_pct": 28.0, "long_run_median_pct": 17.5, "as_of": "2026-12-02",
+                        "source_url": "https://example.org/gvz", "level": 16000.0, "what": "implied volatility of gold options",
+                        "implied_range": [{"months": 12, "vol_pct": 21.0, "q10": 11900.0, "q90": 20500.0, "width_log": 0.54}]}}
+    hist = [pack, bench]
+    para = pq.market_sentence(hist)
+    assert "2,975" in para and "5,125" in para                    # 11,900 and 20,500 scaled by 4,000 / 16,000
+    assert grounding.unverified("The options market's range is 2,975 to 5,125.", hist, "forecast gold") == []
+    assert "2,000" in grounding.unverified("The options market's range is 2,000 to 5,125.", hist, "forecast gold")
