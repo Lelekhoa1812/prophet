@@ -1,7 +1,7 @@
 # Local inference: Ollama, vLLM and LLMFit
 
 Prophet can plan with models that run on the machine it runs on. Settings, Model providers has two tabs for this,
-**Ollama** and **vLLM**, each marked "On device". Research behind every choice below is in
+**Ollama** and **vLLM**, each marked "Local". Research behind every choice below is in
 `research_notes/Local LLM inference setup/` and `reports/Local LLM inference setup.md` (4 December 2026).
 
 ## What each tab does

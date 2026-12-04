@@ -403,7 +403,7 @@ function KeysSection({ view, onPatch, onSaved }: { view: SettingsView; onPatch: 
                 )}
               >
                 {p.label}
-                {p.local && <span className="rounded-full bg-night-2 px-2 py-0.5 text-micro text-sand-1">On device</span>}
+                {p.local && <span className="rounded-full bg-night-2 px-2 py-0.5 text-micro text-sand-1">Local</span>}
                 {p.enabled && <span className="rounded-full bg-ok/15 px-2 py-0.5 text-micro text-ok">Enabled</span>}
               </button>
             );
