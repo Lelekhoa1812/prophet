@@ -1267,6 +1267,31 @@ def _dated_texts(x: Any, out: list[tuple[str, str, str]], depth: int = 0) -> Non
             _dated_texts(v, out, depth + 1)
 
 
+_MONTH_NUMBER = {m: i + 1 for i, m in enumerate("january february march april may june july august september october november december".split())}
+_MONTH_NAME = re.compile(r"\b(" + "|".join(_MONTH_NUMBER) + r")\b(?:\s+(?:\d{1,2},?\s+)?(20\d\d))?", re.I)
+
+
+def _names_only_earlier_months(sentence: str, page_date: str, end: str) -> bool:
+    """Whether every month the sentence names, read as the latest such month on or before the page's date (or the year it states), is
+    no later than the series' last month. Round 20261204-093648 (AURATE): a page dated 2026-12-03 said the RBA "held the cash rate at
+    3.60 percent in its September meeting"; that is the level in September, which a series running to 2026-11-30 already covers, and it
+    held the finish. A sentence that names no month is read as before."""
+    try:
+        py, pm = int(page_date[:4]), int(page_date[5:7])
+        ey, em = int(end[:4]), int(end[5:7])
+    except (ValueError, IndexError):
+        return False
+    named = [(mm.group(1).lower(), mm.group(2)) for mm in _MONTH_NAME.finditer(sentence)]
+    if not named:
+        return False
+    for name, year in named:
+        month = _MONTH_NUMBER[name]
+        y = int(year) if year else (py if month <= pm else py - 1)
+        if (y, month) >= (ey, em):
+            return False
+    return True
+
+
 def newest_levels(history: Any, domain: str, after: str, goal: str = "") -> list[dict]:
     """Levels of the target that sources dated after ``after`` report as set or released (not forecast), newest first:
     {value, date, url, quote}."""
@@ -1285,7 +1310,7 @@ def newest_levels(history: Any, domain: str, after: str, goal: str = "") -> list
             for sentence in re.split(r"(?<=[.!?])\s+|\n+", text):
                 if not target.search(sentence) or _LEVEL_FUTURE.search(sentence) or _LEVEL_SUBGROUP.search(sentence):
                     continue
-                if _names_another_economy(sentence, goal):
+                if _names_another_economy(sentence, goal) or _names_only_earlier_months(sentence, date, after):
                     continue
                 m = _LEVEL_SET.search(sentence)
                 if m:

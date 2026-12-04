@@ -358,3 +358,17 @@ def test_an_answer_cannot_give_every_club_zero_chance_of_an_outcome_the_simulati
     flat_sim = {"kind": "tool", "tool": "simulate_season", "args": {}, "result": {"ok": True, "teams": zero}}
     assert pq.check_league_chances_stated(claim, [flat_sim]) is None      # a simulation that really gives every club 0 is not contradicted
     assert pq.check_league_chances_stated(claim, []) is None
+
+
+def test_a_level_a_page_gives_for_an_earlier_meeting_is_not_the_newest_level():
+    """Round 20261204-093648 (AURATE): a page dated 2026-12-03 said the RBA "held the cash rate at 3.60 percent in its September meeting";
+    the series runs to 2026-11-30 and already covers September, yet the check held the finish for 87 minutes' work."""
+    old = "The RBA held the cash rate at 3.60 percent in its September meeting, choosing to proceed cautiously given persistent inflation."
+    pack_ = rate_pack(4.8634, 4.83, end="2026-11-30")
+    assert pq.check_newest_level([news("2026-12-03", old), pack_], GOAL) is None
+    # the same words about a month the series has not reached still count
+    november = "The RBA held the cash rate at 3.60 percent in its December meeting."
+    assert pq.check_newest_level([news("2026-12-10", november), rate_pack(4.8634, 4.83, end="2026-11-30")], GOAL)["ok"] is False
+    # and a sentence naming no month, or the series' own last month, is read as before
+    assert pq.check_newest_level([news("2026-12-03", "The RBA held the cash rate at 3.60 percent."), pack_], GOAL)["ok"] is False
+    assert pq.check_newest_level([news("2026-12-03", "The RBA held the cash rate at 3.60 percent in November."), pack_], GOAL)["ok"] is False

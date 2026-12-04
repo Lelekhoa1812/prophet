@@ -4063,3 +4063,17 @@ Not repaired, named again: seven identical finishes on one gap with no tool call
 a repeated finish would stop the wording fixes that need one; this round's cause was upstream (the lane brief), now closed. Watch whether
 the planner calls the sandbox after this refusal.
 Strict-gate read of the previous round's passing answers is in batch 84.
+
+### Mission 11, batch 86 (round 20261204-093648 closed 2/4: EPL, SPX done_verified; AURATE and GOLD partial_unverified)
+
+Streak stays 0 of 3. The next round started 11:04:08 on 09febb0 (first with batches 83 to 85).
+AURATE (87.2 min, 655 steps) was blocked by `newest_level_used`, no unverified figure: a page dated 2026-12-03 (australiatimes.com) said the
+RBA "held the cash rate at 3.60 percent in its September meeting", the series ends at 4.83 on 2026-11-30 and the forecast starts at 4.8634.
+The check read the page date as the date of the level. The sentence names September, a month a series running to November already
+covers (and that the later observations supersede), so it is not a newer level. Repair (prediction_quality.py
+`_names_only_earlier_months`): a sentence whose every named month, read as the latest such month on or before the page date (or the year
+it states), is strictly earlier than the series' last month is skipped. The series' own last month still counts (a source that contradicts
+it is a real discrepancy, as the October unemployment test already expects), and a later month ("December meeting") or no month is read
+as before. Test: test_prediction_quality.py (fails without the fix); on the real history `check_newest_level` is None and no prediction
+check fails.
+Sub-agent and query health for this round was not re-read (GOLD's cause is batch 85).
