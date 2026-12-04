@@ -1136,8 +1136,9 @@ _TOTAL_LABEL = re.compile(r"\bof\s+(?:the\s+)?total\b|\btotal[\s-]+(?:returns?|s
                           r"|\b(?:total\s+(?:of\s+)?)?(?:scenario|branch)\s+(?:probabilit(?:y|ies)|weights?)\b[^.;]{0,50}?\btotal\b"
                           # Round 20261203-181808 (GOLD): "ETF holdings declined 45 tonnes to 3,180 tonnes total" is a stock of metal in
                           # weight, a different quantity from a price per ounce; a total beside a weight unit is not a total of it.
-                          r"|\b\d[\d,.]*\s*(?:tonnes?|tons?|kt|mt|moz|kg|tonnes?\s+of\s+\w+)\b[^.;]{0,12}?\btotal\b"
-                          r"|\btotal\b[^.;]{0,12}?\b\d[\d,.]*\s*(?:tonnes?|tons?|kt|mt|moz|kg)\b"
+                          r"|\b\d[\d,.]*\s*(?:tonnes?|tons?|t|kt|mt|moz|kg|tonnes?\s+of\s+\w+)\b[^.;]{0,12}?\btotal\b"
+                          # Round 20261204-200818 (GOLD): "Q3 2026: 321 t (total est.)" in a central-bank buying row, the bare "t".
+                          r"|\btotal\b[^.;]{0,12}?\b\d[\d,.]*\s*(?:tonnes?|tons?|t|kt|mt|moz|kg)\b"
                           r"|\btotal\s+(?:(?:mine|recycled|gold|physical|global|world|annual|quarterly)\s+){0,2}"
                           r"(?:supply|demand|production|consumption|output|reserves|holdings|inflows?|outflows?)\b"
                           # a sum over the forecast window of the measure itself stays a total: "total demand over the horizon"

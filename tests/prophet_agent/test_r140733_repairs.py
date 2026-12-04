@@ -42,3 +42,10 @@ def test_the_market_paragraph_rescaled_to_the_series_level_is_not_an_unverified_
     assert "2,975" in para and "5,125" in para                    # 11,900 and 20,500 scaled by 4,000 / 16,000
     assert grounding.unverified("The options market's range is 2,975 to 5,125.", hist, "forecast gold") == []
     assert "2,000" in grounding.unverified("The options market's range is 2,000 to 5,125.", hist, "forecast gold")
+
+
+def test_a_central_bank_buying_row_in_tonnes_written_t_is_not_a_total_of_the_price():
+    """Round 20261204-200818 (GOLD): '321 t (total est.)' in a research row blocked the answer on answer_total_withheld."""
+    row = "| Central bank buying | WGC quarterly net purchases | Q3 2026: 321 t (total est.); Jan-Sep: 675 t (+6% YoY) | Researched |"
+    assert grounding.claimed_totals(row) == []
+    assert grounding.claimed_totals("The total over the horizon is 52,000 dollars.") != []
