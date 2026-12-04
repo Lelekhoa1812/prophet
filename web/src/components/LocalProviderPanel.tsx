@@ -271,7 +271,7 @@ function OllamaServer({ status, busy, onStart, onStop }: {
   onStart: (ctx: number) => void;
   onStop: () => void;
 }) {
-  const [ctx, setCtx] = useState(32768);
+  const [ctx, setCtx] = useState(65536);
   return (
     <div className="grid gap-3 border-t border-sand-2/15 pt-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -298,7 +298,7 @@ function OllamaServer({ status, busy, onStart, onStop }: {
         )}
       </div>
       {status.running && !status.managed && (
-        <p className="text-caption text-ember">This server was started outside Prophet, so its context window is Ollama's default, which can be smaller than Prophet's prompts. Stop it there and start it here for a 32K window.</p>
+        <p className="text-caption text-ember">This server was started outside Prophet, so its context window is Ollama's default, which can be smaller than Prophet's prompts. Stop it there and start it here for a 64K window. Prophet's planner prompts often exceed 32K tokens.</p>
       )}
       {status.running && status.managed && status.context_length && (
         <p className="text-caption text-sand-1">Started by Prophet with a {(status.context_length / 1024).toFixed(0)}K-token context window.</p>

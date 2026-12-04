@@ -251,3 +251,25 @@ def test_a_grammar_refusal_inside_a_stream_reshapes_instead_of_failing_over():
 def test_vllm_drops_known_refused_keys_before_the_first_try():
     from prophet_agent.nim.providers import PROVIDERS
     assert {"if", "then"} <= PROVIDERS["vllm"].schema_drop and not PROVIDERS["nim"].schema_drop
+
+
+def test_context_room_reads_vllm_refusals():
+    from prophet_agent.nim.transport import context_room
+    asked = ("This model's maximum context length is 32768 tokens. However, you requested 33000 tokens "
+             "(24808 in the messages, 8192 in the completion).")
+    assert context_room(asked) == 32768 - 24808 - 64
+    # Measured 2026-12-04: a prompt that alone exceeds the window leaves no room; the call must not be retried smaller.
+    full = ("This model's maximum context length is 32768 tokens. However, your prompt contains at least 32769 input "
+            "tokens, which exceeds this limit even without any output tokens.")
+    assert context_room(full) is None and context_room("Grammar error") is None
+
+
+def test_rope_override_extends_qwen3_with_yarn_only_when_needed():
+    from prophet_agent.local_llm.vllm import rope_override
+    qwen3 = {"max_position_embeddings": 40960, "rope_scaling": None}
+    o = rope_override(qwen3, 65536)
+    assert o["rope_scaling"] == {"rope_type": "yarn", "factor": 2.0, "original_max_position_embeddings": 32768}
+    assert o["max_position_embeddings"] == 65536
+    assert rope_override(qwen3, 32768) is None
+    assert rope_override({"max_position_embeddings": 131072}, 65536) is None
+    assert rope_override({"max_position_embeddings": 8192, "rope_scaling": {"type": "linear"}}, 65536) is None

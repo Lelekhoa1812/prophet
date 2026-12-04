@@ -144,6 +144,7 @@ class _Outcome:
     hung: bool = False                 # the provider sent nothing within its silence limit (not a refusal)
     network: bool = False              # the connection itself failed (no route, reset, refused): a wait, not a refusal
     text: str = ""                     # "model" with invalid=True: the reply that failed the schema, for the repair turn
+    max_tokens: int | None = None      # "shrink" only: the answer allowance that fits the server's context window
 
 
 # -- pure helpers --------------------------------------------------------------------------------------------------
@@ -344,6 +345,25 @@ def _accumulate(acc: dict[int, dict], deltas: Any) -> None:
         if args is not None and not isinstance(args, str):
             raise ValueError("tool call arguments are not text")
         item["args"] += args or ""
+
+
+_CTX_MAX = re.compile(r"maximum context length is (\d+)", re.IGNORECASE)
+_CTX_USED = re.compile(r"(\d+) in the messages|has (\d+) input tokens|(\d+) input tokens", re.IGNORECASE)
+MIN_SHRUNK_TOKENS = 512
+MAX_SHRINKS = 2
+
+
+def context_room(raw: str) -> int | None:
+    """The answer allowance a context-length refusal leaves: window minus prompt minus a small margin. None when the text
+    is not such a refusal or no useful room is left. vLLM words it "maximum context length is 32768 tokens. However, you
+    requested 33000 tokens (24808 in the messages, 8192 in the completion)" or "... and your request has 25000 input tokens"."""
+    text = (raw or "").replace('\\"', '"')
+    m, u = _CTX_MAX.search(text), _CTX_USED.search(text)
+    if not m or not u:
+        return None
+    used = int(next(g for g in u.groups() if g))
+    room = int(m.group(1)) - used - 64
+    return room if room >= MIN_SHRUNK_TOKENS else None
 
 
 def _retry_after(value: str | None, default: float) -> float:
@@ -635,7 +655,7 @@ class NimClient:
             dispatched, waitable, dead, rate_seen = 0, False, set(), False
             for model in chain:
                 shape = _Shape("strict", self.provider.schema_drop)
-                reshapes, tried, key, reuse, repairs, truncations, loops = 0, 0, None, False, 0, 0, 0
+                reshapes, tried, key, reuse, repairs, truncations, loops, shrinks = 0, 0, None, False, 0, 0, 0, 0
                 number_lists = 0
                 repair: list[dict] = []   # the model's last reply and the reason it was refused, when repairing
                 while tried < MAX_KEYS_PER_MODEL and dispatched < MAX_DISPATCH:
@@ -694,6 +714,17 @@ class NimClient:
                         continue
                     if out.kind == "budget":
                         break
+                    if out.kind == "shrink":
+                        # The prompt plus the asked-for answer did not fit the server's window (a local server serves
+                        # one fixed window). Ask again on the same model for an answer that fits.
+                        shrinks += 1
+                        if shrinks > MAX_SHRINKS:
+                            dead.add(model)
+                            break
+                        opts = replace(opts, max_tokens=out.max_tokens)
+                        tried -= 1
+                        reuse = True
+                        continue
                     if out.kind == "reshape":
                         reshapes += 1
                         if reshapes > MAX_RESHAPES:
@@ -1138,6 +1169,12 @@ class NimClient:
         """NIM.md §4.2, one row per branch. Reason strings carry the model and status, never the key."""
         note = f"{model}: HTTP {status}"
         log.warning("nim: %s slot=%d HTTP %s after %.1fs", model, slot, status, self.clock() - started)
+        if status in (400, 413, 422) and raw:
+            # The reason a request was refused, so a person can act on it. Keys are removed; bodies are the vendor's text.
+            excerpt = raw[:400]
+            for k in self.keys:
+                excerpt = excerpt.replace(k, "[key]")
+            log.warning("nim: %s refused the request: %s", model, excerpt)
         if status in (401, 403) or (status == 400 and _BAD_KEY.search(raw or "")):   # NIM answers 403, Google 400, to a bad key
             self._retire(key)
             return _Outcome("retire", note)
@@ -1148,6 +1185,8 @@ class NimClient:
             return _Outcome("model", note, demote=True)
         if status == 413:                        # this request is too large for this model's limit, not the model's health
             return _Outcome("model", note)
+        if status in (400, 422) and (room := context_room(raw)) is not None and room < opts.max_tokens:
+            return _Outcome("shrink", note, max_tokens=room)
         if status in (400, 422):
             if opts.schema is not None and not opts.tools:
                 names = unimplemented_keys(raw)

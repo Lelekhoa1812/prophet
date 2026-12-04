@@ -52,7 +52,7 @@ def unimplemented_keys(body_text: str) -> set[str]:
 
 def is_format_error(body_text: str) -> bool:
     t = (body_text or "").lower()
-    return any(s in t for s in ("grammar", "response_format", "json_schema", "guided", "bad request"))
+    return any(s in t for s in ("grammar", "response_format", "json_schema", "guided", "bad request", "structured output"))
 
 
 def validate(instance: Any, schema: dict) -> str | None:

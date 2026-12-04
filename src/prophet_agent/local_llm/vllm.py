@@ -26,7 +26,9 @@ from . import paths
 from .device import env_path
 
 DEFAULT_PORT = 8000
-DEFAULT_MAX_LEN = 32768
+# Prophet's planner prompts averaged 25 531 tokens and reached 49 702 over 45 555 hosted calls (usage ledger, 2026-12-02 to
+# 2026-12-04, measured); 11 % exceeded 32 768. A local window therefore defaults to 64K.
+DEFAULT_MAX_LEN = 65536
 STATE_FILE = "vllm_server.json"
 WEIGHT_PATTERNS = ["*.json", "*.safetensors", "*.model", "*.txt", "*.jinja", "tokenizer*", "*.tiktoken", "*.py"]
 
@@ -195,6 +197,26 @@ def stop() -> dict:
     return status()
 
 
+def _model_config(repo: str) -> dict:
+    snaps = sorted((_repo_dir(repo) / "snapshots").glob("*/config.json"), key=lambda p: p.stat().st_mtime)
+    try:
+        return json.loads(snaps[-1].read_text()) if snaps else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def rope_override(config: dict, max_model_len: int) -> dict | None:
+    """A YaRN rope_scaling override when the window asked for is longer than the model was trained for, or None. Qwen
+    documents YaRN for Qwen3 beyond its native window; the factor is the ratio of the window to the original positions."""
+    native = config.get("max_position_embeddings")
+    if not isinstance(native, int) or max_model_len <= native or config.get("rope_scaling"):
+        return None
+    original = config.get("original_max_position_embeddings") or (32768 if native == 40960 else native)
+    factor = round(max_model_len / original + 0.004, 2)
+    return {"rope_scaling": {"rope_type": "yarn", "factor": factor, "original_max_position_embeddings": original},
+            "max_position_embeddings": max_model_len}
+
+
 def serve(job, repo: str, max_model_len: int = DEFAULT_MAX_LEN, ready_s: float = 1800.0) -> dict:
     """Job body: start ``vllm serve <repo>`` and wait until it lists the model."""
     from .installers import installed
@@ -211,7 +233,16 @@ def serve(job, repo: str, max_model_len: int = DEFAULT_MAX_LEN, ready_s: float =
         raise RuntimeError("Another vLLM server already answers on this port and was not started by Prophet")
     port = base_url().rsplit(":", 1)[-1].split("/")[0]
     argv = [exe, "serve", repo, "--host", "127.0.0.1", "--port", port, "--max-model-len", str(max_model_len),
-            "--served-model-name", repo]
+            "--served-model-name", repo,
+            # One grammar backend for the whole engine. With "auto", vLLM picked xgrammar for one schema and guidance for
+            # the next, then refused the second with HTTP 400 "only supports one backend per engine" (measured
+            # 2026-12-04, vllm-metal 0.34.0.dev). Guidance covers the planner's schemas once if/then are dropped.
+            "--structured-outputs-config", '{"backend": "guidance"}']
+    override = rope_override(_model_config(repo), max_model_len)
+    if override:
+        argv += ["--hf-overrides", json.dumps(override)]
+        job.say(f"Window {max_model_len} is beyond the model's trained {_model_config(repo).get('max_position_embeddings')}: "
+                f"YaRN factor {override['rope_scaling']['factor']}")
     log_path = paths.logs_dir() / "vllm.log"
     log = open(log_path, "ab")
     env = {**os.environ, "PATH": env_path(), "PYTHONUNBUFFERED": "1", "HF_HUB_DISABLE_PROGRESS_BARS": "1"}

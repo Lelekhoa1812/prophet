@@ -24,7 +24,7 @@ import httpx
 from . import paths
 from .device import env_path
 
-DEFAULT_CONTEXT = 32768
+DEFAULT_CONTEXT = 65536                # see vllm.DEFAULT_MAX_LEN for the measured prompt sizes
 STATE_FILE = "ollama_server.json"
 
 

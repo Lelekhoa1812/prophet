@@ -17,10 +17,15 @@ Prophet can plan with models that run on the machine it runs on. Settings, Model
    | vLLM | vllm-metal `install.sh` (MLX backend, venv `~/.venv-vllm-metal`, Python 3.12, macOS 15+) | uv venv in `data/local_llm/vllm-venv` with the CUDA (`--torch-backend=auto`), ROCm or CPU wheel | not native: use WSL2, or Ollama |
    | LLMFit | `brew install alexsjones/llmfit/llmfit` (or the official script to `~/.local/bin`) | same | `winget install --exact --id AlexsJones.llmfit` |
 
-3. **Runs the server.** Ollama: Prophet starts `ollama serve` with `OLLAMA_CONTEXT_LENGTH` (default 32K, choosable),
+3. **Runs the server.** Ollama: Prophet starts `ollama serve` with `OLLAMA_CONTEXT_LENGTH` (default 64K, choosable),
    because the OpenAI-compatible endpoint cannot set the context window per request. A server started elsewhere is used as
    it is and the page says so. vLLM serves one model per process: **Serve** on a model stops the running one, starts
-   `vllm serve <repo> --max-model-len 32768 --served-model-name <repo>` and waits until `/v1/models` lists it.
+   `vllm serve <repo> --max-model-len 65536 --served-model-name <repo> --structured-outputs-config '{"backend": "guidance"}'`
+   and waits until `/v1/models` lists it. A model trained for a shorter window gets a YaRN `--hf-overrides` (Qwen3-30B-A3B:
+   40 960 trained positions, factor 2.0 from 32 768).
+
+   Why 64K: Prophet's hosted planner prompts averaged 25 531 tokens and reached 49 702 over 45 555 calls (2 to 4 December
+   2026, measured); 11 % exceeded 32 768, which a local server refuses outright.
 4. **Downloads models** by id, with byte progress: an Ollama tag (`qwen3:8b`) or a Hugging Face GGUF as
    `hf.co/<user>/<repo>:<quant>`; for vLLM a Hugging Face repo, downloaded into the shared Hugging Face cache before the
    server starts.
