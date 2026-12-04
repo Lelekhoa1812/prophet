@@ -4494,3 +4494,11 @@ scenario `hold_at` was set to 4.35. The check blocked the answer correctly. The 
 and the planner still wrote 4.35 in about fifteen later plan and act steps. The evaluator's objection is not reaching the planner, and the
 repeat stops (nine in this mission) come from the same loop. Open: why a flagged figure is repeated, and whether the monthly series
 should be reconciled with the decision table before the lead reads a "current" level.
+
+### Mission 12, audit of round 20261205-004916 (on 010fda0: batches 94 and 95 in force): 4/4 done_verified
+
+AURATE, EPL, GOLD and SPX done_verified; no reason codes and no unverified figures. Streak toward three consecutive 4/4: one (232717 was 3/4).
+The sub-agent repairs did not move the numbers that matter. Repeat stops: AURATE 8 (was 9), GOLD 3, EPL 1, SPX 3, total 15 (was 15).
+Met share: GOLD 0 of 23 (17 other, 2 out of steps, 1 no report; 101.6 min), AURATE 0 of 12, EPL 0 of 3, SPX 1 of 7. Lanes now read
+read_observation (345 AURATE, 805 GOLD calls), so they follow the note; they still repeat. Next: find why a lane that has read its
+earlier result still sends the same call, and why GOLD's lanes exhaust their budget without meeting the brief.
