@@ -4277,3 +4277,20 @@ Measured, live against Matilda, 2026-12-04:
   Matilda calls the ledger shows 28.9 M prompt tokens (about 29.8 k per call). Budgets count it; nothing marks it yet.
 Process note: commit 1215f16 (Mission 13, Ollama) swept in this session's uncommitted backend edits from the shared working tree; the code is on main,
 the commit message does not describe it. Open: M14-6 (a finished real notebook run), G6 (the automatic retries re-send an identical request), G7 display.
+
+### Mission 14, batch 3 and the real run (424c4c4; notebook 2dd2c448460b432facfa4bba115f5140, mission 849e5560..., model matilda)
+
+M14-6 met for Matilda as the model. The notebook that stopped five times at step 1 reached a written answer on Matilda (measured, from the record): 643
+steps, 212 tool calls (207 done, 5 failed on data sources), 7 sub-agents started, all planner, evaluator, sub-agent and writer calls through the
+shared client on provider `matilda`; a 13 995-character answer with a 12-month table (median US$4,182 at Nov 2027, 80 % range 3,342 to 5,298), seven
+weighted candidates with their backtest scores, and its own caveats (the combination is not shown to beat drift on the 12-window check). No
+`model_service` checkpoint happened after the fix; the five before it were the 502. Outcome `partial`, stop reason `partial_unverified`: one figure,
+"1,571", is the difference of two traced figures (5,001 minus 3,430, correct) and the checker does not trace derived differences. That is a property
+of the figure check for every model, not of Matilda; it is recorded as open below, not repaired here.
+Timing: the run took 1 366 s of working time before the final part; the API was restarted twice by the panel loop (HEAD moved) and the mission was
+resumed each time with its stored steps replayed (`/resume`), which is the designed behaviour.
+G6 resolved: with the plain-JSON fallback a deterministic schema refusal heals inside the call, so the automatic retries now only wait out real
+outages; the wait event carries the provider's message (batch 3).
+G7 documented, not changed: the ~18 k hidden prompt is counted by the ledger and budgets because the provider reports it in `prompt_tokens`.
+Open (not Matilda-specific): derived arithmetic on traced figures (a difference, a ratio) is reported as unverified; a push to main moves HEAD, the
+panel loop restarts the API before its next round, and that interrupts a notebook mission that is running outside a round.
