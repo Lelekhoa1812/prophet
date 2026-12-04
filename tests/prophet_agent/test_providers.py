@@ -171,6 +171,23 @@ def test_matilda_defaults_to_the_verified_endpoint_and_model(monkeypatch):
     assert PROVIDERS["matilda"].usable({})
 
 
+def test_matilda_wire_schema_has_no_allof_but_local_validation_keeps_the_rules():
+    # Regression (live, 2026-12-04): Matilda answered "upstream error" (HTTP 502 after classification) to every planner call
+    # because PLAN_SCHEMA carries two if/then rules under "allOf". The wire body must not carry the keyword; NIM still gets it.
+    from prophet_agent.nim.schema import validate
+    from prophet_agent.nim.transport import _Opts, _Shape, build_body
+    from prophet_agent.runtime.goal import PLAN_SCHEMA
+    assert len(PLAN_SCHEMA["allOf"]) >= 2
+    opts = _Opts(thinking=False, max_tokens=1000, schema=PLAN_SCHEMA, schema_name="plan", tools=None)
+    msgs = [{"role": "user", "content": "hi"}]
+    mat = build_body("matilda", msgs, opts, _Shape("strict", PROVIDERS["matilda"].schema_drop), PROVIDERS["matilda"])
+    assert "allOf" not in mat["response_format"]["json_schema"]["schema"]
+    assert "allOf" in build_body("z-ai/glm-5.3-flash", msgs, opts, _Shape("strict", PROVIDERS["nim"].schema_drop),
+                                 PROVIDERS["nim"])["response_format"]["json_schema"]["schema"]
+    # The dropped rule is still enforced on the reply: a call_tool plan with no args is refused locally.
+    assert validate({"action": "call_tool", "tool": "x", "rationale": "r"}, PLAN_SCHEMA)
+
+
 def test_matilda_endpoint_can_be_overridden(monkeypatch):
     monkeypatch.setenv("MATILDA_BASE_URL", "https://matilda.example.test/api/v1/")
     assert PROVIDERS["matilda"].resolve_base_url() == "https://matilda.example.test/api/v1"

@@ -262,6 +262,12 @@ PROVIDERS: dict[str, Provider] = {
         name="matilda", label="Matilda", key_list_var="MATILDA_API_KEY", key_prefix="MATILDA_API_KEY",
         base_url="https://matilda.maincode.com/api/v1", base_url_var="MATILDA_BASE_URL", default_models=catalog_ids("matilda"),
         send_temperature=False,
+        # Measured 2026-12-04: with a json_schema response_format, a schema whose "allOf" holds two or more entries gets
+        # {"error": {"message": "upstream error"}} inside a 200 stream, on every key, every time (one entry, or none, is
+        # fine). The planner schema has two if/then rules, so every planner call became HTTP 502, every key cooled, and the
+        # mission stopped at its first step ("nim-exhausted: matilda: HTTP 502"). The keyword is dropped from the wire body;
+        # the reply is still checked against the full schema locally, so the rules are enforced, not lost.
+        schema_drop=frozenset({"allOf"}),
     ),
     # OpenRouter (openrouter.ai/api/v1, OpenAI chat-completions, Bearer auth). Keys: OPEN_ROUTER_API_KEY_1..9, the names
     # free-router and .env use. Free models are listed with a ":free" suffix and share one account-wide daily request
