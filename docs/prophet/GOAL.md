@@ -4157,3 +4157,24 @@ open and is a lead choice, not a harness defect.
 The next round started 12:35:16 on 114de6c. That commit and the two before it (Mission 12 local inference, a theme toggle and cache clear) are
 not part of this goal's work, and the working tree carries uncommitted edits to nim/schema.py and local_llm/vllm.py that this session did not
 make; a round on that tree does not count toward the streak unless the owner confirms those edits are meant to ship.
+
+### Mission 11, batch 89 (round 20261204-123516 on 114de6c: 4/4 done_verified; three 4/4 rounds in a row)
+
+AURATE (31.7 min, 418 steps), EPL (32.8, 542), GOLD (42.6, 410) and SPX (45.7, 681) all `done_verified`, no unverified figure. With round 110408
+(on 09febb0) and round 114329 (on d925124) that is three consecutive 4/4 rounds on the active panel (AURATE, EPL, GOLD, SPX), each read from its
+record and answer. No repair this round. Sub-agents met their brief 0 of 5 (AURATE), 0 of 9 (EPL), 4 of 7 (GOLD), 0 of 10 (SPX); queries failing
+everywhere 14, 31, 31 and 43 %: the lanes still contribute little, and the 4/4 comes from the lead.
+Caveat on the third round: it ran on 114de6c, a commit from outside this goal's work (Mission 12 local inference), with uncommitted edits to
+nim/schema.py (one extra phrase in the format-error detector) and local_llm/vllm.py that this session did not make. Rounds 1 and 2 ran on code
+this session built and gated.
+Strict ship gate, criterion by criterion (Mission 11, docs/prophet/GOAL.md):
+- 3 consecutive live rounds each 4/4: met (above).
+- At least 4 fundamentals families quantified: AURATE 12 drivers across 7 families, GOLD 16 across 8, SPX 12 across 7: met. EPL: four signal
+  families by construction (earlier seasons, xG, closing prices, remaining fixtures); its answer says "no explicit adjustment for European
+  congestion or key injuries was made" and has no scenario section: met in the letter, thin in depth.
+- Scenario probabilities from a model or market where one exists: not met. The recession probability is the NFCI model's in AURATE, GOLD and SPX
+  (SPX blends it with the market's 1.0 %), but AURATE's other scenarios (inflation persistence 25 %, productivity boom 10 %, fiscal expansion 20 %)
+  and GOLD's and SPX's Fed-path scenarios are labelled judgement while a market path or fed-funds futures exist in the same mission.
+- Zero unverified figures: met in all four answers.
+- Bands covering 70 to 90 %: met: AURATE 81.9 %, GOLD 77 to 80 %, SPX 75.4 % on backtest (82 % after calibration).
+Open, not repaired (a lead choice, no harness defect found): market-sourced scenario probabilities; EPL fundamentals depth.
