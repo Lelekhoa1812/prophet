@@ -356,3 +356,12 @@ def test_planner_drops_a_tool_name_copied_into_the_arguments():
     assert b["args"] == {"query": "rba"}
     keep = as_question_action({"action": "call_tool", "tool": "x", "args": {"tool": "other"}})
     assert keep["args"] == {"tool": "other"}                          # a real argument that is not the name stays
+
+
+def test_a_refused_delegation_repeated_is_a_stall():
+    from prophet_agent.runtime import goal
+    refused = {"kind": "delegate", "error": "this mission already started 24 sub-agents; the limit is 24. Do the step yourself."}
+    assert goal._delegate_loop([{"kind": "tool"}] + [dict(refused) for _ in range(4)])
+    assert not goal._delegate_loop([dict(refused) for _ in range(3)])
+    assert not goal._delegate_loop([dict(refused), dict(refused), {"kind": "tool"}, dict(refused)])
+    assert "delegate at step 3" in goal._stall_label([{**refused, "step": 3}])

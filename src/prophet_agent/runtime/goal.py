@@ -2744,7 +2744,7 @@ def _stall_label(run: list[dict]) -> str:
     """Names the repeated step: its tool, the step it first ran at, and what that call gave (a run is newest first)."""
     src = next((h for h in reversed(run) if "result" in h or "error" in h), run[-1])
     line = _outcome_line(src)
-    return f"{src.get('tool')} at step {src.get('step', '?')}" + (f", which gave: {line}" if line else "")
+    return f"{src.get('tool') or src.get('kind')} at step {src.get('step', '?')}" + (f", which gave: {line}" if line else "")
 
 
 def _stall_notice(history: list[dict], next_item: str | None) -> str | None:
@@ -2761,6 +2761,18 @@ def _stall_notice(history: list[dict], next_item: str | None) -> str | None:
     return ("Stall notice: the last " + str(len(run)) + " calls gave " + same + " result as " + _stall_label(run) + "." + named +
             " That result already exists: do not run this step again, and do not re-parse it with another cell. " + todo +
             " If the same result comes back again, the run is stopped with what it has found.")
+
+
+DELEGATE_REFUSALS_STALL = 4   # refused delegations in a row (same refusal) that end a run as stalled
+
+
+def _delegate_loop(history: list[dict]) -> bool:
+    """The newest DELEGATE_REFUSALS_STALL entries are the same refused delegation. A refusal is not a tool call, so _stalled
+    never saw it: an Ollama mission asked for another analyst 214 times after the sub-agent limit, for an hour, until its time
+    allowance ended it (measured 2026-12-04)."""
+    tail = history[-DELEGATE_REFUSALS_STALL:]
+    return (len(tail) == DELEGATE_REFUSALS_STALL and all(h.get("kind") == "delegate" and h.get("error") for h in tail)
+            and len({h["error"] for h in tail}) == 1)
 
 
 def _stalled(history: list[dict], window: int) -> bool:
@@ -3824,7 +3836,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 obs["verdicts"] = verdicts          # derived from stored results, so a replay derives the same
         history.append(obs)
 
-        if obs.get("kind") == "tool" and _stalled(history, cfg.stall_window):
+        if (obs.get("kind") == "tool" and _stalled(history, cfg.stall_window)) or _delegate_loop(history):
             if cfg.depth == 0 and cfg.auto_delegate and stuck and not any(h.get("kind") == "stall_rescue" for h in history):
                 # The first stall is not the end: the next checklist item goes to a fresh analyst, and only a second stall
                 # stops the run (live retail: four identical diagnostics cells ended the mission at 11 calls, no forecast).
