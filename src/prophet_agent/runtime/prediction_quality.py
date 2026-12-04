@@ -2808,9 +2808,13 @@ def check_members_stated(answer: str, history: Any) -> dict | None:
     if not missing:
         return _check("members_stated", True, f"the answer gives the lowest ({low[0]}) and highest ({high[0]}) member ends")
     return _check("members_stated", False,
-                  f"the combination's members end {_fmt_level(ms['spread'])} apart ({_fmt_level(low[1])} to "
-                  f"{_fmt_level(high[1])}), {ms['spread'] / ms['width']:.0%} of the band's width; the answer does not give "
-                  f"{', '.join(missing)}. Say where each forecaster ends and which of them rests on fundamentals")
+                  f"the combination's members end far apart, {ms['spread'] / ms['width']:.0%} of the band's width; the answer does "
+                  f"not give {', '.join(missing)}. Say where each forecaster ends and which of them rests on fundamentals. "
+                  # Round 20261204-140733 (GOLD): the message gave the spread, "1,571 apart", a difference no call returned; the
+                  # answer copied it, wrote four more member ends from memory (4,520 for positioning_model, whose path ended at
+                  # 3,860) and ended partial on two unverified figures. The ends are stored: give each, and no derived figure.
+                  "The stored ends, copy them as printed: "
+                  + ", ".join(f"{k} {_fmt_level(v)}" for k, v in sorted(ms["ends"].items(), key=lambda kv: kv[1])))
 
 
 def _newest_combination(history: Any) -> dict | None:

@@ -424,6 +424,15 @@ def unverified(answer: str, history: list, goal: str, today: str | None = None) 
     for t in figures(evidence_text(history, goal), references=False):
         v, _, _ = _parse(t)
         pool.append(abs(v) * _scale_of(t))
+    # The distance between the combination's highest and lowest member end is a difference of two printed figures the checks
+    # themselves name (round 20261204-140733, GOLD: "end 1,571 apart" was held as unverified); it is not a new measurement.
+    try:
+        from prophet_agent.runtime.prediction_quality import members_spread
+        ms = members_spread(history)
+        if ms and isinstance(ms.get("spread"), (int, float)):
+            pool.append(abs(float(ms["spread"])))
+    except Exception:                                    # noqa: BLE001 - grounding stands without it
+        pass
     missing: list[str] = []
     base_case = _base_case_probabilities(history)
     shifts = _scenario_shifts(history)
