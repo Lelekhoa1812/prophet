@@ -4094,3 +4094,52 @@ Strict-gate read of the four answers (not only their statuses):
 - Band coverage 70 to 90 %: AURATE 81.9 %, GOLD 76.3 %, SPX 75.4 % on backtest (inside the window).
 - Zero unverified figures: yes. The league-chances prose check of batch 84 would have blocked the earlier round's EPL sentence.
 The next round (11:43:29) is the first on d925124, with batches 83 to 86.
+
+## Mission 12: local LLM inference with Ollama, vLLM and LLMFit (opened 2026-12-04)
+
+**Why (owner request, 2026-12-04).** Every planner call goes to a hosted provider. The owner installed `llmfit` (1.1.20,
+Homebrew) and wants Prophet to run models on the device it is running on, chosen from what fits that device, with no copy and
+paste of model ids. Read-only survey at 093bea2 (measured): the device is an Apple M5 Pro with 48 GB unified memory (Metal);
+Ollama and vLLM are not installed; `llmfit --json recommend` answers in about a second with `name`, `ollama_name`,
+`gguf_sources`, `runtime`, `best_quant`, `fit_level`, `score`, `estimated_tps` and `memory_required_gb` per model. The model
+catalogue in `nim/providers.py` is a static tuple, every provider needs a key, and the transport sends at most 30 requests a
+minute per key with a 16 384-token default answer: none of that suits a local server.
+
+**Gaps and defects found (read from the code).**
+- G1 No local provider: `PROVIDERS` has eight hosted vendors; `CATALOG` and `MODELS` are fixed at import, so a model
+  downloaded at run time cannot be planned with.
+- G2 Readiness is key-based: `provider_ready` needs a usable key; a local server has none and is ready only while it answers.
+- G3 No device detection anywhere: nothing knows the OS, chip, GPU backend or package manager, so no installer can be chosen.
+- G4 No background job runner for long installs and downloads with progress, cancel and a log a person can read.
+- G5 Settings shows key and model switches only; there is no install, download, serve or model browser surface.
+- G6 Local model ids collide: an Ollama tag (`qwen3:8b`) and a Hugging Face id (`Qwen/Qwen3-8B`) can be the same string in
+  two providers, and `MODELS` is keyed by id alone.
+- G7 Transport tuning: per-key pacing (30 rpm), silence limit and token defaults are for hosted APIs; a cold local model takes
+  tens of seconds to load before its first token.
+- G8 Ollama's default context window is far below the planner's working view (32 000 characters plus the system prompt).
+- G9 Thinking models (DeepSeek-R1 distills, which llmfit ranks first here) emit reasoning before the JSON answer.
+- G10 Old notebooks and sessions accumulate in `data/`; the owner asked for progressive cleanup.
+
+**Success criteria.** Each needs evidence recorded below, each figure labelled measured, synthetic or source claim.
+- **M12-1 Device detection.** OS, architecture, chip, memory, GPU backend (Metal, CUDA, ROCm, CPU), package managers and
+  Python found by one call and shown in Settings; tested with faked probes for macOS arm64, Linux CUDA, Linux CPU and Windows.
+- **M12-2 Installers.** Ollama, vLLM and LLMFit each have an install plan chosen from the device (Homebrew, the official
+  script, winget, vllm-metal on Apple silicon, pip with the CUDA wheel on Linux), run as a background job with a live log and
+  cancel; a plan that needs administrator rights or is unsupported says so instead of running.
+- **M12-3 Model download.** Typing a model id (Ollama tag, `hf.co/...` GGUF, or Hugging Face repo for vLLM) downloads it with
+  byte progress and registers it; delete removes it.
+- **M12-4 LLMFit browser.** Settings lists `llmfit recommend` results as a filterable, sortable table (use case, runtime,
+  fit, tool use, size) with fit, speed, memory and score explained; one click resolves the model to the right Ollama tag or
+  vLLM id and starts the download.
+- **M12-5 Planner integration.** Downloaded local models appear as models of the `ollama` and `vllm` providers, can be
+  switched on, chosen in the model switcher and used by missions and notebooks through the shared transport; readiness
+  follows the server, not a key.
+- **M12-6 Real run.** A model suggested by llmfit is downloaded on this device through Prophet's own buttons, served by Ollama
+  and by vLLM, and a real notebook mission on a current panel topic runs end to end on it; timings and outcome recorded as
+  measured.
+- **M12-7 Operational control.** Start, stop and status of each local server, the loaded model and its memory, from Settings;
+  a stopped server makes the provider not ready with a reason a person can act on.
+- **M12-8 Cleanup.** Old notebooks and sessions removed through the existing cleanup path, counts recorded.
+- **M12-9 Gate.** `scripts/check.sh` passes and the web build passes on main after every batch.
+
+**Evidence.** Added below as each batch lands.

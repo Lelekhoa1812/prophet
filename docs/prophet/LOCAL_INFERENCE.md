@@ -1,0 +1,64 @@
+# Local inference: Ollama, vLLM and LLMFit
+
+Prophet can plan with models that run on the machine it runs on. Settings, Model providers has two tabs for this,
+**Ollama** and **vLLM**, each marked "On device". Research behind every choice below is in
+`research_notes/Local LLM inference setup/` and `reports/Local LLM inference setup.md` (4 December 2026).
+
+## What each tab does
+
+1. **Detects the device**: OS, architecture, chip, memory, GPU backend (Metal, CUDA, ROCm or CPU), package managers and
+   installed runtimes (`local_llm/device.py`).
+2. **Installs the runtime** with the publisher's documented method for that device (`local_llm/installers.py`), as a
+   background job with a live log and a Stop button:
+
+   | Runtime | macOS (Apple silicon) | Linux | Windows |
+   |---|---|---|---|
+   | Ollama | `brew install ollama` (or the official script without Homebrew) | official `install.sh` (needs sudo; shown to run by hand when Prophet has none) | `OllamaSetup.exe`, no admin rights |
+   | vLLM | vllm-metal `install.sh` (MLX backend, venv `~/.venv-vllm-metal`, Python 3.12, macOS 15+) | uv venv in `data/local_llm/vllm-venv` with the CUDA (`--torch-backend=auto`), ROCm or CPU wheel | not native: use WSL2, or Ollama |
+   | LLMFit | `brew install alexsjones/llmfit/llmfit` (or the official script to `~/.local/bin`) | same | `winget install --exact --id AlexsJones.llmfit` |
+
+3. **Runs the server.** Ollama: Prophet starts `ollama serve` with `OLLAMA_CONTEXT_LENGTH` (default 32K, choosable),
+   because the OpenAI-compatible endpoint cannot set the context window per request. A server started elsewhere is used as
+   it is and the page says so. vLLM serves one model per process: **Serve** on a model stops the running one, starts
+   `vllm serve <repo> --max-model-len 32768 --served-model-name <repo>` and waits until `/v1/models` lists it.
+4. **Downloads models** by id, with byte progress: an Ollama tag (`qwen3:8b`) or a Hugging Face GGUF as
+   `hf.co/<user>/<repo>:<quant>`; for vLLM a Hugging Face repo, downloaded into the shared Hugging Face cache before the
+   server starts.
+5. **LLMFit list.** `llmfit --json recommend --no-dashboard` ranked for this machine, filtered by use case, tool use,
+   well-known publishers, comfortable fit and "has a build for this runtime", sortable by score, speed or size. Each row
+   shows fit, estimated speed, memory needed against memory available, context and the score parts. One click downloads
+   it; the id is resolved on the server:
+   - Ollama: `ollama_name` when LLMFit knows one, else `hf.co/<first gguf_sources repo>:<quant>`. The quant is LLMFit's
+     best GGUF quantisation, or the GGUF peer of its MLX pick, dropped to `Q4_K_M` when an 8-bit file would take more
+     than 40 % of memory. A repo without that quant is retried without one, so Ollama picks the repo default.
+   - vLLM: the Hugging Face repo, except GGUF repos (use Ollama) and, on Apple silicon, CUDA-only quantisations
+     (bitsandbytes, GPTQ, AWQ, FP8).
+
+## How the planner uses them
+
+- A local model's catalogue id is `<provider>/<runtime id>` (`ollama/hf.co/unsloth/Qwen3-30B-A3B-GGUF:Q4_K_M`,
+  `vllm/mlx-community/Qwen3-30B-A3B-4bit`); the prefix is stripped on the wire. The catalogue is read live, so a model a
+  download just finished can be chosen at once in the model switcher.
+- Readiness follows the server, not a key: the provider is ready while its server answers with at least one model. A
+  vLLM model that is downloaded but not served is listed but cannot be chosen.
+- A local provider is off until you download or serve a model with it, which switches it on. Hosted providers keep their
+  place in the planner order; a local model is used when you choose it or when no hosted provider is ready.
+- Transport differences: no key (a placeholder fills the header), 600 requests a minute, a 300-second first-token limit
+  (a cold model loads first), answers capped at 8 192 tokens so prompt and answer fit the window, and thinking switched
+  off when the planner asks for it (`chat_template_kwargs.enable_thinking=false` for vLLM, `reasoning_effort: none` for
+  Ollama). Schema-bound answers are checked locally and repaired like any other provider's.
+
+## Files
+
+- `data/local_llm/models.json`: models Prophet downloaded or served, shown while a server is down.
+- `data/local_llm/jobs/`: finished jobs with their logs. `data/local_llm/logs/ollama.log`, `vllm.log`: server logs.
+- `data/local_llm/*_server.json`: the server Prophet started (pid, model, window), so Stop only stops its own.
+
+## Licences
+
+Model weights carry their own licences; read them on the model page on Hugging Face or Ollama. Check a model's licence before using its output
+outside research. TimesFM 3's research-use gate in `ARCHITECTURE.md` section 5 is unchanged.
+
+## Measured on the owner's device
+
+See Mission 12 in `GOAL.md` for the install times, download sizes, server start times and the real mission run.

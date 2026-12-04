@@ -87,6 +87,11 @@ CLEAR_PHRASE = "delete all data"
 KEPT_ON_CLEAR = ("settings.json", MODEL_CHECK_FILE)
 
 
+def info_label(model_id: str) -> str:
+    info = MODELS.get(model_id)
+    return info.label if info else model_id
+
+
 def mask(key: str) -> str:
     """A key as a person may see it: up to six leading and four trailing characters, and never more than a quarter of
     the key together. A full NIM key (about 64 characters) shows the familiar "nvapi-...abcd" form; a short key shows less."""
@@ -288,6 +293,8 @@ class Settings:
         explicit = self._llm_stored(self._raw())["providers"].get(name)
         if explicit is not None:
             return explicit["enabled"]
+        if PROVIDERS[name].local:
+            return False                             # a local server is switched on by the person, never by default
         return bool(self.usable_keys(name, environ))
 
     def model_enabled(self, model_id: str) -> bool:
@@ -297,10 +304,17 @@ class Settings:
     def provider_ready(self, name: str, environ: Mapping[str, str] | None = None) -> bool:
         """Ready = at least one usable (not invalid) key, and an endpoint. Enabled is checked separately."""
         spec = PROVIDERS[name]
+        if spec.local:
+            return spec.usable(environ)              # the server answers and offers at least one model
         return bool(self.usable_keys(name, environ)) and bool(spec.resolve_base_url(environ)) and bool(spec.models())
 
     def _not_ready_reason(self, name: str, environ: Mapping[str, str] | None) -> str:
         spec = PROVIDERS[name]
+        if spec.local:
+            from prophet_agent.local_llm.registry import live
+            if live(name) is None:
+                return f"{spec.label} is not running; start it in Settings, Model providers, {spec.label}"
+            return f"{spec.label} has no model ready; download one (or start serving one) in Settings"
         if not self.usable_keys(name, environ):
             if self.key_slots(environ, name):
                 return f"{spec.label} keys were all marked invalid; test them again or add a new key"
@@ -335,7 +349,11 @@ class Settings:
                 raise NotConfigured(self._not_ready_reason(name, environ))
             # The chosen model is tried first. When it is rate-limited or overloaded the call cascades to the provider's
             # other enabled models; it never leaves the provider the person chose.
-            others = tuple(m.id for m in CATALOG if m.provider == name and m.id != model and self.model_enabled(m.id))
+            others = tuple(m.id for m in CATALOG if m.provider == name and m.id != model and self.model_enabled(m.id)
+                           and self._servable(m.id))
+            if PROVIDERS[name].local and not self._servable(model):
+                raise NotConfigured(f"{info_label(model)} is downloaded but {PROVIDERS[name].label} is not serving it; "
+                                    "start it in Settings")
             return name, (model, *others)
         enabled = [n for n in PROVIDERS if self.provider_enabled(n, environ)]
         if not enabled:
@@ -343,13 +361,22 @@ class Settings:
         for name in enabled:
             if not self.provider_ready(name, environ):
                 continue
-            chain = tuple(m.id for m in CATALOG if m.provider == name and self.model_enabled(m.id))
+            chain = tuple(m.id for m in CATALOG if m.provider == name and self.model_enabled(m.id) and self._servable(m.id))
             if chain:
                 return name, chain
         first = enabled[0]
         if not self.provider_ready(first, environ):
             raise NotConfigured(self._not_ready_reason(first, environ))
         raise NotConfigured(f"{PROVIDERS[first].label} has no models turned on")
+
+    @staticmethod
+    def _servable(model_id: str) -> bool:
+        """A hosted model always is; a local one only while its server offers it."""
+        info = MODELS.get(model_id)
+        if info is None or not PROVIDERS[info.provider].local:
+            return True
+        from prophet_agent.local_llm.registry import servable
+        return servable(info.provider, model_id)
 
     def active_provider(self, environ: Mapping[str, str] | None = None) -> str:
         """The provider the planner uses by default; the first enabled one, or NIM when nothing is enabled."""
@@ -372,6 +399,8 @@ class Settings:
         """The provider's keys as stored. Keys are read from this Settings' own .env, as set_keys writes them; the
         process environment still wins over the file, as everywhere else."""
         from prophet_agent.nim.transport import load_keys
+        if PROVIDERS[provider].local:
+            return []
         if environ is None:
             environ = {**load_dotenv_values(self.dotenv), **os.environ}
         return load_keys(environ, provider)
@@ -381,7 +410,10 @@ class Settings:
         return {row["slot"]: row for row in rows if isinstance(row, dict) and isinstance(row.get("slot"), int)}
 
     def usable_keys(self, provider: str = DEFAULT_PROVIDER, environ: Mapping[str, str] | None = None) -> list[str]:
-        """The provider's keys minus any whose last check was invalid (401 or 403). This is what the planner uses."""
+        """The provider's keys minus any whose last check was invalid (401 or 403). This is what the planner uses.
+        A local server takes no key; the placeholder fills the Authorization header, which it ignores."""
+        if PROVIDERS[provider].local:
+            return ["local-no-key"]
         keys = self.key_slots(None if environ is None else dict(environ), provider)
         checks = self._checks_by_slot(provider)
         return [k for slot, k in enumerate(keys, 1) if checks.get(slot, {}).get("status") != "invalid"]
@@ -593,12 +625,13 @@ def view(settings: Settings, store, datasets, pool_status: dict | None) -> dict[
         for info in (m for m in CATALOG if m.provider == name):
             status = model_check(info.id, checks)
             models.append({"id": info.id, "label": info.label, "enabled": settings.model_enabled(info.id),
-                           "status": status["status"], "checked_at": status["checked_at"]})
+                           "status": status["status"], "checked_at": status["checked_at"],
+                           "servable": settings._servable(info.id)})
         endpoint = spec.resolve_base_url()
         providers.append({
             "name": name, "label": spec.label, "enabled": settings.provider_enabled(name),
             "ready": settings.provider_ready(name), "endpoint": endpoint, "multi_key": spec.multi_key,
-            "key_hint": spec.key_hint, "keys": pkeys, "models": models,
+            "key_hint": spec.key_hint, "keys": pkeys, "models": models, "local": spec.local,
             # Kept from the earlier shape so existing readers keep working.
             "configured": bool(pkeys), "endpoint_set": bool(endpoint), "active": name == active,
         })

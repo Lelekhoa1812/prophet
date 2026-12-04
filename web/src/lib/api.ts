@@ -271,6 +271,28 @@ export const api = {
     req<SettingsView>("/api/settings", { method: "PUT", body: JSON.stringify({ llm: { budgets: { [modelId]: budget } } }) }),
   testKeys: (provider: string) =>
     req<{ provider: string; keys: KeyProbe[] }>(`/api/settings/test-keys?provider=${encodeURIComponent(provider)}`, { method: "POST" }),
+  // Local inference (Ollama, vLLM, LLMFit). Slow work returns a job to poll.
+  localStatus: (refresh = false) => req<LocalStatus>(`/api/local/status${refresh ? "?refresh=true" : ""}`),
+  localInstall: (runtime: LocalRuntime) => req<LocalJob>("/api/local/install", { method: "POST", body: JSON.stringify({ runtime }) }),
+  localJob: (id: string) => req<LocalJob>(`/api/local/jobs/${encodeURIComponent(id)}`),
+  localCancel: (id: string) => req<LocalJob>(`/api/local/jobs/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
+  ollamaStart: (context_length?: number) =>
+    req<OllamaStatus>("/api/local/ollama/start", { method: "POST", body: JSON.stringify(context_length ? { context_length } : {}) }),
+  ollamaStop: () => req<OllamaStatus>("/api/local/ollama/stop", { method: "POST" }),
+  ollamaPull: (model: string) => req<LocalJob>("/api/local/ollama/pull", { method: "POST", body: JSON.stringify({ model }) }),
+  ollamaDelete: (model: string) => req<OllamaStatus>("/api/local/ollama/delete", { method: "POST", body: JSON.stringify({ model }) }),
+  vllmDownload: (model: string) => req<LocalJob>("/api/local/vllm/download", { method: "POST", body: JSON.stringify({ model }) }),
+  vllmServe: (model: string, max_model_len?: number) =>
+    req<LocalJob>("/api/local/vllm/serve", { method: "POST", body: JSON.stringify({ model, ...(max_model_len ? { max_model_len } : {}) }) }),
+  vllmStop: () => req<VllmStatus>("/api/local/vllm/stop", { method: "POST" }),
+  vllmDelete: (model: string) => req<VllmStatus>("/api/local/vllm/delete", { method: "POST", body: JSON.stringify({ model }) }),
+  llmfit: (q: LlmfitQuery) => {
+    const params = new URLSearchParams();
+    Object.entries(q).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== "") params.set(k, String(v));
+    });
+    return req<LlmfitResult>(`/api/local/llmfit?${params.toString()}`);
+  },
   clearData: (confirm: string) => req<{ removed: Record<string, number> }>("/api/settings/clear-data", { method: "POST", body: JSON.stringify({ confirm }) }),
 
   notebooks: () => req<NotebookRow[]>("/api/notebooks"),
@@ -366,6 +388,8 @@ export type ProviderModelView = {
   enabled: boolean;
   status: ModelStatus;
   checked_at: string | null;
+  // False for a local model its server is not offering right now (a vLLM model that is downloaded but not served).
+  servable?: boolean;
 };
 
 export type LlmProviderView = {
@@ -378,6 +402,8 @@ export type LlmProviderView = {
   key_hint: string;
   keys: ProviderKeyView[];
   models: ProviderModelView[];
+  // A server on this machine (Ollama, vLLM): no keys; readiness follows the server.
+  local?: boolean;
 };
 
 export type LlmBudget = { "1d": number | null; "7d": number | null; "30d": number | null };
@@ -426,7 +452,7 @@ export type UsageModel = {
 
 export type UsageView = { models: UsageModel[] };
 
-export type CatalogModel = { id: string; label: string; enabled: boolean; status: string; checked_at: string | null };
+export type CatalogModel = { id: string; label: string; enabled: boolean; status: string; checked_at: string | null; servable: boolean };
 export type CatalogProvider = { name: string; label: string; enabled: boolean; ready: boolean; models: CatalogModel[] };
 export type ModelCatalog = { providers: CatalogProvider[] };
 
@@ -453,6 +479,7 @@ function readCatalog(raw: unknown): ModelCatalog {
             enabled: m.enabled === true,
             status: String(m.status ?? ""),
             checked_at: typeof m.checked_at === "string" ? m.checked_at : null,
+            servable: m.servable !== false,
           }))
           .filter((m) => m.id !== ""),
       };
@@ -486,3 +513,133 @@ export function notebookDataUrl(notebookId: string): string {
 export function datasetFileUrl(datasetId: string): string {
   return `/api/datasets/${encodeURIComponent(datasetId)}/file`;
 }
+
+// -- Local inference ---------------------------------------------------------------------------------------------------
+
+export type LocalRuntime = "ollama" | "vllm" | "llmfit";
+
+export type LocalDevice = {
+  os: string;
+  os_version: string;
+  arch: string;
+  chip: string;
+  memory_gb: number | null;
+  gpu_backend: "metal" | "cuda" | "rocm" | "cpu";
+  gpu_name: string | null;
+  gpu_memory_gb: number | null;
+  apple_silicon: boolean;
+  wsl: boolean;
+  package_managers: string[];
+  tools: Record<string, string | null>;
+  label: string;
+};
+
+export type InstallPlan = {
+  runtime: LocalRuntime;
+  method: string;
+  steps: { label: string; command: string }[];
+  runnable: boolean;
+  reason: string | null;
+  needs_admin: boolean;
+  docs: string | null;
+  notes: string[];
+};
+
+export type OllamaModel = { name: string; size_gb: number; parameter_size: string | null; quantization: string | null; family: string | null };
+export type OllamaStatus = {
+  installed: string | null;
+  running: boolean;
+  version: string | null;
+  endpoint: string;
+  managed: boolean;
+  context_length: number | null;
+  models: OllamaModel[];
+  loaded: { name: string; size_gb: number; vram_gb: number; expires_at: string | null; context_length: number | null }[];
+};
+export type VllmStatus = {
+  installed: string | null;
+  running: boolean;
+  starting: boolean;
+  endpoint: string;
+  served: string[];
+  managed: boolean;
+  model: string | null;
+  max_model_len: number | null;
+  models: { id: string; size_gb?: number; source?: string }[];
+};
+export type RuntimeView<T> = T & { plan: InstallPlan; version: string | null };
+
+export type LocalJob = {
+  id: string;
+  key: string;
+  kind: string;
+  title: string;
+  status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  progress: number | null;
+  detail: string;
+  log: string[];
+  started_at: number;
+  finished_at: number | null;
+  error: string | null;
+  result: Record<string, unknown> | null;
+  elapsed_s: number;
+};
+
+export type LocalStatus = {
+  device: LocalDevice;
+  runtimes: {
+    ollama: RuntimeView<OllamaStatus>;
+    vllm: RuntimeView<VllmStatus>;
+    llmfit: RuntimeView<{ installed: string | null; running: null }>;
+  };
+  jobs: LocalJob[];
+};
+
+export type LlmfitQuery = {
+  use_case?: string;
+  runtime?: string;
+  min_fit?: string;
+  capability?: string;
+  known_only?: boolean;
+  q?: string;
+  limit?: number;
+};
+
+export type FitModel = {
+  name: string;
+  publisher: string;
+  known_publisher: boolean;
+  params_b: number | null;
+  parameter_count: string | null;
+  category: string | null;
+  use_case: string | null;
+  fit: string;
+  run_mode: string | null;
+  runtime: string | null;
+  score: number | null;
+  score_parts: Record<string, number>;
+  estimated_tps: number | null;
+  memory_required_gb: number | null;
+  memory_available_gb: number | null;
+  utilization_pct: number | null;
+  disk_size_gb: number | null;
+  best_quant: string | null;
+  context_length: number | null;
+  capabilities: string[];
+  release_date: string | null;
+  is_moe: boolean;
+  installed: boolean;
+  ollama_tag: string | null;
+  ollama_source: string | null;
+  vllm_id: string | null;
+  vllm_note: string | null;
+  gguf_repos: string[];
+  notes: string[];
+};
+
+export type LlmfitResult = {
+  system: { cpu_name?: string; gpu_name?: string; total_ram_gb?: number; available_ram_gb?: number; gpu_vram_gb?: number; backend?: string; unified_memory?: boolean };
+  models: FitModel[];
+  elapsed_s: number;
+  command: string;
+};

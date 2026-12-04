@@ -368,7 +368,8 @@ class MissionService:
         for name in PROVIDERS:
             if name not in allowed or not self.settings.provider_enabled(name) or not self.settings.provider_ready(name):
                 continue
-            ids = [m.id for m in CATALOG if m.provider == name and self.settings.model_enabled(m.id)]
+            ids = [m.id for m in CATALOG if m.provider == name and self.settings.model_enabled(m.id)
+                   and self.settings._servable(m.id)]
             if ids:
                 return ids[0]
         raise PolicyRefused("No model provider this notebook allows is turned on and ready. Allow one in the notebook's "

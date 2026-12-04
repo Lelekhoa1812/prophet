@@ -775,6 +775,9 @@ def create_app(service: MissionService) -> FastAPI:
             raise HTTPException(503, str(exc))
         return {"provider": provider, "keys": service.settings.save_key_checks(provider, rows)}
 
+    from .local_routes import register as register_local
+    register_local(app)
+
     @app.get("/api/usage")
     def get_usage() -> dict:
         """Tokens used per model over the last 1, 7 and 30 days, with the ceilings set in Settings and when each window

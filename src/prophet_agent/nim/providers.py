@@ -14,7 +14,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Mapping
+from collections.abc import Iterator, Mapping, Sequence
 
 from ..config import load_dotenv_values
 
@@ -35,8 +35,9 @@ class ModelInfo:
     label: str                             # what a person reads
 
 
-# The model catalog, in planner order: providers in PROVIDERS order, models in the order listed here.
-CATALOG: tuple[ModelInfo, ...] = (
+# The hosted model catalog, in planner order: providers in PROVIDERS order, models in the order listed here. Local models
+# (Ollama, vLLM) are added at run time by ``CATALOG`` below, from local_llm/registry.py.
+STATIC_CATALOG: tuple[ModelInfo, ...] = (
     ModelInfo("nvidia/nemotron-3-ultra-550b-a55b", "nim", "Nemotron 3 Ultra 550B"),
     ModelInfo("nvidia/nemotron-3.5-super-vl-120b-a12b", "nim", "Nemotron 3.5 Super VL 120B"),
     ModelInfo("nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", "nim", "Nemotron 3 Nano Omni 30B (reasoning)"),
@@ -73,11 +74,71 @@ CATALOG: tuple[ModelInfo, ...] = (
     ModelInfo("fr-quality", "freerouter", "FreeRouter quality"),
     ModelInfo("fr-code", "freerouter", "FreeRouter code"),
 )
-MODELS: dict[str, ModelInfo] = {m.id: m for m in CATALOG}
+LOCAL_PROVIDERS = ("ollama", "vllm")
+
+
+def _local_models() -> list[ModelInfo]:
+    from ..local_llm.registry import catalog_id, listed
+    out: list[ModelInfo] = []
+    for name in LOCAL_PROVIDERS:
+        try:
+            out += [ModelInfo(catalog_id(name, rid), name, label) for rid, label in listed(name)]
+        except Exception:                          # noqa: BLE001 - a broken local runtime never hides the hosted catalog
+            continue
+    return out
+
+
+class _Catalog(Sequence):
+    """The hosted catalog followed by the local models known right now. Read fresh on every iteration, so a model a pull
+    just finished is plannable without a restart, and every module that imported CATALOG sees it."""
+
+    def _all(self) -> list[ModelInfo]:
+        return [*STATIC_CATALOG, *_local_models()]
+
+    def __iter__(self) -> Iterator[ModelInfo]:
+        return iter(self._all())
+
+    def __len__(self) -> int:
+        return len(self._all())
+
+    def __getitem__(self, i):                      # type: ignore[override]
+        return self._all()[i]
+
+
+class _Models(Mapping):
+    """id -> ModelInfo over the live catalog."""
+
+    def _map(self) -> dict[str, ModelInfo]:
+        return {m.id: m for m in CATALOG}
+
+    def __getitem__(self, key: str) -> ModelInfo:
+        for m in STATIC_CATALOG:
+            if m.id == key:
+                return m
+        if key.split("/", 1)[0] in LOCAL_PROVIDERS:
+            return self._map()[key]
+        raise KeyError(key)
+
+    def __contains__(self, key: object) -> bool:
+        try:
+            self[key]                              # type: ignore[index]
+            return True
+        except KeyError:
+            return False
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._map())
+
+    def __len__(self) -> int:
+        return len(self._map())
+
+
+CATALOG = _Catalog()
+MODELS = _Models()
 
 
 def catalog_ids(provider: str) -> tuple[str, ...]:
-    return tuple(m.id for m in CATALOG if m.provider == provider)
+    return tuple(m.id for m in STATIC_CATALOG if m.provider == provider)
 
 
 @dataclass(frozen=True)
@@ -101,6 +162,14 @@ class Provider:
     # True when the vendor's limit belongs to the account, not the key (OpenRouter: more keys do not add capacity). All keys then
     # share one pacing window and one cooldown per model, so four keys never send four times the allowed rate.
     shared_quota: bool = False
+    local: bool = False                    # a server on this machine (Ollama, vLLM): no key, models found at run time
+    max_tokens_cap: int | None = None      # largest answer to ask for; a local server's window holds prompt and answer
+
+    def wire(self, model: str) -> str:
+        """The id sent on the wire: a local model's catalog id without its provider prefix."""
+        if self.local and model.startswith(f"{self.name}/"):
+            return model[len(self.name) + 1:]
+        return model
 
     @property
     def multi_key(self) -> bool:
@@ -113,13 +182,20 @@ class Provider:
         return self.key_list_var
 
     def resolve_base_url(self, environ: Mapping[str, str] | None = None) -> str | None:
+        if self.local:
+            from ..local_llm import ollama, vllm
+            return (ollama.base_url() if self.name == "ollama" else vllm.base_url()) + "/v1"
         env = _environ(environ)
         if self.base_url_var and env.get(self.base_url_var, "").strip():
             return env[self.base_url_var].strip().rstrip("/")
         return self.base_url
 
     def models(self, environ: Mapping[str, str] | None = None) -> tuple[str, ...]:
-        """The catalog's model ids for this provider. The catalog is the only source; there is no per-provider override."""
+        """The catalog's model ids for this provider. The catalog is the only source; there is no per-provider override.
+        A local provider's models are the ones its server can answer with right now (its chain)."""
+        if self.local:
+            from ..local_llm.registry import catalog_id, live
+            return tuple(catalog_id(self.name, rid) for rid in (live(self.name) or []))
         return self.default_models
 
     def probe_target(self, environ: Mapping[str, str] | None = None) -> str:
@@ -130,6 +206,8 @@ class Provider:
 
     def usable(self, environ: Mapping[str, str] | None = None) -> bool:
         """Endpoint and model list are known. Keys are checked separately."""
+        if self.local:
+            return bool(self.models(environ))
         return bool(self.resolve_base_url(environ)) and bool(self.models(environ))
 
 
@@ -206,6 +284,18 @@ PROVIDERS: dict[str, Provider] = {
         name="freerouter", label="FreeRouter", key_list_var="FREEROUTE_API_KEY", key_prefix=None,
         base_url="https://free-router-olive.vercel.app/v1", base_url_var="FREEROUTE_BASE_URL",
         default_models=catalog_ids("freerouter"), probe_model="fr-fast",
+    ),
+    # Local servers (Mission 12). OpenAI-compatible chat completions on this machine, no key. Ollama documents
+    # response_format; schema is still checked locally, and a model that ignores it is repaired like any other. A cold local
+    # model loads for tens of seconds before its first token, so the silence limit is long; pacing is not a vendor quota.
+    "ollama": Provider(
+        name="ollama", label="Ollama", key_list_var="OLLAMA_API_KEY", key_prefix=None, base_url=None,
+        local=True, rpm=600, silence_s=300.0, max_tokens_cap=8192,
+    ),
+    # vLLM serves one model per process with a fixed window (--max-model-len); prompt plus max_tokens must fit inside it.
+    "vllm": Provider(
+        name="vllm", label="vLLM", key_list_var="VLLM_API_KEY", key_prefix=None, base_url=None,
+        local=True, rpm=600, silence_s=300.0, max_tokens_cap=8192,
     ),
 }
 DEFAULT_PROVIDER = "nim"

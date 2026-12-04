@@ -260,6 +260,28 @@ curl -s localhost:8010/api/missions
 
 Polling, answering, stopping and artifacts are the same as for turns.
 
+## Local inference (Ollama, vLLM, LLMFit)
+
+Slow work answers `202` with a job; poll `GET /api/local/jobs/{id}` (status `queued`, `running`, `succeeded`, `failed` or
+`cancelled`, `progress` 0..1 or null, `detail`, the last 120 `log` lines) and stop it with `POST /api/local/jobs/{id}/cancel`.
+Model ids are checked against a strict pattern before they reach a command line.
+
+| Route | What it does |
+|---|---|
+| `GET /api/local/status[?refresh=true]` | Device (OS, chip, memory, GPU backend), each runtime's install state, version, install plan and server state, recent jobs |
+| `POST /api/local/install` `{runtime: ollama\|vllm\|llmfit}` | Runs the install plan for this device (409 with the reason when it cannot run here) |
+| `POST /api/local/ollama/start` `{context_length?}` / `POST /api/local/ollama/stop` | Start `ollama serve` with that window; stop only a server Prophet started |
+| `POST /api/local/ollama/pull` `{model}` | Download a tag or `hf.co/<user>/<repo>:<quant>`; switches the Ollama provider on when done |
+| `POST /api/local/ollama/delete` `{model}` | Remove a downloaded model |
+| `POST /api/local/vllm/download` `{model}` | Download a Hugging Face repo's weights into the HF cache |
+| `POST /api/local/vllm/serve` `{model, max_model_len?}` | Download if needed, then serve it (stops the running model first); switches vLLM on |
+| `POST /api/local/vllm/stop` / `POST /api/local/vllm/delete` `{model}` | Stop Prophet's vLLM server; delete a model's cached files |
+| `GET /api/local/llmfit?use_case=&runtime=&min_fit=&capability=&known_only=&q=&limit=` | LLMFit's ranking for this machine, each row with `ollama_tag` and `vllm_id` resolved |
+
+Local models appear in `GET /api/settings` under the `ollama` and `vllm` providers (`local: true`) with ids
+`ollama/<tag>` and `vllm/<repo>`; each model has `servable` (its server offers it now). Pass that id as `model` when
+starting a mission or a notebook turn.
+
 ## Introspection
 
 | route | purpose |

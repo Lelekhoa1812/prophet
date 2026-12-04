@@ -253,11 +253,13 @@ def build_body(model: str, messages: Sequence[Mapping[str, Any]], opts: _Opts, s
                provider: Provider = _NIM) -> dict:
     """The wire body for one attempt (NIM.md §3). Always streams upstream. Provider fields only change what differs."""
     max_tokens = opts.max_tokens or MAX_TOKENS_DEFAULT
+    if provider.max_tokens_cap:
+        max_tokens = min(max_tokens, provider.max_tokens_cap)
     is_glm = provider.nim_extras and "glm" in model
     if is_glm:
         max_tokens = max(max_tokens, GLM_MIN_TOKENS)
     body: dict[str, Any] = {
-        "model": model,
+        "model": provider.wire(model),
         "messages": [dict(m) for m in messages],
         provider.token_param: max_tokens,
         "stream": True,
@@ -269,6 +271,13 @@ def build_body(model: str, messages: Sequence[Mapping[str, Any]], opts: _Opts, s
         body["chat_template_kwargs"] = {"enable_thinking": False}
     if is_glm:
         body["reasoning_effort"] = "low"
+    if provider.local and opts.thinking is False:
+        # Thinking models (Qwen3, DeepSeek-R1 distills) spend minutes reasoning on a local GPU. vLLM passes the switch to the
+        # chat template; Ollama's OpenAI endpoint takes reasoning_effort "none" (research notes, ollama.md).
+        if provider.name == "vllm":
+            body["chat_template_kwargs"] = {"enable_thinking": False}
+        else:
+            body["reasoning_effort"] = "none"
     if opts.tools:
         body["tools"] = [
             {"type": "function", "function": {
@@ -887,7 +896,7 @@ class NimClient:
             with self.http.stream("POST", "/chat/completions",
                                   headers={"authorization": f"Bearer {key}", "accept": "text/event-stream",
                                           **dict(self.provider.extra_headers)},
-                                  json={"model": model, "messages": [{"role": "user", "content": "ping"}],
+                                  json={"model": self.provider.wire(model), "messages": [{"role": "user", "content": "ping"}],
                                         self.provider.token_param: 4 if self.provider.nim_extras else 64,
                                         "stream": True},
                                   timeout=_timeout(30.0)) as r:

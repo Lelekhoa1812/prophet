@@ -7,7 +7,7 @@ export type SelectableModel = { id: string; label: string; provider: string; pro
 export function selectableModels(providers: CatalogProvider[]): SelectableModel[] {
   return providers.flatMap((p) =>
     p.enabled && p.ready
-      ? p.models.filter((m) => m.enabled).map((m) => ({ id: m.id, label: m.label, provider: p.name, providerLabel: p.label }))
+      ? p.models.filter((m) => m.enabled && m.servable !== false).map((m) => ({ id: m.id, label: m.label, provider: p.name, providerLabel: p.label }))
       : [],
   );
 }

@@ -25,6 +25,8 @@ import { WINDOWS } from "../lib/usage";
 import { cn, formatBytes } from "../lib/utils";
 import { BudgetEditor } from "./BudgetEditor";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { LocalProviderPanel } from "./LocalProviderPanel";
+import { ThemeToggle } from "./ThemeToggle";
 import { Button, Card, IconButton, Spinner } from "./ui";
 
 // Plain-language labels for every numeric setting. The server owns the bounds and defaults; this only says what each one does.
@@ -152,7 +154,10 @@ export function SettingsModal({ open, onClose, onDataChanged }: { open: boolean;
             <SettingsIcon aria-hidden="true" className="size-5 text-sand-1" />
             Settings
           </h2>
-          <IconButton ref={closeButton} label="Close" icon={<X aria-hidden="true" className="size-5" />} onClick={onClose} />
+          <div className="flex items-center">
+            <ThemeToggle />
+            <IconButton ref={closeButton} label="Close" icon={<X aria-hidden="true" className="size-5" />} onClick={onClose} />
+          </div>
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
@@ -353,7 +358,7 @@ function KeysSection({ view, onPatch, onSaved }: { view: SettingsView; onPatch: 
     <Section
       id={headingId}
       title="Model providers"
-      description="Turn on each provider you have a valid key for. Several can be on at once. The planner skips disabled providers, disabled models and invalid keys. Keys are never shown in full."
+      description="Turn on each provider you have a valid key for, or run models on this device with Ollama or vLLM. Several can be on at once. The planner skips disabled providers, disabled models and invalid keys. Keys are never shown in full."
     >
       <div className="grid gap-4">
         <div className="grid gap-1.5">
@@ -398,6 +403,7 @@ function KeysSection({ view, onPatch, onSaved }: { view: SettingsView; onPatch: 
                 )}
               >
                 {p.label}
+                {p.local && <span className="rounded-full bg-night-2 px-2 py-0.5 text-micro text-sand-1">On device</span>}
                 {p.enabled && <span className="rounded-full bg-ok/15 px-2 py-0.5 text-micro text-ok">Enabled</span>}
               </button>
             );
@@ -411,7 +417,11 @@ function KeysSection({ view, onPatch, onSaved }: { view: SettingsView; onPatch: 
             aria-labelledby={`${headingId}-tab-${current.name}`}
             className="grid gap-4 border-t border-sand-2/15 pt-4"
           >
-            <ProviderPanel key={current.name} provider={current} budgets={view.llm.budgets ?? {}} onPatch={onPatch} onSaved={onSaved} />
+            {current.local ? (
+              <LocalProviderPanel key={current.name} provider={current} onSaved={onSaved} />
+            ) : (
+              <ProviderPanel key={current.name} provider={current} budgets={view.llm.budgets ?? {}} onPatch={onPatch} onSaved={onSaved} />
+            )}
           </div>
         )}
       </div>

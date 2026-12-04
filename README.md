@@ -157,6 +157,11 @@ Open <http://127.0.0.1:8010>, choose **Notebook**, attach a file and ask a quest
 
 The port is set by `PROPHET_API_PORT`. Data lives in `data/` by default; set `PROPHET_HOME` to move it, for example to try Prophet on a scratch folder.
 
+**Run models on this device (optional).** Settings, Model providers, then **Ollama** or **vLLM**. Prophet detects the machine
+(OS, chip, memory, GPU backend) and offers the matching installer, starts and stops the server, downloads a model you name
+or one you click in the **LLMFit** list of models that fit your hardware, and plans with it once the server answers. See
+[docs/prophet/LOCAL_INFERENCE.md](docs/prophet/LOCAL_INFERENCE.md).
+
 ## How it works
 
 ```mermaid
@@ -177,6 +182,7 @@ A durable goal loop plans, acts and evaluates. Each model decision and tool resu
 | Area | Location |
 |---|---|
 | Model access, key pool, failover, schema-bound output | `src/prophet_agent/nim/` |
+| Local inference: device detection, installers, Ollama, vLLM, LLMFit | `src/prophet_agent/local_llm/` |
 | Durable runtime, event log, ledger, questions | `src/prophet_agent/runtime/` |
 | Notebooks, sources, kept tables | `src/prophet_agent/notebooks.py` |
 | Forecast maths and TimesFM 3 | `src/prophet_agent/forecast/` |
@@ -191,6 +197,7 @@ A durable goal loop plans, acts and evaluates. Each model decision and tool resu
 - [API.md](API.md): HTTP routes and the MCP server.
 - [docs/prophet/ARCHITECTURE.md](docs/prophet/ARCHITECTURE.md): locked design decisions, including the licence gate.
 - [docs/prophet/GOAL.md](docs/prophet/GOAL.md): completion criteria and the evidence behind them.
+- [docs/prophet/LOCAL_INFERENCE.md](docs/prophet/LOCAL_INFERENCE.md): Ollama, vLLM and LLMFit on your own machine.
 
 ## Development
 

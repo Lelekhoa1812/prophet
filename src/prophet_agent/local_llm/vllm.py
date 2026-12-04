@@ -1,0 +1,239 @@
+"""vLLM: model download with byte progress, ``vllm serve`` start and stop, status.
+
+Motivation vs Logic
+Motivation: vLLM serves one model per process and downloads weights from Hugging Face on first start, silently, for minutes.
+A person needs to see the download, know when the server can answer, and switch models without a terminal.
+Logic: downloads go through huggingface_hub's ``snapshot_download`` into the shared HF cache (HF_HOME) in a worker thread,
+while this job polls the bytes on disk against the repo's file sizes for progress. ``serve`` starts the installed ``vllm``
+binary (vllm-metal's venv on Apple silicon, Prophet's venv elsewhere) on 127.0.0.1:8000 with ``--served-model-name`` set to the
+repo id, streams its log into the job, and is ready when /v1/models lists the model. One server at a time: starting another
+model stops the running one first. VLLM_BASE_URL points Prophet at a server it did not start.
+"""
+from __future__ import annotations
+
+import json
+import os
+import signal
+import subprocess
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+from . import paths
+from .device import env_path
+
+DEFAULT_PORT = 8000
+DEFAULT_MAX_LEN = 32768
+STATE_FILE = "vllm_server.json"
+WEIGHT_PATTERNS = ["*.json", "*.safetensors", "*.model", "*.txt", "*.jinja", "tokenizer*", "*.tiktoken", "*.py"]
+
+
+def base_url() -> str:
+    return (os.environ.get("VLLM_BASE_URL") or f"http://127.0.0.1:{DEFAULT_PORT}").rstrip("/").removesuffix("/v1")
+
+
+def served_models() -> list[str] | None:
+    """Ids the server lists, or None when no server answers."""
+    try:
+        r = httpx.get(base_url() + "/v1/models", timeout=2.0)
+        if r.status_code != 200:
+            return None
+        return [m.get("id") for m in r.json().get("data") or [] if m.get("id")]
+    except (httpx.HTTPError, ValueError):
+        return None
+
+
+def _state() -> dict:
+    try:
+        return json.loads((paths.root() / STATE_FILE).read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _alive(pid: int | None) -> bool:
+    if not pid:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def status() -> dict:
+    from .installers import installed
+    from .registry import known
+    served = served_models()
+    st = _state()
+    starting = _alive(st.get("pid")) and served is None
+    return {"installed": installed("vllm"), "running": served is not None, "starting": starting,
+            "endpoint": base_url(), "served": served or [], "managed": _alive(st.get("pid")),
+            "model": st.get("model") if _alive(st.get("pid")) else None, "max_model_len": st.get("max_model_len"),
+            "models": known("vllm"), "log": str(paths.logs_dir() / "vllm.log")}
+
+
+# -- download --------------------------------------------------------------------------------------------------------
+
+def _repo_dir(repo: str) -> Path:
+    return paths.hf_cache() / f"models--{repo.replace('/', '--')}"
+
+
+def _bytes_on_disk(folder: Path) -> int:
+    if not folder.exists():
+        return 0
+    total = 0
+    for p in folder.rglob("*"):
+        try:
+            if p.is_file() and not p.is_symlink():
+                total += p.stat().st_size
+        except OSError:
+            continue
+    return total
+
+
+def _expected_bytes(repo: str) -> tuple[int, list[str]]:
+    from fnmatch import fnmatch
+    from huggingface_hub import HfApi
+    info = HfApi().model_info(repo, files_metadata=True)
+    files = [s for s in info.siblings or [] if any(fnmatch(s.rfilename.split("/")[-1], p) for p in WEIGHT_PATTERNS)]
+    return sum(int(s.size or 0) for s in files), [s.rfilename for s in files]
+
+
+def download(job, repo: str) -> dict:
+    """Job body: download a Hugging Face repo's weights into the HF cache with progress, then register it."""
+    from huggingface_hub import snapshot_download
+    if "/" not in repo or repo.count("/") != 1 or any(c.isspace() for c in repo):
+        raise ValueError("a vLLM model id is a Hugging Face repo such as Qwen/Qwen3-8B")
+    job.say(f"Reading {repo} on Hugging Face")
+    try:
+        total, files = _expected_bytes(repo)
+    except Exception as exc:                          # noqa: BLE001
+        raise RuntimeError(f"Hugging Face does not list {repo}: {str(exc)[:200]} (gated repos need HF_TOKEN)") from None
+    if not any(f.endswith(".safetensors") for f in files):
+        raise RuntimeError(f"{repo} has no safetensors weights; vLLM cannot load it (GGUF repos go to Ollama)")
+    job.say(f"{len(files)} files, {total / 1e9:.2f} GB")
+    before = _bytes_on_disk(_repo_dir(repo))
+    box: dict[str, Any] = {}
+
+    def work() -> None:
+        try:
+            box["path"] = snapshot_download(repo, allow_patterns=WEIGHT_PATTERNS)
+        except Exception as exc:                      # noqa: BLE001
+            box["error"] = exc
+
+    t = threading.Thread(target=work, daemon=True)
+    t.start()
+    while t.is_alive():
+        if job.cancelled:
+            job.say("Stopping; files downloaded so far stay in the cache and resume next time.")
+            job.check()
+        have = _bytes_on_disk(_repo_dir(repo))
+        if total:
+            job.set(progress=min(0.99, have / total), detail=f"{have / 1e9:.2f} of {total / 1e9:.2f} GB")
+        t.join(1.0)
+    if "error" in box:
+        raise RuntimeError(f"download failed: {str(box['error'])[:300]}")
+    job.say(f"Saved to {box['path']} ({(_bytes_on_disk(_repo_dir(repo)) - before) / 1e9:.2f} GB new)")
+    from .registry import remember
+    remember("vllm", repo, {"source": "hugging face", "size_gb": round(total / 1e9, 2)})
+    return {"model": repo, "path": box["path"], "size_gb": round(total / 1e9, 2)}
+
+
+def delete(repo: str) -> None:
+    import shutil
+    st = _state()
+    if _alive(st.get("pid")) and st.get("model") == repo:
+        raise RuntimeError("stop the vLLM server before deleting the model it serves")
+    shutil.rmtree(_repo_dir(repo), ignore_errors=True)
+    from .registry import forget
+    forget("vllm", repo)
+
+
+# -- serve -----------------------------------------------------------------------------------------------------------
+
+def _stop_pid(pid: int | None) -> None:
+    if not _alive(pid):
+        return
+    try:
+        os.killpg(pid, signal.SIGTERM)
+    except OSError:
+        os.kill(pid, signal.SIGTERM)
+    for _ in range(150):
+        if not _alive(pid):
+            return
+        time.sleep(0.1)
+    try:
+        os.killpg(pid, signal.SIGKILL)
+    except OSError:
+        pass
+
+
+def stop() -> dict:
+    st = _state()
+    if not _alive(st.get("pid")):
+        if served_models() is not None:
+            raise RuntimeError("This vLLM server was not started by Prophet; stop it where it runs.")
+        return status()
+    _stop_pid(st.get("pid"))
+    (paths.root() / STATE_FILE).unlink(missing_ok=True)
+    from prophet_agent.nim.transport import reset_shared_client
+    reset_shared_client("vllm")
+    return status()
+
+
+def serve(job, repo: str, max_model_len: int = DEFAULT_MAX_LEN, ready_s: float = 1800.0) -> dict:
+    """Job body: start ``vllm serve <repo>`` and wait until it lists the model."""
+    from .installers import installed
+    exe = installed("vllm")
+    if not exe:
+        raise RuntimeError("vLLM is not installed; press Install first")
+    if not 2048 <= max_model_len <= 262144:
+        raise ValueError("max model length must be 2048 to 262144")
+    st = _state()
+    if _alive(st.get("pid")):
+        job.say(f"Stopping the running server ({st.get('model')})")
+        _stop_pid(st.get("pid"))
+    elif served_models() is not None:
+        raise RuntimeError("Another vLLM server already answers on this port and was not started by Prophet")
+    port = base_url().rsplit(":", 1)[-1].split("/")[0]
+    argv = [exe, "serve", repo, "--host", "127.0.0.1", "--port", port, "--max-model-len", str(max_model_len),
+            "--served-model-name", repo]
+    log_path = paths.logs_dir() / "vllm.log"
+    log = open(log_path, "ab")
+    env = {**os.environ, "PATH": env_path(), "PYTHONUNBUFFERED": "1", "HF_HUB_DISABLE_PROGRESS_BARS": "1"}
+    job.say("$ " + " ".join(argv))
+    proc = subprocess.Popen(argv, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env,
+                            start_new_session=True)
+    (paths.root() / STATE_FILE).write_text(json.dumps({"pid": proc.pid, "model": repo, "max_model_len": max_model_len,
+                                                       "started_at": time.time()}))
+    job.set(progress=None, detail="Loading the model")
+    deadline = time.monotonic() + ready_s
+    offset = log_path.stat().st_size if log_path.exists() else 0
+    with open(log_path, "rb") as fh:
+        fh.seek(max(0, offset - 0))
+        while time.monotonic() < deadline:
+            for line in fh.read().decode(errors="replace").splitlines():
+                job.say(line)
+            if job.cancelled:
+                _stop_pid(proc.pid)
+                job.check()
+            served = served_models()
+            if served is not None and repo in served:
+                job.say(f"Ready: {repo} at {base_url()}/v1")
+                from prophet_agent.nim.transport import reset_shared_client
+                reset_shared_client("vllm")
+                from .registry import remember
+                remember("vllm", repo, {"source": "vllm serve"})
+                return {"model": repo, "endpoint": base_url() + "/v1"}
+            if proc.poll() is not None:
+                tail = fh.read().decode(errors="replace").splitlines()
+                for line in tail:
+                    job.say(line)
+                (paths.root() / STATE_FILE).unlink(missing_ok=True)
+                raise RuntimeError(f"vllm serve exited with code {proc.returncode}; the log above says why")
+            time.sleep(1.0)
+    _stop_pid(proc.pid)
+    raise RuntimeError(f"vllm serve was not ready within {ready_s / 60:.0f} minutes")
