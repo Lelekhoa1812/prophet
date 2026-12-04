@@ -101,3 +101,19 @@ def test_the_availability_family_counts_only_when_a_shift_was_applied_and_the_vi
         {"team": f"C{i}", "n_out": 2, "shift": -0.05, "players": [{"player": "x"}] * 3} for i in range(9)]}}
     view = st.observe_simulate(big)["auto_availability"]
     assert len(view["clubs"]) == 5 and all("players" not in c for c in view["clubs"]) and view["applied"] == 9
+
+
+def test_a_scenario_labelled_judgement_cannot_cite_a_market_price_as_its_evidence():
+    from prophet_agent.runtime import prediction_quality as pq
+
+    def sc(*rows):
+        return [{"kind": "tool", "tool": "scenario_forecast", "args": {"scenarios": list(rows)}, "result": {"ok": True}}]
+    bad = {"name": "Fed holds higher for longer", "probability": 0.3, "probability_source": "judgement",
+           "evidence": "fed-funds futures price a hold"}
+    out = pq.check_scenario_label_consistent(sc(bad))
+    assert out["ok"] is False and out["severity"] == "warn" and "Fed holds" in out["detail"]
+    fine = {**bad, "evidence": "my judgement, not market pricing"}
+    assert pq.check_scenario_label_consistent(sc(fine))["ok"] is True
+    assert pq.check_scenario_label_consistent(sc({**bad, "probability_source": "market"}))["ok"] is True
+    assert pq.check_scenario_label_consistent([]) is None
+    assert any(c["name"] == "scenario_label_consistent" for c in pq.prediction_checks(sc(bad)))

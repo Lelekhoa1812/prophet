@@ -2094,6 +2094,36 @@ def check_market_probability(history: Any) -> dict | None:
                   "and say in the answer that the probability is a judgement")
 
 
+_MARKET_CUE = re.compile(r"(?<!not )(?<!no )(?<!unlike )(?<!rather than )\b(?:futures|market[- ]implied|market pricing|priced in|"
+                         r"implied by|implied probability|polymarket|kalshi|overnight index swaps?|OIS|bookmaker)\b", re.I)
+SCENARIO_LABEL_SEVERITY = "warn"       # measured on the first live rounds before it blocks, as BAND_SEVERITY was
+
+
+def check_scenario_label_consistent(history: Any) -> dict | None:
+    """A scenario probability labelled 'judgement' does not cite a market price as its own evidence.
+
+    Round 20261204-123516 (SPX, GOLD): "Fed holds higher for longer, 30 %, judgement from fed-funds futures" and "market pricing /
+    UBS view" carried the label judgement, so the strict-gate item "scenario probabilities from a model or market where one exists"
+    could not be read from the label. Logic: the newest successful scenario_forecast; each scenario whose probability_source is
+    not market or model and whose evidence names a market price (futures, priced in, implied, a prediction market, swaps or a
+    bookmaker, unless negated) is listed. Advisory: label it 'market' and fetch the price (check_market_probability then traces
+    it), or drop the market wording from the evidence."""
+    flat = _flatten(history)
+    sc = next((h for h in reversed(flat) if isinstance(_ok_result(h, "scenario_forecast"), dict)), None)
+    if sc is None:
+        return None
+    rows = [s for s in (sc.get("args") or {}).get("scenarios") or []
+            if isinstance(s, dict) and str(s.get("probability_source") or "").strip().lower() not in ("market", "model")
+            and _MARKET_CUE.search(str(s.get("evidence") or ""))]
+    if not rows:
+        return _check("scenario_label_consistent", True, "no scenario labelled judgement cites a market price", SCENARIO_LABEL_SEVERITY)
+    named = "; ".join(f"{str(s.get('name'))[:50]} ({s.get('probability')}, evidence {str(s.get('evidence'))[:80]})" for s in rows[:4])
+    return _check("scenario_label_consistent", False,
+                  f"{len(rows)} scenario probabilities are labelled judgement while their evidence names a market price: {named}. "
+                  "Fetch the price (web_fetch or market_benchmark) and label the scenario 'market' with the page as evidence, or "
+                  "take the market wording out of the evidence and say the probability is a judgement", SCENARIO_LABEL_SEVERITY)
+
+
 def check_model_probability(history: Any) -> dict | None:
     """Every scenario probability labelled 'model' in the standing scenario forecast comes from a successful, usable
     recession_probability call of this mission and equals its probability (Mission 11, M11-4).
@@ -2701,6 +2731,7 @@ def prediction_checks(history: Any, goal: str = "", answer: str = "") -> list[di
              lambda: check_market_stated(answer, history),
              lambda: check_table_cells(answer, history), lambda: check_data_fresh(answer, history),
              lambda: check_market_probability(history), lambda: check_model_probability(history),
+             lambda: check_scenario_label_consistent(history),
              lambda: check_price_anchor(history, goal),
              lambda: check_combination_stated(answer, history), lambda: check_league_backtest_stated(answer, history),
              lambda: check_calibration_stated(answer, history), lambda: check_scenarios_traced(answer, history),
