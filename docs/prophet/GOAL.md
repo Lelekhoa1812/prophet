@@ -4340,3 +4340,6 @@ or failed) and the stored events. Attempts counted: 12 054.
   that already answers 429 on half its attempts. Not re-measured over a full round yet.
 - Probe after the change, all five chain models, seven platform schemas: 34 of 35 answered schema-valid with no fallback; the one miss was
   `chart_axes` on the main model, which has no allOf (so the change cannot have caused it) and is being re-probed; not yet explained.
+Correction to the last item of batch 5 (measured): the `chart_axes` miss on the main model was rate limiting and slowness, not a schema refusal. Three
+re-probes each ran out their 240 s budget while the transport waited out HTTP 429; a single raw attempt answered 429, 200 (28.7 s) and 429 on three keys.
+That schema is only ever sent to the vision models (`VISION_MODELS`: super-vl and nano-omni), which both answered it. No defect.
