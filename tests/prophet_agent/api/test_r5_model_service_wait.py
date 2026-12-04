@@ -45,3 +45,13 @@ def test_other_checkpoints_do_not_wait(tmp_path):
     svc, slept = _service(tmp_path)
     mid = _checkpoint(svc, "max_seconds")
     assert svc._wait_for_model_service(mid, 0) is True and slept == []
+
+
+def test_the_wait_event_carries_the_providers_message(tmp_path):
+    svc, _ = _service(tmp_path)
+    mid = svc.store.create_mission("forecast", {})
+    svc.store.set_status(mid, "checkpoint")
+    svc.store.append_event(mid, "mission.checkpoint", {"which": "model_service", "detail": "nim-exhausted: matilda: HTTP 502 (upstream error)"})
+    assert svc._wait_for_model_service(mid, 0) is True
+    wait = [e["payload"] for e in svc.store.events(mid) if e["kind"] == "mission.auto_continue_waiting"][-1]
+    assert wait["detail"] == "nim-exhausted: matilda: HTTP 502 (upstream error)"

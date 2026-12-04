@@ -530,8 +530,11 @@ class MissionService:
         if last is None or (last.get("payload") or {}).get("which") != "model_service" or self.model_service_wait_s <= 0:
             return True
         wait = min(self.model_service_wait_s * (2 ** used), MODEL_SERVICE_WAIT_MAX_S)
-        self.store.append_event(mission_id, "mission.auto_continue_waiting",
-                                {"seconds": wait, "reason": "the language model service failed; waiting before trying again"})
+        payload = {"seconds": wait, "reason": "the language model service failed; waiting before trying again"}
+        detail = (last.get("payload") or {}).get("detail")
+        if isinstance(detail, str) and detail.strip():
+            payload["detail"] = detail.strip()[:300]       # what the provider said (redacted at the checkpoint), so a wait is explained
+        self.store.append_event(mission_id, "mission.auto_continue_waiting", payload)
         deadline = self._clock() + wait
         while (left := deadline - self._clock()) > 0:
             self._sleep(min(5.0, left))
