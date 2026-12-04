@@ -306,7 +306,10 @@ function OllamaServer({ status, busy, onStart, onStop }: {
       {status.loaded.length > 0 && (
         <ul className="grid gap-1 text-caption text-sand-1">
           {status.loaded.map((m) => (
-            <li key={m.name}>In memory: <span className="font-mono text-sand-0">{m.name}</span> · {m.vram_gb} GB on the GPU{m.context_length ? ` · ${m.context_length.toLocaleString("en-AU")} tokens` : ""}</li>
+            <li key={m.name}>In memory: <span className="font-mono text-sand-0">{m.name}</span> · {m.vram_gb} GB on the GPU{m.context_length ? ` · ${m.context_length.toLocaleString("en-AU")} tokens` : ""}
+              {m.context_length && status.context_length && m.context_length < status.context_length && (
+                <span className="text-ember"> · smaller than the {(status.context_length / 1024).toFixed(0)}K requested: this model was trained for {m.context_length.toLocaleString("en-AU")} tokens, so longer prompts are cut</span>
+              )}</li>
           ))}
         </ul>
       )}
