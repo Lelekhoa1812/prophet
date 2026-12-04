@@ -49,3 +49,20 @@ def test_a_central_bank_buying_row_in_tonnes_written_t_is_not_a_total_of_the_pri
     row = "| Central bank buying | WGC quarterly net purchases | Q3 2026: 321 t (total est.); Jan-Sep: 675 t (+6% YoY) | Researched |"
     assert grounding.claimed_totals(row) == []
     assert grounding.claimed_totals("The total over the horizon is 52,000 dollars.") != []
+
+
+def test_the_label_of_a_range_is_not_a_teams_probability_and_the_repair_names_the_stored_settings():
+    """Round 20261204-210500 (EPL): '(10-90% 73-89)' gave '90%' for Arsenal; and 'half-life 180 days' (stored: 365) stayed through the
+    repair. Synthetic simulation."""
+    from prophet_agent.runtime import contracts, goal
+    sim = {"kind": "tool", "tool": "simulate_season", "args": {}, "result": {"ok": True},
+           "full": {"teams": [{"team": "Arsenal", "title": 0.703, "top4": 0.992, "relegation": 0.0}],
+                    "settings": {"half_life_days": 365.0, "market_weight": 1.0, "xg_weight": 1.0, "prior_sd": 0.5}}}
+    ok = "- **Arsenal**: expected final **81.2** points (10-90% 73-89); title probability **70.3%**; top-four **99.2%**"
+    assert contracts._team_probabilities(ok, [sim]) == []
+    bad = "- **Arsenal**: title probability **90%**"
+    assert contracts._team_probabilities(bad, [sim]) != []
+    hint = pq.setting_hint([sim], ["180"])
+    assert "half life days 365" in hint and "market weight 1" in hint
+    assert pq.setting_hint([sim], []) == "" and pq.setting_hint([], ["180"]) == ""
+    assert "half life days 365" in goal._repair_messages("g", [sim], goal.Memo(), "half-life 180 days", ["180"])[1]["content"]

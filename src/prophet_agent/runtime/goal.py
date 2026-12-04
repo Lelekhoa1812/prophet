@@ -1856,6 +1856,7 @@ def _repair_messages(goal: str, history: list[dict], memo: Memo, answer: str, ba
     system = prompts.current("evaluator").text
     user = (f"Goal:\n{goal}\n\n{context + chr(10) + chr(10) if context else ''}{_evidence_block(history, memo)}\n\n"
             f"Your draft answer:\n{answer}\n\n"
+            f"{prediction_quality.setting_hint(history, bad)}"
             f"These figures in the draft do not appear in the evidence: {', '.join(bad)}. Rewrite the answer and remove "
             "each of them, row numbers included. Describe a row in words if the evidence gives no number for it. Use only "
             "figures that appear in the evidence above, and say plainly when a figure is not available. Return the "

@@ -2678,6 +2678,10 @@ def _team_probabilities(text: str, obs: list) -> list[dict]:
         line = _QUOTED_FIGURES.sub(" ", line)
         for m in _PERCENT.finditer(line):
             token = m.group(1)
+            # Round 20261204-210500 (EPL): "expected final 81.2 points (10-90% 73-89)" gave "90%" for Arsenal, the label of a range;
+            # a percentage that closes a range ("10-90%", "10 to 90%") is not a team's probability.
+            if re.search(r"\d\s*(?:[-\u2013\u2014]|to)\s*$", line[max(0, m.start(1) - 6):m.start(1)]):
+                continue
             if not any(_matches_value(token, 100 * v) for v in probs[team]):
                 return [_check("answer_team_probability", False,
                                f"the answer gives {token}% for {team} ({line.strip()[:120]}), but the simulation's "

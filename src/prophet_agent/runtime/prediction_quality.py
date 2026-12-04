@@ -1595,6 +1595,29 @@ def _delivered_points(history: Any) -> list[float] | None:
     return None
 
 
+def setting_hint(history: Any, bad: list[str]) -> str:
+    """A sentence naming the settings the newest season simulation was fitted with, when a figure the answer states is not in the evidence.
+
+    Round 20261204-210500 (EPL): the answer wrote "half-life 180 days" in its first draft, the stored setting was 365, and the repair
+    ("remove each figure") left it in, so the mission ended partial on 180. The stored settings are the figures to state. "" without
+    a simulation or without a figure to repair."""
+    if not bad:
+        return ""
+    for h in reversed(_flatten(history)):
+        if _ok_result(h, "simulate_season") is None:
+            continue
+        full = h.get("full") if isinstance(h.get("full"), dict) else {}
+        res = h.get("result") if isinstance(h.get("result"), dict) else {}
+        st = next((x.get("settings") for x in (full, res) if isinstance(x.get("settings"), dict)), None)
+        if not st:
+            return ""
+        parts = [f"{k.replace('_', ' ')} {st[k]:g}" for k in ("half_life_days", "market_weight", "xg_weight", "prior_sd")
+                 if isinstance(st.get(k), (int, float)) and not isinstance(st.get(k), bool)]
+        return ("The season simulation was fitted with " + ", ".join(parts) + " (its stored settings): where the draft names a setting, "
+                "write that value. ") if parts else ""
+    return ""
+
+
 def market_sentence(history: Any) -> str:
     """One paragraph, written from stored figures alone, on what the market prices and how the forecast compares.
 
