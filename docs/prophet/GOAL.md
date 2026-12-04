@@ -4368,3 +4368,8 @@ M13-3 checked in the browser pane (2026-12-04, isolated instance): the provider 
 installed version, the running server, the loaded model with its real window (40,960 tokens) and a note when it is smaller than the 64K
 asked for, the model list with a Use switch, and the LLMFit list with scores, speed, memory, context, a Download button and an
 "On this device" marker. Not yet checked: a download or install started from the page, mobile width, dark mode, the vLLM tab with a server up.
+
+vLLM run on c128fa9 (2026-12-04, 64K served, Ollama unloaded first so memory was free: the serve needed no window retry): 147 of 147
+model calls answered 200, 138 calls logged in an hour, average 246 completion tokens, vLLM generating 4 to 12 tok/s. The mission used
+its 1,800 s part allowance on 7 tool calls and 72 delegated calls and checkpointed ("budget spent while reading"), not an error.
+Repair (M13-2): a mission on an `ollama/` or `vllm/` model gets 3x the part allowance, once, capped at 4 hours.
