@@ -1180,16 +1180,36 @@ def _read_families(flat: list[dict], domain: str) -> set[str]:
         # remaining fixtures, and the check still asked for four researched families, found three and ended the mission partial
         # while two research lanes failed. What the season simulation was fitted on counts as read by construction, the way a
         # driver_scan row counts as tested: earlier seasons, the market's prices, and the remaining fixtures.
+        # Round 20261203-171752 (EPL): the lead recorded the management family, and chance quality, squad and transfers and
+        # availability stayed partial while two research lanes could not reach a page. The same rule now reads what the tool
+        # actually fitted, not only what the call's arguments named: `settings.signals` holds the rows per signal in the fit
+        # (goals, xg, market, market_fixtures) and the earlier-season matches. The tool attaches this season's xG and closing
+        # prices itself when the results file carries scores only (_auto_signals), so a lead that named neither still had them
+        # in the ratings, and chance_quality was the missing fourth family.
         for h in flat:
-            if _ok_result(h, "simulate_season") is None or not isinstance(h.get("args"), dict):
+            res = _ok_result(h, "simulate_season")
+            if res is None or not isinstance(h.get("args"), dict):
                 continue
             a = h["args"]
-            if isinstance(a.get("history"), list) and len([x for x in a["history"] if x]) >= 2:
+            full = h.get("full") if isinstance(h.get("full"), dict) else res
+            settings = full.get("settings") if isinstance(full, dict) else None
+            signals = settings.get("signals") if isinstance(settings, dict) else None
+            signals = signals if isinstance(signals, dict) else {}
+            xg = signals.get("xg")
+            market = signals.get("market")
+            market_fixtures = signals.get("market_fixtures")
+            history = signals.get("history_matches")
+            if (isinstance(a.get("history"), list) and len([x for x in a["history"] if x]) >= 2) or \
+                    (isinstance(history, (int, float)) and history > 0):
                 out.add("multi_season_strength")
             if a.get("fixtures"):
                 out.add("fixture_load")
-            if (isinstance(a.get("market_weight"), (int, float)) and a["market_weight"] > 0) or a.get("outright"):
+            if (isinstance(a.get("market_weight"), (int, float)) and a["market_weight"] > 0) or a.get("outright") or \
+                    (isinstance(market, (int, float)) and market > 0) or \
+                    (isinstance(market_fixtures, (int, float)) and market_fixtures > 0):
                 out.add("market_prices")
+            if isinstance(xg, (int, float)) and xg > 0:
+                out.add("chance_quality")
     return out
 
 
