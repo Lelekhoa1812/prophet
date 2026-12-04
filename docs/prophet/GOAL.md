@@ -4403,3 +4403,14 @@ the Gameweek 13 snapshot, no modelling of future injuries or returns. Strict shi
 Sub-agents still do little: met 0 of 7 (AURATE), 0 of 5 (EPL), 2 of 7 (GOLD), 0 of 5 (SPX); queries failing everywhere 14 to 58 %.
 Open: market-sourced scenario probabilities in AURATE and SPX; EPL management and transfer depth (no keyless structured source found); sub-agent
 usefulness; the lead writing figures from memory in long answers (caught correctly by the unverified-figures check).
+
+### Mission 13, vLLM run 4 (2026-12-04, on 717a03e): partial, stalled
+
+Measured: 44 minutes, 235 vLLM calls, 19 tool calls started (9 done, 1 refused, 9 failed), 153 delegated calls, ended `partial` ("stalled"); the
+answer's 4.85 % central path came from no result. Failures were source names and parameters the model invented (rba, rba_interest_rates,
+a web address that 404ed): 1318443 resolves a unique near-miss source key. Earlier in the same mission the transport dropped to plain
+JSON mode after two refused replies and vLLM wrote whitespace to the token cap (twice, 20 minutes): 717a03e keeps strict decoding on
+local servers, expands the planner rule for guidance (4 of 4 replies carried args) and starts vLLM with disable_any_whitespace.
+Reading: the harness path is now sound (every model call answered, no transport failure, no runaway), and the 4-bit Qwen3-30B-A3B
+base model, thinking off, is too weak a planner for this harness: it guesses sources, repeats steps and states a figure from no result.
+Next: LLMFit's tool-use list names Qwen3-30B-A3B-Instruct-2507 (the non-thinking release): download and test it through the same path.
