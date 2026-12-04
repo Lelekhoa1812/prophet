@@ -3848,7 +3848,12 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 obs["verdicts"] = verdicts          # derived from stored results, so a replay derives the same
         history.append(obs)
 
-        if (obs.get("kind") == "tool" and _stalled(history, cfg.stall_window)) or _delegate_loop(history):
+        # A sub-agent that re-sends a call it already made gets nothing new from it, so its first refused repeat is the stall,
+        # not its third. Round 20261205-080945, AURATE a2: five identical web_fetch calls, each answered with the repeat note,
+        # then a partial report at its 29th step. A repeat that was itself rejected is not charged, so the rule below keeps it.
+        repeat_now = (cfg.depth > 0 and obs.get("kind") == "tool" and obs.get("repeat_of") is not None
+                      and not obs.get("rejected"))
+        if (obs.get("kind") == "tool" and (repeat_now or _stalled(history, cfg.stall_window))) or _delegate_loop(history):
             if cfg.depth == 0 and cfg.auto_delegate and stuck and not any(h.get("kind") == "stall_rescue" for h in history):
                 # The first stall is not the end: the next checklist item goes to a fresh analyst, and only a second stall
                 # stops the run (live retail: four identical diagnostics cells ended the mission at 11 calls, no forecast).

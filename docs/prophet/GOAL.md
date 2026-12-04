@@ -4502,3 +4502,15 @@ The sub-agent repairs did not move the numbers that matter. Repeat stops: AURATE
 Met share: GOLD 0 of 23 (17 other, 2 out of steps, 1 no report; 101.6 min), AURATE 0 of 12, EPL 0 of 3, SPX 1 of 7. Lanes now read
 read_observation (345 AURATE, 805 GOLD calls), so they follow the note; they still repeat. Next: find why a lane that has read its
 earlier result still sends the same call, and why GOLD's lanes exhaust their budget without meeting the brief.
+
+### Mission 12, batch 96 (sub-agent lifecycle from a shipped agent; the first refused repeat is the stall)
+
+Method: the Claude Code 2.1.304 binary was read through its embedded strings (REA inventory of 5,206 entries; the CLI module was not on the page read). Findings, labelled observed, inferred and unknown, are in `SUBAGENT_LIFECYCLE.md`. The observed limits: spawn depth 3, 20 concurrent sub-agents, a 5-minute stall timeout for async agents, continuation by agent id, and a schema-bound final answer for workflow sub-agents.
+
+Audit of round 20261205-080945 (on 4f0883e): AURATE, GOLD and SPX done_verified while sub-agent briefs were met in 0 of 5 lanes each; EPL partial_unverified (one figure, "1.08"; 1 of 4 lanes met). Repeat stops: 3 per lane in AURATE and GOLD. Lane a2 in AURATE re-sent the same web_fetch (args of step 19) at steps 23, 24, 25, 27 and 29, each answered with the repeat note, then ended partial at its 29th step. The stall rule needed three identical outcomes and then up to two pivots.
+
+Repair: `runtime/goal.py`, lane loop. A sub-agent's first refused repeat counts as the stall and brings the pivot at once (a rejected repeat is not charged and keeps the old rule). Test: `test_a_sub_agent_is_turned_back_at_its_first_repeat_not_its_third` (fails on the old code). Gate 4201 passed, 6 skipped (scripts/check.sh, exit 0, 430.7 s).
+
+Not changed, and for the owner to decide: the strict gate counts the lead's verdict, not lane briefs met, so three rounds of done_verified can coexist with 0 met lanes. Changing the ship criterion waits for the owner.
+
+Next: audit the first round on this commit against the 15-per-round repeat-stop baseline and count met lanes; then the sibling-scope line in the brief.

@@ -255,3 +255,17 @@ def test_a_fund_flow_date_in_a_driver_row_is_not_the_end_of_the_target_series():
     names = lambda a: {c["name"] for c in contracts.check_answer(a, hist) if not c["ok"]}
     assert "answer_data_end" not in names(row)
     assert "answer_data_end" in names(bad)
+
+
+def test_a_sub_agent_is_turned_back_at_its_first_repeat_not_its_third(store):
+    # Round 20261205-080945, AURATE a2: after the repeat note the lane sent the same web_fetch five more times before its
+    # partial report. The first refused repeat now brings the pivot, so one call is run and one is refused before the turn.
+    call = {"action": "call_tool", "tool": "web_research", "args": ARGS, "rationale": "search"}
+    verdict = {"verdict": "not_met", "answer": "", "reason": "the minutes were not found"}
+    obs, _ = _run(store, [dict(call) for _ in range(11)], [verdict])
+    ev = obs["evidence"]
+    first = next(i for i, h in enumerate(ev) if h.get("kind") == "pivot")
+    refused = [h for h in ev[:first] if h.get("repeat_of") is not None]
+    assert len(refused) == 1, [(h.get("kind"), h.get("repeat_of")) for h in ev[:first]]
+    assert sum(1 for h in ev if h.get("kind") == "tool" and h.get("repeat_of") is None) == 1
+    assert obs["status"] == "partial", obs["status"]
