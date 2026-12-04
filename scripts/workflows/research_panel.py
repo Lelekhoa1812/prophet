@@ -25,6 +25,7 @@ import collections
 import json
 import sys
 import time
+import urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
@@ -176,6 +177,27 @@ def _subagent_health(mission: dict) -> dict | None:
         return {"error": f"{type(exc).__name__}: {exc}"[:200]}
 
 
+OUTAGE_SECONDS = 600     # how long a poll waits for the API to come back before the mission is recorded as an error
+
+
+def _poll(tid: str, record: dict) -> dict:
+    """The mission, read from the API; a refused or reset connection is waited out for up to OUTAGE_SECONDS.
+
+    Round 20261204-132101 (AURATE): the API was restarted while the mission ran (a commit by another session), the poll got
+    "Connection refused", and the panel recorded an error with no final status after 46.5 minutes, though the other three
+    missions finished. A restart is an outage to wait through, not the mission's failure; the outage is recorded."""
+    deadline = time.time() + OUTAGE_SECONDS
+    while True:
+        try:
+            return call("GET", f"/api/missions/{tid}?after=0")
+        except (urllib.error.URLError, ConnectionError, TimeoutError) as exc:
+            if time.time() > deadline:
+                raise
+            record["api_outages"] = record.get("api_outages", 0) + 1
+            record["last_outage"] = f"{type(exc).__name__}: {exc}"[:120]
+            time.sleep(POLL_SECONDS)
+
+
 def run_one(key: str, out_root: Path) -> dict:
     spec = PANEL[key]
     started = datetime.now()
@@ -194,7 +216,7 @@ def run_one(key: str, out_root: Path) -> dict:
         continues = answers = refused = 0
         mission: dict = {}
         while True:
-            mission = call("GET", f"/api/missions/{tid}?after=0")
+            mission = _poll(tid, record)
             status = mission.get("status")
             if status in ("created", "running"):
                 if time.time() > deadline:
