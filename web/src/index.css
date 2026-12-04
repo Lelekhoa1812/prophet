@@ -179,3 +179,23 @@ html[data-theme="light"] {
   outline: 2px solid var(--color-ember);
   outline-offset: 1px;
 }
+
+/* Question card: each step slides in a few pixels from the side it was reached from. Reduced motion turns it off above. */
+@keyframes step-in-fwd {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+@keyframes step-in-back {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+}
+.step-in-fwd {
+  animation: step-in-fwd 0.22s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.step-in-back {
+  animation: step-in-back 0.22s cubic-bezier(0.2, 0.7, 0.2, 1);
+}

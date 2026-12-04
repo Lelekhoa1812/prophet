@@ -33,8 +33,13 @@ Mode: Operate. Precision and restraint carry the identity; the starfield is the 
 ## Components
 
 - Buttons: shadcn-style primitives (variant and size via class-variance-authority), 40 px minimum target on touch.
-- Question card: a bordered card on ember-soft, one question per block, options as native buttons in a group
-  (arrow keys move focus, Enter or Space selects). Multi-select uses checkboxes.
+- Question card: one card, one question at a time, modelled on Claude's own question flow. A header chip, "2 of 4" with
+  back and forward arrows, and a segmented progress rail (a segment opens only up to the first unanswered question).
+  Options are numbered rows (press 1 to 9); a choice by mouse or touch on a single-choice question moves on after a
+  short beat, a keyboard arrow never does (Enter moves on). Multi-select uses checkboxes and a Next button. "Something
+  else" opens a text field. Skip is per question. Two or more questions end on a review step (each answer with a Change
+  button) and only that step sends. One question has no rail and no review. Native radios and checkboxes sit under the
+  styled rows, so arrow keys, focus rings and screen readers work; the step heading takes focus after a move.
 - Transcript rows: step kind as a small label (Plan, Act, Evaluate, Ask), the planner's rationale as the text, and tool
   results in mono. No avatars, no bubbles.
 - Status: a dot plus a word. Never colour alone.
