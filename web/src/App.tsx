@@ -94,7 +94,7 @@ export default function App() {
   // The composer's model belongs to the session on screen. A choice made there is kept for that session; otherwise the
   // session uses the model it was started with. A blank new session starts on the last model used.
   const catalog = useModelCatalog();
-  const [notebookModel, setNotebookModel] = useState<{ notebookId: string; modelId: string | null | undefined } | null>(null);
+  const [notebookModel, setNotebookModel] = useState<{ notebookId: string; modelId: string | null | undefined; fresh?: boolean } | null>(null);
   const sessionKey = selectedNotebookId ? `n:${selectedNotebookId}` : selectedId ? `c:${selectedId}` : null;
   // undefined: nothing to read yet (a blank session, or one still loading). null: the session used the default chain.
   const recordedId = selectedNotebookId
@@ -104,7 +104,11 @@ export default function App() {
     : mission && mission.id === selectedId
       ? recordedModelOf(mission.budget)
       : undefined;
-  const { model, choose: chooseModel } = useSelectedModel(catalog.selectable, { key: sessionKey, recordedId });
+  const { model, choose: chooseModel } = useSelectedModel(catalog.selectable, {
+    key: sessionKey,
+    recordedId,
+    fresh: selectedNotebookId ? notebookModel?.notebookId === selectedNotebookId && notebookModel.fresh === true : false,
+  });
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const menuButton = useRef<HTMLButtonElement>(null);

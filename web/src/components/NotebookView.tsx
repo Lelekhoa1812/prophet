@@ -64,7 +64,7 @@ export function NotebookView({
   model: SelectableModel | null;
   onSelectModel: (id: string) => void;
   // Reports the model this notebook's latest question used, so the composer shows this notebook's own model.
-  onRecordedModel: (recorded: { notebookId: string; modelId: string | null | undefined }) => void;
+  onRecordedModel: (recorded: { notebookId: string; modelId: string | null | undefined; fresh?: boolean }) => void;
   onOpenSettings: () => void;
   // Opens another notebook, with the text a fork offers back in its message box.
   onOpenNotebook: (id: string, prefill: string) => void;
@@ -81,6 +81,8 @@ export function NotebookView({
   const input = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const turnCount = notebook?.turns.length ?? 0;
+  // The hook clears the old notebook one render late, so a notebook of another id is not this one's.
+  const loaded = notebook?.id === notebookId;
 
   const changed = useCallback(() => {
     refresh();
@@ -98,10 +100,10 @@ export function NotebookView({
   // The newest question that recorded a model is the one this notebook is using. A notebook with questions but no
   // recorded model used the default chain (null). Undefined means it has no questions yet, or is still loading.
   const recordedModelId =
-    notebook && notebook.turns.length > 0 ? ([...notebook.turns].reverse().find((t) => t.model)?.model ?? null) : undefined;
+    notebook && loaded && notebook.turns.length > 0 ? ([...notebook.turns].reverse().find((t) => t.model)?.model ?? null) : undefined;
   useEffect(() => {
-    onRecordedModel({ notebookId, modelId: recordedModelId });
-  }, [notebookId, recordedModelId, onRecordedModel]);
+    onRecordedModel({ notebookId, modelId: recordedModelId, fresh: loaded && turnCount === 0 });
+  }, [notebookId, recordedModelId, onRecordedModel, loaded, turnCount]);
 
   // A notebook opened by a fork starts with the forked message in the box.
   useEffect(() => {

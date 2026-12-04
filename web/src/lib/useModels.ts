@@ -94,24 +94,26 @@ export function recordedModelOf(budget: Record<string, unknown> | null | undefin
 // The session the composer is showing. key is "c:<id>" for a quick forecast, "n:<id>" for a notebook, and null for a
 // blank new session. recordedId is what the session recorded: a model id; null when the session exists and used the
 // default chain; undefined when there is nothing to read yet (a blank session, or one still loading).
-export type SessionScope = { key: string | null; recordedId: string | null | undefined };
+// fresh is true for a session that exists but has nothing recorded yet (a notebook with no questions): it starts like a blank one.
+export type SessionScope = { key: string | null; recordedId: string | null | undefined; fresh?: boolean };
 
 // The model for the next message. In a session it is the model that session uses: the person's own choice there, else
-// the model the session recorded, else the default chain. Only a blank or still-loading session starts on the last model
-// used. A choice or record that is no longer selectable is skipped.
+// the model the session recorded, else the default chain. Only a blank session (or a notebook with no questions yet)
+// starts on the last model used. While a session is still loading nothing is shown, so the last model picked elsewhere
+// never flashes as if this session ran it. A choice or record that is no longer selectable is skipped.
 export function useSelectedModel(selectable: SelectableModel[], scope: SessionScope) {
-  const { key, recordedId } = scope;
+  const { key, recordedId, fresh } = scope;
   const [choices, setChoices] = useState<SessionModels>(readSessionModels);
   const [lastId, setLastId] = useState<string | null>(readLastModel);
 
   const chosenId = key ? choices[key] : undefined;
-  const candidates = [chosenId, recordedId, recordedId === undefined ? lastId : undefined];
+  const loading = key !== null && recordedId === undefined && !fresh;
+  const candidates = [chosenId, recordedId, key === null || fresh ? lastId : undefined];
   const model =
     candidates
       .map((id) => (id === undefined || id === null ? undefined : selectable.find((m) => m.id === id)))
       .find((m): m is SelectableModel => m !== undefined) ??
-    selectable[0] ??
-    null;
+    (loading ? null : selectable[0] ?? null);
 
   const choose = useCallback(
     (id: string) => {
