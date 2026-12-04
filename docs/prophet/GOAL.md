@@ -4373,3 +4373,13 @@ vLLM run on c128fa9 (2026-12-04, 64K served, Ollama unloaded first so memory was
 model calls answered 200, 138 calls logged in an hour, average 246 completion tokens, vLLM generating 4 to 12 tok/s. The mission used
 its 1,800 s part allowance on 7 tool calls and 72 delegated calls and checkpointed ("budget spent while reading"), not an error.
 Repair (M13-2): a mission on an `ollama/` or `vllm/` model gets 3x the part allowance, once, capped at 4 hours.
+
+### Mission 13, error-rate audit (2026-12-04)
+
+The owner judged the local runs' error rate too high. Measured from the event log of the six local missions (tool calls started /
+refused before running / failed): vLLM run 1 42/5/1 (14 %), Ollama runs 5/1/2, 9/8/1, 55/26/8 (62 %), 35/15/5 (57 %), vLLM run 2 24/5/3
+(33 %). Causes over all of them: "file must be one of [...]" 36 calls (the model wrote "in/carried/series.json", a path or a stem for
+the one downloaded file), "no data file yet" 12 (inspect before any download), wrapper keys ("kwargs", "arguments", "tool") 12,
+parameter names invented for a source 7, missing `source` 4.
+Repairs: 27575cd resolves the file a planner means (exact, without folders, without case or extension, or the only file), and unwraps
+`kwargs`/`arguments`. Revalidate: the next local missions' rates against these baselines.
