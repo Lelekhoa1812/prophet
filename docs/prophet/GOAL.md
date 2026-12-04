@@ -4429,3 +4429,26 @@ second ran on the first sub-agent repair. Measured from the stored steps of the 
   in the sub-agent verdict (an empty list stays valid). Not yet through a live round.
 Open: lanes that run out of steps with no written report (2 of 17), lanes stopped for repeating a step (5 of 17), briefs that ask for paywalled
 sources and are then counted short, market-sourced scenario probabilities in AURATE and SPX, EPL management and transfer depth.
+
+### Mission 13, Ollama run 5 (2026-12-04, on 7230469 and the code before it): partial, two defects
+
+Measured: RBA cash rate, the same goal and dataset as the earlier runs, on `ollama/hf.co/unsloth/Qwen3-30B-A3B-GGUF:Q4_K_M` at the
+40 960 slot (M13-6 still open). 98 steps, 34 tool calls: 27 done, 6 failed, 1 rejected. Error rate by the audit's definition
+((refused + failed) / started): 7 of 34, about 21 %, against 57 to 62 % in the earlier Ollama runs and 33 to 47 % in vLLM runs 2 and 4.
+Failures: six `backtest_series` calls on an 11-point series (too short for a horizon of 6; the model had picked a series it made from
+`out/scan.json` rather than the 436-month RBA series) and one `inspect_data` call with an invented argument (`name`). No transport error,
+no runaway output.
+
+Defects found (open):
+- D5: the goal loop asked the user to confirm measured data facts (time index, coverage, zeros, outliers) as a `waiting_user` question.
+  Those facts were already in the profile. A question should not carry what a tool has measured; the planner should answer it from the
+  result. Answered by hand in this test so the run could continue; the repair is open.
+- D6: the sandbox ledger raised `NameError: name 'ps' is not defined` in the analysis stages (19 sandbox_python calls), so the ledger
+  reported 'Seasonal' cut off and the last stage missing; the answer says so under "Not settled".
+- D7: the central path (4.85 %, range 4.60 to 5.10 %) appears again with no result that supports it. It is the same figure as vLLM run 4,
+  which suggests the model's prior rather than a measurement. The market read (98.1 % no change at the 8 December decision) is a
+  traced public price, not a forecast.
+
+Reading: the error rate fell from 57 to 62 % to about 21 % on the same goal, mainly because the file and wrapper repairs hold; the
+mission still ends partial because the planner misuses its backtest input and the sandbox ledger fails. Next: the vLLM run on
+Qwen3-30B-A3B-Instruct-2507 once its download completes (the download stalled at 11.7 of 17.2 GB; the stall check is 7230469).
