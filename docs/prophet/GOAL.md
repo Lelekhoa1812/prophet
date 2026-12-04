@@ -4322,3 +4322,21 @@ Measured from the mission record, the usage ledger and the API logs (notebook 2d
   `args`, 2 not JSON; branches, 10 valid. This batch sets `schema_expand` for Matilda; all seven platform schemas still answer strict, schema-valid.
 - Not re-measured on a full run yet: the next Matilda notebook should show the refusal rate (in the logs) well under the 60 % above. Matilda's strict
   decoding does not guarantee well-formed JSON (one malformed reply in the probe after this change), so the repair turn stays needed.
+
+### Mission 14, batch 5 (a88eb7a): error report for the NIM main model, nvidia/nemotron-3-ultra-550b-a55b
+
+Measured from the usage ledger (rows since 00:00Z, 4 161 successful calls), the API logs of 11:04 to about 15:30 local (every attempt that was refused
+or failed) and the stored events. Attempts counted: 12 054.
+- 4 161 answered (34.5 %); 6 432 HTTP 429 (53.4 %), each rotated to another key or waited out, none ended a call; 8 HTTP 503 and 4 HTTP 502 (0.1 %);
+  1 449 replies refused by the local schema check (12.0 %), each re-asked by the repair turn.
+- Refusals by cause: `'args' is a required property` 1 256 (87 %), `'rationale'` 155 (11 %), cut by the allowance 27 (2 %), not JSON 6, wrong type 1.
+  1 293 of them were in strict mode and 156 in the json_object mode the repair turn falls back to.
+- Mission level since 11:00: no `model_service` checkpoint on NIM (the only ones are Matilda's five 502s); six `max_seconds` checkpoints (allowance, not
+  an error). The five panel rounds of the day: 18 of 20 missions `done_verified`, 1 `partial_unverified`, 1 with no recorded status.
+- Tool calls on NIM missions: 67 failed of about 1 398 (4.8 %), against 2.4 % on the Matilda notebook.
+- Defect: NIM's decoder takes the planner schema but does not enforce its if/then rule. Against nemotron-3-ultra with the model tempted to leave `args`
+  out, 10 of 10 replies omitted it as sent; with the rule as anyOf branches (`expand_conditionals`), 10 of 10 were valid. Repaired by setting
+  `schema_expand` for NIM: the first-time refusal rate should fall by about 10 points of attempts, and the repeat calls it caused no longer press a tier
+  that already answers 429 on half its attempts. Not re-measured over a full round yet.
+- Probe after the change, all five chain models, seven platform schemas: 34 of 35 answered schema-valid with no fallback; the one miss was
+  `chart_axes` on the main model, which has no allOf (so the change cannot have caused it) and is being re-probed; not yet explained.
