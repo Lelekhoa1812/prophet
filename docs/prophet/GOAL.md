@@ -4469,3 +4469,13 @@ Audit of 215931. Three of four verified; the streak toward three 4/4 rounds is s
 Not done: fundamentals depth (the existing reports cover the requested topics; turning them into harness behaviour needs its own pass),
 the `/deep-research` and `/reverse-engineer-anything` passes, PDFs refused by `web_fetch` (`pdf_landing` can read them), lanes that run out of
 steps without a written report, the EPL "market-weight 0.5" claim. Next: audit the round on d5d43fd for the three repairs.
+
+### Mission 13, vLLM run 5 (2026-12-04 to 05, Qwen3-30B-A3B-Instruct-2507 4-bit, 64K): interim, still running
+
+Measured at 00:21 on 5 December, about an hour in: 86 steps, 12 tool calls (10 done, 1 failed, 1 rejected: an 11-point backtest and an
+invented argument, as in the Ollama run). The mission asked the user three times: the horizon (already stated in the goal, answered
+"Next 6 months"), the treatment of four outliers in an official RBA series (answered "keep as observed"), and measured data facts. Each
+is the planner asking instead of deciding, which is D5 again. Throughput: one request decoding at 10 to 12 tokens per second, no queue,
+no transport error. Reading so far: a long, slow planner loop with few tool calls, not a crash. Final outcome and error rate to follow.
+Repairs that would change this: D5 (the planner decides measured facts itself and states its assumption) and a planner turn budget that
+stops long single replies.
