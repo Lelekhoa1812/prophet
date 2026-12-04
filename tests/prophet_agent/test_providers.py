@@ -181,7 +181,12 @@ def test_matilda_wire_schema_has_no_allof_but_local_validation_keeps_the_rules()
     opts = _Opts(thinking=False, max_tokens=1000, schema=PLAN_SCHEMA, schema_name="plan", tools=None)
     msgs = [{"role": "user", "content": "hi"}]
     mat = build_body("matilda", msgs, opts, _Shape("strict", PROVIDERS["matilda"].schema_drop), PROVIDERS["matilda"])
-    assert "allOf" not in mat["response_format"]["json_schema"]["schema"]
+    wire = mat["response_format"]["json_schema"]["schema"]
+    assert "allOf" not in wire
+    # The call_tool rule is not lost on the wire: it is decoded as anyOf branches, one of which requires args (10 of 10 valid
+    # live, against 5 of 10 when the rule was only dropped).
+    branches = wire["anyOf"]
+    assert any(b["properties"]["action"] == {"const": "call_tool"} and "args" in b["required"] for b in branches)
     assert "allOf" in build_body("z-ai/glm-5.3-flash", msgs, opts, _Shape("strict", PROVIDERS["nim"].schema_drop),
                                  PROVIDERS["nim"])["response_format"]["json_schema"]["schema"]
     # The dropped rule is still enforced on the reply: a call_tool plan with no args is refused locally.

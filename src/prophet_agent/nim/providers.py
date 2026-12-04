@@ -269,6 +269,10 @@ PROVIDERS: dict[str, Provider] = {
         # mission stopped at its first step ("nim-exhausted: matilda: HTTP 502"). The keyword is dropped from the wire body;
         # the reply is still checked against the full schema locally, so the rules are enforced, not lost.
         schema_drop=frozenset({"allOf"}),
+        # Dropping the rules left the planner free to omit "args" on a call_tool plan: 5 of 10 replies valid on the real planner
+        # request, and about 190 local refusals in the gold notebook's logs. The same rules written as anyOf branches
+        # (expand_conditionals) are accepted by Matilda and decoded: 10 of 10 valid, measured 2026-12-04.
+        schema_expand=True,
         # Measured 2026-12-04: max_tokens above 32768 is HTTP 400 "max_tokens must not be greater than 32768".
         max_tokens_cap=32768,
     ),
