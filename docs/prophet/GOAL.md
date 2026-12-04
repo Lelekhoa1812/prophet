@@ -4364,3 +4364,7 @@ Measured: same goal each time (RBA cash rate, next 6 months). Ollama `hf.co/unsl
 Open: M13-1 met in the sense that both runtimes complete missions to a labelled `partial`, not to a verified answer: the model, not the
 integration, limits quality; M13-2 local time budget; M13-3 Settings UI browser check; M13-6 Ollama 40 960 slot (cap the window to the
 model's trained length or add a rope extension as vLLM does).
+M13-3 checked in the browser pane (2026-12-04, isolated instance): the provider tabs read "Local" and "Enabled"; the Ollama tab shows the
+installed version, the running server, the loaded model with its real window (40,960 tokens) and a note when it is smaller than the 64K
+asked for, the model list with a Use switch, and the LLMFit list with scores, speed, memory, context, a Download button and an
+"On this device" marker. Not yet checked: a download or install started from the page, mobile width, dark mode, the vLLM tab with a server up.
