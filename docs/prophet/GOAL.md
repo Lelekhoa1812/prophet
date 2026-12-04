@@ -4209,3 +4209,47 @@ Defects found and repaired so far (measured on the owner's Apple M5 Pro, 48 GB):
 Open: M13-1 an Ollama mission reaches a terminal state with an answer; M13-2 vLLM mission was cut by its time allowance at 16 tool
 calls (generation ~11 to 14 tok/s measured, LLMFit estimated 132): decide whether local budgets need scaling; M13-3 Settings UI
 checked in the browser with real jobs; M13-4 full gate and web build green; M13-5 old test notebooks/sessions cleaned.
+
+## Mission 13: Matilda integrated completely (opened 2026-12-04)
+
+**Why (owner request, 2026-12-04).** Notebook `2dd2c448460b432facfa4bba115f5140` ("Gold Price Forecast Analysis", model `matilda`) stopped at its
+first step and checkpointed five times in a row with `nim-exhausted: matilda: HTTP 502`. The owner asked for the cause to be found and fixed, then for
+Matilda to be validated as fully integrated, with every gap, defect and improvement found written here and built through
+Investigate, Design, Implement, Execute, Test, Evaluate, Audit, Repair, Refine, Revalidate.
+
+**Root cause (measured, 2026-12-04, live against `matilda.maincode.com`).** Matilda answers `{"error": {"message": "upstream error"}}` inside a 200
+stream, on every key, to a `json_schema` response format whose `allOf` holds two or more entries. One entry, or none, is accepted; the same prompt
+without the schema, or with `json_object`, is accepted. `PLAN_SCHEMA` carries two if/then rules under `allOf`, so every planner call was an in-stream
+error with no code, classified as HTTP 502, every key cooled, and the mission checkpointed at step 1. Repaired in 3190aa6: `Provider.schema_drop` for
+Matilda drops `allOf` from the wire body; the reply is still validated against the full schema locally. Replaying the real planner request afterwards
+succeeds. The API on port 8010 was restarted onto it and the notebook's mission continued past step 1 (measured).
+
+**Gaps and defects found (read from the code and measured live).**
+- G1 Planner schema refused by Matilda: repaired in 3190aa6.
+- G2 A 5xx or an in-stream error frame is classified and then discarded: only a 400, 413 or 422 body reaches the log, and the checkpoint reads
+  "matilda: HTTP 502" with no vendor text. Finding G1 took a hand-built replay against the vendor.
+- G3 No fallback when strict decoding fails for a reason the server does not name: an unexplained 5xx on a `json_schema` request cools every key and
+  ends the call, although the same request in `json_object` mode with the local schema check would have worked (measured above).
+- G4 No live schema-compatibility check: `nim.probe models` sends one toy claim schema, so a platform schema a vendor refuses is only found by a
+  mission failing. Nothing exercises PLAN, PLAN_NESTED, EVAL, SUB_EVAL, QUESTIONS and the two proposal schemas against a provider.
+- G5 Matilda's answer allowance is capped at 32 768 tokens (HTTP 400 "max_tokens must not be greater than 32768", measured) and the provider does not
+  declare it.
+- G6 The service re-tried the same deterministic failure on its automatic schedule (60, 120, 240 s ...) with no change to the request, and the person
+  saw "language model service failed" with no vendor reason.
+- G7 Matilda adds a hidden prompt of about 18 000 tokens to every call (measured: a "ping" reports 18 086 to 18 217 prompt tokens, most of it cached after
+  the first call). Token budgets and the usage ledger count it; nothing says so.
+
+**Success criteria.** Each needs evidence recorded below, each figure labelled measured, synthetic or source claim.
+- **M13-1 Cause.** The 502 reproduced offline-free (live replay), isolated to one schema keyword, fixed, replayed green. Met by 3190aa6.
+- **M13-2 Every platform schema.** PLAN, PLAN_NESTED, EVAL, SUB_EVAL, QUESTIONS and the proposal schemas each answer on Matilda through the shared
+  transport, and a probe command repeats that against any provider so a refusal is found before a mission hits it.
+- **M13-3 Diagnosable failures.** A 5xx or in-stream error carries the vendor's message (redacted, short) into the log and the checkpoint reason.
+- **M13-4 Graceful degradation.** An unexplained server error on strict decoding falls back to `json_object` plus the local check for that call, with a
+  test; a genuine outage still ends as before.
+- **M13-5 Provider limits.** Matilda's allowance cap, bad-key handling (401 retires the key) and burst behaviour are declared or measured and tested.
+- **M13-6 Real runs.** A real notebook mission on Matilda reaches a final answer; its planner, evaluator, sub-agent and answer-writing calls are
+  checked in the record; outcome and timings recorded as measured.
+- **M13-7 UI and settings.** Settings shows Matilda ready or not with an actionable reason, and the model switcher uses it.
+- **M13-8 Gate.** `scripts/check.sh` passes after every batch; every batch is committed and pushed to `origin/main`.
+
+**Evidence.** Added below as each batch lands.
