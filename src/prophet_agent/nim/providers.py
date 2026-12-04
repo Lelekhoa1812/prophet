@@ -164,6 +164,7 @@ class Provider:
     shared_quota: bool = False
     local: bool = False                    # a server on this machine (Ollama, vLLM): no key, models found at run time
     max_tokens_cap: int | None = None      # largest answer to ask for; a local server's window holds prompt and answer
+    schema_drop: frozenset = frozenset()   # schema keywords the server is known to refuse, stripped before the first try
 
     def wire(self, model: str) -> str:
         """The id sent on the wire: a local model's catalog id without its provider prefix."""
@@ -296,6 +297,9 @@ PROVIDERS: dict[str, Provider] = {
     "vllm": Provider(
         name="vllm", label="vLLM", key_list_var="VLLM_API_KEY", key_prefix=None, base_url=None,
         local=True, rpm=600, silence_s=300.0, max_tokens_cap=8192,
+        # Measured 2026-12-04 (vllm-metal 0.34.0.dev, guidance backend): the planner schema's if/then gave HTTP 400
+        # "Unimplemented keys" on every call until the transport reshaped it, so they are dropped before the first try.
+        schema_drop=frozenset({"if", "then", "else"}),
     ),
 }
 DEFAULT_PROVIDER = "nim"

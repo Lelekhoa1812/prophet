@@ -634,7 +634,7 @@ class NimClient:
                 break
             dispatched, waitable, dead, rate_seen = 0, False, set(), False
             for model in chain:
-                shape = _Shape("strict")
+                shape = _Shape("strict", self.provider.schema_drop)
                 reshapes, tried, key, reuse, repairs, truncations, loops = 0, 0, None, False, 0, 0, 0
                 number_lists = 0
                 repair: list[dict] = []   # the model's last reply and the reason it was refused, when repairing
@@ -1124,8 +1124,13 @@ class NimClient:
         message = error.get("message") if isinstance(error, dict) else None
         if emitted:
             return _Outcome("cut", f"{model}: stream error ({code or 'unknown'})", partial="".join(parts))
-        status = _IN_STREAM_STATUS.get(code, 502)
-        raw = json.dumps({"error": {"code": code, "message": str(message or "")[:200]}})
+        status = _IN_STREAM_STATUS.get(code, 502) if isinstance(code, str) else 502
+        if isinstance(code, int) and 400 <= code <= 599:
+            status = code                        # vLLM puts the HTTP status itself in the frame ({"code": 400, ...})
+        text = str(message or "")
+        if status == 502 and unimplemented_keys(text):
+            status = 400                         # a grammar refusal is the request's fault: reshape, do not fail over
+        raw = json.dumps({"error": {"code": code, "message": text[:2000]}})
         return self._classify_http(key, model, slot, status, None, raw, opts, shape, started)
 
     def _classify_http(self, key: str, model: str, slot: int, status: int, retry_after: str | None, raw: str,

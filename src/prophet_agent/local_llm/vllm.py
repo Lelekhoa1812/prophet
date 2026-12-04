@@ -82,13 +82,18 @@ def _repo_dir(repo: str) -> Path:
 
 
 def _bytes_on_disk(folder: Path) -> int:
+    """Bytes a repo holds: its own files plus the shared blobs its symlinks point to. huggingface_hub 2.x keeps weights in a
+    shared content store and links them from the repo's blobs folder, so counting only regular files misses them."""
     if not folder.exists():
         return 0
-    total = 0
+    total, seen = 0, set()
     for p in folder.rglob("*"):
         try:
-            if p.is_file() and not p.is_symlink():
-                total += p.stat().st_size
+            real = p.resolve() if p.is_symlink() else p
+            if real in seen or not real.is_file():
+                continue
+            seen.add(real)
+            total += real.stat().st_size
         except OSError:
             continue
     return total
@@ -136,7 +141,8 @@ def download(job, repo: str) -> dict:
         t.join(1.0)
     if "error" in box:
         raise RuntimeError(f"download failed: {str(box['error'])[:300]}")
-    job.say(f"Saved to {box['path']} ({(_bytes_on_disk(_repo_dir(repo)) - before) / 1e9:.2f} GB new)")
+    job.say(f"Saved to {box['path']} ({max(0, _bytes_on_disk(_repo_dir(repo)) - before) / 1e9:.2f} GB new, "
+            f"{_bytes_on_disk(_repo_dir(repo)) / 1e9:.2f} GB in all)")
     from .registry import remember
     remember("vllm", repo, {"source": "hugging face", "size_gb": round(total / 1e9, 2)})
     return {"model": repo, "path": box["path"], "size_gb": round(total / 1e9, 2)}
@@ -147,6 +153,11 @@ def delete(repo: str) -> None:
     st = _state()
     if _alive(st.get("pid")) and st.get("model") == repo:
         raise RuntimeError("stop the vLLM server before deleting the model it serves")
+    from huggingface_hub import scan_cache_dir
+    info = scan_cache_dir()
+    hashes = [rev.commit_hash for r in info.repos if r.repo_id == repo for rev in r.revisions]
+    if hashes:
+        info.delete_revisions(*hashes).execute()     # removes the shared blobs no other repo uses
     shutil.rmtree(_repo_dir(repo), ignore_errors=True)
     from .registry import forget
     forget("vllm", repo)

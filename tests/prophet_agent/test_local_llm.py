@@ -232,3 +232,22 @@ def test_routes_refuse_ids_that_could_reach_a_shell_or_a_path():
     for bad in ("Qwen", "Qwen/Qwen3/extra", "Qwen/../x", "Qwen/Qwen3 8B", "-x/y"):
         with pytest.raises(HTTPException):
             _hf_repo(bad)
+
+
+def test_a_grammar_refusal_inside_a_stream_reshapes_instead_of_failing_over():
+    """Measured 2026-12-04: vllm-metal sends {"error": {"code": 400, "message": "... Unimplemented keys: [\\"if\\", ...]"}}
+    inside a 200 stream. Read as a 502, the mission exhausted the model on its first planner call."""
+    from prophet_agent.nim.providers import PROVIDERS
+    from prophet_agent.nim.transport import NimClient, _Opts, _Shape
+    client = NimClient(["local-no-key"], provider=PROVIDERS["vllm"])
+    opts = _Opts(thinking=False, max_tokens=100, schema={"type": "object"}, schema_name="plan", tools=None)
+    frame = {"code": 400, "message": "Grammar error: " + "x" * 300 + ' Unimplemented keys: ["if", "then"]'}
+    out = client._stream_error("local-no-key", "vllm/m", 1, frame, False, [], opts, _Shape("strict"), 0.0)
+    assert out.kind == "reshape" and {"if", "then"} <= out.shape.drop
+    named = {"message": 'Grammar error: Unimplemented keys: ["minItems"]'}             # no code at all
+    assert client._stream_error("local-no-key", "vllm/m", 1, named, False, [], opts, _Shape("strict"), 0.0).kind == "reshape"
+
+
+def test_vllm_drops_known_refused_keys_before_the_first_try():
+    from prophet_agent.nim.providers import PROVIDERS
+    assert {"if", "then"} <= PROVIDERS["vllm"].schema_drop and not PROVIDERS["nim"].schema_drop
