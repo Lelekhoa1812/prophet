@@ -365,3 +365,11 @@ def test_a_refused_delegation_repeated_is_a_stall():
     assert not goal._delegate_loop([dict(refused) for _ in range(3)])
     assert not goal._delegate_loop([dict(refused), dict(refused), {"kind": "tool"}, dict(refused)])
     assert "delegate at step 3" in goal._stall_label([{**refused, "step": 3}])
+
+
+def test_local_models_get_more_time_per_part_once():
+    from prophet_agent.api.service import scale_for_local
+    b = scale_for_local({"max_seconds": 1800, "model": "vllm/mlx-community/Qwen3-30B-A3B-4bit"})
+    assert b["max_seconds"] == 5400 and scale_for_local(b)["max_seconds"] == 5400          # once
+    assert scale_for_local({"max_seconds": 1800, "model": "nim/some-model"})["max_seconds"] == 1800
+    assert scale_for_local({"max_seconds": 9000, "model": "ollama/qwen3:8b"})["max_seconds"] == 14400   # capped

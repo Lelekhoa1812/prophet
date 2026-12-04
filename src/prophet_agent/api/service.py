@@ -52,6 +52,19 @@ MODEL_SERVICE_WAIT_S = 60.0
 MODEL_SERVICE_WAIT_MAX_S = 300.0
 
 
+LOCAL_TIME_FACTOR = 3     # a local model writes about a tenth as fast as a hosted one (measured 11 to 14 tok/s on vLLM), so a part gets 3x
+
+
+def scale_for_local(budget: dict) -> dict:
+    """A mission on an on-device model gets LOCAL_TIME_FACTOR times the time allowance of one part (capped at 4 hours), once.
+    The vLLM RBA mission used its whole 1,800 s on 7 tool calls and checkpointed with every model call answered (147 of 147 OK)."""
+    model = str(budget.get("model") or "")
+    if model.startswith(("ollama/", "vllm/")) and not budget.get("local_time_scaled") and budget.get("max_seconds"):
+        budget["max_seconds"] = min(14400, int(budget["max_seconds"]) * LOCAL_TIME_FACTOR)
+        budget["local_time_scaled"] = True
+    return budget
+
+
 class MissionService:
     def __init__(self, db_path: str | Path, brain_factory: BrainFactory, tools: dict[str, Tool],
                  goal_cfg: GoalConfig | None = None, *, tools_factory: ToolsFactory | None = None,
@@ -135,6 +148,7 @@ class MissionService:
             budget["dataset_ids"] = list(dataset_ids)
         if model is not None:
             budget["model"] = model             # the catalog id the planner uses; absent means the default chain
+        scale_for_local(budget)
         mission_id = self.store.create_mission(goal, budget)
         self._name(mission_id, mentions.plain(goal))
         return mission_id
@@ -210,6 +224,7 @@ class MissionService:
         budget = self.default_budget()
         if chosen is not None:
             budget["model"] = chosen
+        scale_for_local(budget)
         turn_id = self.store.create_mission(goal, budget, notebook_id=notebook_id,
                                             parent_turn_id=last["id"] if last else None)
         if last is None:
