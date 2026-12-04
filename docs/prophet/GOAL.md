@@ -4294,3 +4294,15 @@ outages; the wait event carries the provider's message (batch 3).
 G7 documented, not changed: the ~18 k hidden prompt is counted by the ledger and budgets because the provider reports it in `prompt_tokens`.
 Open (not Matilda-specific): derived arithmetic on traced figures (a difference, a ratio) is reported as unverified; a push to main moves HEAD, the
 panel loop restarts the API before its next round, and that interrupts a notebook mission that is running outside a round.
+
+### Mission 12, batch 91 (round 20261204-140733 on 3190aa6: AURATE, EPL, SPX done_verified; GOLD partial_unverified)
+
+First round on the availability code. EPL applied the game's public player statuses to 16 clubs and said so in the answer. GOLD ended
+partial on two figures, 1,571 and 4,520. Read from the stored steps: the members check's own message stated the spread ("1,571 apart"), a
+difference no call returned, and the answer copied it; the answer also wrote five member ends from memory (positioning_model 4,520 where the
+stored path ended at 3,860; risk_index 4,780 against 4,169, drift 4,120 against 4,431). The block was right for the invented ends and wrong to
+be provoked by the harness's own derived figure. Repair: the message now lists each stored member end, as printed, and no derived figure;
+grounding accepts the highest-to-lowest distance. Tests in tests/prophet_agent/test_r140733_repairs.py. Also: the panel waits through an API
+restart instead of recording an error (round 20261204-132101, AURATE), a catalogue test counts hosted providers only, and an advisory check
+flags a judgement-labelled scenario whose evidence cites a market price (warn; it did not fire in this round). Gate 4173 passed.
+Streak: 0 of 3 on the new code. Still open: lead-invented figures in long answers, market-sourced scenario probabilities, EPL management depth.
