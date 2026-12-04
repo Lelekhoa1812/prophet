@@ -218,6 +218,11 @@ PROVIDERS: dict[str, Provider] = {
         name="nim", label="NIM", key_list_var="NVIDIA_NIM_API_KEYS", key_prefix="NVIDIA_NIM_API_KEY",
         base_url=NIM_BASE_URL, default_models=NIM_DEFAULT_CHAIN, probe_model="poolside/laguna-xs-2.1",
         nim_extras=True,
+        # Measured 2026-12-04 on nemotron-3-ultra: NIM's decoder takes the planner schema but does not enforce its if/then rule
+        # ("a call_tool plan carries args"). With the model tempted to leave args out, 10 of 10 replies omitted them as sent and
+        # 10 of 10 were valid with the rule written as anyOf branches. In the day's logs 1 256 of 1 449 local refusals were that
+        # missing args, each one a repeat call into a rate-limited free tier (53 % of attempts were already HTTP 429).
+        schema_expand=True,
     ),
     # Anthropic's OpenAI-compatible endpoint (verified 2026-11-21, platform.claude.com/docs/en/api/openai-sdk). Sonnet 5.5
     # and later reject any temperature below 1 with a 400, so temperature is not sent. Schema is checked locally (prompt

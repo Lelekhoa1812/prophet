@@ -187,8 +187,9 @@ def test_matilda_wire_schema_has_no_allof_but_local_validation_keeps_the_rules()
     # live, against 5 of 10 when the rule was only dropped).
     branches = wire["anyOf"]
     assert any(b["properties"]["action"] == {"const": "call_tool"} and "args" in b["required"] for b in branches)
-    assert "allOf" in build_body("z-ai/glm-5.3-flash", msgs, opts, _Shape("strict", PROVIDERS["nim"].schema_drop),
-                                 PROVIDERS["nim"])["response_format"]["json_schema"]["schema"]
+    # Providers that neither drop nor expand (the hosted vendors that enforce if/then) still receive the rule untouched.
+    assert "allOf" in build_body("gpt-6-luna", msgs, opts, _Shape("strict", PROVIDERS["openai"].schema_drop),
+                                 PROVIDERS["openai"])["response_format"]["json_schema"]["schema"]
     # The dropped rule is still enforced on the reply: a call_tool plan with no args is refused locally.
     assert validate({"action": "call_tool", "tool": "x", "rationale": "r"}, PLAN_SCHEMA)
 
@@ -516,3 +517,15 @@ def test_openrouter_rotates_past_a_rate_limited_key_to_the_next_key(monkeypatch)
                             schema=schema, schema_name="status_reply")
     assert reply.text == '{"status": "ok"}'
     assert used[0] != used[-1] and used[-1] in (OR_KEY_1, OR_KEY_2), "the second key answered after the first was limited"
+
+
+def test_nim_and_matilda_decode_the_call_tool_rule_as_branches_and_the_hosted_others_are_unchanged():
+    # Measured 2026-12-04: NIM's decoder ignores if/then (10 of 10 replies left args out when tempted); anyOf branches enforced it.
+    assert PROVIDERS["nim"].schema_expand and PROVIDERS["matilda"].schema_expand
+    from prophet_agent.nim.transport import _Opts, _Shape, build_body
+    from prophet_agent.runtime.goal import PLAN_SCHEMA
+    opts = _Opts(thinking=False, max_tokens=1000, schema=PLAN_SCHEMA, schema_name="plan", tools=None)
+    wire = build_body("nvidia/nemotron-3-ultra-550b-a55b", [{"role": "user", "content": "hi"}], opts, _Shape("strict"),
+                      PROVIDERS["nim"])["response_format"]["json_schema"]["schema"]
+    assert "allOf" not in wire and any(b["properties"]["action"] == {"const": "call_tool"} and "args" in b["required"]
+                                       for b in wire["anyOf"])
