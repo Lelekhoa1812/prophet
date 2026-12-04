@@ -4343,3 +4343,24 @@ or failed) and the stored events. Attempts counted: 12 054.
 Correction to the last item of batch 5 (measured): the `chart_axes` miss on the main model was rate limiting and slowness, not a schema refusal. Three
 re-probes each ran out their 240 s budget while the transport waited out HTTP 429; a single raw attempt answered 429, 200 (28.7 s) and 429 on three keys.
 That schema is only ever sent to the vision models (`VISION_MODELS`: super-vl and nano-omni), which both answered it. No defect.
+
+### Mission 13, evidence 2026-12-04 (Ollama and vLLM on Apple M5 Pro, 48 GB; Qwen3-30B-A3B)
+
+Measured: same goal each time (RBA cash rate, next 6 months). Ollama `hf.co/unsloth/Qwen3-30B-A3B-GGUF:Q4_K_M`, 64K requested.
+- Run 1: checkpoint after 125 s, "local schema check failed: 'args' is a required property". Cause: llama.cpp ignores the planner's
+  if/then rule. Repair 1215f16 (anyOf branches; 0 of 5 replies carried args before, 5 of 5 after). a00014c keeps only the `tool`
+  alternative on the wire (the model nested the tool name inside args). 3396a17/d92d2af drop a tool name copied into args.
+- Run 3: the lead asked for another sub-agent 214 times after the limit of 24, for an hour: refusals were never counted as stalls.
+  Repair c128fa9: four identical refused delegations end the run as stalled.
+- Run 4: 10 tool calls (RBA series downloaded, sandbox cells, market benchmark, outlook, event calendar, recession model, prediction
+  markets), ended `partial` in about 10 minutes. The answer's central path (4.75 %) was not traced to any result, and the figure check
+  flagged it: the model's own judgement, not a forecast. The read-back of the real market prices in the answer came from the tools.
+- Ollama context: the server was started at 65 536 but llama.cpp ran a 40 960 slot (the model's trained window): prompts above 40 960
+  would be refused. Open M13-6.
+- vLLM run (earlier): same model, 7 of 7 checklist items, then cut by its time allowance (about 11 to 14 tok/s vs LLMFit's 132).
+- Offline gate after these changes: 4171 passed, 6 skipped (before c128fa9); the stall/delegate/goal subset 3034 passed after it,
+  1 failure in another session's uncommitted provider work.
+
+Open: M13-1 met in the sense that both runtimes complete missions to a labelled `partial`, not to a verified answer: the model, not the
+integration, limits quality; M13-2 local time budget; M13-3 Settings UI browser check; M13-6 Ollama 40 960 slot (cap the window to the
+model's trained length or add a rope extension as vLLM does).
