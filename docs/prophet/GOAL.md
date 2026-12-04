@@ -4523,3 +4523,11 @@ the local planner's reply cap is 8 192 tokens (`providers.py`, `max_tokens_cap`)
 in about 30 minutes with no tool call. Reading: the planner's reply length, not the transport, limits this run. Options (not applied): a lower
 local reply cap for planner turns (risk: a truncated schema-bound reply, repaired by the existing repair turns) or a shorter planner brief for
 local models. Decision pending with the owner.
+
+### Mission 12, audit of round 20261205-094427 (on d4ff8cd, batch 96): 4/4 done_verified
+
+AURATE, EPL, GOLD and SPX done_verified; no reason codes and no unverified figures. Streak toward three consecutive 4/4: one (085125 was 3/4).
+
+Sub-agents: 21 lanes in total (AURATE 0, EPL 8, GOLD 5, SPX 8). Met briefs: 1 of 21 (EPL a11). Repeat stops: 15 (EPL 6, GOLD 3, SPX 6), the same as the baseline of 15, so batch 96 did not reduce them. Pivots rose to 36 (the first refused repeat now pivots at once).
+
+Per-lane sequence (T = tool call, R = refused repeat, P = pivot): every lane has the pattern R P, then more calls, then R again, and ends "kept repeating" after its two pivots. The pivot note is read but not followed. The first-repeat pivot changes when a lane is turned back, not whether it repeats. Met share stays near zero. Decision for the next change: withdraw a repeated tool from the lane after its first pivot (a constraint the lane cannot ignore), or leave the repeat stop as it is and accept the stop as the cost of looping. Not yet decided or built.
