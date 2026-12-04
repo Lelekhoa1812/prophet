@@ -342,6 +342,31 @@ def test_what_the_season_simulation_was_fitted_on_counts_as_read_and_traced_outr
     assert not pq._outright_read([sim], [sim], [pq._call_text(sim)])
 
 
+def test_the_signals_the_simulation_actually_fitted_count_when_the_call_named_none():
+    """Round 20261203-171752 (EPL): _auto_signals attaches this season's xG and closing prices when the results file carries
+    scores only, and an automatic history fits earlier seasons; the call's arguments name none of them. The fit's own
+    `settings.signals` says which rows entered it, so a family the simulation measured is not left for a research lane to
+    reach."""
+    sim = {"kind": "tool", "tool": "simulate_season", "args": {},
+           "result": {"ok": True, "settings": {"signals": {"goals": 110, "xg": 108, "market": 110,
+                                                           "market_fixtures": 110, "history_matches": 760}}}}
+    assert {"multi_season_strength", "market_prices", "chance_quality"} <= pq._read_families([sim], "sports_league")
+    # Priced played matches without a priced remaining fixture still count as the market signal.
+    played_market = {"kind": "tool", "tool": "simulate_season", "args": {},
+                     "result": {"ok": True, "settings": {"signals": {"market": 110, "market_fixtures": 0}}}}
+    assert "market_prices" in pq._read_families([played_market], "sports_league")
+    # A coefficients-only fit (no earlier season, no xG, no priced fixture) reads nothing.
+    bare = {"kind": "tool", "tool": "simulate_season", "args": {},
+            "result": {"ok": True, "settings": {"signals": {"goals": 110, "xg": 0, "market": 0,
+                                                            "market_fixtures": 0, "history_matches": 0}}}}
+    assert pq._read_families([bare], "sports_league") == set()
+    # A refused run is not a fit, whatever its result would have said.
+    failed = {"kind": "tool", "tool": "simulate_season", "args": {},
+              "error": "refused", "result": {"ok": False, "error": "refused",
+                                             "settings": {"signals": {"xg": 108, "market_fixtures": 110}}}}
+    assert pq._read_families([failed], "sports_league") == set()
+
+
 def test_an_answer_cannot_give_every_club_zero_chance_of_an_outcome_the_simulation_spreads():
     """Round 20261204-090648 (EPL): "All 20 clubs have relegation probability 0.0% in this simulation" finished done_verified; the
     simulation's per-club relegation chances summed to about 3."""
