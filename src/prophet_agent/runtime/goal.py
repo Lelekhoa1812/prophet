@@ -193,8 +193,10 @@ def as_question_action(plan: dict) -> dict:
         # call was refused with "unknown arguments ['tool']" until the run stalled (measured 2026-12-04, 18 refusals in one
         # mission). Keep the arguments the tool takes: unwrap an args-in-args, and drop a "tool" that only repeats the name.
         inner = dict(plan["args"])
-        if isinstance(inner.get("args"), dict) and set(inner) <= {"args", "tool", "name"}:
-            inner = dict(inner["args"])
+        for wrap in ("args", "kwargs", "arguments"):          # a wrapper key around the real arguments, nothing else beside it
+            if isinstance(inner.get(wrap), dict) and set(inner) <= {wrap, "tool", "name"}:
+                inner = dict(inner[wrap])
+                break
         if isinstance(inner.get("tool"), str) and inner["tool"] == plan.get("tool"):
             inner.pop("tool")
         if inner != plan["args"]:

@@ -31,6 +31,23 @@ with open("out/profile.json", "w", encoding="utf-8") as f:
 PROFILE_FILE = "out/profile.json"
 
 
+def resolve_file(raw: str | None, names: list[str]) -> str | None:
+    """The data file a planner means. Exact name first, then the same name without folders ("in/x.csv"), then without case or
+    extension; one data file in the mission is always the one meant. None when it stays ambiguous or absent. Local models wrote
+    "in/carried/series.json", "rba_cash_rate" or a path for the one downloaded file in 36 of 160 refused calls (measured
+    2026-12-04), and each refusal cost a full model turn."""
+    if raw in names:
+        return raw
+    if raw:
+        base = raw.replace("\\", "/").rsplit("/", 1)[-1]
+        for test in (lambda n: n == base, lambda n: n.lower() == base.lower(),
+                     lambda n: n.rsplit(".", 1)[0].lower() == base.rsplit(".", 1)[0].lower()):
+            hits = [n for n in names if test(n)]
+            if len(hits) == 1:
+                return hits[0]
+    return names[0] if len(names) == 1 else None
+
+
 def make_inspect(datasets: dict[str, Path]):
     def _run(args: dict, _key: str) -> dict[str, Any]:
         extra = sorted(set(args) - {"file", "sheet"})
@@ -43,7 +60,7 @@ def make_inspect(datasets: dict[str, Path]):
         if raw is not None and not isinstance(raw, str):
             # A list or dict is unhashable, so the lookup below raised a bare TypeError (round 6m).
             raise ValueError(f"file must be one of {names}, given as text")
-        name = raw or (names[0] if len(names) == 1 else None)
+        name = resolve_file(raw, names)
         if name not in datasets:
             raise ValueError(f"file must be one of {names}")
         res = run_python(PROFILE_CODE.format(name=name, sheet=args.get("sheet", 0)), timeout_s=60, mem_mb=1536,

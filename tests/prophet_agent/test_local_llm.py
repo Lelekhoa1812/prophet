@@ -382,3 +382,21 @@ def test_ollama_unload_all_drops_every_loaded_model(monkeypatch):
     monkeypatch.setattr(ollama.httpx, "post", lambda url, json=None, timeout=None: sent.append((url, json)))
     assert ollama.unload_all() == ["a", "b"]
     assert all(j["keep_alive"] == 0 for _, j in sent) and sent[0][0].endswith("/api/generate")
+
+
+def test_inspect_resolves_the_file_a_planner_means():
+    from prophet_agent.tools.data_tools import resolve_file
+    assert resolve_file("in/rba_cash_rate.csv", ["rba_cash_rate.csv"]) == "rba_cash_rate.csv"
+    assert resolve_file("in/carried/series.json", ["fred.csv"]) == "fred.csv"            # one file: that one
+    assert resolve_file("RBA_Cash_Rate", ["a.csv", "rba_cash_rate.csv"]) == "rba_cash_rate.csv"
+    assert resolve_file("x.csv", ["a.csv", "b.csv"]) is None                              # ambiguous stays refused
+    assert resolve_file(None, ["a.csv", "b.csv"]) is None and resolve_file(None, ["a.csv"]) == "a.csv"
+
+
+def test_planner_unwraps_kwargs_and_arguments_wrappers():
+    from prophet_agent.runtime.goal import as_question_action
+    for wrap in ("kwargs", "arguments"):
+        a = as_question_action({"action": "call_tool", "tool": "inspect_data", "args": {wrap: {"file": "f.csv"}}})
+        assert a["args"] == {"file": "f.csv"}
+    keep = as_question_action({"action": "call_tool", "tool": "download_open_data", "args": {"params": {"a": 1}, "source": "x"}})
+    assert keep["args"] == {"params": {"a": 1}, "source": "x"}                    # real keys untouched
