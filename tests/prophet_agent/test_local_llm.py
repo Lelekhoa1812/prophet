@@ -334,7 +334,7 @@ def test_expand_conditionals_turns_the_planner_if_then_into_whole_branches():
     out = expand_conditionals(PLAN_SCHEMA)
     assert set(out) == {"anyOf"}                                   # nothing beside anyOf: llama.cpp ignores siblings
     call = [b for b in out["anyOf"] if b["properties"]["action"] == {"const": "call_tool"}]
-    assert {tuple(b["required"]) for b in call} == {("action", "args", "rationale", "tool"), ("action", "args", "name", "rationale")}
+    assert {tuple(b["required"]) for b in call} == {("action", "args", "rationale", "tool")}   # "name" stays off the wire
     assert all("properties" in b and b["additionalProperties"] is False for b in out["anyOf"])
     assert any(b["properties"]["action"].get("enum") == ["ask_user", "delegate", "finish"] for b in out["anyOf"])
     # an unrecognised shape is returned untouched

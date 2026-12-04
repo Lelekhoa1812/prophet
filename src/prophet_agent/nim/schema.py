@@ -72,7 +72,7 @@ def expand_conditionals(schema: dict) -> dict:
     whose grammar engine ignores ``if``/``then``. Ollama (llama.cpp) enforced everything except the planner's "a call_tool
     plan carries args", so the model left args out and the local check refused the reply three times (measured 2026-12-04).
     Each constant gets a branch ``{K: const c} + T``; the remaining values of K's enum get one branch with no extra rule.
-    A ``then`` that holds an ``anyOf`` of ``required`` lists becomes one branch per alternative. Anything this does not
+    A ``then`` that holds an ``anyOf`` of ``required`` lists keeps its first alternative. Anything this does not
     recognise leaves the schema as it was. The local check keeps the original schema, so this only narrows what is decoded."""
     conds = schema.get("allOf")
     if not isinstance(conds, list) or not conds:
@@ -99,7 +99,10 @@ def expand_conditionals(schema: dict) -> dict:
             return [rest]
         if not all(isinstance(a, dict) and set(a) == {"required"} for a in alts):
             return [t]
-        return [{**rest, "required": sorted({*rest.get("required", []), *a["required"]})} for a in alts]
+        # Only the first alternative reaches the grammar. With "tool or name" both open, Qwen3 took the "name" branch, put a
+        # label in name and the tool inside args ("unknown arguments ['args', 'tool']", measured 2026-12-04). The local check
+        # still accepts either, and the planner moves "name" to "tool" itself.
+        return [{**rest, "required": sorted({*rest.get("required", []), *alts[0]["required"]})}]
 
     base = {k: v for k, v in schema.items() if k != "allOf"}
     if "anyOf" in base:
