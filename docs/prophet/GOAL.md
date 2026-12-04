@@ -4077,3 +4077,20 @@ it is a real discrepancy, as the October unemployment test already expects), and
 as before. Test: test_prediction_quality.py (fails without the fix); on the real history `check_newest_level` is None and no prediction
 check fails.
 Sub-agent and query health for this round was not re-read (GOLD's cause is batch 85).
+
+### Mission 11, batch 87 (round 20261204-110408 on 09febb0: 4/4 done_verified, streak 1 of 3)
+
+AURATE (39.3 min, 551 steps), EPL (16.6), GOLD (31.4) and SPX (27.4) all `done_verified` with no unverified figure: the first 4/4 on the active
+panel since round 070425 (the streak had been broken at 073847). It is the first round with batches 82 to 85 in the build (the empty-date scan
+hint, rupee quotes, scenario-row shifts, no file-writing lane for a researcher; batches 84 and 86 are not in it). Sub-agents: 4 to 7 per
+lane, met 0 to 1 each (met share 0 to 25 %), 3 to 6 scaffold reports per lane; the lanes still do little of the work.
+Strict-gate read of the four answers (not only their statuses):
+- Families quantified: AURATE 12 drivers across 7 families, GOLD 16 across 8, SPX 12 across 7 (all at least 4). EPL has no driver scan; the
+  simulation was fitted on two earlier seasons (760 matches), xG, closing prices and the remaining fixtures (four signal families by
+  construction), but its answer names no managerial, transfer or injury effect and has one scenario mention: depth is the weakest of the four.
+- Scenario probabilities from a model or market where one exists: AURATE and GOLD take the recession probability from the NFCI model;
+  their other scenarios (AURATE: RBA holds longer 35 %, faster disinflation 20 %, persistent inflation 15 %; GOLD: Fed holds higher for longer
+  35 % and four more) are labelled judgement while a market path exists for the rate (AURATE market_path, Kalshi fed funds for GOLD). Open.
+- Band coverage 70 to 90 %: AURATE 81.9 %, GOLD 76.3 %, SPX 75.4 % on backtest (inside the window).
+- Zero unverified figures: yes. The league-chances prose check of batch 84 would have blocked the earlier round's EPL sentence.
+The next round (11:43:29) is the first on d925124, with batches 83 to 86.
