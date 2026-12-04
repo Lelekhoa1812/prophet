@@ -769,6 +769,9 @@ def _regularity(ts: pd.Series) -> dict:
             "is_sorted": bool(ts.index.is_monotonic_increasing)}
 
 
+PROFILE_LAST_ROWS = 5     # the last rows in file order, shown with the profile
+
+
 def profile(path: str | Path, sheet: str | int | None = None, block: int | None = None) -> dict:
     """Describe a data file so a decision can be made about it. Facts only: no repair is applied."""
     try:
@@ -792,7 +795,10 @@ def profile(path: str | Path, sheet: str | int | None = None, block: int | None 
     times: dict[str, pd.Series] = {}
     for name in df.columns:
         col = df[name]
-        info: dict[str, Any] = {"name": str(name), "unique": int(col.nunique(dropna=True)), "sample": [str(v)[:30] for v in col.head(3)]}
+        info: dict[str, Any] = {"name": str(name), "unique": int(col.nunique(dropna=True)), "sample": [str(v)[:30] for v in col.head(3)],
+                                # The latest values sit at the bottom of a downloaded series: a sample of the first rows alone
+                                # left the researcher unable to state the current level (round 20261204-215931, GPR and FRED lanes).
+                                "last_values": [str(v)[:30] for v in col.tail(3)]}
         blank = col.astype(str).str.strip().str.lower().isin(_NA_TOKENS)
         filled = max(int((~blank).sum()), 1)
         if blank.all():
@@ -859,6 +865,8 @@ def profile(path: str | Path, sheet: str | int | None = None, block: int | None 
     if len(out["columns"]) > MAX_PROFILE_COLUMNS:
         out["columns_omitted"] = len(out["columns"]) - MAX_PROFILE_COLUMNS
         out["columns"] = out["columns"][:MAX_PROFILE_COLUMNS]
+    tail = df.tail(PROFILE_LAST_ROWS).iloc[:, :MAX_PROFILE_COLUMNS]
+    out["last_rows"] = [{str(c): str(v)[:30] for c, v in row.items()} for _, row in tail.iterrows()]
     if rep.get("problems"):
         out["issues"].append("some rows could not be read as part of the table (see read.problems)")
     if time_cols and len(numeric_cols) > 2 and not id_cols:

@@ -107,9 +107,10 @@ INSPECT_DATA_SPEC = {
     "name": "inspect_data",
     "title": "Data check",
     "activity": "Reading and checking your data",
-    "description": "Profile an uploaded file: layout (wide or long), columns and types, number and date formats, missing "
-                   "values and codes that look like them, gaps and duplicate timestamps, and ambiguous day/month dates. "
-                   "Reports facts; nothing is repaired. Use it first on any uploaded file.",
+    "description": "Profile an uploaded or downloaded file: layout (wide or long), columns and types, number and date formats, "
+                   "missing values and codes that look like them, gaps and duplicate timestamps, and ambiguous day/month dates. "
+                   "Each column shows its first and last values, and the file's last rows are listed, so the latest level of a "
+                   "series can be read. Reports facts; nothing is repaired. Use it first on any file.",
     "args": {"file": "name of an uploaded file (optional when there is only one)", "sheet": "spreadsheet sheet name or number (optional)"},
 }
 

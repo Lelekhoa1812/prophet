@@ -4452,3 +4452,20 @@ Defects found (open):
 Reading: the error rate fell from 57 to 62 % to about 21 % on the same goal, mainly because the file and wrapper repairs hold; the
 mission still ends partial because the planner misuses its backtest input and the sandbox ledger fails. Next: the vLLM run on
 Qwen3-30B-A3B-Instruct-2507 once its download completes (the download stalled at 11.7 of 17.2 GB; the stall check is 7230469).
+
+### Mission 12, batch 94 (round 20261204-215931 on 0125f0e: AURATE, EPL, SPX done_verified; GOLD partial_unverified)
+
+Audit of 215931. Three of four verified; the streak toward three 4/4 rounds is still zero. Repairs (gate 4199 passed, 6 skipped):
+- GOLD: a source's quote with an ellipsis ("central banks bought 321 tonnes ... Total purchases reached 675 tonnes") was split at the
+  ellipsis, and the second half, with no opening quote, was read as the answer's own total. `grounding.claimed_totals` now uses a
+  quote-aware splitter (`_claim_units`); a real total in the answer is still caught.
+- Sub-agents: seven lanes re-sent a call they had already made, four or five times each, and then stopped as "repeating the same step". The
+  repeat note said "read that result there" and named no tool. It now names `read_observation` and the step.
+- Researchers: lanes could not state the current level of a downloaded series, because the profile showed only the first three values per
+  column. `pl.profile` now adds `last_values` per column and `last_rows` (last five rows in file order). The researcher still has no sandbox,
+  which is deliberate.
+- Tests: `tests/prophet_agent/test_r215931_repairs.py` (8 tests).
+
+Not done: fundamentals depth (the existing reports cover the requested topics; turning them into harness behaviour needs its own pass),
+the `/deep-research` and `/reverse-engineer-anything` passes, PDFs refused by `web_fetch` (`pdf_landing` can read them), lanes that run out of
+steps without a written report, the EPL "market-weight 0.5" claim. Next: audit the round on d5d43fd for the three repairs.

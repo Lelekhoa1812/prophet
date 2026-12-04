@@ -727,8 +727,10 @@ def _repeat_obs(name: str, args: Any, history: list[dict], pos: int) -> dict:
     earlier = history[pos - 1]
     obs = {"kind": "tool", "tool": name, "args": args, "repeat_of": pos, "sig": _signature(earlier),
            "outcome": _progress_key(earlier),      # the stall key of the call it points to (round 7)
-           "note": (f"this call was already made at step {pos}; it gave the same result and was not run again. Read that "
-                    "result there, or change the arguments.")}
+           # Round 20261204-215931: seven lanes re-sent a call they had made, four or five times each, because "read that
+           # result there" named no tool. The note names the one that reads it.
+           "note": (f"this call was already made at step {pos}; it gave the same result and was not run again. Its result is "
+                    f"step {pos}: call read_observation with step {pos} to read it again, or change the arguments.")}
     if "error" in earlier:
         obs["error"] = earlier["error"]
         obs["note"] = obs["note"].replace("gave the same result", "gave the same error")

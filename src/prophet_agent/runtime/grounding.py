@@ -1154,10 +1154,33 @@ _TOTAL_LABEL = re.compile(r"\bof\s+(?:the\s+)?total\b|\btotal[\s-]+(?:returns?|s
 _QUOTED_SOURCE = re.compile(r'"[^"\n]{3,400}"|\u201c[^\u201d\n]{3,400}\u201d|"[^"\n]{3,600}$|\u201c[^\u201d\n]{3,600}$')
 
 
+def _claim_units(answer: str) -> list[str]:
+    """sentences(), except that a full stop, ellipsis or semicolon inside a quoted source is not a sentence end. Round
+    20261204-215931 (GOLD): "central banks bought 321 tonnes ... Total purchases reached 675 tonnes" was cut at the ellipsis,
+    and the second half, with no opening quote, was read as the answer's own total and blocked the round."""
+    units: list[str] = []
+    for line in (answer or "").split("\n"):
+        if line.lstrip().startswith("|"):
+            if line.strip():
+                units.append(line)
+            continue
+        spans = [m.span() for m in _QUOTED_SOURCE.finditer(line)]
+        start = 0
+        for m in re.finditer(r"(?<=[.!?;])\s+", line):
+            if any(a < m.start() < b for a, b in spans):
+                continue
+            if line[start:m.start()].strip():
+                units.append(line[start:m.start()])
+            start = m.end()
+        if line[start:].strip():
+            units.append(line[start:])
+    return units
+
+
 def claimed_totals(answer: str) -> list[str]:
     """Sentences that state a total with a figure and do not explain why a total is withheld (quoted sources aside)."""
     out = []
-    for u in sentences(answer):
+    for u in _claim_units(answer):
         own = _QUOTED_SOURCE.sub(" ", u)
         if _TOTAL_WORD.search(_TOTAL_LABEL.sub(" ", own)) and figures(own) and not _WITHHELD_WORD.search(u):
             out.append(u)
