@@ -80,10 +80,13 @@ def test_merge_keeps_the_rows_of_providers_not_called(tmp_path):
     data.mkdir()
     (data / MODEL_CHECK_FILE).write_text(json.dumps({"models": {"claude-haiku-5-5": {
         "provider": "claude", "status": "verified", "http_status": 200, "error": None, "checked_at": "2026-11-21T00:00:00Z"}}}))
-    doc, _ = run(tmp_path, lambda r: sse("ok"), merge=True)
-    assert doc["models"]["claude-haiku-5-5"]["status"] == "verified"
-    doc2, _ = run(tmp_path, lambda r: sse("ok"), merge=False)
-    assert doc2["models"]["claude-haiku-5-5"]["status"] == "untested"
+    env = {**ENV, "ANTHROPIC_API_KEY": "sk-ant-test-BBBB2222"}       # claude has a key but is not called in this run
+
+    def go(**kw):
+        return verify_models(providers=["matilda"], data_root=data, dotenv=tmp_path / ".env", environ=env,
+                             path=data / MODEL_CHECK_FILE, transport=httpx.MockTransport(lambda r: sse("ok")), **kw)
+    assert go(merge=True)["models"]["claude-haiku-5-5"]["status"] == "verified"
+    assert go(merge=False)["models"]["claude-haiku-5-5"]["status"] == "untested"
 
 
 def test_model_check_and_the_settings_view_carry_the_planner_result(tmp_path, monkeypatch):
@@ -100,6 +103,7 @@ def test_model_check_and_the_settings_view_carry_the_planner_result(tmp_path, mo
     dotenv = tmp_path / ".env"
     dotenv.write_text("# test only\n")
     settings = Settings(data_root=data, dotenv=dotenv)
+    monkeypatch.setattr(Settings, "summary", lambda self, store, datasets: {})     # the data summary needs a live store
     assert read_model_checks(data / MODEL_CHECK_FILE)["matilda"]["planner_schema"]["status"] == "failed"
     provider = next(p for p in view(settings, None, None, None)["llm"]["providers"] if p["name"] == "matilda")
     model = provider["models"][0]

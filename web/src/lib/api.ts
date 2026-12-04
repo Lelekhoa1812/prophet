@@ -29,6 +29,8 @@ export type OutcomeReason = {
   checks?: { name: string; plain: string }[];
   figures?: string[];
   which?: string | null;
+  // What the provider said when the language model service failed (redacted by the server).
+  detail?: string;
 };
 export type MissionOutcome = {
   status: string;
@@ -388,6 +390,9 @@ export type ProviderModelView = {
   enabled: boolean;
   status: ModelStatus;
   checked_at: string | null;
+  // The stored result of one call bound to the planner's schema ("verified" or "failed"), or null when it was never made.
+  planner_schema?: "verified" | "failed" | null;
+  planner_schema_error?: string | null;
   // False for a local model its server is not offering right now (a vLLM model that is downloaded but not served).
   servable?: boolean;
 };
@@ -452,7 +457,16 @@ export type UsageModel = {
 
 export type UsageView = { models: UsageModel[] };
 
-export type CatalogModel = { id: string; label: string; enabled: boolean; status: string; checked_at: string | null; servable: boolean };
+export type CatalogModel = {
+  id: string;
+  label: string;
+  enabled: boolean;
+  status: string;
+  checked_at: string | null;
+  servable: boolean;
+  planner_schema: string | null;
+  planner_schema_error: string | null;
+};
 export type CatalogProvider = { name: string; label: string; enabled: boolean; ready: boolean; models: CatalogModel[] };
 export type ModelCatalog = { providers: CatalogProvider[] };
 
@@ -480,6 +494,8 @@ function readCatalog(raw: unknown): ModelCatalog {
             status: String(m.status ?? ""),
             checked_at: typeof m.checked_at === "string" ? m.checked_at : null,
             servable: m.servable !== false,
+            planner_schema: typeof m.planner_schema === "string" ? m.planner_schema : null,
+            planner_schema_error: typeof m.planner_schema_error === "string" ? m.planner_schema_error : null,
           }))
           .filter((m) => m.id !== ""),
       };

@@ -779,8 +779,13 @@ function ProviderPanel({
                     <span className="font-mono text-meta text-sand-2 [overflow-wrap:anywhere]">{m.id}</span>
                     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <StatusText tone={st.tone}>{st.label}</StatusText>
+                      {m.planner_schema === "verified" && <StatusText tone="ok">Planner schema accepted</StatusText>}
+                      {m.planner_schema === "failed" && <StatusText tone="bad">Planner schema refused</StatusText>}
                       {when && <span className="text-micro text-sand-2 tabular-nums">{when}</span>}
                     </span>
+                    {m.planner_schema === "failed" && m.planner_schema_error && (
+                      <span className="font-mono text-micro text-sand-2 [overflow-wrap:anywhere]">{m.planner_schema_error}</span>
+                    )}
                   </div>
                   <Switch
                     checked={m.enabled}

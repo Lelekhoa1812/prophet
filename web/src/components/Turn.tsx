@@ -283,8 +283,16 @@ function CheckpointCard({ mission, onChanged }: { mission: Mission; onChanged: (
   const [busy, setBusy] = useState<"continue" | "answer" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const which = [...mission.events].reverse().find((e) => e.kind === "mission.checkpoint")?.payload.which;
+  const reason = mission.outcome?.reasons.find((r) => r.which === which);
+  // Every cause has its own words. "model_service" used to read as the tool-call allowance, hiding a provider failure.
   const cause =
-    which === "max_seconds" ? "This part of the work used its time allowance." : "This part of the work used its tool-call allowance.";
+    which === "max_seconds"
+      ? "This part of the work used its time allowance."
+      : which === "max_tool_calls"
+        ? "This part of the work used its tool-call allowance."
+        : which === "model_service"
+          ? "The language model service failed several times in a row."
+          : (reason?.user_reason ?? "This part of the work stopped at its allowance.");
 
   async function run(kind: "continue" | "answer") {
     setBusy(kind);
@@ -306,6 +314,9 @@ function CheckpointCard({ mission, onChanged }: { mission: Mission; onChanged: (
       <p className="text-caption text-sand-1">
         {cause} Every step so far is kept. Continue to let Prophet keep going, or answer now with what it has found.
       </p>
+      {reason?.detail && (
+        <p className="font-mono text-meta text-sand-1 [overflow-wrap:anywhere]">Provider said: {reason.detail}</p>
+      )}
       {error && (
         <p role="alert" className="text-caption text-bad">
           {error}
