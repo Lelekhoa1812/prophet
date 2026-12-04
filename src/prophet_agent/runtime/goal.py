@@ -1833,7 +1833,9 @@ SUB_EVAL_NOTE = (
     "are there with their sources, and when what is missing is a limit of access that the sub-agent named after real tries: a site "
     "that answers a bot check or a login, a paid feed, a figure no source publishes, or a search that returned nothing on several "
     "wordings. Judge met then, and list what could not be established in findings. Judge not_met only when a step that could "
-    "still work was not tried, and name that step."
+    "still work was not tried, and name that step. Whatever the verdict, put what the sub-agent did establish in findings, each "
+    "with the figure, unit, date and source its own calls printed, and list those figures in figures: the lead reads them even "
+    "when the brief is not met (round 20261204-164153: 17 of 17 lanes stopped short and the lead received no finding from any)."
 )
 
 
@@ -4172,8 +4174,11 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             # This part of the work is spent (its steps, or the tool calls allowed so far), and the goal is not met. That
             # is a checkpoint, not a failure: the person continues from here, and the stored steps replay before the loop
             # goes on. The draft is kept so "answer now" can still write what is established.
-            return {"status": "checkpoint", "iterations": i + 1, "segment": cfg.segment, "reason": verdict["reason"],
-                    "draft": verdict.get("answer", ""), "evidence": history, "memory": memo.text}
+            out = {"status": "checkpoint", "iterations": i + 1, "segment": cfg.segment, "reason": verdict["reason"],
+                   "draft": verdict.get("answer", ""), "evidence": history, "memory": memo.text}
+            if cfg.depth:
+                out["findings"], out["figures"] = verdict.get("findings") or [], verdict.get("figures") or []
+            return out
         if plan["action"] == "finish":
             rejected_finishes += 1
             if (rejected_finishes == PIVOT_AFTER_REJECTIONS and cfg.depth == 0 and not cfg.finish_now
@@ -4186,6 +4191,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 return {"status": "partial", "iterations": i + 1, "evidence": history,
                         "answer": partial_report(history, "its finish was judged short of the brief twice",
                                                  verdict.get("reason", ""), verdict.get("answer", "")),
+                        "findings": verdict.get("findings") or [], "figures": verdict.get("figures") or [],
                         "reason": "The sub-agent finished short of its brief: " + str(verdict.get("reason") or "")[:300]}
             if rejected_finishes >= MAX_REJECTED_FINISHES:
                 # The planner keeps saying it is done and the evaluator keeps saying it is not: more passes will not settle
