@@ -4383,3 +4383,23 @@ the one downloaded file), "no data file yet" 12 (inspect before any download), w
 parameter names invented for a source 7, missing `source` 4.
 Repairs: 27575cd resolves the file a planner means (exact, without folders, without case or extension, or the only file), and unwraps
 `kwargs`/`arguments`. Revalidate: the next local missions' rates against these baselines.
+
+### Mission 12, batch 92 (rounds 20261204-150011, 153930, 164153: three 4/4 in a row on the availability code)
+
+Round 150011 (d92d2af), 153930 (0ae2185, which includes the members repair of batch 91) and 164153 (74792fb): AURATE, EPL, GOLD and SPX all
+`done_verified`, no unverified figure, no continue, no API outage. Minutes 22 to 62, steps 346 to 1103. Rounds 150011 and 153930 ran on commits
+that include the availability change; 74792fb adds only Mission 13 documents and settings text on top of d1ec5e7.
+EPL applied the public player statuses (auto_availability present in the stored steps, 27 mentions in the last round) and the answers caveat them:
+the Gameweek 13 snapshot, no modelling of future injuries or returns. Strict ship gate, criterion by criterion:
+- 3 consecutive live 4/4 rounds on the active panel: met (above).
+- At least 4 fundamentals families quantified: met in AURATE, GOLD and SPX as before; EPL now adds availability to earlier seasons, xG, closing
+  prices and remaining fixtures (the shift size is an assumption, named in the result).
+- Scenario probabilities from a model or market where one exists: improved, not closed. The recession probability is the NFCI model's in AURATE,
+  GOLD, SPX and EPL's scenario sets carry 'model' rows; GOLD carries 'market' rows that passed check_market_probability (traced to a fetched page);
+  AURATE and SPX keep Fed- or RBA-path scenarios as judgement. The advisory check (scenario_label_consistent) did not fire: no judgement row cited
+  a market price in these rounds.
+- Zero unverified figures: met in all twelve answers.
+- Bands covering 70 to 90 %: met on backtest as before.
+Sub-agents still do little: met 0 of 7 (AURATE), 0 of 5 (EPL), 2 of 7 (GOLD), 0 of 5 (SPX); queries failing everywhere 14 to 58 %.
+Open: market-sourced scenario probabilities in AURATE and SPX; EPL management and transfer depth (no keyless structured source found); sub-agent
+usefulness; the lead writing figures from memory in long answers (caught correctly by the unverified-figures check).
