@@ -273,3 +273,38 @@ def test_rope_override_extends_qwen3_with_yarn_only_when_needed():
     assert rope_override(qwen3, 32768) is None
     assert rope_override({"max_position_embeddings": 131072}, 65536) is None
     assert rope_override({"max_position_embeddings": 8192, "rope_scaling": {"type": "linear"}}, 65536) is None
+
+
+def test_vllm_serve_retries_at_the_window_vllm_says_fits(tmp_path, monkeypatch):
+    """Measured 2026-12-04: a 65 536 window needed 6.0 GiB of KV cache with 4.96 GiB free; vLLM exited and the whole serve
+    job failed. The job now retries once at the largest window vLLM reports, rounded down to a multiple of 1024."""
+    from prophet_agent.local_llm import installers, paths, vllm
+    monkeypatch.setenv("PROPHET_HOME", str(tmp_path))
+    monkeypatch.setattr(installers, "installed", lambda rt: "/bin/vllm")
+    monkeypatch.setattr(vllm, "_state", lambda: {})
+    monkeypatch.setattr(vllm, "served_models", lambda: None)
+    monkeypatch.setattr(vllm, "_model_config", lambda repo: {})
+    seen: list[int] = []
+
+    def fake_launch(job, repo, argv_base, window, ready_s):
+        seen.append(window)
+        if window > 54272:
+            raise vllm._WindowTooBig(54128)
+        return {"model": repo}
+
+    monkeypatch.setattr(vllm, "_launch", fake_launch)
+
+    class J:
+        def say(self, *_): pass
+    assert vllm.serve(J(), "a/b", 65536) == {"model": "a/b"}
+    assert seen == [65536, 54128 // 1024 * 1024]
+    # a second failure is reported, not retried forever
+    monkeypatch.setattr(vllm, "_launch", lambda *a: (_ for _ in ()).throw(vllm._WindowTooBig(54128)))
+    with pytest.raises(RuntimeError, match="cannot fit"):
+        vllm.serve(J(), "a/b", 65536)
+
+
+def test_vllm_fits_pattern_reads_the_real_error_line():
+    from prophet_agent.local_llm.vllm import _FITS
+    line = "ValueError: ... Based on the available memory, the estimated maximum model length is 54128. Try increasing"
+    assert int(_FITS.search(line).group(1)) == 54128

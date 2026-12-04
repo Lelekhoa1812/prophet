@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import subprocess
 import threading
@@ -232,18 +233,45 @@ def serve(job, repo: str, max_model_len: int = DEFAULT_MAX_LEN, ready_s: float =
     elif served_models() is not None:
         raise RuntimeError("Another vLLM server already answers on this port and was not started by Prophet")
     port = base_url().rsplit(":", 1)[-1].split("/")[0]
-    argv = [exe, "serve", repo, "--host", "127.0.0.1", "--port", port, "--max-model-len", str(max_model_len),
+    argv_base = [exe, "serve", repo, "--host", "127.0.0.1", "--port", port,
             "--served-model-name", repo,
             # One grammar backend for the whole engine. With "auto", vLLM picked xgrammar for one schema and guidance for
             # the next, then refused the second with HTTP 400 "only supports one backend per engine" (measured
             # 2026-12-04, vllm-metal 0.34.0.dev). Guidance covers the planner's schemas once if/then are dropped.
             "--structured-outputs-config", '{"backend": "guidance"}']
+    requested = max_model_len
+    for attempt in (1, 2):
+        try:
+            return _launch(job, repo, argv_base, max_model_len, ready_s)
+        except _WindowTooBig as big:
+            # The KV cache must hold one full window; free memory decides how large that can be, and it changes with
+            # whatever else is running (measured 2026-12-04: 65 536 needed 6.0 GiB, 4.96 GiB was free). vLLM prints the
+            # largest window that fits, so retry once at that, rounded down to a multiple of 1024.
+            if attempt == 2 or big.fits < 4096:
+                raise RuntimeError(f"vllm cannot fit a {max_model_len}-token window in the memory available "
+                                   f"(it estimates {big.fits}); free memory or pick a smaller window") from None
+            max_model_len = big.fits // 1024 * 1024
+            job.say(f"Window {requested} does not fit in free memory; retrying at {max_model_len}")
+
+
+class _WindowTooBig(Exception):
+    def __init__(self, fits: int):
+        super().__init__(fits)
+        self.fits = fits
+
+
+_FITS = re.compile(r"estimated maximum model length is (\d+)")
+
+
+def _launch(job, repo: str, argv_base: list[str], max_model_len: int, ready_s: float) -> dict:
+    argv = argv_base + ["--max-model-len", str(max_model_len)]
     override = rope_override(_model_config(repo), max_model_len)
     if override:
         argv += ["--hf-overrides", json.dumps(override)]
         job.say(f"Window {max_model_len} is beyond the model's trained {_model_config(repo).get('max_position_embeddings')}: "
                 f"YaRN factor {override['rope_scaling']['factor']}")
     log_path = paths.logs_dir() / "vllm.log"
+    offset = log_path.stat().st_size if log_path.exists() else 0
     log = open(log_path, "ab")
     env = {**os.environ, "PATH": env_path(), "PYTHONUNBUFFERED": "1", "HF_HUB_DISABLE_PROGRESS_BARS": "1"}
     job.say("$ " + " ".join(argv))
@@ -253,9 +281,8 @@ def serve(job, repo: str, max_model_len: int = DEFAULT_MAX_LEN, ready_s: float =
                                                        "started_at": time.time()}))
     job.set(progress=None, detail="Loading the model")
     deadline = time.monotonic() + ready_s
-    offset = log_path.stat().st_size if log_path.exists() else 0
     with open(log_path, "rb") as fh:
-        fh.seek(max(0, offset - 0))
+        fh.seek(offset)
         while time.monotonic() < deadline:
             for line in fh.read().decode(errors="replace").splitlines():
                 job.say(line)
@@ -275,7 +302,20 @@ def serve(job, repo: str, max_model_len: int = DEFAULT_MAX_LEN, ready_s: float =
                 for line in tail:
                     job.say(line)
                 (paths.root() / STATE_FILE).unlink(missing_ok=True)
+                m = _FITS.search(_since(log_path, offset))
+                if m:
+                    raise _WindowTooBig(int(m.group(1)))
                 raise RuntimeError(f"vllm serve exited with code {proc.returncode}; the log above says why")
             time.sleep(1.0)
     _stop_pid(proc.pid)
     raise RuntimeError(f"vllm serve was not ready within {ready_s / 60:.0f} minutes")
+
+
+def _since(path: Path, offset: int) -> str:
+    """Log text written after ``offset`` (the log is appended to across starts)."""
+    try:
+        with open(path, "rb") as fh:
+            fh.seek(offset)
+            return fh.read().decode(errors="replace")
+    except OSError:
+        return ""
