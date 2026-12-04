@@ -77,3 +77,10 @@ def test_findings_of_a_sub_agent_judged_short_twice_still_reach_the_lead(store):
     assert obs["status"] == "partial" and "PARTIAL REPORT" in obs["answer"], obs
     assert obs["findings"] == ["the policy rate was 3.60 % on 2026-11-04"], obs
     assert obs["figures"] and obs["figures"][0]["value"] == "3.60", obs
+
+
+def test_a_sub_agent_verdict_must_carry_the_findings_key_and_a_lead_verdict_need_not():
+    """Round 20261204-175336: optional findings were listed by 3 of 23 sub-agents, 1 of the 20 that fell short."""
+    from prophet_agent.runtime.goal import EVAL_SCHEMA, SUB_EVAL_SCHEMA
+    assert "findings" in SUB_EVAL_SCHEMA["required"] and "findings" not in EVAL_SCHEMA["required"]
+    assert SUB_EVAL_SCHEMA["properties"]["findings"]["type"] == "array"       # an empty list stays valid

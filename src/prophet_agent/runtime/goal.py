@@ -115,8 +115,11 @@ EVAL_SCHEMA: dict[str, Any] = {
 
 # Round 3, A5-05: a sub-agent's final verdict also carries its findings and the figures it printed. Optional, so a model that
 # leaves them out still gets a valid verdict; the sourcing of each figure is checked in code, not taken from the model.
+# Round 20261204-175336: with the findings optional, 1 of 20 sub-agents that fell short listed any (3 of 23 in all); the key is required
+# now, an empty list stays valid for a lane that established nothing.
 SUB_EVAL_SCHEMA: dict[str, Any] = {
     **EVAL_SCHEMA,
+    "required": [*EVAL_SCHEMA["required"], "findings"],
     "properties": {
         **EVAL_SCHEMA["properties"],
         "findings": {"type": "array", "maxItems": 12, "items": {"type": "string", "maxLength": 300}},
