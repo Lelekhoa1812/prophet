@@ -6,6 +6,7 @@ import rehypeKatex from "rehype-katex";
 import rehypeSanitize, { defaultSchema, type Options as SanitizeOptions } from "rehype-sanitize";
 import { Check, Copy } from "lucide-react";
 import "katex/dist/katex.min.css";
+import { useTheme } from "../lib/theme";
 
 // Answers are written as Markdown by the composer. This renders it as a document: bold, italic, links, lists, tables,
 // footnote references, fenced snippets with a copy button, LaTeX maths ($inline$ and $$display$$), and Mermaid
@@ -89,32 +90,83 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
 
 let mermaidReady: Promise<typeof import("mermaid").default> | null = null;
 function loadMermaid() {
-  mermaidReady ??= import("mermaid").then((m) => {
-    m.default.initialize({
-      startOnLoad: false,
-      securityLevel: "strict",
-      theme: "base",
-      fontFamily: '"IBM Plex Sans", system-ui, sans-serif',
-      themeVariables: {
-        darkMode: true,
-        background: "#171410",
-        primaryColor: "#2b241c",
-        primaryTextColor: "#f3e9d2",
-        primaryBorderColor: "#8d7e65",
-        lineColor: "#c2b392",
-        secondaryColor: "#211c16",
-        tertiaryColor: "#171410",
-        textColor: "#f3e9d2",
-        noteBkgColor: "#34201a",
-        noteTextColor: "#f3e9d2",
-      },
-    });
-    return m.default;
-  });
+  mermaidReady ??= import("mermaid").then((m) => m.default);
   return mermaidReady;
 }
 
+function token(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+// Diagram colours are read from the active theme, so a mode change redraws the picture.
+function mermaidConfig() {
+  const light = document.documentElement.dataset.theme === "light";
+  const night1 = token("--color-night-1");
+  const night2 = token("--color-night-2");
+  const night3 = token("--color-night-3");
+  const sand0 = token("--color-sand-0");
+  const sand1 = token("--color-sand-1");
+  const sand2 = token("--color-sand-2");
+  const ember = token("--color-ember");
+  const soft = token("--color-ember-soft");
+  return {
+    startOnLoad: false,
+    securityLevel: "strict" as const,
+    theme: "base" as const,
+    fontFamily: '"IBM Plex Sans", system-ui, sans-serif',
+    themeVariables: {
+      darkMode: !light,
+      background: night1,
+      primaryColor: night3,
+      secondaryColor: night2,
+      tertiaryColor: night1,
+      primaryTextColor: sand0,
+      secondaryTextColor: sand0,
+      tertiaryTextColor: sand0,
+      primaryBorderColor: sand2,
+      secondaryBorderColor: sand2,
+      tertiaryBorderColor: sand2,
+      lineColor: sand1,
+      textColor: sand0,
+      mainBkg: night3,
+      nodeBorder: sand2,
+      clusterBkg: night2,
+      clusterBorder: sand2,
+      titleColor: sand0,
+      edgeLabelBackground: night1,
+      nodeTextColor: sand0,
+      actorBkg: night3,
+      actorBorder: sand2,
+      actorTextColor: sand0,
+      actorLineColor: sand1,
+      signalColor: sand1,
+      signalTextColor: sand0,
+      labelBoxBkgColor: night1,
+      labelBoxBorderColor: sand2,
+      labelTextColor: sand0,
+      loopTextColor: sand0,
+      noteBkgColor: soft,
+      noteTextColor: sand0,
+      noteBorderColor: ember,
+      activationBkgColor: night2,
+      activationBorderColor: sand2,
+      sequenceNumberColor: sand0,
+      sectionBkgColor: night3,
+      altSectionBkgColor: night2,
+      gridColor: sand2,
+      taskBkgColor: night3,
+      taskBorderColor: sand2,
+      taskTextColor: sand0,
+      taskTextOutsideColor: sand1,
+      activeTaskBkgColor: soft,
+      activeTaskBorderColor: ember,
+      todayLineColor: ember,
+    },
+  };
+}
+
 function Diagram({ code }: { code: string }) {
+  const theme = useTheme();
   const id = "mmd" + useId().replace(/[^a-zA-Z0-9]/g, "");
   const [svg, setSvg] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -122,15 +174,19 @@ function Diagram({ code }: { code: string }) {
     let live = true;
     setSvg(null);
     setFailed(false);
+    const renderId = `${id}${theme}`;
     loadMermaid()
-      .then((m) => m.render(id, code))
+      .then((m) => {
+        m.initialize(mermaidConfig());
+        return m.render(renderId, code);
+      })
       .then((r) => live && setSvg(r.svg))
       .catch(() => live && setFailed(true));
     return () => {
       live = false;
-      document.getElementById("d" + id)?.remove();
+      document.getElementById("d" + renderId)?.remove();
     };
-  }, [code, id]);
+  }, [code, id, theme]);
   if (failed)
     return (
       <div className="grid gap-2">

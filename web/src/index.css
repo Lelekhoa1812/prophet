@@ -26,11 +26,33 @@
   --color-bad: #e0675c;
 }
 
+/* Light mode keeps these token names. Each text-on-fill pair stays at or above 4.5:1.
+   A label on ember, ember-strong or bad uses night-0, so those fills are dark on paper. */
+html[data-theme="light"] {
+  color-scheme: light;
+  --color-night-0: #f4efe6;
+  --color-night-1: #fffcf7;
+  --color-night-2: #e8e0d2;
+  --color-night-3: #d8cdb8;
+  --color-sand-0: #1a1511;
+  --color-sand-1: #3f342c;
+  --color-sand-2: #5c4e3e;
+  --color-ember: #9a3412;
+  --color-ember-strong: #7c2d0e;
+  --color-ember-soft: #f0c8aa;
+  --color-ok: #146c32;
+  --color-bad: #9f1c14;
+  --shadow-pop: 0 16px 40px -12px rgb(28 22 18 / 0.22);
+  --shadow-composer: 0 8px 24px -14px rgb(28 22 18 / 0.16);
+}
+
 @layer base {
   :root {
     color-scheme: dark;
     background: var(--color-night-0);
     color: var(--color-sand-0);
+    --shadow-pop: 0 18px 40px -12px rgb(0 0 0 / 0.9);
+    --shadow-composer: 0 6px 24px -12px rgb(0 0 0 / 0.8);
   }
   html,
   body,
@@ -67,6 +89,10 @@
   }
   .tabular {
     font-variant-numeric: tabular-nums;
+  }
+  /* KaTeX paints with the surrounding text colour, in both modes. */
+  .katex {
+    color: var(--color-sand-0);
   }
   details > summary {
     list-style: none;

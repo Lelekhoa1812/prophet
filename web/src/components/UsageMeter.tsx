@@ -149,7 +149,7 @@ export function UsageMeter({
           role="dialog"
           aria-labelledby={titleId}
           tabIndex={-1}
-          className="absolute right-0 bottom-full z-30 mb-2 grid w-80 gap-4 rounded-xl border border-sand-2/30 bg-night-2 p-4 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.9)] focus:outline-none max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:mb-0 max-sm:w-auto max-sm:max-h-[80dvh] max-sm:overflow-y-auto max-sm:rounded-b-none max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]"
+          className="absolute right-0 bottom-full z-30 mb-2 grid w-80 gap-4 rounded-xl border border-sand-2/30 bg-night-2 p-4 shadow-[var(--shadow-pop)] focus:outline-none max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:mb-0 max-sm:w-auto max-sm:max-h-[80dvh] max-sm:overflow-y-auto max-sm:rounded-b-none max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="grid min-w-0 gap-0.5">

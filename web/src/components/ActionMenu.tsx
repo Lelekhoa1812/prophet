@@ -127,7 +127,7 @@ export function ActionMenu({
           onKeyDown={onPanelKey}
           style={{ position: "fixed", top: pos?.top ?? -9999, left: pos?.left ?? -9999, visibility: pos ? "visible" : "hidden" }}
           className={cn(
-            "z-50 grid min-w-44 gap-0.5 rounded-xl border border-sand-2/30 bg-night-2 p-1 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.9)]",
+            "z-50 grid min-w-44 gap-0.5 rounded-xl border border-sand-2/30 bg-night-2 p-1 shadow-[var(--shadow-pop)]",
             panelClassName,
           )}
         >

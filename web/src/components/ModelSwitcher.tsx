@@ -118,7 +118,7 @@ export function ModelSwitcher({
           role="menu"
           aria-label="Choose a model"
           onKeyDown={onMenuKeyDown}
-          className="absolute right-0 bottom-full z-30 mb-2 grid max-h-80 w-64 gap-0.5 overflow-y-auto rounded-xl border border-sand-2/30 bg-night-2 p-1 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.9)] max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:mb-0 max-sm:w-auto max-sm:max-h-[70dvh] max-sm:rounded-b-none max-sm:pb-[max(0.25rem,env(safe-area-inset-bottom))]"
+          className="absolute right-0 bottom-full z-30 mb-2 grid max-h-80 w-64 gap-0.5 overflow-y-auto rounded-xl border border-sand-2/30 bg-night-2 p-1 shadow-[var(--shadow-pop)] max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:mb-0 max-sm:w-auto max-sm:max-h-[70dvh] max-sm:rounded-b-none max-sm:pb-[max(0.25rem,env(safe-area-inset-bottom))]"
         >
           {groups.map((g, gi) => {
             const headingId = `${menuId}-group-${gi}`;

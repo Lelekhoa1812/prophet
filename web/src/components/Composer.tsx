@@ -252,7 +252,7 @@ export function Composer({
           id={listId}
           role="listbox"
           aria-label={sug?.trigger === "file" ? "Files" : "Skills and tools"}
-          className="absolute inset-x-0 bottom-full z-30 mb-2 grid max-h-80 gap-0.5 overflow-y-auto rounded-xl border border-sand-2/30 bg-night-2 p-1 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.9)]"
+          className="absolute inset-x-0 bottom-full z-30 mb-2 grid max-h-80 gap-0.5 overflow-y-auto rounded-xl border border-sand-2/30 bg-night-2 p-1 shadow-[var(--shadow-pop)]"
         >
           {groups.map((g) => (
             <div key={g.name} role="group" aria-label={g.name} className="grid gap-0.5">
@@ -295,7 +295,7 @@ export function Composer({
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
         className={cn(
-          "grid gap-1.5 rounded-[1.75rem] border bg-night-1 p-2 shadow-[0_6px_24px_-12px_rgba(0,0,0,0.8)] transition-colors",
+          "grid gap-1.5 rounded-[1.75rem] border bg-night-1 p-2 shadow-[var(--shadow-composer)] transition-colors",
           "border-sand-2/30 focus-within:border-ember focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ember",
           dragging && "border-ember border-dashed bg-ember-soft",
         )}

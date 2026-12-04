@@ -80,7 +80,7 @@ export function MentionChip({ mention }: { mention: Mention }) {
           id={cardId}
           role="dialog"
           aria-label={`${KIND_WORD[mention.kind]} ${mention.label}`}
-          className="absolute top-full left-0 z-30 mt-1.5 grid w-72 max-w-[75vw] gap-1 rounded-xl border border-sand-2/30 bg-night-2 p-3 text-left text-caption leading-snug whitespace-normal text-sand-1 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.9)]"
+          className="absolute top-full left-0 z-30 mt-1.5 grid w-72 max-w-[75vw] gap-1 rounded-xl border border-sand-2/30 bg-night-2 p-3 text-left text-caption leading-snug whitespace-normal text-sand-1 shadow-[var(--shadow-pop)]"
         >
           <span className="text-micro font-semibold text-sand-2">{KIND_WORD[mention.kind]}</span>
           {detail.text && <span>{detail.text}</span>}

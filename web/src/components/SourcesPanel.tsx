@@ -1,6 +1,6 @@
 import { AlertCircle, CheckCircle2, ChevronRight, Download, FileSpreadsheet, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { api, tableDownloadUrl, type KeptTable, type Source } from "../lib/api";
+import { api, datasetFileUrl, tableDownloadUrl, type KeptTable, type Source } from "../lib/api";
 import { errorMessage, truncate } from "../lib/format";
 import type { Uploads } from "../lib/useUploads";
 import { cn, formatBytes } from "../lib/utils";
@@ -112,7 +112,7 @@ function SourceRow({ source: s, busy, onToggle, onRemove }: { source: Source; bu
   }
 
   return (
-    <li className={cn("grid gap-2 rounded-lg border border-sand-2/20 p-3", !s.included && "opacity-70")}>
+    <li className={cn("grid gap-2 rounded-lg border border-sand-2/20 p-3", !s.included && "opacity-80")}>
       <div className="flex items-start gap-3">
         <FileSpreadsheet aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-sand-2" />
         <div className="grid min-w-0 flex-1 gap-0.5">
@@ -146,7 +146,18 @@ function SourceRow({ source: s, busy, onToggle, onRemove }: { source: Source; bu
           />
           Include in answers
         </label>
-        <IconButton tone="danger" label={`Remove ${s.name}`} icon={<Trash2 aria-hidden="true" className="size-4" />} onClick={onRemove} disabled={busy} />
+        <span className="flex items-center gap-1">
+          <a
+            href={datasetFileUrl(s.dataset_id)}
+            download={s.name}
+            aria-label={`Download ${s.name}`}
+            title={`Download ${s.name}`}
+            className="grid size-10 shrink-0 place-items-center rounded-lg text-sand-1 transition-[background-color,color,transform] duration-150 hover:bg-night-2 hover:text-sand-0 active:scale-95 motion-reduce:transition-none"
+          >
+            <Download aria-hidden="true" className="size-4" />
+          </a>
+          <IconButton tone="danger" label={`Remove ${s.name}`} icon={<Trash2 aria-hidden="true" className="size-4" />} onClick={onRemove} disabled={busy} />
+        </span>
       </div>
 
       {s.card && s.card.sheets.length > 0 && (

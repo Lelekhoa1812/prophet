@@ -7,6 +7,7 @@ import { NotebookView } from "./components/NotebookView";
 import { SettingsModal } from "./components/SettingsModal";
 import { Sidebar, type ItemKind } from "./components/Sidebar";
 import { Turn } from "./components/Turn";
+import { ThemeToggle } from "./components/ThemeToggle";
 import { Button, Card, IconButton, Spinner } from "./components/ui";
 import { api, type ArtifactRun, type DatasetRef, type Mission, type MissionRow, type NotebookRow, type ToolInfo } from "./lib/api";
 import { offerDraft } from "./lib/checkpoint";
@@ -463,6 +464,7 @@ export default function App() {
             <h1 className="font-display text-2xl font-semibold">Prophet</h1>
           </div>
           <div className="flex items-center">
+            <ThemeToggle />
             <IconButton label="Settings" icon={<SettingsIcon aria-hidden="true" className="size-5" />} onClick={() => setSettingsOpen(true)} />
             <IconButton label="Hide" aria-expanded={true} icon={<PanelLeftClose aria-hidden="true" className="size-5" />} onClick={() => setSidebarHidden(true)} />
           </div>
@@ -486,6 +488,7 @@ export default function App() {
                 <span className="font-display text-2xl font-semibold">Prophet</span>
               </span>
               <div className="flex items-center">
+                <ThemeToggle />
                 <IconButton label="Settings" icon={<SettingsIcon aria-hidden="true" className="size-5" />} onClick={() => setSettingsOpen(true)} />
                 <IconButton ref={closeButton} label="Close" icon={<X aria-hidden="true" className="size-5" />} onClick={() => setNavOpen(false)} />
               </div>
@@ -499,12 +502,14 @@ export default function App() {
         {sidebarHidden && (
           <div className="hidden items-center border-b border-sand-2/20 px-3 py-2 lg:flex">
             <IconButton label="Show" icon={<PanelLeft aria-hidden="true" className="size-5" />} onClick={() => setSidebarHidden(false)} />
+            <ThemeToggle />
           </div>
         )}
         <header className="flex items-center justify-between gap-2 border-b border-sand-2/20 px-3 py-2 lg:hidden">
           <IconButton ref={menuButton} label="Open" aria-expanded={navOpen} icon={<Menu aria-hidden="true" className="size-5" />} onClick={() => setNavOpen(true)} />
           <span className="flex items-center gap-2"><img src={logo} alt="" aria-hidden="true" className="size-7 rounded-md object-cover" /><span className="font-display text-xl font-semibold">Prophet</span></span>
           <div className="flex items-center">
+            <ThemeToggle />
             <IconButton label="Notebook" icon={<Plus aria-hidden="true" className="size-5" />} onClick={() => void newNotebook()} />
             <IconButton label="Settings" icon={<SettingsIcon aria-hidden="true" className="size-5" />} onClick={() => setSettingsOpen(true)} />
           </div>
