@@ -270,7 +270,7 @@ def test_a_native_feed_with_nothing_for_three_queries_is_not_cooled(fake_ddgs):
     for i in range(4):
         web_search(f"site:example{i}.org nothing here {i}", backoff_s=0, use_cache=False, backends=("bingweb",))
     assert search._cooling_left("bingweb") == 0.0
-    assert search.backend_health()["bingweb"]["empty"] == 4
+    assert search.backend_health()["bingweb"]["empty"] == 8      # each site: query is asked twice: as written, then without the operator
 
 
 def test_a_ddgs_backend_that_answers_empty_three_times_still_cools(fake_ddgs):
@@ -287,3 +287,31 @@ def test_the_web_feed_drops_pages_that_miss_the_query():
     kept = search._on_topic(rows, "Australia geopolitical risk trade disputes China 2026")
     assert [r["href"] for r in kept] == ["https://www.abc.net.au/x"]
     assert search._on_topic(rows, "site:abc.net.au China trade") == [rows[1]]
+
+
+def test_a_site_query_that_found_nothing_is_asked_again_with_the_host_as_a_word(fake_ddgs, monkeypatch):
+    """Round 20261204-164153: 230 of 494 site: queries failed on every backend, 28 of 220 plain ones. The operator is dropped once."""
+    asked = []
+
+    def answer(kind, query, backend, **kw):
+        asked.append(query)
+        if "site:" in query:
+            return []
+        return [{"title": "Other", "href": "https://example.com/a", "body": "forward EPS growth"},
+                {"title": "FactSet insight", "href": "https://insight.factset.com/eps", "body": "forward EPS growth"}]
+    monkeypatch.setattr(search, "_native_rows", lambda kind, query, backend, **kw: answer(kind, query, backend))
+    out = web_search("site:factset.com S&P 500 forward EPS growth", backoff_s=0, use_cache=False, backends=("bingweb",))
+    assert asked == ["site:factset.com S&P 500 forward EPS growth", "S&P 500 forward EPS growth factset.com"]
+    assert [h.url for h in out] == ["https://insight.factset.com/eps", "https://example.com/a"]      # the host's own page first
+    assert any("asked again with factset.com as a plain word" in d for d in out.diagnostics)
+    assert any("1 of 2 rows are from factset.com" in d for d in out.diagnostics)
+
+
+def test_a_site_query_that_both_forms_fail_is_empty_and_says_so_and_a_plain_query_is_asked_once(fake_ddgs, monkeypatch):
+    asked = []
+    monkeypatch.setattr(search, "_native_rows", lambda kind, query, backend, **kw: asked.append(query) or [])
+    out = web_search("site:ici.org equity fund flows", backoff_s=0, use_cache=False, backends=("bingweb",))
+    assert list(out) == [] and len(asked) == 2 and any("plain word" in d for d in out.diagnostics)
+    asked.clear()
+    web_search("equity fund flows", backoff_s=0, use_cache=False, backends=("bingweb",))
+    assert len(asked) == 1

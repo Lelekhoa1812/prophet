@@ -425,10 +425,44 @@ def _validate(query: Any, kind: str, max_results: Any, timelimit: str | None) ->
     return " ".join(query.split())
 
 
+_SITE = re.compile(r"\bsite:([^\s]+)", re.I)
+
+
 def web_search(query: str, *, kind: str = "text", max_results: int = 8, timelimit: str | None = None,
                region: str = "wt-wt", backends: tuple[str, ...] | list[str] | None = None,
                backoff_s: float = 0.5, use_cache: bool = True) -> SearchResult:
-    """Search the web with one wording. Never raises: failures are listed in ``result.diagnostics`` and the result is empty."""
+    """Search the web with one wording. Never raises: failures are listed in ``result.diagnostics`` and the result is empty.
+
+    Motivation (round 20261204-164153, four missions' sub-agents): 494 queries carried a site: operator and 230 of them (47 %) failed on
+    every backend; 220 plain queries failed 28 times (13 %). Several engines return nothing for the operator, or are the busy ones.
+    Logic: a site: query that found nothing is asked once more with the host as a plain word (the same words, the operator
+    dropped). Rows from that host come first, other rows follow; the diagnostics say the operator was dropped, so a page from another
+    host is never read as the host's own."""
+    found = _web_search(query, kind=kind, max_results=max_results, timelimit=timelimit, region=region, backends=backends,
+                        backoff_s=backoff_s, use_cache=use_cache)
+    m = _SITE.search(query) if isinstance(query, str) else None
+    if found or not m:
+        return found
+    host = m.group(1).strip().lower().lstrip(".")
+    plain = " ".join((_SITE.sub(" ", query) + " " + host).split())
+    if not host or plain == " ".join(query.split()):
+        return found
+    second = _web_search(plain, kind=kind, max_results=max_results, timelimit=timelimit, region=region, backends=backends,
+                         backoff_s=backoff_s, use_cache=use_cache)
+    notes = list(found.diagnostics) + [f"site:{host} found nothing; asked again with {host} as a plain word"]
+    if not second:
+        return SearchResult([], backend=None, diagnostics=notes + list(second.diagnostics),
+                            tried=found.tried + second.tried, answered=found.answered + second.answered)
+    rows = sorted(second, key=lambda h: host not in str(h.url).lower())          # stable: the host's own pages first
+    own = sum(1 for h in rows if host in str(h.url).lower())
+    notes.append(f"{own} of {len(rows)} rows are from {host}; the others are other sites on the same words")
+    return SearchResult(rows, backend=second.backend, diagnostics=notes, cached=second.cached,
+                        tried=found.tried + second.tried, answered=found.answered + second.answered)
+
+
+def _web_search(query: str, *, kind: str = "text", max_results: int = 8, timelimit: str | None = None,
+                region: str = "wt-wt", backends: tuple[str, ...] | list[str] | None = None,
+                backoff_s: float = 0.5, use_cache: bool = True) -> SearchResult:
     query = _validate(query, kind, max_results, timelimit)
     names = tuple(backends) if backends else configured_backends()
 
