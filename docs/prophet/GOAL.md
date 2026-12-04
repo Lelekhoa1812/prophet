@@ -4143,3 +4143,17 @@ minute per key with a 16 384-token default answer: none of that suits a local se
 - **M12-9 Gate.** `scripts/check.sh` passes and the web build passes on main after every batch.
 
 **Evidence.** Added below as each batch lands.
+
+### Mission 11, batch 88 (round 20261204-114329 on d925124: 4/4 done_verified, streak 2 of 3)
+
+AURATE (10.7 min, 88 steps, no sub-agent), EPL (15.7), GOLD (31.4) and SPX (51.6) all `done_verified`, no unverified figure: the second 4/4 in a
+row (round 110408 on 09febb0 was the first), the first round with batches 83 to 86 in the build. No repair this round. Sub-agents: EPL 1 of 4
+met, GOLD 1 of 6, SPX 0 of 4, AURATE none started; the lanes still do little of the work, and the 4/4 comes from the lead.
+Strict-gate read: GOLD 16 drivers across 8 families, held-out band coverage 77 %, SPX 12 across 7 families, raw coverage 69 % then 82 % after
+calibration (backtest band 75.4 %), AURATE 12 across 7 families. Scenario probabilities: the recession probability is the NFCI model's in
+AURATE, GOLD and SPX; the others are judgement, and a few are labelled judgement while citing a market ("Fed holds higher for longer, 30 %,
+judgement from fed-funds futures" in SPX; "market pricing / UBS view" in GOLD): the "model or market where one exists" criterion is still
+open and is a lead choice, not a harness defect.
+The next round started 12:35:16 on 114de6c. That commit and the two before it (Mission 12 local inference, a theme toggle and cache clear) are
+not part of this goal's work, and the working tree carries uncommitted edits to nim/schema.py and local_llm/vllm.py that this session did not
+make; a round on that tree does not count toward the streak unless the owner confirms those edits are meant to ship.
