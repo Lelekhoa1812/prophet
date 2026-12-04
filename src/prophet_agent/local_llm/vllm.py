@@ -32,6 +32,7 @@ DEFAULT_PORT = 8000
 DEFAULT_MAX_LEN = 65536
 STATE_FILE = "vllm_server.json"
 WEIGHT_PATTERNS = ["*.json", "*.safetensors", "*.model", "*.txt", "*.jinja", "tokenizer*", "*.tiktoken", "*.py"]
+DOWNLOAD_STALL_S = 240.0          # no new bytes for this long and the download job fails, naming the stall
 
 
 def base_url() -> str:
@@ -134,11 +135,18 @@ def download(job, repo: str) -> dict:
 
     t = threading.Thread(target=work, daemon=True)
     t.start()
+    last_have, last_move = before, time.monotonic()
     while t.is_alive():
         if job.cancelled:
             job.say("Stopping; files downloaded so far stay in the cache and resume next time.")
             job.check()
         have = _bytes_on_disk(_repo_dir(repo))
+        if have > last_have:
+            last_have, last_move = have, time.monotonic()
+        elif time.monotonic() - last_move > DOWNLOAD_STALL_S:
+            # A hung connection shows as "running" forever otherwise. The files already on disk are kept.
+            raise RuntimeError(f"no bytes arrived for {DOWNLOAD_STALL_S:.0f} s at {have / 1e9:.2f} GB: the transfer has "
+                               "stalled. Press Download again; the files on disk are kept and the transfer resumes")
         if total:
             job.set(progress=min(0.99, have / total), detail=f"{have / 1e9:.2f} of {total / 1e9:.2f} GB")
         t.join(1.0)

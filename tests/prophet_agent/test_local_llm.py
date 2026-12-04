@@ -419,3 +419,38 @@ def test_source_key_resolves_a_unique_near_miss_only():
     assert sources.resolve("rba", {})[0] == "rba_cash_rate"
     assert sources.resolve("rba_interest_rates", {})[0] == "rba_cash_rate"
     assert sources.resolve("fred", {})[0] == "fred" and sources.resolve("nonsense", {})[0] == "nonsense"
+
+
+def test_vllm_download_fails_named_when_the_transfer_stalls(monkeypatch):
+    """A hung transfer must end the job with a stall message, not stay 'running' forever. The files on disk are kept."""
+    import threading
+    from pathlib import Path
+
+    import huggingface_hub
+
+    from prophet_agent.local_llm import vllm
+
+    release = threading.Event()
+    monkeypatch.setattr(vllm, "DOWNLOAD_STALL_S", 0.3)
+    monkeypatch.setattr(vllm, "_expected_bytes", lambda repo: (1_000_000, ["model.safetensors"]))
+    monkeypatch.setattr(vllm, "_bytes_on_disk", lambda folder: 500)
+    monkeypatch.setattr(vllm, "_repo_dir", lambda repo: Path("/nonexistent-prophet-test"))
+    monkeypatch.setattr(huggingface_hub, "snapshot_download", lambda repo, allow_patterns=None: release.wait(5) or "/x")
+
+    class FakeJob:
+        cancelled = False
+
+        def say(self, line):
+            pass
+
+        def set(self, progress=None, detail=None):
+            pass
+
+        def check(self):
+            pass
+
+    try:
+        with pytest.raises(RuntimeError, match="stalled"):
+            vllm.download(FakeJob(), "mlx-community/Some-Model-4bit")
+    finally:
+        release.set()
