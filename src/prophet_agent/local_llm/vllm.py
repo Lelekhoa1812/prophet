@@ -238,7 +238,7 @@ def serve(job, repo: str, max_model_len: int = DEFAULT_MAX_LEN, ready_s: float =
             # One grammar backend for the whole engine. With "auto", vLLM picked xgrammar for one schema and guidance for
             # the next, then refused the second with HTTP 400 "only supports one backend per engine" (measured
             # 2026-12-04, vllm-metal 0.34.0.dev). Guidance covers the planner's schemas once if/then are dropped.
-            "--structured-outputs-config", '{"backend": "guidance"}']
+            "--structured-outputs-config", '{"backend": "guidance", "disable_any_whitespace": true}']
     from . import ollama
     freed = ollama.unload_all()
     if freed:

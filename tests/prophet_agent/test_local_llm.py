@@ -344,7 +344,7 @@ def test_expand_conditionals_turns_the_planner_if_then_into_whole_branches():
 
 def test_ollama_wire_body_uses_the_expanded_schema():
     from prophet_agent.nim import providers
-    assert providers.PROVIDERS["ollama"].schema_expand and not providers.PROVIDERS["vllm"].schema_expand
+    assert providers.PROVIDERS["ollama"].schema_expand and providers.PROVIDERS["vllm"].schema_expand
 
 
 def test_planner_drops_a_tool_name_copied_into_the_arguments():
@@ -406,3 +406,9 @@ def test_local_providers_get_longer_call_slices():
     from prophet_agent.nim import providers, transport
     assert providers.PROVIDERS["ollama"].silence_s == providers.PROVIDERS["vllm"].silence_s == 700.0
     assert transport.LOCAL_BUDGET_X == 3
+
+
+def test_vllm_serve_pins_guidance_without_free_whitespace():
+    import inspect
+    from prophet_agent.local_llm import vllm
+    assert '"disable_any_whitespace": true' in inspect.getsource(vllm.serve)

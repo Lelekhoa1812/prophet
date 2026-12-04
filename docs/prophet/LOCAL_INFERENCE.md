@@ -20,7 +20,7 @@ Prophet can plan with models that run on the machine it runs on. Settings, Model
 3. **Runs the server.** Ollama: Prophet starts `ollama serve` with `OLLAMA_CONTEXT_LENGTH` (default 64K, choosable),
    because the OpenAI-compatible endpoint cannot set the context window per request. A server started elsewhere is used as
    it is and the page says so. vLLM serves one model per process: **Serve** on a model stops the running one, starts
-   `vllm serve <repo> --max-model-len 65536 --served-model-name <repo> --structured-outputs-config '{"backend": "guidance"}'`
+   `vllm serve <repo> --max-model-len 65536 --served-model-name <repo> --structured-outputs-config '{"backend": "guidance", "disable_any_whitespace": true}'`
    and waits until `/v1/models` lists it. A model trained for a shorter window gets a YaRN `--hf-overrides` (Qwen3-30B-A3B:
    40 960 trained positions, factor 2.0 from 32 768).
 

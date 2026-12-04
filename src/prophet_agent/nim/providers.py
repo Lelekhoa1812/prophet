@@ -314,7 +314,7 @@ PROVIDERS: dict[str, Provider] = {
     # vLLM serves one model per process with a fixed window (--max-model-len); prompt plus max_tokens must fit inside it.
     "vllm": Provider(
         name="vllm", label="vLLM", key_list_var="VLLM_API_KEY", key_prefix=None, base_url=None,
-        local=True, rpm=600, silence_s=700.0, max_tokens_cap=8192,
+        local=True, rpm=600, silence_s=700.0, max_tokens_cap=8192, schema_expand=True,
         # Measured 2026-12-04 (vllm-metal 0.34.0.dev, guidance backend): the planner schema's if/then gave HTTP 400
         # "Unimplemented keys" on every call until the transport reshaped it, so they are dropped before the first try.
         schema_drop=frozenset({"if", "then", "else"}),

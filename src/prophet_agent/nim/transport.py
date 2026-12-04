@@ -807,7 +807,10 @@ class NimClient:
                     if out.invalid and repairs < MAX_REPAIRS:
                         # The model answered, but not in the schema. Show it that reply and the reason, on the same key.
                         repairs += 1
-                        if repairs == 2 and shape.mode == "strict" and schema is not None and not opts.tools:
+                        if (repairs == 2 and shape.mode == "strict" and schema is not None and not opts.tools
+                                and not self.provider.local):
+                            # Not for a local server: its plain JSON mode has no schema and no stop, so vLLM wrote the arguments
+                            # object alone and then whitespace to the 8,192-token cap, twice, 20 minutes (measured 2026-12-04).
                             # Strict decoding has now produced two unusable replies. Ask in plain JSON mode with the schema in the
                             # prompt and the local check, which some models follow where their constrained decoding fails.
                             shape = _Shape("json_object", shape.drop)
