@@ -4486,3 +4486,11 @@ Audit of 232717, partial. AURATE ended `partial_unverified` with `not_settled` a
 one). The repeat-call note (batch 94) was in use: 155 notes named read_observation. The sub-agent pivot note (SUB_PIVOT_NOTE) still said
 "Read that result" with no tool named, the same defect. Repair: it names read_observation and the step. Gate 4200 passed, 6 skipped.
 Next: check the next round for repeat stops against the nine.
+
+Audit of round 20261204-232717 (on dadce25; read in full, 00:49). EPL, GOLD, SPX done_verified (EPL 81.9 min, 14 sub-agents, 3 met).
+AURATE partial_unverified, `not_settled`: the lead's answer and plan gave the current cash rate as 4.35 %. The stored monthly series
+(FIRMMCRT) ends at 4.83 % on 2026-11-30, and the sub-agents' RBA decision table shows 4.60 % from 30 Sep and 4.85 % from 4 Nov. The
+scenario `hold_at` was set to 4.35. The check blocked the answer correctly. The defect: the evaluator flagged 4.35 at eval:d0:35 to d0:38,
+and the planner still wrote 4.35 in about fifteen later plan and act steps. The evaluator's objection is not reaching the planner, and the
+repeat stops (nine in this mission) come from the same loop. Open: why a flagged figure is repeated, and whether the monthly series
+should be reconciled with the decision table before the lead reads a "current" level.
