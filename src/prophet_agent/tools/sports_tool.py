@@ -22,7 +22,7 @@ MAX_SIMS = 100_000
 ALLOWED = {"sport", "results", "history", "source", "fixtures", "teams", "simulations", "seed", "points", "half_life_days",
            "prior_sd", "relegation_places", "top_places", "playoff_places", "games_per_team", "backtest", "xg_weight",
            "adjustments", "outright", "outright_source",
-           "market_weight"}
+           "market_weight", "availability"}
 
 
 # A football-data.co.uk season file. Every season of a league lands under the same name (E0.csv), so a mission cannot hold
@@ -88,6 +88,54 @@ def _adjustments(raw: Any) -> list[dict]:
         out.append({"team": a["team"].strip(), "shift": float(v), "until": until[:10] if until else None,
                     "reason": reason[:200], "evidence": evidence[:300]})
     return out
+
+
+def _auto_availability(matches: list, fixtures: list | None, given: list[dict], fetch, today=None) -> tuple[list[dict], dict]:
+    """Club adjustments for the injuries, doubts and suspensions the Fantasy Premier League's public data lists today.
+
+    Motivation (round 20261204-123516, EPL): the answer said "No explicit adjustment for European congestion or key injuries was
+    made", and the research lanes had found no structured injury data for any of the 20 clubs. Logic (forecast/availability.py):
+    only for a football season under way (a match played in the last 60 days and matches still to play) whose clubs the source
+    holds (60 % or more); a club the call already adjusted keeps the call's adjustment; each other club whose players out or doubtful
+    carry enough of its season points takes a bounded, time-limited shift. The statuses and shares are read; the size of the shift is
+    an assumption the result names. Unchanged, with the reason, when the file cannot be read."""
+    from datetime import date, datetime
+    from prophet_agent.forecast import availability as av
+    from prophet_agent.forecast.sports import club_key
+    today = today or date.today()
+    games = list(matches) + list(fixtures or [])
+    played = sorted(str(m.date)[:10] for m in matches if m.played and m.date)
+    if not played or not (fixtures or any(not m.played for m in games)):        # nothing played, or nothing left to play
+        return [], {}
+    try:
+        if (today - datetime.strptime(played[-1], "%Y-%m-%d").date()).days > av.RECENT_DAYS:
+            return [], {}                                    # a season that is not under way: today's statuses say nothing about it
+    except ValueError:
+        return [], {}
+    teams = sorted({m.home for m in games} | {m.away for m in games})
+    try:
+        data = av.parse(fetch(av.URL))
+    except Exception as exc:                                 # noqa: BLE001 - the simulation stands without the signal
+        return [], {"source": av.URL, "error": str(exc)[:120]}
+    by_key = {club_key(t): t for t in teams}
+    rows = [{**r, "team": by_key[club_key(r["team"])]} for r in av.club_availability(data) if club_key(r["team"]) in by_key]
+    if len(rows) < av.OVERLAP * len(teams):
+        return [], {}                                        # another league than the source's
+    taken = {club_key(a["team"]) for a in given}
+    rows = [r for r in rows if club_key(r["team"]) not in taken]
+    current = next((str(e.get("name")) for e in data.get("events") or [] if isinstance(e, dict) and e.get("is_current")), "")
+    adj = av.adjustments(rows, today, current)
+    applied = {a["team"] for a in adj}
+    info = {"source": av.URL, "gameweek": current, "read_on": today.isoformat(), "applied": len(adj),
+            "clubs": [{k: r[k] for k in ("team", "n_out", "loss_share", "shift", "players")} for r in rows if r["team"] in applied][:20],
+            "assumption": (f"the statuses, chances and points shares are read from the source; the size of the shift "
+                           f"(-{av.ELASTICITY} x share, cap {av.CAP} log goals, lasting {av.HORIZON_DAYS} days) is an assumption, "
+                           "not fitted: no history of statuses was available")}
+    if adj:
+        info["note"] = (f"{len(adj)} clubs took a bounded shift for players out or doubtful, read from {av.URL} on "
+                        f"{today.isoformat()} ({current or 'current round'}); the largest is "
+                        f"{min(a['shift'] for a in adj):+.3f} log goals for {min(adj, key=lambda a: a['shift'])['team']}")
+    return adj, info
 
 
 AUTO_HISTORY_SEASONS = 2
@@ -280,6 +328,12 @@ def _simulate(args: dict, _key: str, datasets: dict[str, Path], fetch_history=No
             raise ValueError(f"{key} must be a number from 0 (leave the signal out) to 5")
         weights[key] = None if v is None else float(v)
     adjustments = _adjustments(args.get("adjustments"))
+    if not isinstance(args.get("availability", True), bool):
+        raise ValueError("availability must be true or false")
+    auto_adj: list[dict] = []
+    availability: dict = {}
+    if sport == FOOTBALL and fetch_history is not None and args.get("availability", True):
+        auto_adj, availability = _auto_availability(matches, fixtures, adjustments, fetch_history)
     auto: dict = {}
     if sport == FOOTBALL and "history" not in args and fetch_history is not None:
         history, auto = _auto_history(matches, fixtures, fetch_history)
@@ -294,7 +348,7 @@ def _simulate(args: dict, _key: str, datasets: dict[str, Path], fetch_history=No
         half_life_days=None if half_life is None else float(half_life), prior_sd=float(prior_sd),
         teams_of_interest=teams, relegation_places=_int(args, "relegation_places", 3, 0, 10),
         top_places=_int(args, "top_places", 4, 0, 10), playoff_places=_int(args, "playoff_places", 8, 1, 30),
-        games_per_team=games, backtest=backtest, history=history, adjustments=adjustments, **weights)
+        games_per_team=games, backtest=backtest, history=history, adjustments=adjustments + auto_adj, **weights)
     if args.get("outright") is not None:
         if not isinstance(args["outright"], dict):
             raise ValueError("outright must be {title|top_places|relegation: {club: decimal odds or probability}}")
@@ -306,6 +360,10 @@ def _simulate(args: dict, _key: str, datasets: dict[str, Path], fetch_history=No
         result["auto_history"] = {k: auto[k] for k in ("league", "sources", "matches")}
     elif auto.get("league"):
         result["auto_history"] = {k: auto[k] for k in ("league", "sources", "matches") if k in auto}
+    if availability:
+        if availability.get("note"):
+            result.setdefault("notes", []).insert(0, availability["note"])
+        result["auto_availability"] = availability
     if signals:
         if signals.get("note"):
             result.setdefault("notes", []).insert(0, signals["note"])
@@ -535,6 +593,11 @@ def observe_simulate(result: dict, teams_of_interest: list | None = None) -> dic
         out["settings"] = {k: v for k, v in result["settings"].items()
                            if k in ("model", "n_played", "n_remaining", "n_sims", "points_rule", "games_per_team",
                                     "signals", "xg_weight", "market_weight", "adjustments")}
+    if isinstance(out.get("auto_availability"), dict):    # the largest shifts only; every club and player stays in the full result
+        av = out["auto_availability"]
+        out["auto_availability"] = {**{k: v for k, v in av.items() if k != "clubs"},
+                                    "clubs": [{k: c[k] for k in ("team", "n_out", "shift") if k in c}
+                                              for c in (av.get("clubs") or [])[:5] if isinstance(c, dict)]}
     if "backtest" in result:
         out["backtest"] = _compact_backtest(result["backtest"])
     out["note"] = ("every figure the answer needs is in this view: the teams table (final total p10, median, p90 and "
@@ -630,6 +693,10 @@ SIMULATE_SEASON_SPEC = {
                        "scored and 10% more conceded), until (optional date it lasts to), reason (injuries, suspensions, a "
                        "manager change, European fixture congestion), evidence (the URL or file)} for what the ratings "
                        "cannot see; size it from the evidence (a key striker out is about -0.05 to -0.1)",
+        "availability": "football, optional true or false (default true): read today's injuries, doubts and suspensions from the "
+                        "Fantasy Premier League's public data for a season under way and give each affected club a small, bounded, "
+                        "time-limited rating shift (a club you adjust yourself keeps your adjustment); the result's auto_availability "
+                        "lists them and says which part is read and which is assumed. false leaves it out",
         "outright": "optional market benchmark: {title, top_places, relegation: {club: decimal odds or probability}} from "
                     "bookmaker outright markets; the result names clubs where the model and the market differ by 10 "
                     "points or more",

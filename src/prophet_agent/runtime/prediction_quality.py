@@ -1190,6 +1190,14 @@ def _read_families(flat: list[dict], domain: str) -> set[str]:
                 out.add("fixture_load")
             if (isinstance(a.get("market_weight"), (int, float)) and a["market_weight"] > 0) or a.get("outright"):
                 out.add("market_prices")
+            # Round 20261204-123516 (EPL): "no adjustment for injuries". The tool now reads the game's public player statuses and
+            # shifts the clubs with players out; a run that applied at least one such shift measured the availability family.
+            full = h.get("full") if isinstance(h.get("full"), dict) else {}
+            res = _ok_result(h, "simulate_season")
+            for src in (res, full):
+                av = src.get("auto_availability") if isinstance(src, dict) else None
+                if isinstance(av, dict) and isinstance(av.get("applied"), int) and av["applied"] > 0:
+                    out.add("availability")
     return out
 
 
