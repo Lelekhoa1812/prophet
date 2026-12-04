@@ -400,3 +400,9 @@ def test_planner_unwraps_kwargs_and_arguments_wrappers():
         assert a["args"] == {"file": "f.csv"}
     keep = as_question_action({"action": "call_tool", "tool": "download_open_data", "args": {"params": {"a": 1}, "source": "x"}})
     assert keep["args"] == {"params": {"a": 1}, "source": "x"}                    # real keys untouched
+
+
+def test_local_providers_get_longer_call_slices():
+    from prophet_agent.nim import providers, transport
+    assert providers.PROVIDERS["ollama"].silence_s == providers.PROVIDERS["vllm"].silence_s == 700.0
+    assert transport.LOCAL_BUDGET_X == 3

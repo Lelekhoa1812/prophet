@@ -48,7 +48,7 @@ Prophet can plan with models that run on the machine it runs on. Settings, Model
   vLLM model that is downloaded but not served is listed but cannot be chosen.
 - A local provider is off until you download or serve a model with it, which switches it on. Hosted providers keep their
   place in the planner order; a local model is used when you choose it or when no hosted provider is ready.
-- Transport differences: no key (a placeholder fills the header), 600 requests a minute, a 300-second first-token limit
+- Transport differences: no key (a placeholder fills the header), 600 requests a minute, a 700-second first-token limit and three times the per-call time slices
   (a cold model loads first), answers capped at 8 192 tokens so prompt and answer fit the window, and thinking switched
   off when the planner asks for it (`chat_template_kwargs.enable_thinking=false` for vLLM, `reasoning_effort: none` for
   Ollama). Schema-bound answers are checked locally and repaired like any other provider's.

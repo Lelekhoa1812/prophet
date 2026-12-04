@@ -61,6 +61,7 @@ MAX_TOKENS_DEFAULT = 16384
 GLM_MIN_TOKENS = 1024             # GLM spends small budgets on reasoning (NIM.md §3)
 STREAM_IDLE_S = 120.0              # longest silence tolerated inside one streamed response, then fail over
 BUDGET_S = 420.0                  # wall-clock budget for one logical call (long schema-bound answers need it)
+LOCAL_BUDGET_X = 3                # a local model prefills a 30K-token prompt in minutes (vLLM 140 to 340 tok/s, measured): triple the slices
 ATTEMPT_BUDGET_S = 240.0          # one attempt's slice of that budget: a slow model fails over with time left for the next
 MAX_CONTINUATIONS = 3             # a free-text answer cut mid-stream is continued this many times, each on a new budget
 CONTINUE_PROMPT = ("Your reply was cut off. Continue exactly from where it stopped. Do not repeat anything already "
@@ -663,6 +664,8 @@ class NimClient:
                 chain = [m for m in chain if verdicts[m] is None]
                 if not chain:
                     raise Exhausted("token budget used up: " + "; ".join(reasons))
+        local_x = LOCAL_BUDGET_X if self.provider.local and budget_s >= BUDGET_S else 1     # short probes stay short
+        budget_s *= local_x
         call_started = self.clock()
         deadline = call_started + budget_s
         # Without a caller checkpoint nothing else can stop a call that keeps waiting, so it gets one hard end: the work
@@ -708,7 +711,7 @@ class NimClient:
                     attempt_started = self.clock()
                     # One attempt gets a slice of the logical budget. Without the slice, a slow first model spends the whole
                     # budget, every later model starts with no time, and the call fails with nothing tried after it.
-                    attempt_deadline = min(deadline, self.clock() + ATTEMPT_BUDGET_S)
+                    attempt_deadline = min(deadline, self.clock() + ATTEMPT_BUDGET_S * local_x)
                     try:
                         out = yield from self._attempt(key, model, msgs, opts, shape, attempt_deadline, checkpoint)
                     finally:
