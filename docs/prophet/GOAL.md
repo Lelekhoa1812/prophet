@@ -4210,7 +4210,7 @@ Open: M13-1 an Ollama mission reaches a terminal state with an answer; M13-2 vLL
 calls (generation ~11 to 14 tok/s measured, LLMFit estimated 132): decide whether local budgets need scaling; M13-3 Settings UI
 checked in the browser with real jobs; M13-4 full gate and web build green; M13-5 old test notebooks/sessions cleaned.
 
-## Mission 13: Matilda integrated completely (opened 2026-12-04)
+## Mission 14: Matilda integrated completely (opened 2026-12-04)
 
 **Why (owner request, 2026-12-04).** Notebook `2dd2c448460b432facfa4bba115f5140` ("Gold Price Forecast Analysis", model `matilda`) stopped at its
 first step and checkpointed five times in a row with `nim-exhausted: matilda: HTTP 502`. The owner asked for the cause to be found and fixed, then for
@@ -4240,16 +4240,16 @@ succeeds. The API on port 8010 was restarted onto it and the notebook's mission 
   the first call). Token budgets and the usage ledger count it; nothing says so.
 
 **Success criteria.** Each needs evidence recorded below, each figure labelled measured, synthetic or source claim.
-- **M13-1 Cause.** The 502 reproduced offline-free (live replay), isolated to one schema keyword, fixed, replayed green. Met by 3190aa6.
-- **M13-2 Every platform schema.** PLAN, PLAN_NESTED, EVAL, SUB_EVAL, QUESTIONS and the proposal schemas each answer on Matilda through the shared
+- **M14-1 Cause.** The 502 reproduced offline-free (live replay), isolated to one schema keyword, fixed, replayed green. Met by 3190aa6.
+- **M14-2 Every platform schema.** PLAN, PLAN_NESTED, EVAL, SUB_EVAL, QUESTIONS and the proposal schemas each answer on Matilda through the shared
   transport, and a probe command repeats that against any provider so a refusal is found before a mission hits it.
-- **M13-3 Diagnosable failures.** A 5xx or in-stream error carries the vendor's message (redacted, short) into the log and the checkpoint reason.
-- **M13-4 Graceful degradation.** An unexplained server error on strict decoding falls back to `json_object` plus the local check for that call, with a
+- **M14-3 Diagnosable failures.** A 5xx or in-stream error carries the vendor's message (redacted, short) into the log and the checkpoint reason.
+- **M14-4 Graceful degradation.** An unexplained server error on strict decoding falls back to `json_object` plus the local check for that call, with a
   test; a genuine outage still ends as before.
-- **M13-5 Provider limits.** Matilda's allowance cap, bad-key handling (401 retires the key) and burst behaviour are declared or measured and tested.
-- **M13-6 Real runs.** A real notebook mission on Matilda reaches a final answer; its planner, evaluator, sub-agent and answer-writing calls are
+- **M14-5 Provider limits.** Matilda's allowance cap, bad-key handling (401 retires the key) and burst behaviour are declared or measured and tested.
+- **M14-6 Real runs.** A real notebook mission on Matilda reaches a final answer; its planner, evaluator, sub-agent and answer-writing calls are
   checked in the record; outcome and timings recorded as measured.
-- **M13-7 UI and settings.** Settings shows Matilda ready or not with an actionable reason, and the model switcher uses it.
-- **M13-8 Gate.** `scripts/check.sh` passes after every batch; every batch is committed and pushed to `origin/main`.
+- **M14-7 UI and settings.** Settings shows Matilda ready or not with an actionable reason, and the model switcher uses it.
+- **M14-8 Gate.** `scripts/check.sh` passes after every batch; every batch is committed and pushed to `origin/main`.
 
 **Evidence.** Added below as each batch lands.
