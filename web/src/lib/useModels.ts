@@ -32,34 +32,99 @@ export function useModelCatalog() {
   return { status: state.status, selectable: selectableModels(state.providers), reload };
 }
 
-const STORE_KEY = "prophet.model";
+const LAST_MODEL_KEY = "prophet.model";
+const SESSION_MODELS_KEY = "prophet.sessionModels";
+// The choices remembered per session are capped, so the stored map cannot grow without limit.
+const MAX_SESSION_CHOICES = 200;
 
-// The choice is a per-browser convenience. Storage can be blocked, so every access is guarded.
-function readStoredModel(): string | null {
+type SessionModels = Record<string, string>;
+
+// The choices are per-browser conveniences. Storage can be blocked, so every access is guarded.
+function readLastModel(): string | null {
   try {
-    return localStorage.getItem(STORE_KEY);
+    return localStorage.getItem(LAST_MODEL_KEY);
   } catch {
     return null;
   }
 }
 
-function writeStoredModel(id: string): void {
+function writeLastModel(id: string): void {
   try {
-    localStorage.setItem(STORE_KEY, id);
+    localStorage.setItem(LAST_MODEL_KEY, id);
   } catch {
     /* storage unavailable: the choice lasts for this page only */
   }
 }
 
-// The model for the next forecast. If the remembered model is no longer selectable, the first selectable one is used.
-export function useSelectedModel(selectable: SelectableModel[]) {
-  const [storedId, setStoredId] = useState<string | null>(readStoredModel);
-  const model = selectable.find((m) => m.id === storedId) ?? selectable[0] ?? null;
+function readSessionModels(): SessionModels {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(SESSION_MODELS_KEY) ?? "{}");
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return Object.fromEntries(Object.entries(parsed).filter((e): e is [string, string] => typeof e[1] === "string"));
+    }
+  } catch {
+    /* unreadable or blocked: no per-session choices remembered */
+  }
+  return {};
+}
 
-  const choose = useCallback((id: string) => {
-    setStoredId(id);
-    writeStoredModel(id);
-  }, []);
+function writeSessionModels(map: SessionModels): void {
+  try {
+    localStorage.setItem(SESSION_MODELS_KEY, JSON.stringify(map));
+  } catch {
+    /* storage unavailable: the choice lasts for this page only */
+  }
+}
+
+// Records a choice for one session, moving it to the end so the oldest choices are the ones dropped.
+function rememberSessionChoice(map: SessionModels, key: string, id: string): SessionModels {
+  const next = { ...map };
+  delete next[key];
+  next[key] = id;
+  const keys = Object.keys(next);
+  for (const old of keys.slice(0, Math.max(0, keys.length - MAX_SESSION_CHOICES))) delete next[old];
+  return next;
+}
+
+// The model a quick forecast or a notebook turn recorded when it was started, or null when it used the default chain.
+export function recordedModelOf(budget: Record<string, unknown> | null | undefined): string | null {
+  return typeof budget?.model === "string" ? budget.model : null;
+}
+
+// The session the composer is showing. key is "c:<id>" for a quick forecast, "n:<id>" for a notebook, and null for a
+// blank new session. recordedId is what the session recorded: a model id; null when the session exists and used the
+// default chain; undefined when there is nothing to read yet (a blank session, or one still loading).
+export type SessionScope = { key: string | null; recordedId: string | null | undefined };
+
+// The model for the next message. In a session it is the model that session uses: the person's own choice there, else
+// the model the session recorded, else the default chain. Only a blank or still-loading session starts on the last model
+// used. A choice or record that is no longer selectable is skipped.
+export function useSelectedModel(selectable: SelectableModel[], scope: SessionScope) {
+  const { key, recordedId } = scope;
+  const [choices, setChoices] = useState<SessionModels>(readSessionModels);
+  const [lastId, setLastId] = useState<string | null>(readLastModel);
+
+  const chosenId = key ? choices[key] : undefined;
+  const candidates = [chosenId, recordedId, recordedId === undefined ? lastId : undefined];
+  const model =
+    candidates
+      .map((id) => (id === undefined || id === null ? undefined : selectable.find((m) => m.id === id)))
+      .find((m): m is SelectableModel => m !== undefined) ??
+    selectable[0] ??
+    null;
+
+  const choose = useCallback(
+    (id: string) => {
+      writeLastModel(id);
+      setLastId(id);
+      if (key) {
+        const next = rememberSessionChoice(choices, key, id);
+        writeSessionModels(next);
+        setChoices(next);
+      }
+    },
+    [key, choices],
+  );
 
   return { model, choose };
 }

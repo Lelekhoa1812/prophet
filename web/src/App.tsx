@@ -15,7 +15,7 @@ import { errorMessage } from "./lib/format";
 import { parseRoute, pathFor, routeFor } from "./lib/route";
 import { SKILLS } from "./lib/skills";
 import { useMission } from "./lib/useMission";
-import { useModelCatalog, useSelectedModel } from "./lib/useModels";
+import { recordedModelOf, useModelCatalog, useSelectedModel } from "./lib/useModels";
 import { cn, isWorking } from "./lib/utils";
 import { ActivityPanel } from "./components/ActivityPanel";
 import { ResizeHandle } from "./components/ResizeHandle";
@@ -91,9 +91,20 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [noticeId, noticeTtl]);
   const { mission, error: pollError, refresh } = useMission(selectedId);
-  // The model for the next forecast is chosen under the composer and remembered per browser.
+  // The composer's model belongs to the session on screen. A choice made there is kept for that session; otherwise the
+  // session uses the model it was started with. A blank new session starts on the last model used.
   const catalog = useModelCatalog();
-  const { model, choose: chooseModel } = useSelectedModel(catalog.selectable);
+  const [notebookModel, setNotebookModel] = useState<{ notebookId: string; modelId: string | null | undefined } | null>(null);
+  const sessionKey = selectedNotebookId ? `n:${selectedNotebookId}` : selectedId ? `c:${selectedId}` : null;
+  // undefined: nothing to read yet (a blank session, or one still loading). null: the session used the default chain.
+  const recordedId = selectedNotebookId
+    ? notebookModel?.notebookId === selectedNotebookId
+      ? notebookModel.modelId
+      : undefined
+    : mission && mission.id === selectedId
+      ? recordedModelOf(mission.budget)
+      : undefined;
+  const { model, choose: chooseModel } = useSelectedModel(catalog.selectable, { key: sessionKey, recordedId });
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -576,6 +587,7 @@ export default function App() {
               catalogStatus={catalog.status}
               model={model}
               onSelectModel={chooseModel}
+              onRecordedModel={setNotebookModel}
               onOpenSettings={() => setSettingsOpen(true)}
               onOpenNotebook={openForked}
             />

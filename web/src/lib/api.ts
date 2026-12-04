@@ -162,6 +162,8 @@ export type TurnRow = {
   created: number;
   updated: number;
   answer: any;
+  // The catalog model this question was sent with; null when it used the default chain.
+  model?: string | null;
 };
 
 export type Notebook = {

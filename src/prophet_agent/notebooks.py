@@ -387,11 +387,13 @@ class Notebooks:
     def turns(self, nid: str) -> list[dict]:
         with self.store.lock:
             rows = self.store.conn.execute(
-                "SELECT id, seq, goal, status, created, updated, answer_json FROM missions "
+                "SELECT id, seq, goal, status, created, updated, answer_json, budget_json FROM missions "
                 "WHERE notebook_id=? AND dropped_by IS NULL ORDER BY seq",
                 (nid,)).fetchall()
+        # The model a question was sent with is kept in its budget; None means the default chain was used.
         return [{"id": r["id"], "seq": r["seq"], "goal": r["goal"], "status": r["status"], "created": r["created"],
-                 "updated": r["updated"], "answer": json.loads(r["answer_json"] or "null")} for r in rows]
+                 "updated": r["updated"], "answer": json.loads(r["answer_json"] or "null"),
+                 "model": json.loads(r["budget_json"] or "{}").get("model")} for r in rows]
 
     def context(self, nid: str, before_seq: int | None = None) -> str:
         """What the planner should know about this notebook before it reads the question."""

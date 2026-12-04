@@ -51,6 +51,7 @@ export function NotebookView({
   catalogStatus,
   model,
   onSelectModel,
+  onRecordedModel,
   onOpenSettings,
   onOpenNotebook,
 }: {
@@ -62,6 +63,8 @@ export function NotebookView({
   catalogStatus: "loading" | "ready" | "error";
   model: SelectableModel | null;
   onSelectModel: (id: string) => void;
+  // Reports the model this notebook's latest question used, so the composer shows this notebook's own model.
+  onRecordedModel: (recorded: { notebookId: string; modelId: string | null | undefined }) => void;
   onOpenSettings: () => void;
   // Opens another notebook, with the text a fork offers back in its message box.
   onOpenNotebook: (id: string, prefill: string) => void;
@@ -91,6 +94,14 @@ export function NotebookView({
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
     el?.scrollTo({ top: el.scrollHeight, behavior: reduceMotion ? "auto" : "smooth" });
   }, [turnCount]);
+
+  // The newest question that recorded a model is the one this notebook is using. A notebook with questions but no
+  // recorded model used the default chain (null). Undefined means it has no questions yet, or is still loading.
+  const recordedModelId =
+    notebook && notebook.turns.length > 0 ? ([...notebook.turns].reverse().find((t) => t.model)?.model ?? null) : undefined;
+  useEffect(() => {
+    onRecordedModel({ notebookId, modelId: recordedModelId });
+  }, [notebookId, recordedModelId, onRecordedModel]);
 
   // A notebook opened by a fork starts with the forked message in the box.
   useEffect(() => {
