@@ -101,7 +101,13 @@ def start(context_length: int = DEFAULT_CONTEXT, wait_s: float = 30.0) -> dict:
     """Start ``ollama serve`` in the background (no-op when a server already answers). Its log goes to
     data/local_llm/logs/ollama.log."""
     if version():
-        return status()
+        st = _state()
+        if not (_pid_alive(st.get("pid")) and st.get("context_length") != context_length):
+            return status()
+        # Prophet's own server runs with another window than the one asked for: restart it. The OpenAI-compatible endpoint
+        # cannot set the window per request, so ignoring the choice would silently keep the old one (measured 2026-12-04:
+        # a 32 768 server kept answering after 64K was chosen, and 11 % of planner prompts exceed 32 768).
+        stop()
     from .installers import installed
     exe = installed("ollama")
     if not exe:

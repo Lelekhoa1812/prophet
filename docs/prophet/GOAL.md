@@ -4192,3 +4192,20 @@ family now counts as read for sports_league when a shift was applied. Run on tod
 16 of 20 clubs took a shift, the largest -0.080 (Sunderland, 9 players out or doubtful). Seven tests in tests/prophet_agent/test_availability.py.
 Still open: market-sourced scenario probabilities (a lead choice); management and transfer depth for EPL. The next three rounds must each be 4/4
 on code that includes this change before the streak counts again.
+
+## Mission 13: local models fully integrated (opened 2026-12-04)
+
+Goal: Ollama and vLLM models, downloaded from LLMFit or by id, run real missions through the same planner path as hosted models,
+and every server control (install, start, stop, window, delete) works from Settings without a terminal.
+
+Defects found and repaired so far (measured on the owner's Apple M5 Pro, 48 GB):
+- D1 vLLM serve failed when free memory could not hold the KV cache for a 65 536 window (6.0 GiB needed, 4.96 GiB free). Repair
+  f40a082: retry once at the window vLLM reports, rounded down; clear message on a second failure.
+- D2 Ollama Start was a no-op while Prophet's own server ran with another window, so a chosen 64K silently stayed 32K. Repair:
+  Start restarts Prophet's own server for a different window (an external server is still left alone).
+- D3 Starting Ollama with models already on disk left the provider off, so a mission was refused ("turned off in Settings").
+  Repair: the start route switches it on when models exist.
+
+Open: M13-1 an Ollama mission reaches a terminal state with an answer; M13-2 vLLM mission was cut by its time allowance at 16 tool
+calls (generation ~11 to 14 tok/s measured, LLMFit estimated 132): decide whether local budgets need scaling; M13-3 Settings UI
+checked in the browser with real jobs; M13-4 full gate and web build green; M13-5 old test notebooks/sessions cleaned.

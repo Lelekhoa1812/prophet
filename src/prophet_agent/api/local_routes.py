@@ -108,6 +108,8 @@ def register(app: FastAPI) -> None:
         except (RuntimeError, ValueError) as exc:
             raise HTTPException(409, str(exc))
         registry.clear_cache()
+        if out.get("models"):
+            _enable("ollama")          # models are already on disk: starting the server is the choice to use them
         return out
 
     @app.post("/api/local/ollama/stop")

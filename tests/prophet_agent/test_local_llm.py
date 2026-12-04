@@ -308,3 +308,21 @@ def test_vllm_fits_pattern_reads_the_real_error_line():
     from prophet_agent.local_llm.vllm import _FITS
     line = "ValueError: ... Based on the available memory, the estimated maximum model length is 54128. Try increasing"
     assert int(_FITS.search(line).group(1)) == 54128
+
+
+def test_ollama_start_restarts_its_own_server_for_another_window(tmp_path, monkeypatch):
+    from prophet_agent.local_llm import installers, ollama
+    monkeypatch.setenv("PROPHET_HOME", str(tmp_path))
+    calls = []
+    monkeypatch.setattr(ollama, "version", lambda: "0.40" if not calls else None)
+    monkeypatch.setattr(ollama, "_state", lambda: {"pid": 1, "context_length": 32768})
+    monkeypatch.setattr(ollama, "_pid_alive", lambda pid: True)
+    monkeypatch.setattr(ollama, "stop", lambda: calls.append("stop"))
+    monkeypatch.setattr(installers, "installed", lambda rt: None)
+    with pytest.raises(RuntimeError, match="not installed"):       # reached the launch path after stopping
+        ollama.start(65536)
+    assert calls == ["stop"]
+    calls.clear()
+    monkeypatch.setattr(ollama, "version", lambda: "0.40")
+    monkeypatch.setattr(ollama, "status", lambda: {"running": True})
+    assert ollama.start(32768) == {"running": True} and calls == []   # same window: untouched
