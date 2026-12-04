@@ -668,6 +668,15 @@ def resolve(source_key: Any, params: Any) -> tuple[str, Any, list[str]]:
     key = source_key
     if isinstance(key, str) and key not in SOURCES:
         alias = SOURCE_ALIASES.get(key.strip().lower())
+        if not alias:
+            # "rba" and "rba_interest_rates" for rba_cash_rate: one registry key that starts with the name, or the one key a
+            # close spelling points to. Two or more candidates stay a refusal that lists them.
+            name = key.strip().lower()
+            starts = [k for k in SOURCES if name and (k.startswith(name) or name.startswith(k.split("_")[0] + "_"))
+                      and name.split("_")[0] == k.split("_")[0]]
+            close = difflib.get_close_matches(name, list(SOURCES), n=2, cutoff=0.8)
+            pick = starts if len(starts) == 1 else close if len(close) == 1 else []
+            alias = pick[0] if pick else None
         if alias:
             notes.append(f"source {key!r} is {alias!r} in this registry")
             key = alias

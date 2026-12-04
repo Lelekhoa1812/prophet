@@ -412,3 +412,10 @@ def test_vllm_serve_pins_guidance_without_free_whitespace():
     import inspect
     from prophet_agent.local_llm import vllm
     assert '"disable_any_whitespace": true' in inspect.getsource(vllm.serve)
+
+
+def test_source_key_resolves_a_unique_near_miss_only():
+    from prophet_agent.opendata import sources
+    assert sources.resolve("rba", {})[0] == "rba_cash_rate"
+    assert sources.resolve("rba_interest_rates", {})[0] == "rba_cash_rate"
+    assert sources.resolve("fred", {})[0] == "fred" and sources.resolve("nonsense", {})[0] == "nonsense"
