@@ -4414,3 +4414,18 @@ local servers, expands the planner rule for guidance (4 of 4 replies carried arg
 Reading: the harness path is now sound (every model call answered, no transport failure, no runaway), and the 4-bit Qwen3-30B-A3B
 base model, thinking off, is too weak a planner for this harness: it guesses sources, repeats steps and states a figure from no result.
 Next: LLMFit's tool-use list names Qwen3-30B-A3B-Instruct-2507 (the non-thinking release): download and test it through the same path.
+
+### Mission 12, batch 93 (sub-agent usefulness: site: queries and lane findings)
+
+Rounds 20261204-172822 (4/4) and 20261204-175336 (4/4) extend the run of 4/4 rounds to five (the first three on the availability code). The
+second ran on the first sub-agent repair. Measured from the stored steps of the four missions' lanes:
+- Round 20261204-164153: 494 queries carried a site: operator and 230 (47 %) failed on every backend; 220 plain queries failed 28 (13 %).
+  Repair (81546eb): a site: query that found nothing is asked once more with the host as a plain word; the host's pages come first and the
+  diagnostics say the operator was dropped. Round 175336: 201 of 768 queries failed everywhere (26 %) against 231 of 516 (45 %) in 172822;
+  lanes that met their brief 3 of 23 against 0 of 22. GOLD went the other way (5 of 86 to 35 of 206), a small baseline.
+- All 17 lanes of 164153 stopped short and the lead's digest carried no finding from any: the partial returns dropped the evaluator's findings and
+  figures that the met return keeps. Repair (0916796): both partial returns carry them, and the evaluator is told to list what was established
+  whatever the verdict. Round 175336: 3 of 23 lanes listed findings, 1 of the 20 that fell short. Repair (this batch): the findings key is required
+  in the sub-agent verdict (an empty list stays valid). Not yet through a live round.
+Open: lanes that run out of steps with no written report (2 of 17), lanes stopped for repeating a step (5 of 17), briefs that ask for paywalled
+sources and are then counted short, market-sourced scenario probabilities in AURATE and SPX, EPL management and transfer depth.
