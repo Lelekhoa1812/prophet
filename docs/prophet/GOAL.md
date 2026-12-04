@@ -4514,3 +4514,12 @@ Repair: `runtime/goal.py`, lane loop. A sub-agent's first refused repeat counts 
 Not changed, and for the owner to decide: the strict gate counts the lead's verdict, not lane briefs met, so three rounds of done_verified can coexist with 0 met lanes. Changing the ship criterion waits for the owner.
 
 Next: audit the first round on this commit against the 15-per-round repeat-stop baseline and count met lanes; then the sibling-scope line in the brief.
+
+### Mission 13, vLLM run 5, update (2026-12-05, 10:20): still running, bottleneck found
+
+At 10:20: 94 steps, 13 tool calls (11 done, 1 failed, 1 rejected). The run had a vLLM server shutdown at 09:27 (the server stopped; it was
+restarted and the mission continued from its checkpoint). Each planner reply is long: one request decodes at about 10 tokens per second, and
+the local planner's reply cap is 8 192 tokens (`providers.py`, `max_tokens_cap`), so one call can take 10 to 14 minutes. Measured: four steps
+in about 30 minutes with no tool call. Reading: the planner's reply length, not the transport, limits this run. Options (not applied): a lower
+local reply cap for planner turns (risk: a truncated schema-bound reply, repaired by the existing repair turns) or a shorter planner brief for
+local models. Decision pending with the owner.
