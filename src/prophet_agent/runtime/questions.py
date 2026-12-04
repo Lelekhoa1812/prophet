@@ -252,6 +252,33 @@ def synthetic_substitute_problems(payload: Any, goal: str = "") -> list[str]:
     return problems
 
 
+_ASKS_FOR_ESTIMATE = re.compile(r"\b(expected|forecast|predict(?:ed|ion)?|projected?|likely (?:value|level|range)|estimate[ds]?|"
+                                r"what (?:will|would) (?:the|it)|range (?:for|of) the)\b", re.IGNORECASE)
+_VALUE_OPTION = re.compile(r"^\s*[<>~≈]?\s*-?\d+(?:[.,]\d+)?\s*%?\s*(?:(?:to|-|–|and)\s*-?\d+(?:[.,]\d+)?\s*%?)?\s*$")
+_UNIT_OPTION = re.compile(r"\b(day|week|month|quarter|year|step|period|horizon)s?\b", re.IGNORECASE)
+ESTIMATE_PROBLEM = ("{where} asks the person for the estimate itself, with values as options ({labels}). The forecast is "
+                    "Prophet's job: compute it from the data with the forecast tools and state the result and its range; "
+                    "ask only for a choice the person owns (horizon, scope, a source).")
+
+
+def estimate_question_problems(payload: Any) -> list[str]:
+    """A question that asks the person to pick the forecast value or range. Measured 2026-12-04 (local Qwen3-30B-A3B on the
+    RBA cash rate goal): "What is the expected range for the RBA cash rate target for the next 6 months?" offered three
+    invented ranges after the forecast had already been computed. Horizon and other unit choices are not refused."""
+    if not isinstance(payload, dict) or not isinstance(payload.get("questions"), list):
+        return []
+    problems: list[str] = []
+    for i, q in enumerate(payload["questions"]):
+        if not isinstance(q, dict) or not _ASKS_FOR_ESTIMATE.search(str(q.get("question") or "")):
+            continue
+        labels = [str(o.get("label") or "") for o in q.get("options") or [] if isinstance(o, dict)]
+        values = [lab for lab in labels if _VALUE_OPTION.match(lab) and not _UNIT_OPTION.search(lab)]
+        if len(values) >= 2 and len(values) >= len(labels) - 1:
+            problems.append(ESTIMATE_PROBLEM.format(where=f"questions[{i}]", labels="; ".join(values[:4])))
+    return problems
+
+
 def validate_for_goal(payload: Any, goal: str = "") -> list[str]:
-    """The shape problems of validate_questions plus the invented-data refusals. The one check an ask_user call must pass."""
-    return validate_questions(payload) + synthetic_substitute_problems(payload, goal)
+    """The shape problems of validate_questions plus the invented-data and ask-for-the-estimate refusals. The one check an
+    ask_user call must pass."""
+    return validate_questions(payload) + synthetic_substitute_problems(payload, goal) + estimate_question_problems(payload)
