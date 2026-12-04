@@ -345,3 +345,14 @@ def test_expand_conditionals_turns_the_planner_if_then_into_whole_branches():
 def test_ollama_wire_body_uses_the_expanded_schema():
     from prophet_agent.nim import providers
     assert providers.PROVIDERS["ollama"].schema_expand and not providers.PROVIDERS["vllm"].schema_expand
+
+
+def test_planner_drops_a_tool_name_copied_into_the_arguments():
+    from prophet_agent.runtime.goal import as_question_action
+    a = as_question_action({"action": "call_tool", "tool": "inspect_data", "args": {"file": "f.csv", "tool": "inspect_data"}})
+    assert a["args"] == {"file": "f.csv"}
+    b = as_question_action({"action": "call_tool", "tool": "search_open_data",
+                            "args": {"args": {"query": "rba"}, "tool": "search_open_data"}})
+    assert b["args"] == {"query": "rba"}
+    keep = as_question_action({"action": "call_tool", "tool": "x", "args": {"tool": "other"}})
+    assert keep["args"] == {"tool": "other"}                          # a real argument that is not the name stays

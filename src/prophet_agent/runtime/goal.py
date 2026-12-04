@@ -188,6 +188,16 @@ def as_question_action(plan: dict) -> dict:
     """
     if plan.get("action") == "call_tool" and not plan.get("tool") and isinstance(plan.get("name"), str) and plan["name"]:
         plan = {**{k: v for k, v in plan.items() if k != "name"}, "tool": plan["name"]}
+    if plan.get("action") == "call_tool" and isinstance(plan.get("args"), dict):
+        # Qwen3 on Ollama and vLLM copied the plan's own "tool" (and sometimes a second "args") into the arguments, and every
+        # call was refused with "unknown arguments ['tool']" until the run stalled (measured 2026-12-04, 18 refusals in one
+        # mission). Keep the arguments the tool takes: unwrap an args-in-args, and drop a "tool" that only repeats the name.
+        inner = dict(plan["args"])
+        if isinstance(inner.get("args"), dict) and set(inner) <= {"args", "tool", "name"}:
+            inner = dict(inner["args"])
+        if isinstance(inner.get("tool"), str) and inner["tool"] == plan.get("tool"):
+            inner.pop("tool")
+        plan = {**plan, "args": inner}
     args = plan.get("args") if isinstance(plan.get("args"), dict) else {}
     # Round 7 (CO2): the planner also sent finish as a tool call; "unknown tool 'finish'" repeated until the run stalled.
     if plan.get("action") == "call_tool" and plan.get("tool") == "finish":
