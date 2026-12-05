@@ -2137,6 +2137,24 @@ def _market_scope(text: str) -> tuple | None:
     return None
 
 
+def _market_month_tokens(text: str) -> set[int]:
+    """Month names constrain a contract even when the displayed text omits its year."""
+    low = text.lower().replace("–", "-").replace("—", "-")
+    pattern = r"\b(" + "|".join(sorted(_MARKET_MONTHS, key=len, reverse=True)) + r")\.?\b"
+    return {_MARKET_MONTHS[match.group(1).rstrip(".")] for match in re.finditer(pattern, low)}
+
+
+def _market_end_month_scope(event: dict, market: dict) -> tuple | None:
+    """Use a contract's settlement date to resolve a month-only meeting title."""
+    raw = str(market.get("ends") or event.get("ends") or "")[:10]
+    if not re.fullmatch(r"20\d{2}-\d{2}-\d{2}", raw):
+        return None
+    year, month, _ = map(int, raw.split("-"))
+    if not 1 <= month <= 12:
+        return None
+    return ("month", month, year)
+
+
 def _market_meeting_qualifier(text: str) -> str | None:
     """Distinguish a named meeting from an existential all-year rate outcome."""
     low = text.lower().replace("–", "-").replace("—", "-")
@@ -2215,7 +2233,27 @@ def _market_contract_matches_scenario(event: dict, market: dict, scenario: dict)
     # Event titles often carry the date while row labels carry the outcome. They must agree when
     # both state a horizon; joining them first would let a conflicting parent title mask the row.
     scopes = {_market_scope(field) for field in fields if _market_scope(field) is not None}
-    if len(scopes) > 1 or _market_scope(name) != (next(iter(scopes)) if scopes else None):
+    if len(scopes) > 1:
+        return False
+    contract_scope = next(iter(scopes)) if scopes else None
+    month_tokens = set().union(*(_market_month_tokens(field) for field in fields))
+    if len(month_tokens) > 1:
+        return False
+    if month_tokens:
+        month = next(iter(month_tokens))
+        end_scope = _market_end_month_scope(event, market)
+        if end_scope:
+            if end_scope[1] != month:
+                return False
+            if contract_scope and contract_scope[0] == "month" and contract_scope != end_scope:
+                return False
+            if contract_scope and contract_scope[0] == "year" and contract_scope[1] != end_scope[2]:
+                return False
+            contract_scope = end_scope
+        elif not contract_scope or contract_scope[0] != "month":
+            # A bare month (or month plus an unlinked year) cannot establish which contract year is meant.
+            return False
+    if _market_scope(name) != contract_scope:
         return False
     scenario_qualifier = _market_meeting_qualifier(name)
     qualifiers = {_market_meeting_qualifier(field) for field in fields if _market_meeting_qualifier(field) is not None}

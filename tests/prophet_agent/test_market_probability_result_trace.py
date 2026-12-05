@@ -47,6 +47,41 @@ def test_a_matching_cut_contract_and_meeting_horizon_prices_the_scenario():
     assert check and check['ok']
 
 
+def test_a_month_only_contract_end_date_does_not_price_a_broad_rba_scenario():
+    """Round 20261205-231443 (AURATE): the Feb 2027 no-change quote was assigned to a 36-month broad scenario."""
+    url = 'https://polymarket.com/event/reserve-bank-of-australia-decision-in-february-2027'
+    market = {'kind': 'tool', 'tool': 'prediction_markets', 'args': {}, 'result': {'as_of': '2026-12-05', 'events': [{
+        'title': 'Reserve Bank of Australia Decision in February?', 'url': url, 'ends': '2027-02-09',
+        'exclusive': True, 'coherent': True, 'markets': [{
+            'label': 'No Change',
+            'question': 'Will the Reserve Bank of Australia make no change to the cash rate target at the February meeting?',
+            'yes': 0.795, 'thin': False,
+        }]}]}}
+    broad = {'kind': 'tool', 'tool': 'scenario_forecast', 'result': {'forecast': {}}, 'args': {'pack': 'p', 'scenarios': [{
+        'name': 'RBA holds longer (inflation sticky)', 'probability': 0.795, 'probability_source': 'market',
+        'evidence': url, 'start': 1, 'end': 36,
+    }]}}
+    check = pq.check_market_probability([market, broad])
+    assert check and not check['ok']
+
+
+def test_a_month_only_contract_end_date_completes_an_explicit_meeting_scope():
+    url = 'https://polymarket.com/event/reserve-bank-of-australia-decision-in-february-2027'
+    market = {'kind': 'tool', 'tool': 'prediction_markets', 'args': {}, 'result': {'as_of': '2026-12-05', 'events': [{
+        'title': 'Reserve Bank of Australia Decision in February?', 'url': url, 'ends': '2027-02-09',
+        'exclusive': True, 'coherent': True, 'markets': [{
+            'label': 'No Change',
+            'question': 'Will the Reserve Bank of Australia make no change to the cash rate target at the February meeting?',
+            'yes': 0.795, 'thin': False,
+        }]}]}}
+    exact = {'kind': 'tool', 'tool': 'scenario_forecast', 'result': {'forecast': {}}, 'args': {'pack': 'p', 'scenarios': [{
+        'name': 'RBA makes no change at the February 2027 meeting', 'probability': 0.795,
+        'probability_source': 'market', 'evidence': url,
+    }]}}
+    check = pq.check_market_probability([market, exact])
+    assert check and check['ok']
+
+
 def _rba_december_hike_history(probability_source='market', probability=0.15):
     market = {'kind': 'tool', 'tool': 'prediction_markets', 'args': {}, 'result': {'as_of': '2026-12-05', 'events': [{
         'title': 'Reserve Bank of Australia Decision in December', 'url': 'https://market.test/rba-december',
