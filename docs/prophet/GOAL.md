@@ -4755,12 +4755,10 @@ Batch 108's market-probability repair was not exercised in this round because it
 
 AURATE's displayed raw TimesFM 10–90% band covered 64.5% across seven 60-step backtest windows; SPX's raw band covered 69.1% across twelve 24-step windows. These are component TimesFM results; this round did not report a separate delivered scenario-combination coverage score. EPL's league backtest scored final-points MAE/RMSE and title/top-four/relegation Brier scores but did not report held-out coverage for final-points intervals. GOLD produced no forecast, so its interval coverage was not measured. EPL's model title probabilities were Arsenal 67.8% vs 69.5% market, Liverpool 8.6% vs 15.0%, and Manchester City 21.5% vs 8.2%; the market evidence was the champion contract and was not reused as top-four or relegation odds.
 
-### Audit of round 20261205-215613 on af7e562, and batch 109 (adf_test answers to the name a caller guesses)
+### Mission 12, batch 109 (adf_test answers to the name a caller guesses)
 
-AURATE and EPL done_verified; GOLD and SPX partial_unverified (`blocked_by_check`). 2/4, no streak on this revision.
-- GOLD (17.0 min, 0 lanes, `stalled`): the lead ran `from prophet_stats import adf_test` and read `adf["statistic"]` and `adf["p_value"]`; the helper is `stationarity()` with `adf_p`, so the same cell failed with ImportError until the stall rule stopped the run. The answer then gave an outlier share of 1.5% where the scan measured 0.0, 3.1, 12.8 and 21.2% (`answer_measures_match`).
-- SPX (27.0 min, 5 lanes): `market_probability_traced` (a 'market' scenario, "Fed cuts rates faster than priced" 0.2, cites no fetched contract with the same price, event and horizon) and `scenarios_traced` (a geopolitical shift cites nothing a call returned).
+The round's audit is in the entry above it (`ea46ce2`); this entry records only the repair.
 
-Lanes: 28 (AURATE 5, EPL 18, GOLD 0, SPX 5). Met: 6 of 28 (EPL 6). Repeat stops: 13. Pivots: 33. EPL 18 lanes, 6 met, 48.8 min.
+Round 20261205-215613 (on af7e562): GOLD stalled with no lanes. The lead ran `from prophet_stats import adf_test` and read `adf["statistic"]` and `adf["p_value"]`; the helper is `stationarity()` with `adf_p`, so the same cell failed with ImportError until the stall rule stopped the run.
 
-Repair (batch 109), `sandbox/prophet_stats.py`: `adf_test(x)` runs the same test as `stationarity` and returns its report plus `statistic` and `p_value` (None for a constant series). Test: `test_adf_test_is_the_name_a_caller_guesses_for_the_stationarity_report` (fails on the old code). Gate: 4235 passed, 6 skipped, exit 0 (352 s). Not shown in a live round yet; the same pattern (a guessed helper name, then a loop) stopped AURATE in 175037 (ledger decision, batch 102). Other guessed names are not yet searched for.
+Repair, `sandbox/prophet_stats.py`: `adf_test(x)` runs the same test as `stationarity` and returns its report plus `statistic` and `p_value` (None for a constant series). Test: `test_adf_test_is_the_name_a_caller_guesses_for_the_stationarity_report` (fails on the old code). Gate: 4235 passed, 6 skipped, exit 0 (352 s). Not shown in a live round yet. The same pattern (a guessed helper name, then a loop) stopped AURATE in 175037 (batch 102); other guessed names are not yet searched for.
