@@ -4654,3 +4654,13 @@ Round 162242 scenario audit, further detail: GOLD's 97% was the saved Kalshi pro
 Round 162242 GOLD attributed a 97% cut probability to Kalshi threshold contracts. The answer checker now checks explicit market-attributed Fed-cut probability wording against a stored, non-thin cut contract with a matching price and stated period; an above-rate threshold alone does not establish a cut probability. The check covers the observed wording and tested alternative forms, preserves a matched cut contract and explicit judgement, and blocks the saved GOLD answer when replayed against its recorded market results. It is deliberately narrow: it does not establish semantic event matching for all market claims or fix SPX's 72% higher-for-longer assertion. `test_r162242_market_event.py` failed on the prior code and includes January versus annual event checks. Focused verifier suite: 90 passed. Full gate: 4212 passed, 6 skipped, 4 deselected, `scripts/check.sh` exit 0 (298.38 s). Live validation remains open.
 
 AURATE round 162242's a6 and a7 overlapped on trade and geopolitics: the earlier partial report's negative-scope clause reduced task similarity below the repeat threshold. The follow-up also sought official iron-ore and China steel sources not established earlier, so dropping the whole lane would lose an unresolved requirement. A bounded, unverified handoff of the earlier attempt and missing evidence is the safer next design; no such change or successful no-duplicate live round is claimed yet.
+
+### Audit of round 20261205-170837 on 66eaefa (lane counts and streak note)
+
+All four finished `done_verified`, no reason codes, no unverified figures: AURATE 26.9 min, EPL 41.9, GOLD 29.7, SPX 23.6 (41.9 min round).
+
+Lanes: 28 (AURATE 5, EPL 11, GOLD 7, SPX 5). Met: 2 of 28 (EPL 1, SPX 1). Repeat stops: 16 (5, 6, 3, 2). Pivots: 50.
+
+Streak: this is the second consecutive 4/4 round by loop log (162242, then 170837), but the two ran on different revisions (2e7f64f, then 66eaefa), and 80b8501 and 9de2181 landed after 66eaefa. By the rule recorded in the 162242 audit, a streak counts only on one served revision, so neither round establishes a streak for the code the next round (175037, on 9de2181) is serving. The gate needs three consecutive 4/4 on the same code.
+
+Lane trend on the batch 97 line (repeat stops per round: 6, 13, 13, 20, 15, 7, 16; met lanes 10 of 170, about 6%): no effect from batch 97 is shown; met lanes stay near 5 to 7 percent and the verdict does not depend on them.
