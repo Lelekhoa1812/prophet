@@ -2859,9 +2859,71 @@ def _clauses_with_tail(line: str) -> list[tuple[int, int, str]]:
     return [(a, b, line[a:b + 14]) for a, b in zip(cuts, ends)]
 
 
+# Round 20261205-162242 (GOLD): a 97% *above-rate threshold* price was described as a 97% chance of a cut.
+# A threshold does not identify whether the Fed cut; check the quoted event and period, not just the number.
+_FED_CUT_MARKET = re.compile(r"\b(?:kalshi|polymarket|prediction[- ]markets?|market(?:s| pricing)?|fed[- ]funds futures)\b", re.I)
+_CUT_PROBABILITY = re.compile(r"(?P<p>\d{1,3}(?:\.\d+)?)\s*%\s+(?:probability|chance|odds)\s+"
+                              r"(?:of\s+(?:a\s+)?(?:fed\s+)?(?:rate\s+)?cuts?|"
+                              r"(?:that\s+)?(?:the\s+)?fed\s+(?:will\s+)?cut(?:s)?\s+rates?)\b", re.I)
+_CUT_FOLLOWING_PROBABILITY = re.compile(r"\bhave\s+(?:a\s+)?(?P<p>\d{1,3}(?:\.\d+)?)\s*%\s+(?:probability|chance|odds)\b", re.I)
+_CUT_EVENT = re.compile(r"\b(?:cuts?|cutting)\b", re.I)
+_FED_MONTH = re.compile(r"\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(?:\d{1,2},?\s+)?(20\d{2})\b", re.I)
+
+
+def _fed_cut_market_claims(text: str, obs: list) -> list[dict]:
+    """Require an actual cut contract for an explicit market probability of cuts."""
+    from prophet_agent.runtime import grounding, market_block
+    events = market_block._events(obs)
+    if not events:
+        return []
+    for unit in grounding.sentences(text):
+        if not _FED_CUT_MARKET.search(unit) or not re.search(r"\b(?:fed|federal funds)\b", unit, re.I):
+            continue
+        claims = list(_CUT_PROBABILITY.finditer(unit))
+        if not claims and _CUT_EVENT.search(unit):
+            claims = list(_CUT_FOLLOWING_PROBABILITY.finditer(unit))
+        for claim in claims:
+            tail = unit[claim.end():]
+            period_text = tail if (_FED_MONTH.search(tail) or re.search(r"\b(?:in|during|by)\s+20\d{2}\b", tail, re.I)) else unit[:claim.start()]
+            date = _FED_MONTH.search(period_text)
+            annual = re.search(r"\b(in|during|by)\s+(20\d{2})\b", period_text, re.I) if not date else None
+            by_month = bool(date and re.search(r"\bby\s*$", period_text[:date.start()], re.I))
+            matched = False
+            for _, event in events:
+                for row in event.get("markets") or []:
+                    if not isinstance(row, dict) or row.get("thin") or not isinstance(row.get("yes"), (int, float)):
+                        continue
+                    question = str(row.get("question") or "") + " " + str(row.get("label") or "")
+                    if not _CUT_EVENT.search(question) or not _matches_value(claim.group("p"), 100 * row["yes"]):
+                        continue
+                    event_dates = _FED_MONTH.findall(question)
+                    if date and not any(m[:3].lower() == date.group(1)[:3].lower() and y == date.group(2)
+                                        for m, y in event_dates):
+                        continue
+                    if by_month and not re.search(r"\bby\s+" + re.escape(date.group(1)[:3]), question, re.I):
+                        continue
+                    if annual and not re.search(r"\b" + re.escape(annual.group(1)) + r"\s+"
+                                                + re.escape(annual.group(2)) + r"\b", question, re.I):
+                        continue
+                    matched = True
+                    break
+                if matched:
+                    break
+            if not matched:
+                return [_check("answer_market_price", False,
+                               "the answer attributes a rate-cut probability to a market, but no stored cut contract "
+                               "matches that price and stated month; an above-rate threshold is not a cut probability")]
+    return []
+
+
 def _market_quotes(text: str, obs: list) -> list[dict]:
     """Blocks a price the answer gives for an outcome as a market's when it is not that market's stored price."""
-    if not text or not _MARKET_WORDS.search(text):
+    if not text:
+        return []
+    cut_claims = _fed_cut_market_claims(text, obs)
+    if cut_claims:
+        return cut_claims
+    if not _MARKET_WORDS.search(text):
         return []
     prices = _market_prices(obs)
     if not prices:
