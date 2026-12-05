@@ -4553,3 +4553,11 @@ Results: AURATE done_verified, EPL done_verified, GOLD done_verified, SPX partia
 Lanes: 24 (AURATE 5, EPL 8, GOLD 7, SPX 4). Met: 2 of 24 (EPL 1, GOLD 1). Repeat stops: 13 (AURATE 5, EPL 3, GOLD 4, SPX 1), against 15 per round before batch 97. Pivots: 36. No unverified figures.
 
 Two rounds on batch 97: repeat stops 6 and 13 (mean 9.5, against 15), met lanes 4 of 40 (10%, against 1 of 21 = 5%). Still small counts. AURATE stalled in the previous round did not recur. Repeat stops in AURATE were 5 this round, so the repeat-after-pivot problem is not gone there.
+
+### Audit of round 132557 on dd5f228 (third round with batch 97; dd5f228 adds only GOAL.md)
+
+Results: AURATE, EPL, GOLD and SPX all done_verified, no reason codes, no unverified figures. 4/4, so the streak toward three consecutive 4/4 is one (125718 was 3/4).
+
+Lanes: 22 (EPL 12, GOLD 6, SPX 4, AURATE 0). Met: 2 of 22 (EPL 2). Repeat stops: 13 (EPL 7, GOLD 4, SPX 2). Pivots: 36. Minutes: AURATE 10.0, EPL 43.5, GOLD 19.5, SPX 24.7.
+
+Three rounds on batch 97: repeat stops 6, 13, 13 (mean 10.7, against 15 before); met lanes 6 of 62 (about 10%, against 1 of 21 = 5%). AURATE finished in 10 minutes with no lanes, so the lead did not delegate; whether that is a shortcut or a sound run is not yet read from its steps. Met lanes stay low while the verdict is done_verified, which is the gate's blind spot already recorded.
