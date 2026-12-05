@@ -82,6 +82,138 @@ def test_a_matching_cut_contract_and_meeting_horizon_prices_the_scenario():
     assert check and check['ok']
 
 
+def _live_rba_string_market_history(probability=.012):
+    url = 'https://polymarket.com/event/reserve-bank-of-australia-decision-in-december-2026'
+    market = {'kind': 'tool', 'tool': 'prediction_markets', 'step': 9, 'args': {'query': 'Reserve Bank of Australia decision'},
+              'result': {'as_of': '2026-12-06', 'events': [{
+                  'ends': '2026-12-08', 'markets': ['No change: 98.5%', '25 bps increase: 1.2%',
+                                                     '25 bps decrease: 0.1%', '50+ bps increase: 0.1% (thin)'],
+                  'title': 'Reserve Bank of Australia Decision in December', 'url': url, 'volume': 148886,
+              }]}}
+    call = {'kind': 'tool', 'tool': 'scenario_forecast', 'result': {'forecast': {}}, 'args': {'pack': 'p', 'scenarios': [{
+        'name': 'RBA hikes 25bp at Dec 2026 meeting', 'probability': probability, 'probability_source': 'market',
+        'evidence': f'prediction_markets step 9, event url {url}',
+        'why': f'Prediction market prices a {100 * probability:g}% chance of a 25bp hike at the 8 Dec 2026 meeting',
+    }]}}
+    return market, call
+
+
+def test_live_string_market_rows_accept_the_matching_rba_yes_price():
+    """Round 20261206-025752: prediction_markets serializes structured event quotes as strings."""
+    market, call = _live_rba_string_market_history()
+    check = pq.check_market_probability([market, call])
+    assert check and check['ok']
+
+
+def test_live_string_market_rows_repair_to_the_yes_price_and_rationale():
+    market, call = _live_rba_string_market_history(probability=.015)
+    fixed = pq.market_source_fix([market, call])
+    assert fixed is not None
+    repaired = fixed['scenarios'][0]
+    assert repaired['probability_source'] == 'market'
+    assert repaired['probability'] == .012
+    assert '1.2%' in repaired['why']
+    assert '1.5%' not in repaired['why']
+
+
+def test_market_repair_uses_the_cited_step_and_replaces_a_stale_event_url():
+    correct_url = 'https://polymarket.com/event/reserve-bank-of-australia-decision-in-december-2026'
+    stale_url = 'https://polymarket.com/event/rba-cash-rate-dec-2026'
+    market = {'kind': 'tool', 'tool': 'prediction_markets', 'step': 9, 'args': {},
+              'result': {'events': [{'title': 'Reserve Bank of Australia Decision in December',
+                                    'ends': '2026-12-08', 'url': correct_url,
+                                    'markets': ['25 bps increase: 1.2%']}]},
+              'full': {'as_of': '2026-12-06', 'events': [{'title': 'Reserve Bank of Australia Decision in December',
+                     'ends': '2026-12-08', 'url': correct_url, 'exclusive': True, 'coherent': True,
+                     'markets': [{'label': '25 bps increase', 'question':
+                                 'Reserve Bank of Australia increases interest rates by 25 bps at the December 2026 meeting?',
+                                 'yes': .0125, 'thin': False}]}]}}
+    call = {'kind': 'tool', 'tool': 'scenario_forecast', 'result': {'forecast': {}}, 'args': {'pack': 'p', 'scenarios': [{
+        'name': 'RBA hikes 25bp at Dec 2026 meeting', 'probability': .015, 'probability_source': 'market',
+        'evidence': f'prediction_markets step 9, event url {stale_url}',
+        'why': 'Prediction market prices a 1.5% chance of a 25bp hike at the 8 Dec 2026 meeting',
+    }]}}
+    history = [market, call]
+    assert pq.check_market_probability(history) and not pq.check_market_probability(history)['ok']
+    fixed = pq.market_source_fix(history)
+    assert fixed is not None
+    repaired = fixed['scenarios'][0]
+    assert repaired['probability_source'] == 'market'
+    assert repaired['probability'] == .0125
+    assert correct_url in repaired['evidence'] and stale_url not in repaired['evidence']
+    assert '1.25%' in repaired['why'] and '1.5%' not in repaired['why']
+    repaired_call = {**call, 'args': fixed}
+    check = pq.check_market_probability([market, repaired_call])
+    assert check and check['ok']
+
+
+def test_stale_url_repair_works_from_live_string_rows_alone():
+    market, call = _live_rba_string_market_history(probability=.015)
+    stale_url = 'https://polymarket.com/event/rba-cash-rate-dec-2026'
+    call['args']['scenarios'][0]['evidence'] = f'prediction_markets step 9, event url {stale_url}'
+    assert not pq.check_market_probability([market, call])['ok']
+    fixed = pq.market_source_fix([market, call])
+    assert fixed is not None
+    repaired = fixed['scenarios'][0]
+    assert repaired['probability'] == .012
+    assert 'reserve-bank-of-australia-decision-in-december-2026' in repaired['evidence']
+    assert stale_url not in repaired['evidence']
+
+
+@pytest.mark.parametrize('wrong_event', [
+    {'title': 'Bank of Canada Decision in December 2026', 'ends': '2026-12-09'},
+    {'title': 'Reserve Bank of Australia Decision in February 2027', 'ends': '2027-02-09'},
+])
+def test_stale_url_repair_rejects_a_cited_step_for_the_wrong_event_or_horizon(wrong_event):
+    market, call = _live_rba_string_market_history(probability=.015)
+    event = market['result']['events'][0]
+    event.update(wrong_event)
+    event['markets'] = ['25 bps increase: 1.2%']
+    call['args']['scenarios'][0]['evidence'] = (
+        'prediction_markets step 9, event url https://polymarket.com/event/stale-rba-december'
+    )
+    fixed = pq.market_source_fix([market, call])
+    assert fixed is not None
+    assert fixed['scenarios'][0]['probability_source'] == 'judgement'
+
+
+def test_unmatched_market_downgrade_removes_unsupported_price_claims():
+    market = _market_event('Fed funds rate after Jan 2027 meeting', 'Above 3.25%', yes=.97)
+    call = {'kind': 'tool', 'tool': 'scenario_forecast', 'result': {'forecast': {}}, 'args': {'scenarios': [{
+        'name': 'Fed easing cycle begins in H1 2027', 'probability': .35, 'probability_source': 'market',
+        'evidence': 'prediction_markets step 1 (Kalshi pricing); driver_map step 2 monetary policy',
+        'why': 'Prediction market prices a 35% chance of an easing cycle; lower real yields support gold',
+    }]}}
+    fixed = pq.market_source_fix([market, call])
+    assert fixed and fixed['scenarios'][0]['probability_source'] == 'judgement'
+    repaired = fixed['scenarios'][0]
+    assert repaired['evidence'] == 'driver_map step 2 monetary policy'
+    assert 'Prediction market' not in repaired['why'] and '35%' not in repaired['why']
+    assert 'lower real yields support gold' in repaired['why']
+
+
+def test_matching_market_quote_reconciles_conflicting_rationale_even_when_price_is_unchanged():
+    market, call = _live_rba_string_market_history(probability=.012)
+    call['args']['scenarios'][0]['why'] = (
+        'Prediction market prices a 1.5% chance of a 25bp hike; sticky inflation keeps pressure on the RBA'
+    )
+    fixed = pq.market_source_fix([market, call])
+    assert fixed is not None
+    why = fixed['scenarios'][0]['why']
+    assert '1.2% chance' in why
+    assert '1.5%' not in why
+    assert 'sticky inflation keeps pressure on the RBA' in why
+
+
+def test_thin_live_string_quote_is_not_used_to_repair_a_market_scenario():
+    market, call = _live_rba_string_market_history(probability=.001)
+    call['args']['scenarios'][0]['name'] = 'RBA hikes 50 bps at Dec 2026 meeting'
+    market['result']['events'][0]['markets'][-1] = '50+ bps increase: 0.1% (thin)'
+    fixed = pq.market_source_fix([market, call])
+    assert fixed is not None
+    assert fixed['scenarios'][0]['probability_source'] == 'judgement'
+
+
 def test_a_month_only_contract_end_date_does_not_price_a_broad_rba_scenario():
     """Round 20261205-231443 (AURATE): the Feb 2027 no-change quote was assigned to a 36-month broad scenario."""
     url = 'https://polymarket.com/event/reserve-bank-of-australia-decision-in-february-2027'

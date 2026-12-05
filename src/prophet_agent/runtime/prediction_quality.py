@@ -2252,6 +2252,32 @@ def _market_contract_matches_scenario(event: dict, market: dict, scenario: dict)
     return True
 
 
+_MARKET_ROW_PRICE = re.compile(
+    r"^\s*(?P<label>.+?)\s*:\s*(?P<price>\d+(?:\.\d+)?)\s*%\s*(?P<flags>\([^)]*\))?\s*$"
+)
+
+
+def _prediction_market_rows(event: dict) -> list[dict]:
+    """Normalize event rows from both the object form and the live tool's ``label: YES%`` form."""
+    rows = []
+    for raw in event.get("markets") or []:
+        if isinstance(raw, dict):
+            rows.append(raw)
+            continue
+        if not isinstance(raw, str):
+            continue
+        match = _MARKET_ROW_PRICE.fullmatch(raw)
+        if not match:
+            continue
+        percent = float(match.group("price"))
+        if not 0 <= percent <= 100:
+            continue
+        flags = match.group("flags") or ""
+        rows.append({"label": match.group("label").strip(), "yes": percent / 100,
+                     "thin": bool(re.search(r"\bthin\b", flags, re.I)), "ends": event.get("ends")})
+    return rows
+
+
 def _market_outcome_flags(text: str) -> set[tuple[str, bool]]:
     """Outcome categories with polarity; a negated contract cannot support its positive opposite."""
     low = text.lower().replace("’", "'")
@@ -2304,7 +2330,7 @@ def _result_has_market_probability(call: dict, scenario: dict) -> bool:
                 continue
             if event.get("exclusive") and event.get("coherent") is not True:
                 continue
-            for market in event.get("markets") or []:
+            for market in _prediction_market_rows(event):
                 if (isinstance(market, dict) and isinstance(market.get("yes"), (int, float))
                         and not isinstance(market.get("yes"), bool) and market.get("thin") is False
                         and abs(float(market["yes"]) - float(probability)) <= 0.002
@@ -2348,8 +2374,14 @@ def _matching_market_quote(scenario: dict, history: Any) -> dict | None:
     cited_urls = [_norm(url.rstrip(".,;!?)")) for url in re.findall(r"https?://[^\s,;|)]+", evidence, re.I)]
     cited_markets = [call for call in _cited_calls(evidence, history) if call.get("tool") == "prediction_markets"]
     market_calls = [call for call in _flatten(history) if call.get("tool") == "prediction_markets" and _ok_call(call)]
+    repair_stale_url = False
     if cited_urls:
         calls = [call for call in market_calls if any(url in _call_text(call) for url in cited_urls)]
+        # A stale URL can accompany a valid explicit step citation. Inspect only that cited market call, then repair the
+        # URL from its result if the event, outcome and horizon still match the scenario.
+        if not calls and cited_markets:
+            calls = cited_markets
+            repair_stale_url = True
     elif cited_markets:
         calls = cited_markets
     else:
@@ -2362,9 +2394,9 @@ def _matching_market_quote(scenario: dict, history: Any) -> dict | None:
         for event in body.get("events") or []:
             if not isinstance(event, dict) or (event.get("exclusive") and event.get("coherent") is not True):
                 continue
-            if cited_urls and _norm(str(event.get("url") or "")) not in cited_urls:
+            if cited_urls and not repair_stale_url and _norm(str(event.get("url") or "")) not in cited_urls:
                 continue
-            for market in event.get("markets") or []:
+            for market in _prediction_market_rows(event):
                 if (not isinstance(market, dict) or market.get("thin") is not False
                         or not isinstance(market.get("yes"), (int, float)) or isinstance(market.get("yes"), bool)
                         or not _market_contract_matches_scenario(event, market, scenario)):
@@ -2430,7 +2462,7 @@ def check_market_probability(history: Any) -> dict | None:
                   ". ".join(parts))
 
 
-_MARKET_CUE = re.compile(r"(?<!not )(?<!no )(?<!unlike )(?<!rather than )\b(?:futures|market[- ]implied|market pricing|priced(?: in)?|"
+_MARKET_CUE = re.compile(r"(?<!not )(?<!no )(?<!unlike )(?<!rather than )\b(?:prediction[_ -]?markets?|futures|market[- ]implied|market pricing|priced(?: in)?|"
                          r"implied by|implied probability|polymarket|kalshi|overnight index swaps?|OIS|bookmaker)\b", re.I)
 SCENARIO_LABEL_SEVERITY = "warn"       # measured on the first live rounds before it blocks, as BAND_SEVERITY was
 
@@ -2505,6 +2537,69 @@ def check_model_probability(history: Any) -> dict | None:
                   "scenario_forecast again with probability_source 'judgement' for these scenarios and say so in the answer")
 
 
+_MARKET_EVIDENCE_REF = re.compile(
+    r"\b(?:prediction[_ ]markets?|market[_ -]benchmark|polymarket|kalshi|market[- ]implied|futures|"
+    r"overnight index swaps?|OIS|bookmaker)\b|https?://",
+    re.I,
+)
+
+
+def _without_unmatched_market_evidence(evidence: Any) -> str:
+    parts = re.split(r"\s*[;,]\s*", str(evidence or ""))
+    return "; ".join(part.strip() for part in parts if part.strip() and not _MARKET_EVIDENCE_REF.search(part))[:300]
+
+
+def _with_matching_market_url(evidence: Any, url: str) -> str:
+    text = str(evidence or "")
+    text = re.sub(r"\s*,?\s*event\s+url\s+https?://[^\s,;|)]+", "", text, flags=re.I)
+    text = re.sub(r"https?://[^\s,;|)]+", "", text)
+    text = re.sub(r"\s*[;,]\s*", "; ", text).strip(" ;,")
+    return ((text + "; ") if text else "") + url[:300]
+
+
+def _replace_market_probability_rationale(why: Any, old: Any, new: float) -> str:
+    text = str(why or "")
+    if not isinstance(old, (int, float)) or isinstance(old, bool):
+        return text
+    old_pct, new_pct = f"{100 * float(old):g}", f"{100 * float(new):g}"
+    pattern = re.compile(rf"(?<![\d.]){re.escape(old_pct)}(?P<suffix>\s*(?:%|percent|per\s+cent))", re.I)
+    return pattern.sub(lambda match: f"{new_pct}{match.group('suffix')}", text)
+
+
+def _reconcile_market_probability_rationale(why: Any, old: Any, new: float) -> str:
+    """Keep market rationale only when its stated probability agrees with the matching YES quote."""
+    text = _replace_market_probability_rationale(why, old, new)
+    new_pct = f"{100 * new:g}"
+    pct = r"\d+(?:\.\d+)?\s*(?:%|percent|per\s+cent)"
+    claim = re.compile(rf"(?:chance|probability|likelihood)(?:\s+of)?\s+(?P<pct_a>{pct})|(?P<pct_b>{pct})\s+(?:chance|probability|likelihood)\b", re.I)
+    parts = re.split(r"(?<=[.!?])\s+|;\s*", text.strip())
+    kept = []
+    for part in parts:
+        if not part.strip():
+            continue
+        if not _MARKET_CUE.search(part):
+            kept.append(part.strip())
+            continue
+        matches = list(claim.finditer(part))
+        if not matches:
+            kept.append(part.strip())
+            continue
+        reconciled = part
+        for match in reversed(matches):
+            group = "pct_a" if match.group("pct_a") else "pct_b"
+            raw = match.group(group)
+            if not _probability_in(new, raw):
+                reconciled = reconciled[:match.start(group)] + f"{new_pct}%" + reconciled[match.end(group):]
+        kept.append(reconciled.strip())
+    return "; ".join(kept)
+
+
+def _without_unmatched_market_claims(why: Any) -> str:
+    parts = re.split(r"(?<=[.!?])\s+|;\s*", str(why or "").strip())
+    kept = [part.strip() for part in parts if part.strip() and not _MARKET_CUE.search(part)]
+    return "; ".join(kept) or "No matching market probability was retrieved for this event and horizon; this is a judgement."
+
+
 def market_source_fix(history: Any) -> dict | None:
     """Align a scenario with a matching liquid market; keep only event-scoped direct quotes without one.
 
@@ -2526,13 +2621,19 @@ def market_source_fix(history: Any) -> dict | None:
         quote = _matching_market_quote(x, history)
         if quote is not None and source in ("market", "judgement"):
             price = quote["price"]
+            old_probability = x.get("probability")
             if (source != "market" or not isinstance(x.get("probability"), (int, float))
                     or isinstance(x.get("probability"), bool) or abs(float(x["probability"]) - price) > 0.002):
                 x["probability_source"], x["probability"], changed = "market", price, True
+            old_why = str(x.get("why") or "")
+            new_why = _reconcile_market_probability_rationale(old_why, old_probability, price)
+            if new_why != old_why:
+                x["why"], changed = new_why, True
             url = quote.get("url")
-            if url and url not in ev:
-                x["evidence"] = (ev + ("; " if ev else "") + url)[:300]
-                changed = True
+            if url:
+                corrected = _with_matching_market_url(ev, url)
+                if corrected != ev:
+                    x["evidence"], changed = corrected, True
             continue
         if source != "market":
             continue
@@ -2541,6 +2642,8 @@ def market_source_fix(history: Any) -> dict | None:
         # A source citation or coincidentally equal number is not a traded scenario price. Keep a direct web-fetch quote only
         # when it explicitly states this probability for the same event and scope; otherwise label the probability judgement.
         x["probability_source"], changed = "judgement", True
+        x["evidence"] = _without_unmatched_market_evidence(ev)
+        x["why"] = _without_unmatched_market_claims(x.get("why"))
     if not changed:
         return None
     fixed = {**sc["args"], "scenarios": scen}
