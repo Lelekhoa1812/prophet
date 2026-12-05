@@ -4586,3 +4586,13 @@ Lanes: 30 (EPL 9, GOLD 16, SPX 5, AURATE 0). Met: 2 of 30 (EPL 1, GOLD 1). Repea
 Five rounds on batch 97: repeat stops 6, 13, 13, 20, 15 (mean 13.4 against 15 before); met lanes 8 of 120 (about 7%, against 1 of 21 = 5%). No effect is shown. The failures that cost rounds now are lead-written claims (AURATE regime, EPL market percentage, earlier GOLD dates and AURATE 4.35), not lane counts.
 
 Next: read the AURATE 0-lane steps for why the lead does not delegate there, and add the two checks' wording to the planner's repair note so a refused claim is rewritten from the stored result rather than re-stated.
+
+### Round 150339 follow-up: researcher count and market provenance
+
+The AURATE `subagent_health.subagents = 0` counts lanes, not every child: its stored `auto:d0:3` delegated a researcher after inspection (step 7). The 123720 mission was cleaned by the loop and its steps are no longer available, so the cause of its stall cannot be established from the remaining summary. Do not infer that zero lanes meant no delegation or force lanes from that count alone. A copy of the 150339 records was preserved in ignored `data/panel_audits/` for this audit.
+
+The EPL `prediction_markets` result contains the EPL 2027 champion event and its title prices. The planner passed `simulate_season` title, top-four and relegation price maps, all citing that champion event. The latter two categories have no matching market evidence in this mission. The simulation's model probabilities are distinct from those unsupported market inputs. The answer check blocked the resulting comparison. Open: validate outcome-specific market inputs against their source before the simulation emits comparisons.
+
+### Batch 98: unsupported volatility item in a scan sentence
+
+Round 150339's AURATE answer paired real shift dates with an unsupported low-volatility regime. Both composer rewrites left it in place; the scan check correctly blocked the answer. The mechanical repair now removes that unsupported final list item only when it has the narrow observed volatility-regime form; other, ambiguous forms stay blocked. The rest of the sentence is retained. `test_r150339_repairs.py` reproduces the failure against the old code and checks preservation and the ambiguous case. Offline gate: 4203 passed, 6 skipped, 4 deselected, `scripts/check.sh` exit 0 (275.28 s). Live effect is not yet measured.

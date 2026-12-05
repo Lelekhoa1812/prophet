@@ -2434,6 +2434,25 @@ def _invented_categories(text: str, findings: list) -> tuple[str, str] | None:
     return None
 
 
+def fix_invented_scan_categories(text: str, history: list, run_root) -> str:
+    """Remove a separable final unsupported list item; leave ambiguous sentences blocked."""
+    findings = _saved_scan_findings(history, run_root)
+    if not findings:
+        return text
+    while invented := _invented_categories(text, findings):
+        sentence = invented[1]
+        item = re.search(r",?\s+and\s+([^,;]+)([.!?])$", sentence, re.I)
+        if not item or not re.fullmatch(r"(?:a\s+)?(?:persistent\s+)?(?:low[- ]|high[- ])?volatility\s+regime"
+                                        r"(?:\s+since\s+(?:19|20)\d{2})?", item.group(1).strip(), re.I):
+            break
+        replacement = sentence[:item.start()] + item.group(2)
+        updated = text.replace(sentence, replacement, 1)
+        if updated == text:
+            break
+        text = updated
+    return text
+
+
 # Round 20261128-125459 (AUUNEMP): "was **4.1% in October 2026** (the latest official figure)", where October was 4.865; the
 # phrase named a figure, not a value, and came after it, so the check did not read it.
 _LATEST = re.compile(r"\b(?:latest|last|most recent)\s+(?:(?:observed|recorded|actual|official|published|available|monthly|"

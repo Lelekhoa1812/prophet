@@ -4318,6 +4318,7 @@ def _mechanical_fixes(text: str, history: list[dict], claims: list[dict]) -> str
         text = prediction_quality.fix_current_rate(text, history)
     if "answer_scan_consistent" in names:
         text = contracts.fix_scan_denials(text, history, SANDBOX_ROOT)
+        text = contracts.fix_invented_scan_categories(text, history, SANDBOX_ROOT)
     if "answer_market_price" in names:
         text = contracts.fix_market_quotes(text, history)
     if "combination_claims" in names:
