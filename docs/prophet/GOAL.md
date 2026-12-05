@@ -4680,3 +4680,9 @@ EPL, GOLD and SPX done_verified; AURATE partial_unverified (`blocked_by_check`, 
 Lanes: 23 (EPL 13, GOLD 5, SPX 5, AURATE 0). Met: 3 of 23 (EPL 1, GOLD 2). Repeat stops: 11 (EPL 7, SPX 4). Pivots: 34. Minutes: EPL 58.5, GOLD 20.3, SPX 13.8.
 
 Next round 20261205-184915 serves 0a4523c, the first with batch 102. Done when: its AURATE record shows no `every ledger entry needs a non-empty decision` failure and no ledger stall.
+
+### Batch 104: a market price must be in the cited tool result
+
+`check_market_probability` previously allowed the scenario's probability to match a number in a tool request, and a URL citation could be considered traced without the fetched result containing that price. The check now resolves successful cited calls, requires the probability in returned data, and for structured `prediction_markets` results matches the `yes` price rather than a bid or volume field. URL citations ending with sentence punctuation resolve correctly. Synthetic tests fail on a request-only match and pass when a fetched result prints the price. The answer-level Fed-cut check from batch 103 remains a separate, narrow safeguard.
+
+Focused verifier tests: 56 passed. Full gate: 4217 passed, 6 skipped, 4 deselected, `scripts/check.sh` exit 0 (317.89 s). An audit of 305 archived `web_fetch` calls found `full` and `result` identical. This repair still does not match the cited market contract's event and horizon to the scenario; an unrelated event carrying the same probability can still satisfy it. Live validation and event matching remain open.

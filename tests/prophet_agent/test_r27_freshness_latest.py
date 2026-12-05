@@ -68,7 +68,7 @@ def test_a_market_probability_must_cite_a_page_the_mission_fetched():
     assert c and not c["ok"] and "RBA cuts earlier" in c["detail"] and "Hike again" not in c["detail"]
     fetched = {"kind": "tool", "tool": "web_fetch", "args": {"url": "https://www.asx.com.au/markets/trade-our-derivatives-"
                                                                      "market/futures-market/rba-rate-tracker"},
-               "result": {"text": "Implied probability of a cut ..."}}
+               "result": {"text": "Implied probability of a cut: 25%."}}
     assert pq.check_market_probability([fetched, scen])["ok"]
     driver_map = {"kind": "tool", "tool": "driver_map", "args": {"scenarios": [scen["args"]["scenarios"][0]]}, "result": {}}
     assert not pq.check_market_probability([driver_map, scen])["ok"]      # the model's own record is not a fetch

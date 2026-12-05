@@ -2083,6 +2083,19 @@ def _probability_in(p: Any, text: str) -> bool:
     return any(abs(v - share) <= 0.002 for v in near)
 
 
+def _result_has_market_probability(call: dict, probability: Any) -> bool:
+    """Only a tool's returned data, not its request, can establish a market price."""
+    body = call.get("full") if isinstance(call.get("full"), dict) else call.get("result")
+    if not isinstance(body, dict) or not isinstance(probability, (int, float)) or isinstance(probability, bool):
+        return False
+    if call.get("tool") == "prediction_markets":
+        return any(isinstance(m, dict) and isinstance(m.get("yes"), (int, float)) and not isinstance(m.get("yes"), bool)
+                   and abs(float(m["yes"]) - float(probability)) <= 0.002
+                   for event in body.get("events") or [] if isinstance(event, dict)
+                   for m in event.get("markets") or [])
+    return _probability_in(probability, json.dumps(body, default=str))
+
+
 def check_market_probability(history: Any) -> dict | None:
     """Every scenario probability labelled 'market' in the standing scenario forecast cites a page this mission fetched.
 
@@ -2099,19 +2112,23 @@ def check_market_probability(history: Any) -> dict | None:
               if isinstance(s, dict) and str(s.get("probability_source") or "").strip().lower() == "market"]
     if not market:
         return None
-    texts = [_call_text(h) for h in flat
-             if h.get("kind") == "tool" and h.get("tool") not in _SELF and not h.get("error")]
-    # A step citation traces only when the probability itself is in the cited call: a volatility index cited for a rate-cut
-    # probability names a real call that does not price the event.
-    loose = [s for s in market if not _traced(str(s.get("evidence") or ""), texts)
-             and not any(_probability_in(s.get("probability"), _call_text(c))
-                         for c in _cited_calls(str(s.get("evidence") or ""), history))]
+    calls = [h for h in flat if h.get("kind") == "tool" and h.get("tool") not in _SELF and _ok_call(h)]
+    loose = []
+    for scenario in market:
+        evidence = str(scenario.get("evidence") or "")
+        cited = _cited_calls(evidence, history)
+        # URLs identify calls through their request or response, but the price must be in the returned data.
+        urls = [url.rstrip(".,;!?") for url in re.findall(r"https?://[^\s,;|)]+", evidence, re.I)]
+        if urls:
+            cited += [call for call in calls if any(_norm(url) in _call_text(call) for url in urls)]
+        if not any(_result_has_market_probability(call, scenario.get("probability")) for call in cited):
+            loose.append(scenario)
     if not loose:
         return _check("market_probability_traced", True, f"{len(market)} market probabilities cite pages this mission read")
     named = "; ".join(f"{str(s.get('name'))[:60]} ({s.get('probability')}, evidence {str(s.get('evidence'))[:90]})"
                       for s in loose[:4])
     return _check("market_probability_traced", False,
-                  f"{len(loose)} scenario probabilities labelled 'market' cite pages no call in this mission fetched: "
+                  f"{len(loose)} scenario probabilities labelled 'market' do not cite a fetched result containing the probability: "
                   f"{named}. Fetch the pricing page (web_fetch or market_benchmark) and take the probability from it, or "
                   "call scenario_forecast again on the same pack with probability_source 'judgement' for these scenarios "
                   "and say in the answer that the probability is a judgement")
