@@ -12,7 +12,7 @@ gives the target's median change over the horizon after past spike onsets agains
 an 80 per cent interval; only the registered index's result can be called measured (testing several indices and keeping the
 one that "works" would manufacture an effect). The output says how to use it: the regime conditions the band (forecast_report
 centre 'combination' does this on its own); a scenario shift may cite this call; a shift that is not measured is judgement.
-GPR and US EPU historical studies and regime conditioning are omitted until the runtime uses point-in-time vintages.
+GPR and EPU historical studies and regime conditioning are omitted until the runtime uses point-in-time vintages.
 """
 from __future__ import annotations
 
@@ -74,9 +74,9 @@ def _run(args: dict, _key: str, fetch: Callable[[str], bytes] | None = None) -> 
             row["change_3m"] = round(float(d.vals[-1] - d.vals[-4]), 2)
         board.append(row)
         if key in (registered, "gpr"):
-            if key in ("gpr", "epu_us"):
+            if key in ("gpr", "epu_us", "epu_au", "epu_global"):
                 studies.append({"index": key, "label": idx["label"], "url": idx["url"], "measured": False,
-                                "reason": f"this study does not load historical {key} vintages; the current data have revisions",
+                                "reason": f"this study does not load historical {key} vintages; release timing or revisions are not verified",
                                 "in_units": None})
                 continue
             ev = rg.event_study(y, cut, d.days, d.vals, h, relative=relative)
@@ -131,7 +131,7 @@ def observe(result: dict) -> dict:
             "state": (f"state today's {today.get('label', 'registered index')} reading ({today.get('value')} in "
                       f"{today.get('month')}, {today.get('percentile_10y', 0):.0%} of its last ten years, regime "
                       f"{today.get('regime')}); "
-                      + ("regime conditioning is unavailable without point-in-time vintages; " if result.get("registered_index") in ("gpr", "epu_us")
+                      + ("regime conditioning is unavailable without point-in-time vintages; " if result.get("registered_index") in ("gpr", "epu_us", "epu_au", "epu_global")
                          else "state what it means for the band (the combination's coverage by regime); ")
                       + ("the measured response after past spikes may set a scenario shift, citing this call"
                          if measured else
@@ -154,7 +154,7 @@ RISK_REGIME_SPEC = {
                    "index's latest month, value, percentile against its last ten years and regime (low, mid, high). For the "
                    "registered policy-uncertainty index, measure how the target moved "
                    "over the horizon after past spikes against its moves from every origin, with an 80 per cent interval; "
-                   "only the registered index's result can count as measured. GPR and US EPU event studies are unavailable until historical "
+                   "only the registered index's result can count as measured. GPR and EPU event studies are unavailable until historical "
                    "vintages are used. Use it to state the risk regime beside the "
                    "forecast and to set or label scenario shifts (cite this call as evidence).",
     "args": {"source": "object {run_id, file, name}: the dated series being forecast",

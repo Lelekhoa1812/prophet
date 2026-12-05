@@ -533,7 +533,7 @@ def structural_candidates(y: np.ndarray, cut: list[dt.date], *, domain: str, pla
             or (domain == "policy_rate" and place == "Australia"):
         from prophet_agent.opendata import risk_indices
         risk_key = risk_indices.domain_index(domain, place)
-    if risk_key in ("gpr", "epu_us"):
+    if risk_key in ("gpr", "epu_us", "epu_au", "epu_global"):
         notes.append(f"the {risk_key} risk-index model is omitted: this backtest does not load point-in-time vintages")
     elif risk_key:
         def _risk() -> Candidate:
@@ -648,7 +648,7 @@ def regime_labels(dates: list[str], *, domain: str, place: str | None,
     key = risk_indices.domain_index(domain, place)
     if key is None or fetch is None or not dates:
         return None, "", []
-    if key in ("gpr", "epu_us"):
+    if key in ("gpr", "epu_us", "epu_au", "epu_global"):
         return None, "", [f"{key} regime conditioning is omitted: this backtest does not load point-in-time vintages"]
     try:
         idx = risk_indices.fetch_index(key, fetch)
