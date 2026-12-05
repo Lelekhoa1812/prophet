@@ -4545,3 +4545,11 @@ Results: AURATE partial_unverified (stalled, 0 lanes), EPL done_verified, GOLD d
 Lanes: 16 (EPL 5, GOLD 6, SPX 5). Met: 2 of 16 (EPL 1, GOLD 1), against 1 of 21 before batch 97. Repeat stops: 6 (EPL 3, GOLD 1, SPX 2), against 15 per round before. Pivots: 22. Withdrawn tools logged in 4 missions. No unverified figures.
 
 Read: batch 97 cut repeat stops from 15 to 6 in a round, and met lanes rose from 1 of 21 to 2 of 16. Both are one round of small counts, so neither is yet a measured effect. AURATE stalled with no lanes started: a separate failure to diagnose, not caused by the lane change as far as these counts show.
+
+### Audit of round 125718 on 391e594 (second round with batch 97)
+
+Results: AURATE done_verified, EPL done_verified, GOLD done_verified, SPX partial_unverified (not_settled). 3/4, so the streak is still 0.
+
+Lanes: 24 (AURATE 5, EPL 8, GOLD 7, SPX 4). Met: 2 of 24 (EPL 1, GOLD 1). Repeat stops: 13 (AURATE 5, EPL 3, GOLD 4, SPX 1), against 15 per round before batch 97. Pivots: 36. No unverified figures.
+
+Two rounds on batch 97: repeat stops 6 and 13 (mean 9.5, against 15), met lanes 4 of 40 (10%, against 1 of 21 = 5%). Still small counts. AURATE stalled in the previous round did not recur. Repeat stops in AURATE were 5 this round, so the repeat-after-pivot problem is not gone there.
