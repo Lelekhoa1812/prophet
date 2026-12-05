@@ -4663,4 +4663,4 @@ Lanes: 28 (AURATE 5, EPL 11, GOLD 7, SPX 5). Met: 2 of 28 (EPL 1, SPX 1). Repeat
 
 Streak: this is the second consecutive 4/4 round by loop log (162242, then 170837), but the two ran on different revisions (2e7f64f, then 66eaefa), and 80b8501 and 9de2181 landed after 66eaefa. By the rule recorded in the 162242 audit, a streak counts only on one served revision, so neither round establishes a streak for the code the next round (175037, on 9de2181) is serving. The gate needs three consecutive 4/4 on the same code.
 
-Lane trend on the batch 97 line (repeat stops per round: 6, 13, 13, 20, 15, 7, 16; met lanes 10 of 170, about 6%): no effect from batch 97 is shown; met lanes stay near 5 to 7 percent and the verdict does not depend on them.
+Lane trend on the batch 97 line (repeat stops per round: 6, 13, 13, 20, 15, 7, 16; met lanes 12 of 169, about 7%; round 154812 is not in these totals, its lane counts were not read here): no effect from batch 97 is shown; met lanes stay near 5 to 7 percent and the verdict does not depend on them.
