@@ -4712,3 +4712,13 @@ These are retrospective paired driver measurements on the stored series, not evi
 ### Batch 107: route an explicit PDF refusal through the safe table lander
 
 `web_fetch` still refused PDFs even though `download_web_data` could safely fetch and extract their tables. When the fetch result carries the exact PDF refusal note, the wrapper now passes the same URL to `download_web_data`; a successful extraction returns the mounted file, row count and table metadata, while a failure is kept as a bounded `download_error`. Other fetch failures do not trigger a second request. The composed `default_tools` test checks a complete PDF table landing, and a negative test confirms an unrelated HTTP failure is not retried. Focused PDF and open-data tests: 55 passed. Full gate and live measurement on a served revision are pending.
+
+### Audit of round 20261205-195937 on 90941c2 (lane counts and the two blocks)
+
+EPL and GOLD done_verified; AURATE and SPX partial_unverified. 2/4, so no streak on this revision.
+- AURATE (37.8 min, 12 lanes): `model_probability_traced`. A scenario labelled 'model' ("US recession in 2027") carried probability 0.05 with recession_probability step 44 as evidence; the call's probability was 0.117. The lead wrote a model figure that the model did not return.
+- SPX (35.8 min): `unverified_figures`, one figure, "6,950".
+
+Lanes: 35 (AURATE 12, EPL 13, GOLD 5, SPX 5). Met: 6 of 35 (EPL 5, GOLD 1), the highest met count recorded on this line; 5 of the 6 are in EPL, one mission. Repeat stops: 18 (8, 4, 3, 3). Pivots: 56. Minutes: AURATE 37.8, EPL 40.9, GOLD 31.9, SPX 35.8.
+
+Reading: both blocks are the lead writing a figure no tool output holds, the checks working. Round 204036 serves 2ac8553 (batch 106, sibling lane scope); its lane counts are the first against that change.
