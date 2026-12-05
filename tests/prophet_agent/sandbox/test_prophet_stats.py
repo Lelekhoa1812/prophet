@@ -443,6 +443,24 @@ def test_ledger_rejects_empty_fields():
     assert ledger.to_dict() == []
 
 
+def test_a_hypothesis_written_before_its_test_needs_no_decision():
+    """Round 20261205-175037 (AURATE): the lead wrote hypotheses as add("hypothesis", finding, None, expected=...) in one cell and
+    the cell failed 35 times with "every ledger entry needs a non-empty decision" until the run stalled. A hypothesis is stated
+    before it is tested, so it has no decision yet; the expectation is the plan for the test and stands in for it."""
+    ledger = ps.Ledger()
+    ledger.add("hypothesis", "The level shifted in 2022.", None, expected="The level shifted in 2022")
+    entry = ledger.to_dict()[0]
+    assert entry["expected"] == "The level shifted in 2022"
+    assert entry["decision"].strip() and "The level shifted in 2022" in entry["decision"]
+    # a stated decision is kept as written, and the other fields are still required
+    ledger.add("hypothesis", "No seasonal cycle.", "Test it with the scan.", expected="No monthly pattern")
+    assert ledger.to_dict()[1]["decision"] == "Test it with the scan."
+    with pytest.raises(ValueError, match="decision"):
+        ledger.add("stage 1", "A finding with nothing decided.", None)
+    with pytest.raises(ValueError, match="finding"):
+        ledger.add("hypothesis", " ", None, expected="x")
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Optional scikit-learn
 # ---------------------------------------------------------------------------------------------------------------------

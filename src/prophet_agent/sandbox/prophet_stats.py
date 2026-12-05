@@ -1230,6 +1230,10 @@ class Ledger:
         if isinstance(rationale, str) and rationale.strip():
             decision = (f"{decision.strip()} Why: {rationale.strip()}" if isinstance(decision, str) and decision.strip()
                         else rationale.strip())
+        # Round 20261205-175037 (AURATE): add("hypothesis", finding, None, expected=...) failed 35 times and the run stalled. A
+        # hypothesis is written before its test, so it has no decision yet; its expectation is the plan for the test.
+        if (not isinstance(decision, str) or not decision.strip()) and isinstance(expected, str) and expected.strip():
+            decision = f"To be tested: {expected.strip()}"
         for field_name, value in (("stage", stage), ("finding", finding), ("decision", decision)):
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"every ledger entry needs a non-empty {field_name}")

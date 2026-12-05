@@ -4664,3 +4664,11 @@ Lanes: 28 (AURATE 5, EPL 11, GOLD 7, SPX 5). Met: 2 of 28 (EPL 1, SPX 1). Repeat
 Streak: this is the second consecutive 4/4 round by loop log (162242, then 170837), but the two ran on different revisions (2e7f64f, then 66eaefa), and 80b8501 and 9de2181 landed after 66eaefa. By the rule recorded in the 162242 audit, a streak counts only on one served revision, so neither round establishes a streak for the code the next round (175037, on 9de2181) is serving. The gate needs three consecutive 4/4 on the same code.
 
 Lane trend on the batch 97 line (repeat stops per round: 6, 13, 13, 20, 15, 7, 16; met lanes 12 of 169, about 7%; round 154812 is not in these totals, its lane counts were not read here): no effect from batch 97 is shown; met lanes stay near 5 to 7 percent and the verdict does not depend on them.
+
+### Mission 12, batch 102 (a hypothesis written before its test needs no decision)
+
+Round 20261205-175037 (on 9de2181): AURATE ended `partial_unverified` (`blocked_by_check`, `stalled`) with no lanes. Read from the stored steps: the lead wrote its ledger hypotheses as `led.add("hypothesis", finding, None, expected=...)` and `Ledger.add` refused the empty decision, so the same cell failed 35 times ("every ledger entry needs a non-empty decision", sandbox_python at step 18) until the stall rule stopped the run; the answer then cited a cause with no ledger entry (`answer_causes_cited`).
+
+Repair, `sandbox/prophet_stats.py`: `Ledger.add` with an expectation and no decision records "To be tested: <expectation>" as the decision. An entry with no expectation and no decision, or with an empty stage or finding, is still refused. Test: `test_a_hypothesis_written_before_its_test_needs_no_decision` (fails on the old code with the round's error). Gate: 4216 passed, 6 skipped, exit 0 (277.4 s), with the other agent's uncommitted work in the tree.
+
+Not shown: whether the earlier AURATE stalls with no lanes (123720, 150339) had this cause; 123720 ended `stalled`, 150339 was `blocked_by_check` on a regime claim. The next AURATE rounds will show whether the ledger loop stops.
