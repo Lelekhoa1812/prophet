@@ -20,6 +20,7 @@ import type { SkillInfo, ToolInfo } from "../lib/api";
 import { usePlaybooks } from "../lib/catalog";
 import { mentionExtensions, type EditorHost, type PickOption, type Trigger } from "../lib/mentionEditor";
 import { docFromGoal, goalFromDoc, plainFromDoc } from "../lib/mentions";
+import { composerSubmission } from "../lib/commands";
 import { SKILLS, type Skill } from "../lib/skills";
 import { cn } from "../lib/utils";
 import { ActionMenu } from "./ActionMenu";
@@ -46,6 +47,7 @@ export type ComposerQuick = {
   mentions?: { key: string; name: string }[];
   tools: ToolInfo[];
   skills?: Skill[];
+  allowSide?: boolean;
   onRemoveAttachment?: (key: string) => void;
   onAddFiles: (files: File[]) => void;
   onOpenFiles: () => void;
@@ -183,7 +185,7 @@ export function Composer({
   const goal = goalFromDoc(doc).trim();
   const shown = plainFromDoc(doc).trim();
   const textLength = plainFromDoc(doc).length;
-  const canSend = shown.length >= 3 && shown.length <= MAX && !busy && !blockedReason;
+  const { side, canSend } = composerSubmission(shown, busy, !!blockedReason, working, !!quick.allowSide);
   const showStop = working && onStop !== undefined;
   const near = textLength >= NEAR_LIMIT;
   const full = textLength >= MAX;
@@ -202,7 +204,7 @@ export function Composer({
   const submit = useCallback(
     async (e?: FormEvent) => {
       e?.preventDefault();
-      if (showStop || !canSend) return;
+      if ((showStop && !side) || !canSend) return;
       setError(null);
       try {
         await onSend(goal);
@@ -213,7 +215,7 @@ export function Composer({
         setError(err instanceof Error && err.message ? err.message : "Couldn't send that. Try again.");
       }
     },
-    [showStop, canSend, onSend, goal, editor],
+    [showStop, side, canSend, onSend, goal, editor],
   );
   live.current.submit = () => void submit();
 
@@ -235,7 +237,7 @@ export function Composer({
   }
 
   // Only errors and blocking reasons are shown under the box. The send hint is hidden.
-  const note = error ?? blockedReason ?? null;
+  const note = error ?? (side ? "This side request runs alongside your current task." : blockedReason) ?? null;
   const removable = quick.onRemoveAttachment;
   // Options keep one flat index (for the arrow keys) but render under their group heading.
   const groups = options.reduce<{ name: string; items: { option: PickOption; index: number }[] }[]>((acc, option, index) => {
@@ -343,7 +345,7 @@ export function Composer({
             ]}
           />
           <EditorContent editor={editor} className="min-w-0 flex-1" />
-          {showStop ? (
+          {showStop && (
             <button
               type="button"
               onClick={onStop}
@@ -354,7 +356,8 @@ export function Composer({
             >
               {stopping ? <Spinner /> : <Square aria-hidden="true" className="size-3.5 fill-current" />}
             </button>
-          ) : (
+          )}
+          {(!showStop || side) && (
             <button
               type="submit"
               disabled={!canSend}
@@ -414,31 +417,43 @@ function pickOptions(trigger: Trigger, query: string, quick: ComposerQuick, play
   }
 
   // A name that contains what was typed comes first; the one-line summaries are searched only when no name matches.
-  const byName = playbooks.filter((s) => match(s.title, s.name));
-  const skills: PickOption[] = (byName.length || !q ? byName : playbooks.filter((s) => match(s.summary)))
+  const visibleSkills = playbooks.filter((s) => s.visibility !== "agent");
+  const byName = visibleSkills.filter((s) => match(s.title, s.name, s.command ?? ""));
+  const skills: PickOption[] = (byName.length || !q ? byName : visibleSkills.filter((s) => match(s.summary)))
     .map((s) => ({
       key: `skill-${s.name}`,
-      group: "Skills",
+      group: s.group || "Analysis playbooks",
       label: s.title,
       detail: s.summary,
       icon: "skill" as const,
-      attrs: { kind: "skill" as const, id: s.name, label: s.title },
+      attrs: { kind: "skill" as const, id: s.name, label: s.title, command: s.command },
     }));
   const tools: PickOption[] = quick.tools
-    .filter((t) => match(t.title || t.name, t.name))
+    .filter((t) => t.visibility !== "agent" && match(t.title || t.name, t.name, t.command ?? "", t.summary ?? ""))
     .map((t) => ({
       key: `tool-${t.name}`,
-      group: "Tools",
+      group: t.group || "Forecasting tools",
       label: t.title || t.name,
       detail: t.description || t.activity,
       icon: "tool" as const,
-      attrs: { kind: "tool" as const, id: t.name, label: t.title || t.name },
+      attrs: { kind: "tool" as const, id: t.name, label: t.title || t.name, command: t.command },
     }));
   const starts: PickOption[] = (quick.skills ?? SKILLS)
     .filter((s) => match(s.title, s.description))
     .map((s: Skill) => ({ key: `start-${s.key}`, group: "Quick starts", label: s.title, detail: s.description, icon: "start" as const, text: s.prompt }));
+  if (!only && match("agents", "parallel agents", "team")) {
+    starts.unshift({ key: "command-agents", group: "Commands", label: "Agents", detail: "Plan and coordinate a team for your request", icon: "start", text: "/agents " });
+  }
+  if (!only && quick.allowSide && match("btw", "side request")) {
+    starts.unshift({ key: "command-btw", group: "Commands", label: "Side request", detail: "Run a separate request while the current task continues", icon: "start", text: "/btw " });
+  }
 
-  if (only === "skill") return skills;
-  if (only === "tool") return tools;
-  return [...skills, ...tools, ...starts];
+  const selected = only === "skill" ? skills : only === "tool" ? tools : [...skills, ...tools, ...starts];
+  // A usage section may contain both playbooks and tools. Keep each section contiguous
+  // so headings and keyboard indices describe the same order.
+  const order = ["Commands", "Profiling and preparation", "Modelling and validation", "Research", "Reporting", "Quick starts"];
+  return selected.sort((a, b) => {
+    const rank = (g: string) => { const n = order.indexOf(g); return n < 0 ? order.length : n; };
+    return rank(a.group) - rank(b.group) || a.group.localeCompare(b.group);
+  });
 }

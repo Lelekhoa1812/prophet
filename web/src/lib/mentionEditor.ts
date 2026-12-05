@@ -11,7 +11,7 @@ export type PickOption = {
   label: string;
   detail: string;
   icon: "skill" | "tool" | "file" | "start";
-  attrs?: { kind: MentionKind; id: string; label: string };
+  attrs?: { kind: MentionKind; id: string; label: string; command?: string };
   text?: string;
 };
 
@@ -36,11 +36,12 @@ function chip(name: string, char: string, trigger: Trigger, defaultKind: Mention
       return {
         id: { default: null },
         label: { default: null },
+        command: { default: null },
         kind: { default: defaultKind },
       };
     },
     renderText({ node }) {
-      return `${SIGIL[node.attrs.kind as MentionKind]}${node.attrs.label ?? node.attrs.id}`;
+      return `${SIGIL[node.attrs.kind as MentionKind]}${node.attrs.command ?? node.attrs.label ?? node.attrs.id}`;
     },
   }).configure({
     deleteTriggerWithBackspace: false,
@@ -55,7 +56,7 @@ function chip(name: string, char: string, trigger: Trigger, defaultKind: Mention
           "data-id": String(node.attrs.id),
           contenteditable: "false",
         }),
-        `${SIGIL[kind]}${node.attrs.label ?? node.attrs.id}`,
+        `${SIGIL[kind]}${node.attrs.command ?? node.attrs.label ?? node.attrs.id}`,
       ];
     },
     suggestion: {

@@ -241,3 +241,14 @@ def test_a_call_tool_plan_without_its_tool_or_args_is_refused_by_the_plan_schema
     assert validate({"action": "call_tool", "tool": "timesfm_forecast", "args": {"horizon": 48}, "rationale": "x"},
                     PLAN_SCHEMA) is None
     assert validate({"action": "finish", "rationale": "done"}, PLAN_SCHEMA) is None
+
+
+def test_resume_schema_defines_existing_agent_id_and_new_task_behavior():
+    from prophet_agent.runtime.goal import PLAN_SCHEMA
+
+    top = PLAN_SCHEMA["properties"]["resume"]["description"]
+    nested = PLAN_SCHEMA["properties"]["tasks"]["items"]["properties"]["resume"]["description"]
+    for description in (top, nested):
+        assert "Exact ID of an earlier existing sub-agent" in description
+        assert "omit this field or use an empty string" in description
+        assert "label in name" in description

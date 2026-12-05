@@ -983,9 +983,9 @@ def test_a_sub_agent_gets_the_step_budget_its_type_declares(store, monkeypatch):
     budgets: list[int] = []
     real = goal_mod._run
 
-    def spy(ctx, brain, goal, tools, cfg, context, history):
+    def spy(ctx, brain, goal, tools, cfg, context, history, memory=None):
         budgets.append(cfg.max_iterations)
-        return real(ctx, brain, goal, tools, cfg, context, history)
+        return real(ctx, brain, goal, tools, cfg, context, history, memory)
 
     monkeypatch.setattr(goal_mod, "_run", spy)
     brain = ScriptedBrain(

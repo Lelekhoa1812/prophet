@@ -70,7 +70,9 @@ PLAN_SCHEMA: dict[str, Any] = {
         "agent_type": {"type": "string", "enum": sorted(agents.TYPES)},
         "deliverable": {"type": "string", "maxLength": 600},
         "constraints": {"type": "string", "maxLength": 600},
-        "resume": {"type": "string", "maxLength": 12},
+        "resume": {"type": "string", "maxLength": 12,
+                    "description": "Exact ID of an earlier existing sub-agent (for example a1) whose work should continue. "
+                                   "For new work, omit this field or use an empty string. Put a readable label in name, never in resume."},
         "tasks": {"type": "array", "maxItems": agents.MAX_PARALLEL, "items": {
             "type": "object", "required": ["task"], "additionalProperties": False,
             "properties": {"task": {"type": "string", "maxLength": 1200},
@@ -79,7 +81,9 @@ PLAN_SCHEMA: dict[str, Any] = {
                            "deliverable": {"type": "string", "maxLength": 600},
                            "constraints": {"type": "string", "maxLength": 600},
                            "tools": {"type": "array", "items": {"type": "string"}, "maxItems": 12},
-                           "resume": {"type": "string", "maxLength": 12}}}},
+                           "resume": {"type": "string", "maxLength": 12,
+                                       "description": "Exact ID of an earlier existing sub-agent (for example a1) whose work should continue. "
+                                                      "For a new child task, omit this field or use an empty string. Put its readable label in name, not resume."}}}},
         "lanes": {"type": "array", "minItems": 1, "maxItems": lanes.MAX_LANES, "items": {
             "type": "object", "required": ["task"], "additionalProperties": False,
             "properties": {"name": {"type": "string", "maxLength": 60},
@@ -254,6 +258,11 @@ class GoalConfig:
     auto_delegate: bool = True        # the harness starts a researcher, panel analysts or a repair analyst itself (see _harness_plan)
     lane: str = ""                    # this loop's lane id when it runs as a research lane: it reads the board before each plan
     lane_workers: int = lanes.DEFAULT_WORKERS   # lanes that run at once in a fan-out
+    selections: tuple[dict, ...] = ()          # explicit capability snapshots, captured before mission creation
+    collaboration: bool = True              # persisted protocol version gates inbox steps on replay
+    agent_scope: str = "main"
+    orchestrate: bool = False                # /agents requires a planned fan-out before ordinary work
+    child_segments: int | None = None       # explicit cap only; productive children otherwise keep checkpointing
 
     @property
     def end(self) -> int:
@@ -1694,7 +1703,9 @@ def _plan_messages(goal: str, tools: dict[str, Tool], history: list[dict], memo:
                    budget: str = "") -> list[dict]:
     # Stable head first (instructions, tools, goal, context, memo), volatile tail last: the prefix cache reuses the head.
     system = prompts.current("planner").text
-    user = (f"Goal:\n{goal}\n\n{context + chr(10) + chr(10) if context else ''}Available tools:\n{_tool_lines(tools)}\n\n"
+    from prophet_agent.runtime.capabilities import tool_lines
+    listing = tool_lines(tools, history) if "load_tools" in tools else _tool_lines(tools)
+    user = (f"Goal:\n{goal}\n\n{context + chr(10) + chr(10) if context else ''}Available tools:\n{listing}\n\n"
             f"{_evidence_block(history, memo)}" + (f"\n\n{budget}" if budget else ""))
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
@@ -2957,6 +2968,9 @@ def _brief(spec: dict, agent: agents.AgentType, agent_id: str, resumed: bool,
     parts.append("You do not see the lead agent's conversation: this brief and the context below are all you have. Keep "
                  "anything you must not lose (a decision, a run id and file, open questions) in your notes. Report only "
                  "figures a tool printed. The lead agent reads your final report and nothing else; it can read your notes.")
+    parts.append("Use context_files for durable Markdown findings and decisions in folders; list and search it after "
+                 "compaction. Your own scope and shared are writable. Use agent_messages action=roster to discover "
+                 "siblings and send findings or questions to their IDs or main. Keep working while awaiting replies.")
     if resumed:
         parts.append("You are continuing earlier work: your earlier steps are in the evidence. Build on them.")
     return "\n\n".join(parts)
@@ -2979,6 +2993,19 @@ def _notes_for(ctx: Ctx, scope: str):
     from dataclasses import replace
     return replace(notes_tool(ctx.store, ctx.mission_id, scope), doc=spec_doc(NOTES_SPEC), title=NOTES_SPEC["title"],
                    activity=NOTES_SPEC["activity"])
+
+
+def _context_for(ctx: Ctx, scope: str):
+    from prophet_agent.tools.context_tool import CONTEXT_FILES_SPEC, context_files_tool
+    from prophet_agent.tools import spec_doc
+    return replace(context_files_tool(ctx.store, ctx.mission_id, scope), doc=spec_doc(CONTEXT_FILES_SPEC))
+
+
+def _messages_for(ctx: Ctx, scope: str):
+    from prophet_agent.runtime.agent_sessions import AgentSessions
+    from prophet_agent.tools.agent_messages_tool import AGENT_MESSAGES_SPEC, agent_messages_tool
+    from prophet_agent.tools import spec_doc
+    return replace(agent_messages_tool(AgentSessions(ctx.store), ctx.mission_id, scope), doc=spec_doc(AGENT_MESSAGES_SPEC))
 
 
 SEED_RESULTS = 12    # the lead's most recent tool results a new analyst starts with
@@ -3021,6 +3048,7 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
         sub_tools = {n: tools[n] for n in asked}
     sub_tools.pop("notes", None)
     sub_tools["notes"] = _notes_for(ctx, agent_id)
+    sub_tools["context_files"] = _context_for(ctx, agent_id)
     if lane:
         sub_tools = lanes.shared_tools(ctx, sub_tools)
         sub_tools["board"] = lanes.board_tool(ctx, agent_id, lane["roster"])
@@ -3029,11 +3057,14 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
         prior = next((h for h in reversed(history) if h.get("kind") == "subagent" and h.get("agent_id") == spec["resume"]), None)
         if prior is None:
             return {"kind": "delegate", "error": f"no earlier sub-agent {spec['resume']!r} to resume; known: "
-                    + (", ".join(sorted({h['agent_id'] for h in history if h.get('kind') == 'subagent' and h.get('agent_id')})) or "none")}
+                    + (", ".join(sorted({h['agent_id'] for h in history if h.get('kind') == 'subagent' and h.get('agent_id')})) or "none")
+                    + ". resume must be an exact existing agent ID. For new work, omit resume or set it to an empty string; "
+                      "put a readable label in name instead."}
     # The step budget is the type's own (AgentType.steps). It was declared but never read (audit item 24), so every sub-agent
     # got cfg.sub_steps whatever its type said.
     sub_cfg = GoalConfig(max_iterations=agent.steps, stall_window=cfg.stall_window, depth=1, sub_steps=cfg.sub_steps,
-                         tag=f"d1.{agent_id}", lane=agent_id if lane else "")
+                         tag=f"d1.{agent_id}", lane=agent_id if lane else "", collaboration=cfg.collaboration,
+                         agent_scope=agent_id)
     # Live (Beijing 3c379255, 2026-11-23): four analysts started with an empty history and each ran the lead's inspect_data
     # again, then read the same pages, and the step stalled. They start with the lead's tool results so far, so an identical
     # call is answered with the earlier result, as it is for the lead.
@@ -3043,6 +3074,15 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
     goal = _brief(spec, agent, agent_id, prior is not None, lane.get("siblings") if lane else None)
     if lane:
         goal += "\n\n" + lane["brief"]
+    from prophet_agent.runtime.agent_sessions import AgentSessions
+    sessions = AgentSessions(ctx.store)
+    sessions.create(ctx.mission_id, agent_id, parent_agent_id="main", mode="lane" if lane else "delegate",
+                    agent_type=agent.name, brief=goal)
+    session = sessions.get(ctx.mission_id, agent_id)
+    if session["status"] in ("created", "checkpoint", "partial"):
+        sessions.transition(ctx.mission_id, agent_id, "running")
+    if cfg.collaboration:
+        sub_tools["agent_messages"] = _messages_for(ctx, agent_id)
     label = names.for_task(spec.get("task"), spec.get("name"), fallback=f"{agent.name.capitalize()} {number}")
     _agent_started(ctx, agent_id, agent.name, {**spec, "name": label}, bool(lane))
     play = agents.playbooks(agent)
@@ -3051,10 +3091,14 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
     # replays them. They are not wrapped in an outer ctx.step, which would nest their numbers inside one another.
     # Round 3 (A5-01): the sub-agent's calls run on the delegated lane, so they draw on its own grant, not the lead's.
     prev_lane, ctx.lane = ctx.lane, "delegated"
+    previous_step = ctx.on_step
+    ctx.on_step = lambda idx, name, value: sessions.append(ctx.mission_id, agent_id, "step",
+        {"index": idx, "name": name, "value": value}, idem_key=f"step:{idx}")
     budget_stop: BudgetExceeded | None = None
+    child_memory = Memo() if cfg.collaboration else None
     try:
         try:
-            sub = _run(ctx, brain, goal, sub_tools, sub_cfg, sub_context.strip(), sub_history)
+            sub = _run(ctx, brain, goal, sub_tools, sub_cfg, sub_context.strip(), sub_history, child_memory)
         except BudgetExceeded as exc:
             # Gold round 20261204-045512: lane a7 read a Goldman forecast page (the lead cited "$4,800 for 2027" from the board),
             # then reached its own call allowance. The lane's handler stored an empty report with no evidence, so the figure no
@@ -3064,7 +3108,9 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
                 raise
             budget_stop = exc
             sub = {"status": "budget", "reason": f"the lane reached its {exc.which} allowance"}
-        for part in range(1, SUB_CONTINUES + 1):
+        part = 1
+        segment_cap = cfg.child_segments if cfg.collaboration else SUB_CONTINUES
+        while segment_cap is None or part <= segment_cap:
             if budget_stop is not None:
                 break
             # Claude Code resumes a sub-agent with its own transcript; here a sub-agent whose step allowance ran out while it
@@ -3072,12 +3118,32 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
             # the stored history, and the part starts at the next step index, so a resumed run replays both parts in order.
             if sub.get("status") != "checkpoint" or _own_progress(sub_history[seeded_len:]) < SUB_PROGRESS_CALLS:
                 break
+            sessions.checkpoint(ctx.mission_id, agent_id, {"step_index": ctx.step_idx, "segment": part - 1},
+                                memo=child_memory.text if child_memory is not None else None,
+                                idem_key=f"segment:{part - 1}")
             sub_history.append({"kind": "continued", "note": SUB_CONTINUE_NOTE})
             seeded_len = len(sub_history)
             sub = _run(ctx, brain, goal, sub_tools, replace(sub_cfg, segment=part, start=part * sub_cfg.max_iterations),
-                       sub_context.strip(), sub_history)
+                       sub_context.strip(), sub_history, child_memory)
+            part += 1
+    except (BudgetExceeded, Paused):
+        sessions.transition(ctx.mission_id, agent_id, "checkpoint")
+        raise
+    except OutcomeUnknown:
+        sessions.transition(ctx.mission_id, agent_id, "outcome_unknown")
+        raise
+    except Cancelled:
+        sessions.transition(ctx.mission_id, agent_id, "cancelled")
+        raise
+    except LeaseLost:
+        raise
+    except Exception as exc:
+        if sessions.get(ctx.mission_id, agent_id)["status"] == "running":
+            sessions.transition(ctx.mission_id, agent_id, "failed", reason=redact(type(exc).__name__))
+        raise
     finally:
         ctx.lane = prev_lane
+        ctx.on_step = previous_step
     answer = sub.get("answer", "") or sub.get("draft", "")
     status, reason = sub.get("status"), sub.get("reason", "")
     if not str(answer).strip():
@@ -3112,6 +3178,13 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
     if claim_checks.parse_claims(answer):
         checked = ctx.step(f"claims:{agent_id}", lambda _c: claim_checks.check_report_claims(answer, sub_history))
         obs["claims"], obs["claim_summary"] = checked["claims"], checked["summary"]
+    sessions.append(ctx.mission_id, agent_id, "report", obs, idem_key="report")
+    current = sessions.get(ctx.mission_id, agent_id)["status"]
+    if current == "running":
+        sessions.checkpoint(ctx.mission_id, agent_id, {"step_index": ctx.step_idx, "status": status},
+                            memo=child_memory.text if child_memory is not None else None,
+                            idem_key="final-checkpoint")
+        sessions.transition(ctx.mission_id, agent_id, "completed" if status == "met" else "partial")
     return obs
 
 
@@ -3131,6 +3204,18 @@ def _delegate(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Goa
     unknown = [sp.get("agent_type") for sp in specs if sp.get("agent_type") and agents.get(sp["agent_type"]) is None]
     if unknown:
         return [{"kind": "delegate", "error": f"unknown agent_type {unknown}; types: {', '.join(agents.TYPES)}"}]
+    if cfg.collaboration:
+        # Persist the complete roster before any worker starts, including workers that may crash before their first plan.
+        from prophet_agent.runtime.agent_sessions import AgentSessions
+        sessions = AgentSessions(ctx.store)
+        known = {h.get("agent_id") for h in history if h.get("kind") == "subagent"}
+        for k, spec in enumerate(specs):
+            if spec.get("resume") and spec["resume"] not in known:
+                continue
+            ident = f"a{started + 1 + k}"
+            role = agents.get(spec.get("agent_type")) or agents.TYPES["general"]
+            sessions.create(ctx.mission_id, ident, parent_agent_id="main", mode="delegate", agent_type=role.name,
+                            brief=_brief(spec, role, ident, bool(spec.get("resume"))))
     if len(specs) == 1:
         return [_one_agent(ctx, brain, specs[0], started + 1, tools, cfg, context, history)]
 
@@ -3644,20 +3729,21 @@ def _dated(context: str, today: str | None) -> str:
 
 # Batch 97: a tool a lane re-sends after a pivot is withdrawn for the rest of that lane's run. These stay available: they
 # read results already in the evidence, or keep the lane's own notes and board.
-WITHDRAW_EXEMPT = ("notes", "board", "read_observation")
+WITHDRAW_EXEMPT = ("notes", "board", "read_observation", "context_files", "agent_messages", "load_tools")
 
 
 def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfig, context: str,
-         history: list[dict]) -> dict:
+         history: list[dict], memory: Memo | None = None) -> dict:
     """The loop itself. Used for the goal and, recursively with depth 1, for a delegated sub-agent."""
-    memo = Memo()
+    memo = memory if memory is not None else Memo()
     if cfg.depth > 0:
         # Batch 97: tools withdrawn by a pivot stay withdrawn in a resumed part or run. Read from the stored history,
         # so a replay makes the same decision; a copy, so the caller's tool dict is not changed.
         gone = {h.get("tool") for h in history if h.get("kind") == "withdrawn"}
         tools = {k: v for k, v in tools.items() if k not in gone}
     if cfg.depth == 0:
-        tools = {**tools, "notes": _notes_for(ctx, "main"), "read_observation": _observation_tool(history)}
+        tools = {**tools, "notes": _notes_for(ctx, "main"), "context_files": _context_for(ctx, "main"),
+                 "read_observation": _observation_tool(history)}
         # Which instructions this mission ran under, recorded once so a resumed run reads it back unchanged.
         # The brief is stored with them: the goal, what counts as done, what must not change, and the budget. It is data a
         # resumed run and a reader can see, so a summary of the work can never drop it.
@@ -3668,12 +3754,38 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                                  "budget": {"steps_per_part": cfg.max_iterations, "tool_calls": cfg.tool_budget}}
             # Mission 9 (M9-7): the date is read once and stored here, so a resumed run sees the same date the first run did.
             recorded["today"] = time.strftime("%Y-%m-%d")
+            recorded["collaboration_version"] = 1
+            if cfg.orchestrate:
+                recorded["orchestrate"] = True
+            if cfg.selections:
+                recorded["capabilities"] = list(cfg.selections)
             return recorded
         stored = ctx.step("contracts", record)
+        cfg = replace(cfg, collaboration=bool(isinstance(stored, dict) and stored.get("collaboration_version")))
+        cfg = replace(cfg, orchestrate=bool(isinstance(stored, dict) and stored.get("orchestrate")))
+        if cfg.collaboration:
+            from prophet_agent.runtime.agent_sessions import AgentSessions
+            sessions = AgentSessions(ctx.store)
+            sessions.create(ctx.mission_id, "main", mode="lead", agent_type="orchestrator", brief=goal, status="running")
+            tools["agent_messages"] = _messages_for(ctx, "main")
+        if isinstance(stored, dict) and stored.get("capabilities"):
+            from prophet_agent.runtime.capabilities import selection_context
+            selected = stored["capabilities"]
+            missing = [s["name"] for s in selected if s["kind"] == "tool" and s["name"] not in tools]
+            if missing:
+                raise ValueError("selected tools are no longer allowed for this mission: " + ", ".join(missing))
+            context = selection_context(selected) + ("\n\n" + context if context else "")
+            for item in selected:
+                ctx.store.append_event_once(ctx.mission_id, "capability.loaded", {
+                    "activation_id": item["kind"] + ":" + item["name"], "kind": item["kind"],
+                    "name": item["name"], "sha256": item["sha256"]}, key="activation_id")
+            cfg = replace(cfg, selections=tuple(selected))
         context = _dated(context, stored.get("today") if isinstance(stored, dict) else None)
         run_today = stored.get("today") if isinstance(stored, dict) else None
     else:
         run_today = None
+    from prophet_agent.runtime.capabilities import load_tools_tool, pending_tools
+    tools = {**tools, "load_tools": load_tools_tool(tools)}
     tag = cfg.tag or f"d{cfg.depth}"
     seg_len = cfg.max_iterations
     started = time.time()
@@ -3684,6 +3796,8 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
     contract_blocks = 0       # times a deterministic check sent a "met" answer back for more work
     repair_granted = False    # the one repair allowance, granted when a blocked answer met a spent tool budget
     for i in range(cfg.start, cfg.end):
+        # Rebind discovery to the live permission set after any withdrawal in an earlier step.
+        tools["load_tools"] = load_tools_tool({k: v for k, v in tools.items() if k != "load_tools"})
         if i and i % seg_len == 0:
             # A new part of the work starts here. The marker is an observation, so the planner and the replay see it.
             history.append({"kind": "continued", "segment": i // seg_len})
@@ -3694,6 +3808,21 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                  keep_recent=cfg.keep_recent, memory_chars=cfg.memory_chars,
                  boundary=i > 0 and i % seg_len == 0)
         note = _budget_note(i, cfg, history)
+        if cfg.collaboration:
+            from prophet_agent.runtime.agent_sessions import AgentSessions
+            from prophet_agent.tools.agent_messages_tool import agent_messages_tool
+            after = max((int(m["seq"]) for h in history if h.get("kind") == "agent_inbox"
+                         for m in h.get("items", [])), default=0)
+            inbox = ctx.step(f"messages:{tag}:{i}", lambda c: agent_messages_tool(
+                AgentSessions(c.store), c.mission_id, cfg.agent_scope).fn(
+                    {"action": "inbox", "after_seq": after, "limit": 30}, "inbox"))
+            if inbox["items"]:
+                history.append({"kind": "agent_inbox", **inbox})
+        pending = pending_tools(list(cfg.selections), history) if cfg.depth == 0 else []
+        if pending:
+            note += ("\n\nExplicitly selected tools still awaiting successful execution: " + ", ".join(pending)
+                     + ". Their contracts are loaded in the brief. Establish missing inputs and invoke them. "
+                       "The task cannot be marked met while any remain unexecuted.")
         if (read_note := _skills_read_note(ctx)):
             note += "\n\n" + read_note
         if (repeat_note := _repeat_error_note(history)):
@@ -3749,6 +3878,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         # diverged at step 48: the ledger has plan:d0:21, the program asked for auto:d0:21", and the mission failed).
         auto = (_harness_plan(goal, history, tools, lambda t: ctx.store.tool_results(ctx.mission_id, t), stuck)
                 if cfg.depth == 0 and not cfg.finish_now and not out_of_calls and cfg.auto_delegate
+                and not (cfg.orchestrate and not any(h.get("kind") == "subagent" for h in history))
                 and not (stored or "").startswith("plan:") else None)
         if auto is None and (stored or "").startswith("auto:") and cfg.depth == 0:
             auto = ctx.store.step_record(ctx.mission_id, ctx.step_idx + 1)["v"]      # the stored harness plan, replayed
@@ -3769,6 +3899,22 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                                                           "out_of_calls": out_of_calls})
         spent = bool(plan.get("out_of_calls", out_of_calls))
         plan = as_question_action(plan)
+        needs_swarm = cfg.orchestrate and cfg.depth == 0 and not any(h.get("kind") == "subagent" for h in history)
+        if needs_swarm:
+            from prophet_agent.runtime.commands import validate_orchestration_plan
+            if refusal := validate_orchestration_plan(plan):
+                history.append({"kind": "orchestration_required", "note": refusal})
+                if i + 1 >= cfg.end:
+                    return {"status": "checkpoint", "iterations": i + 1, "evidence": history, "reason": refusal}
+                continue
+        if pending and plan["action"] == "finish" and not cfg.finish_now:
+            history.append({"kind": "selection_required", "tools": pending,
+                            "note": "Finish refused: invoke the selected tools using established inputs. "
+                                    "If inputs are missing, find them or ask a specific question."})
+            if i + 1 >= cfg.end or spent:
+                return {"status": "checkpoint", "iterations": i + 1, "evidence": history,
+                        "reason": "selected tools have not run: " + ", ".join(pending), "pending_tools": pending}
+            continue
         bench_notes: list[str] = []
         if plan["action"] == "finish":
             obs = {"kind": "finish", "rationale": plan["rationale"]}
@@ -4506,6 +4652,11 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
             brain.on_text = show
             show("")                       # a draft left by a crashed run is not the answer of this run
         result = _run(ctx, brain, goal, tools, cfg, context, history)
+        from prophet_agent.runtime.capabilities import pending_tools
+        pending = pending_tools(list(cfg.selections), history)
+        if pending and result.get("status") == "met":
+            result = {**result, "status": "partial", "pending_tools": pending,
+                      "reason": "selected tools have not run: " + ", ".join(pending)}
         # Outside claims are checked against the pages first (lines whose figures no page holds are removed), then the whole
         # answer is grounded against the analysis evidence plus the text of the pages that were read.
         stored = ctx.store.step_output(ctx.mission_id, 0)         # the contracts step ({"v": ...}): the run's stored date

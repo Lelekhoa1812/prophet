@@ -40,7 +40,7 @@ class Paused(Exception):
 
 # Calls that do no work on the data are not charged to a call budget: reads of playbooks and notes, and a read of a stored
 # observation (round 3, A5-02). ``ask_user`` is not a tool call either: the question is the cost, the answer is free.
-READ_ONLY = ("analyst_skill", "notes", "read_observation")
+READ_ONLY = ("analyst_skill", "notes", "read_observation", "load_tools", "context_files", "agent_messages")
 UNCHARGED = READ_ONLY + ("ask_user",)
 # Mission-wide cap on calls made by delegated sub-agents (round 3, A5-01): a safety stop, not the lead's allowance. It is
 # the largest type's step budget (14) times the mission's sub-agent limit (24), so it is reached only by runaway delegation.
@@ -138,6 +138,7 @@ class Ctx:
         # "lead" for the lead agent's calls, "delegated" while a sub-agent runs on this context (round 3, A5-01). The lane
         # is set by the program, so a replay charges the same calls to the same allowance.
         self.lane = "lead"
+        self.on_step: Callable[[int, str, Any], None] | None = None
 
     def branch(self, base: int) -> "Ctx":
         """A context for work that runs beside this one (a parallel sub-agent). It shares the mission, store and runtime but
@@ -182,13 +183,17 @@ class Ctx:
             if rec["name"] != name:
                 raise RuntimeError(f"replay diverged at step {idx}: the ledger has {rec['name']!r}, the program asked "
                                    f"for {name!r}")
+            if self.on_step is not None:
+                self.on_step(idx, name, rec["v"])
             return rec["v"]
         self._guard_time()
         out = to_json_value(fn(self), f"step {name!r}")     # canonical before the first return, so a replay matches it
         # The step's event is written with the step. If the position was finished meanwhile, the ledger's result is the one
         # returned, so the program never acts on a value the ledger does not hold (round 6m).
         if not self.store.finish_step(self.mission_id, idx, name, {"v": out}):
-            return self.store.step_record(self.mission_id, idx)["v"]
+            out = self.store.step_record(self.mission_id, idx)["v"]
+        if self.on_step is not None:
+            self.on_step(idx, name, out)
         return out
 
     def call(self, tool: Tool, args: dict) -> Any:

@@ -10,6 +10,7 @@ from prophet_agent.api.app import create_app
 from prophet_agent.api.service import MissionService
 from prophet_agent.skills import list_skills, read_skill
 from prophet_agent.tools import default_tools
+from prophet_agent.runtime.goal import GoalConfig
 
 SKILL = "choose-model-by-backtest"
 
@@ -27,7 +28,9 @@ class Recorder:
 
 def _client(tmp_path):
     brain = Recorder()
-    service = MissionService(tmp_path / "m.sqlite", lambda: brain, default_tools())
+    service = MissionService(tmp_path / "m.sqlite", lambda: brain, default_tools(),
+                             goal_cfg=GoalConfig(max_iterations=3, auto_delegate=False))
+    service.default_budget = lambda: {"max_seconds": 30, "auto_continue": 0}
     return TestClient(create_app(service), base_url="http://127.0.0.1:8000"), service, brain
 
 
@@ -91,17 +94,15 @@ def test_a_picked_file_is_attached_and_named_as_the_subject(tmp_path):
     assert "Files the person attached" in seen, "the usual file listing still follows"
 
 
-def test_a_pick_that_does_not_exist_stays_plain_text_and_is_not_an_error(tmp_path):
+def test_a_stale_capability_pick_is_rejected_before_a_mission_is_created(tmp_path):
     client, service, brain = _client(tmp_path)
     goal = ("look at [/Gone](prophet:skill/no-such-playbook) and [/Nope](prophet:tool/no_such_tool) "
             "and [@x.csv](prophet:file/deadbeef)")
     r = client.post("/api/missions", json={"goal": goal})
-    assert r.status_code == 201, r.text
-    service.wait(r.json()["id"], timeout=10)
-    seen = _seen(brain)
-    assert "look at /Gone and /Nope and @x.csv" in seen
-    assert "invoked the playbook" not in seen and "asked for these tools" not in seen and "pointed at these files" not in seen
-    assert "dataset_ids" not in service.store.mission(r.json()["id"])["budget"]
+    assert r.status_code == 422, r.text
+    assert "unavailable" in r.json()["detail"]
+    assert service.store.conn.execute("SELECT count(*) FROM missions").fetchone()[0] == 0
+    assert not brain.messages
 
 
 def test_the_title_and_the_length_limit_use_the_words_not_the_links(tmp_path):

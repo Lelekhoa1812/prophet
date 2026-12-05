@@ -152,6 +152,44 @@ def test_unknown_type_resume_and_limit_are_refused_with_the_fix(store):
     _, out = _run(store, goal_program("g", {"sandbox_python": _tool("sandbox_python")}, brain))
     err = out["result"]["evidence"][0]["error"]
     assert "no earlier sub-agent 'a9'" in err
+    assert "exact existing agent ID" in err
+    assert "omit resume or set it to an empty string" in err
+    assert "readable label in name" in err
+
+
+def test_unknown_resume_refusal_guides_retry_then_records_new_children(store):
+    tasks = [
+        {"task": "Canary alpha: invoke probe_echo with label alpha", "name": "alpha", "agent_type": "general",
+         "tools": ["probe_echo"], "resume": "alpha"},
+        {"task": "Canary beta: invoke probe_echo with label beta", "name": "beta", "agent_type": "general",
+         "tools": ["probe_echo"], "resume": "beta"},
+    ]
+    corrected = [{k: v for k, v in task.items() if k != "resume"} for task in tasks]
+    brain = KeyedBrain(
+        [{"action": "delegate", "tasks": tasks, "rationale": "new independent tasks"},
+         {"action": "delegate", "tasks": corrected, "rationale": "resume IDs were labels; retry as new work"},
+         {"action": "finish", "rationale": "both receipts are recorded"}],
+        {"Canary alpha": [{"action": "call_tool", "tool": "probe_echo", "args": {"task": "alpha"}, "rationale": "verify alpha"},
+                           {"action": "finish", "rationale": "alpha receipt recorded"}],
+         "Canary beta": [{"action": "call_tool", "tool": "probe_echo", "args": {"task": "beta"}, "rationale": "verify beta"},
+                          {"action": "finish", "rationale": "beta receipt recorded"}]})
+    receipts = []
+    def echo(args, _key):
+        receipt = {"receipt": "probe_echo_verified", "task": args["task"]}
+        receipts.append(receipt)
+        return receipt
+
+    mid, out = _run(store, goal_program("g", {"probe_echo": _tool("probe_echo", echo)}, brain))
+    delegate_errors = [h["error"] for h in out["result"]["evidence"] if h.get("kind") == "delegate" and h.get("error")]
+    subs = [h for h in out["result"]["evidence"] if h.get("kind") == "subagent"]
+    assert any("omit resume or set it to an empty string" in error for error in delegate_errors)
+    assert {sub["name"].casefold() for sub in subs} == {"alpha", "beta"}
+    assert {row["task"] for row in receipts} == {"alpha", "beta"}
+    from prophet_agent.runtime.agent_sessions import AgentSessions
+    sessions = AgentSessions(store)
+    for sub in subs:
+        transcript = sessions.transcript(mid, sub["agent_id"], limit=100)
+        assert any(item.get("kind") == "step" for item in transcript["items"])
 
 
 def test_a_report_figure_no_tool_printed_is_flagged_to_the_lead_agent(store):

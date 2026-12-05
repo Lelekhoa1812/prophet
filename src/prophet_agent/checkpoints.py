@@ -64,11 +64,22 @@ class Checkpoints:
         held = row["lease_owner"] is not None and row["lease_until"] > time.time()
         return row["status"] in ACTIVE or held
 
-    def _refuse_if_busy(self, c: sqlite3.Connection, nid: str) -> None:
+    def _refuse_if_busy(self, c: sqlite3.Connection, nid: str, affected: list[str] | None = None) -> None:
         for row in c.execute("SELECT status, lease_owner, lease_until FROM missions "
                              "WHERE notebook_id=? AND dropped_by IS NULL", (nid,)):
             if self._live(row):
                 raise Busy("Prophet is still working in this notebook; stop it first")
+        # /btw missions are independent notebook-less missions, so they do not block the next turn. They do
+        # depend on their root turn's context, however, and a rewind must not hide that context while one runs.
+        if affected:
+            marks = ",".join("?" for _ in affected)
+            side = c.execute("SELECT m.status,m.lease_owner,m.lease_until FROM side_missions s "
+                             "JOIN missions m ON m.id=s.side_mission_id "
+                             f"WHERE s.root_mission_id IN ({marks})", affected)
+        else:
+            side = ()
+        if any(self._live(row) for row in side):
+            raise Busy("Prophet is still working on a side request in this notebook; stop it first")
 
     # -- rewind -----------------------------------------------------------------------------------------------
 
@@ -79,10 +90,10 @@ class Checkpoints:
         rid, now = uuid.uuid4().hex, time.time()
         with self.store._tx() as c:
             target = self._turn(c, nid, turn_id)
-            self._refuse_if_busy(c, nid)
             dropped = [r["id"] for r in c.execute(
                 "SELECT id FROM missions WHERE notebook_id=? AND dropped_by IS NULL AND seq>=? ORDER BY seq",
                 (nid, target["seq"]))]
+            self._refuse_if_busy(c, nid, dropped)
             hidden = []
             for mid in dropped:
                 for v in c.execute("SELECT v.id, t.name, v.version FROM derived_versions v JOIN derived_tables t ON t.id=v.table_id "

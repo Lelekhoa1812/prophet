@@ -33,6 +33,7 @@ from prophet_agent.tools.opendata_tools import OpenDataContext
 from prophet_agent.api.outcome import outcome_for
 from prophet_agent.api.sharing import DEFAULT_SHARING, PolicyRefused, tools_allowed
 from prophet_agent.nim.providers import CATALOG, MODELS, PROVIDERS
+from prophet_agent.nim.errors import NotConfigured
 
 BrainFactory = Callable[[], Any]
 ToolsFactory = Callable[..., dict[str, Tool]]
@@ -98,6 +99,7 @@ class MissionService:
         self._stop = threading.Event()
         self._sweeper = threading.Thread(target=self._sweep_loop, daemon=True, name="orphan-sweeper")
         self._sweeper.start()
+        self._resume_interrupted_sides(self.interrupted_at_start)
 
     def close(self, timeout: float = 5.0) -> None:
         """Stop the orphan sweeper and wait for it to exit. Called when the API app shuts down, so the sweeper never runs
@@ -114,7 +116,37 @@ class MissionService:
     def sweep(self) -> list[str]:
         with self._lock:
             live = [mid for mid, t in self._threads.items() if t.is_alive()]
-        return self.store.interrupt_orphans(exclude=live)
+        interrupted = self.store.interrupt_orphans(exclude=live)
+        from prophet_agent.api.side_agents import notify_completion, pending_notifications
+        # A lost side worker is replayed through the ordinary mission ledger. If it had an
+        # ambiguous non-idempotent call, Runtime stops it as outcome_unknown before repeating it.
+        self._resume_interrupted_sides(interrupted)
+        for side_id in pending_notifications(self.store):
+            notify_completion(self.store, side_id)
+        return interrupted
+
+    def _resume_interrupted_sides(self, mission_ids: list[str] | None = None) -> None:
+        # Include records interrupted on a previous sweep (for example while a notebook policy blocked resume)
+        # and old `created` records left between atomic creation and the endpoint's start call.
+        now = time.time()
+        with self.store.lock:
+            rows = self.store.conn.execute(
+                "SELECT m.id FROM side_missions s JOIN missions m ON m.id=s.side_mission_id "
+                "WHERE m.cancel_requested=0 AND m.lease_until<=? AND "
+                "(m.status='interrupted' OR (m.status='created' AND m.updated<?)) "
+                "ORDER BY m.updated LIMIT 100", (now, now - 5.0)).fetchall()
+        candidates = {str(r[0]) for r in rows}
+        if mission_ids:
+            candidates.update(m for m in mission_ids if self.store.side_link(m) is not None)
+        for mission_id in sorted(candidates):
+            if self.store.side_link(mission_id) is None:
+                continue
+            try:
+                self.start(mission_id)
+            except (LeaseHeld, PolicyRefused, ValueError, NotConfigured):
+                # A live owner, deleted context, or current sharing policy can prevent safe replay.
+                # Leave the durable interrupted mission visible for a later explicit resume.
+                continue
 
     def _sweep_loop(self) -> None:
         while not self._stop.wait(self.SWEEP_EVERY_S):
@@ -139,6 +171,13 @@ class MissionService:
 
     def create(self, goal: str, budget: dict | None = None, dataset_ids: list[str] | None = None,
                model: str | None = None) -> str:
+        from prophet_agent.runtime.capabilities import expand_selections
+        goal = expand_selections(goal, self.tools)
+        from prophet_agent.runtime.commands import parse_command, mission_brief
+        if command := parse_command(mentions.plain(goal)):
+            mission_brief(command)   # reject an empty command before persisting a mission
+            if command.kind == "btw":
+                raise ValueError("/btw needs an existing session; send it from that session's composer")
         budget = dict(budget or self.default_budget())
         # A file picked with @ is attached even when it was not in the attachment list; one that no longer exists is text.
         dataset_ids = self._with_mentioned_files(goal, dataset_ids)
@@ -148,10 +187,75 @@ class MissionService:
             budget["dataset_ids"] = list(dataset_ids)
         if model is not None:
             budget["model"] = model             # the catalog id the planner uses; absent means the default chain
+        from prophet_agent.runtime.capabilities import selected_capabilities
+        if any(p.kind in ("skill", "tool") for p in mentions.parse(goal)):
+            budget["capability_selections"] = selected_capabilities(goal, self.tools)
         scale_for_local(budget)
         mission_id = self.store.create_mission(goal, budget)
         self._name(mission_id, mentions.plain(goal))
         return mission_id
+
+    def create_side_mission(self, parent_mission_id: str, task: str, request_key: str,
+                            model: str | None = None) -> str:
+        """Create (but do not start) one idempotent independent /btw mission for an existing turn.
+
+        ``request_key`` is generated by the caller from the parent command/message identity. Reusing it with
+        the same task returns the same child; reusing it for different text is rejected.
+        """
+        if not request_key or not task.strip():
+            raise ValueError("request key and task are required")
+        from prophet_agent.runtime.commands import Command, mission_brief
+        parent = self.store.mission(parent_mission_id)
+        link = self.store.side_link(parent_mission_id)
+        root_id = link["root_mission_id"] if link else parent_mission_id
+        root = self.store.mission(root_id)
+        # Store the user's command text as the visible turn; _build_program expands it only for the planner.
+        stored_goal = "/btw " + task.strip()
+        mission_brief(Command("btw", task.strip()))   # validate empty/unsupported commands before persistence
+        from prophet_agent.runtime.capabilities import expand_selections, selected_capabilities
+        policy_nb = root.get("notebook_id")
+        sharing = self.get_sharing(policy_nb) if policy_nb else None
+        allowed_tools = tools_allowed(self.tools, sharing) if sharing else self.tools
+        expanded = expand_selections(stored_goal, allowed_tools)
+        # Start from a fresh mission budget. Root iteration/checkpoint state and chosen capabilities belong to the
+        # parent turn and must never constrain or silently broaden this side request.
+        budget = dict(self.default_budget())
+        # A copied allowlist is an immutable ceiling. The root's live sharing policy is checked again on every start.
+        root_budget = root["budget"]
+        budget["dataset_ids"] = list(root_budget.get("dataset_ids", []))
+        if model is not None:
+            budget["model"] = model
+        if sharing:
+            chosen = self._allowed_model(sharing, budget.get("model"))
+            if chosen is not None:
+                budget["model"] = chosen
+        dataset_ids = self._with_mentioned_files(expanded, budget["dataset_ids"])
+        # A side request cannot acquire a file that the root turn itself did not have.
+        allowed_dataset_ids = set(root_budget.get("dataset_ids", []))
+        budget["dataset_ids"] = [did for did in dataset_ids if did in allowed_dataset_ids]
+        if any(p.kind in ("skill", "tool") for p in mentions.parse(expanded)):
+            budget["capability_selections"] = selected_capabilities(expanded, allowed_tools)
+        budget["side_parent_context"] = self._side_context(parent, root)
+        budget.pop("auto_continue", None)
+        side_id = self.store.create_mission(stored_goal, budget, side_parent_id=parent_mission_id,
+                                            side_root_id=root_id, side_request_key=request_key)
+        return side_id
+
+    def _side_context(self, parent: dict, root: dict) -> str:
+        """A bounded task/evidence snapshot, deliberately excluding parent transcripts and tool history."""
+        bits = ["Parent mission request: " + str(parent["goal"])[:1200]]
+        answer = parent.get("answer")
+        if answer is not None:
+            text = answer.get("text", answer) if isinstance(answer, dict) else answer
+            bits.append("Parent's current answer/evidence snapshot: " + str(text)[:1400])
+        if root["id"] != parent["id"]:
+            bits.append("Root mission request: " + str(root["goal"])[:800])
+        notebook_id = root.get("notebook_id")
+        if notebook_id:
+            snapshot = self.notebooks.context(notebook_id, before_seq=root.get("seq"))
+            if snapshot:
+                bits.append("Bounded notebook evidence snapshot: " + snapshot[:1600])
+        return "\n\n".join(bits)[:3600]
 
     def _with_mentioned_files(self, goal: str, dataset_ids: list[str] | None) -> list[str]:
         known = []
@@ -199,8 +303,16 @@ class MissionService:
             if row["status"] in ACTIVE or held:
                 raise ValueError("this forecast is still running; stop it first")
             dataset_ids = json.loads(row["budget_json"]).get("dataset_ids", [])
-            run_ids = mission_run_ids(c, [mission_id])
-            purge_missions(c, [mission_id])
+            children = c.execute("SELECT m.id,m.status,m.lease_owner,m.lease_until,m.budget_json FROM side_missions s "
+                                 "JOIN missions m ON m.id=s.side_mission_id WHERE s.root_mission_id=?", (mission_id,)).fetchall()
+            if any(ch["status"] in ACTIVE or (ch["lease_owner"] is not None and ch["lease_until"] > time.time()) for ch in children):
+                raise ValueError("this forecast has a side request still running; stop it first")
+            child_ids = [ch["id"] for ch in children]
+            child_datasets = [did for ch in children for did in json.loads(ch["budget_json"]).get("dataset_ids", [])]
+            purge_ids = child_ids + [mission_id]
+            run_ids = mission_run_ids(c, purge_ids)
+            purge_missions(c, purge_ids)
+            dataset_ids.extend(child_datasets)
             orphans = unreferenced_datasets(c, dataset_ids)
             run_ids -= runs_still_named(c, run_ids)   # a fork may still use a run folder this forecast made
         # Files go after the commit: the run folder (outputs, copies of inputs) and any attached file nothing else uses.
@@ -216,12 +328,22 @@ class MissionService:
     def create_turn(self, notebook_id: str, goal: str, model: str | None = None) -> str:
         """A new question in a notebook. Raises KeyError for an unknown notebook and NotebookBusy while one runs."""
         self.notebooks.get(notebook_id)
+        from prophet_agent.runtime.capabilities import expand_selections
+        goal = expand_selections(goal, tools_allowed(self.tools, self.get_sharing(notebook_id)))
+        from prophet_agent.runtime.commands import parse_command, mission_brief
+        if command := parse_command(mentions.plain(goal)):
+            mission_brief(command)
+            if command.kind == "btw":
+                raise ValueError("/btw needs the side-agent endpoint for the current session")
         with self.store.lock:   # the shared connection is not safe to use from two request threads at once
             last = self.store.conn.execute(
                 "SELECT id FROM missions WHERE notebook_id=? AND dropped_by IS NULL ORDER BY seq DESC LIMIT 1", (notebook_id,)).fetchone()
         # The notebook's provider rule is checked before any row is written. With every provider allowed this is the model as sent.
         chosen = self._allowed_model(self.get_sharing(notebook_id), model)
         budget = self.default_budget()
+        from prophet_agent.runtime.capabilities import selected_capabilities
+        if any(p.kind in ("skill", "tool") for p in mentions.parse(goal)):
+            budget["capability_selections"] = selected_capabilities(goal, tools_allowed(self.tools, self.get_sharing(notebook_id)))
         if chosen is not None:
             budget["model"] = chosen
         scale_for_local(budget)
@@ -258,12 +380,14 @@ class MissionService:
         """What the planner is told before it reads the goal: the notebook's context for a turn, or the file names."""
         if mission.get("notebook_id"):
             return self.notebooks.context(mission["notebook_id"], before_seq=mission.get("seq"))
+        side_context = mission["budget"].get("side_parent_context", "")
         ids = mission["budget"].get("dataset_ids", [])
         if not ids:
-            return ""
+            return side_context
         names = self.datasets.mount(ids)
         lines = [f"- {n} ({self.datasets.get(i)['bytes']:,} bytes)" for (n, _), i in zip(names.items(), ids)]
-        return "Files the person attached (use these exact names; they are in in/ for analysis code):\n" + "\n".join(lines)
+        files = "Files the person attached (use these exact names; they are in in/ for analysis code):\n" + "\n".join(lines)
+        return "\n\n".join(p for p in (side_context, files) if p)
 
     def mentions_context(self, mission: dict, tools: dict[str, Tool] | None = None) -> str:
         """What the planner is told about the skills, tools and files the person picked with / and @.
@@ -285,7 +409,7 @@ class MissionService:
             return mentions.humanise(name), read_skill(name)
 
         def tool_info(name: str):
-            t = catalogue.get(name) or self.tools.get(name)
+            t = catalogue.get(name)
             return (t.title or t.name, t.doc or t.activity or t.title or t.name) if t else None
 
         def file_name(ident: str):
@@ -301,13 +425,25 @@ class MissionService:
             except KeyError:
                 return None
 
+        if "capability_selections" in mission["budget"]:
+            # Capabilities are supplied from the durable contracts step. Files retain their existing attachment context.
+            return mentions.context_block(goal, skill_body=lambda _: None, tool_info=lambda _: None, file_name=file_name)
         return mentions.context_block(goal, skill_body=skill_body, tool_info=tool_info, file_name=file_name)
 
     def tools_for(self, mission: dict) -> dict[str, Tool]:
         """The mission's tools. A notebook with web research off never gets the research tools, whatever the factory offers."""
         tools = self._mission_tools(mission)
-        nb = mission.get("notebook_id")
-        return tools_allowed(tools, self.get_sharing(nb)) if nb else tools
+        policy_nb = self._side_policy_notebook(mission)
+        return tools_allowed(tools, self.get_sharing(policy_nb)) if policy_nb else tools
+
+    def _side_policy_notebook(self, mission: dict) -> str | None:
+        if mission.get("notebook_id"):
+            return mission["notebook_id"]
+        link = self.store.side_link(mission["id"])
+        if not link:
+            return None
+        root = self.store.mission(link["root_mission_id"])
+        return root.get("notebook_id")
 
     def _mission_tools(self, mission: dict) -> dict[str, Tool]:
         if self.tools_factory is None:
@@ -315,11 +451,13 @@ class MissionService:
         opendata = OpenDataContext(self.datasets, lambda did: self._attach_dataset(mission["id"], did))
         downloaded = self.datasets.mount(mission["budget"].get("dataset_ids", []))
         nb = mission.get("notebook_id")
-        if nb:
+        side_link = self.store.side_link(mission["id"]) if not nb else None
+        inherited_nb = self._side_policy_notebook(mission) if side_link else None
+        if nb or inherited_nb:
             # SciRes-20261124-123136 is a notebook turn. This branch used to skip the dataset store, so web_fetch
             # could see the NOAA file and still leave it unmounted. The sandbox then read a leftover file in /tmp.
-            mounts = self.notebooks.mounts(nb)
-            mounts.update(self.notebooks.derived_mounts(nb))
+            mounts = self.notebooks.mounts(nb or inherited_nb)
+            mounts.update(self.notebooks.derived_mounts(nb or inherited_nb))
             for name, path in downloaded.items():
                 if path in mounts.values():
                     continue
@@ -329,7 +467,8 @@ class MissionService:
                     n += 1
                     chosen = f"{stem}_{n}{suffix}"
                 mounts[chosen] = path
-            return self.tools_factory(mounts, NotebookBinding(self.notebooks, nb, mission["id"]), opendata=opendata)
+            binding = NotebookBinding(self.notebooks, nb, mission["id"]) if nb else None
+            return self.tools_factory(mounts, binding, opendata=opendata)
         return self.tools_factory(downloaded, opendata=opendata)
 
     def _attach_dataset(self, mission_id: str, dataset_id: str) -> None:
@@ -393,7 +532,7 @@ class MissionService:
     def _sharing_budget(self, mission: dict) -> dict:
         """The mission's budget under its notebook's rules (a copy). Missions outside a notebook are not affected. Raises PolicyRefused."""
         budget = dict(mission["budget"])
-        nb = mission.get("notebook_id")
+        nb = self._side_policy_notebook(mission)
         if nb:
             chosen = self._allowed_model(self.get_sharing(nb), budget.get("model"))
             if chosen is not None:
@@ -407,13 +546,21 @@ class MissionService:
         budget = mission["budget"]
         base = self.settings.goal_config(self.goal_cfg) if self._use_settings else self.goal_cfg
         cfg = replace(base, tool_budget=budget.get("max_tool_calls"),
-                      segment=int(budget.get("segment", 0)), finish_now=bool(budget.get("finish_now", False)))
+                      segment=int(budget.get("segment", 0)), finish_now=bool(budget.get("finish_now", False)),
+                      selections=tuple(budget.get("capability_selections", [])))
         # A mission with a chosen model gets a brain for that model alone; without one the factory is called as before.
         model = budget.get("model")
         brain = self.brain_factory(model) if model else self.brain_factory()
         tools = self.tools_for(mission)
         context = "\n\n".join(p for p in (self.mentions_context(mission, tools), self.files_context(mission)) if p)
-        return goal_program(mentions.plain(mission["goal"]), tools, brain, cfg, context)
+        from prophet_agent.runtime.commands import parse_command, mission_brief
+        goal = mentions.plain(mission["goal"])
+        command = parse_command(goal)
+        if command and command.kind in ("agents", "btw"):
+            goal = mission_brief(command)
+            if command.kind == "agents":
+                cfg = replace(cfg, orchestrate=True)
+        return goal_program(goal, tools, brain, cfg, context)
 
     def start(self, mission_id: str) -> None:
         """Run (or resume) the mission on a background thread. Raises LeaseHeld if it is already running."""
@@ -481,6 +628,9 @@ class MissionService:
                 self.store.append_event(mission_id, "service.error", {"error": type(exc).__name__})
             except (LeaseHeld, LeaseLost):
                 pass
+        finally:
+            from prophet_agent.api.side_agents import notify_completion
+            notify_completion(self.store, mission_id)
 
     def _after_pause(self, mission_id: str) -> Callable | None:
         """Called by a worker whose run has stopped, just before it exits. A run that paused on a question releases the lease

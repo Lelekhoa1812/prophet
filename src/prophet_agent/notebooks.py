@@ -157,12 +157,24 @@ class Notebooks:
             busy = c.execute("SELECT 1 FROM missions WHERE notebook_id=? AND dropped_by IS NULL AND status IN ('created','running','waiting_user')", (nid,)).fetchone()
             if busy:
                 raise ValueError("Prophet is still working in this notebook; stop it first")
-            mission_ids = [r[0] for r in c.execute("SELECT id FROM missions WHERE notebook_id=?", (nid,)).fetchall()]
+            notebook_missions = [r[0] for r in c.execute("SELECT id FROM missions WHERE notebook_id=?", (nid,)).fetchall()]
+            side_rows = []
+            if notebook_missions:
+                marks = ",".join("?" for _ in notebook_missions)
+                side_rows = c.execute(f"SELECT m.id,m.status,m.lease_owner,m.lease_until,m.budget_json FROM side_missions s "
+                                      f"JOIN missions m ON m.id=s.side_mission_id WHERE s.root_mission_id IN ({marks})",
+                                      notebook_missions).fetchall()
+            if any(r["status"] in ACTIVE or (r["lease_owner"] is not None and r["lease_until"] > time.time())
+                   for r in side_rows):
+                raise ValueError("Prophet is still working on a side request for this notebook; stop it first")
+            side_ids = [r["id"] for r in side_rows]
+            mission_ids = side_ids + notebook_missions
             run_ids = mission_run_ids(c, mission_ids)
             run_ids |= run_ids_in(*(r[0] for r in c.execute(
                 "SELECT v.lineage_json FROM derived_versions v JOIN derived_tables t ON t.id=v.table_id WHERE t.notebook_id=?", (nid,))))
             run_ids |= {r[0] for r in c.execute("SELECT run_id FROM sources WHERE notebook_id=? AND run_id IS NOT NULL", (nid,))}
             dataset_ids = [r[0] for r in c.execute("SELECT dataset_id FROM sources WHERE notebook_id=?", (nid,)).fetchall()]
+            dataset_ids.extend(did for r in side_rows for did in json.loads(r["budget_json"]).get("dataset_ids", []))
             purge_missions(c, mission_ids)
             c.execute("DELETE FROM rewinds WHERE notebook_id=?", (nid,))
             c.execute("DELETE FROM derived_versions WHERE table_id IN (SELECT id FROM derived_tables WHERE notebook_id=?)", (nid,))
@@ -440,6 +452,20 @@ class Notebooks:
                 ans = t["answer"] if isinstance(t["answer"], dict) else {}
                 text = ans.get("answer") or ans.get("reason") or f"({t['status']})"
                 lines.append(f"Q{t['seq']}: {plain(t['goal'])[:300]}\nA{t['seq']}: {text[:700]}")
+                with self.store.lock:
+                    side_rows = self.store.conn.execute(
+                        "SELECT m.id,m.goal,m.status,m.answer_json FROM side_missions s "
+                        "JOIN missions m ON m.id=s.side_mission_id WHERE s.root_mission_id=? "
+                        "AND m.status IN ('completed','partial','stalled','impossible','failed','cancelled','outcome_unknown') "
+                        "ORDER BY s.created DESC LIMIT 10", (t["id"],)).fetchall()
+                for side in reversed(side_rows):
+                    side_answer = json.loads(side["answer_json"] or "null")
+                    if isinstance(side_answer, dict):
+                        excerpt = side_answer.get("answer") or side_answer.get("text") or side_answer.get("reason") or ""
+                    else:
+                        excerpt = side_answer or ""
+                    lines.append(f"Side request [{side['id']}] ({side['status']}): "
+                                 f"{plain(side['goal'])[:180]}\nSide answer: {str(excerpt)[:300]}")
             parts.append("\n".join(lines))
         out = "\n\n".join(parts)
         return out if len(out) <= CONTEXT_CHARS else out[:CONTEXT_CHARS] + "\n...[notebook context cut]"

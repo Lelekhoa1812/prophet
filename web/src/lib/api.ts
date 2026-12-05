@@ -86,11 +86,12 @@ export type PanelEntityPage = {
 };
 
 export type MissionRow = { id: string; goal: string; title: string; status: string; created: number; updated: number; pinned: boolean };
+export type SideMission = { id: string; goal: string; status: string; answer: string; created: number; parent_mission_id: string; root_mission_id: string; notified_at: number | null };
 
-export type ToolInfo = { name: string; title: string; activity: string; description: string };
+export type ToolInfo = { name: string; title: string; activity: string; description: string; summary?: string; group?: string; usage?: string; command?: string; visibility?: "user" | "agent" };
 
 // An analysis playbook the person can invoke with "/". The body is read only when the chip is opened.
-export type SkillInfo = { name: string; title: string; summary: string };
+export type SkillInfo = { name: string; title: string; summary: string; group?: string; usage?: string; command?: string; visibility?: "user" | "agent" };
 export type SkillDetail = SkillInfo & { body: string };
 
 export type ArtifactFile = { path: string; sha256: string; bytes: number };
@@ -324,6 +325,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ goal, ...(model ? { model } : {}) }),
     }),
+  createSide: (parentId: string, goal: string, requestKey: string, model?: string) =>
+    req<{ id: string; parent_mission_id: string }>(`/api/missions/${parentId}/sides`, {
+      method: "POST", body: JSON.stringify({ goal, request_key: requestKey, ...(model ? { model } : {}) }),
+    }),
+  sideMissions: (rootId: string) => req<SideMission[]>(`/api/missions/${rootId}/sides`),
   // Fork and Rewind at a user message. A rewind hides the later questions (Undo brings them back until a question is sent);
   // a fork is a new notebook that starts from the point before the question. Both return the text to offer back as a draft.
   rewindTurn: (notebookId: string, turnId: string) =>

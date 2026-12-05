@@ -4,6 +4,17 @@ from __future__ import annotations
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def no_background_title_provider_calls(monkeypatch):
+    """A scripted API test must not spend real provider calls on a background sidebar title.
+
+    Individual title tests can explicitly supply their fake namer. Live workflow probes
+    run outside pytest and retain the production title path.
+    """
+    from prophet_agent.api import titles
+    monkeypatch.setattr(titles, "name_in_background", lambda *args, **kwargs: None)
+
+
 @pytest.fixture()
 def old_stop_gate(monkeypatch):
     """The stop limits from before the progress-aware gate (2026-11-27): no pivots, three rejected finishes. Tests written to

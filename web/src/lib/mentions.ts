@@ -76,13 +76,13 @@ export function goalFromDoc(doc: Json): string {
   return walk(doc, (n) => {
     const a = n.attrs ?? {};
     const kind = a.kind as MentionKind;
-    return mentionLink(kind, String(a.id), `${SIGIL[kind]}${String(a.label ?? a.id)}`);
+    return mentionLink(kind, String(a.id), `${SIGIL[kind]}${String(a.command ?? a.label ?? a.id)}`);
   });
 }
 
 export function plainFromDoc(doc: Json): string {
   return walk(doc, (n) => {
     const a = n.attrs ?? {};
-    return `${SIGIL[a.kind as MentionKind]}${String(a.label ?? a.id)}`;
+    return `${SIGIL[a.kind as MentionKind]}${String(a.command ?? a.label ?? a.id)}`;
   });
 }

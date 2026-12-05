@@ -101,6 +101,17 @@ CREATE TABLE IF NOT EXISTS source_ids (
   n INTEGER NOT NULL,
   PRIMARY KEY (mission_id, url)
 );
+CREATE TABLE IF NOT EXISTS side_missions (
+  side_mission_id TEXT PRIMARY KEY REFERENCES missions(id) ON DELETE CASCADE,
+  parent_mission_id TEXT NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
+  root_mission_id TEXT NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
+  request_key TEXT NOT NULL,
+  requested_goal TEXT NOT NULL,
+  created REAL NOT NULL,
+  notified_at REAL,
+  UNIQUE(parent_mission_id, request_key)
+);
+CREATE INDEX IF NOT EXISTS side_missions_by_root ON side_missions(root_mission_id, side_mission_id);
 """
 
 
@@ -203,7 +214,17 @@ def purge_missions(c: sqlite3.Connection, mission_ids: list[str]) -> None:
 
     A question refers to a tool call, so questions go first. Agent notes refer to the mission and must go before it.
     """
+    tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    extensions = ("child_agent_message_reads", "child_agent_messages", "child_agent_events", "child_agents",
+                  "context_files", "context_mutations")
     for mid in mission_ids:
+        if "context_files_fts" in tables:
+            c.execute("DELETE FROM context_files_fts WHERE mission_id=?", (mid,))
+        if "context_files_trigram" in tables:
+            c.execute("DELETE FROM context_files_trigram WHERE mission_id=?", (mid,))
+        for table in extensions:
+            if table in tables:
+                c.execute(f"DELETE FROM {table} WHERE mission_id=?", (mid,))
         c.execute("DELETE FROM questions WHERE mission_id=?", (mid,))
         c.execute("DELETE FROM tool_calls WHERE mission_id=?", (mid,))
         c.execute("DELETE FROM steps WHERE mission_id=?", (mid,))
@@ -324,11 +345,21 @@ class Store:
     # -- missions and leases -----------------------------------------------------------------------------------
 
     def create_mission(self, goal: str, budget: dict, *, notebook_id: str | None = None,
-                       parent_turn_id: str | None = None) -> str:
+                       parent_turn_id: str | None = None, side_parent_id: str | None = None,
+                       side_root_id: str | None = None, side_request_key: str | None = None) -> str:
         """A mission is one turn. In a notebook it gets the next sequence number, and only one turn may be active."""
         mission_id = uuid.uuid4().hex
         now = time.time()
         with self._tx() as c:
+            if side_parent_id is not None:
+                if not side_root_id or not side_request_key:
+                    raise ValueError("side mission requires root id and request key")
+                prior = c.execute("SELECT side_mission_id,requested_goal FROM side_missions WHERE parent_mission_id=? AND request_key=?",
+                                  (side_parent_id, side_request_key)).fetchone()
+                if prior:
+                    if prior["requested_goal"] != goal:
+                        raise ValueError("side request key was already used for a different goal")
+                    return str(prior["side_mission_id"])
             seq = None
             if notebook_id is not None:
                 busy = c.execute("SELECT 1 FROM missions WHERE notebook_id=? AND dropped_by IS NULL AND status IN (?,?,?)",
@@ -342,7 +373,15 @@ class Store:
                       "parent_turn_id) VALUES (?,?,?,?,?,?,?,?,?)",
                       (mission_id, goal, "created", canonical(budget), now, now, notebook_id, seq, parent_turn_id))
             self._emit(c, mission_id, "mission.created", {"goal": goal, "budget": budget, "notebook_id": notebook_id})
+            if side_parent_id is not None:
+                c.execute("INSERT INTO side_missions(side_mission_id,parent_mission_id,root_mission_id,request_key,requested_goal,created) VALUES (?,?,?,?,?,?)",
+                          (mission_id, side_parent_id, side_root_id, side_request_key, goal, now))
         return mission_id
+
+    def side_link(self, mission_id: str) -> dict | None:
+        with self.lock:
+            row = self.conn.execute("SELECT * FROM side_missions WHERE side_mission_id=?", (mission_id,)).fetchone()
+        return dict(row) if row else None
 
     def request_cancel(self, mission_id: str) -> bool:
         """Ask a running mission to stop at its next step. False if it is not active."""
@@ -593,8 +632,15 @@ class Store:
     def wipe_ledger(self) -> dict[str, int]:
         """Delete every row of the ledger, children before parents, in one transaction. Returns the rows removed per table.
         The caller must have checked that no mission is running; the schema itself is kept."""
-        order = ("events", "steps", "tool_calls", "questions", "agent_notes", "lane_board", "source_ids", "sources", "derived_versions", "derived_tables",
-                 "rewinds", "missions", "notebooks")
+        # Delete dependent rows before their parents. In particular child-agent messages
+        # have composite references to child_agents without ON DELETE CASCADE, and side
+        # mission links reference missions three times.
+        order = (
+            "child_agent_message_reads", "child_agent_messages", "child_agent_events", "child_agents",
+            "side_missions", "context_files_fts", "context_files_trigram", "context_files", "context_mutations",
+            "events", "steps", "questions", "tool_calls", "agent_notes", "lane_board", "source_ids",
+            "sources", "derived_versions", "derived_tables", "rewinds", "missions", "notebooks",
+        )
         with self._tx() as c:
             # Checked again here, inside the wipe's transaction: a mission that took a lease after the caller's check must
             # stop the wipe, not lose its ledger under it (round 6m).
@@ -602,8 +648,13 @@ class Store:
                              (time.time(),)).fetchone()["n"]
             if live:
                 raise RuntimeError("a mission is still running; stop it before clearing data")
+            # FTS5 shadow tables are implementation detail. DELETE the virtual root table
+            # above so its index stays consistent; direct deletes from *_data, *_idx, etc.
+            # corrupt the index. PRAGMA table_list identifies virtual roots and shadows.
+            table_types = {r["name"]: r["type"] for r in c.execute("PRAGMA table_list").fetchall()}
             present = {r["name"] for r in c.execute(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").fetchall()}
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").fetchall()
+                if table_types.get(r["name"]) != "shadow"}
             tables = [t for t in order if t in present] + sorted(present - set(order))
             removed = {}
             for name in tables:

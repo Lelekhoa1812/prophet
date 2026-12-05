@@ -4961,3 +4961,108 @@ Fail-first regressions cover the unmarked range and confirm that marking inaccur
 All four missions finished `done_verified`, with no reason codes or unverified figures: AURATE 22.3 min, EPL 23.7, GOLD 29.4 and SPX 24.6. This is one 4/4 round on `059f90e`, the first live measurement of Batch 120. The prior round `20261206-083521` was 3/4 on `af566e2`; there is no three-round qualifying streak. The full mission/record pairs and `summary.json` are preserved in ignored `data/panel_audits/20261206-090907/`.
 
 There were 23 lane reports: 1 met, 16 repeat stops, 0 out-of-steps, 0 reportless and 6 other outcomes; all 23 were usable, 22 scaffold reports, and there were 40 pivots. By topic: AURATE had 7 lanes (0 met, 5 repeat stops; 22.3 min), EPL 5 (0, 3; 23.7 min), GOLD 5 (0, 5; 29.4 min), and SPX 6 (1, 3; 24.6 min). Research calls: 110 (53 without a source); queries: 501 (104 failed everywhere). Batch 121 had been pushed while this round was in progress and was not served until the following round, `20261206-093835` on `e6e5ffe`.
+
+## Mission 15: skills/tools loader, durable agents and context writer (opened 2026-12-06)
+
+The owner's new objective is tracked requirement by requirement in
+[AGENT_PLATFORM_MISSION.md](AGENT_PLATFORM_MISSION.md). This is the active implementation
+mission. It includes grouped on-demand capability loading, compact snake_case composer
+commands, enforced selection loading/execution, agent-only discovery, `/agents` and `/btw`,
+independent long-lived child sessions and messages, and a versioned searchable Markdown
+context workspace. All prior unresolved criteria remain open; the new ledger names the
+carry-forward gaps and proof required before completion. Initial source audits found
+missing independent child transcripts and advisory-only selected tools. Implementation
+and current-state validation are in progress; no broad completion claim is made.
+
+### Audit of round 20261206-093835 on e6e5ffe
+
+All four missions finished `done_verified`, with no reason codes or unverified figures:
+AURATE 18.8 min, EPL 39.2, GOLD 20.9 and SPX 25.4. Together with round
+`20261206-090907` on `059f90e`, this is two consecutive 4/4 rounds, not the required
+three. This round is the first live measurement of Batch 121. Its full mission/record
+pairs and summary are preserved under ignored `data/panel_audits/20261206-093835/`.
+
+The records contain 23 lane reports: 1 met, 10 repeat stops, 1 out-of-steps, 0 reportless
+and 11 other outcomes; all 23 reports were usable, 21 scaffold reports and 34 pivots.
+By topic: AURATE had 4 lanes (0 met, 1 repeat stop), EPL 8 (0, 2), GOLD 6 (0, 5),
+and SPX 5 (1, 2). Research calls: 98 (34 without a source); queries: 429 (57 failed
+everywhere). Low lane completion remains visible and is not added to the ship gate
+without an owner decision. Fundamentals, scenario sourcing and delivered-band coverage
+are being audited from the tool records separately from these outcome labels.
+
+### Active objective restored to the panel gate (2026-12-06)
+
+Read the owner's objective attachment `3fdaa6d0-cb6a-4211-ad52-f210bc286429/goal-objective.md`
+before continuing. It restores the panel ship gate as the immediate priority. Mission 15
+work already in flight is being verified as a bounded milestone; its unresolved
+requirements remain open. No acceptance criteria changed. The panel loop was stopped
+and no panel process existed; restarted one bounded round on committed `cbe4610` for
+AURATE, EPL, GOLD and SPX only. It serves the committed checkout, isolating measurement
+from working-tree runtime changes. The previous two 4/4 rounds do not establish a
+three-round streak or completion of the independent evidence criteria.
+
+### Independent acceptance evidence review of round 093835
+
+Verified the measured fields directly against the archived mission files. The base
+combination band backtests report 81.8% for AURATE (84 rolling windows, forecast_report
+ledger step 56), 76.4% for GOLD (106, step 53) and 76.6% for SPX (94, step 98). EPL's
+league_backtest step 1 reports raw 10–90% final-points coverage 73.9%, 74.4% and 79.4%
+at matchdays 8, 12 and 19 over nine seasons; its walk-forward-expanded values are
+75.6%, 77.2% and 80.0%. These are within the requested range. Standalone TimesFM
+coverage of 64.5%, 68.7% and 69.1% refers to separate component tests. The combination's
+`final_band_held_past_errors` is a current-width diagnostic used before tail widening,
+not its rolling backtest coverage (`forecast/ensemble.py`). Later scenario mixtures
+carry no historical coverage score: the stored base-band results do not prove coverage
+of those scenario-adjusted intervals. That distinction remains open in the acceptance audit.
+
+At least four broad families have measured evidence, including null or harmful effects:
+AURATE's GDP driver has +2.9% MASE gain and 5/7 wins (no evidence), unemployment −0.8%
+and 4/7 (no evidence), while SPX's industrial production has +2.3% and 8/12 (no evidence)
+and Michigan consumer sentiment −10.3% and 4/12 (harmful). The driver_scan ledger steps
+are AURATE 54 and SPX 96. Policy uncertainty and geopolitical indices are measured
+current indicators, not vintage-safe historical effects: AURATE risk_regime step 58
+reports Australian EPU 255.16 (90th percentile), global GPR 119.04 (59th percentile)
+and GPR acts 113.27. The scans explicitly withhold EPU/GPR historical scores where
+point-in-time vintages are absent. The earlier fiscal-debt measurement in the
+20261205-184915 audit remains additional four-family evidence; no forecast gain is claimed.
+
+Recession weights trace to the 11.7% model (AURATE's rounded 12% is separately labelled).
+Other broad macro scenarios retain explicit judgement weights rather than mislabelling
+unmatched RBA/Fed threshold contracts as their probabilities. GOLD's 65% broad Fed-holds
+scenario and SPX's 25% faster-cuts scenario were relabelled judgement by the existing
+scope check. This is not evidence that they are model probabilities or matching contract
+prices; complete source coverage still needs a final review. EPL uses imported market
+odds and model probabilities. No matching-market rule or ship criterion was relaxed.
+
+EPL still repeats semantic lane scopes across fan-outs: a6/a8 cover squad values and
+transfers, a7/a9 cover manager appointments. Rendered sibling brief text is not stored in
+these start events, so its absence from those events cannot show that the actual prompt
+omitted it; the source/unit test verify the sibling list. The no-duplicated-task live
+check remains open.
+
+Primary-source review supports keeping conditional scenarios distinct from empirically
+validated density forecasts. The [Bank of England scenario-synthesis article](https://www.bankofengland.co.uk/bank-insights/2026/making-scenarios-add-up-spanning-risks-with-scenario-synthesis)
+combines conditional scenario densities with an independent reference distribution and
+interprets weights relative to that reference; it does not establish unconditional event
+frequencies from narrative judgement. The [Federal Reserve method paper](https://www.federalreserve.gov/econres/feds/scenario-synthesis-and-macroeconomic-risk.htm)
+also evaluates scenario concordance against a reference model. Both pages were directly
+read in this audit. Applying today's hand-picked probabilities and shifts to older base
+forecasts would be a retrospective counterfactual, not unbiased evidence of historical
+forecast coverage. The runtime currently promotes the unscored mixture to the delivered
+range (`tools/fundamentals_tool.py`, `_scenario_forecast`). That provenance gap needs a
+concrete repair and subsequent live measurement; a passing numeric-grounding check alone
+cannot close it.
+
+
+### Mission 15 bounded milestone validation
+
+The frozen implementation gate passed with **4,363 passed, 6 skipped, 4 deselected,
+41 warnings in 249.57 seconds**, confirmed process exit 0. Frontend serialization tests
+passed 3/3 and the production build passed. Live `/agents` completed two exact tool
+canaries after a resume-ID guidance repair; a live `/btw` completed concurrently with
+its lead and delivered one inbox report. An additional timed-out `/btw` attempt and
+initial failures remain recorded. Detailed evidence, limits and open work are in
+AGENT_PLATFORM_MISSION.md. This is not completion of Mission 15 or the panel ship gate.
+Only explicit owned files were staged; `.claude/launch.json`, `s.json` and the foreign
+handoff file remain excluded. The panel round already running on `cbe4610` is unaffected
+by this milestone and cannot validate its runtime changes; a subsequent round must do so.

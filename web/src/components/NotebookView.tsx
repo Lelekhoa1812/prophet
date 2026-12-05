@@ -2,6 +2,7 @@ import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, SlidersHorizontal
 import { useCallback, useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { api, datasetFileUrl, notebookDataUrl, type RewindResult, type Source, type ToolInfo } from "../lib/api";
 import { clearDraft, offerDraft, peekDraft } from "../lib/checkpoint";
+import { sideTask } from "../lib/commands";
 import { errorMessage } from "../lib/format";
 import { SKILLS } from "../lib/skills";
 import { useNotebook } from "../lib/useNotebook";
@@ -14,6 +15,7 @@ import { NotebookTurn } from "./NotebookTurn";
 import { ImagePreview, isImagePath } from "./Results";
 import { SharingPanel } from "./SharingPanel";
 import { SourcesPanel } from "./SourcesPanel";
+import { SideRequests } from "./SideRequests";
 import { IconButton, Spinner, buttonVariants } from "./ui";
 
 export const THREAD_SCROLL_ID = "thread-scroll";
@@ -78,6 +80,8 @@ export function NotebookView({
   const [rewound, setRewound] = useState<RewindResult | null>(null);
   // True while a question is being sent, so the send button cannot fire a second copy of the same question.
   const [sending, setSending] = useState(false);
+  const [sideNonce, setSideNonce] = useState(0);
+  const sideRequest = useRef<{ signature: string; key: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const turnCount = notebook?.turns.length ?? 0;
@@ -136,16 +140,26 @@ export function NotebookView({
   // The composer keeps the draft until the send succeeds; a failure stays visible in the composer (thrown) and the
   // retry path from a question card reports through the notice slot.
   async function send(goal: string) {
+    const aside = sideTask(goal) !== null;
     setSending(true);
     try {
-      await api.createTurn(notebookId, goal, model?.id);
+      if (aside) {
+        if (!last) throw new Error("Start a task before adding a side request.");
+        const signature = last.id + ":" + goal;
+        if (sideRequest.current?.signature !== signature) sideRequest.current = { signature, key: crypto.randomUUID() };
+        await api.createSide(last.id, goal, sideRequest.current.key, model?.id);
+        sideRequest.current = null;
+        setSideNonce((n) => n + 1);
+      } else {
+        await api.createTurn(notebookId, goal, model?.id);
+      }
     } catch (err) {
       throw new Error(errorMessage(err, "Couldn't send that. Try again."));
     } finally {
       setSending(false);
     }
     setDraft(undefined);
-    setRewound(null);
+    if (!aside) setRewound(null);
     clearDraft(notebookId);
     changed();
   }
@@ -396,6 +410,7 @@ export function NotebookView({
                       rewindBlocked: working || waiting ? "Rewind is off while Prophet is working. Press Stop first." : null,
                     }}
                   />
+                  <SideRequests rootId={t.id} refreshKey={sideNonce} tools={tools} onEdit={setDraft} />
                 </li>
               ))}
             </ol>
@@ -431,6 +446,7 @@ export function NotebookView({
               mentions,
               tools: Object.values(tools),
               skills: SKILLS,
+              allowSide: last !== null,
               onAddFiles: (files) => void uploads.addFiles(files),
               onOpenFiles: () => input.current?.click(),
               onOpenFolder: () => folderInput.current?.click(),

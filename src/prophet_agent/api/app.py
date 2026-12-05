@@ -182,6 +182,12 @@ class TurnIn(BaseModel):
     model: str | None = Field(default=None, max_length=120)     # a catalog model id; omitted means the default chain
 
 
+class SideIn(BaseModel):
+    goal: str = Field(min_length=3, max_length=GOAL_STORED_MAX)
+    request_key: str = Field(min_length=8, max_length=120)
+    model: str | None = Field(default=None, max_length=120)
+
+
 DISPLAY_EXTS = (".png", ".svg", ".jpg", ".jpeg", ".gif", ".webp", ".xlsx", ".csv", ".docx", ".pdf")
 
 
@@ -223,16 +229,16 @@ def create_app(service: MissionService) -> FastAPI:
 
     @app.get("/api/tools")
     def list_tools() -> list[dict]:
-        """What the agent can do, in words a person (or another agent) can read. Code names stay out of the UI."""
-        return [{"name": t.name, "title": t.title or t.name, "activity": t.activity or t.title or t.name,
-                 "description": t.doc} for t in service.tools.values()]
+        """The capability catalogue, including explicit picker visibility and usage groups."""
+        from prophet_agent.catalogue import tool_catalogue
+        return tool_catalogue(service.tools.values())
 
     @app.get("/api/skills")
     def list_skill_playbooks() -> list[dict]:
         """The analysis playbooks a person can invoke with "/": name, a readable title and the one-line summary."""
         from prophet_agent.skills import list_skills
-
-        return [{"name": s["name"], "title": mentions.humanise(s["name"]), "summary": s["summary"]} for s in list_skills()]
+        from prophet_agent.catalogue import skill_catalogue
+        return skill_catalogue([{**s, "title": mentions.humanise(s["name"])} for s in list_skills()])
 
     @app.get("/api/skills/{name}")
     def get_skill_playbook(name: str) -> dict:
@@ -355,6 +361,8 @@ def create_app(service: MissionService) -> FastAPI:
             mission_id = service.create(_checked_goal(body.goal), dataset_ids=body.dataset_ids, model=body.model)
         except KeyError:
             raise HTTPException(422, "one of the uploaded files no longer exists; upload it again")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
         _start_new(mission_id)
         return {"id": mission_id}
 
@@ -408,6 +416,81 @@ def create_app(service: MissionService) -> FastAPI:
             return activity.agent_session(service, mission_id, agent_id)
         except KeyError:
             raise HTTPException(404, "no such sub-agent")
+
+    @app.get("/api/missions/{mission_id}/agents")
+    def agent_roster(mission_id: str, after_agent_id: str | None = None, limit: int = 100) -> dict:
+        from prophet_agent.runtime.agent_sessions import AgentSessions
+        from prophet_agent.tools.agent_messages_tool import agent_messages_tool
+        try:
+            service.store.mission(mission_id)
+            return agent_messages_tool(AgentSessions(service.store), mission_id, "main").fn(
+                {"action": "roster", "after_agent_id": after_agent_id, "limit": limit}, "api-roster")
+        except KeyError:
+            raise HTTPException(404, "no such mission")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+
+    @app.post("/api/missions/{mission_id}/sides", status_code=202)
+    def start_side(mission_id: str, body: SideIn) -> dict:
+        from prophet_agent.runtime.commands import parse_command
+        _model_gate(body.model)
+        _planner_gate(body.model)
+        goal = _checked_goal(body.goal)
+        command = parse_command(goal)
+        if command and command.kind != "btw":
+            raise HTTPException(422, "this endpoint starts /btw side requests")
+        task = command.task if command else goal
+        try:
+            side_id = service.create_side_mission(mission_id, task, body.request_key, body.model)
+            side = service.store.mission(side_id)
+            if side["status"] == "created":
+                try:
+                    service.start(side_id)
+                except LeaseHeld:
+                    pass  # another retry of this same request already started the worker
+            return {"id": side_id, "parent_mission_id": mission_id}
+        except KeyError:
+            raise HTTPException(404, "no such parent mission")
+        except PolicyRefused as exc:
+            raise HTTPException(409, str(exc))
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+        except NotConfigured:
+            raise HTTPException(503, "the planner is not configured")
+
+    @app.get("/api/missions/{mission_id}/sides")
+    def list_sides(mission_id: str) -> list[dict]:
+        try:
+            service.store.mission(mission_id)
+        except KeyError:
+            raise HTTPException(404, "no such mission")
+        link = service.store.side_link(mission_id)
+        root_id = link["root_mission_id"] if link else mission_id
+        with service.store.lock:
+            rows = service.store.conn.execute(
+                "SELECT m.id,m.goal,m.status,m.answer_json,m.created,s.parent_mission_id,s.root_mission_id,s.notified_at "
+                "FROM side_missions s JOIN missions m ON m.id=s.side_mission_id WHERE s.root_mission_id=? "
+                "ORDER BY s.created LIMIT 100", (root_id,)).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            answer = json.loads(item.pop("answer_json") or "null")
+            item["answer"] = str(answer.get("answer", answer.get("text", "")) if isinstance(answer, dict) else answer or "")[:24000]
+            result.append(item)
+        return result
+
+    @app.get("/api/missions/{mission_id}/agents/{agent_id}/transcript")
+    def child_transcript(mission_id: str, agent_id: str, after_seq: int = 0, limit: int = 100) -> dict:
+        from prophet_agent.runtime.agent_sessions import AgentSessions
+        from prophet_agent.tools.agent_messages_tool import agent_messages_tool
+        try:
+            service.store.mission(mission_id)
+            return agent_messages_tool(AgentSessions(service.store), mission_id, "main").fn(
+                {"action": "transcript", "agent_id": agent_id, "after_seq": after_seq, "limit": limit}, "api-transcript")
+        except KeyError:
+            raise HTTPException(404, "no such sub-agent")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
 
     @app.get("/api/missions/{mission_id}/artifacts")
     def list_artifacts(mission_id: str) -> list[dict]:
@@ -620,6 +703,8 @@ def create_app(service: MissionService) -> FastAPI:
             raise HTTPException(409, str(exc))
         except PolicyRefused as exc:
             raise HTTPException(409, str(exc))
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
         _start_new(mission_id)
         service.notebooks.touch(nid)
         return {"id": mission_id, "seq": service.store.mission(mission_id)["seq"]}

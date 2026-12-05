@@ -79,6 +79,8 @@ def _drop_row_indexes(text: str) -> str:
 #   - an identifier after its noun ("Week 12", "promo 9", "store 3", "horizon 8"),
 #   - a conventional significance threshold ("p < 0.05"), which states a decision rule rather than a measured value.
 _LIST_MARK = re.compile(r"^(\s*)\d{1,2}([.)])\s", re.M)
+# An algorithm name identifies how a digest was computed; its bit width is not a measured figure.
+_HASH_ALGORITHM = re.compile(r"\bSHA[- ]?(?:1|224|256|384|512)\b", re.I)
 _LEVEL = re.compile(
     # Panel round 4 (EPL, NBA): "95% CI" and "95% bootstrap interval" are labels too.
     r"\b\d{1,2}(?:\.\d+)?\s?%\s+(?:(?:prediction|likely|confidence|credible|bootstrap(?:ped)?|uncertainty|forecast)\s+)*"
@@ -136,6 +138,7 @@ def _blank(text: str, span: tuple[int, int]) -> str:
 
 
 def _drop_labels(text: str) -> str:
+    text = _HASH_ALGORITHM.sub(lambda m: " " * len(m.group(0)), text)
     text = _LIST_MARK.sub(lambda m: m.group(1) + " " * (len(m.group(0)) - len(m.group(1))), text)
     # The band pair goes first: "5-95% interval" must be read whole before "95% interval" alone is blanked.
     for m in list(_LEVEL_PAIR.finditer(text))[::-1]:
