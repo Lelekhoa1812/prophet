@@ -4561,3 +4561,13 @@ Results: AURATE, EPL, GOLD and SPX all done_verified, no reason codes, no unveri
 Lanes: 22 (EPL 12, GOLD 6, SPX 4, AURATE 0). Met: 2 of 22 (EPL 2). Repeat stops: 13 (EPL 7, GOLD 4, SPX 2). Pivots: 36. Minutes: AURATE 10.0, EPL 43.5, GOLD 19.5, SPX 24.7.
 
 Three rounds on batch 97: repeat stops 6, 13, 13 (mean 10.7, against 15 before); met lanes 6 of 62 (about 10%, against 1 of 21 = 5%). AURATE finished in 10 minutes with no lanes, so the lead did not delegate; whether that is a shortcut or a sound run is not yet read from its steps. Met lanes stay low while the verdict is done_verified, which is the gate's blind spot already recorded.
+
+### Audit of round 140932 on 22d97b8 (fourth round with batch 97; later commits add only GOAL.md)
+
+Results: AURATE, EPL, GOLD and SPX all done_verified, no reason codes, no unverified figures. 4/4, so the streak toward three consecutive 4/4 is two (132557, 140932).
+
+Lanes: 28 (AURATE 7, EPL 11, GOLD 5, SPX 5). Met: 0 of 28. Repeat stops: 20 (AURATE 7, EPL 7, GOLD 2, SPX 4). Pivots: 50. Minutes: AURATE 22.9, EPL 54.0, GOLD 23.2, SPX 24.1.
+
+Four rounds on batch 97: repeat stops 6, 13, 13, 20 (mean 13, against 15 before); met lanes 6 of 90 (about 7%, against 1 of 21 = 5%). The first-round drop to 6 did not hold: this round is above the 15 baseline. With AURATE delegating again (7 lanes, 7 repeat stops), the withdrawal does not stop lanes from ending on a repeat stop; it removes the re-sent tool, and the lane then ends or pivots. Batch 97 is not shown to reduce repeat stops or raise met lanes: the counts are within round-to-round spread (6 to 20). The gate result (4/4 twice) is unaffected by lane counts, which is the blind spot already recorded.
+
+Next: do not add another lane change on this evidence. Read one lane's stored steps after a withdrawal (what it does with the tool gone), and decide with the owner whether met lanes should enter the gate.
