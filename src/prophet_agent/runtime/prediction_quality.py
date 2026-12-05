@@ -636,6 +636,21 @@ def _market_rows(history: Any) -> list[dict]:
     return []
 
 
+def _market_range_endpoint_matches(token: str, value: float) -> bool:
+    """A market-range endpoint must match the benchmark at the precision the answer writes.
+
+    Range endpoints are not covered by the answer's marked-approximation allowance. The generic `_rounds_to`
+    helper also accepts values within 0.5%, which let an unmarked, materially rounded endpoint pass this check.
+    """
+    raw = token.replace(",", "")
+    try:
+        stated = float(raw)
+    except ValueError:
+        return False
+    decimals = len(raw.split(".")[1]) if "." in raw else 0
+    return round(value, decimals) == round(stated, decimals)
+
+
 def _market_findings(answer: str, history: Any) -> list[dict]:
     """Ranges the answer gives as the market's (options, implied, GVZ, VIX) that no implied range row of the benchmark holds,
     each with the row for the span it names (a 12-month range, the two-year range), or the pack's horizon when it names none.
@@ -666,9 +681,11 @@ def _market_findings(answer: str, history: Any) -> list[dict]:
                 continue
             if not (a < b and 0.5 * lo <= a <= 2 * hi and 0.5 * lo <= b <= 2 * hi):
                 continue
-            if any(_rounds_to(pm.group(1), r["q10"]) and _rounds_to(pm.group(2), r["q90"]) for r in rows):
+            if any(_market_range_endpoint_matches(pm.group(1), r["q10"])
+                   and _market_range_endpoint_matches(pm.group(2), r["q90"]) for r in rows):
                 continue
-            if any(_rounds_to(pm.group(1), x) and _rounds_to(pm.group(2), y) for x, y in own):
+            if any(_market_range_endpoint_matches(pm.group(1), x)
+                   and _market_range_endpoint_matches(pm.group(2), y) for x, y in own):
                 continue          # the model's own range, quoted beside the market's
             clause = re.split(r"[,;]|\)\s", before)[-1]          # "the model's first-month range ($3,647 - $4,653)"
             if _MODEL_WORD.search(clause) and not _MARKET_WORD.search(clause):
