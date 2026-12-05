@@ -4571,3 +4571,18 @@ Lanes: 28 (AURATE 7, EPL 11, GOLD 5, SPX 5). Met: 0 of 28. Repeat stops: 20 (AUR
 Four rounds on batch 97: repeat stops 6, 13, 13, 20 (mean 13, against 15 before); met lanes 6 of 90 (about 7%, against 1 of 21 = 5%). The first-round drop to 6 did not hold: this round is above the 15 baseline. With AURATE delegating again (7 lanes, 7 repeat stops), the withdrawal does not stop lanes from ending on a repeat stop; it removes the re-sent tool, and the lane then ends or pivots. Batch 97 is not shown to reduce repeat stops or raise met lanes: the counts are within round-to-round spread (6 to 20). The gate result (4/4 twice) is unaffected by lane counts, which is the blind spot already recorded.
 
 Next: do not add another lane change on this evidence. Read one lane's stored steps after a withdrawal (what it does with the tool gone), and decide with the owner whether met lanes should enter the gate.
+
+### Audit of round 150339 on 4939840 (fifth round with batch 97; later commits add only GOAL.md)
+
+Results: SPX and GOLD done_verified; AURATE and EPL partial_unverified, both `blocked_by_check`, no unverified figures. 2/4, so the streak toward three consecutive 4/4 is back to zero (132557 and 140932 were 4/4).
+
+What blocked them (read from the stored outcome, not the lanes):
+- AURATE (11.3 min, 0 lanes): `answer_scan_consistent`. The answer listed "a persistent low-volatility regime since 2016" among the scan's findings; the scan has no such check and no tool reported one. The four level-shift dates it listed were from the scan.
+- EPL (38.8 min, 9 lanes): `answer_market_price`. The answer wrote "Man City top-4 model 93% vs market 40%"; none of its percentages is a stored prediction_markets price (stored: 69.5, 15.0, 8.2, 4.3, 1.1, 0.7, 0.2, 0.1).
+Both are the lead writing a claim no tool output holds, and the check refusing it correctly. Neither involves a sub-agent lane. Third time AURATE ran with 0 lanes (123720 stalled, 132557 done, 150339 blocked); the 0-lane AURATE runs are the ones that fail, so far 2 of 3.
+
+Lanes: 30 (EPL 9, GOLD 16, SPX 5, AURATE 0). Met: 2 of 30 (EPL 1, GOLD 1). Repeat stops: 15 (EPL 4, GOLD 6, SPX 5). Pivots: 45.
+
+Five rounds on batch 97: repeat stops 6, 13, 13, 20, 15 (mean 13.4 against 15 before); met lanes 8 of 120 (about 7%, against 1 of 21 = 5%). No effect is shown. The failures that cost rounds now are lead-written claims (AURATE regime, EPL market percentage, earlier GOLD dates and AURATE 4.35), not lane counts.
+
+Next: read the AURATE 0-lane steps for why the lead does not delegate there, and add the two checks' wording to the planner's repair note so a refused claim is rewritten from the stored result rather than re-stated.
