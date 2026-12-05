@@ -2768,7 +2768,8 @@ def _market_spreads(obs: list) -> list[tuple[float, float]]:
     return out
 
 
-def _market_sentence_percents(text: str, prices: dict[str, list[float]], spreads: list[tuple[float, float]] | None = None) -> list[dict]:
+def _market_sentence_percents(text: str, prices: dict[str, list[float]], spreads: list[tuple[float, float]] | None = None,
+                              obs: list | None = None) -> list[dict]:
     """Blocks a sentence that says what a market prices when none of its percentages is a stored price (or its complement).
 
     Round 20261130-221938 (SPX): "Prediction markets price a US recession by end-2026 at ~20-25%" stood above a code-written block
@@ -2777,6 +2778,8 @@ def _market_sentence_percents(text: str, prices: dict[str, list[float]], spreads
     stored = [100 * v for vs in prices.values() for v in vs]
     for unit in grounding.sentences(text):
         if not _MARKET_WORDS.search(unit) or _NOT_MARKET.search(unit) or _OUTSIDE_ITEM.match(unit):
+            continue
+        if _judgement_scenario_bullet(unit, text, obs or []):
             continue
         head = _MARKET_TURN.split(unit)[0]
         # Round 20261201-064721 (AUUNEMP): "US recession probability (NFCI, 10.9%) and RBA meeting probabilities (prediction
@@ -2809,6 +2812,35 @@ def _market_sentence_percents(text: str, prices: dict[str, list[float]], spreads
     return []
 
 
+def _judgement_scenario_bullet(unit: str, text: str, obs: list) -> bool:
+    """A named scenario's probability is not a quote of the market path it compares against."""
+    scenario = next((h for h in reversed(obs) if isinstance(h, dict) and h.get("kind") == "tool"
+                     and h.get("tool") == "scenario_forecast" and "error" not in h
+                     and isinstance(h.get("result"), dict)), None)
+    if not scenario:
+        return False
+    for row in (scenario.get("args") or {}).get("scenarios") or []:
+        if not isinstance(row, dict) or row.get("probability_source") != "judgement":
+            continue
+        name, probability = row.get("name"), row.get("probability")
+        if not isinstance(name, str) or not name or not isinstance(probability, (int, float)) or isinstance(probability, bool):
+            continue
+        pattern = (r"\s*[-*]\s*" + re.escape(name) + r"\s*\((\d+(?:\.\d+)?)%\s+probability\)"
+                   r"\s*→\s*\*\*tested as scenario\*\*\.\s*")
+        m = re.fullmatch(pattern, unit, re.I)
+        def same_percent(token: str) -> bool:
+            decimals = len(token.partition(".")[2])
+            return abs(float(token) - 100 * probability) <= 0.5 * 10 ** -decimals + 1e-9
+        if not m or not same_percent(m.group(1)):
+            continue
+        label = (r"scenario probabilities are judgement, not market prices:\s*"
+                 + re.escape(name) + r"\s+(\d+(?:\.\d+)?)%")
+        stated = re.search(label, text, re.I)
+        if stated and same_percent(stated.group(1)):
+            return True
+    return False
+
+
 # Round 20261201-221845 (AURATE): "price the December decision at 98.3% no change, 1.7% for a 25 bp hike, and 0% for a cut" puts
 # each figure before its label. Read label-then-figure, "no change" took the 1.7% that belongs to the hike, and the repair
 # then rewrote it to 98.3%. A label with a figure right before it owns that figure.
@@ -2834,7 +2866,7 @@ def _market_quotes(text: str, obs: list) -> list[dict]:
     prices = _market_prices(obs)
     if not prices:
         return []
-    sentence = _market_sentence_percents(text, prices, _market_spreads(obs))
+    sentence = _market_sentence_percents(text, prices, _market_spreads(obs), obs)
     if sentence:
         return sentence
     from prophet_agent.forecast.sports import club_key
