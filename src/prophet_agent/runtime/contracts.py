@@ -2723,6 +2723,18 @@ def _team_probabilities(text: str, obs: list) -> list[dict]:
     # "Man City" and the line's club was not found, so the last club named stayed the one the figure was read against.
     from prophet_agent.forecast.sports import _CLUB_ALIASES, club_key
     alias = {a.title(): t for t in probs for a, v in _CLUB_ALIASES.items() if v == club_key(t)}
+    # In a paired sentence such as "model gives Man City 19.6% vs. market 8.1%", the market wording causes the
+    # ordinary line scan below to skip both figures. Check the model side against that club's simulation row here.
+    market_prices = _market_prices(obs)
+    for line in text.splitlines():
+        for label, match in _model_vs_market_pairs(line, market_prices):
+            team = next((name for name in probs if club_key(name) == club_key(label)), None)
+            if team is None or any(_matches_value(match.group("model"), 100 * value) for value in probs[team]):
+                continue
+            return [_check("answer_team_probability", False,
+                           f"the answer gives {match.group('model')}% as the model probability for {team} beside a market quote, "
+                           f"but the simulation's probabilities for {team} are "
+                           f"{', '.join(f'{100 * value:.1f}%' for value in probs[team])}; give the simulated value")]
     names = sorted([*probs, *alias], key=len, reverse=True)
     if not names:
         return []
@@ -2823,9 +2835,76 @@ def _market_prices(obs: list) -> dict[str, list[float]]:
     return out
 
 
+def _model_vs_market_pairs(line: str, prices: dict[str, list[float]]) -> list[tuple[str, Any]]:
+    """Find the market-side quote in a clause shaped like 'model gives X 19% vs. market 8%'."""
+    from prophet_agent.forecast.sports import club_key
+
+    aliases: list[tuple[str, str]] = []
+    for label in prices:
+        for alias in {label.lower(), club_key(label)}:
+            if len(alias) >= 3:
+                aliases.append((alias, label))
+    aliases.sort(key=lambda item: -len(item[0]))
+    pairs: list[tuple[str, Any]] = []
+    for alias, label in aliases:
+        pattern = re.compile(
+            r"\bmodel\s+(?:gives?|puts?|shows?|estimates?|assigns?)\s+"
+            + r"(?<![\w])" + re.escape(alias) + r"(?![\w])\s+(?:at\s+)?"
+            + r"(?P<model>\d{1,3}(?:\.\d+)?)\s*%\s+vs\.?\s+(?:the\s+)?market\s+(?:at\s+)?"
+            + r"(?P<market>\d{1,3}(?:\.\d+)?)\s*%",
+            re.I,
+        )
+        pairs.extend((label, match) for match in pattern.finditer(line))
+    return pairs
+
+
+def _model_vs_market_claims(text: str, prices: dict[str, list[float]]) -> tuple[list[dict], set[str]]:
+    """Validate only the market-side figure in a model-versus-market comparison."""
+    paired_lines: set[str] = set()
+    for line in text.splitlines():
+        pairs = _model_vs_market_pairs(line, prices)
+        if not pairs:
+            continue
+        paired_lines.add(line)
+        for label, match in pairs:
+            token = match.group("market")
+            if any(_matches_value(token, 100 * value) for value in prices[label]):
+                continue
+            stored = ", ".join(f"{100 * value:.1f}%" for value in sorted(set(prices[label])))
+            return ([_check("answer_market_price", False,
+                            f"the answer gives market {token}% for {label} beside the model's {match.group('model')}%, "
+                            f"but the stored prediction_markets price for {label} is {stored}; give the stored market price")],
+                    paired_lines)
+    return [], paired_lines
+
+
+def _fix_model_vs_market_quotes(text: str, obs: list) -> str:
+    """Repair only the market-side percentage when one stored outcome price is unambiguous."""
+    prices = _market_prices(obs)
+    if not text or not prices:
+        return text
+    replacements: list[tuple[int, int, str]] = []
+    offset = 0
+    for line in text.splitlines(keepends=True):
+        content = line.rstrip("\r\n")
+        for label, match in _model_vs_market_pairs(content, prices):
+            values = sorted(set(round(100 * value, 6) for value in prices[label]))
+            if len(values) != 1 or _matches_value(match.group("market"), values[0]):
+                continue
+            token = match.group("market")
+            decimals = max(len(token.partition(".")[2]), len(f"{values[0]:g}".partition(".")[2]))
+            start, end = match.span("market")
+            replacements.append((offset + start, offset + end, f"{values[0]:.{decimals}f}"))
+        offset += len(line)
+    for start, end, value in reversed(replacements):
+        text = text[:start] + value + text[end:]
+    return text
+
+
 # Round 20261203-221947 (SPX): "US recession by end-2026 and end-2027 are well below the 11.7% model probability" gives the model's
 # figure as the thing the market is compared with. What follows "below", "above" or "lower than" is the comparator, not a price.
 _MARKET_TURN = re.compile(r"\b(?:aligned|consistent|agrees?|agreeing|in line|compared|compares|against|the (?:model|simulation|forecast)|"
+                          r"model\s+(?:gives?|puts?|shows?|estimates?|assigns?)|"
                           r"this forecast|forecast'?s|our|vs\.?|versus|while|whereas|but|(?:well |far |much |slightly )?"
                           r"(?:below|above|under|over)|(?:lower|higher|less|more|smaller|larger|greater) than)\b|;", re.I)
 
@@ -3246,6 +3325,9 @@ def _market_quotes(text: str, obs: list) -> list[dict]:
     prices = _market_prices(obs)
     if not prices:
         return []
+    pair_claims, paired_lines = _model_vs_market_claims(text, prices)
+    if pair_claims:
+        return pair_claims
     sentence = _market_sentence_percents(text, prices, _market_spreads(obs), obs)
     if sentence:
         return sentence
@@ -3257,6 +3339,8 @@ def _market_quotes(text: str, obs: list) -> list[dict]:
                 aliases.append((a, label))
     aliases.sort(key=lambda t: -len(t[0]))
     for line in text.splitlines():
+        if line in paired_lines:
+            continue
         if not _MARKET_WORDS.search(line) or _NOT_MARKET.search(line) or _OUTSIDE_ITEM.match(line):
             continue
         for a0, b0, tailed in _clauses_with_tail(line):
@@ -3347,6 +3431,7 @@ def fix_market_quotes(text: str, obs: list) -> str:
     the check."""
     if not text:
         return text
+    text = _fix_model_vs_market_quotes(text, obs)
     text = _fix_market_range_quotes(text, obs)
     prices = _market_prices(obs)
     if not prices:
@@ -3361,7 +3446,7 @@ def fix_market_quotes(text: str, obs: list) -> str:
     out: list[str] = []
     for line in text.splitlines(keepends=True):
         low = line.lower()
-        if (len(low) != len(line) or not _MARKET_WORDS.search(line) or _NOT_MARKET.search(line)
+        if (_model_vs_market_pairs(line.rstrip("\r\n"), prices) or len(low) != len(line) or not _MARKET_WORDS.search(line) or _NOT_MARKET.search(line)
                 or _OUTSIDE_ITEM.match(line)):
             out.append(line)
             continue

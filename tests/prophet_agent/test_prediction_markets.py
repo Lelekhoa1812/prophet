@@ -357,6 +357,31 @@ def test_a_clause_about_the_simulation_after_the_market_clause_is_not_read_as_ma
     assert [c for c in contracts.check_answer(wrong, _polymarket_history()) if c["name"] == "answer_market_price"]
 
 
+def test_model_versus_market_sentence_checks_the_market_figure_not_the_model_figure():
+    """Round 20261206-080235 (EPL): the model's 19.6% for City was read as a market price beside the correct 8.1% quote."""
+    from prophet_agent.runtime import contracts
+
+    event = {"title": "EPL: 2027 Champion", "url": "https://polymarket.com/event/epl", "coherent": True,
+             "markets": [{"label": "Manchester City", "yes": 0.081, "thin": False},
+                         {"label": "Arsenal", "yes": 0.735, "thin": False}]}
+    history = [{"kind": "tool", "tool": "prediction_markets", "result": {"events": [event]},
+                "full": {"as_of": "2026-12-06", "events": [event]}}]
+    sim = {"teams": [{"team": "Man City", "title": 0.196, "top_places": 0.933}]}
+    history.append({"kind": "tool", "tool": "simulate_season", "result": sim, "full": sim})
+    correct = ("Market outright prices (Polymarket): model gives Man City 19.6% vs. market 8.1%; "
+               "no market prices read for top-four or relegation.")
+    wrong = correct.replace("market 8.1%", "market 9.0%")
+
+    assert [c for c in contracts.check_answer(correct, history) if c["name"] == "answer_market_price"] == []
+    failures = [c for c in contracts.check_answer(wrong, history) if c["name"] == "answer_market_price"]
+    assert failures and "9.0%" in failures[0]["detail"] and "8.1%" in failures[0]["detail"]
+    fixed = contracts.fix_market_quotes(wrong, history)
+    assert "model gives Man City 19.6%" in fixed and "market 8.1%" in fixed
+    assert [c for c in contracts.check_answer(fixed, history) if c["name"] == "answer_market_price"] == []
+    wrong_model = correct.replace("model gives Man City 19.6%", "model gives Man City 23.0%")
+    assert [c for c in contracts.check_answer(wrong_model, history) if c["name"] == "answer_team_probability"]
+
+
 def test_an_outside_context_quote_is_not_a_market_claim():
     """Round 20261201-014432 (AURATE): a quoted rate-watch page, with its own site and date, was read as a market price."""
     from prophet_agent.runtime import contracts
