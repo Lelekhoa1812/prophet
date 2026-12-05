@@ -200,6 +200,38 @@ def test_a_body_that_is_not_a_pdf_is_refused_at_the_fetch(page, mission):
         mission.download()
 
 
+def test_web_fetch_lands_a_pdf_table_after_the_text_reader_refuses_it(page, mission, monkeypatch):
+    from prophet_agent.research.fetch import Page
+    from prophet_agent.tools import research_tools as rt
+
+    page["body"] = ruled_pdf(STANDINGS)
+    monkeypatch.setattr(rt, "fetch_page", lambda url, **kw: Page(
+        url=url, final_url=url, ok=False, note="PDF files are not read; look for the HTML version or a text source"))
+    tools = default_tools(opendata=OpenDataContext(store=mission.store, attach=mission.ids.append))
+
+    out = tools["web_fetch"].fn({"url": PDF_URL, "queries": ["league standings"]}, "k")
+
+    assert out["ok"] is True
+    assert out["data_file"] is True and out["pdf_table"] is True
+    assert out["sandbox_file"] == "in/table-2026.pdf.csv" and out["row_count"] == 3
+    assert out["extraction"]["locator"] == "page1.table1"
+    assert "PDF table was extracted" in out["note"]
+    assert mission.csv_rows(out) == [HEADER, *STANDINGS[1:]]
+
+
+def test_web_fetch_does_not_retry_other_failures_through_the_pdf_downloader(page, mission, monkeypatch):
+    from prophet_agent.research.fetch import Page
+    from prophet_agent.tools import research_tools as rt
+
+    monkeypatch.setattr(rt, "fetch_page", lambda url, **kw: Page(url=url, final_url=url, ok=False, note="HTTP 503"))
+    tools = default_tools(opendata=OpenDataContext(store=mission.store, attach=mission.ids.append))
+
+    out = tools["web_fetch"].fn({"url": PDF_URL}, "k")
+
+    assert out["ok"] is False and out["note"] == "HTTP 503"
+    assert "download_error" not in out and page["calls"] == 0
+
+
 def test_the_name_guard_refuses_a_pdf_whose_columns_name_another_ticker(page, mission):
     page["body"] = ruled_pdf([["Date", "AAPL.Close", "AAPL.Open"], ["2026-03-01", "180.2", "179.0"],
                               ["2026-03-02", "181.4", "180.1"]])

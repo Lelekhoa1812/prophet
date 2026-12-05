@@ -183,12 +183,43 @@ def _open_data_tools(context: OpenDataContext | None, live: LiveMounts) -> dict[
 
 def _fetch_lands_the_file(fetch_fn, download_fn):
     """When a fetch or a research round finds a data table, store the full file and name its sandbox path."""
+    pdf_refusal = "PDF files are not read; look for the HTML version or a text source"
+
     def run(args, key):
         out = fetch_fn(args, key)
         if not isinstance(out, dict) or not isinstance(args, dict):
             return out
+        # The research reader deliberately refuses binary PDF bodies. When it identifies that exact refusal, route the
+        # original HTTPS address through download_web_data, whose pinned fetch and PDF table lander validate the bytes.
+        # Other fetch failures stay failures and never trigger a second request.
+        if out.get("ok") is False and isinstance(out.get("note"), str) and out["note"].startswith(pdf_refusal):
+            url = args.get("url")
+            if isinstance(url, str) and url.strip():
+                try:
+                    landed = download_fn({"url": url.strip()}, key)
+                except Exception as exc:
+                    out["download_error"] = str(exc)[:300]
+                    out["note"] = f"{out['note']}; safe PDF table extraction failed: {out['download_error']}"
+                else:
+                    if isinstance(landed, dict):
+                        for name in ("sandbox_file", "row_count", "dataset_id", "columns", "first_rows", "last_row",
+                                     "extraction", "other_tables", "final_url"):
+                            if name in landed:
+                                out[name] = landed[name]
+                        if landed.get("sandbox_file"):
+                            out["ok"] = True
+                            out["data_file"] = True
+                            out["pdf_table"] = True
+                            out["note"] = (f"PDF text was not returned; a PDF table was extracted and mounted at "
+                                           f"{landed['sandbox_file']} ({landed.get('row_count')} rows). Read that file "
+                                           "in sandbox_python. Use download_web_data with a table locator to choose "
+                                           "another table.")
+                        else:
+                            out["download_error"] = "the safe PDF downloader returned no mounted table"
+                    else:
+                        out["download_error"] = "the safe PDF downloader returned an invalid result"
         urls = []
-        if out.get("data_file") and isinstance(args.get("url"), str):
+        if out.get("data_file") and not out.get("pdf_table") and isinstance(args.get("url"), str):
             urls.append(args["url"].strip())
         for item in out.get("data_files") or []:
             if isinstance(item, str) and item.strip():
