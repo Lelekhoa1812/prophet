@@ -1241,11 +1241,21 @@ _ADJECTIVES = {"australia": "australian", "indonesia": "indonesian", "china": "c
                "canada": "canadian", "mexico": "mexican", "brazil": "brazilian", "korea": "korean", "vietnam": "vietnamese",
                "thailand": "thai", "turkey": "turkish", "russia": "russian", "britain": "british", "germany": "german"}
 _ECONOMY = re.compile(rf"\b(?:{_ECONOMIES}|{'|'.join(_ADJECTIVES.values())})\b|\bu\.s\.", re.I)
+_US_RATE_TARGET = re.compile(
+    r"\b(?:federal funds|fed funds)\s+rates?\b|"
+    r"\b(?:u\.s\.|us|united states|america|american|fed|federal reserve)(?:['’]s)?\s+"
+    r"(?:(?:policy|interest|cash|target|funds)\s+)?rates?\b|"
+    r"\b(?:policy|interest|cash|target|funds)\s+rates?\s+(?:of\s+)?(?:the\s+)?"
+    r"(?:u\.s\.|us|united states|fed|federal reserve)\b", re.I)
 
 
 def _names_another_economy(sentence: str, goal: str) -> bool:
     """Whether the sentence names an economy that the goal does not."""
     wanted = (goal or "").lower()
+    # "Federal funds rate" is specific to the United States even when the source omits "U.S." or "Fed". Round
+    # 20261206-040201 (AURATE): a dated note about the effective federal funds rate was mistaken for an RBA observation.
+    if re.search(r"\bfederal funds rate\b", sentence, re.I) and not _US_RATE_TARGET.search(wanted):
+        return True
     for m in _ECONOMY.finditer(sentence):
         word = m.group(0).lower()
         stem = next((k for k, a in _ADJECTIVES.items() if a == word), word)

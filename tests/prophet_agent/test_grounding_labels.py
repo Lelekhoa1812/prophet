@@ -1,6 +1,6 @@
 """Audit of the live ledger (partial missions, 2026-11-21): these were false positives of the grounding check, not
 invented figures. Each case is a label or a date that the tokenizer used to read as a number."""
-from prophet_agent.runtime.grounding import figures, unverified
+from prophet_agent.runtime.grounding import claimed_totals, figures, unverified
 
 HIST = [{"kind": "tool", "result": {"orders": [360, 365, 370, 375], "customers": 125}}]
 
@@ -37,6 +37,13 @@ def test_invented_widths_and_derived_numbers_are_still_checked():
     assert figures("There are 125 different customers") == ["125"]
     assert figures("the peak is 2.6\u00d7 the next month") == ["2.6"]
     assert figures("it rises 10 to 90 units a week") == ["10", "90"]
+
+
+def test_a_cumulative_basis_point_move_is_not_a_total_of_a_rate_level():
+    """Round 20261206-044338 (AURATE): a cumulative 50 bp scenario move was read as a sum of monthly rate levels."""
+    scenario = "RBA hikes 50 bp total by mid-2027 (18.3%, judgement)."
+    assert claimed_totals(scenario) == []
+    assert claimed_totals("The total over the horizon is 91,000 points.")
 
 
 def test_a_number_inside_a_compact_json_list_is_a_figure_of_its_own():

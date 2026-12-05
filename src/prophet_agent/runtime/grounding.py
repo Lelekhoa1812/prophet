@@ -1122,6 +1122,8 @@ _TOTAL_LABEL = re.compile(r"\bof\s+(?:the\s+)?total\b|\btotal[\s-]+(?:returns?|s
                           r"|(?:(?<=[(,;])|(?<=[(,;]\s))\s*total\s*(?=[,;)])(?![,;]\s*[-\d$\u00a3\u20ac])"
                           r"|\btotal\s*\((?:both sexes|all ages|persons|sexes)[^)]*\)"
                           r"|\btotal\s+(?:unemployment|employment|participation|inflation|labou?r force)?\s*rates?\b"
+                          # Round 20261206-044338 (AURATE): "RBA hikes 50 bp total" is a cumulative rate change, not a sum of rate levels.
+                          r"|\b(?:hike|cut|raise|rise|increase|decrease|change)\w*\b[^.;]{0,30}\b\d+(?:\.\d+)?\s*(?:bps?|basis points?)\s+total\b"
                           # Round 20261129-150148 (GOLD): "12 origins x 13-step horizons (156 forecast months total)" counts
                           # backtest windows; a count of months, windows or matches is not a total of the measure.
                           r"|\b\d[\d,]*\s+(?:[\w-]+\s+){0,2}" + _COUNT_NOUNS + r"\s+(?:in\s+)?total\b"

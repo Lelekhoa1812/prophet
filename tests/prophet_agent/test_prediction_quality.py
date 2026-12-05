@@ -274,6 +274,19 @@ def test_a_level_a_source_gives_for_another_economy_is_not_the_targets_newest_le
     assert c is not None and not c["ok"]
 
 
+def test_the_federal_funds_rate_is_not_an_rba_observation():
+    """Round 20261206-040201 (AURATE): a U.S. federal-funds quote was treated as the RBA's latest rate."""
+    us_rate = "The effective federal funds rate rose by 1 bp to 3.89%, hitting a 52-week high."
+    hist = [news("2026-12-02", us_rate, "https://note.com/market_signals/n/n1bab1f35c20a?hl=en"),
+            rate_pack(4.8637, 4.83, "2026-11-30")]
+    assert pq.newest_levels(hist, "policy_rate", "2026-11-30", GOAL) == []
+    assert pq.check_newest_level(hist, GOAL) is None
+    context_goal = "Find Australia's cash rate, considering Fed policy as context, and forecast it"
+    assert pq.newest_levels(hist, "policy_rate", "2026-11-30", context_goal) == []
+    us_goal = "Find the official U.S. federal funds rate and forecast it"
+    assert [x["value"] for x in pq.newest_levels(hist, "policy_rate", "2026-11-30", us_goal)] == [3.89]
+
+
 def band_pack(lo, hi, h=12):
     p = pack([5.0] * h)
     p["full"]["forecast"]["quantiles"] = {"0.1": [lo] * h, "0.9": [hi] * h}
