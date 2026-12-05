@@ -112,6 +112,23 @@ def test_a_lane_reads_board_messages_before_it_plans_and_cannot_ask_the_person(s
     assert "research lane a1" in brain.seen["angle 0"][0] and "angle 0" in brain.seen["angle 0"][0]
 
 
+def test_each_lane_prompt_names_the_other_lane_tasks(store):
+    plans = {"RBA decisions": [{"action": "finish", "rationale": "done"}],
+             "inflation measures": [{"action": "finish", "rationale": "done"}]}
+    fanout = {"action": "lanes", "rationale": "parallel evidence",
+              "lanes": [{"task": task, "agent_type": "researcher"} for task in plans]}
+    brain = LaneBrain([fanout, {"action": "finish", "rationale": "done"}], plans)
+    out = Runtime(store).run(store.create_mission("RBA cash rate", {}),
+                             goal_program("RBA cash rate", {"web_search": _tool("web_search")}, brain))
+    assert out["status"] == "completed"
+    for own, sibling, sibling_id in (("RBA decisions", "inflation measures", "a2"),
+                                     ("inflation measures", "RBA decisions", "a1")):
+        prompt = brain.seen[own][0]
+        assert "Other lanes cover:" in prompt
+        assert sibling in prompt
+        assert f"- {sibling_id}:" in prompt
+
+
 def test_the_board_posts_reads_and_claims_topics_once(store):
     mid = store.create_mission("g", {})
 

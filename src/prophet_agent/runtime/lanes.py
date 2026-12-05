@@ -200,19 +200,13 @@ def _not_run_before(lane_specs: list[dict], history: list[dict]) -> tuple[list[d
     return keep, skipped
 
 
-def roster_text(ids: list[str], lane_specs: list[dict]) -> str:
-    lines = [f"- {i} ({sp.get('agent_type') or 'researcher'}): {str(sp.get('name') or '').strip() + ': ' if sp.get('name') else ''}"
-             f"{' '.join(str(sp['task']).split())[:160]}" for i, sp in zip(ids, lane_specs)]
-    return "The lanes working beside you, and what each covers:\n" + "\n".join(lines)
-
-
-def lane_brief(lane_id: str, roster: str) -> str:
+def lane_brief(lane_id: str) -> str:
     return (f"You are research lane {lane_id}, one of several lanes working at the same time for a lead agent. Stay in your "
             "own lane: do not repeat another lane's task. Before a search angle that another lane could also take, claim it on "
             "the board (board action=claim); if it is taken, choose another. Post each solid finding to the board (kind "
             "finding, with the figure, unit, date and source id) as soon as you have it, so other lanes can build on it. Ask "
             "another lane or the lead with kind question; answer questions sent to you with kind answer. You cannot ask the "
-            "person: post the question to the lead instead and carry on with what you can do.\n\n" + roster)
+            "person: post the question to the lead instead and carry on with what you can do.")
 
 
 def _digest(results: list[dict], board_to_lead: list[dict]) -> dict:
@@ -269,7 +263,6 @@ def run_lanes(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Any
     for sp in lane_specs:
         sp["agent_type"] = sp.get("agent_type") or "researcher"
     ids = [f"a{started + 1 + k}" for k in range(len(lane_specs))]
-    roster = roster_text(ids, lane_specs)
     # Each lane draws on the delegated allowance; a fan-out adds its share for this part, the same on every replay.
     budget = ctx.rt.budget
     if budget.get("max_delegated_calls") is not None:
@@ -285,7 +278,10 @@ def run_lanes(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Any
             results[k] = stored["v"]
             return
         lane_ctx = ctx.branch(base + k * LANE_STRIDE)
-        lane = {"id": ids[k], "roster": [i for i in ids if i != ids[k]], "brief": lane_brief(ids[k], roster)}
+        siblings = [{"id": ids[j], "name": sp.get("name"), "task": sp.get("task")}
+                    for j, sp in enumerate(lane_specs) if j != k]
+        lane = {"id": ids[k], "roster": [i for i in ids if i != ids[k]], "siblings": siblings,
+                "brief": lane_brief(ids[k])}
         try:
             obs = one_agent(lane_ctx, brain, lane_specs[k], started + 1 + k, tools, cfg, context, history, lane=lane)
         except (Cancelled, LeaseLost, OutcomeUnknown, Paused) as exc:

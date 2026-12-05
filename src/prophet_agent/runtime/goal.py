@@ -2926,7 +2926,8 @@ def _specs(plan: dict) -> list[dict]:
     return [{k: plan.get(k) for k in keys}]
 
 
-def _brief(spec: dict, agent: agents.AgentType, agent_id: str, resumed: bool) -> str:
+def _brief(spec: dict, agent: agents.AgentType, agent_id: str, resumed: bool,
+           sibling_tasks: list[dict] | None = None) -> str:
     """What a sub-agent works from. It does not see the parent's conversation, so the brief carries the task, the shape of
     the answer, the boundaries and how to use its notes."""
     deliverable = str(spec.get("deliverable") or "").strip() or (
@@ -2936,6 +2937,17 @@ def _brief(spec: dict, agent: agents.AgentType, agent_id: str, resumed: bool) ->
              f"Task: {str(spec['task']).strip()}", f"Return: {deliverable}"]
     if str(spec.get("constraints") or "").strip():
         parts.append(f"Boundaries: {str(spec['constraints']).strip()}")
+    if sibling_tasks:
+        siblings = []
+        for sibling in sibling_tasks:
+            task = " ".join(str(sibling.get("task") or "").split())
+            if task:
+                sibling_id = " ".join(str(sibling.get("id") or "").split())
+                name = " ".join(str(sibling.get("name") or "").split())
+                label = ": ".join(part for part in (sibling_id, name) if part)
+                siblings.append(f"- {label + ': ' if label else ''}{task[:200]}")
+        if siblings:
+            parts.append("Other lanes cover:\n" + "\n".join(siblings))
     parts.append("Your final verdict lists findings (each a short statement) and figures (a name and the value a tool "
                  "printed). Give only figures a tool printed; list the ones you could not establish in the answer.")
     parts.append("Put each claim you rely on on its own line, in this form: CLAIM | value=<the value as the page prints it> | "
@@ -3028,7 +3040,7 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
     sub_history: list[dict] = list(prior["evidence"]) if prior else seed_history(history)
     seeded_len = len(sub_history)
     sub_tools = _sub_observation_tools(sub_tools, sub_history)
-    goal = _brief(spec, agent, agent_id, prior is not None)
+    goal = _brief(spec, agent, agent_id, prior is not None, lane.get("siblings") if lane else None)
     if lane:
         goal += "\n\n" + lane["brief"]
     label = names.for_task(spec.get("task"), spec.get("name"), fallback=f"{agent.name.capitalize()} {number}")

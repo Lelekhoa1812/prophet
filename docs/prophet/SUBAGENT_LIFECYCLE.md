@@ -64,14 +64,15 @@ Status: working reference, batch 96. Read with `GOAL.md` (the audit log) and `AR
   in 0 of 5 lanes each (EPL met 1 of 4 and was `partial_unverified` on one figure, `1.08`). The strict gate reads the lead's
   verdict, not how many lanes met their brief. Making the gate count lane briefs is a change to the ship criterion, so it
   waits for the owner's decision.
-- **Brief scope.** `_brief` states the task, the return shape and optional boundaries. It does not say what sibling lanes
-  cover, which the shipped agent's guidance asks for. Not yet changed: it needs a per-round measurement first.
+- **Brief scope.** `_brief` states the task, return shape, boundaries and how to use notes; lane briefs now also name each sibling's lane ID,
+  name and task under `Other lanes cover:`. The focused test verifies both sibling tasks and IDs. The next live round still needs an audit
+  for duplicated lane tasks before this item is closed.
 
 ## Build list for the next batch (ranked)
 
 1. Measure: count `repeat_stop` and met lanes per round, on the same panel, before and after batch 96 (done when two rounds
    on the new commit are audited against the 15-per-round baseline in `GOAL.md`).
-2. Brief: add an explicit "another lane covers" line from the sibling tasks in the same plan (done when a unit test shows the
-   sibling list in a lane's brief and a round shows no duplicated lane task).
+2. Brief: implemented in batch 106; done when a unit test shows the sibling list in a lane's brief and a round shows no duplicated
+   lane task. The unit test passes; the next live-round audit is pending.
 3. Gate: report lane brief met share next to the verdict (done when it is in `record.json`; the gate change itself is the
    owner's call).
