@@ -2066,24 +2066,6 @@ def ground_benchmarks(args: Any, history: Any) -> tuple[Any, list[str]]:
     return {**args, "benchmarks": kept}, notes
 
 
-def _probability_in(p: Any, text: str) -> bool:
-    """True when probability p (a share) is written in text as a share (0.4, 0.40) or a percentage (40%, 40 per cent)."""
-    if not isinstance(p, (int, float)):
-        return False
-    share = float(p)
-    pct = 100 * share
-    pats = [rf"(?<![\d.]){re.escape(f'{share:.2f}')}(?!\d)",
-            rf"(?<![\d.]){re.escape(f'{share:g}')}(?!\d)",
-            rf"(?<![\d.]){re.escape(f'{pct:g}')}(?:\.0+)?\s*(?:%|per ?cent|percent)"]
-    if any(re.search(pt, text) for pt in pats):
-        return True
-    # Round 20261201-005358 (AUUNEMP): 0.023 typed for a stored price of 0.022 (bid 0.015, ask 0.029). A share within 0.002 of
-    # one the call prints, as a share or a percentage, is a rounding slip, not a figure from another page.
-    near = [float(x) for x in re.findall(r"(?<![\d.])0\.\d{1,4}(?!\d)", text)]
-    near += [float(x) / 100 for x in re.findall(r"(?<![\d.])(\d{1,2}(?:\.\d+)?)\s*%", text)]
-    return any(abs(v - share) <= 0.002 for v in near)
-
-
 _MARKET_MONTHS = {
     "jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3, "apr": 4, "april": 4,
     "may": 5, "jun": 6, "june": 6, "jul": 7, "july": 7, "aug": 8, "august": 8,
@@ -2285,8 +2267,29 @@ def _market_outcome_flags(text: str) -> set[tuple[str, bool]]:
     return flags
 
 
+def _probability_in(p: Any, text: str) -> bool:
+    """True when p is written as a share or a percentage in one result sentence."""
+    if not isinstance(p, (int, float)) or isinstance(p, bool):
+        return False
+    share = float(p)
+    pct = 100 * share
+    pats = [rf"(?<![\d.]){re.escape(f'{share:.2f}')}(?!\d)",
+            rf"(?<![\d.]){re.escape(f'{share:g}')}(?!\d)",
+            rf"(?<![\d.]){re.escape(f'{pct:g}')}(?:\.0+)?\s*(?:%|per ?cent|percent)"]
+    if any(re.search(pt, text) for pt in pats):
+        return True
+    # A market's YES share can be rounded to the nearest tenth of a percentage point in prose.
+    near = [float(x) for x in re.findall(r"(?<![\d.])0\.\d{1,4}(?!\d)", text)]
+    near += [float(x) / 100 for x in re.findall(r"(?<![\d.])(\d{1,2}(?:\.\d+)?)\s*%", text)]
+    return any(abs(v - share) <= 0.002 for v in near)
+
+
 def _result_has_market_probability(call: dict, scenario: dict) -> bool:
-    """Only a tool's returned data, not its request, can establish a market price."""
+    """Only a matching structured event contract can establish a scenario's market probability.
+
+    Generic research pages can contain the same number as a probability for another event, or as an unrelated rate, change,
+    or source hash. Those values do not price a scenario; use the prediction_markets result's liquid YES quote instead.
+    """
     body = call.get("full") if isinstance(call.get("full"), dict) else call.get("result")
     probability = scenario.get("probability") if isinstance(scenario, dict) else None
     if not isinstance(body, dict) or not isinstance(probability, (int, float)) or isinstance(probability, bool):
@@ -2308,7 +2311,35 @@ def _result_has_market_probability(call: dict, scenario: dict) -> bool:
                         and _market_contract_matches_scenario(event, market, scenario)):
                     return True
         return False
-    return _probability_in(probability, json.dumps(body, default=str))
+    if call.get("tool") != "web_fetch":
+        return False
+
+    def strings(value: Any):
+        if isinstance(value, str):
+            yield value
+        elif isinstance(value, dict):
+            for key, item in value.items():
+                if str(key).lower() not in {"url", "source_url", "sha256", "hash", "id", "source_id"}:
+                    yield from strings(item)
+        elif isinstance(value, list):
+            for item in value:
+                yield from strings(item)
+
+    scenario_name = str(scenario.get("name") or "")
+    scenario_outcomes = _market_outcome_flags(scenario_name)
+    scenario_scope = _market_scope(scenario_name)
+    for text in strings(body):
+        for sentence in re.split(r"(?<=[.!?])\s+|\n+", text):
+            if (not _probability_in(probability, sentence) or not _MARKET_CUE.search(sentence)
+                    or _market_outcome_flags(sentence) != scenario_outcomes):
+                continue
+            sentence_scope = _market_scope(sentence)
+            if scenario_scope and sentence_scope != scenario_scope:
+                continue
+            if sentence_scope and not scenario_scope:
+                continue
+            return True
+    return False
 
 
 def _matching_market_quote(scenario: dict, history: Any) -> dict | None:
@@ -2351,7 +2382,7 @@ def _matching_market_quote(scenario: dict, history: Any) -> dict | None:
 
 
 def check_market_probability(history: Any) -> dict | None:
-    """Use a matching liquid market price, and do not let an available contract be relabelled as judgement.
+    """Use a matching liquid contract or an event-scoped market statement, not a coincidentally equal figure.
 
     Round 20261128-125459 (AUUNEMP): "RBA cuts earlier", probability 0.25 from the "market", cited an ASX rate tracker URL
     that no call ever fetched, and the 2.6 % to 8.2 % band built on it went into the answer. Logic: the newest successful
@@ -2399,7 +2430,7 @@ def check_market_probability(history: Any) -> dict | None:
                   ". ".join(parts))
 
 
-_MARKET_CUE = re.compile(r"(?<!not )(?<!no )(?<!unlike )(?<!rather than )\b(?:futures|market[- ]implied|market pricing|priced in|"
+_MARKET_CUE = re.compile(r"(?<!not )(?<!no )(?<!unlike )(?<!rather than )\b(?:futures|market[- ]implied|market pricing|priced(?: in)?|"
                          r"implied by|implied probability|polymarket|kalshi|overnight index swaps?|OIS|bookmaker)\b", re.I)
 SCENARIO_LABEL_SEVERITY = "warn"       # measured on the first live rounds before it blocks, as BAND_SEVERITY was
 
@@ -2475,7 +2506,7 @@ def check_model_probability(history: Any) -> dict | None:
 
 
 def market_source_fix(history: Any) -> dict | None:
-    """Align a scenario with a matching liquid market; otherwise downgrade an untraced market label to judgement.
+    """Align a scenario with a matching liquid market; keep only event-scoped direct quotes without one.
 
     Round 20261201-024556 (SPX): a Fed-cuts scenario carried 25% labelled 'market' with no page behind it, the check said so, and
     the mission ended partial. When no matching contract exists the probability is judgement. Round 20261205-204036 (AURATE): a
@@ -2486,8 +2517,6 @@ def market_source_fix(history: Any) -> dict | None:
     if sc is None or not isinstance(sc.get("args"), dict):
         return None
     scen = [dict(x) if isinstance(x, dict) else x for x in sc["args"].get("scenarios") or []]
-    texts = [_call_text(h) for h in flat
-             if h.get("kind") == "tool" and h.get("tool") not in _SELF and not h.get("error")]
     changed = False
     for x in scen:
         if not isinstance(x, dict):
@@ -2507,8 +2536,10 @@ def market_source_fix(history: Any) -> dict | None:
             continue
         if source != "market":
             continue
-        if _traced(ev, texts) or any(_probability_in(x.get("probability"), _call_text(c)) for c in _cited_calls(ev, history)):
+        if any(_result_has_market_probability(call, x) for call in _cited_calls(ev, history)):
             continue
+        # A source citation or coincidentally equal number is not a traded scenario price. Keep a direct web-fetch quote only
+        # when it explicitly states this probability for the same event and scope; otherwise label the probability judgement.
         x["probability_source"], changed = "judgement", True
     if not changed:
         return None

@@ -104,7 +104,8 @@ def test_c_the_stated_checks_pass_on_the_sentences_written_for_them():
 
 def _scenario(evidence, source="judgement", p=0.25):
     return {"kind": "tool", "tool": "scenario_forecast", "args": {"scenarios": [
-        {"name": "Fed easing", "evidence": evidence, "probability": p, "probability_source": source, "shift_pct": 8}]},
+        {"name": "Fed cuts at January 2027 meeting", "evidence": evidence, "probability": p,
+         "probability_source": source, "shift_pct": 8}]},
         "result": {"ok": True}}
 
 
@@ -117,7 +118,8 @@ def test_d_a_step_citation_traces_and_a_market_probability_needs_its_figure():
     assert pq.check_scenarios_traced("a judgement", [vix, web, _scenario("web_research step 1")])["ok"] is False
     market = [vix, web, _scenario("market_benchmark step 1", "market", 0.4)]
     assert pq.check_market_probability(market)["ok"] is False
-    priced = {"kind": "tool", "tool": "web_fetch", "args": {}, "result": {"text": "cut by March: 40% priced"}}
+    priced = {"kind": "tool", "tool": "web_fetch", "args": {},
+              "result": {"text": "Fed cuts at the January 2027 meeting: 40% priced."}}
     assert pq.check_market_probability([priced, _scenario("web_fetch step 1", "market", 0.4)])["ok"] is True
 
 

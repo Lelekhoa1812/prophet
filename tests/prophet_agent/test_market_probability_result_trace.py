@@ -11,21 +11,29 @@ def scenario(evidence, name='Fed rate cut at Jan 2027 meeting'):
 
 
 @pytest.mark.parametrize('evidence', [URL, URL + '.', 'web_fetch step 1'])
-def test_market_probability_must_appear_in_cited_result_not_request(evidence):
+def test_unstructured_web_page_does_not_establish_a_market_probability(evidence):
     fetched = {'kind': 'tool', 'tool': 'web_fetch', 'args': {'url': URL, 'probability': .4},
                'result': {'text': 'The page does not give the claimed probability.'}}
     assert not pq.check_market_probability([fetched, scenario(evidence)])['ok']
     fetched['result']['text'] = 'The event has a 40% market-implied probability.'
-    assert pq.check_market_probability([fetched, scenario(evidence)])['ok']
+    assert not pq.check_market_probability([fetched, scenario(evidence)])['ok']
+
+
+def test_a_direct_web_market_statement_must_match_scenario_event_and_scope():
+    fetched = {'kind': 'tool', 'tool': 'web_fetch', 'args': {'url': URL},
+               'result': {'text': 'Fed cuts rates at the January 2027 meeting have a 40% market-implied probability.'}}
+    check = pq.check_market_probability([fetched, scenario('web_fetch step 1')])
+    assert check and check['ok']
 
 
 def test_hash_fragment_is_not_a_market_probability():
     """Round 20261206-005805 (AURATE): regex dot in 0.55 matched 0f55 in a SHA-256."""
-    fetched = {'kind': 'tool', 'tool': 'web_research', 'args': {},
-               'result': {'sha256': 'd9d42cf4f22798814371d3ba72ac9aa0a5c83e0f55cf8a05d6a5877b70b1c836'}}
+    digest = 'd9d42cf4f22798814371d3ba72ac9aa0a5c83e0f55cf8a05d6a5877b70b1c836'
+    fetched = {'kind': 'tool', 'tool': 'web_fetch', 'args': {'url': URL},
+               'result': {'sha256': digest, 'text': f'Market-implied RBA cuts page hash {digest}.'}}
     broad = {'kind': 'tool', 'tool': 'scenario_forecast', 'result': {'forecast': {}}, 'args': {'scenarios': [
-        {'name': 'RBA holds then cuts gradually', 'probability': .55, 'probability_source': 'market',
-         'evidence': 'web_research step 1'}]}}
+        {'name': 'RBA cuts gradually', 'probability': .55, 'probability_source': 'market',
+         'evidence': 'web_fetch step 1'}]}}
     check = pq.check_market_probability([fetched, broad])
     assert check and not check['ok']
 
@@ -43,6 +51,22 @@ def test_prediction_market_price_must_be_yes_not_a_bid_or_other_field():
 def _market_event(title, label, yes=.4):
     return {'kind': 'tool', 'tool': 'prediction_markets', 'args': {}, 'result': {'events': [
         {'title': title, 'markets': [{'label': label, 'question': label, 'yes': yes, 'thin': False}]}]}}
+
+
+def test_unrelated_web_rate_figure_cannot_price_a_market_scenario_or_resist_downgrade():
+    """Round 20261206-015547 (GOLD): a cited 0.25 pp rate change was mistaken for a 25% cut probability."""
+    market = _market_event('Fed funds rate after Jan 2027 meeting', 'Above 3.25%', yes=.97)
+    market['result']['source'] = 'Kalshi'
+    research = {'kind': 'tool', 'tool': 'web_research', 'step': 2, 'args': {},
+                'result': {'text': 'The Bank of England raised Bank Rate by 0.25 percentage points.'}}
+    call = {'kind': 'tool', 'tool': 'scenario_forecast', 'result': {'forecast': {}}, 'args': {'scenarios': [{
+        'name': 'Fed cuts faster than priced', 'probability': .25, 'probability_source': 'market',
+        'evidence': 'prediction_markets step 1 (Kalshi fed funds), web_research step 2, sub-agent a5 report'}]}}
+    history = [market, research, call]
+    check = pq.check_market_probability(history)
+    assert check and not check['ok']
+    fixed = pq.market_source_fix(history)
+    assert fixed and fixed['scenarios'][0]['probability_source'] == 'judgement'
 
 
 def test_same_price_on_an_unrelated_contract_does_not_price_the_scenario():
