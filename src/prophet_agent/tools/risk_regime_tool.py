@@ -4,17 +4,15 @@ Motivation vs Logic
 Motivation (Mission 10 batch 2, owner review 2026-11-28): the forecasts did not account for political, geopolitical and policy
 risk; scenarios carried judgement shifts with nothing measured behind them. The research behind the batch (reports/Geopolitical
 risk and structural drivers.md) found no measured out-of-sample gain from these indices in a point forecast, so the effects
-have to be measured on each target's own history. Measured 2026-11-28 on real staging data (240 monthly origins each): the
-combination's 10-90 bands held 61 to 74 per cent of outcomes when the domain's index was in its high regime against 75 to 89
-per cent when it was low, for the cash rate, Australian unemployment, gold and the S&P 500; no spike of the registered index
-moved the centre by an amount whose 80 per cent interval excluded zero.
+have to be measured on each target's own history. Earlier GPR backtests used revised data and are not point-in-time evidence.
 Logic: the indices come from opendata.risk_indices (GPR global, threats, acts and by country; EPU for the United States,
 Australia and global). For each index shown for the target: its latest month, value, percentile against its last ten years
-and regime. For the index registered for the target's domain (and for global GPR beside it), forecast.regimes.event_study
+and regime. For the policy-uncertainty index registered for the target's domain, forecast.regimes.event_study
 gives the target's median change over the horizon after past spike onsets against its median change from every origin, with
 an 80 per cent interval; only the registered index's result can be called measured (testing several indices and keeping the
 one that "works" would manufacture an effect). The output says how to use it: the regime conditions the band (forecast_report
 centre 'combination' does this on its own); a scenario shift may cite this call; a shift that is not measured is judgement.
+GPR historical studies and regime conditioning are omitted until the runtime uses point-in-time vintages.
 """
 from __future__ import annotations
 
@@ -76,6 +74,11 @@ def _run(args: dict, _key: str, fetch: Callable[[str], bytes] | None = None) -> 
             row["change_3m"] = round(float(d.vals[-1] - d.vals[-4]), 2)
         board.append(row)
         if key in (registered, "gpr"):
+            if key == "gpr":
+                studies.append({"index": key, "label": idx["label"], "url": idx["url"], "measured": False,
+                                "reason": "this study does not load historical GPR vintages; the current workbook has revisions",
+                                "in_units": None})
+                continue
             ev = rg.event_study(y, cut, d.days, d.vals, h, relative=relative)
             ev = {k: v for k, v in ev.items() if k != "after_each"}
             if key != registered:
@@ -127,7 +130,9 @@ def observe(result: dict) -> dict:
             "failures": result.get("failures", [])[:3],
             "state": (f"state today's {today.get('label', 'registered index')} reading ({today.get('value')} in "
                       f"{today.get('month')}, {today.get('percentile_10y', 0):.0%} of its last ten years, regime "
-                      f"{today.get('regime')}) and what it means for the band (the combination's coverage by regime); "
+                      f"{today.get('regime')}); "
+                      + ("GPR regime conditioning is unavailable without historical vintages; " if result.get("registered_index") == "gpr"
+                         else "state what it means for the band (the combination's coverage by regime); ")
                       + ("the measured response after past spikes may set a scenario shift, citing this call"
                          if measured else
                          "no spike response is measured for this target, so any risk scenario shift is judgement and must "
@@ -147,9 +152,10 @@ RISK_REGIME_SPEC = {
     "description": "Read the geopolitical-risk indices (Caldara-Iacoviello GPR: global, threats, acts, and the place's own) "
                    "and the economic-policy-uncertainty indices (Baker-Bloom-Davis EPU: the place's own and global): each "
                    "index's latest month, value, percentile against its last ten years and regime (low, mid, high). For the "
-                   "index registered for the target's domain, and for global GPR beside it, measure how the target moved "
+                   "registered policy-uncertainty index, measure how the target moved "
                    "over the horizon after past spikes against its moves from every origin, with an 80 per cent interval; "
-                   "only the registered index's result can count as measured. Use it to state the risk regime beside the "
+                   "only the registered index's result can count as measured. GPR event studies are unavailable until historical "
+                   "vintages are used. Use it to state the risk regime beside the "
                    "forecast and to set or label scenario shifts (cite this call as evidence).",
     "args": {"source": "object {run_id, file, name}: the dated series being forecast",
              "goal": "the forecast asked for in words (names the domain and place)",
