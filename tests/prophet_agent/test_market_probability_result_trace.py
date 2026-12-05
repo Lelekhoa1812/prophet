@@ -19,6 +19,17 @@ def test_market_probability_must_appear_in_cited_result_not_request(evidence):
     assert pq.check_market_probability([fetched, scenario(evidence)])['ok']
 
 
+def test_hash_fragment_is_not_a_market_probability():
+    """Round 20261206-005805 (AURATE): regex dot in 0.55 matched 0f55 in a SHA-256."""
+    fetched = {'kind': 'tool', 'tool': 'web_research', 'args': {},
+               'result': {'sha256': 'd9d42cf4f22798814371d3ba72ac9aa0a5c83e0f55cf8a05d6a5877b70b1c836'}}
+    broad = {'kind': 'tool', 'tool': 'scenario_forecast', 'result': {'forecast': {}}, 'args': {'scenarios': [
+        {'name': 'RBA holds then cuts gradually', 'probability': .55, 'probability_source': 'market',
+         'evidence': 'web_research step 1'}]}}
+    check = pq.check_market_probability([fetched, broad])
+    assert check and not check['ok']
+
+
 def test_prediction_market_price_must_be_yes_not_a_bid_or_other_field():
     fetched = {'kind': 'tool', 'tool': 'prediction_markets', 'args': {}, 'result': {'events': [
         {'title': 'Fed funds rate after Jan 2027 meeting', 'markets': [

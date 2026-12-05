@@ -2072,8 +2072,9 @@ def _probability_in(p: Any, text: str) -> bool:
         return False
     share = float(p)
     pct = 100 * share
-    pats = [rf"(?<![\d.]){share:.2f}(?!\d)", rf"(?<![\d.]){share:g}(?!\d)",
-            rf"(?<![\d.]){pct:g}(?:\.0+)?\s*(?:%|per ?cent|percent)"]
+    pats = [rf"(?<![\d.]){re.escape(f'{share:.2f}')}(?!\d)",
+            rf"(?<![\d.]){re.escape(f'{share:g}')}(?!\d)",
+            rf"(?<![\d.]){re.escape(f'{pct:g}')}(?:\.0+)?\s*(?:%|per ?cent|percent)"]
     if any(re.search(pt, text) for pt in pats):
         return True
     # Round 20261201-005358 (AUUNEMP): 0.023 typed for a stored price of 0.022 (bid 0.015, ask 0.029). A share within 0.002 of
