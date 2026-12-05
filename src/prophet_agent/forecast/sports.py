@@ -18,6 +18,7 @@ import re
 import datetime as dt
 import io
 import json
+import math
 from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Any
@@ -1268,7 +1269,7 @@ def simulate_season(matches: list[Match], fixtures: list[Match] | None = None, *
                     playoff_places: int = 8, games_per_team: int | None = None, backtest: bool = True,
                     history: list[Match] | None = None, xg_weight: float | None = None,
                     market_weight: float | None = None, adjustments: list[dict] | None = None,
-                    promoted: list[str] | None = None) -> dict[str, Any]:
+                    promoted: list[str] | None = None, band_expansion_points: float = 0.0) -> dict[str, Any]:
     """Fit the model on the played matches and simulate the rest of the season n_sims times.
 
     Motivation vs Logic
@@ -1284,6 +1285,10 @@ def simulate_season(matches: list[Match], fixtures: list[Match] | None = None, *
         raise ValueError(f"sport must be {FOOTBALL!r} or {WIN_LOSS!r}")
     if not 10 <= n_sims <= 100_000:
         raise ValueError("simulations must be from 10 to 100000")
+    if (not isinstance(band_expansion_points, (int, float)) or isinstance(band_expansion_points, bool)
+            or not math.isfinite(band_expansion_points) or band_expansion_points < 0):
+        raise ValueError("band_expansion_points must be a finite nonnegative number")
+    band_expansion_points = float(band_expansion_points)
     notes: list[str] = []
     # Panel round 3 EPL (2026-11-26): the fixturedownload results file already held the 270 unplayed matches, and a second
     # fixtures file from another site was passed too, so the remaining games could be counted twice under two spellings of
@@ -1414,6 +1419,9 @@ def simulate_season(matches: list[Match], fixtures: list[Match] | None = None, *
     for i, t in enumerate(teams):
         row = {"team": t, "current": float(current[t]), "final": _quantiles(totals[:, i]),
                "expected_final": float(totals[:, i].mean())}
+        if band_expansion_points:
+            row["final"]["p10"] -= band_expansion_points
+            row["final"]["p90"] += band_expansion_points
         row.update({name: float(arr[i]) for name, arr in prob.items()})
         if groups.get(t):
             row["group"] = groups[t]
@@ -1440,8 +1448,14 @@ def simulate_season(matches: list[Match], fixtures: list[Match] | None = None, *
             bt = backtest_winloss(fit_extra + everything, teams, half_life_days=half_life_days, prior_sd=prior_sd)
     else:
         bt = None
+    if band_expansion_points:
+        notes.append(f"the 10-90 final-total interval for each team was widened by {band_expansion_points:g} {core['metric']} "
+                     "on each side using the supplied prior-season backtest expansion; expected totals and outcome "
+                     "probabilities are unchanged")
+    settings = dict(core["settings"])
+    settings["band_expansion_points"] = band_expansion_points
     return {"sport": sport, "metric": core["metric"], "figure_label": FIGURE_LABEL,
-            "settings": core["settings"], "ratings": core["ratings"], "standings": core["standing"],
+            "settings": settings, "ratings": core["ratings"], "standings": core["standing"],
             "teams": team_rows, "points_paths": paths, "backtest": bt, "notes": notes,
             **({"finishing": core["finishing"]} if core.get("finishing") else {}),
             "reading": ("Each team's range is its own; do not add ranges across teams. Probabilities and paths are simulated "
@@ -1526,6 +1540,37 @@ def _final_points(matches: list[Match], points=DEFAULT_POINTS) -> dict[str, floa
     return {r["team"]: float(r["points"]) for r in standings(matches, points)}
 
 
+def _conformal_expansion(scores: list[float], target: float = 0.8) -> float:
+    """Finite-sample expansion for two-sided intervals, fitted only on earlier forecast errors.
+
+    Each score is the number of points by which an observed final total fell outside its raw 10-90 interval. Adding the
+    selected score to both ends can only widen the interval. This is an empirical marginal calibration: teams and seasons
+    are dependent, so the backtest's future-season coverage remains the measured check, not a formal guarantee.
+    """
+    if not isinstance(target, (int, float)) or isinstance(target, bool) or not math.isfinite(target) or not 0 < target < 1:
+        raise ValueError("target must be a finite number between 0 and 1")
+    values = np.asarray(scores, dtype=float)
+    if values.ndim != 1 or not np.isfinite(values).all() or (values < 0).any():
+        raise ValueError("interval scores must be finite nonnegative values")
+    if not values.size:
+        return 0.0
+    rank = min(values.size, int(math.ceil((values.size + 1) * target)))
+    return float(np.sort(values)[rank - 1])
+
+
+def _recommended_band_expansion(scores: list[float], raw_coverage: float, calibrated_coverage: float,
+                                min_interval_width: float, held_seasons: int) -> tuple[float, bool, float]:
+    """Apply the shared interval decision rule to a prior-only candidate for the next season."""
+    from prophet_agent.forecast.calibrate import MAX_SCALE, MIN_HELD_WINDOWS, use_calibrated
+
+    candidate = _conformal_expansion(scores)
+    ratio = (min_interval_width + 2 * candidate) / min_interval_width if min_interval_width > 0 else math.inf
+    selected = (held_seasons >= MIN_HELD_WINDOWS and
+                use_calibrated(abs(raw_coverage - 0.8), abs(calibrated_coverage - 0.8), ratio, ratio)
+                and ratio <= MAX_SCALE)
+    return (candidate if selected else 0.0), selected, ratio
+
+
 def season_backtest(seasons: list[tuple[str, list[Match]]], cuts: tuple[int, ...] = (8, 12, 19), *, n_sims: int = 1000,
                     seed: int = 0, history_seasons: int = 2, points: tuple[int, int, int] = DEFAULT_POINTS) -> dict[str, Any]:
     """Forecast each complete season's final points from its first ``cut`` matchdays, and score against the final table.
@@ -1538,12 +1583,14 @@ def season_backtest(seasons: list[tuple[str, list[Match]]], cuts: tuple[int, ...
     its score, prices and xG removed. Five forecasts of each club's final points: pace (points per game times games), last
     season's points (a promoted club gets the mean of the three relegated clubs), the rating model on this season's goals,
     the same with up to ``history_seasons`` earlier seasons, and that with closing prices too (the simulate_season default).
-    Scores per cut: mean absolute error and RMSE of final points over clubs, and Brier scores of the title, top-four and
-    relegation chances for the three simulated models. Figures are measured on the files given.
+    Scores per cut: mean absolute error and RMSE of final points over clubs, 10-90 interval coverage of final points for
+    the three simulated models, and Brier scores of title, top-four and relegation chances. Figures are measured on the
+    files given.
     """
     if len(seasons) < 2:
         raise ValueError("a season backtest needs at least two complete seasons (one earlier season and one to score)")
     rows: list[dict] = []
+    calibration_scores: dict[tuple[int, str], list[float]] = defaultdict(list)
     for si in range(1, len(seasons)):
         label, ms = seasons[si]
         ms = sorted((m for m in ms if m.played), key=lambda m: (m.date or "", m.home))
@@ -1596,6 +1643,22 @@ def season_backtest(seasons: list[tuple[str, list[Match]]], cuts: tuple[int, ...
                     row["brier_title"] = float(np.mean([(by[t]["title"] - (t == champ)) ** 2 for t in teams]))
                     row["brier_top4"] = float(np.mean([(by[t]["top_places"] - (t in top)) ** 2 for t in teams]))
                     row["brier_relegation"] = float(np.mean([(by[t]["relegation"] - (t in bottom)) ** 2 for t in teams]))
+                    expansion = _conformal_expansion(calibration_scores[(k, name)])
+                    scores = [max(by[t]["final"]["p10"] - fin[t], fin[t] - by[t]["final"]["p90"], 0.0)
+                              for t in teams]
+                    widths = [by[t]["final"]["p90"] - by[t]["final"]["p10"] for t in teams]
+                    raw_covered = sum(score == 0.0 for score in scores)
+                    calibrated_covered = sum(score <= expansion for score in scores)
+                    row.update({"band_nominal_coverage": 0.8, "band_covered": int(raw_covered), "band_n": len(teams),
+                                "band_coverage_80": float(raw_covered / len(teams)),
+                                "band_calibration_n": len(calibration_scores[(k, name)]),
+                                "band_expansion_points": expansion,
+                                "band_mean_width": float(np.mean(widths)),
+                                "band_min_width": float(min(widths)),
+                                "band_calibrated_covered": int(calibrated_covered),
+                                "band_calibrated_n": len(teams),
+                                "band_coverage_80_calibrated": float(calibrated_covered / len(teams))})
+                    calibration_scores[(k, name)].extend(scores)
                 rows.append(row)
     if not rows:
         raise ValueError("no complete season could be scored; give full seasons of results")
@@ -1611,6 +1674,25 @@ def season_backtest(seasons: list[tuple[str, list[Match]]], cuts: tuple[int, ...
             for key in ("brier_title", "brier_top4", "brier_relegation"):
                 if all(key in r for r in rs):
                     entry[key] = round(float(np.mean([r[key] for r in rs])), 4)
+            band_rows = [r for r in rs if "band_covered" in r]
+            if band_rows:
+                band_covered = sum(r["band_covered"] for r in band_rows)
+                band_n = sum(r["band_n"] for r in band_rows)
+                calibrated_covered = sum(r["band_calibrated_covered"] for r in band_rows)
+                calibrated_n = sum(r["band_calibrated_n"] for r in band_rows)
+                raw_coverage = band_covered / band_n
+                calibrated_coverage = calibrated_covered / calibrated_n
+                next_expansion, recommend_expansion, next_width_ratio = _recommended_band_expansion(
+                    calibration_scores[(k, name)], raw_coverage, calibrated_coverage,
+                    band_rows[-1]["band_min_width"], len(band_rows))
+                entry.update({"band_nominal_coverage": 0.8, "band_covered": band_covered, "band_n": band_n,
+                              "band_coverage_80": round(raw_coverage, 3),
+                              "band_calibrated_covered": calibrated_covered, "band_calibrated_n": calibrated_n,
+                              "band_coverage_80_calibrated": round(calibrated_coverage, 3),
+                              "band_expansion_candidate_next": _conformal_expansion(calibration_scores[(k, name)]),
+                              "band_expansion_points_next": next_expansion,
+                              "band_expansion_width_ratio_next": next_width_ratio if math.isfinite(next_width_ratio) else None,
+                              "band_expansion_recommended_next": recommend_expansion})
             summary.append(entry)
     paired = []
     for k in cuts:
@@ -1626,6 +1708,12 @@ def season_backtest(seasons: list[tuple[str, list[Match]]], cuts: tuple[int, ...
     return {"summary": summary, "paired": paired, "rows": rows, "cuts": list(cuts),
             "seasons_scored": sorted({r["season"] for r in rows}), "figure_label": "measured on past seasons",
             "method": ("each past season cut after the given matchdays; later matches' scores, prices and xG removed; final "
-                       "points forecast by pace, last season, the rating model on goals, with earlier seasons, and with "
-                       "closing prices too, and pi-ratings (Constantinou and Fenton 2013) with a logit from rating gap to result; scored by final-points MAE and RMSE and by Brier scores of title, top four and "
-                       "relegation")}
+            "points forecast by pace, last season, the rating model on goals, with earlier seasons, and with "
+                       "closing prices too, and pi-ratings (Constantinou and Fenton 2013) with a logit from rating gap to result. "
+                       "Reports raw 10-90 interval coverage and walk-forward coverage after adding the finite-sample 80th "
+                       "percentile of prior-season interval misses to both ends; each expansion is fitted only on earlier "
+                       "seasons, so expected points do not change. The next season uses the expansion only if the walk-forward "
+                       "coverage is more than five percentage points from target, the expansion makes it closer, and the "
+                       "maximum relative interval widening stays within the shared width limit. This is empirical marginal calibration, "
+                       "not a guarantee: clubs within a season are dependent. Also reports final-points MAE and RMSE and "
+                       "Brier scores of title, top four and relegation")}

@@ -2556,7 +2556,22 @@ _MARKET_EVIDENCE_REF = re.compile(
 
 def _without_unmatched_market_evidence(evidence: Any) -> str:
     parts = re.split(r"\s*[;,]\s*", str(evidence or ""))
-    return "; ".join(part.strip() for part in parts if part.strip() and not _MARKET_EVIDENCE_REF.search(part))[:300]
+    kept = [part.strip() for part in parts if part.strip() and not _MARKET_EVIDENCE_REF.search(part)]
+    if kept:
+        return "; ".join(kept)[:300]
+    # A market call can still be the source for a scenario's shift mechanism after its unmatched price claim is removed.
+    # Keep just the fetched-result citation, and only as a fallback when there is no independent source for the shift.
+    refs = []
+    for part in parts:
+        match = re.search(r"\b(?:prediction[_ -]?markets?|market[_ -]?benchmark|web[_ -]?fetch|web[_ -]?research)\s+step\s+\d+\b",
+                          part, re.I)
+        if match:
+            refs.append(match.group(0))
+        else:
+            url = re.search(r"https?://[^\s,;|)]+", part, re.I)
+            if url:
+                refs.append(url.group(0).rstrip(".,;!?)"))
+    return "; ".join(dict.fromkeys(refs))[:300]
 
 
 def _with_matching_market_url(evidence: Any, url: str) -> str:

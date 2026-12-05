@@ -109,8 +109,12 @@ def _row_values(r: dict) -> list[float]:
 
 
 def _misstates(line: str, names: Any, by_team: dict) -> bool:
-    """True when a line about simulated outcomes (points, probabilities, positions) lists three or more teams and the first
-    figure after one of them is no value of that team's simulated row at the figure's written precision."""
+    """True when a line about simulated outcomes gives a named team a figure absent from its simulated row.
+
+    Multi-team prose is checked as before. A single-team bullet is also a typed table row: round 20261206-072851 (EPL)
+    gave Aston Villa, Bournemouth and Brentford invented expected-points figures in separate bullets, so the three-team
+    threshold left every bad row in the answer.
+    """
     import re
     global _OUTCOME_WORDS, _FIGURE
     if _OUTCOME_WORDS is None:
@@ -118,7 +122,9 @@ def _misstates(line: str, names: Any, by_team: dict) -> bool:
                                     r"relegat\w*|final|expected|positions?|median|range)\b", re.I)
         _FIGURE = re.compile(r"(?<![\w.])\d+(?:\.\d+)?")
     hits = list(names.finditer(line))
-    if len({h.group(0) for h in hits}) < 3 or not _OUTCOME_WORDS.search(line):
+    unique = {h.group(0) for h in hits}
+    single_team_bullet = len(unique) == 1 and line.lstrip().startswith(("-", "*", "•"))
+    if (len(unique) < 3 and not single_team_bullet) or not _OUTCOME_WORDS.search(line):
         return False
     for i, h in enumerate(hits):
         row = by_team.get(h.group(0))
@@ -140,9 +146,10 @@ def strip_team_tables(answer: str, history: list[dict]) -> str:
     Round 20261129-150148 (EPL): the composer typed a ten-club table beside the appended one; its figures were invented
     (Brighton's top-places chance 62 per cent against 92.4 simulated) and answer_team_probability ended the mission
     partial. The appended table carries every team's simulated figures, so a second table typed by a model adds only
-    errors. Unchanged when no table will be appended."""
+    errors. If the generated table is already present, keep its rows and still remove false single-team bullets around
+    it. Unchanged when no table will be appended."""
     full = newest_season(history)
-    if not answer or full is None or not table_markdown(history) or HEADER in answer:
+    if not answer or full is None or not table_markdown(history):
         return answer
     teams = [str(r["team"]) for r in full["teams"] if isinstance(r, dict) and r.get("team")]
     if not teams:
@@ -167,7 +174,11 @@ def strip_team_tables(answer: str, history: list[dict]) -> str:
     pointed = False
     for line in answer.splitlines():
         if line.lstrip().startswith("|"):
-            block.append(line)
+            if HEADER in answer:
+                flush()
+                out.append(line)
+            else:
+                block.append(line)
             continue
         flush()
         # Round 20261130-101126 (EPL): the composer typed the contenders as bullet lines ("Chelsea 63.2 (54-72), Newcastle

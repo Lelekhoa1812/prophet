@@ -120,6 +120,60 @@ def test_a_market_sentence_with_no_stored_price_is_blocked():
     assert contracts._market_quotes(words, hist) == []
 
 
+def test_fed_rate_threshold_quote_must_match_its_own_event_outcome():
+    """A price for a different threshold in the same event cannot support this rate outcome."""
+    from prophet_agent.runtime import contracts
+
+    event = {"title": "Fed funds rate after Jan 2027 meeting?", "url": "https://kalshi.com/event/KXFED-27JAN",
+             "ends": "2027-01-27", "coherent": True, "markets": [
+                 {"label": "Above 3.75%", "yes": 0.965, "thin": False},
+                 {"label": "Above 4.25%", "yes": 0.62, "thin": False},
+             ]}
+    hist = [{"kind": "tool", "tool": "prediction_markets", "result": {"as_of": "2026-12-06", "events": [event]}}]
+
+    wrong = ("Higher for longer is a 35% judgement scenario — as of Dec 6, 2026, Kalshi shows a 62% chance of fed funds above "
+             "3.75% after the Jan 2027 meeting.")
+    assert [c["name"] for c in contracts.check_answer(wrong, hist)].count("answer_market_price") == 1
+    fixed = contracts.fix_market_quotes(wrong, hist)
+    assert "96.5% chance of fed funds above 3.75%" in fixed
+    assert "35% judgement" in fixed
+    assert contracts._market_quotes(fixed, hist) == []
+
+    assert contracts._market_quotes(
+        "As of Dec 6, 2026, Kalshi shows a 96.5% chance of fed funds above 3.75% after the Jan 2027 meeting.", hist) == []
+    assert contracts._market_quotes(
+        "Kalshi shows a 62% chance of fed funds above 4.25% after the Jan 2027 meeting.", hist) == []
+    assert [c["name"] for c in contracts.check_answer(
+        "Kalshi shows a 96.5% chance of fed funds above 3.75% after the Mar 2027 meeting.", hist)].count("answer_market_price") == 1
+
+
+def test_spx_bin_prices_must_match_their_own_year_end_market_rows_and_can_be_repaired():
+    """A coincident percentage from another market cannot validate an S&P price bin."""
+    from prophet_agent.runtime import contracts
+
+    spx = {"title": "S&P close price end of 2026?", "url": "https://kalshi.com/markets/kxinxy#2026",
+           "ends": "2026-12-31", "coherent": True, "markets": [
+               {"label": "7,400 to 7,599.99", "yes": 0.255, "thin": False},
+               {"label": "7,600 to 7,799.99", "yes": 0.155, "thin": False},
+               {"label": "7,800 to 7,999.99", "yes": 0.055, "thin": False},
+           ]}
+    unrelated = {"title": "Unrelated contract", "url": "https://kalshi.com/markets/other",
+                 "markets": [{"label": "Outcome A", "yes": 0.221, "thin": False},
+                             {"label": "Outcome B", "yes": 0.187, "thin": False}]}
+    hist = [{"kind": "tool", "tool": "prediction_markets",
+             "result": {"as_of": "2026-12-06", "events": [spx, unrelated]}}]
+    wrong = ("Prediction markets (Kalshi, 2026-12-06): S&P 500 year-end 2026 bins "
+             "7,400–7,599 (25.5%), 7,600–7,799 (22.1%), 7,800–7,999 (18.7%).")
+
+    assert [c["name"] for c in contracts.check_answer(wrong, hist)].count("answer_market_price") == 1
+    fixed = contracts.fix_market_quotes(wrong, hist)
+    assert "7,600–7,799 (15.5%)" in fixed and "7,800–7,999 (5.5%)" in fixed
+    assert contracts._market_quotes(fixed, hist) == []
+    right = ("Prediction markets (Kalshi, 2026-12-06): S&P 500 year-end 2026 bins "
+             "7,400–7,599 (25.5%), 7,600–7,799 (15.5%), 7,800–7,999 (5.5%).")
+    assert contracts._market_quotes(right, hist) == []
+
+
 def _km(ticker, label, bid, ask, vol, close="2026-12-09T18:55:00Z"):
     return {"ticker": ticker, "yes_sub_title": label, "yes_bid_dollars": str(bid), "yes_ask_dollars": str(ask),
             "last_price_dollars": str(ask), "volume_fp": str(vol), "status": "active", "expected_expiration_time": close,

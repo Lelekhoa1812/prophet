@@ -8,8 +8,8 @@ Logic: the complete seasons before the current one are fetched from football-dat
 league; the current season is the one that started in August of this year, or of last year before August), and
 forecast.sports.season_backtest cuts each after the given matchdays, forecasts every club's final points by pace, last season,
 and the rating model on goals, with earlier seasons, and with closing prices, and scores the forecasts against the final
-table. The harness runs it once for a league-table goal; the planner can also call it. Every figure is measured on the
-fetched files.
+table. It also measures held-out coverage of each simulated club-level 10-90 final-points interval. The harness runs it
+once for a league-table goal; the planner can also call it. Every figure is measured on the fetched files.
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ ALLOWED = {"league", "seasons", "cuts"}
 LEAGUES = {"E0": "English Premier League", "E1": "English Championship", "SP1": "La Liga", "D1": "Bundesliga",
            "I1": "Serie A", "F1": "Ligue 1", "SC0": "Scottish Premiership", "N1": "Eredivisie"}
 BASE = "https://football-data.co.uk/mmz4281/{code}/{league}.csv"    # the www host answers with a redirect to this one
-DEFAULT_SEASONS = 6
+DEFAULT_SEASONS = 10
 MAX_SEASONS = 10
 
 
@@ -80,15 +80,26 @@ def observe(result: dict) -> dict:
     for s in result.get("summary", []):
         extra = ", ".join(f"{k.replace('brier_', 'Brier ')} {s[k]}" for k in ("brier_title", "brier_top4", "brier_relegation")
                           if k in s)
+        band = ""
+        if "band_coverage_80" in s:
+            band = (f"; raw 10-90 final-points coverage {s['band_coverage_80']:.1%} "
+                    f"({s['band_covered']}/{s['band_n']}); prior-season walk-forward expansion coverage "
+                    f"{s['band_coverage_80_calibrated']:.1%} "
+                    f"({s['band_calibrated_covered']}/{s['band_calibrated_n']}); next expansion "
+                    f"{s['band_expansion_points_next']:.1f} points per side "
+                    f"({'recommended' if s['band_expansion_recommended_next'] else 'raw band kept'})")
         lines.append(f"after matchday {s['cut']}: {s['model']} final-points MAE {s['mae']} (RMSE {s['rmse']}) over "
-                     f"{s['seasons']} seasons" + (f"; {extra}" if extra else ""))
+                     f"{s['seasons']} seasons" + (f"; {extra}" if extra else "") + band)
     paired = [f"after matchday {p['cut']}: the rating model with history and prices beat {p['against']} in {p['wins']} of "
               f"{p['seasons']} seasons (MAE {p['mae_gain_pct']:+.1f}%)" for p in result.get("paired", [])]
     return {"league": result.get("league_name"), "seasons_scored": result.get("seasons_scored"), "summary": lines,
             "paired": paired, "missing": [f"{m['season']}: {m['reason']}" for m in result.get("missing", [])],
             "figure_label": result.get("figure_label"), "method": result.get("method"), "sources": result.get("sources"),
-            "next": ("state the final-points MAE at the cut nearest this season's matchday, and the paired wins, beside the "
-                     "simulated table; quote each club's own range, never a sum of ranges")}
+            "next": ("at the cut nearest this season's matchday, report raw and prior-season walk-forward calibrated "
+                     "10-90 final-points coverage with counts; pass band_expansion_points_next from history_market to "
+                     "simulate_season before quoting its final ranges. Also report MAE and paired wins. The expansion "
+                     "widens both interval ends, leaves expected points fixed, and is an empirical estimate because "
+                     "clubs and seasons are dependent; quote each club's own range, never a sum of ranges.")}
 
 
 def league_backtest_tool(get: Callable[[str], bytes] | None = None, today: Callable[[], dt.date] | None = None) -> Tool:
@@ -104,8 +115,13 @@ LEAGUE_BACKTEST_SPEC = {
     "description": "Score the season simulator on the league's past complete seasons (fetched from football-data.co.uk): each "
                    "season is cut after the given matchdays and every club's final points are forecast by points pace, last "
                    "season's points, and the rating model (goals only; with earlier seasons; with earlier seasons and closing "
-                   "prices, the simulate_season default). Returns final-points MAE and RMSE per model and cut, Brier scores of "
-                   "title, top-four and relegation chances, and paired wins. Quote these beside a simulated final table.",
+                   "prices, the simulate_season default). Returns MAE and RMSE, raw held-out coverage, and walk-forward "
+                   "coverage after a finite-sample 80th-percentile expansion fitted only on earlier seasons. It also "
+                   "returns the next expansion only when held-out coverage is more than five percentage points from 80%, "
+                   "the expansion moves it closer, and the maximum width ratio stays within the shared calibration limit. "
+                   "Pass a recommended value as band_expansion_points to simulate_season; expected points do not change. "
+                   "Brier scores, paired wins, and the dependent club-season sample size are included. Quote raw and "
+                   "calibrated coverage beside the table.",
     "args": {"league": f"optional football-data.co.uk league code, one of {sorted(LEAGUES)}; default E0 (Premier League)",
              "seasons": f"optional number of complete past seasons, 2 to {MAX_SEASONS}; default {DEFAULT_SEASONS}",
              "cuts": "optional list of matchdays to cut each season after, for example [8, 12, 19]"},

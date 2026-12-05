@@ -567,3 +567,100 @@ def test_the_checklist_names_the_best_rule_not_naive_or_drift():
     items = contracts.progress([bt_obs, fc_obs], run_root=None)
     gate = [it for it in items if "more accurate than TimesFM" in it["item"]]
     assert gate and "'mean_last_season'" in gate[0]["item"] and "'naive' or 'drift'" not in gate[0]["item"]
+
+
+def test_the_sports_checklist_requires_recommended_walk_forward_band_expansion():
+    from prophet_agent.runtime import contracts
+
+    history = [
+        {"kind": "tool", "tool": "league_backtest", "args": {"league": "E0"}, "result": {
+            "summary": [{"cut": 12, "model": "history_market", "band_expansion_recommended_next": True,
+                         "band_expansion_points_next": 2.0}]}},
+        {"kind": "tool", "tool": "download_web_data", "result": {"columns": ["home", "away"]}},
+    ]
+    items = contracts.progress(history, run_root=None)
+    calibration = [it for it in items if "walk-forward band expansion" in it["item"]]
+    assert calibration and calibration[0]["status"] == "todo"
+
+    history.append({"kind": "tool", "tool": "simulate_season", "args": {}, "result": {
+        "settings": {"n_played": 130, "band_expansion_points": 0.0},
+        "teams": [{"team": f"Club {i}"} for i in range(20)]}})
+    items = contracts.progress(history, run_root=None)
+    calibration = [it for it in items if "walk-forward band expansion" in it["item"]]
+    assert calibration and calibration[0]["status"] == "todo"
+    assert "2.0" in calibration[0]["detail"]
+
+    history[-1]["args"]["band_expansion_points"] = 2.0
+    history[-1]["result"]["settings"]["band_expansion_points"] = 2.0
+    items = contracts.progress(history, run_root=None)
+    calibration = [it for it in items if "walk-forward band expansion" in it["item"]]
+    assert calibration and calibration[0]["status"] == "done"
+
+
+def test_answer_check_blocks_epl_ranges_when_recommended_expansion_was_not_applied():
+    from prophet_agent.runtime import contracts
+
+    history = [
+        {"kind": "tool", "tool": "league_backtest", "args": {"league": "E0"}, "result": {
+            "summary": [{"cut": 12, "model": "history_market", "band_expansion_recommended_next": True,
+                         "band_expansion_points_next": 2.0}]}},
+        {"kind": "tool", "tool": "simulate_season", "args": {}, "result": {
+            "settings": {"n_played": 130, "band_expansion_points": 0.0},
+            "teams": [{"team": f"Club {i}"} for i in range(20)]}},
+    ]
+    checks = contracts.check_answer("The EPL final-points ranges use the simulation.", history, goal="EPL 2026/27")
+    check = next((c for c in checks if c["name"] == "sports_band_expansion_applied"), None)
+    assert check and check["ok"] is False and "2.0" in check["detail"]
+
+    history[-1]["args"]["band_expansion_points"] = 2.0
+    history[-1]["result"]["settings"]["band_expansion_points"] = 2.0
+    checks = contracts.check_answer("The EPL final-points ranges use the simulation.", history, goal="EPL 2026/27")
+    check = next((c for c in checks if c["name"] == "sports_band_expansion_applied"), None)
+    assert check and check["ok"] is True
+
+
+def test_sports_band_check_uses_the_nearest_cut_not_another_cut_recommendation():
+    from prophet_agent.runtime import contracts
+
+    history = [
+        {"kind": "tool", "tool": "league_backtest", "result": {"summary": [
+            {"cut": 12, "model": "history_market", "band_expansion_recommended_next": False,
+             "band_expansion_points_next": 0.0},
+            {"cut": 19, "model": "history_market", "band_expansion_recommended_next": True,
+             "band_expansion_points_next": 2.0},
+        ]}},
+        {"kind": "tool", "tool": "simulate_season", "args": {"band_expansion_points": 0.0}, "result": {
+            "settings": {"n_played": 130, "band_expansion_points": 0.0},
+            "teams": [{"team": f"Club {i}"} for i in range(20)]}},
+    ]
+    checks = contracts.check_answer("The EPL final-points ranges use the simulation.", history, goal="EPL 2026/27")
+    assert not any(c["name"] == "sports_band_expansion_applied" for c in checks)
+    items = contracts.progress(history, run_root=None)
+    calibration = [it for it in items if "walk-forward band expansion" in it["item"]]
+    assert calibration and calibration[0]["status"] == "done"
+    assert "cut 12" in calibration[0]["detail"]
+
+
+def test_answer_does_not_call_the_raw_timesfm_band_the_delivered_combination_band():
+    from prophet_agent.runtime import contracts
+
+    history = [
+        {"kind": "tool", "tool": "backtest_series", "step": 13, "result": {
+            "horizon": 60, "n_origins": 7, "timesfm_range_coverage_80": 0.645}},
+        {"kind": "tool", "tool": "calibrate_intervals", "step": 17,
+         "error": "4 past windows; calibration needs at least 6"},
+        {"kind": "tool", "tool": "forecast_report", "step": 15, "args": {"centre": "combination"},
+         "result": {"combination": {"band": {"coverage_scored": 0.8180555556,
+                                                "calibration": {"windows": 84}}}}},
+    ]
+    answer = ("- The backtest uses only 7 origins, so the delivered 10–90% band is uncalibrated. "
+              "In the backtest the band held 64% of outcomes (target 80%).")
+
+    check = next((c for c in contracts.check_answer(answer, history)
+                  if c["name"] == "answer_band_coverage_matches_report"), None)
+    assert check and not check["ok"] and "81.8%" in check["detail"]
+    fixed = contracts.fix_delivered_band_coverage(answer, history)
+    assert "standalone TimesFM 10–90% band" in fixed and "64.5%" in fixed
+    assert "delivered combination band covered 81.8%" in fixed and "84 rolling windows" in fixed
+    assert not any(c["name"] == "answer_band_coverage_matches_report"
+                   for c in contracts.check_answer(fixed, history))

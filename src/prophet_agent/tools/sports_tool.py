@@ -9,6 +9,7 @@ openfootball football.json is parsed by forecast.sports. The full result is kept
 from __future__ import annotations
 
 import json
+import math
 import re
 from pathlib import Path
 from typing import Any
@@ -22,7 +23,7 @@ MAX_SIMS = 100_000
 ALLOWED = {"sport", "results", "history", "source", "fixtures", "teams", "simulations", "seed", "points", "half_life_days",
            "prior_sd", "relegation_places", "top_places", "playoff_places", "games_per_team", "backtest", "xg_weight",
            "adjustments", "outright", "outright_source",
-           "market_weight", "availability"}
+           "market_weight", "availability", "band_expansion_points"}
 
 
 # A football-data.co.uk season file. Every season of a league lands under the same name (E0.csv), so a mission cannot hold
@@ -315,6 +316,10 @@ def _simulate(args: dict, _key: str, datasets: dict[str, Path], fetch_history=No
     prior_sd = args.get("prior_sd", DEFAULT_PRIOR_SD)
     if not isinstance(prior_sd, (int, float)) or isinstance(prior_sd, bool) or prior_sd <= 0:
         raise ValueError("prior_sd must be a positive number")
+    band_expansion = args.get("band_expansion_points", 0.0)
+    if (not isinstance(band_expansion, (int, float)) or isinstance(band_expansion, bool)
+            or not math.isfinite(band_expansion) or band_expansion < 0):
+        raise ValueError("band_expansion_points must be a finite nonnegative number")
     games = args.get("games_per_team")
     if games is not None:
         games = _int(args, "games_per_team", 0, 1, 200)
@@ -348,7 +353,8 @@ def _simulate(args: dict, _key: str, datasets: dict[str, Path], fetch_history=No
         half_life_days=None if half_life is None else float(half_life), prior_sd=float(prior_sd),
         teams_of_interest=teams, relegation_places=_int(args, "relegation_places", 3, 0, 10),
         top_places=_int(args, "top_places", 4, 0, 10), playoff_places=_int(args, "playoff_places", 8, 1, 30),
-        games_per_team=games, backtest=backtest, history=history, adjustments=adjustments + auto_adj, **weights)
+        games_per_team=games, backtest=backtest, history=history, adjustments=adjustments + auto_adj,
+        band_expansion_points=float(band_expansion), **weights)
     if args.get("outright") is not None:
         if not isinstance(args["outright"], dict):
             raise ValueError("outright must be {title|top_places|relegation: {club: decimal odds or probability}}")
@@ -592,7 +598,8 @@ def observe_simulate(result: dict, teams_of_interest: list | None = None) -> dic
     if isinstance(result.get("settings"), dict):    # the fields an answer cites; the rest stay in the full result
         out["settings"] = {k: v for k, v in result["settings"].items()
                            if k in ("model", "n_played", "n_remaining", "n_sims", "points_rule", "games_per_team",
-                                    "signals", "xg_weight", "market_weight", "adjustments", "half_life_days", "prior_sd")}
+                                    "signals", "xg_weight", "market_weight", "adjustments", "half_life_days", "prior_sd",
+                                    "band_expansion_points")}
     if isinstance(out.get("auto_availability"), dict):    # the largest shifts only; every club and player stays in the full result
         av = out["auto_availability"]
         out["auto_availability"] = {**{k: v for k, v in av.items() if k != "clubs"},
@@ -667,7 +674,9 @@ SIMULATE_SEASON_SPEC = {
                    "games_per_team per team. Returns per team: final total (median, 10 and 90 per cent), probability of the title, "
                    "top places, relegation (football) or the playoff line (win_loss, per group when a group column is given), "
                    "points or wins paths for teams of interest, and a backtest against equal odds and simple rules with "
-                   "measured verdicts. Each team's range stands alone; never add ranges across teams. Figures are simulated "
+                   "measured verdicts. A supplied band_expansion_points value widens each team's 10-90 final-total range by "
+                   "that many points or wins on each side without changing expected totals or outcome probabilities. Each "
+                   "team's range stands alone; never add ranges across teams. Figures are simulated "
                    "from fitted ratings. Football ratings are only as good as their signals: this season's goals alone "
                    "after a dozen matches mostly measure luck. Give earlier seasons as history and a results file with "
                    "expected goals and bookmaker prices (football-data.co.uk/mmz4281/<YYZZ>/E0.csv, for example 2627 for "
@@ -708,6 +717,10 @@ SIMULATE_SEASON_SPEC = {
         "points": "[win, draw, loss] points, football only (default [3, 1, 0])",
         "half_life_days": "time-decay half life in days, or null for none (default 365; with no dates, in matches)",
         "prior_sd": "prior standard deviation of a team rating (default 0.5)",
+        "band_expansion_points": "optional finite nonnegative amount from the matching cut and model in league_backtest; added "
+                                 "to both ends of each final-total interval, leaving expected totals and probabilities fixed. "
+                                 "When the matching history_market backtest recommends an expansion, pass that exact value; "
+                                 "the finish check verifies it was applied",
         "relegation_places": "bottom places relegated, football (default 3)",
         "top_places": "places counted as top, football (default 4)",
         "playoff_places": "places in the playoff line, win_loss, per group (default 8)",

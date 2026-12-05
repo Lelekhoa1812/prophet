@@ -192,6 +192,23 @@ def test_unmatched_market_downgrade_removes_unsupported_price_claims():
     assert 'lower real yields support gold' in repaired['why']
 
 
+def test_market_downgrade_keeps_a_cited_tool_result_as_scenario_shift_evidence():
+    """The market source can support the scenario rationale after its unmatched price claim is removed."""
+    market = _market_event('Fed funds rate after Jan 2027 meeting', 'Above 3.25%', yes=.97)
+    call = {'kind': 'tool', 'tool': 'scenario_forecast', 'result': {'forecast': {}}, 'args': {'pack': 'p', 'scenarios': [{
+        'name': 'Fed holds rates higher for longer', 'probability': .3, 'probability_source': 'market',
+        'evidence': 'prediction_markets step 1',
+        'why': 'Kalshi prices rates above 3.25% through Jan 2027; higher-for-longer compresses equity multiples',
+    }]}}
+    fixed = pq.market_source_fix([market, call])
+    assert fixed is not None
+    repaired = fixed['scenarios'][0]
+    assert repaired['probability_source'] == 'judgement'
+    assert repaired['evidence'] == 'prediction_markets step 1'
+    assert 'Kalshi prices' not in repaired['why']
+    assert 'higher-for-longer compresses equity multiples' in repaired['why']
+
+
 def test_matching_market_quote_reconciles_conflicting_rationale_even_when_price_is_unchanged():
     market, call = _live_rba_string_market_history(probability=.012)
     call['args']['scenarios'][0]['why'] = (

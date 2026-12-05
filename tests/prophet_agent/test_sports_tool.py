@@ -68,6 +68,21 @@ def test_tool_is_reproducible_for_the_same_seed(tmp_path):
     assert a["teams"] == b["teams"]
 
 
+def test_tool_passes_a_backtest_band_expansion_to_the_live_table(tmp_path):
+    files, _ = _write_league(tmp_path)
+    tool = simulate_season_tool(files)
+    common = {"results": "results.csv", "fixtures": "fixtures.csv", "simulations": 200, "seed": 11,
+              "backtest": False}
+    raw = _call(tool, common)
+    widened = _call(tool, {**common, "band_expansion_points": 2.0})
+    raw_by = {r["team"]: r for r in raw["teams"]}
+    wide_by = {r["team"]: r for r in widened["teams"]}
+    for team in raw_by:
+        assert wide_by[team]["expected_final"] == raw_by[team]["expected_final"]
+        assert wide_by[team]["final"]["p10"] <= raw_by[team]["final"]["p10"]
+        assert wide_by[team]["final"]["p90"] >= raw_by[team]["final"]["p90"]
+
+
 def test_tool_reads_an_openfootball_json_file(tmp_path):
     # 4 teams, double round robin (24 matches); the last two have no score and are the remaining fixtures
     teams = ["Alpha", "Beta", "Gamma", "Delta"]

@@ -1080,6 +1080,66 @@ def match_results_landed(obs: list) -> bool:
     return False
 
 
+def _sports_band_expansion_status(obs: list[dict]) -> dict | None:
+    """Check the latest season simulation against its matching prior-season interval recommendation.
+
+    The league backtest is evidence for the next forecast only when the cut and model match. If that backtest recommends
+    a widening, keep the planner's forecast tied to the measured expansion instead of relying on a prompt-only instruction.
+    """
+    backtests = [(i, _ok_result(h, "league_backtest")) for i, h in enumerate(obs)]
+    backtests = [(i, r) for i, r in backtests if isinstance(r, dict)]
+    if not backtests:
+        return None
+    backtest_index, backtest = backtests[-1]
+    summary = backtest.get("summary")
+    if not isinstance(summary, list):
+        return None
+    history_market = [r for r in summary if isinstance(r, dict) and r.get("model") == "history_market"
+                      and _is_int(r.get("cut"))]
+    if not history_market:
+        return None
+
+    simulations = [(i, h, _ok_result(h, "simulate_season")) for i, h in enumerate(obs)
+                   if i > backtest_index and isinstance(_ok_result(h, "simulate_season"), dict)]
+    if not simulations:
+        candidates = [r for r in history_market if r.get("band_expansion_recommended_next") is True]
+        if not candidates:
+            return None
+        suggested = ", ".join(f"{float(r['band_expansion_points_next']):.1f} points at cut {r['cut']}"
+                               for r in candidates if _finite(r.get("band_expansion_points_next")) is not None)
+        return {"required": True, "applied": False,
+                "detail": ("the league backtest recommends a prior-season widening "
+                           f"({suggested or 'for a tested cut'}); run simulate_season after the backtest and pass the "
+                           "recommendation for the cut nearest the current matchday")}
+
+    _sim_index, sim_obs, simulation = simulations[-1]
+    settings = simulation.get("settings") if isinstance(simulation.get("settings"), dict) else {}
+    n_played = _finite(settings.get("n_played"))
+    teams = simulation.get("teams")
+    n_teams = len(teams) if isinstance(teams, list) else 0
+    if n_played is None or n_teams <= 0:
+        return None
+    current_matchday = int(math.floor((2 * n_played / n_teams) + 0.5))
+    chosen = min(history_market, key=lambda r: (abs(r["cut"] - current_matchday), r["cut"]))
+    if chosen.get("band_expansion_recommended_next") is not True:
+        return {"required": False, "applied": True,
+                "detail": (f"the matching history_market backtest cut {chosen['cut']} did not recommend a widening; "
+                           "the raw interval is retained")}
+    expected = _finite(chosen.get("band_expansion_points_next"))
+    if expected is None or expected < 0:
+        return None
+    actual = _finite(settings.get("band_expansion_points"))
+    if actual is None:
+        actual = _finite((sim_obs.get("args") or {}).get("band_expansion_points"))
+    applied = actual is not None and math.isclose(actual, expected, rel_tol=0.0, abs_tol=1e-6)
+    applied_text = (f"the simulation applied {actual:.1f} points per side" if actual is not None else
+                    "the simulation did not record an applied expansion")
+    return {"required": True, "applied": applied,
+            "detail": (f"the matching history_market backtest cut is {chosen['cut']} (nearest to matchday "
+                       f"{current_matchday}) and recommends {expected:.1f} points per side; "
+                       + applied_text)}
+
+
 def progress(history, *, run_root=None, wants_files: bool = False, external: bool = False, asks: bool = False) -> list[dict]:
     """The mission checklist: what a finished forecast needs, each item done or still to do, from the evidence alone.
 
@@ -1109,6 +1169,12 @@ def progress(history, *, run_root=None, wants_files: bool = False, external: boo
         items.append({"item": "simulate the rest of the season from the match results (simulate_season, results naming the "
                               "downloaded file; its backtest compares the model with equal odds, the home rate and Elo)",
                       "status": "done" if simulated else "todo"})
+        band_status = _sports_band_expansion_status(obs)
+        if band_status is not None:
+            items.append({"item": "apply the matching history_market walk-forward band expansion when the league backtest "
+                                  "recommends one",
+                          "status": "done" if band_status["applied"] else "todo",
+                          "detail": band_status["detail"]})
         first = next((it for it in items if it["status"] == "todo"), None)
         if first is not None:
             first["next"] = True
@@ -2675,6 +2741,13 @@ def _team_probabilities(text: str, obs: list) -> list[dict]:
             # Round 20261202-211132 (EPL): "## Outside context" followed a club's rows, and a Bank of England line ("inflation about 5%
             # by mid-2027") was read as Arsenal's probability. A heading ends the club's section; its own text may name another.
             team = None
+        if line.lstrip().startswith("|") and not pattern.search(line):
+            cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+            if not cells or not all(re.fullmatch(r"[:\- ]*", cell) for cell in cells):
+                # A table owns its probability context. In particular, the later market-price table must not inherit
+                # "Title" / "Top places" from the generated simulation table above it (round 20261206-072851, EPL).
+                section_prob = (bool(_PROB_WORDS.search(line))
+                               and not bool(re.search(r"\b(?:market|prices?|odds|implied)\b", line, re.I)))
         # Round 13 (NBA): "- San Antonio Spurs: 15 -> 46 [41-52], 74%" under a legend line that says "playoff probability";
         # the row itself carries no probability word.
         section_prob = section_prob or bool(_PROB_WORDS.search(line) and not pattern.search(line))
@@ -2869,6 +2942,86 @@ _CUT_FOLLOWING_PROBABILITY = re.compile(r"\bhave\s+(?:a\s+)?(?P<p>\d{1,3}(?:\.\d
 _CUT_EVENT = re.compile(r"\b(?:cuts?|cutting)\b", re.I)
 _FED_MONTH = re.compile(r"\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(?:\d{1,2},?\s+)?(20\d{2})\b", re.I)
 
+# A threshold market's price belongs to that exact threshold. A percentage from another outcome in the same event must not
+# validate a paraphrase such as "62% chance of fed funds above 3.75%" when 62% prices "above 4.25%".
+_FED_THRESHOLD_PROBABILITY = re.compile(r"(?P<p>\d{1,3}(?:\.\d+)?)\s*%\s*(?:probability|chance|odds)\b", re.I)
+_FED_THRESHOLD = re.compile(r"(?P<direction>above|over|greater\s+than|below|under|less\s+than|at\s+least|at\s+most|>=|<=|>|<)\s*"
+                            r"(?P<level>\d+(?:\.\d+)?)\s*%", re.I)
+_FED_THRESHOLD_LABEL = re.compile(r"\b(?P<direction>above|over|greater\s+than|below|under|less\s+than|at\s+least|at\s+most|>=|<=|>|<)\s*"
+                                  r"(?P<level>\d+(?:\.\d+)?)\s*%", re.I)
+
+
+def _threshold_direction(value: str) -> str:
+    direction = re.sub(r"\s+", " ", value.strip().lower())
+    if direction in {"above", "over", "greater than", ">"}:
+        return "above"
+    if direction in {"below", "under", "less than", "<"}:
+        return "below"
+    if direction in {"at least", ">="}:
+        return "at least"
+    if direction in {"at most", "<="}:
+        return "at most"
+    return direction
+
+
+def _fed_threshold_market_claims(text: str, obs: list) -> list[dict]:
+    """Require a Fed funds probability claim to match the quoted threshold and, when stated, meeting month."""
+    from prophet_agent.runtime import market_block
+
+    events = market_block._events(obs)
+    if not events:
+        return []
+    for unit in grounding.sentences(text):
+        # Split on comparison separators first, so "judgement" in one clause cannot exempt the market quote after it.
+        for clause in re.split(r"[|;—–]", unit):
+            if (not (_MARKET_WORDS.search(clause) or _FED_CUT_MARKET.search(clause)) or _NOT_MARKET.search(clause)
+                    or _OUTSIDE_ITEM.match(clause)
+                    or not re.search(r"\b(?:fed(?:eral)? funds(?:\s+rate)?|policy rate|interest rate)\b", clause, re.I)):
+                continue
+            probabilities = list(_FED_THRESHOLD_PROBABILITY.finditer(clause))
+            thresholds = list(_FED_THRESHOLD.finditer(clause))
+            # Multiple claims in one sentence need clause-level pairing. Leave those to the existing outcome-label check rather
+            # than guessing which price belongs to which threshold.
+            if len(probabilities) != 1 or len(thresholds) != 1:
+                continue
+            probability, threshold = probabilities[0], thresholds[0]
+            direction = _threshold_direction(threshold.group("direction"))
+            level = float(threshold.group("level"))
+            months = list(_FED_MONTH.finditer(clause))
+            month = min(months, key=lambda match: abs(match.start() - threshold.start())) if months else None
+            candidates: list[float] = []
+            for _, event in events:
+                event_text = str(event.get("title") or "")
+                event_month = _FED_MONTH.search(event_text)
+                if month:
+                    if (not event_month or event_month.group(1)[:3].lower() != month.group(1)[:3].lower()
+                            or event_month.group(2) != month.group(2)):
+                        continue
+                if not re.search(r"\b(?:fed(?:eral)? funds(?:\s+rate)?|policy rate|interest rate)\b", event_text, re.I):
+                    continue
+                for market in event.get("markets") or []:
+                    if not isinstance(market, dict) or market.get("thin") or not isinstance(market.get("yes"), (int, float)):
+                        continue
+                    label = str(market.get("label") or market.get("question") or "")
+                    quoted = _FED_THRESHOLD_LABEL.search(label)
+                    if (quoted and _threshold_direction(quoted.group("direction")) == direction
+                            and abs(float(quoted.group("level")) - level) < 1e-9):
+                        candidates.append(100 * float(market["yes"]))
+            # Without a dated event, the text must identify one unambiguous price across the fetched events.
+            expected = sorted({round(value, 6) for value in candidates})
+            if expected and all(_matches_value(probability.group("p"), value) for value in expected):
+                continue
+            if not expected:
+                detail = "no liquid fetched Fed funds market has that threshold for the stated meeting"
+            else:
+                shown = ", ".join(f"{value:.1f}%" for value in expected)
+                detail = f"the matching Fed funds threshold is priced at {shown}, not {probability.group('p')}%"
+            return [_check("answer_market_price", False,
+                           f"the answer gives {probability.group('p')}% as the probability of the Fed funds rate being "
+                           f"{direction} {level:g}% ({clause.strip()[:140]}), but {detail}; use the matching price or leave the "
+                           "figure out")]
+    return []
+
 
 def _fed_cut_market_claims(text: str, obs: list) -> list[dict]:
     """Require an actual cut contract for an explicit market probability of cuts."""
@@ -2916,10 +3069,175 @@ def _fed_cut_market_claims(text: str, obs: list) -> list[dict]:
     return []
 
 
+_MARKET_RANGE = re.compile(r"(?P<lo>\$?\d[\d,]*(?:\.\d+)?)\s*(?:to|[-–—])\s*(?P<hi>\$?\d[\d,]*(?:\.\d+)?)", re.I)
+_MARKET_RANGE_PRICE = re.compile(
+    r"(?P<lo>\$?\d[\d,]*(?:\.\d+)?)\s*(?:to|[-–—])\s*(?P<hi>\$?\d[\d,]*(?:\.\d+)?)"
+    r"\s*(?:\(\s*(?P<pct>\d{1,3}(?:\.\d+)?)\s*%\s*\)|(?::|=)\s*(?P<pct_alt>\d{1,3}(?:\.\d+)?)\s*%)", re.I)
+
+
+def _market_range_key(text: str) -> tuple[int | float, int | float] | None:
+    """A bracket's endpoints, accepting prose that drops a market's trailing .99 cents."""
+    match = _MARKET_RANGE.search(text)
+    if not match:
+        return None
+
+    def endpoint(raw: str) -> int | float:
+        value = float(raw.replace("$", "").replace(",", ""))
+        whole = math.floor(value)
+        # Kalshi index bins commonly print 7,400 to 7,599.99 while answers shorten the upper bound to 7,599.
+        return whole if 0.98 <= value - whole < 1 else round(value, 2)
+
+    lo, hi = endpoint(match.group("lo")), endpoint(match.group("hi"))
+    return (lo, hi) if hi > lo else None
+
+
+def _market_range_words(text: str) -> set[str]:
+    """Topic words for identifying the asset, excluding generic market and range wording."""
+    low = text.lower()
+    low = re.sub(r"\bs\s*&\s*p(?:\s*500)?\b|\bsp\s*500\b", " spx ", low)
+    stop = {"market", "markets", "prediction", "kalshi", "polymarket", "price", "prices", "close", "closing",
+            "end", "year", "yearend", "bin", "bins", "range", "ranges", "what", "will", "the", "at", "of", "in",
+            "to", "for", "on", "as", "by", "a", "an", "and", "or", "from", "this", "that", "is", "are"}
+    return {word for word in re.findall(r"[a-z]+", low) if word not in stop}
+
+
+def _market_range_scope(text: str) -> tuple | None:
+    months = {"jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3, "apr": 4,
+              "april": 4, "may": 5, "jun": 6, "june": 6, "jul": 7, "july": 7, "aug": 8,
+              "august": 8, "sep": 9, "sept": 9, "september": 9, "oct": 10, "october": 10,
+              "nov": 11, "november": 11, "dec": 12, "december": 12}
+    month = re.search(r"\b(" + "|".join(sorted(months, key=len, reverse=True)) + r")\.?\s+(20\d{2})\b", text, re.I)
+    if month:
+        return ("month", months[month.group(1).lower().rstrip(".")], int(month.group(2)))
+    year = re.search(r"\b(20\d{2})\b", text)
+    return ("year", int(year.group(1))) if year else None
+
+
+def _market_range_context_matches(unit: str, event: dict) -> bool:
+    """Require the same asset and stated year/month, and honor a named market venue."""
+    title = str(event.get("title") or "")
+    if not title or not (_market_range_words(unit) & _market_range_words(title)):
+        return False
+    claim_scope, event_scope = _market_range_scope(unit), _market_range_scope(title)
+    if event_scope is None:
+        for raw in (event.get("ends"),):
+            if isinstance(raw, str) and re.fullmatch(r"20\d{2}-\d{2}-\d{2}", raw):
+                event_scope = ("year", int(raw[:4]))
+                break
+    if claim_scope != event_scope:
+        return False
+    low = (str(event.get("url") or "") + " " + title).lower()
+    provider = next((name for name in ("kalshi", "polymarket") if re.search(rf"\b{name}\b", unit, re.I)), None)
+    return provider is None or provider in low
+
+
+def _market_range_price_check(text: str, obs: list) -> list[dict]:
+    """Check every quoted bracket against that range in the matching dated market event."""
+    if not text or not _MARKET_WORDS.search(text):
+        return []
+    from prophet_agent.runtime import market_block
+
+    events = market_block._events(obs)
+    for unit in grounding.sentences(text):
+        if not _MARKET_WORDS.search(unit) or _NOT_MARKET.search(unit) or _OUTSIDE_ITEM.match(unit):
+            continue
+        for claim in _MARKET_RANGE_PRICE.finditer(unit):
+            key = _market_range_key(claim.group(0))
+            if key is None:
+                continue
+            candidates: list[float] = []
+            relevant = False
+            for _, event in events:
+                if event.get("coherent") is False or not _market_range_context_matches(unit, event):
+                    continue
+                rows = event.get("markets") or []
+                if any(_market_range_key(str(row.get("label") or row.get("question") or "")) is not None
+                       for row in rows if isinstance(row, dict)):
+                    relevant = True
+                for row in rows:
+                    if (not isinstance(row, dict) or row.get("thin")
+                            or not isinstance(row.get("yes"), (int, float)) or isinstance(row.get("yes"), bool)):
+                        continue
+                    if _market_range_key(str(row.get("label") or row.get("question") or "")) == key:
+                        candidates.append(round(100 * float(row["yes"]), 6))
+            if not relevant:
+                continue
+            expected = sorted(set(candidates))
+            token = claim.group("pct") or claim.group("pct_alt")
+            if expected and len(expected) == 1 and _matches_value(token, expected[0]):
+                continue
+            if len(expected) > 1:
+                detail = "the matching fetched market rows disagree at " + ", ".join(f"{p:g}%" for p in expected)
+            elif expected:
+                detail = f"the matching bin is priced at {expected[0]:g}%, not {token}%"
+            else:
+                detail = "no liquid fetched row prices that bin"
+            return [_check("answer_market_price", False,
+                           f"the answer gives {token}% for the market range {claim.group('lo')} to {claim.group('hi')} "
+                           f"({unit.strip()[:120]}), but {detail}; use that bin's price or leave the figure out")]
+    return []
+
+
+def _fix_market_range_quotes(text: str, obs: list) -> str:
+    """Correct a dated market-range quote only when one liquid row gives an unambiguous price."""
+    if not text:
+        return text
+    from prophet_agent.runtime import market_block
+
+    events = market_block._events(obs)
+    replacements: list[tuple[int, int, str]] = []
+    cursor = 0
+    for unit in grounding.sentences(text):
+        start = text.find(unit, cursor)
+        if start < 0:
+            continue
+        cursor = start + len(unit)
+        if not _MARKET_WORDS.search(unit) or _NOT_MARKET.search(unit) or _OUTSIDE_ITEM.match(unit):
+            continue
+        for claim in _MARKET_RANGE_PRICE.finditer(unit):
+            key = _market_range_key(claim.group(0))
+            if key is None:
+                continue
+            candidates: set[float] = set()
+            relevant = False
+            for _, event in events:
+                if event.get("coherent") is False or not _market_range_context_matches(unit, event):
+                    continue
+                rows = event.get("markets") or []
+                if any(_market_range_key(str(row.get("label") or row.get("question") or "")) is not None
+                       for row in rows if isinstance(row, dict)):
+                    relevant = True
+                for row in rows:
+                    if (not isinstance(row, dict) or row.get("thin")
+                            or not isinstance(row.get("yes"), (int, float)) or isinstance(row.get("yes"), bool)):
+                        continue
+                    if _market_range_key(str(row.get("label") or row.get("question") or "")) == key:
+                        candidates.add(round(100 * float(row["yes"]), 6))
+            if not relevant or len(candidates) != 1:
+                continue
+            old = claim.group("pct") or claim.group("pct_alt")
+            price = candidates.pop()
+            if _matches_value(old, price):
+                continue
+            decimals = len(old.partition(".")[2])
+            field = "pct" if claim.group("pct") else "pct_alt"
+            a, b = claim.span(field)
+            replacements.append((start + a, start + b, f"{price:.{decimals}f}"))
+    for start, end, value in reversed(replacements):
+        text = text[:start] + value + text[end:]
+    return text
+
+
 def _market_quotes(text: str, obs: list) -> list[dict]:
     """Blocks a price the answer gives for an outcome as a market's when it is not that market's stored price."""
     if not text:
         return []
+    threshold_claims = _fed_threshold_market_claims(text, obs)
+    if threshold_claims:
+        return threshold_claims
+    range_claims = _market_range_price_check(text, obs)
+    if range_claims:
+        return range_claims
     cut_claims = _fed_cut_market_claims(text, obs)
     if cut_claims:
         return cut_claims
@@ -2962,6 +3280,64 @@ def _market_quotes(text: str, obs: list) -> list[dict]:
     return []
 
 
+def _fix_fed_threshold_quotes(text: str, obs: list) -> str:
+    """Replace a wrong paraphrased Fed threshold price only when the matching event has one unambiguous liquid quote."""
+    from prophet_agent.runtime import market_block
+
+    events = market_block._events(obs)
+    if not text or not events:
+        return text
+    replacements: list[tuple[int, int, str]] = []
+    cursor = 0
+    for unit in grounding.sentences(text):
+        unit_start = text.find(unit, cursor)
+        if unit_start < 0:
+            continue
+        cursor = unit_start + len(unit)
+        for part in re.finditer(r"[^|;—–]+", unit):
+            clause = part.group()
+            if (not (_MARKET_WORDS.search(clause) or _FED_CUT_MARKET.search(clause)) or _NOT_MARKET.search(clause)
+                    or _OUTSIDE_ITEM.match(clause)
+                    or not re.search(r"\b(?:fed(?:eral)? funds(?:\s+rate)?|policy rate|interest rate)\b", clause, re.I)):
+                continue
+            probabilities = list(_FED_THRESHOLD_PROBABILITY.finditer(clause))
+            thresholds = list(_FED_THRESHOLD.finditer(clause))
+            if len(probabilities) != 1 or len(thresholds) != 1:
+                continue
+            probability, threshold = probabilities[0], thresholds[0]
+            direction = _threshold_direction(threshold.group("direction"))
+            level = float(threshold.group("level"))
+            months = list(_FED_MONTH.finditer(clause))
+            month = min(months, key=lambda match: abs(match.start() - threshold.start())) if months else None
+            values: set[float] = set()
+            for _, event in events:
+                event_text = str(event.get("title") or "")
+                event_month = _FED_MONTH.search(event_text)
+                if month and (not event_month or event_month.group(1)[:3].lower() != month.group(1)[:3].lower()
+                              or event_month.group(2) != month.group(2)):
+                    continue
+                if not re.search(r"\b(?:fed(?:eral)? funds(?:\s+rate)?|policy rate|interest rate)\b", event_text, re.I):
+                    continue
+                for market in event.get("markets") or []:
+                    if not isinstance(market, dict) or market.get("thin") or not isinstance(market.get("yes"), (int, float)):
+                        continue
+                    quoted = _FED_THRESHOLD_LABEL.search(str(market.get("label") or market.get("question") or ""))
+                    if (quoted and _threshold_direction(quoted.group("direction")) == direction
+                            and abs(float(quoted.group("level")) - level) < 1e-9):
+                        values.add(round(100 * float(market["yes"]), 6))
+            if len(values) != 1:
+                continue
+            expected = values.pop()
+            if _matches_value(probability.group("p"), expected):
+                continue
+            start = unit_start + part.start() + probability.start("p")
+            end = start + len(probability.group("p"))
+            replacements.append((start, end, f"{expected:g}"))
+    for start, end, value in reversed(replacements):
+        text = text[:start] + value + text[end:]
+    return text
+
+
 def fix_market_quotes(text: str, obs: list) -> str:
     """The answer with each price given for an outcome as a market's set to that market's stored price, when the outcome has one.
 
@@ -2969,9 +3345,12 @@ def fix_market_quotes(text: str, obs: list) -> str:
     price for Liverpool is 13.2%. The stored price is the fact, so the figure is replaced, not argued over. An outcome with more
     than one stored price (a title and a top-four market) is left to the check, and a clause about the simulation is skipped as in
     the check."""
-    prices = _market_prices(obs)
-    if not text or not prices:
+    if not text:
         return text
+    text = _fix_market_range_quotes(text, obs)
+    prices = _market_prices(obs)
+    if not prices:
+        return _fix_fed_threshold_quotes(text, obs)
     from prophet_agent.forecast.sports import club_key
     aliases: list[tuple[str, str]] = []
     for label in prices:
@@ -3006,6 +3385,109 @@ def fix_market_quotes(text: str, obs: list) -> str:
             end, new_token = edits[start]
             line = line[:start] + new_token + line[end:]
         out.append(line)
+    return _fix_fed_threshold_quotes("".join(out), obs)
+
+
+def _latest_combination_report(obs: list) -> tuple[dict, dict] | None:
+    """The newest forecast report, only if its delivered centre is the combination."""
+    for h in reversed(obs):
+        result = _ok_result(h, "forecast_report")
+        if not isinstance(result, dict):
+            continue
+        if (h.get("args") or {}).get("centre") != "combination":
+            return None
+        return h, result
+    return None
+
+
+def _combination_band_measure(obs: list) -> dict | None:
+    """The delivered combination band's held-out coverage from its final forecast report."""
+    report = _latest_combination_report(obs)
+    if report is None:
+        return None
+    h, result = report
+    combination = result.get("combination")
+    band = combination.get("band") if isinstance(combination, dict) else None
+    coverage = _finite(band.get("coverage_scored")) if isinstance(band, dict) else None
+    if coverage is None or not 0 <= coverage <= 1:
+        return None
+    calibration = band.get("calibration") if isinstance(band.get("calibration"), dict) else {}
+    windows = calibration.get("windows")
+    return {"coverage": coverage, "windows": windows if _is_int(windows) and windows > 0 else None,
+            "step": h.get("step")}
+
+
+def _delivered_band_coverage_claims(text: str, obs: list) -> list[dict]:
+    measure = _combination_band_measure(obs)
+    if not measure or not text:
+        return []
+    expected = 100 * measure["coverage"]
+    for line in text.splitlines():
+        if not re.search(r"\bdelivered\b", line, re.I) or not re.search(r"\bband\b", line, re.I):
+            continue
+        claims = list(re.finditer(r"\b(?:held|covered)\s+(?P<p>\d{1,3}(?:\.\d+)?)\s*%", line, re.I))
+        delivered_band = re.search(r"\bdelivered\b.*?\bband\b", line, re.I)
+        claim = next((item for item in claims if delivered_band and item.start() >= delivered_band.end()),
+                     claims[0] if claims else None)
+        if not claim or _matches_value(claim.group("p"), expected):
+            continue
+        windows = f" over {measure['windows']} rolling windows" if measure.get("windows") else ""
+        stated = f"{claim.group('p')}%"
+        return [_check("answer_band_coverage_matches_report", False,
+                       f"the delivered combination band in forecast_report covers {expected:.1f}%{windows}, but this line "
+                       f"attributes {stated} to the delivered band; if {stated} is the standalone TimesFM result, label it "
+                       "as such and state the combination's coverage separately")]
+    return []
+
+
+def fix_delivered_band_coverage(text: str, obs: list) -> str:
+    """Separate a raw TimesFM coverage result from the delivered combination's scored band."""
+    measure = _combination_band_measure(obs)
+    raw_entry, raw_backtest = None, None
+    for h in reversed(obs):
+        if not isinstance(h, dict):
+            continue
+        result = _ok_result(h, "backtest_series")
+        if isinstance(result, dict) and _finite(result.get("timesfm_range_coverage_80")) is not None:
+            raw_entry, raw_backtest = h, result
+            break
+    if not measure or not isinstance(raw_backtest, dict) or not isinstance(raw_entry, dict):
+        return text
+    raw_coverage = _finite(raw_backtest.get("timesfm_range_coverage_80"))
+    if raw_coverage is None:
+        return text
+    raw_origins = raw_backtest.get("n_origins")
+    report_data = _latest_combination_report(obs)
+    if report_data is None:
+        return text
+    report, _ = report_data
+    report_step = report.get("step")
+    origins_text = f" over {measure['windows']} rolling windows" if measure.get("windows") else ""
+    origins_text_raw = f" across {raw_origins} origins" if _is_int(raw_origins) else ""
+    citations = [f"backtest_series step {raw_entry.get('step')}" if _is_int(raw_entry.get("step")) else "backtest_series"]
+    calib_steps = [h.get("step") for h in obs if isinstance(h, dict) and h.get("tool") == "calibrate_intervals"
+                   and h.get("error") and isinstance(h.get("step"), int)]
+    if calib_steps:
+        calib_steps = sorted(set(calib_steps))
+        cite = (f"calibrate_intervals step {calib_steps[0]}" if len(calib_steps) == 1 else
+                f"calibrate_intervals steps {calib_steps[0]}–{calib_steps[-1]}")
+        citations.append(cite)
+    citations.append(f"forecast_report step {report_step}" if _is_int(report_step) else "forecast_report")
+    calibration_failed = any(h.get("tool") == "calibrate_intervals" and h.get("error") for h in obs if isinstance(h, dict))
+    raw_clause = (f"The standalone TimesFM 10–90% band could not be calibrated and held {100 * raw_coverage:.1f}%"
+                  f"{origins_text_raw}." if calibration_failed else
+                  f"The standalone TimesFM 10–90% band held {100 * raw_coverage:.1f}%{origins_text_raw}.")
+    replacement = (f"{raw_clause} The delivered combination band covered {100 * measure['coverage']:.1f}%{origins_text}. "
+                   f"[{'; '.join(citations)}]")
+    out = []
+    for line in text.splitlines(keepends=True):
+        if (re.search(r"\bdelivered\b", line, re.I) and re.search(r"\bband\b", line, re.I)
+                and _delivered_band_coverage_claims(line, obs)):
+            newline = "\n" if line.endswith("\n") else ""
+            prefix = re.match(r"\s*(?:[-*]\s*)?", line).group(0)
+            out.append(prefix + replacement + newline)
+        else:
+            out.append(line)
     return "".join(out)
 
 
@@ -3124,6 +3606,83 @@ def _latest_and_end(text: str, obs: list) -> list[dict]:
                                      f"observation is on {end}; state the last observed date"))
                 break
     return checks
+
+
+_SPORT_SETTING_CLAIMS = {
+    "market_weight": re.compile(r"\bmarket[\s-]+weight\b\s*(?:(?:of|is|was|=|:)\s*)?(?P<value>\d+(?:\.\d+)?)", re.I),
+    "xg_weight": re.compile(r"\bxg[\s-]*weight\b\s*(?:(?:of|is|was|=|:)\s*)?(?P<value>\d+(?:\.\d+)?)", re.I),
+    "half_life_days": re.compile(r"\bhalf[\s-]+life(?:\s+days?)?\b\s*(?:(?:of|is|was|=|:)\s*)?(?P<value>\d+(?:\.\d+)?)", re.I),
+    "prior_sd": re.compile(r"\bprior\s+(?:sd|standard deviation)\b\s*(?:(?:of|is|was|=|:)\s*)?(?P<value>\d+(?:\.\d+)?)", re.I),
+}
+
+
+def _latest_sports_settings(obs: list) -> dict | None:
+    """The settings recorded by the newest successful season simulation, or None."""
+    for h in reversed(obs):
+        result = _ok_result(h, "simulate_season")
+        if result is None:
+            continue
+        for payload in (h.get("full"), h.get("result"), result):
+            if isinstance(payload, dict) and isinstance(payload.get("settings"), dict):
+                return payload["settings"]
+        return None
+    return None
+
+
+def _setting_number_matches(token: str, measured: Any) -> bool:
+    value = _finite(measured)
+    if value is None:
+        return True
+    try:
+        stated = float(token)
+    except (TypeError, ValueError):
+        return False
+    decimals = len(token.partition(".")[2]) if "." in token else 0
+    return abs(stated - value) <= 0.5 * (10 ** -decimals) + 1e-9
+
+
+def _sports_settings_match(text: str, obs: list) -> list[dict]:
+    """A stated sports-model setting must round to the newest simulation's recorded setting."""
+    settings = _latest_sports_settings(obs)
+    if not text or settings is None:
+        return []
+    claims = []
+    wrong = []
+    for key, pattern in _SPORT_SETTING_CLAIMS.items():
+        measured = settings.get(key)
+        if _finite(measured) is None:
+            continue
+        for match in pattern.finditer(text):
+            token = match.group("value")
+            claims.append((key, token))
+            if not _setting_number_matches(token, measured):
+                wrong.append(f"{key} {token} (stored {measured:g})")
+    if not claims:
+        return []
+    if wrong:
+        return [_check("answer_sports_settings_match", False,
+                       "the answer states season-model settings that differ from the newest simulate_season result: "
+                       + "; ".join(wrong) + ". Replace each with the stored value.")]
+    return [_check("answer_sports_settings_match", True,
+                   "the numeric season-model settings stated in the answer match the newest simulate_season result")]
+
+
+def fix_sports_settings(text: str, obs: list) -> str:
+    """Replace wrong numeric sports settings with the values recorded by the newest season simulation."""
+    settings = _latest_sports_settings(obs)
+    if not text or settings is None:
+        return text
+    for key, pattern in _SPORT_SETTING_CLAIMS.items():
+        measured = _finite(settings.get(key))
+        if measured is None:
+            continue
+
+        def replace(match):
+            token = match.group("value")
+            return match.group(0) if _setting_number_matches(token, measured) else match.group(0)[:match.start("value") - match.start()] + f"{measured:g}"
+
+        text = pattern.sub(replace, text)
+    return text
 
 
 def _withheld_totals(obs) -> dict[str, str]:
@@ -3460,7 +4019,9 @@ def check_answer(answer, history, *, run_root=None, goal: str = "") -> list[dict
 
     checks.extend(_annual_word(text, obs))
     checks.extend(_team_probabilities(text, obs))
+    checks.extend(_sports_settings_match(text, obs))
     checks.extend(_market_quotes(text, obs))
+    checks.extend(_delivered_band_coverage_claims(text, obs))
     applied = grounding.unapplied_treatments(text, obs)
     if applied:
         checks.append(_check("answer_treatment_applied", False,
@@ -3475,6 +4036,9 @@ def check_answer(answer, history, *, run_root=None, goal: str = "") -> list[dict
             "answer_forecast_stored", False,
             "the answer states a forecast result, but no forecast tool result is stored "
             f"({forecast_claims[0][:160]}); run the forecast, or take the result out"))
+    band_status = _sports_band_expansion_status(obs)
+    if band_status is not None and band_status["required"]:
+        checks.append(_check("sports_band_expansion_applied", band_status["applied"], band_status["detail"]))
     claims = grounding.claimed_best_baselines(text)
     bt = _newest_backtest(obs)
     models = bt["models"] if bt is not None else {}

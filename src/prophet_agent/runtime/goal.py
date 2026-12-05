@@ -4311,6 +4311,7 @@ MECHANICAL_FIXES = frozenset({"answer_causes_cited", "answer_flat_claim_after_ti
                              "market_stated", "answer_team_probability", "answer_ranges_match_pack",
                              "answer_market_range_matches_benchmark", "answer_table_matches_data",
                              "answer_current_rate", "answer_scan_consistent", "combination_claims",
+                             "answer_band_coverage_matches_report", "answer_sports_settings_match",
                              "answer_market_price"}) | STATED_FIXES
 
 
@@ -4333,6 +4334,10 @@ def _mechanical_fixes(text: str, history: list[dict], claims: list[dict]) -> str
         text = contracts.fix_invented_scan_categories(text, history, SANDBOX_ROOT)
     if "answer_market_price" in names:
         text = contracts.fix_market_quotes(text, history)
+    if "answer_band_coverage_matches_report" in names:
+        text = contracts.fix_delivered_band_coverage(text, history)
+    if "answer_sports_settings_match" in names:
+        text = contracts.fix_sports_settings(text, history)
     if "combination_claims" in names:
         text = prediction_quality.drop_combination_claims(text, history)
     if "answer_band_matches_pack" in names:
