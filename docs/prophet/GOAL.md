@@ -4537,3 +4537,11 @@ Per-lane sequence (T = tool call, R = refused repeat, P = pivot): every lane has
 Round 094427 (on d4ff8cd) showed every lane repeating after its pivot, so the pivot note alone did not stop the re-sends. Repair, in `runtime/goal.py`: at a sub-agent's pivot for a repeated call, that tool is withdrawn from the lane (a `withdrawn` entry in its history); each later run of the lane rebuilds the withdrawal from its stored history, so a resumed run makes the same decision. `notes`, `board` and `read_observation` are kept. A refused call is recorded as an unknown-tool error. Test: `test_a_tool_a_lane_re_sends_is_withdrawn_at_the_pivot` (fails on the batch 96 code). The batch 96 test now counts only calls that ran. Gate 4202 passed, 6 skipped (scripts/check.sh, exit 0, 367.8 s).
 
 Not yet measured: the next panel round on this commit will show whether repeat stops fall below 15 per round and whether met lanes rise above 1 of 21.
+
+### Audit of round 123720 on 391e594 (first round with batch 97)
+
+Results: AURATE partial_unverified (stalled, 0 lanes), EPL done_verified, GOLD done_verified, SPX partial_unverified (blocked_by_check). 2/4, so the streak is still 0.
+
+Lanes: 16 (EPL 5, GOLD 6, SPX 5). Met: 2 of 16 (EPL 1, GOLD 1), against 1 of 21 before batch 97. Repeat stops: 6 (EPL 3, GOLD 1, SPX 2), against 15 per round before. Pivots: 22. Withdrawn tools logged in 4 missions. No unverified figures.
+
+Read: batch 97 cut repeat stops from 15 to 6 in a round, and met lanes rose from 1 of 21 to 2 of 16. Both are one round of small counts, so neither is yet a measured effect. AURATE stalled with no lanes started: a separate failure to diagnose, not caused by the lane change as far as these counts show.
