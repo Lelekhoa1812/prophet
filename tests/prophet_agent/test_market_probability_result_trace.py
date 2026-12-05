@@ -47,6 +47,41 @@ def test_a_matching_cut_contract_and_meeting_horizon_prices_the_scenario():
     assert check and check['ok']
 
 
+def _rba_december_hike_history(probability_source='market', probability=0.15):
+    market = {'kind': 'tool', 'tool': 'prediction_markets', 'args': {}, 'result': {'as_of': '2026-12-05', 'events': [{
+        'title': 'Reserve Bank of Australia Decision in December', 'url': 'https://market.test/rba-december',
+        'exclusive': True, 'coherent': True, 'markets': [{
+            'label': '25 bps increase',
+            'question': "Reserve Bank of Australia increases interest rates by 25 bps at the December 2026 meeting?",
+            'yes': 0.0125, 'thin': False,
+        }]}]}}
+    call = {'kind': 'tool', 'tool': 'scenario_forecast', 'result': {'forecast': {}}, 'args': {'pack': 'p', 'scenarios': [{
+        'name': 'Inflation persists, RBA hikes 25bp at Dec 2026 meeting', 'probability': probability,
+        'probability_source': probability_source, 'evidence': 'prediction_markets step 1 (1.3% hike probability)',
+        'shift_pct': 8,
+    }]}}
+    return market, call
+
+
+def test_market_scenario_uses_the_matching_contract_yes_price_instead_of_downgrading_it():
+    market, call = _rba_december_hike_history()
+    fixed = pq.market_source_fix([market, call])
+    assert fixed is not None
+    scenario = fixed['scenarios'][0]
+    assert scenario['probability_source'] == 'market'
+    assert scenario['probability'] == 0.0125
+    repaired = {**call, 'args': fixed}
+    check = pq.check_market_probability([market, repaired])
+    assert check and check['ok']
+
+
+def test_a_matching_liquid_contract_cannot_be_left_as_a_judgement_probability():
+    market, call = _rba_december_hike_history(probability_source='judgement')
+    check = pq.check_market_probability([market, call])
+    assert check and not check['ok']
+    assert '0.0125' in check['detail']
+
+
 def test_a_thin_matching_contract_does_not_count_as_a_market_probability():
     thin = _market_event('Fed funds rate after Jan 2027 meeting',
                          'The Fed cuts rates at the January 2027 meeting')

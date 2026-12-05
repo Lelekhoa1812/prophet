@@ -2272,21 +2272,62 @@ def _result_has_market_probability(call: dict, scenario: dict) -> bool:
     return _probability_in(probability, json.dumps(body, default=str))
 
 
+def _matching_market_quote(scenario: dict, history: Any) -> dict | None:
+    """The newest liquid YES price for a structured contract that matches this scenario's event and scope."""
+    evidence = str(scenario.get("evidence") or "")
+    cited_urls = [_norm(url.rstrip(".,;!?)")) for url in re.findall(r"https?://[^\s,;|)]+", evidence, re.I)]
+    cited_markets = [call for call in _cited_calls(evidence, history) if call.get("tool") == "prediction_markets"]
+    market_calls = [call for call in _flatten(history) if call.get("tool") == "prediction_markets" and _ok_call(call)]
+    if cited_urls:
+        calls = [call for call in market_calls if any(url in _call_text(call) for url in cited_urls)]
+    elif cited_markets:
+        calls = cited_markets
+    else:
+        calls = market_calls
+    matches = []
+    for call in calls:
+        body = call.get("full") if isinstance(call.get("full"), dict) else call.get("result")
+        if not isinstance(body, dict):
+            continue
+        for event in body.get("events") or []:
+            if not isinstance(event, dict) or (event.get("exclusive") and event.get("coherent") is not True):
+                continue
+            if cited_urls and _norm(str(event.get("url") or "")) not in cited_urls:
+                continue
+            for market in event.get("markets") or []:
+                if (not isinstance(market, dict) or market.get("thin") is not False
+                        or not isinstance(market.get("yes"), (int, float)) or isinstance(market.get("yes"), bool)
+                        or not _market_contract_matches_scenario(event, market, scenario)):
+                    continue
+                matches.append((str(body.get("as_of") or ""), float(market["yes"]), str(event.get("url") or "")))
+    if not matches:
+        return None
+    newest = max(row[0] for row in matches)
+    latest = [row for row in matches if row[0] == newest]
+    prices = [row[1] for row in latest]
+    if max(prices) - min(prices) > 0.002:
+        return None
+    price, url = latest[-1][1], latest[-1][2]
+    return {"as_of": newest, "price": price, "url": url}
+
+
 def check_market_probability(history: Any) -> dict | None:
-    """Every scenario probability labelled 'market' in the standing scenario forecast cites a page this mission fetched.
+    """Use a matching liquid market price, and do not let an available contract be relabelled as judgement.
 
     Round 20261128-125459 (AUUNEMP): "RBA cuts earlier", probability 0.25 from the "market", cited an ASX rate tracker URL
     that no call ever fetched, and the 2.6 % to 8.2 % band built on it went into the answer. Logic: the newest successful
-    scenario_forecast; each of its scenarios with probability_source 'market' must have its evidence traced (_traced) to
-    the text of a call that is not the model's own record (driver_map, scenario_forecast, notes, board). Blocks with the
-    scenarios that fail and the two ways to fix them."""
+    scenario_forecast; each 'market' probability must equal the cited YES price for its matching event, and a judgement
+    probability cannot bypass a liquid contract that prices that same event."""
     flat = _flatten(history)
     sc = next((h for h in reversed(flat) if isinstance(_ok_result(h, "scenario_forecast"), dict)), None)
     if sc is None:
         return None
-    market = [s for s in (sc.get("args") or {}).get("scenarios") or []
-              if isinstance(s, dict) and str(s.get("probability_source") or "").strip().lower() == "market"]
-    if not market:
+    scenarios = [s for s in (sc.get("args") or {}).get("scenarios") or [] if isinstance(s, dict)]
+    market = [s for s in scenarios if str(s.get("probability_source") or "").strip().lower() == "market"]
+    priced_judgement = [(s, quote) for s in scenarios
+                        if str(s.get("probability_source") or "").strip().lower() == "judgement"
+                        if (quote := _matching_market_quote(s, history)) is not None]
+    if not market and not priced_judgement:
         return None
     calls = [h for h in flat if h.get("kind") == "tool" and h.get("tool") not in _SELF and _ok_call(h)]
     loose = []
@@ -2299,15 +2340,24 @@ def check_market_probability(history: Any) -> dict | None:
             cited += [call for call in calls if any(_norm(url) in _call_text(call) for url in urls)]
         if not any(_result_has_market_probability(call, scenario) for call in cited):
             loose.append(scenario)
-    if not loose:
+    if not loose and not priced_judgement:
         return _check("market_probability_traced", True, f"{len(market)} market probabilities cite pages this mission read")
-    named = "; ".join(f"{str(s.get('name'))[:60]} ({s.get('probability')}, evidence {str(s.get('evidence'))[:90]})"
-                      for s in loose[:4])
+    parts = []
+    if loose:
+        named = "; ".join(f"{str(s.get('name'))[:60]} ({s.get('probability')}, evidence {str(s.get('evidence'))[:90]})"
+                           for s in loose[:4])
+        parts.append(f"{len(loose)} scenario probabilities labelled 'market' do not cite a fetched result with the same price, "
+                     f"event and time horizon: {named}. Fetch the matching contract and take its price, or "
+                     "call scenario_forecast again on the same pack with probability_source 'judgement' only when no matching "
+                     "market contract exists")
+    if priced_judgement:
+        named = "; ".join(f"{str(s.get('name'))[:60]} ({s.get('probability')} judgement; matching YES price "
+                           f"{quote['price']}, {quote.get('url') or 'prediction_markets result'})"
+                           for s, quote in priced_judgement[:4])
+        parts.append(f"{len(priced_judgement)} scenario probabilities are labelled 'judgement' although a liquid matching "
+                     f"contract exists: {named}. Use the contract's YES price with probability_source 'market'")
     return _check("market_probability_traced", False,
-                  f"{len(loose)} scenario probabilities labelled 'market' do not cite a fetched result with the same price, "
-                  f"event and time horizon: {named}. Fetch the matching contract and take its price, or "
-                  "call scenario_forecast again on the same pack with probability_source 'judgement' for these scenarios "
-                  "and say in the answer that the probability is a judgement")
+                  ". ".join(parts))
 
 
 _MARKET_CUE = re.compile(r"(?<!not )(?<!no )(?<!unlike )(?<!rather than )\b(?:futures|market[- ]implied|market pricing|priced in|"
@@ -2386,12 +2436,12 @@ def check_model_probability(history: Any) -> dict | None:
 
 
 def market_source_fix(history: Any) -> dict | None:
-    """The newest scenario_forecast arguments with each untraced 'market' probability relabelled 'judgement'; None when every
-    market probability traces, or the same arguments were already run.
+    """Align a scenario with a matching liquid market; otherwise downgrade an untraced market label to judgement.
 
     Round 20261201-024556 (SPX): a Fed-cuts scenario carried 25% labelled 'market' with no page behind it, the check said so, and
-    the mission ended partial. Its own message names the fix: the probability is the lead's judgement, so it is called one. The
-    value is not changed, only what it claims to be."""
+    the mission ended partial. When no matching contract exists the probability is judgement. Round 20261205-204036 (AURATE): a
+    15% scenario naming the exact December 2026 RBA hike contract was changed to judgement after the check found its liquid YES
+    price was 1.25%. A matching contract now supplies the probability instead of being discarded."""
     flat = _flatten(history)
     sc = next((h for h in reversed(flat) if isinstance(_ok_result(h, "scenario_forecast"), dict)), None)
     if sc is None or not isinstance(sc.get("args"), dict):
@@ -2401,9 +2451,23 @@ def market_source_fix(history: Any) -> dict | None:
              if h.get("kind") == "tool" and h.get("tool") not in _SELF and not h.get("error")]
     changed = False
     for x in scen:
-        if not isinstance(x, dict) or str(x.get("probability_source") or "").strip().lower() != "market":
+        if not isinstance(x, dict):
             continue
         ev = str(x.get("evidence") or "")
+        source = str(x.get("probability_source") or "judgement").strip().lower()
+        quote = _matching_market_quote(x, history)
+        if quote is not None and source in ("market", "judgement"):
+            price = quote["price"]
+            if (source != "market" or not isinstance(x.get("probability"), (int, float))
+                    or isinstance(x.get("probability"), bool) or abs(float(x["probability"]) - price) > 0.002):
+                x["probability_source"], x["probability"], changed = "market", price, True
+            url = quote.get("url")
+            if url and url not in ev:
+                x["evidence"] = (ev + ("; " if ev else "") + url)[:300]
+                changed = True
+            continue
+        if source != "market":
+            continue
         if _traced(ev, texts) or any(_probability_in(x.get("probability"), _call_text(c)) for c in _cited_calls(ev, history)):
             continue
         x["probability_source"], changed = "judgement", True
