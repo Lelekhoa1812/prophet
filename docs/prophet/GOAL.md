@@ -4672,3 +4672,11 @@ Round 20261205-175037 (on 9de2181): AURATE ended `partial_unverified` (`blocked_
 Repair, `sandbox/prophet_stats.py`: `Ledger.add` with an expectation and no decision records "To be tested: <expectation>" as the decision. An entry with no expectation and no decision, or with an empty stage or finding, is still refused. Test: `test_a_hypothesis_written_before_its_test_needs_no_decision` (fails on the old code with the round's error). Gate: 4216 passed, 6 skipped, exit 0 (277.4 s), with the other agent's uncommitted work in the tree.
 
 Not shown: whether the earlier AURATE stalls with no lanes (123720, 150339) had this cause; 123720 ended `stalled`, 150339 was `blocked_by_check` on a regime claim. The next AURATE rounds will show whether the ledger loop stops.
+
+### Audit of round 20261205-175037 on 9de2181 (lane counts)
+
+EPL, GOLD and SPX done_verified; AURATE partial_unverified (`blocked_by_check`, `stalled`, 18.0 min, no lanes; cause and repair in batch 102). 3/4, no unverified figures. Streak toward three consecutive 4/4 on one revision: zero.
+
+Lanes: 23 (EPL 13, GOLD 5, SPX 5, AURATE 0). Met: 3 of 23 (EPL 1, GOLD 2). Repeat stops: 11 (EPL 7, SPX 4). Pivots: 34. Minutes: EPL 58.5, GOLD 20.3, SPX 13.8.
+
+Next round 20261205-184915 serves 0a4523c, the first with batch 102. Done when: its AURATE record shows no `every ledger entry needs a non-empty decision` failure and no ledger stall.
