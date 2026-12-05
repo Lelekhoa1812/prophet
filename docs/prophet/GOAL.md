@@ -4596,3 +4596,9 @@ The EPL `prediction_markets` result contains the EPL 2027 champion event and its
 ### Batch 98: unsupported volatility item in a scan sentence
 
 Round 150339's AURATE answer paired real shift dates with an unsupported low-volatility regime. Both composer rewrites left it in place; the scan check correctly blocked the answer. The mechanical repair now removes that unsupported final list item only when it has the narrow observed volatility-regime form; other, ambiguous forms stay blocked. The rest of the sentence is retained. `test_r150339_repairs.py` reproduces the failure against the old code and checks preservation and the ambiguous case. Offline gate: 4203 passed, 6 skipped, 4 deselected, `scripts/check.sh` exit 0 (275.28 s). Live effect is not yet measured.
+
+### Audit of round 20261205-154812 on de87d2f (before batch 98)
+
+Results: AURATE partial_unverified (`blocked_by_check`); EPL, GOLD and SPX done_verified. No unverified figures. 3/4, so the streak remains 0. Minutes: AURATE 31.4, EPL 34.3, GOLD 26.2, SPX 28.0. Lanes: 24 (6, 7, 6, 5 respectively); met 4 of 24 (0, 2, 2, 0); repeat stops 13 (5, 3, 3, 2); pivots 36 (12, 10, 7, 7).
+
+The AURATE check treated the 30% in “RBA holds longer than market prices (30% probability)” as a market price. The stored scenario names it as judgement and the answer separately says the scenario probability is judgement. This is a false attribution by `answer_market_price`, not evidence that 30% is a market price; the requirement to use a model or market probability where available remains open. The round predates batch 98 and cannot measure that repair. Records copied to ignored `data/panel_audits/` before the loop's cleanup.
