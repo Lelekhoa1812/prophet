@@ -7,9 +7,9 @@ global, its threats and acts parts, and one per country) and the Baker-Bloom-Dav
 the United States, Australia, global). Checked 2026-11-28: the GPR monthly workbook runs 1985-01 to 2026-10 (a legacy .xls,
 115 columns including GPRC_AUS, GPRC_VNM, GPRC_USA and GPRC_CHN; the site updates it weekly); the Australia EPU workbook runs
 1998-01 to 2026-10 and the global one 1997-01 to 2026-07 (.xlsx); the US EPU is on FRED as USEPUINDXM from 1985-01.
-Logic: each index has a fixed address and parser. A value is dated at the last day of its month, when it becomes known, so
-a forecast origin reads only months that had ended by its cutoff (forecast.regimes ranks it against its own history up to
-then). The workbooks are read with python-calamine, which reads .xls and .xlsx. DOMAIN_INDEX names, before anything is
+Logic: each index has a fixed address and parser. A value is labelled with its month's last day; that label does not prove
+the release date or provide a historical vintage. The workbooks are read with python-calamine, which reads .xls and .xlsx.
+DOMAIN_INDEX names, before anything is
 measured, the one index whose regime conditions each domain's band, so a search over indices cannot manufacture a regime
 effect; the dashboard shows the others beside it.
 """

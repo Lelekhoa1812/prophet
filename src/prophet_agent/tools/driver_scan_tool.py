@@ -154,6 +154,9 @@ def _run(args: dict, _key: str, engine_factory: Callable[[], Any] | None = None,
     target = [float(v) for v in arr]
     scored, not_scored, aligned_by_id = [], [], {}
     for c in cands:
+        if c.get("id") == "USEPUINDXM":
+            not_scored.append({**c, "reason": "not scored: this scan does not load point-in-time EPU vintages"})
+            continue
         try:
             body = fetch(c["url"])
             if c.get("format") == "rba":
