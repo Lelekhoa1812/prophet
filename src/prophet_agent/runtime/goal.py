@@ -3630,10 +3630,20 @@ def _dated(context: str, today: str | None) -> str:
     return line + ("\n\n" + context if context else "")
 
 
+# Batch 97: a tool a lane re-sends after a pivot is withdrawn for the rest of that lane's run. These stay available: they
+# read results already in the evidence, or keep the lane's own notes and board.
+WITHDRAW_EXEMPT = ("notes", "board", "read_observation")
+
+
 def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfig, context: str,
          history: list[dict]) -> dict:
     """The loop itself. Used for the goal and, recursively with depth 1, for a delegated sub-agent."""
     memo = Memo()
+    if cfg.depth > 0:
+        # Batch 97: tools withdrawn by a pivot stay withdrawn in a resumed part or run. Read from the stored history,
+        # so a replay makes the same decision; a copy, so the caller's tool dict is not changed.
+        gone = {h.get("tool") for h in history if h.get("kind") == "withdrawn"}
+        tools = {k: v for k, v in tools.items() if k not in gone}
     if cfg.depth == 0:
         tools = {**tools, "notes": _notes_for(ctx, "main"), "read_observation": _observation_tool(history)}
         # Which instructions this mission ran under, recorded once so a resumed run reads it back unchanged.
@@ -3868,6 +3878,10 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             if (cfg.depth > 0 and not out_of_calls and i < cfg.end - 1
                     and _pivot(history, "stall", _stall_label(_run_of_same_result(history) or [obs]), note=SUB_PIVOT_NOTE,
                                limit=MAX_SUB_PIVOTS)):
+                if repeat_now and obs.get("tool") not in WITHDRAW_EXEMPT and obs.get("tool") in tools:
+                    # The pivot turned the lane back from a call it re-sent: that tool is withdrawn for the rest of the run.
+                    history.append({"kind": "withdrawn", "tool": obs["tool"], "why": "re-sent after a pivot"})
+                    tools = {k: v for k, v in tools.items() if k != obs["tool"]}
                 continue
             # Repeating the same call will not help. Judge what was found so far: a best answer, labelled partial,
             # beats an empty "stalled".

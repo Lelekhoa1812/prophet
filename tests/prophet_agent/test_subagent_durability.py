@@ -267,5 +267,20 @@ def test_a_sub_agent_is_turned_back_at_its_first_repeat_not_its_third(store):
     first = next(i for i, h in enumerate(ev) if h.get("kind") == "pivot")
     refused = [h for h in ev[:first] if h.get("repeat_of") is not None]
     assert len(refused) == 1, [(h.get("kind"), h.get("repeat_of")) for h in ev[:first]]
-    assert sum(1 for h in ev if h.get("kind") == "tool" and h.get("repeat_of") is None) == 1
+    assert sum(1 for h in ev if h.get("kind") == "tool" and h.get("repeat_of") is None and "error" not in h) == 1
     assert obs["status"] == "partial", obs["status"]
+
+
+def test_a_tool_a_lane_re_sends_is_withdrawn_at_the_pivot(store):
+    # Batch 97: after the pivot turns a lane back from a call it re-sent, that tool is withdrawn for the rest of the lane's run:
+    # no further web_research call runs, and each later attempt is refused as an unknown tool.
+    call = {"action": "call_tool", "tool": "web_research", "args": ARGS, "rationale": "search"}
+    verdict = {"verdict": "not_met", "answer": "", "reason": "the minutes were not found"}
+    obs, _ = _run(store, [dict(call) for _ in range(11)], [verdict])
+    ev = obs["evidence"]
+    first = next(i for i, h in enumerate(ev) if h.get("kind") == "pivot")
+    assert any(h.get("kind") == "withdrawn" and h.get("tool") == "web_research" for h in ev)
+    ran_after = [h for h in ev[first + 1:] if h.get("kind") == "tool" and h.get("tool") == "web_research"
+                 and h.get("repeat_of") is None and "result" in h]
+    assert ran_after == [], ran_after[:1]
+    assert any("unknown tool" in str(h.get("error", "")) for h in ev[first + 1:])

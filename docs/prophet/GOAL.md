@@ -4531,3 +4531,9 @@ AURATE, EPL, GOLD and SPX done_verified; no reason codes and no unverified figur
 Sub-agents: 21 lanes in total (AURATE 0, EPL 8, GOLD 5, SPX 8). Met briefs: 1 of 21 (EPL a11). Repeat stops: 15 (EPL 6, GOLD 3, SPX 6), the same as the baseline of 15, so batch 96 did not reduce them. Pivots rose to 36 (the first refused repeat now pivots at once).
 
 Per-lane sequence (T = tool call, R = refused repeat, P = pivot): every lane has the pattern R P, then more calls, then R again, and ends "kept repeating" after its two pivots. The pivot note is read but not followed. The first-repeat pivot changes when a lane is turned back, not whether it repeats. Met share stays near zero. Decision for the next change: withdraw a repeated tool from the lane after its first pivot (a constraint the lane cannot ignore), or leave the repeat stop as it is and accept the stop as the cost of looping. Not yet decided or built.
+
+### Mission 12, batch 97 (a tool a lane re-sends after a pivot is withdrawn for that lane's run)
+
+Round 094427 (on d4ff8cd) showed every lane repeating after its pivot, so the pivot note alone did not stop the re-sends. Repair, in `runtime/goal.py`: at a sub-agent's pivot for a repeated call, that tool is withdrawn from the lane (a `withdrawn` entry in its history); each later run of the lane rebuilds the withdrawal from its stored history, so a resumed run makes the same decision. `notes`, `board` and `read_observation` are kept. A refused call is recorded as an unknown-tool error. Test: `test_a_tool_a_lane_re_sends_is_withdrawn_at_the_pivot` (fails on the batch 96 code). The batch 96 test now counts only calls that ran. Gate 4202 passed, 6 skipped (scripts/check.sh, exit 0, 367.8 s).
+
+Not yet measured: the next panel round on this commit will show whether repeat stops fall below 15 per round and whether met lanes rise above 1 of 21.
