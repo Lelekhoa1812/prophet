@@ -899,6 +899,25 @@ def stationarity(x: Any) -> dict:
     return _py(report)
 
 
+def adf_test(x: Any) -> dict:
+    """The stationarity report under the names a caller guesses: ``statistic`` and ``p_value`` beside the report of
+    ``stationarity``.
+
+    Round 20261205-215613 (GOLD): the lead ran ``from prophet_stats import adf_test`` and read ``adf["statistic"]`` and
+    ``adf["p_value"]``; the import failed until the stall rule stopped the run. Logic: the same ADF and KPSS run as
+    ``stationarity`` (same errors, same verdict); ``statistic`` is the ADF test statistic and ``p_value`` is ``adf_p``. Both are
+    None for a constant series, as ``adf_p`` is."""
+    report = stationarity(x)
+    statistic = None
+    if report.get("adf_p") is not None:
+        arr = _values(x)
+        y = arr[np.isfinite(arr)]
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            statistic = float(adfuller(y, autolag="AIC")[0])
+    return _py({**report, "statistic": statistic, "p_value": report.get("adf_p")})
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Leakage-safe backtest of a cleaning step
 # ---------------------------------------------------------------------------------------------------------------------

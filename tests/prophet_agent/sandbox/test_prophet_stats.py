@@ -461,6 +461,20 @@ def test_a_hypothesis_written_before_its_test_needs_no_decision():
         ledger.add("hypothesis", " ", None, expected="x")
 
 
+def test_adf_test_is_the_name_a_caller_guesses_for_the_stationarity_report():
+    """Round 20261205-215613 (GOLD): the lead ran `from prophet_stats import adf_test` and read adf["statistic"] and adf["p_value"];
+    the helper is stationarity() with adf_p. The import failed until the stall rule stopped the run. The guessed name answers
+    with the same test and the same p-value, under the names the caller used."""
+    rng = np.random.default_rng(3)
+    x = rng.normal(size=120)
+    report = ps.adf_test(x)
+    assert report["p_value"] == ps.stationarity(x)["adf_p"]
+    assert isinstance(report["statistic"], float)
+    assert report["verdict"] == ps.stationarity(x)["verdict"]
+    constant = ps.adf_test(np.ones(30))
+    assert constant["p_value"] is None and constant["statistic"] is None
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Optional scikit-learn
 # ---------------------------------------------------------------------------------------------------------------------
