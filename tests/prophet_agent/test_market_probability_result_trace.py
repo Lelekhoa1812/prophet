@@ -5,9 +5,9 @@ from prophet_agent.runtime import prediction_quality as pq
 URL = 'https://example.test/fed-market'
 
 
-def scenario(evidence):
+def scenario(evidence, name='Fed rate cut at Jan 2027 meeting'):
     return {'kind': 'tool', 'tool': 'scenario_forecast', 'result': {'forecast': {}}, 'args': {'scenarios': [
-        {'name': 'Fed rate cut', 'probability': .4, 'probability_source': 'market', 'evidence': evidence}]}}
+        {'name': name, 'probability': .4, 'probability_source': 'market', 'evidence': evidence}]}}
 
 
 @pytest.mark.parametrize('evidence', [URL, URL + '.', 'web_fetch step 1'])
@@ -21,7 +21,116 @@ def test_market_probability_must_appear_in_cited_result_not_request(evidence):
 
 def test_prediction_market_price_must_be_yes_not_a_bid_or_other_field():
     fetched = {'kind': 'tool', 'tool': 'prediction_markets', 'args': {}, 'result': {'events': [
-        {'markets': [{'label': 'cut', 'yes': .35, 'bid': .4, 'volume': 40}]}]}}
+        {'title': 'Fed funds rate after Jan 2027 meeting', 'markets': [
+            {'label': 'Fed cuts rates in January 2027', 'question': 'Will the Fed cut rates in January 2027?',
+             'yes': .35, 'bid': .4, 'volume': 40, 'thin': False}]}]}}
     assert not pq.check_market_probability([fetched, scenario('prediction_markets step 1')])['ok']
     fetched['result']['events'][0]['markets'][0]['yes'] = .4
     assert pq.check_market_probability([fetched, scenario('prediction_markets step 1')])['ok']
+
+
+def _market_event(title, label, yes=.4):
+    return {'kind': 'tool', 'tool': 'prediction_markets', 'args': {}, 'result': {'events': [
+        {'title': title, 'markets': [{'label': label, 'question': label, 'yes': yes, 'thin': False}]}]}}
+
+
+def test_same_price_on_an_unrelated_contract_does_not_price_the_scenario():
+    unrelated = _market_event('World Cup 2027 champion', 'Spain wins the World Cup in 2027')
+    check = pq.check_market_probability([unrelated, scenario('prediction_markets step 1')])
+    assert check and not check['ok']
+
+
+def test_a_matching_cut_contract_and_meeting_horizon_prices_the_scenario():
+    matching = _market_event('Fed funds rate after Jan 2027 meeting',
+                             'The Fed cuts rates at the January 2027 meeting')
+    check = pq.check_market_probability([matching, scenario('prediction_markets step 1')])
+    assert check and check['ok']
+
+
+def test_a_thin_matching_contract_does_not_count_as_a_market_probability():
+    thin = _market_event('Fed funds rate after Jan 2027 meeting',
+                         'The Fed cuts rates at the January 2027 meeting')
+    thin['result']['events'][0]['markets'][0]['thin'] = True
+    check = pq.check_market_probability([thin, scenario('prediction_markets step 1')])
+    assert check and not check['ok']
+
+
+def test_a_single_january_meeting_contract_does_not_price_an_annual_scenario():
+    january = _market_event('Fed funds rate after Jan 2027 meeting', 'The Fed cuts rates at the January 2027 meeting')
+    annual = scenario('prediction_markets step 1', 'Fed cuts rates in 2027')
+    check = pq.check_market_probability([january, annual])
+    assert check and not check['ok']
+
+
+def test_a_yearwide_contract_can_price_the_same_annual_scenario():
+    annual_market = _market_event('Will the Fed cut at any meeting in 2027?',
+                                  'The Fed cuts rates at any meeting in 2027')
+    check = pq.check_market_probability([annual_market,
+                                         scenario('prediction_markets step 1', 'Fed cuts rates in 2027')])
+    assert check and check['ok']
+
+
+def test_a_url_citation_only_uses_the_event_at_that_url():
+    matching = {'title': 'Fed funds rate after Jan 2027 meeting', 'url': 'https://market.test/fed-jan', 'markets': [
+        {'label': 'The Fed cuts rates at the January 2027 meeting', 'question': 'The Fed cuts rates at the January 2027 meeting',
+         'yes': .4, 'thin': False}]}
+    unrelated = {'title': 'World Cup 2027 champion', 'url': 'https://market.test/world-cup', 'markets': [
+        {'label': 'Spain wins the World Cup in 2027', 'question': 'Spain wins the World Cup in 2027',
+         'yes': .4, 'thin': False}]}
+    fetched = {'kind': 'tool', 'tool': 'prediction_markets', 'args': {},
+               'result': {'events': [matching, unrelated]}}
+    check = pq.check_market_probability([fetched, scenario('https://market.test/world-cup')])
+    assert check and not check['ok']
+
+
+def test_a_january_threshold_contract_does_not_price_higher_for_longer_through_midyear():
+    january = _market_event('Fed funds rate after Jan 2027 meeting', 'Above 3.75%')
+    scenario_call = scenario('prediction_markets step 1', 'Fed holds rates higher through mid-2027')
+    check = pq.check_market_probability([january, scenario_call])
+    assert check and not check['ok']
+
+
+def test_a_different_rate_threshold_does_not_price_the_scenario():
+    threshold = _market_event('Fed funds rate in 2027', 'Above 3.75% in 2027')
+    claimed = scenario('prediction_markets step 1', 'Fed rate above 4.00% in 2027')
+    check = pq.check_market_probability([threshold, claimed])
+    assert check and not check['ok']
+    matching = scenario('prediction_markets step 1', 'Fed rate above 3.75% in 2027')
+    check = pq.check_market_probability([threshold, matching])
+    assert check and check['ok']
+
+
+def test_a_negated_cut_contract_does_not_price_a_positive_cut_scenario():
+    not_cut = _market_event('Fed funds rate after Jan 2027 meeting',
+                            'Will the Fed not cut rates at the January 2027 meeting?')
+    positive = scenario('prediction_markets step 1', 'Fed rate cut at Jan 2027 meeting')
+    check = pq.check_market_probability([not_cut, positive])
+    assert check and not check['ok']
+    negative = scenario('prediction_markets step 1', 'Fed does not cut rates at Jan 2027 meeting')
+    check = pq.check_market_probability([not_cut, negative])
+    assert check and check['ok']
+
+
+def test_a_directional_threshold_does_not_price_an_unspecified_threshold():
+    below = _market_event('Fed funds rate in 2027', 'Fed rate below 3.75% in 2027')
+    unspecified = scenario('prediction_markets step 1', 'Fed rate at 3.75% in 2027')
+    check = pq.check_market_probability([below, unspecified])
+    assert check and not check['ok']
+    matching = scenario('prediction_markets step 1', 'Fed rate below 3.75% in 2027')
+    check = pq.check_market_probability([below, matching])
+    assert check and check['ok']
+
+
+def test_a_first_meeting_contract_does_not_price_any_meeting_scenario():
+    first = _market_event('Fed rate cuts in 2027', 'The Fed cuts rates at the first meeting in 2027')
+    any_meeting = scenario('prediction_markets step 1', 'Fed rate cuts at any meeting in 2027')
+    check = pq.check_market_probability([first, any_meeting])
+    assert check and not check['ok']
+
+
+def test_conflicting_event_title_and_contract_horizons_fail_closed():
+    conflicting = _market_event('Fed funds rate after Jan 2027 meeting',
+                                'The Fed cuts rates at the December 2027 meeting')
+    january = scenario('prediction_markets step 1', 'Fed rate cut at Jan 2027 meeting')
+    check = pq.check_market_probability([conflicting, january])
+    assert check and not check['ok']

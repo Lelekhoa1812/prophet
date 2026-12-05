@@ -272,12 +272,14 @@ def test_a_method_line_naming_market_implied_paths_is_not_a_market_claim():
 def test_a_market_probability_one_thousandth_off_the_stored_price_is_a_rounding_slip():
     """Round 20261201-005358 (AUUNEMP): 0.023 typed for a stored price of 0.022."""
     from prophet_agent.runtime import prediction_quality as pq
-    priced = {"kind": "tool", "tool": "prediction_markets", "args": {}, "result": {"events": [{"markets": [
-        {"label": "25 bps increase", "yes": 0.022, "bid": 0.015, "ask": 0.029}]}]}}
+    priced = {"kind": "tool", "tool": "prediction_markets", "args": {}, "result": {"events": [{
+        "title": "Reserve Bank of Australia Decision in February 2027", "markets": [
+        {"label": "25 bps increase", "question": "Reserve Bank raises by 25 bps in February 2027", "yes": 0.022,
+         "bid": 0.015, "ask": 0.029, "thin": False}]}]}}
 
     def scenario(p):
         return {"kind": "tool", "tool": "scenario_forecast", "args": {"scenarios": [
-            {"name": "RBA hikes 25bp", "evidence": "prediction_markets step 1", "probability": p,
+            {"name": "RBA hikes 25bp at February 2027 meeting", "evidence": "prediction_markets step 1", "probability": p,
              "probability_source": "market", "shift_pct": 8}]}, "result": {"ok": True}}
     assert pq.check_market_probability([priced, scenario(0.023)])["ok"] is True
     assert pq.check_market_probability([priced, scenario(0.06)])["ok"] is False

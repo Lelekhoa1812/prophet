@@ -2083,16 +2083,192 @@ def _probability_in(p: Any, text: str) -> bool:
     return any(abs(v - share) <= 0.002 for v in near)
 
 
-def _result_has_market_probability(call: dict, probability: Any) -> bool:
+_MARKET_MONTHS = {
+    "jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3, "apr": 4, "april": 4,
+    "may": 5, "jun": 6, "june": 6, "jul": 7, "july": 7, "aug": 8, "august": 8,
+    "sep": 9, "sept": 9, "september": 9, "oct": 10, "october": 10, "nov": 11, "november": 11,
+    "dec": 12, "december": 12,
+}
+_MARKET_STOP_WORDS = frozenset({
+    "a", "an", "and", "any", "at", "after", "before", "by", "for", "from", "in", "into", "is", "it",
+    "of", "on", "or", "the", "this", "through", "to", "will", "with", "year", "meeting", "rates", "rate",
+    "fund", "funds", "bps", "bp", "percent", "per", "cent", "end", "mid", "longer", "faster", "slower",
+})
+_MARKET_OUTCOMES = (
+    ("cut", re.compile(r"\b(?:cut|cuts|cutting|lower|lowers|lowering|decrease|decreases|decreasing|reduce|reduces|reducing|fall|falls|falling|below|under)\b|↓", re.I)),
+    ("raise", re.compile(r"\b(?:hike|hikes|hiking|raise|raises|raising|increase|increases|increasing|tighten|tightens|tightening|above|higher|rise|rises|rising)\b|↑", re.I)),
+    ("hold", re.compile(r"\b(?:hold|holds|holding|held|maintain|maintains|maintaining|pause|pauses|paused|unchanged)\b|\bno\s+change\b", re.I)),
+    ("recession", re.compile(r"\brecession\b", re.I)),
+    ("title", re.compile(r"\b(?:title|champion|championship|winner|wins?|winning)\b", re.I)),
+    ("top_four", re.compile(r"\btop[ -]?(?:four|4)\b|\bchampions league qualification\b", re.I)),
+    ("relegation", re.compile(r"\brelegat(?:e|ed|es|ing|ion)\b", re.I)),
+)
+_MARKET_TOKEN_ALIASES = {
+    "cuts": "cut", "cutting": "cut", "lower": "cut", "lowers": "cut", "lowering": "cut",
+    "decrease": "cut", "decreases": "cut", "decreasing": "cut", "reduce": "cut", "reduces": "cut",
+    "reducing": "cut", "fall": "cut", "falls": "cut", "falling": "cut",
+    "hike": "raise", "hikes": "raise", "hiking": "raise", "raise": "raise", "raises": "raise",
+    "raising": "raise", "increase": "raise", "increases": "raise", "increasing": "raise", "tighten": "raise",
+    "tightens": "raise", "tightening": "raise", "above": "raise", "higher": "raise", "rise": "raise",
+    "rises": "raise", "rising": "raise", "hold": "hold", "holds": "hold", "holding": "hold", "held": "hold",
+    "maintain": "hold", "maintains": "hold", "maintaining": "hold", "pause": "hold", "pauses": "hold",
+    "paused": "hold", "unchanged": "hold", "champion": "title", "championship": "title", "winner": "title",
+    "wins": "title", "winning": "title", "relegation": "relegation", "relegated": "relegation",
+    "below": "cut", "under": "cut",
+}
+
+
+def _market_scope(text: str) -> tuple | None:
+    """The explicit horizon in a scenario or contract: meeting, year, midyear, or relative year."""
+    low = text.lower().replace("–", "-").replace("—", "-")
+    month_pattern = r"\b(" + "|".join(sorted(_MARKET_MONTHS, key=len, reverse=True)) + r")\.?\s+(20\d{2})\b"
+    month = re.search(month_pattern, low)
+    if month:
+        return ("month", _MARKET_MONTHS[month.group(1).rstrip(".")], int(month.group(2)))
+    mid = re.search(r"\bmid(?:[- ]year)?[- ]?(20\d{2})\b|\bmid[- ]year\s+(20\d{2})\b", low)
+    if mid:
+        return ("midyear", int(mid.group(1) or mid.group(2)))
+    year = re.search(r"\b(20\d{2})\b", low)
+    if year:
+        return ("year", int(year.group(1)))
+    for phrase in ("this year", "next year"):
+        if re.search(r"\b" + phrase + r"\b", low):
+            return ("relative", phrase)
+    return None
+
+
+def _market_meeting_qualifier(text: str) -> str | None:
+    """Distinguish a named meeting from an existential all-year rate outcome."""
+    low = text.lower().replace("–", "-").replace("—", "-")
+    if re.search(r"\b(?:any|each|every|all)\s+(?:future\s+)?meetings?\b", low):
+        return "any"
+    for phrase, value in (("first", "first"), ("1st", "first"), ("initial", "first"),
+                          ("second", "second"), ("2nd", "second"), ("third", "third"), ("3rd", "third"),
+                          ("last", "last"), ("final", "last"), ("next", "next"), ("upcoming", "next")):
+        if re.search(rf"\b{phrase}\s+meeting\b", low):
+            return value
+    return None
+
+
+def _market_event_words(text: str) -> set[str]:
+    """Comparable event anchors after normalising common central-bank and market wording."""
+    low = text.lower()
+    low = re.sub(r"\bfederal reserve(?: system)?\b|\bfed funds\b|\bfederal funds\b|\bfomc\b", " fed ", low)
+    low = re.sub(r"\breserve bank of australia\b|\brba\b", " rba ", low)
+    low = re.sub(r"\bunited states\b|\bu\.s\.\b|\bamerica\b|\bamerican\b", " us ", low)
+    low = re.sub(r"\bno\s+change\b|\bunchanged\b", " hold ", low)
+    low = re.sub(r"\btop[ -]?(?:four|4)\b", " topfour ", low)
+    words = re.findall(r"[a-z]+|20\d{2}", low)
+    canonical = {_MARKET_TOKEN_ALIASES.get(w, w) for w in words}
+    return {w for w in canonical if w not in _MARKET_STOP_WORDS and not w.isdigit()}
+
+
+_MARKET_AMOUNT = re.compile(
+    r"(?<![\w.])(?P<symbol>[$£€])?\s*(?P<value>\d[\d,]*(?:\.\d+)?)\s*(?P<unit>%|bps?|basis\s+points?)?",
+    re.I,
+)
+
+
+def _market_amounts(text: str) -> set[tuple[float, str]]:
+    """Thresholds and units that define the contract outcome, excluding calendar years and dates."""
+    amounts: set[tuple[float, str]] = set()
+    for match in _MARKET_AMOUNT.finditer(text):
+        symbol, unit = match.group("symbol"), (match.group("unit") or "").lower().replace(" ", "")
+        if not symbol and not unit:
+            prefix = text[max(0, match.start() - 24):match.start()]
+            if not re.search(r"\b(?:above|below|over|under|at|reach|reaches|hit|hits)\s*$", prefix, re.I):
+                continue
+            unit = "value"
+        elif unit in ("bp", "bps", "basispoint", "basispoints"):
+            unit = "bp"
+        elif unit == "%":
+            unit = "%"
+        else:
+            unit = "value"
+        try:
+            value = float(match.group("value").replace(",", ""))
+        except ValueError:
+            continue
+        amounts.add((round(value, 8), unit))
+    return amounts
+
+
+def _market_contract_matches_scenario(event: dict, market: dict, scenario: dict) -> bool:
+    """A price only supports the named outcome when its event and explicit time scope agree."""
+    name = str(scenario.get("name") or "").strip()
+    if not name:
+        return False
+    fields = [str(x or "") for x in (event.get("title"), market.get("question"), market.get("label")) if str(x or "").strip()]
+    contract = " ".join(fields)
+    if len(_market_event_words(name) & _market_event_words(contract)) < 2:
+        return False
+    # The market row expresses its YES outcome; the parent title may describe the broader event and
+    # contain other outcomes. Use it only when the row itself has no outcome wording.
+    row_fields = [str(x or "") for x in (market.get("question"), market.get("label")) if str(x or "").strip()]
+    row_outcomes = [_market_outcome_flags(field) for field in row_fields]
+    explicit_row_outcomes = [outcome for outcome in row_outcomes if outcome]
+    if len({frozenset(outcome) for outcome in explicit_row_outcomes}) > 1:
+        return False
+    contract_outcomes = explicit_row_outcomes[0] if explicit_row_outcomes else _market_outcome_flags(str(event.get("title") or ""))
+    if _market_outcome_flags(name) != contract_outcomes:
+        return False
+    # Event titles often carry the date while row labels carry the outcome. They must agree when
+    # both state a horizon; joining them first would let a conflicting parent title mask the row.
+    scopes = {_market_scope(field) for field in fields if _market_scope(field) is not None}
+    if len(scopes) > 1 or _market_scope(name) != (next(iter(scopes)) if scopes else None):
+        return False
+    scenario_qualifier = _market_meeting_qualifier(name)
+    qualifiers = {_market_meeting_qualifier(field) for field in fields if _market_meeting_qualifier(field) is not None}
+    if len(qualifiers) > 1:
+        return False
+    contract_qualifier = next(iter(qualifiers)) if qualifiers else None
+    if scenario_qualifier not in (None, "any") and contract_qualifier != scenario_qualifier:
+        return False
+    if contract_qualifier not in (None, "any") and scenario_qualifier != contract_qualifier:
+        return False
+    if _market_amounts(name) != _market_amounts(contract):
+        return False
+    return True
+
+
+def _market_outcome_flags(text: str) -> set[tuple[str, bool]]:
+    """Outcome categories with polarity; a negated contract cannot support its positive opposite."""
+    low = text.lower().replace("’", "'")
+    low = re.sub(r"\b(?:won't|wouldn't|doesn't|didn't|don't|isn't|aren't|wasn't|weren't|can't|cannot)\b", "not", low)
+    flags: set[tuple[str, bool]] = set()
+    for key, pattern in _MARKET_OUTCOMES:
+        for match in pattern.finditer(low):
+            prefix = low[max(0, match.start() - 48):match.start()]
+            negated = bool(re.search(r"\b(?:not|never|no|without)\b(?:\W+\w+){0,2}\W*$", prefix))
+            if re.search(r"\bnot\s+only\b\W*$", prefix):
+                negated = False
+            flags.add((key, negated))
+    return flags
+
+
+def _result_has_market_probability(call: dict, scenario: dict) -> bool:
     """Only a tool's returned data, not its request, can establish a market price."""
     body = call.get("full") if isinstance(call.get("full"), dict) else call.get("result")
+    probability = scenario.get("probability") if isinstance(scenario, dict) else None
     if not isinstance(body, dict) or not isinstance(probability, (int, float)) or isinstance(probability, bool):
         return False
     if call.get("tool") == "prediction_markets":
-        return any(isinstance(m, dict) and isinstance(m.get("yes"), (int, float)) and not isinstance(m.get("yes"), bool)
-                   and abs(float(m["yes"]) - float(probability)) <= 0.002
-                   for event in body.get("events") or [] if isinstance(event, dict)
-                   for m in event.get("markets") or [])
+        cited_urls = [_norm(url.rstrip(".,;!?)")) for url in
+                      re.findall(r"https?://[^\s,;|)]+", str(scenario.get("evidence") or ""), re.I)]
+        for event in body.get("events") or []:
+            if not isinstance(event, dict):
+                continue
+            if cited_urls and _norm(str(event.get("url") or "")) not in cited_urls:
+                continue
+            if event.get("exclusive") and event.get("coherent") is not True:
+                continue
+            for market in event.get("markets") or []:
+                if (isinstance(market, dict) and isinstance(market.get("yes"), (int, float))
+                        and not isinstance(market.get("yes"), bool) and market.get("thin") is False
+                        and abs(float(market["yes"]) - float(probability)) <= 0.002
+                        and _market_contract_matches_scenario(event, market, scenario)):
+                    return True
+        return False
     return _probability_in(probability, json.dumps(body, default=str))
 
 
@@ -2121,15 +2297,15 @@ def check_market_probability(history: Any) -> dict | None:
         urls = [url.rstrip(".,;!?") for url in re.findall(r"https?://[^\s,;|)]+", evidence, re.I)]
         if urls:
             cited += [call for call in calls if any(_norm(url) in _call_text(call) for url in urls)]
-        if not any(_result_has_market_probability(call, scenario.get("probability")) for call in cited):
+        if not any(_result_has_market_probability(call, scenario) for call in cited):
             loose.append(scenario)
     if not loose:
         return _check("market_probability_traced", True, f"{len(market)} market probabilities cite pages this mission read")
     named = "; ".join(f"{str(s.get('name'))[:60]} ({s.get('probability')}, evidence {str(s.get('evidence'))[:90]})"
                       for s in loose[:4])
     return _check("market_probability_traced", False,
-                  f"{len(loose)} scenario probabilities labelled 'market' do not cite a fetched result containing the probability: "
-                  f"{named}. Fetch the pricing page (web_fetch or market_benchmark) and take the probability from it, or "
+                  f"{len(loose)} scenario probabilities labelled 'market' do not cite a fetched result with the same price, "
+                  f"event and time horizon: {named}. Fetch the matching contract and take its price, or "
                   "call scenario_forecast again on the same pack with probability_source 'judgement' for these scenarios "
                   "and say in the answer that the probability is a judgement")
 
