@@ -1,3 +1,4 @@
+import { ApiError } from "./format";
 export type EventRow = { seq: number; kind: string; payload: Record<string, unknown>; ts: number };
 
 export type StepRow = { idx: number; name: string; status: string; output: any };
@@ -205,7 +206,7 @@ async function send<T>(path: string, init: RequestInit): Promise<T> {
     } catch {
       /* not JSON: keep the status text */
     }
-    throw new Error(detail);
+    throw new ApiError(detail, res.status);
   }
   return (await res.json()) as T;
 }

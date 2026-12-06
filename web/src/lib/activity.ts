@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { errorMessage } from "./format";
+import { ApiError, errorMessage, isGone } from "./format";
 
 // The right-hand panel's data (API: /api/missions/{id}/activity, /api/notebooks/{id}/activity). Everything is read from the
 // mission's stored record; nothing here asks the model.
@@ -76,7 +76,7 @@ async function get<T>(path: string): Promise<T> {
     } catch {
       /* not JSON: keep the status text */
     }
-    throw new Error(detail);
+    throw new ApiError(detail, res.status);
   }
   return (await res.json()) as T;
 }
@@ -116,6 +116,10 @@ export function useActivity(target: ActivityTarget | null, enabled = true) {
         if (isRunning(got.main?.status)) next = 3000;
       } catch (err) {
         if (cancelled) return;
+        if (isGone(err)) {
+          setError("This notebook or round no longer exists.");
+          return;
+        }
         setError(errorMessage(err, "Could not load the activity"));
         next = 8000;
       }

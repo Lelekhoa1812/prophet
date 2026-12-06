@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, type SideMission, type ToolInfo } from "../lib/api";
-import { errorMessage } from "../lib/format";
+import { errorMessage, isGone } from "../lib/format";
 import { isWorking } from "../lib/utils";
 import { NotebookTurn } from "./NotebookTurn";
 import { Spinner } from "./ui";
@@ -26,7 +26,7 @@ export function SideRequests({ rootId, refreshKey, tools, onEdit }: {
       } catch (err) {
         if (cancelled) return;
         setError(errorMessage(err, "Couldn't refresh side requests."));
-        timer = setTimeout(poll, 4000);
+        if (!isGone(err)) timer = setTimeout(poll, 4000);
       }
     }
     void poll();

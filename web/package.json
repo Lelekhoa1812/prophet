@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test:mentions": "node --experimental-strip-types --test tests/mentions.test.ts"
+    "test:mentions": "node --experimental-strip-types --test tests/mentions.test.ts",
+    "test:gone": "node --experimental-strip-types --test tests/gone.test.ts"
   },
   "dependencies": {
     "@fontsource/cormorant-garamond": "^5.3.0",

@@ -28,6 +28,22 @@ export function truncate(text: string, max = 280): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
+// An error from the API carries its HTTP status. A 404 or 410 means the thing is gone (a notebook or a round deleted from another
+// tab or by a cleanup); polling it again cannot succeed, so the pollers stop on it. A stale tab fired 500 requests at a deleted
+// notebook's activity before this (panel loop cleanup, 2026-12-06).
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+export function isGone(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 404 || err.status === 410);
+}
+
 export function errorMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
 }

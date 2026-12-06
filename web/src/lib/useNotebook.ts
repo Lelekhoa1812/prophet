@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, type Notebook } from "./api";
-import { errorMessage } from "./format";
+import { errorMessage, isGone } from "./format";
 import { isWorking } from "./utils";
 
 // Loads one notebook: its sources, kept tables and turns. Polls while a source is being checked or a turn is running or
@@ -31,6 +31,10 @@ export function useNotebook(id: string | null) {
         if (checking || active) timer = setTimeout(run, 2000);
       } catch (err) {
         if (cancelled) return;
+        if (isGone(err)) {
+          setError("This notebook no longer exists.");
+          return;
+        }
         setError(errorMessage(err, "Couldn't load this notebook. Retrying."));
         timer = setTimeout(run, 4000);
       }

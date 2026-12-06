@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type Mission } from "./api";
-import { errorMessage } from "./format";
+import { errorMessage, isGone } from "./format";
 
 // What the console has already shown of one mission: the last event seq and the last step index. step stays null until
 // the first full load, so a poll with a null step asks for the whole snapshot.
@@ -88,6 +88,10 @@ export function useMission(id: string | null) {
         else if (waiting) timer = setTimeout(run, 4000);
       } catch (err) {
         if (cancelled) return;
+        if (isGone(err)) {
+          setError("This round no longer exists.");
+          return;
+        }
         setError(errorMessage(err, "Lost contact with the API; retrying"));
         timer = setTimeout(run, 4000);
       }
