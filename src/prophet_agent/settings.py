@@ -49,10 +49,61 @@ def _data_bytes(root: Path) -> int:
         hit = _SIZE_CACHE.get(key)
         if hit is not None and now - hit[0] < SIZE_TTL_S:
             return hit[1]
-    size = sum(p.stat().st_size for p in root.rglob("*") if p.is_file()) if root.exists() else 0
+    size = _walk_bytes(root) if root.exists() else 0
     with _SIZE_LOCK:
         _SIZE_CACHE[key] = (now, size)
     return size
+
+
+def _walk_bytes(root: Path) -> int:
+    """Bytes under ``root``. A file removed during the walk (a cleanup deleting finished sandbox runs) is skipped, not an error."""
+    total = 0
+    for here, _dirs, names in os.walk(root):
+        for name in names:
+            try:
+                total += os.lstat(os.path.join(here, name)).st_size
+            except OSError:
+                continue
+    return total
+
+
+_SIZE_REFRESH: dict[str, threading.Thread] = {}
+
+
+def _refresh_data_bytes(root: Path, key: str) -> None:
+    try:
+        size = _walk_bytes(root) if root.exists() else 0
+        with _SIZE_LOCK:
+            _SIZE_CACHE[key] = (time.monotonic(), size)
+    finally:
+        with _SIZE_LOCK:
+            _SIZE_REFRESH.pop(key, None)
+
+
+def _data_bytes_soft(root: Path, wait: float = 1.5) -> int:
+    """The data folder's size without making the caller wait for the walk.
+
+    Panel loop 2026-12-06: the Settings call that the composer's model list waits on took 11.7 s when the 60 s cache had
+    lapsed, because it walked 297,000 files (18 GB of sandbox runs) while the person looked at "Loading models". A lapsed
+    answer is returned at once and refreshed in a background thread; only the first call, with nothing cached, waits (up to
+    ``wait`` seconds) for the walk and returns 0 if it is not done."""
+    key = str(root)
+    now = time.monotonic()
+    with _SIZE_LOCK:
+        hit = _SIZE_CACHE.get(key)
+        if hit is not None and now - hit[0] < SIZE_TTL_S:
+            return hit[1]
+        worker = _SIZE_REFRESH.get(key)
+        if worker is None:
+            worker = threading.Thread(target=_refresh_data_bytes, args=(root, key), daemon=True, name="data-size")
+            _SIZE_REFRESH[key] = worker
+            worker.start()
+    if hit is not None:
+        return hit[1]
+    worker.join(wait)
+    with _SIZE_LOCK:
+        hit = _SIZE_CACHE.get(key)
+    return hit[1] if hit is not None else 0
 
 
 def _forget_data_bytes(root: Path) -> None:
@@ -531,7 +582,7 @@ class Settings:
             missions = store.conn.execute("SELECT COUNT(*) AS n FROM missions").fetchone()["n"]
             notebooks = store.conn.execute("SELECT COUNT(*) AS n FROM notebooks").fetchone()["n"]
         return {"missions": int(missions), "notebooks": int(notebooks), "datasets": len(datasets.list(limit=10_000)),
-                "bytes": int(_data_bytes(self.data_root))}
+                "bytes": int(_data_bytes_soft(self.data_root))}
 
     def export(self, store, datasets, row_limit: int = 50_000) -> dict[str, Any]:
         """Everything the ledger holds, as plain JSON, up to row_limit rows per table and per dataset listing. A table or

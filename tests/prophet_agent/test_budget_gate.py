@@ -109,3 +109,42 @@ def test_data_size_is_cached_until_the_ttl_or_a_clear(tmp_path, monkeypatch):
     (root / "c.bin").write_bytes(b"z" * 5)
     settings_mod._forget_data_bytes(root)                # what a clear does
     assert settings_mod._data_bytes(root) == 35
+
+
+def test_a_lapsed_data_size_is_returned_at_once_and_refreshed_in_the_background(tmp_path, monkeypatch):
+    """Panel loop 2026-12-06: Settings took 11.7 s when the cache lapsed (297,000 files), and the composer waited on it."""
+    import threading
+    root = tmp_path / "data"
+    root.mkdir()
+    (root / "a.bin").write_bytes(b"x" * 10)
+    settings_mod._forget_data_bytes(root)
+    assert settings_mod._data_bytes_soft(root) == 10                 # nothing cached: the first call waits for the walk
+
+    (root / "b.bin").write_bytes(b"y" * 20)
+    clock = {"now": settings_mod.time.monotonic()}
+    monkeypatch.setattr(settings_mod.time, "monotonic", lambda: clock["now"])
+    clock["now"] += settings_mod.SIZE_TTL_S * 2                       # the cached answer has lapsed
+    gate = threading.Event()
+    real = settings_mod._walk_bytes
+    monkeypatch.setattr(settings_mod, "_walk_bytes", lambda r: (gate.wait(5), real(r))[1])
+    assert settings_mod._data_bytes_soft(root) == 10                 # stale answer at once while the walk is blocked
+    gate.set()
+    for t in list(settings_mod._SIZE_REFRESH.values()):
+        t.join(5)
+    assert settings_mod._data_bytes_soft(root) == 30                 # the refreshed answer
+
+
+def test_a_file_removed_during_the_walk_is_skipped(tmp_path, monkeypatch):
+    root = tmp_path / "data"
+    root.mkdir()
+    (root / "a.bin").write_bytes(b"x" * 10)
+    (root / "gone.bin").write_bytes(b"y" * 20)
+    real = settings_mod.os.lstat
+
+    def lstat(path, *a, **k):
+        if str(path).endswith("gone.bin"):
+            raise FileNotFoundError(path)
+        return real(path, *a, **k)
+
+    monkeypatch.setattr(settings_mod.os, "lstat", lstat)
+    assert settings_mod._walk_bytes(root) == 10
