@@ -60,6 +60,7 @@ def test_findings_of_a_sub_agent_judged_short_twice_still_reach_the_lead(store):
     because the partial return dropped the evaluator's findings and figures that the met return keeps."""
     tools = {"a": Tool("a", lambda args, key: {"ok": True, "n": 1}, idempotent=True)}
     short = {"verdict": "not_met", "answer": "", "reason": "the consensus table was not read",
+             "untried_step": {"tool": "a", "what": "the consensus table page"},     # Mission 16: names a step still to try
              "findings": ["the policy rate was 3.60 % on 2026-11-04"], "figures": [{"name": "policy rate", "value": "3.60"}]}
     brain = Queue(plans=[{"action": "tool", "tool": "a", "args": {}, "rationale": "read"},
                          {"action": "finish", "rationale": "done"}, {"action": "finish", "rationale": "done again"}],

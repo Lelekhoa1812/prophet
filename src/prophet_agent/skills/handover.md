@@ -1,5 +1,7 @@
-name: deliverables-and-handover
+name: handover
+title: Deliverables and handover
 summary: Hand over results with trust status, baselines beside forecasts, a decision ledger and sourced charts.
+aliases: deliverables-and-handover
 
 # Deliverables and handover
 

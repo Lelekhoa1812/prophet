@@ -6,10 +6,11 @@ from prophet_agent.catalogue import skill_catalogue, tool_catalogue, validate_ca
 
 
 def test_skill_catalogue_keeps_legacy_id_and_exposes_compact_alias():
-    row = skill_catalogue([{"name": "choose-model-by-backtest", "summary": "Choose a model."}])[0]
-    assert row["name"] == row["id"] == "choose-model-by-backtest"
-    assert row["command"] == "choose_model"
-    assert row["title"] == "Choose Model By Backtest"
+    row = skill_catalogue([{"name": "choose_model", "summary": "Choose a model.", "title": "Choose model by backtest",
+                            "aliases": ["choose-model-by-backtest"]}])[0]
+    assert row["name"] == row["id"] == row["command"] == "choose_model"      # Mission 16: the id is the short command
+    assert row["title"] == "Choose model by backtest" and row["aliases"] == ["choose-model-by-backtest"]
+    assert skill_catalogue([{"name": "seasonality", "summary": "s"}])[0]["title"] == "Seasonality"
     assert row["group"] and row["usage"] == "playbook" and row["visibility"] == "user"
 
 
@@ -48,14 +49,22 @@ def test_skill_metadata_overrides_are_used():
 
 
 def test_cross_kind_command_collisions_are_rejected():
-    skills = [{"name": "web-research-playbook", "command": "web_research"}]
+    skills = [{"name": "research_playbook", "command": "web_research"}]
     tools = [SimpleNamespace(name="web_research")]
     with pytest.raises(ValueError, match="duplicate catalogue command 'web_research'"):
         validate_catalogue(skills, tools)
 
 
 def test_catalogue_uses_distinct_usage_groups():
-    skills = skill_catalogue([{"name": "first-contact-profile"}, {"name": "market-and-macro-research"},
-                              {"name": "deliverables-and-handover"}, {"name": "choose-model-by-backtest"}])
+    skills = skill_catalogue([{"name": "profile_data"}, {"name": "market_research"},
+                              {"name": "handover"}, {"name": "choose_model"}])
     assert {row["group"] for row in skills} == {
         "Profiling and preparation", "Research", "Reporting", "Modelling and validation"}
+
+
+def test_mission16_every_default_tool_has_a_feature_group_and_a_short_snake_name():
+    import re
+    from prophet_agent.tools import default_tools
+    rows = tool_catalogue(default_tools().values())
+    assert [r["name"] for r in rows if r["group"] == "Agent tools"] == []
+    assert [r["name"] for r in rows if not re.fullmatch(r"[a-z0-9]+(?:_[a-z0-9]+){0,2}", r["name"])] == []

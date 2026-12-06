@@ -1,5 +1,7 @@
-name: smoothing-without-leakage
+name: causal_smoothing
+title: Smoothing without leakage
 summary: Clean history causally and origin by origin; never let a model see later values.
+aliases: smoothing-without-leakage
 
 # Smoothing without leakage
 

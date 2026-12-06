@@ -216,7 +216,7 @@ def purge_missions(c: sqlite3.Connection, mission_ids: list[str]) -> None:
     """
     tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     extensions = ("child_agent_message_reads", "child_agent_messages", "child_agent_events", "child_agents",
-                  "context_files", "context_mutations")
+                  "context_files", "context_mutations", "context_file_versions")
     for mid in mission_ids:
         if "context_files_fts" in tables:
             c.execute("DELETE FROM context_files_fts WHERE mission_id=?", (mid,))
@@ -637,7 +637,7 @@ class Store:
         # mission links reference missions three times.
         order = (
             "child_agent_message_reads", "child_agent_messages", "child_agent_events", "child_agents",
-            "side_missions", "context_files_fts", "context_files_trigram", "context_files", "context_mutations",
+            "side_missions", "context_files_fts", "context_files_trigram", "context_files", "context_mutations", "context_file_versions",
             "events", "steps", "questions", "tool_calls", "agent_notes", "lane_board", "source_ids",
             "sources", "derived_versions", "derived_tables", "rewinds", "missions", "notebooks",
         )

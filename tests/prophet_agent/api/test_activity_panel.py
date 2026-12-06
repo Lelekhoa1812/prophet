@@ -35,7 +35,7 @@ class LaneBrain:
                 k = self.lane_calls.get(task, 0)
                 self.lane_calls[task] = k + 1
                 if k == 0:
-                    return {"action": "call_tool", "tool": "analyst_skill", "args": {"name": "choose-model-by-backtest"},
+                    return {"action": "call_tool", "tool": "analyst_skill", "args": {"name": "choose_model"},
                             "rationale": "read the playbook"}
                 return {"action": "finish", "rationale": "done"}
             return self.lead.pop(0) if self.lead else {"action": "finish", "rationale": "done"}
@@ -61,8 +61,8 @@ def test_the_panel_lists_lanes_with_briefs_tools_and_skills(tmp_path):
     assert {"name": "analyst_skill", "title": next(t.title for t in service.tools.values() if t.name == "analyst_skill"),
             "calls": 2} in got["tools"]
     skills = {s["name"]: s["source"] for s in got["skills"]}
-    assert skills.get("choose-model-by-backtest") == "read by the planner"
-    assert "web-research-playbook" in skills, "the researcher type's playbook is loaded into each lane"
+    assert skills.get("choose_model") == "read by the planner"
+    assert "research_playbook" in skills, "the researcher type's playbook is loaded into each lane"
 
 
 def test_one_sub_agent_session_reads_in_order(tmp_path):
@@ -74,7 +74,7 @@ def test_one_sub_agent_session_reads_in_order(tmp_path):
     roles = [e["role"] for e in s["entries"]]
     assert roles.index("plan") < roles.index("result") < roles.index("evaluation"), roles
     result = next(e for e in s["entries"] if e["role"] == "result")
-    assert result["tool"] == "analyst_skill" and result["ok"] and "choose-model-by-backtest" in result["text"]
+    assert result["tool"] == "analyst_skill" and result["ok"] and "choose_model" in result["text"]
     assert client.get(f"/api/missions/{mid}/agents/a9").status_code == 404
     assert client.get(f"/api/missions/{mid}/agents/lead").status_code == 404
     assert client.get("/api/missions/nope/activity").status_code == 404

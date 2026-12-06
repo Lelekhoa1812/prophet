@@ -169,6 +169,9 @@ class Notebooks:
                 raise ValueError("Prophet is still working on a side request for this notebook; stop it first")
             side_ids = [r["id"] for r in side_rows]
             mission_ids = side_ids + notebook_missions
+            # The notebook's own knowledge space (context_files space=notebook) goes with it; project space is kept.
+            from prophet_agent.runtime.context_workspace import purge_space
+            purge_space(c, f"nb:{nid}")
             run_ids = mission_run_ids(c, mission_ids)
             run_ids |= run_ids_in(*(r[0] for r in c.execute(
                 "SELECT v.lineage_json FROM derived_versions v JOIN derived_tables t ON t.id=v.table_id WHERE t.notebook_id=?", (nid,))))

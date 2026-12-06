@@ -11,7 +11,7 @@ from typing import Any
 
 from prophet_agent import mentions
 from prophet_agent.runtime.runner import Tool
-from prophet_agent.skills import list_skills, read_skill
+from prophet_agent.skills import canonical, list_skills, read_skill
 
 
 def expand_selections(text: str, tools: dict[str, Tool]) -> str:
@@ -22,7 +22,7 @@ def expand_selections(text: str, tools: dict[str, Tool]) -> str:
     """
     from prophet_agent.catalogue import skill_catalogue, tool_catalogue, validate_catalogue
 
-    skill_rows = [{**s, "title": mentions.humanise(s["name"])} for s in list_skills()]
+    skill_rows = list_skills()
     validate_catalogue(skill_rows, tools.values())
     aliases = {}
     for kind, rows in (("skill", skill_catalogue(skill_rows)), ("tool", tool_catalogue(tools.values()))):
@@ -52,17 +52,18 @@ def selected_capabilities(text: str, tools: dict[str, Tool]) -> list[dict[str, A
     """Resolve every explicit selection, refusing stale or unavailable capabilities."""
     from prophet_agent.catalogue import skill_catalogue, tool_catalogue
 
-    skills = {s["name"]: s for s in skill_catalogue([{**s, "title": mentions.humanise(s["name"])} for s in list_skills()])}
+    skills = {s["name"]: s for s in skill_catalogue(list_skills())}
     tool_rows = {t["name"]: t for t in tool_catalogue(tools.values())}
     selected = []
     for pick in mentions.parse(text):
         if pick.kind == "file":
             continue
-        row = (skills if pick.kind == "skill" else tool_rows).get(pick.id)
+        name = (canonical(pick.id) or pick.id) if pick.kind == "skill" else pick.id     # an old skill id still selects it
+        row = (skills if pick.kind == "skill" else tool_rows).get(name)
         if row is None:
             raise ValueError(f"selected {pick.kind} {pick.id!r} is unavailable; remove it or select it again")
-        body = read_skill(pick.id) if pick.kind == "skill" else tools[pick.id].doc
-        selected.append({"kind": pick.kind, "name": pick.id, "title": row["title"],
+        body = read_skill(name) if pick.kind == "skill" else tools[name].doc
+        selected.append({"kind": pick.kind, "name": name, "title": row["title"],
                          "command": row["command"], "group": row["group"], "body": body,
                          "sha256": hashlib.sha256(body.encode()).hexdigest()})
     return selected

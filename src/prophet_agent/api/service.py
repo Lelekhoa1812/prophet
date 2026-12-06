@@ -397,16 +397,17 @@ class MissionService:
         goal = mission["goal"]
         if not mentions.parse(goal):
             return ""
-        from prophet_agent.skills import list_skills, read_skill
+        from prophet_agent.skills import canonical, list_skills, read_skill
 
-        titles = {s["name"]: s["name"] for s in list_skills()}
+        titles = {s["name"]: s["title"] for s in list_skills()}
         catalogue = tools if tools is not None else self.tools_for(mission)
         nb = mission.get("notebook_id")
 
         def skill_body(name: str):
-            if name not in titles:
+            key = canonical(name)          # an old skill id in a stored message still loads its playbook
+            if key is None:
                 return None
-            return mentions.humanise(name), read_skill(name)
+            return titles[key], read_skill(key)
 
         def tool_info(name: str):
             t = catalogue.get(name)

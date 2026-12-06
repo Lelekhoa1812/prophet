@@ -12,7 +12,7 @@ from prophet_agent.skills import list_skills, read_skill
 from prophet_agent.tools import default_tools
 from prophet_agent.runtime.goal import GoalConfig
 
-SKILL = "choose-model-by-backtest"
+SKILL = "choose_model"
 
 
 class Recorder:

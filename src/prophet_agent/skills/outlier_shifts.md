@@ -1,5 +1,7 @@
-name: outliers-and-level-shifts
+name: outlier_shifts
+title: Outliers and level shifts
 summary: Separate spikes from level shifts, flag before changing, keep raw values, stop above 2 percent.
+aliases: outliers-and-level-shifts
 
 # Outliers and level shifts
 

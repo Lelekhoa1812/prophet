@@ -238,16 +238,17 @@ def create_app(service: MissionService) -> FastAPI:
         """The analysis playbooks a person can invoke with "/": name, a readable title and the one-line summary."""
         from prophet_agent.skills import list_skills
         from prophet_agent.catalogue import skill_catalogue
-        return skill_catalogue([{**s, "title": mentions.humanise(s["name"])} for s in list_skills()])
+        return skill_catalogue(list_skills())
 
     @app.get("/api/skills/{name}")
     def get_skill_playbook(name: str) -> dict:
-        from prophet_agent.skills import list_skills, read_skill
+        from prophet_agent.skills import canonical, list_skills, read_skill
 
-        summary = {s["name"]: s["summary"] for s in list_skills()}
-        if name not in summary:
+        key = canonical(name)
+        if key is None:
             raise HTTPException(404, "no such skill")
-        return {"name": name, "title": mentions.humanise(name), "summary": summary[name], "body": read_skill(name)}
+        row = next(s for s in list_skills() if s["name"] == key)
+        return {"name": key, "title": row["title"], "summary": row["summary"], "body": read_skill(key)}
 
     @app.post("/api/datasets", status_code=201)
     async def upload_dataset(request: Request, name: str = "data") -> dict:

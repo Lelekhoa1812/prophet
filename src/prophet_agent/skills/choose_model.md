@@ -1,5 +1,7 @@
-name: choose-model-by-backtest
+name: choose_model
+title: Choose model by backtest
 summary: Pick TimesFM, a classical model or a naive baseline by rolling backtest and a pre-set gate.
+aliases: choose-model-by-backtest
 
 # Choose a model by backtest
 

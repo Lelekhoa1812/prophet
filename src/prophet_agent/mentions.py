@@ -6,7 +6,7 @@ The agent saw words, not the thing: nothing loaded the playbook, nothing made su
 message showed no sign that a pick had been made. Claude Code, Cursor and the others keep the message text readable and
 carry the pick as structure that the harness resolves (reverse-engineered notes: docs/prophet/mentions_rea.md).
 Logic: a pick is stored inside the message as a markdown link with a ``prophet:`` scheme,
-``[/Choose model by backtest](prophet:skill/choose-model-by-backtest)``, ``[/Forecast](prophet:tool/forecast)`` or
+``[/Choose model by backtest](prophet:skill/choose_model)``, ``[/Forecast](prophet:tool/forecast)`` or
 ``[@sales.csv](prophet:file/<id>)``. The label already carries its sigil, so removing the link syntax leaves the words the
 person saw. The server reads the links itself and checks each against what exists, so a stale or forged id is just
 text. A skill link loads the playbook into the planner's context, a tool link states that the person asked for it, and a
@@ -61,7 +61,7 @@ def link(kind: str, id_: str, label: str) -> str:
 
 
 def humanise(name: str) -> str:
-    """'choose-model-by-backtest' -> 'Choose model by backtest'."""
+    """'choose_model' -> 'Choose model'; 'first-contact-profile' -> 'First contact profile'."""
     words = re.sub(r"[-_]+", " ", name).strip()
     return words[:1].upper() + words[1:]
 

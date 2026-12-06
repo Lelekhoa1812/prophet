@@ -66,14 +66,14 @@ _CLOSED_MIN_PERIODS = 4  # periods a weekday needs before its absence is judged 
 
 # Coverage and zeros
 _DEAD_RUN_MIN = 14  # consecutive zeros treated as a dead segment, in observed steps (proposal: two weeks of daily data)
-_MIN_CYCLES = 2  # minimum active history in seasonal cycles (first-contact-profile, step 5)
+_MIN_CYCLES = 2  # minimum active history in seasonal cycles (profile_data, step 5)
 
 # Scale and concentration
 _SCALE_SPREAD_MINOR = 1.0  # log10 range of entity medians, that is a 10x spread (proposal)
 _SCALE_SPREAD_MAJOR = 3.0  # log10 range, that is a 1000x spread (proposal)
 _UNIT_GAP_LOG10 = 2.0  # largest gap in sorted log10 medians that suggests two unit systems, a 100x gap (proposal)
 _UNIT_SIDE_MIN_SHARE = 0.10  # each side of a unit gap must hold this share of entities (proposal)
-_UNIT_RATIO = 10.0  # median jump across a break that counts as a unit change (first-contact-profile, step 7)
+_UNIT_RATIO = 10.0  # median jump across a break that counts as a unit change (profile_data, step 7)
 _CONC_TOP_SHARE = 0.20  # the top 20 percent of entities by volume (proposal)
 _CONC_MINOR = 0.60  # volume share held by that top group (proposal)
 _CONC_MAJOR = 0.80  # volume share held by that top group (proposal)
@@ -855,7 +855,7 @@ class _Battery:
                          {"active_steps": span, "cycle_steps": cyc, "active_cycles": round(span / cyc, 2),
                           "minimum_cycles": _MIN_CYCLES},
                          "Forecast at this grain, or aggregate to a coarser one? Two cycles of active history is the "
-                         "minimum for a seasonal model (first-contact-profile, step 5).",
+                         "minimum for a seasonal model (profile_data, step 5).",
                          "Check the active span with the coverage fields in the profile before modelling.")
 
     def _outliers(self, label: str, arr: np.ndarray, resid: np.ndarray, n_obs: int, p0: int | None, label_at: Any,

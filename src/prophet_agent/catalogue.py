@@ -31,41 +31,23 @@ def skill_catalogue(skills: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     rows = []
     for skill in skills:
         name = str(skill["name"])
-        title = str(skill.get("title") or name.replace("-", " ").title())
+        title = str(skill.get("title") or re.sub(r"[-_]+", " ", name).strip().capitalize())
         summary = str(skill.get("summary", ""))
-        defaults = {
-            "choose-model-by-backtest": "choose_model",
-            "first-contact-profile": "profile_data",
-            "timesfm-control-and-flat-forecasts": "timesfm_control",
-            "zeros-censoring-and-intermittent": "intermittent_demand",
-            "knn-and-analogue-imputation": "analogue_impute",
-            "forecast-combination-and-conformal": "forecast_combine",
-            "market-and-macro-research": "market_research",
-            "deliverables-and-handover": "handover",
-            "intervals-and-trust-statement": "forecast_trust",
-            "outliers-and-level-shifts": "outlier_shifts",
-            "bayesian-shrinkage-hierarchies": "bayesian_shrinkage",
-            "changepoints-and-regimes": "change_regimes",
-            "missing-data-and-gaps": "missing_data",
-            "drivers-and-covariates": "forecast_drivers",
-            "seasonality-and-calendar": "seasonality",
-            "smoothing-without-leakage": "causal_smoothing",
-            "web-research-playbook": "research_playbook",
-            "kalman-and-gradient-features": "kalman_features",
-        }
         group_by_name = {
-            "first-contact-profile": "Profiling and preparation",
-            "missing-data-and-gaps": "Profiling and preparation",
-            "zeros-censoring-and-intermittent": "Profiling and preparation",
-            "knn-and-analogue-imputation": "Profiling and preparation",
-            "web-research-playbook": "Research",
-            "market-and-macro-research": "Research",
-            "deliverables-and-handover": "Reporting",
+            "profile_data": "Profiling and preparation",
+            "missing_data": "Profiling and preparation",
+            "intermittent_demand": "Profiling and preparation",
+            "analogue_impute": "Profiling and preparation",
+            "research_playbook": "Research",
+            "market_research": "Research",
+            "handover": "Reporting",
         }
         rows.append({"name": name, "id": name, "title": title, "summary": summary,
                      "group": skill.get("group", group_by_name.get(name, "Modelling and validation")),
                      "usage": skill.get("usage", "playbook"),
-                     "command": skill.get("command", defaults.get(name, _command(name))),
+                     "command": skill.get("command", name if re.fullmatch(r"[a-z0-9]+(?:_[a-z0-9]+){0,2}", name)
+                                          else _command(name)),
+                     "aliases": list(skill.get("aliases") or []),
                      "visibility": skill.get("visibility", "user")})
     return _unique(rows, "skill")
 
@@ -103,13 +85,31 @@ _TOOL_METADATA: dict[str, dict[str, str]] = {
     "download_open_data": {"command": "open_data_download", "group": "Research"},
     "download_web_data": {"command": "web_data_download", "group": "Research"},
     "download_market_prices": {"command": "market_prices", "group": "Research"},
-    "build_drivers": {"command": "build_drivers", "group": "Modelling and validation"},
+    "build_drivers": {"command": "build_drivers", "group": "Drivers and scenarios"},
     "detect_anomalies": {"command": "anomalies", "group": "Profiling and preparation"},
     "reconcile_forecasts": {"command": "reconcile", "group": "Modelling and validation"},
     "panel_backtest": {"command": "panel_backtest", "group": "Modelling and validation"},
     "official_series": {"command": "official_series", "group": "Research"},
     "web_research": {"command": "web_research", "group": "Research"},
     "analyst_skill": {"command": "read_playbook", "group": "Modelling and validation"},
+    # Mission 16: every agent-only tool has a feature group, so discovery lists groups rather than one flat "Agent tools".
+    "calibrate_intervals": {"group": "Modelling and validation"},
+    "control_lab": {"group": "Modelling and validation"},
+    "driver_map": {"group": "Drivers and scenarios"},
+    "driver_scan": {"group": "Drivers and scenarios"},
+    "scenario_forecast": {"group": "Drivers and scenarios"},
+    "event_calendar": {"group": "Research"},
+    "extract_page_charts": {"group": "Research"},
+    "find_in_page": {"group": "Research"},
+    "open_data_sources": {"group": "Research"},
+    "market_benchmark": {"group": "Markets and macro"},
+    "prediction_markets": {"group": "Markets and macro"},
+    "official_outlook": {"group": "Markets and macro"},
+    "recession_probability": {"group": "Markets and macro"},
+    "risk_regime": {"group": "Markets and macro"},
+    "league_backtest": {"group": "Sports"},
+    "simulate_season": {"group": "Sports"},
+    "sandbox_python": {"group": "Computation"},
 }
 
 

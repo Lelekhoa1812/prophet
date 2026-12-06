@@ -1,5 +1,7 @@
-name: changepoints-and-regimes
+name: change_regimes
+title: Changepoints and regimes
 summary: Find persistent mean shifts on history only; a backtest decides between a regime flag and truncation.
+aliases: changepoints-and-regimes
 
 # Changepoints and regimes
 

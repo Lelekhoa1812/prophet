@@ -1,5 +1,7 @@
-name: intervals-and-trust-statement
+name: forecast_trust
+title: Intervals and trust statement
 summary: State how far intervals can be trusted, check coverage on backtest origins, label every figure.
+aliases: intervals-and-trust-statement
 
 # Intervals and the trust statement
 

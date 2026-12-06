@@ -334,8 +334,8 @@ def test_per_entity_scans_count_and_a_configured_backtest_measures_a_treatment()
 def test_skill_names_in_the_tools_own_words_resolve():
     from prophet_agent.tools.skill_tool import _run
     out = _run({"name": "profiling_a_new_dataset"}, "k")
-    assert out["name"] == "first-contact-profile" and out["resolved_from"] == "profiling_a_new_dataset"
-    assert _run({"name": "Outliers and level shifts"}, "k")["name"] == "outliers-and-level-shifts"
+    assert out["name"] == "profile_data" and out["resolved_from"] == "profiling_a_new_dataset"
+    assert _run({"name": "Outliers and level shifts"}, "k")["name"] == "outlier_shifts"
     import pytest
     with pytest.raises(ValueError):
         _run({"name": "astrology"}, "k")

@@ -1,5 +1,7 @@
-name: knn-and-analogue-imputation
+name: analogue_impute
+title: Knn and analogue imputation
 summary: Fill short gaps from similar earlier days, causally, and keep the fill only if a backtest says it helps.
+aliases: knn-and-analogue-imputation
 
 # KNN and analogue imputation
 

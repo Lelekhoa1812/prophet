@@ -1,5 +1,7 @@
-name: bayesian-shrinkage-hierarchies
+name: bayesian_shrinkage
+title: Bayesian shrinkage hierarchies
 summary: Pull noisy per-series means or rates toward the group when each series has little history.
+aliases: bayesian-shrinkage-hierarchies
 
 # Bayesian shrinkage for many short series
 

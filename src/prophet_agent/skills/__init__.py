@@ -26,25 +26,44 @@ def _parse(path: Path) -> tuple[dict[str, str], str]:
     return meta, "\n".join(lines[i:]).strip()
 
 
-def _index() -> dict[str, tuple[str, Path]]:
-    out: dict[str, tuple[str, Path]] = {}
+def _index() -> dict[str, tuple[dict[str, str], Path]]:
+    out: dict[str, tuple[dict[str, str], Path]] = {}
     for path in sorted(SKILLS_DIR.glob("*.md")):
         meta, _ = _parse(path)
-        out[meta.get("name", path.stem)] = (meta.get("summary", ""), path)
+        out[meta.get("name", path.stem)] = (meta, path)
     return out
 
 
+def _aliases(meta: dict[str, str]) -> list[str]:
+    return [a.strip() for a in meta.get("aliases", "").split(",") if a.strip()]
+
+
+def canonical(name: str) -> str | None:
+    """The current id of a skill named by its id or by an old id kept in ``aliases`` (Mission 16 renamed the kebab ids,
+    such as ``choose-model-by-backtest``, to snake_case ids of at most three words, such as ``choose_model``; stored
+    messages, ledgers and links keep the old ones). None for a name that is neither."""
+    index = _index()
+    if name in index:
+        return name
+    for key, (meta, _) in index.items():
+        if name in _aliases(meta):
+            return key
+    return None
+
+
 def list_skills() -> list[dict]:
-    """Every skill as {name, summary}, sorted by name."""
-    return [{"name": name, "summary": summary} for name, (summary, _) in _index().items()]
+    """Every skill as {name, title, summary, aliases}, sorted by name."""
+    return [{"name": name, "title": meta.get("title") or name.replace("_", " ").capitalize(),
+             "summary": meta.get("summary", ""), "aliases": _aliases(meta)} for name, (meta, _) in _index().items()]
 
 
 def read_skill(name: str) -> str:
-    """The body of one skill (front matter removed). KeyError lists the valid names for an unknown one."""
+    """The body of one skill (front matter removed), by id or old id. KeyError lists the valid names for an unknown one."""
     index = _index()
-    if name not in index:
+    key = canonical(name)
+    if key is None:
         raise KeyError(f"unknown skill {name!r}; valid names: {', '.join(sorted(index))}")
-    return _parse(index[name][1])[1]
+    return _parse(index[key][1])[1]
 
 
-__all__ = ["SKILLS_DIR", "list_skills", "read_skill"]
+__all__ = ["SKILLS_DIR", "canonical", "list_skills", "read_skill"]

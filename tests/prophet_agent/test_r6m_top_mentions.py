@@ -9,9 +9,9 @@ def no_resolver(_id: str):
 
 
 def test_a_pick_whose_label_is_only_brackets_still_reads_back_as_a_link():
-    stored = mentions.link("skill", "choose-model-by-backtest", "  [ ]  ")
-    assert [(m.kind, m.id) for m in mentions.parse(stored)] == [("skill", "choose-model-by-backtest")]
-    assert mentions.plain(stored) == "Choose model by backtest"
+    stored = mentions.link("skill", "choose_model", "  [ ]  ")
+    assert [(m.kind, m.id) for m in mentions.parse(stored)] == [("skill", "choose_model")]
+    assert mentions.plain(stored) == "Choose model"
 
 
 def test_a_file_pick_with_no_label_says_it_is_a_file():

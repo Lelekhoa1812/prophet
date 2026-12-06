@@ -44,7 +44,7 @@ TYPES: dict[str, AgentType] = {t.name: t for t in (
         tools=("web_research", "web_search", "web_fetch", "find_in_page", "extract_page_charts", "download_web_data",
                "download_market_prices", "search_open_data", "download_open_data", "market_benchmark", "official_outlook",
                "event_calendar", "recession_probability", "prediction_markets", "inspect_data", *_COMMON),
-        skills=("web-research-playbook",), steps=20,
+        skills=("research_playbook",), steps=20,
         role="You are a research sub-agent. Plan several different angles first, search them together, read the best "
              "passages, follow up on what is missing, and stop when new searches add nothing. Every claim you report has "
              "a source id, a date and a quote that appears in the fetched text. Say what you could not find. Never put a "
@@ -55,7 +55,7 @@ TYPES: dict[str, AgentType] = {t.name: t for t in (
         "Python: profile, decompose, test, compare, and report what it means for the forecast.",
         tools=("sandbox_python", "inspect_data", "detect_anomalies", "build_drivers", "save_table", "search_open_data",
                "download_open_data", "download_market_prices", "control_lab", "driver_scan", *_COMMON),
-        skills=("first-contact-profile",), steps=14,
+        skills=("profile_data",), steps=14,
         role="You are an analysis sub-agent. Work in small cells that print what they find. Read the data before you "
              "decide. Report findings with the numbers the cells printed, the decision you recommend and why, and the "
              "files you wrote (run id and path)."),
@@ -64,7 +64,7 @@ TYPES: dict[str, AgentType] = {t.name: t for t in (
         "Runs forecasts and backtests and measures what helps TimesFM: baselines, control options, combinations.",
         tools=("sandbox_python", "timesfm_forecast", "backtest_series", "panel_backtest", "control_lab", "driver_scan",
                "forecast_report", "simulate_season", *_COMMON),
-        skills=("choose-model-by-backtest", "timesfm-control-and-flat-forecasts"), steps=14,
+        skills=("choose_model", "timesfm_control"), steps=14,
         role="You are a modelling sub-agent. Compare against baselines on the same origins, adopt a treatment only when "
              "the lab or backtest says it helped, and report scores with the baseline each was measured against."),
     AgentType(

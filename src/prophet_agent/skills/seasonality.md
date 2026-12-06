@@ -1,5 +1,7 @@
-name: seasonality-and-calendar
+name: seasonality
+title: Seasonality and calendar
 summary: Test the seasonal period against noise and build calendar covariates over the full horizon.
+aliases: seasonality-and-calendar
 
 # Seasonality and calendar
 

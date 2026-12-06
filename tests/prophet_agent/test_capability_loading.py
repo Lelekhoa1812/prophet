@@ -25,8 +25,8 @@ class Brain:
 def test_typed_commands_resolve_like_picker_links_but_code_and_paths_do_not():
     tools = {"inspect_data": Tool("inspect_data", lambda a, k: {}, True)}
     assert expand_selections("Use /handover and /inspect_data", tools) == (
-        "Use [/handover](prophet:skill/deliverables-and-handover) and [/inspect_data](prophet:tool/inspect_data)")
-    text = "`/handover` https://host/handover /tmp/handover [/handover](prophet:skill/deliverables-and-handover)"
+        "Use [/handover](prophet:skill/handover) and [/inspect_data](prophet:tool/inspect_data)")
+    text = "`/handover` https://host/handover /tmp/handover [/handover](prophet:skill/handover)"
     assert expand_selections(text, tools) == text
     text = "```text\n/handover\n``` /agents compare methods"
     assert expand_selections(text, tools) == text

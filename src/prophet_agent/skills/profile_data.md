@@ -1,5 +1,7 @@
-name: first-contact-profile
+name: profile_data
+title: First contact profile
 summary: Profile a new dataset before modelling: schema, keys, time index, coverage and units.
+aliases: first-contact-profile
 
 # First contact: profile before you model
 

@@ -42,30 +42,34 @@ def _run(args: dict, _key: str) -> dict[str, Any]:
 
 # Topic words from this tool's own description, mapped to the playbook that covers them. Live: two missions asked for
 # "profiling_a_new_dataset" (the description's wording) and spent a call on the refusal.
-TOPICS = {"profil": "first-contact-profile", "first-contact": "first-contact-profile", "gap": "missing-data-and-gaps",
-          "missing": "missing-data-and-gaps", "outlier": "outliers-and-level-shifts", "level-shift": "outliers-and-level-shifts",
-          "changepoint": "changepoints-and-regimes", "regime": "changepoints-and-regimes", "intermittent": "zeros-censoring-and-intermittent",
-          "zero": "zeros-censoring-and-intermittent", "censor": "zeros-censoring-and-intermittent",
-          "season": "seasonality-and-calendar", "calendar": "seasonality-and-calendar", "smooth": "smoothing-without-leakage",
-          "leak": "smoothing-without-leakage", "backtest": "choose-model-by-backtest", "choos": "choose-model-by-backtest",
-          "timesfm": "timesfm-control-and-flat-forecasts", "flat": "timesfm-control-and-flat-forecasts",
-          "driver": "drivers-and-covariates", "covariate": "drivers-and-covariates", "interval": "intervals-and-trust-statement",
-          "trust": "intervals-and-trust-statement", "handover": "deliverables-and-handover", "deliverable": "deliverables-and-handover",
-          "conformal": "forecast-combination-and-conformal", "combin": "forecast-combination-and-conformal",
-          "kalman": "kalman-and-gradient-features", "knn": "knn-and-analogue-imputation", "imput": "knn-and-analogue-imputation",
-          "market": "market-and-macro-research", "macro": "market-and-macro-research", "web": "web-research-playbook",
-          "research": "web-research-playbook", "bayes": "bayesian-shrinkage-hierarchies", "shrink": "bayesian-shrinkage-hierarchies",
-          "hierarch": "bayesian-shrinkage-hierarchies"}
+TOPICS = {"profil": "profile_data", "first-contact": "profile_data", "gap": "missing_data",
+          "missing": "missing_data", "outlier": "outlier_shifts", "level-shift": "outlier_shifts",
+          "changepoint": "change_regimes", "regime": "change_regimes", "intermittent": "intermittent_demand",
+          "zero": "intermittent_demand", "censor": "intermittent_demand",
+          "season": "seasonality", "calendar": "seasonality", "smooth": "causal_smoothing",
+          "leak": "causal_smoothing", "backtest": "choose_model", "choos": "choose_model",
+          "timesfm": "timesfm_control", "flat": "timesfm_control",
+          "driver": "forecast_drivers", "covariate": "forecast_drivers", "interval": "forecast_trust",
+          "trust": "forecast_trust", "handover": "handover", "deliverable": "handover",
+          "conformal": "forecast_combine", "combin": "forecast_combine",
+          "kalman": "kalman_features", "knn": "analogue_impute", "imput": "analogue_impute",
+          "market": "market_research", "macro": "market_research", "web": "research_playbook",
+          "research": "research_playbook", "bayes": "bayesian_shrinkage", "shrink": "bayesian_shrinkage",
+          "hierarch": "bayesian_shrinkage"}
 
 
 def resolve_name(asked: str, names: list[str]) -> str | None:
-    """The playbook a name refers to: exact, then with spaces and underscores as hyphens, then the closest name, then the
+    """The playbook a name refers to: exact, then an old id, then with spaces and hyphens as underscores, then the closest name, then the
     first topic word it contains. None when nothing matches, so the caller is shown the list."""
     import difflib
     import re
     if asked in names:
         return asked
-    norm = re.sub(r"[^a-z0-9]+", "-", asked.lower()).strip("-")
+    from prophet_agent.skills import canonical
+    old = canonical(asked) or canonical(re.sub(r"[^a-z0-9]+", "-", asked.lower()).strip("-"))
+    if old in names:
+        return old          # an old kebab id (Mission 16 rename), as stored ledgers and links still send
+    norm = re.sub(r"[^a-z0-9]+", "_", asked.lower()).strip("_")
     if norm in names:
         return norm
     close = difflib.get_close_matches(norm, names, n=1, cutoff=0.75)

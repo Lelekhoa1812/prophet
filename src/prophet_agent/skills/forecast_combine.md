@@ -1,5 +1,7 @@
-name: forecast-combination-and-conformal
+name: forecast_combine
+title: Forecast combination and conformal
 summary: Equal-weight forecast combination and conformal intervals from past residuals, both gated by a backtest.
+aliases: forecast-combination-and-conformal
 
 # Forecast combination and conformal intervals
 

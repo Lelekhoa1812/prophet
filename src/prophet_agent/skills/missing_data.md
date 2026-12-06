@@ -1,5 +1,7 @@
-name: missing-data-and-gaps
+name: missing_data
+title: Missing data and gaps
 summary: Treat missing stamps and values: trim, interpolate short gaps, truncate after long ones.
+aliases: missing-data-and-gaps
 
 # Missing data and gaps
 

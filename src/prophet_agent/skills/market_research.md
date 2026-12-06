@@ -1,5 +1,7 @@
-name: market-and-macro-research
+name: market_research
+title: Market and macro research
 summary: What to research before forecasting FX, commodities, rates or equities, and how to turn it into scenarios.
+aliases: market-and-macro-research
 
 # Market and macro research
 

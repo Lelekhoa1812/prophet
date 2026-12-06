@@ -1,5 +1,7 @@
-name: zeros-censoring-and-intermittent
+name: intermittent_demand
+title: Zeros censoring and intermittent
 summary: Separate real zeros from censored ones; route intermittent demand to a TSB or Croston benchmark.
+aliases: zeros-censoring-and-intermittent
 
 # Zeros, censoring and intermittent demand
 

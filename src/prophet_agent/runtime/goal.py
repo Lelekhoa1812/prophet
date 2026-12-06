@@ -127,6 +127,10 @@ SUB_EVAL_SCHEMA: dict[str, Any] = {
     "properties": {
         **EVAL_SCHEMA["properties"],
         "findings": {"type": "array", "maxItems": 12, "items": {"type": "string", "maxLength": 300}},
+        # Mission 16: a not_met verdict names the one call that could still close the gap (see _untried_step).
+        "untried_step": {"type": "object", "additionalProperties": False, "required": ["tool", "what"],
+                         "properties": {"tool": {"type": "string", "maxLength": 60},
+                                        "what": {"type": "string", "maxLength": 300}}},
         "figures": {"type": "array", "maxItems": 20, "items": {
             "type": "object", "required": ["name", "value"], "additionalProperties": False,
             "properties": {"name": {"type": "string", "maxLength": 120}, "value": {"type": "string", "maxLength": 60}}}},
@@ -294,7 +298,7 @@ def _view(obs: dict) -> dict:
     ("full") is never shown: read_observation pages it and grounding reads it."""
     if obs.get("kind") == "subagent":
         view = {k: obs[k] for k in ("kind", "agent_id", "agent_type", "task", "tools", "status", "answer", "reason",
-                                    "steps", "files", "unverified") if k in obs}
+                                    "limits", "steps", "files", "unverified") if k in obs}
         if obs.get("lane") and len(str(view.get("answer", ""))) > LANE_VIEW_CHARS:
             # A fan-out of many lanes would fill the view with reports; the digest carries the findings, and
             # read_observation pages the rest.
@@ -732,6 +736,9 @@ def _repeat_of(name: str, args: Any, history: list[dict]) -> int | None:
     return None
 
 
+REPEAT_EXCERPT = 1500   # characters of an earlier result a repeated call is answered with
+
+
 def _repeat_obs(name: str, args: Any, history: list[dict], pos: int) -> dict:
     earlier = history[pos - 1]
     obs = {"kind": "tool", "tool": name, "args": args, "repeat_of": pos, "sig": _signature(earlier),
@@ -743,6 +750,14 @@ def _repeat_obs(name: str, args: Any, history: list[dict], pos: int) -> dict:
     if "error" in earlier:
         obs["error"] = earlier["error"]
         obs["note"] = obs["note"].replace("gave the same result", "gave the same error")
+    elif "result" in earlier:
+        # Mission 16 (lane survey of 69 sub-agents): 40 ended on repeat stops after a median of 10 successful calls and no
+        # recorded finding; they re-sent a call because its result had left their view. The start of that result now comes
+        # back with the pointer, so the answer to the repeat is the content, not only a step number. Stored with the
+        # observation, so a replay shows the same text.
+        whole = canonical(earlier.get("full", earlier["result"]))
+        obs["earlier_result"] = whole[:REPEAT_EXCERPT] + ("...[read_observation pages the rest]" if len(whole) > REPEAT_EXCERPT
+                                                         else "")
     if earlier.get("rejected"):
         obs["rejected"] = True     # an identical refused call is refused again, and is not charged
     if earlier.get("coverage_note"):
@@ -1705,9 +1720,29 @@ def _plan_messages(goal: str, tools: dict[str, Tool], history: list[dict], memo:
     system = prompts.current("planner").text
     from prophet_agent.runtime.capabilities import tool_lines
     listing = tool_lines(tools, history) if "load_tools" in tools else _tool_lines(tools)
+    live = _live_context(tools)
     user = (f"Goal:\n{goal}\n\n{context + chr(10) + chr(10) if context else ''}Available tools:\n{listing}\n\n"
-            f"{_evidence_block(history, memo)}" + (f"\n\n{budget}" if budget else ""))
+            + (f"{live}\n\n" if live else "")
+            + f"{_evidence_block(history, memo)}" + (f"\n\n{budget}" if budget else ""))
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
+
+
+def _live_context(tools: dict[str, Tool], max_chars: int = 4000) -> str:
+    """Text tools publish for the planner each turn (``Tool.context``), such as the workspace index. It is rebuilt from storage
+    on every call, so it does not depend on what compaction kept (Codex re-inserts its AGENTS.md context after compaction for the
+    same reason). A tool whose context fails is left out rather than stopping the plan."""
+    blocks = []
+    for name in sorted(tools):
+        fn = getattr(tools[name], "context", None)
+        if fn is None:
+            continue
+        try:
+            text = fn()
+        except Exception:  # noqa: BLE001 - live context is advisory
+            continue
+        if text:
+            blocks.append(str(text)[:max_chars])
+    return "\n\n".join(blocks)
 
 
 MAX_ASKED = 5
@@ -1852,6 +1887,9 @@ SUB_EVAL_NOTE = (
     "still work was not tried, and name that step. Whatever the verdict, put what the sub-agent did establish in findings, each "
     "with the figure, unit, date and source its own calls printed, and list those figures in figures: the lead reads them even "
     "when the brief is not met (round 20261204-164153: 17 of 17 lanes stopped short and the lead received no finding from any)."
+    " When you judge not_met, set untried_step to the one call that could still close the gap: tool is a tool name the "
+    "sub-agent has, what is the query, page or computation. A not_met naming a call the evidence shows was already made is "
+    "read as met with the gap listed as a limit; one with no untried_step sends the sub-agent back once, then is read so."
 )
 
 
@@ -2853,14 +2891,18 @@ SUB_PIVOT_NOTE = ("You sent a call you had already made, and it gave the same re
                   "with what it read listed under 'delivered'. Do not send it again. To read it, call read_observation with that "
                   "step number. Then either search other wording or another source for what is still missing, read one listed "
                   "page with web_fetch or find_in_page, or finish now with your report of what you found and what you could not.")
-MAX_SUB_PIVOTS = 2     # repeats a sub-agent is turned back from before its report is written from what it has
+MAX_SUB_PIVOTS = 2     # pivots without progress between them before a sub-agent's report is written from what it has
+SUB_REPEAT_RUN = 2     # answered repeats with no new successful call between them that count as a sub-agent stall
 SUB_REJECTED_FINISHES = 2   # finishes of a sub-agent judged short before it hands back what it has, marked partial
 
 
-def _pivot(history: list[dict], why: str, repeated: str = "", note: str = LEAD_PIVOT_NOTE, limit: int | None = None) -> bool:
+def _pivot(history: list[dict], why: str, repeated: str = "", note: str = LEAD_PIVOT_NOTE, limit: int | None = None,
+           since_progress: bool = False) -> bool:
     """Turn a stop into a change of strategy while pivots remain. Returns True when a pivot was added. ``limit`` defaults to
-    MAX_PIVOTS read at call time."""
-    if sum(1 for h in history if h.get("kind") == "pivot") >= (MAX_PIVOTS if limit is None else limit):
+    MAX_PIVOTS read at call time. With ``since_progress`` only pivots after the agent's last new successful call count: a
+    lane that found something after a pivot has earned its allowance back (Mission 16)."""
+    window = history[_last_progress(history) + 1:] if since_progress else history
+    if sum(1 for h in window if h.get("kind") == "pivot") >= (MAX_PIVOTS if limit is None else limit):
         return False
     history.append({"kind": "pivot", "why": why, **({"repeated": repeated} if repeated else {}), "note": note})
     return True
@@ -2872,6 +2914,49 @@ SUB_PROGRESS_CALLS = 4  # own successful, non-repeated tool calls in a part that
 SUB_CONTINUE_NOTE = ("Your step allowance ran out while you were still finding things, so you get one more part. Your earlier "
                      "steps are above: do not repeat a call. Close the most important open item, then finish with your "
                      "report of what you found and what you could not.")
+
+
+def _untried_step(verdict: dict, history: list[dict]) -> dict | None:
+    """The untried step a sub-agent evaluator named, when it is one: a tool name and a description, and not a call already
+    made with the same description in its arguments. Derived from the stored verdict and history, so a replay agrees."""
+    step = verdict.get("untried_step")
+    if not isinstance(step, dict):
+        return None
+    tool, what = str(step.get("tool") or "").strip(), " ".join(str(step.get("what") or "").split()).lower()
+    if not tool or len(what) < 4:
+        return None
+    for h in history:
+        if h.get("kind") == "tool" and h.get("tool") == tool and what in " ".join(canonical(h.get("args")).split()).lower():
+            return None
+    return step
+
+
+def _step_already_made(verdict: dict, history: list[dict]) -> bool:
+    """Whether the evaluator's untried step is a call the evidence shows was made (same tool, its description in the args)."""
+    step = verdict.get("untried_step")
+    return isinstance(step, dict) and bool(str(step.get("tool") or "").strip()) and _untried_step(verdict, history) is None \
+        and len(" ".join(str(step.get("what") or "").split())) >= 4
+
+
+def _is_progress(h: Any) -> bool:
+    """A new successful tool call of the agent's own: not seeded, not an answered repeat, not failed."""
+    return (isinstance(h, dict) and h.get("kind") == "tool" and not h.get("seeded") and "result" in h and not h.get("error")
+            and not h.get("repeat_of") and not str(h.get("note") or "").startswith("this call was already")
+            and not (isinstance(h.get("result"), dict) and h["result"].get("ok") is False))
+
+
+def _last_progress(history: list[dict]) -> int:
+    """The 0-based index of the last progress call, or -1."""
+    for k in range(len(history) - 1, -1, -1):
+        if _is_progress(history[k]):
+            return k
+    return -1
+
+
+def _repeats_since_progress(history: list[dict]) -> int:
+    """Answered repeats (not refused ones) after the last progress call."""
+    return sum(1 for h in history[_last_progress(history) + 1:]
+               if h.get("kind") == "tool" and h.get("repeat_of") is not None and not h.get("rejected"))
 
 
 def _own_progress(part: list[dict]) -> int:
@@ -3167,6 +3252,8 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
            "figures": [{"name": str(f["name"])[:120], "value": str(f["value"])[:60],
                         "sourced": not unverified(str(f["value"]), sub_history, "")}
                        for f in sub.get("figures") or [] if isinstance(f, dict) and "name" in f and "value" in f][:20]}
+    if sub.get("limits"):
+        obs["limits"] = str(sub["limits"])[:400]     # met with limits: what the lane tried and could not establish
     # A4-14: the sub-agent's own figure list is reconciled too. A figure it marked unsourced reaches the lead even when the
     # answer text leaves it out, so the lead never reads an unsourced figure as checked.
     bad = unverified(answer, sub_history, "") if answer else []
@@ -3727,6 +3814,11 @@ def _dated(context: str, today: str | None) -> str:
     return line + ("\n\n" + context if context else "")
 
 
+# Mission 16: tool names are snake_case of at most three words. A renamed tool keeps its old name here, so a stored plan, a
+# replayed ledger or a model that learned the old name still reaches it.
+TOOL_ALIASES = {"list_open_data_sources": "open_data_sources"}
+
+
 # Batch 97: a tool a lane re-sends after a pivot is withdrawn for the rest of that lane's run. These stay available: they
 # read results already in the evidence, or keep the lane's own notes and board.
 WITHDRAW_EXEMPT = ("notes", "board", "read_observation", "context_files", "agent_messages", "load_tools")
@@ -3969,7 +4061,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             history.extend(delegated[:-1])
             obs = delegated[-1]
         else:
-            name = plan.get("tool", "")
+            name = TOOL_ALIASES.get(plan.get("tool", ""), plan.get("tool", ""))
             args = _repair_source(_drop_blank_keys(plan.get("args", {})), history)
             if isinstance(args, dict) and "rationale" in args:
                 # No tool takes a rationale; it is the plan's own field (panel round 4, NVDA: "unknown arguments ['rationale']"
@@ -4019,8 +4111,10 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         # A sub-agent that re-sends a call it already made gets nothing new from it, so its first refused repeat is the stall,
         # not its third. Round 20261205-080945, AURATE a2: five identical web_fetch calls, each answered with the repeat note,
         # then a partial report at its 29th step. A repeat that was itself rejected is not charged, so the rule below keeps it.
+        # Mission 16: one answered repeat is not a stall (it costs no call and now carries the earlier result). The stall is
+        # SUB_REPEAT_RUN repeats with no new successful call between them.
         repeat_now = (cfg.depth > 0 and obs.get("kind") == "tool" and obs.get("repeat_of") is not None
-                      and not obs.get("rejected"))
+                      and not obs.get("rejected") and _repeats_since_progress(history) >= SUB_REPEAT_RUN)
         if (obs.get("kind") == "tool" and (repeat_now or _stalled(history, cfg.stall_window))) or _delegate_loop(history):
             if cfg.depth == 0 and cfg.auto_delegate and stuck and not any(h.get("kind") == "stall_rescue" for h in history):
                 # The first stall is not the end: the next checklist item goes to a fresh analyst, and only a second stall
@@ -4035,11 +4129,10 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 continue
             if (cfg.depth > 0 and not out_of_calls and i < cfg.end - 1
                     and _pivot(history, "stall", _stall_label(_run_of_same_result(history) or [obs]), note=SUB_PIVOT_NOTE,
-                               limit=MAX_SUB_PIVOTS)):
-                if repeat_now and obs.get("tool") not in WITHDRAW_EXEMPT and obs.get("tool") in tools:
-                    # The pivot turned the lane back from a call it re-sent: that tool is withdrawn for the rest of the run.
-                    history.append({"kind": "withdrawn", "tool": obs["tool"], "why": "re-sent after a pivot"})
-                    tools = {k: v for k, v in tools.items() if k != obs["tool"]}
+                               limit=MAX_SUB_PIVOTS, since_progress=True)):
+                # Mission 16: batch 97 withdrew the re-sent tool here. The lane survey found 36 of 40 repeat-stopped lanes
+                # re-sent the withdrawn tool, 71 unknown-tool errors in all, so a pivot no longer removes tools. Histories
+                # that hold a "withdrawn" record from before still honour it (read at the top of _run), so they replay alike.
                 continue
             # Repeating the same call will not help. Judge what was found so far: a best answer, labelled partial,
             # beats an empty "stalled".
@@ -4185,6 +4278,14 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 and refusal_quotes_absent(str(verdict.get("reason") or ""), prewritten)):
             verdict = {"verdict": "met", "answer": "",
                        "reason": "the quoted text the refusal rests on is not in the written answer"}
+        if (cfg.depth > 0 and plan.get("action") == "finish" and verdict.get("verdict") == "not_met"
+                and not _untried_step(verdict, history) and (rejected_finishes >= 1 or _step_already_made(verdict, history))):
+            # Mission 16 (lane survey): 23 of 69 sub-agents ended partial on two refused finishes, and 22 of those refusals
+            # named no step left to try ("not yet released", "PDF 404", "403 on every primary domain"). A refusal that names
+            # a call the lane already made is met with limits at once; one that names no call sends the lane back once (its
+            # prose may still name a gap), and a second such refusal is met with limits, not partial. The lead reads the
+            # limits with the findings. A refusal that names a call still to make keeps the two-refusal rule below.
+            verdict = {**verdict, "verdict": "met", "limits": str(verdict.get("reason") or "")[:400]}
         if verdict["verdict"] == "met":
             answer = verdict.get("answer", "")
             # A finish that already wrote the answer keeps that text. The evaluator judged it. A second write
@@ -4334,6 +4435,8 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             out = {"status": "met", "iterations": i + 1, "answer": answer, "evidence": history}
             if cfg.depth:
                 out["findings"], out["figures"] = verdict.get("findings") or [], verdict.get("figures") or []
+                if verdict.get("limits"):
+                    out["limits"] = verdict["limits"]
             return out
         if verdict["verdict"] == "impossible":
             return {"status": "impossible", "iterations": i + 1, "reason": verdict["reason"], "evidence": history}
@@ -4396,7 +4499,9 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                             out["contract_failures"] = [c["name"] for c in wrong]
                     return out
                 return {"status": "stalled", "iterations": i + 1, "evidence": history}
+            nxt = _untried_step(verdict, history) if cfg.depth else None
             history.append({"kind": "evaluation", "verdict": "not_met", "missing": verdict["reason"]
+                            + (f" The step still to try: {nxt['tool']}: {nxt['what']}." if nxt else "")
                             + " Your last finish was refused. Call a tool that closes this gap; if no tool can, finish again and "
                               "say plainly what is established and what is not."})
         else:

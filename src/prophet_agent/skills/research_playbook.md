@@ -1,5 +1,7 @@
-name: web-research-playbook
+name: research_playbook
+title: Web research playbook
 summary: Plan angles, fan out searches, read passages, cross-check, and report sourced, dated findings.
+aliases: web-research-playbook
 
 # Web research playbook
 

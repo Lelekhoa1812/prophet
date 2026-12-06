@@ -1,5 +1,7 @@
-name: timesfm-control-and-flat-forecasts
+name: timesfm_control
+title: Timesfm control and flat forecasts
 summary: Control TimesFM 3 inputs and horizon, catch flat or repeated output, and keep claims inside the tested range.
+aliases: timesfm-control-and-flat-forecasts
 
 # TimesFM 3 control and flat forecasts
 

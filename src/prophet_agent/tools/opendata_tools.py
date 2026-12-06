@@ -132,7 +132,7 @@ def list_sources_tool() -> Tool:
     def run(args: dict, _key: str) -> dict:
         _arguments(args, set(), set())
         return {"sources": sources.describe()}
-    return Tool("list_open_data_sources", run, idempotent=True)
+    return Tool("open_data_sources", run, idempotent=True)
 
 
 def search_open_data_tool() -> Tool:
@@ -141,7 +141,7 @@ def search_open_data_tool() -> Tool:
         try:
             return catalogue.search(args["query"], args.get("dataset"), args.get("limit", 10))
         except fetch.DownloadError as exc:
-            raise ValueError(f"the catalogue search failed ({exc}); use list_open_data_sources or web_search") from None
+            raise ValueError(f"the catalogue search failed ({exc}); use open_data_sources or web_search") from None
     return Tool("search_open_data", run, idempotent=True)
 
 
@@ -304,7 +304,7 @@ def _next_after_failure(source: str, params: dict) -> str:
     if source == "world_bank":
         return ("the World Bank has no such country and indicator pair. Find the indicator code with search_open_data "
                 "(provider WB), for example SL.UEM.TOTL.ZS for the modelled unemployment rate.")
-    return "Find the series with search_open_data, or choose another source from list_open_data_sources."
+    return "Find the series with search_open_data, or choose another source from open_data_sources."
 
 
 MONTH_FILE_SOURCES = ("aemo_price_demand",)
@@ -623,7 +623,7 @@ EXTRACT_TEXT_FIGURES_SPEC = {
 
 
 LIST_SOURCES_SPEC = {
-    "name": "list_open_data_sources",
+    "name": "open_data_sources",
     "title": "Open data sources",
     "activity": "Listing open data sources",
     "description": "List the open-data sources that can be downloaded without a key, with the parameters each one takes. "
@@ -649,11 +649,11 @@ DOWNLOAD_OPEN_DATA_SPEC = {
     "name": "download_open_data",
     "title": "Open data download",
     "activity": "Downloading open data",
-    "description": "Download one source from list_open_data_sources into the mission's files. The result gives the dataset "
+    "description": "Download one source from open_data_sources into the mission's files. The result gives the dataset "
                    "id, the first rows and sandbox_file, the path sandbox_python reads it at (in/<name>) from its next call "
                    "on. The same source and parameters return the stored copy without downloading again.",
-    "args": {"source": "a source key from list_open_data_sources",
-             "params": "object of that source's parameters, named as list_open_data_sources lists them"},
+    "args": {"source": "a source key from open_data_sources",
+             "params": "object of that source's parameters, named as open_data_sources lists them"},
 }
 
 DOWNLOAD_WEB_DATA_SPEC = {
@@ -775,10 +775,10 @@ def download_market_prices_tool(ctx: OpenDataContext, live: LiveMounts) -> Tool:
 
 
 def open_data_tools(datasets: dict[str, Path] | None, context: OpenDataContext | None) -> dict[str, tuple[Tool, dict]]:
-    """The open-data tools as (tool, spec) pairs for default_tools. list_open_data_sources is always offered. The downloads
+    """The open-data tools as (tool, spec) pairs for default_tools. open_data_sources is always offered. The downloads
     and the live-mount sandbox are offered only with a mission context; the sandbox then reads the downloads of this run."""
     live = LiveMounts(datasets)
-    pairs: dict[str, tuple[Tool, dict]] = {"list_open_data_sources": (list_sources_tool(), LIST_SOURCES_SPEC),
+    pairs: dict[str, tuple[Tool, dict]] = {"open_data_sources": (list_sources_tool(), LIST_SOURCES_SPEC),
                                            "search_open_data": (search_open_data_tool(), SEARCH_OPEN_DATA_SPEC)}
     if context is not None:
         pairs["sandbox_python"] = (live_sandbox_tool(live), SANDBOX_PYTHON_SPEC)

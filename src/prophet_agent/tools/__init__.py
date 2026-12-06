@@ -168,7 +168,7 @@ def refuse_walled_hosts(fn):
 def _open_data_tools(context: OpenDataContext | None, live: LiveMounts) -> dict[str, tuple]:
     """The open-data tools around one shared LiveMounts. Same pairs as opendata_tools.open_data_tools, which makes its own
     LiveMounts and so cannot share the mission's mounts with the chart tool; the parts are the same public functions."""
-    pairs = {"list_open_data_sources": (list_sources_tool(), LIST_SOURCES_SPEC),
+    pairs = {"open_data_sources": (list_sources_tool(), LIST_SOURCES_SPEC),
              "search_open_data": (search_open_data_tool(), SEARCH_OPEN_DATA_SPEC)}
     if context is None:
         return pairs

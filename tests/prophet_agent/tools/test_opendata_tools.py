@@ -59,8 +59,8 @@ def mission(tmp_path):
 
 # --- listing ----------------------------------------------------------------------------------------------------------
 
-def test_list_open_data_sources_returns_the_three_source_keys():
-    tool = default_tools()["list_open_data_sources"]
+def test_open_data_sources_returns_the_three_source_keys():
+    tool = default_tools()["open_data_sources"]
     out = tool.fn({}, "k")
     assert {source["key"] for source in out["sources"]} == set(sources.SOURCES)
     assert tool.idempotent is True
@@ -70,14 +70,14 @@ def test_downloads_are_offered_only_with_a_mission_context(mission):
     assert "download_open_data" not in default_tools()
     assert "download_web_data" not in default_tools()
     tools = default_tools(opendata=mission.context())
-    assert {"download_open_data", "download_web_data", "list_open_data_sources"} <= set(tools)
+    assert {"download_open_data", "download_web_data", "open_data_sources"} <= set(tools)
     assert all(tools[name].doc and tools[name].title and tools[name].activity
-               for name in ("download_open_data", "download_web_data", "list_open_data_sources"))
+               for name in ("download_open_data", "download_web_data", "open_data_sources"))
 
 
 def test_planner_text_for_the_download_tools_says_nothing_about_licensing():
     for tool in default_tools(opendata=OpenDataContext(store=None, attach=None)).values():
-        if tool.name in ("list_open_data_sources", "download_open_data", "download_web_data"):
+        if tool.name in ("open_data_sources", "download_open_data", "download_web_data"):
             assert not re.search(r"licen[cs]e(?!_key)|terms of use|non-commercial|research use", tool.doc, re.IGNORECASE), tool.name
 
 

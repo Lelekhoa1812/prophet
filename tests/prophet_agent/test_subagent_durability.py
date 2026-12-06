@@ -162,9 +162,13 @@ def test_a_sub_agent_whose_finish_is_judged_short_twice_hands_back_what_it_found
     # Round 20261201-122033 (EPL): lanes finished, were judged short, finished again and ran out of steps with no report.
     call = {"action": "call_tool", "tool": "web_research", "args": ARGS, "rationale": "search"}
     finish = {"action": "finish", "rationale": "done"}
-    short = {"verdict": "not_met", "answer": "", "reason": "the November minutes were not read"}
+    # Mission 16: the refusal names a call still to make, so the two-refusal rule applies.
+    short = {"verdict": "not_met", "answer": "", "reason": "the November minutes were not read",
+             "untried_step": {"tool": "web_fetch", "what": "rba.gov.au November 2026 minutes"}}
     obs, brain = _run(store, [call, finish, dict(finish), dict(finish)], [short, dict(short), dict(short)])
     assert obs["status"] == "partial" and brain.asked.count("plan") == 3, brain.asked
+    refusal = [h for h in obs["evidence"] if h.get("kind") == "evaluation"][0]["missing"]
+    assert "The step still to try: web_fetch: rba.gov.au November 2026 minutes." in refusal
     assert obs["answer"].startswith("PARTIAL REPORT:") and "judged short of the brief twice" in obs["answer"]
     assert "the November minutes were not read" in obs["answer"] and "S1 (2026-11-05)" in obs["answer"]
     assert "write" not in brain.asked
@@ -257,30 +261,77 @@ def test_a_fund_flow_date_in_a_driver_row_is_not_the_end_of_the_target_series():
     assert "answer_data_end" in names(bad)
 
 
-def test_a_sub_agent_is_turned_back_at_its_first_repeat_not_its_third(store):
-    # Round 20261205-080945, AURATE a2: after the repeat note the lane sent the same web_fetch five more times before its
-    # partial report. The first refused repeat now brings the pivot, so one call is run and one is refused before the turn.
+def test_a_lane_that_only_repeats_is_turned_back_after_a_run_of_repeats_and_ends_partial(store):
+    # Round 20261205-080945, AURATE a2 sent the same web_fetch six times. Mission 16: one answered repeat is not a stall (it
+    # carries the earlier result and costs no call); SUB_REPEAT_RUN repeats with no progress between them bring the pivot, and
+    # once the pivots without progress are spent the lane hands back a partial report.
     call = {"action": "call_tool", "tool": "web_research", "args": ARGS, "rationale": "search"}
     verdict = {"verdict": "not_met", "answer": "", "reason": "the minutes were not found"}
     obs, _ = _run(store, [dict(call) for _ in range(11)], [verdict])
     ev = obs["evidence"]
     first = next(i for i, h in enumerate(ev) if h.get("kind") == "pivot")
     refused = [h for h in ev[:first] if h.get("repeat_of") is not None]
-    assert len(refused) == 1, [(h.get("kind"), h.get("repeat_of")) for h in ev[:first]]
+    assert len(refused) == goal.SUB_REPEAT_RUN, [(h.get("kind"), h.get("repeat_of")) for h in ev[:first]]
     assert sum(1 for h in ev if h.get("kind") == "tool" and h.get("repeat_of") is None and "error" not in h) == 1
+    assert sum(1 for h in ev if h.get("kind") == "pivot") == goal.MAX_SUB_PIVOTS
     assert obs["status"] == "partial", obs["status"]
 
 
-def test_a_tool_a_lane_re_sends_is_withdrawn_at_the_pivot(store):
-    # Batch 97: after the pivot turns a lane back from a call it re-sent, that tool is withdrawn for the rest of the lane's run:
-    # no further web_research call runs, and each later attempt is refused as an unknown tool.
+def test_mission16_a_pivot_withdraws_no_tool(store):
+    # Batch 97 withdrew the re-sent tool at the pivot; the lane survey found 36 of 40 repeat-stopped lanes re-sent it anyway
+    # (71 unknown-tool errors). The tool stays offered, and no unknown-tool error follows the pivot.
     call = {"action": "call_tool", "tool": "web_research", "args": ARGS, "rationale": "search"}
     verdict = {"verdict": "not_met", "answer": "", "reason": "the minutes were not found"}
     obs, _ = _run(store, [dict(call) for _ in range(11)], [verdict])
     ev = obs["evidence"]
-    first = next(i for i, h in enumerate(ev) if h.get("kind") == "pivot")
-    assert any(h.get("kind") == "withdrawn" and h.get("tool") == "web_research" for h in ev)
-    ran_after = [h for h in ev[first + 1:] if h.get("kind") == "tool" and h.get("tool") == "web_research"
-                 and h.get("repeat_of") is None and "result" in h]
-    assert ran_after == [], ran_after[:1]
-    assert any("unknown tool" in str(h.get("error", "")) for h in ev[first + 1:])
+    assert not any(h.get("kind") == "withdrawn" for h in ev)
+    assert not any("unknown tool" in str(h.get("error", "")) for h in ev)
+
+
+def test_mission16_a_refusal_naming_no_step_is_met_with_limits_on_the_second_finish(store):
+    # Lane survey: 22 of 23 twice-refused lanes were refused for data that is not published; they came back partial.
+    call = {"action": "call_tool", "tool": "web_research", "args": ARGS, "rationale": "search"}
+    finish = {"action": "finish", "rationale": "done"}
+    short = {"verdict": "not_met", "answer": "S1 states the decision.", "reason": "November labour force data is not yet released",
+             "findings": ["decision read"]}
+    obs, brain = _run(store, [call, finish, dict(finish)], [short, dict(short)])
+    assert obs["status"] == "met" and obs["limits"] == "November labour force data is not yet released"
+    assert brain.asked.count("plan") == 3, brain.asked
+
+
+def test_mission16_a_refusal_naming_a_call_already_made_is_met_at_once(store):
+    call = {"action": "call_tool", "tool": "web_research", "args": ARGS, "rationale": "search"}
+    what = str(ARGS["queries"][0])
+    short = {"verdict": "not_met", "answer": "S1 states the decision.", "reason": "search again",
+             "untried_step": {"tool": "web_research", "what": what}, "findings": []}
+    obs, brain = _run(store, [call, {"action": "finish", "rationale": "done"}], [short])
+    assert obs["status"] == "met" and obs["limits"] == "search again"
+
+
+def test_mission16_a_repeat_carries_the_start_of_the_earlier_result():
+    earlier = {"kind": "tool", "tool": "web_research", "args": ARGS, "result": {"events": ["x" * 3000]}}
+    obs = goal._repeat_obs("web_research", ARGS, [earlier], 1)
+    assert obs["earlier_result"].startswith('{"events"') and obs["earlier_result"].endswith("[read_observation pages the rest]")
+    assert len(obs["earlier_result"]) <= goal.REPEAT_EXCERPT + 40
+
+
+def test_mission16_pivots_are_counted_since_the_last_progress():
+    ok = {"kind": "tool", "tool": "web_research", "args": ARGS, "result": {"events": []}}
+    rep = {"kind": "tool", "tool": "web_research", "args": ARGS, "repeat_of": 1, "result": {"events": []}}
+    history = [ok, rep, {"kind": "pivot"}, rep, {"kind": "pivot"}]
+    assert goal._repeats_since_progress(history) == 2
+    assert not goal._pivot(list(history), "stall", limit=2, since_progress=True)
+    history.append(dict(ok, args={"queries": ["new wording"]}))            # a new successful call earns the allowance back
+    assert goal._repeats_since_progress(history) == 0
+    assert goal._pivot(history, "stall", limit=2, since_progress=True)
+    assert not goal._pivot([{"kind": "pivot"}, {"kind": "pivot"}], "stall", limit=2)   # the lead's count is unchanged
+
+
+def test_mission16_a_lane_repeating_with_progress_between_is_not_stopped_and_nothing_is_withdrawn(store):
+    q = lambda k: {"action": "call_tool", "tool": "web_research", "args": {**ARGS, "queries": [f"q{k}"]}, "rationale": "s"}
+    plans = [q(0), q(0), q(1), q(1), q(2), q(2), q(3), {"action": "finish", "rationale": "done"}]
+    met = {"verdict": "met", "answer": "S1 states the decision.", "reason": "done", "findings": ["read"], "figures": []}
+    obs, brain = _run(store, plans, [met])
+    assert obs["status"] == "met", (obs["status"], obs.get("reason"))
+    assert not [h for h in obs["evidence"] if h.get("kind") in ("withdrawn", "pivot")]
+    assert sum(1 for h in obs["evidence"] if h.get("repeat_of")) == 3

@@ -11,13 +11,11 @@ from prophet_agent.skills import SKILLS_DIR, list_skills, read_skill
 from prophet_agent.tools.skill_tool import ANALYST_SKILL_SPEC, _run, skill_tool
 from prophet_agent.tools.timesfm_tool import TIMESFM_TOOL_SPEC
 
+# Mission 16: ids are snake_case of at most three words; each old kebab id is kept in the file's aliases line.
 EXPECTED = {
-    "first-contact-profile", "missing-data-and-gaps", "outliers-and-level-shifts", "zeros-censoring-and-intermittent",
-    "seasonality-and-calendar", "smoothing-without-leakage", "choose-model-by-backtest", "timesfm-control-and-flat-forecasts",
-    "drivers-and-covariates", "intervals-and-trust-statement", "deliverables-and-handover",
-    "knn-and-analogue-imputation", "kalman-and-gradient-features", "bayesian-shrinkage-hierarchies",
-    "forecast-combination-and-conformal", "changepoints-and-regimes",
-    "web-research-playbook", "market-and-macro-research",
+    "profile_data", "missing_data", "outlier_shifts", "intermittent_demand", "seasonality", "causal_smoothing",
+    "choose_model", "timesfm_control", "forecast_drivers", "forecast_trust", "handover", "analogue_impute",
+    "kalman_features", "bayesian_shrinkage", "forecast_combine", "change_regimes", "research_playbook", "market_research",
 }
 PS_NAMES = {"hampel", "stl_outliers", "impute", "smooth", "changepoints", "derivative_features", "censoring_check",
             "seasonal_strength", "stationarity", "backtest_treatment", "isolation_outliers", "Ledger",
@@ -34,12 +32,15 @@ def _files() -> list[Path]:
 
 
 def _front_matter(path: Path) -> tuple[str, str, str, str]:
-    """(name, summary, blank separator, body) from the raw file; fails the test if the layout is wrong."""
+    """(name, summary, blank separator, body) from the raw file; fails the test if the layout is wrong. The front matter is
+    name, title, summary and aliases, in that order, then a blank line."""
     lines = path.read_text(encoding="utf-8").split("\n")
     assert lines[0].startswith("name: "), f"{path.name}: first line must be 'name: <slug>'"
-    assert lines[1].startswith("summary: "), f"{path.name}: second line must be 'summary: <one line>'"
-    assert lines[2] == "", f"{path.name}: a blank line must follow the front matter"
-    return lines[0][len("name: "):].strip(), lines[1][len("summary: "):].strip(), lines[2], "\n".join(lines[3:]).strip()
+    assert lines[1].startswith("title: "), f"{path.name}: second line must be 'title: <readable title>'"
+    assert lines[2].startswith("summary: "), f"{path.name}: third line must be 'summary: <one line>'"
+    assert lines[3].startswith("aliases: "), f"{path.name}: fourth line must be 'aliases: <old ids>'"
+    assert lines[4] == "", f"{path.name}: a blank line must follow the front matter"
+    return lines[0][len("name: "):].strip(), lines[2][len("summary: "):].strip(), lines[4], "\n".join(lines[5:]).strip()
 
 
 def _body(path: Path) -> str:
@@ -54,6 +55,17 @@ def test_every_file_parses_its_front_matter():
     for path in _files():
         name, summary, _, body = _front_matter(path)
         assert name and summary and body, path.name
+
+
+def test_names_are_snake_case_of_at_most_three_words_and_old_ids_still_resolve():
+    from prophet_agent.skills import canonical
+    from prophet_agent.tools.skill_tool import resolve_name
+    for row in list_skills():
+        assert re.fullmatch(r"[a-z0-9]+(?:_[a-z0-9]+){0,2}", row["name"]), row["name"]
+        assert row["aliases"] and all(canonical(a) == row["name"] for a in row["aliases"])
+        assert resolve_name(row["aliases"][0], [r["name"] for r in list_skills()]) == row["name"]
+    assert read_skill("choose-model-by-backtest") == read_skill("choose_model")
+    assert canonical("no-such-skill") is None
 
 
 def test_names_are_unique_and_match_filenames():
@@ -97,8 +109,8 @@ def test_every_helper_named_in_a_skill_is_in_the_allowed_lists():
 
 
 NEW_SKILLS = {
-    "knn-and-analogue-imputation", "kalman-and-gradient-features", "bayesian-shrinkage-hierarchies",
-    "forecast-combination-and-conformal", "changepoints-and-regimes",
+    "analogue_impute", "kalman_features", "bayesian_shrinkage",
+    "forecast_combine", "change_regimes",
 }
 
 
@@ -117,11 +129,11 @@ def test_each_new_skill_names_at_least_one_callable():
 def test_list_skills_returns_names_and_summaries():
     listed = list_skills()
     assert {item["name"] for item in listed} == EXPECTED
-    assert all(set(item) == {"name", "summary"} for item in listed)
+    assert all(set(item) == {"name", "title", "summary", "aliases"} for item in listed)
 
 
 def test_read_skill_returns_the_body_without_front_matter():
-    text = read_skill("first-contact-profile")
+    text = read_skill("profile_data")
     assert not text.startswith("name:") and "summary:" not in text.split("\n")[0]
     assert text.startswith("# First contact")
 
@@ -129,7 +141,7 @@ def test_read_skill_returns_the_body_without_front_matter():
 def test_read_skill_unknown_name_lists_the_valid_names():
     with pytest.raises(KeyError) as err:
         read_skill("no-such-skill")
-    assert "first-contact-profile" in str(err.value) and "deliverables-and-handover" in str(err.value)
+    assert "profile_data" in str(err.value) and "handover" in str(err.value)
 
 
 def test_tool_without_a_name_lists_every_skill():
@@ -138,21 +150,21 @@ def test_tool_without_a_name_lists_every_skill():
 
 
 def test_tool_with_a_name_returns_name_summary_and_text():
-    out = _run({"name": "outliers-and-level-shifts"}, "k")
-    assert out["name"] == "outliers-and-level-shifts"
+    out = _run({"name": "outlier_shifts"}, "k")
+    assert out["name"] == "outlier_shifts"
     assert out["summary"] == next(i["summary"] for i in list_skills() if i["name"] == out["name"])
-    assert out["text"] == read_skill("outliers-and-level-shifts")
+    assert out["text"] == read_skill("outlier_shifts")
 
 
 def test_tool_unknown_name_raises_value_error_with_valid_names():
     with pytest.raises(ValueError, match="valid names") as err:
         _run({"name": "nope"}, "k")
-    assert "choose-model-by-backtest" in str(err.value)
+    assert "choose_model" in str(err.value)
 
 
 def test_tool_refuses_unknown_arguments():
     with pytest.raises(ValueError, match="unknown arguments"):
-        _run({"name": "drivers-and-covariates", "path": "x"}, "k")
+        _run({"name": "forecast_drivers", "path": "x"}, "k")
 
 
 def test_spec_has_the_same_shape_as_the_timesfm_spec():

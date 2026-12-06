@@ -1,5 +1,7 @@
-name: drivers-and-covariates
+name: forecast_drivers
+title: Drivers and covariates
 summary: Add promotions and holidays only when known at the origin and proven better in backtest.
+aliases: drivers-and-covariates
 
 # Drivers and covariates
 

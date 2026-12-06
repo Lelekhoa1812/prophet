@@ -1,5 +1,7 @@
-name: kalman-and-gradient-features
+name: kalman_features
+title: Kalman and gradient features
 summary: Causal Kalman level and trailing slope or curvature features; diagnostic smoothers never become model inputs.
+aliases: kalman-and-gradient-features
 
 # Kalman level and gradient features
 

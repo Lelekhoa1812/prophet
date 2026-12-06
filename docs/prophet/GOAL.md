@@ -5139,3 +5139,12 @@ Ollama run, not a verified terminal vLLM answer. Their vLLM outcomes remain unkn
 Root independently checked the provider source's 8,192-token reply caps, the Ollama
 pointer's 65,536 configuration, and log lines showing actual 40,960 slots. The slot
 mismatch and reply-cap owner decision remain open; this audit changed no services.
+
+## Mission 16: orchestration, durable lanes and the Markdown workspace (opened 2026-12-06)
+
+Tracked in [AGENT_PLATFORM_MISSION_16.md](AGENT_PLATFORM_MISSION_16.md). A survey of 69 stored sub-agents found 4 met,
+40 ended on repeat stops (36 of them re-sent the tool batch 97 withdrew, 71 unknown-tool errors) and 23 on two refused
+finishes, 22 of those for data that is not published. First changes: notebook and project workspace spaces with history,
+grep, glob, fuzzy patches and a per-turn index; repeats answered with the earlier result and judged as a run with no
+progress; the withdrawal removed; refusals of a lane's finish must name an untried step; skill and tool names cut to
+snake_case of at most three words with aliases. The lane outcome mix on live rounds is not yet measured.

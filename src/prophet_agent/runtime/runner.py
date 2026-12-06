@@ -81,6 +81,7 @@ class Tool:
     title: str = ""                    # short noun for people, e.g. "Forecast"; the UI never shows the tool's code name
     activity: str = ""                 # present-tense phrase for a running step, e.g. "Forecasting the series"
     observe: Callable[[Any], Any] | None = None   # compact view of a result for the planner; the ledger keeps the full one
+    context: Callable[[], str] | None = None      # live text the planner sees each turn (e.g. the workspace index); not stored
 
 
 def _json_key(key: Any, path: str) -> str:
