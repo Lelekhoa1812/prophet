@@ -388,3 +388,21 @@ def test_conflicting_event_title_and_contract_horizons_fail_closed():
     january = scenario('prediction_markets step 1', 'Fed rate cut at Jan 2027 meeting')
     check = pq.check_market_probability([conflicting, january])
     assert check and not check['ok']
+
+
+def test_a_market_scenario_with_only_a_mismatched_quote_becomes_judgement_with_evidence_the_tool_accepts():
+    """Round 20261207-002346 (GOLD): the only evidence was a Kalshi 'this year' price for an event written 'within 2027'.
+    The fix dropped it, left the evidence empty, and scenario_forecast refused the demoted scenario."""
+    from prophet_agent.forecast import scenarios as sc
+    market = {'kind': 'tool', 'tool': 'prediction_markets', 'step': 11, 'args': {},
+              'result': {'events': [{'title': 'Recession this year?', 'ends': '2026-12-31',
+                                     'url': 'https://kalshi.com/markets/kxrecssnber', 'markets': ['Yes: 1.5%']}]}}
+    call = {'kind': 'tool', 'tool': 'scenario_forecast', 'result': {'forecast': {}}, 'args': {'pack': 'p', 'scenarios': [{
+        'name': 'US recession within 2027', 'probability': 0.015, 'probability_source': 'market', 'shift_pct': -10,
+        'evidence': "Kalshi 'Recession this year?' contract priced at 1.5% as of 2026-12-07"}]}}
+    fixed = pq.market_source_fix([market, call])
+    assert fixed is not None
+    scenario = fixed['scenarios'][0]
+    assert scenario['probability_source'] == 'judgement'
+    assert len(scenario['evidence'].strip()) >= 6 and '1.5%' not in scenario['evidence']
+    assert sc.validate(fixed['scenarios'], 5, None)[0]['name'] == 'US recession within 2027'

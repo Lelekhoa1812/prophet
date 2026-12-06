@@ -103,6 +103,13 @@ re-read the same FRED page with identical arguments; f3324b a4 re-ran a cell tha
   A dated GPR reading now counts as the geopolitics family read (`_read_families`), like a driver_scan row counts as tested.
   Not a test against the target.
 
+## Round 20261207-002346 on ad03cbe (fifth measure; started before cfa450e)
+
+AURATE, EPL, SPX done_verified; GOLD partial (`market_probability_traced`). The harness's own demotion of a "market" scenario
+to judgement left its evidence empty (the only evidence was a Kalshi "Recession this year?" price for an event written
+"within 2027"), scenario_forecast refused it ("evidence must name the tool output"), and the unmatched market label stayed the
+newest successful run. `market_source_fix` now gives a demoted scenario a plain evidence sentence when nothing is left.
+
 ## Open
 
 - Measure the next panel rounds: lane met share, partial reasons, dimension coverage in answers.

@@ -2707,6 +2707,11 @@ def market_source_fix(history: Any) -> dict | None:
         # when it explicitly states this probability for the same event and scope; otherwise label the probability judgement.
         x["probability_source"], changed = "judgement", True
         x["evidence"] = _without_unmatched_market_evidence(ev)
+        if len(str(x["evidence"]).strip()) < 6:
+            # Round 20261207-002346 (GOLD): the only evidence was a Kalshi "Recession this year?" price for an event written as
+            # "within 2027". Dropping it left no evidence, scenario_forecast refused the demoted scenario ("evidence must name
+            # the tool output"), the harness's own call failed and the mission ended on the unmatched market label.
+            x["evidence"] = "no market contract prices this event; the prediction_markets results read this mission match none"
         x["why"] = _without_unmatched_market_claims(x.get("why"))
     if not changed:
         return None
