@@ -266,3 +266,15 @@ def test_a_blocked_page_names_other_pages_or_says_the_site_refuses_and_render_is
     fine = {"kind": "tool", "tool": "web_fetch", "args": {"url": "https://x.org/a"}, "error": "timed out"}
     _dead_page_help(fine, hist)
     assert fine["error"] == "timed out"
+
+
+def test_a_research_digest_names_the_sites_asked_for_that_gave_no_source():
+    from prophet_agent.runtime.goal import _research_delivered
+    res = {"queries": ["site:abs.gov.au \"Retail Trade\" 2026", "site:rba.gov.au cash rate", "plain words"],
+           "sources": [{"id": "S1", "url": "https://www.rba.gov.au/statistics/cash-rate/", "title": "Cash rate", "date": "2026-12-01",
+                        "passages": []},
+                       {"id": "S2", "url": "https://business.gov.au/planning", "title": "Business", "passages": []}]}
+    got = _research_delivered(res)
+    assert len(got["site_misses"]) == 1 and got["site_misses"][0].startswith("abs.gov.au: no source read came from this site")
+    assert "web_fetch" in got["site_misses"][0]
+    assert "site_misses" not in _research_delivered({"queries": ["site:rba.gov.au cash rate"], "sources": res["sources"][:1]})

@@ -83,5 +83,7 @@ market sentence now asks for matching direction before it says "agrees".
 - Workspace use in live runs (Mission 17, 3d): still zero rows.
 - EPL round time (69.6 minutes with 21 lanes).
 - Scenario sets with no base-case share (GOLD, round 194609): decide whether `scenario_forecast` reserves a minimum base share.
-- web_research lanes that re-send the same family with reordered queries (AURATE a4, 16 calls): no primary-page registry exists
-  for Australian activity indicators (GDP, retail trade, PMI), so round 0 reads nothing; each page would need its URL measured first.
+- web_research lanes that re-send the same family with reordered queries (AURATE a4, 16 calls): every call returned unrelated
+  pages for `site:abs.gov.au` queries. The research digest now carries `site_misses`: each site asked for that gave no source,
+  with the advice to read an address on it with web_fetch (`_site_misses`). No primary-page registry exists for Australian
+  activity indicators (GDP, retail trade, PMI), so round 0 reads nothing; each page would need its URL measured first.

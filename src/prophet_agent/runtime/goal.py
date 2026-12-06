@@ -32,6 +32,7 @@ import hashlib
 import io
 import json
 import re
+from urllib.parse import urlsplit
 import time
 import tokenize
 from dataclasses import dataclass, field, replace
@@ -379,7 +380,29 @@ def _research_delivered(res: dict) -> dict:
             out[k] = res[k]
     if res.get("search_diagnostics"):
         out["search_failures"] = len(res["search_diagnostics"]) if isinstance(res["search_diagnostics"], list) else 1
+    if (misses := _site_misses(res, sources)):
+        out["site_misses"] = misses
     return _fit_digest(out)
+
+
+def _site_misses(res: dict, sources: list[dict]) -> list[str]:
+    """Sites a call asked for with a site: operator that gave none of the sources read.
+
+    Panel round 20261206-194609 (AURATE a4): a lane sent four site:abs.gov.au, site:rba.gov.au and site:aiigroup.com.au queries 16
+    times; every call returned unrelated pages (travel blogs, a business registry) and it added each to exclude_urls and asked
+    again. The digest listed the sources read, but never that none came from the sites asked for. The note names each site
+    with no source and says what works: an address on that site read with web_fetch."""
+    hosts = {re.sub(r"^www\.", "", (urlsplit(str(s.get("final_url") or s.get("url") or "")).hostname or "")) for s in sources}
+    asked: list[str] = []
+    for q in res.get("queries") or []:
+        for host in re.findall(r"\bsite:([A-Za-z0-9.-]+)", str(q)):
+            host = re.sub(r"^www\.", "", host.lower())
+            if host not in asked:
+                asked.append(host)
+    out = [f"{h}: no source read came from this site; search does not filter by site here, so read one of its pages with "
+           "web_fetch (an address from a page you already read) instead of searching again"
+           for h in asked if not any(x == h or x.endswith("." + h) for x in hosts)]
+    return out[:4]
 
 
 def _fit_digest(out: dict) -> dict:
