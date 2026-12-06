@@ -1317,9 +1317,10 @@ def _frame_to_series(df: pd.DataFrame) -> pd.Series:
     return values.set_axis(df[pick].to_numpy())
 
 
-def save_series(series: pd.Series | list[float] | dict[str, Any], path: str = "out/series.json", *, freq: str | None = None,
-                covariates: dict[str, Any] | None = None, name: str | None = None,
-                provenance: dict[str, Any] | None = None, dates: Any = None) -> str:
+def save_series(series: pd.Series | list[float] | dict[str, Any] | None = None, path: str = "out/series.json", *,
+                freq: str | None = None, covariates: dict[str, Any] | None = None, name: str | None = None,
+                provenance: dict[str, Any] | None = None, dates: Any = None, values: Any = None,
+                measure: str | None = None, unit: str | None = None) -> str:
     """Write series for the forecast tools: a list, a Series (its dates are kept for charts) or a dict of named ones.
 
     ``name`` labels one series (a list or a Series); load_series returns it with that name. It cannot be combined with a
@@ -1335,8 +1336,22 @@ def save_series(series: pd.Series | list[float] | dict[str, Any], path: str = "o
     Motivation vs Logic: the forecast record did not carry the step, so the horizon check could not convert "14 days"
     into the series' own unit (A4-13). Recording it here lets later tools and checks read it from the file.
     """
+    # Panel round 20261207-022637 (SPX): the planner called save_series(values=..., dates=..., measure=...) eight times in a row;
+    # each call died on an unexpected keyword and the mission stopped with a valid series file already saved. ``values`` is
+    # the same thing as ``series``; ``measure`` and ``unit`` describe it and are written into the file's provenance block.
+    if values is not None:
+        if series is not None:
+            raise ValueError("give the numbers once: series= and values= are the same argument")
+        series = values
+    if series is None:
+        raise ValueError("save_series needs the numbers: pl.save_series(series_or_list, 'out/series.json', dates=dates, name='x')")
     if name is not None and isinstance(series, dict):
         raise ValueError("name= labels one series; for a dict of series, the dict keys are the names")
+    if (measure or unit) and provenance is not None:
+        provenance = {**provenance, **({"measure": str(measure)} if measure else {}), **({"unit": str(unit)} if unit else {})}
+    elif measure or unit:
+        print("note: measure= and unit= describe the series in its provenance block; they were not saved because no provenance= "
+              "was given. Add provenance={'origin': ..., 'source_name': ..., 'sources': [...]} to keep them.")
     if isinstance(series, pd.DataFrame):
         series = _frame_to_series(series)
     elif isinstance(series, dict):

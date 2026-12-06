@@ -54,16 +54,16 @@ def test_the_planner_names_appear_with_their_real_keywords():
     text = catalogue.build_catalogue()
     assert "ps.hampel(x, window=7, n_sigmas=3.0, causal=True) -> (ndarray,dict)" in text
     assert "sc.scan(df, time_col, value_col, entity_cols=None, freq=None, max_entities=200) -> dict" in text
-    assert "pl.save_series(series, path='out/series.json', *, freq=None, covariates=None, name=None, provenance=None, dates=None) -> str" in text
+    assert "pl.save_series(series=None, path='out/series.json', *, freq=None, covariates=None, name=None, provenance=None, dates=None, values=None, measure=None, unit=None) -> str" in text
     assert "ps.Ledger()" in text and "entries" in text
 
 
 def test_the_spec_carries_the_generated_catalogue_and_stays_under_budget():
     description = SANDBOX_PYTHON_SPEC["description"]
     assert catalogue.build_catalogue() in description
-    assert len(description) < 3500, len(description)
+    assert len(description) < 3600, len(description)   # +100: save_series takes values=, measure=, unit= (round 20261207-022637)
     assert "not polars" in description                 # the polars confusion is named in the spec
-    assert len(json.dumps(SANDBOX_PYTHON_SPEC)) < 4000
+    assert len(json.dumps(SANDBOX_PYTHON_SPEC)) < 4100
 
 
 def test_the_catalogue_covers_the_most_used_helpers_and_the_panel_ones():

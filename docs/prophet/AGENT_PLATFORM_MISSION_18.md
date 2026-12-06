@@ -119,6 +119,17 @@ call, where it is not read (the file's provenance block is). `check_provenance` 
 `S<n>` when the id is a label such as a tool name (a missing id and an unread address are still refused), and the refusal says the
 id lives in the file's own provenance block.
 
+## Round 20261207-022637 (on 60c6b26)
+
+GOLD and EPL done_verified. SPX and AURATE stopped partial_unverified (stalled; AURATE also blocked_by_check).
+
+- SPX: the harness had already saved a valid series file (official_series). The lead then ran eight cells to re-save it, each dying
+  on `save_series(values=, measure=)`: an unexpected keyword. Repair: `save_series` accepts `values=` (same as `series=`), `measure=`
+  and `unit=` (written into the provenance block).
+- AURATE: eight cells indexed the Series returned by `load_series` as `s['series']` (`KeyError: 'series'`). Repair: the sandbox error
+  hint says what `load_series` returns, what the JSON keys are, and that a valid file is passed on as source {run_id, file}, not re-saved.
+- Not measured live yet. The answer_causes_cited block on AURATE ("kept as genuine policy moves") is a separate repair-loop outcome to watch.
+
 ## Open
 
 - Measure the next panel rounds: lane met share, partial reasons, dimension coverage in answers.
