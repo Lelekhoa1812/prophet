@@ -141,9 +141,16 @@ def test_resume_continues_an_earlier_sub_agent_with_its_history(store):
     tools = {"sandbox_python": _tool("sandbox_python", lambda a, k: {"ok": True, "stdout": "FIRST-RUN-OUTPUT"})}
     _, out = _run(store, goal_program("g", tools, brain))
     subs = [h for h in out["result"]["evidence"] if h.get("kind") == "subagent"]
-    assert len(subs) == 2 and subs[1]["agent_id"] == "a2"
+    # Mission 17: a resume continues the same agent under its own id, session and transcript.
+    assert len(subs) == 2 and subs[1]["agent_id"] == "a1"
     assert any("FIRST-RUN-OUTPUT" in str(h) for h in subs[1]["evidence"]), "the resumed agent keeps what it had done"
     assert any("continuing earlier work" in b for b in brain.briefs)
+    from prophet_agent.runtime.agent_sessions import AgentSessions
+    sessions = AgentSessions(store)
+    mid = store.conn.execute("SELECT id FROM missions ORDER BY rowid DESC LIMIT 1").fetchone()[0]
+    roster = [r["agent_id"] for r in sessions.list(mid, parent_agent_id="main")["items"]]
+    events = [e["kind"] for e in sessions.transcript(mid, "a1", limit=1000)["items"]]
+    assert roster == ["a1"] and "resumed" in events and sessions.get(mid, "a1")["status"] == "completed"
 
 
 def test_unknown_type_resume_and_limit_are_refused_with_the_fix(store):

@@ -45,7 +45,7 @@ from . import contracts
 from . import prediction_quality
 from . import grounding
 from .grounding import snap, snap_note, unverified
-from . import agents
+from . import a2a, agents
 from . import lanes, names
 from . import claims as claim_checks
 from .questions import QUESTIONS_SCHEMA, expected_shape, repair_questions, validate_for_goal
@@ -70,6 +70,7 @@ PLAN_SCHEMA: dict[str, Any] = {
         "agent_type": {"type": "string", "enum": sorted(agents.TYPES)},
         "deliverable": {"type": "string", "maxLength": 600},
         "constraints": {"type": "string", "maxLength": 600},
+        **a2a.BRIEF_FIELDS,
         "resume": {"type": "string", "maxLength": 12,
                     "description": "Exact ID of an earlier existing sub-agent (for example a1) whose work should continue. "
                                    "For new work, omit this field or use an empty string. Put a readable label in name, never in resume."},
@@ -80,6 +81,7 @@ PLAN_SCHEMA: dict[str, Any] = {
                            "agent_type": {"type": "string", "enum": sorted(agents.TYPES)},
                            "deliverable": {"type": "string", "maxLength": 600},
                            "constraints": {"type": "string", "maxLength": 600},
+                           **a2a.BRIEF_FIELDS,
                            "tools": {"type": "array", "items": {"type": "string"}, "maxItems": 12},
                            "resume": {"type": "string", "maxLength": 12,
                                        "description": "Exact ID of an earlier existing sub-agent (for example a1) whose work should continue. "
@@ -91,6 +93,7 @@ PLAN_SCHEMA: dict[str, Any] = {
                            "agent_type": {"type": "string", "enum": sorted(agents.TYPES)},
                            "deliverable": {"type": "string", "maxLength": 600},
                            "constraints": {"type": "string", "maxLength": 600},
+                           **a2a.BRIEF_FIELDS,
                            "tools": {"type": "array", "items": {"type": "string"}, "maxItems": 12}}}},
         "rationale": {"type": "string", "maxLength": 400},
     },
@@ -127,6 +130,7 @@ SUB_EVAL_SCHEMA: dict[str, Any] = {
     "properties": {
         **EVAL_SCHEMA["properties"],
         "findings": {"type": "array", "maxItems": 12, "items": {"type": "string", "maxLength": 300}},
+        "criteria": a2a.CRITERIA_SCHEMA,        # Mission 17: each done-when id marked, with the steps that show it
         # Mission 16: a not_met verdict names the one call that could still close the gap (see _untried_step).
         "untried_step": {"type": "object", "additionalProperties": False, "required": ["tool", "what"],
                          "properties": {"tool": {"type": "string", "maxLength": 60},
@@ -265,6 +269,7 @@ class GoalConfig:
     selections: tuple[dict, ...] = ()          # explicit capability snapshots, captured before mission creation
     collaboration: bool = True              # persisted protocol version gates inbox steps on replay
     agent_scope: str = "main"
+    done_when: tuple[str, ...] = ()         # Mission 17: a sub-agent's done-when criteria, from its brief (runtime/a2a.py)
     orchestrate: bool = False                # /agents requires a planned fan-out before ordinary work
     child_segments: int | None = None       # explicit cap only; productive children otherwise keep checkpointing
 
@@ -298,7 +303,7 @@ def _view(obs: dict) -> dict:
     ("full") is never shown: read_observation pages it and grounding reads it."""
     if obs.get("kind") == "subagent":
         view = {k: obs[k] for k in ("kind", "agent_id", "agent_type", "task", "tools", "status", "answer", "reason",
-                                    "limits", "steps", "files", "unverified") if k in obs}
+                                    "limits", "report", "steps", "files", "unverified") if k in obs}
         if obs.get("lane") and len(str(view.get("answer", ""))) > LANE_VIEW_CHARS:
             # A fan-out of many lanes would fill the view with reports; the digest carries the findings, and
             # read_observation pages the rest.
@@ -474,14 +479,21 @@ def _observation_tool(history: list[dict]) -> Tool:
     def read(args: dict, key: str) -> dict:
         n = args.get("step")
         page = args.get("page", 1) or 1
-        if not isinstance(n, int) or not 1 <= n <= len(history) or history[n - 1].get("kind") != "tool":
-            raise ValueError(f"no observation at step {n}; read a tool result whose step the evidence shows")
+        if not isinstance(n, int) or not 1 <= n <= len(history) or history[n - 1].get("kind") not in ("tool", "subagent"):
+            raise ValueError(f"no observation at step {n}; read a tool result or sub-agent report whose step the evidence shows")
         if not isinstance(page, int):
             raise ValueError("page must be a whole number")
         obs = history[n - 1]
-        # Round 4 (live panels): the tool's own summary may already have cut the middle (sandbox stdout), so the full
-        # result kept beside it is paged when there is one.
-        whole = canonical(obs.get("full", obs["result"]) if "result" in obs else {"error": obs.get("error")})
+        if obs.get("kind") == "subagent":
+            # Mission 17: the view cuts a long lane report and says read_observation pages it, but the pager refused anything
+            # that was not a tool result. A sub-agent's report pages here: its answer, structured report and findings, not
+            # its working.
+            whole = canonical({k: obs[k] for k in ("agent_id", "name", "status", "answer", "report", "findings", "figures",
+                                                   "limits", "unverified", "files") if k in obs})
+        else:
+            # Round 4 (live panels): the tool's own summary may already have cut the middle (sandbox stdout), so the full
+            # result kept beside it is paged when there is one.
+            whole = canonical(obs.get("full", obs["result"]) if "result" in obs else {"error": obs.get("error")})
         pages = max(1, -(-len(whole) // PAGE_CHARS))
         if not 1 <= page <= pages:
             raise ValueError(f"page {page} is outside 1..{pages} for step {n}")
@@ -1560,6 +1572,32 @@ def _state_card(history: list[dict]) -> str:
     return ("State of the work (computed from the evidence):\n- " + "\n- ".join(lines)) if lines else ""
 
 
+FOLDED_PLAYBOOKS = 2        # playbooks restated after compaction folded their text out of view
+FOLDED_PLAYBOOK_CHARS = 3000
+
+
+def _folded_playbooks(history: list[dict], memo: Memo) -> str:
+    """Bodies of the playbooks whose read has been folded into the memory, newest first (Mission 17, audit: compaction kept six
+    short fields of a playbook and the planner was told not to read it again, so its rules were lost). Claude Code
+    re-attaches an invoked skill's body after compaction for the same reason. Read from the playbook files; it only feeds
+    a planner step, so a replay is unaffected."""
+    from prophet_agent.skills import canonical, read_skill
+    names: list[str] = []
+    for h in reversed(history[:memo.covered]):
+        if h.get("kind") == "tool" and h.get("tool") == "analyst_skill" and "result" in h and isinstance(h.get("args"), dict):
+            key = canonical(str(h["args"].get("name") or ""))
+            if key and key not in names:
+                names.append(key)
+    blocks = []
+    for key in names[:FOLDED_PLAYBOOKS]:
+        try:
+            body = read_skill(key)
+        except KeyError:
+            continue
+        blocks.append(f"Playbook {key} (restated after compaction):\n" + body[:FOLDED_PLAYBOOK_CHARS])
+    return "\n\n".join(blocks)
+
+
 def _skills_read_note(ctx: Ctx) -> str:
     """The playbooks already read in this mission, from the ledger (compaction drops their text from the view, and a planner that
     cannot see them reads them again: ten of twenty calls in one live run). Replay-safe: it only feeds a planner step."""
@@ -1890,6 +1928,9 @@ SUB_EVAL_NOTE = (
     " When you judge not_met, set untried_step to the one call that could still close the gap: tool is a tool name the "
     "sub-agent has, what is the query, page or computation. A not_met naming a call the evidence shows was already made is "
     "read as met with the gap listed as a limit; one with no untried_step sends the sub-agent back once, then is read so."
+    " The brief lists done-when criteria C1, C2 ...: in criteria, mark each id met, not_met or unavailable, and in evidence "
+    "name the evidence steps that show it (\"steps 4, 7\"). met needs a successful call of the sub-agent's own; unavailable "
+    "needs the calls that tried. A mark without steps is read as open."
 )
 
 
@@ -3015,7 +3056,7 @@ def partial_report(history: list[dict], why: str, assessment: str = "", draft: s
 
 def _specs(plan: dict) -> list[dict]:
     """The delegations in a plan: ``tasks`` (parallel) or the single ``task`` with its optional fields."""
-    keys = ("task", "agent_type", "deliverable", "constraints", "tools", "resume", "name")
+    keys = ("task", "agent_type", "deliverable", "constraints", "tools", "resume", "name", "why", "done_when")
     raw = plan.get("tasks")
     if isinstance(raw, list) and raw:
         return [{k: t.get(k) for k in keys} for t in raw if isinstance(t, dict)][: agents.MAX_PARALLEL]
@@ -3023,7 +3064,8 @@ def _specs(plan: dict) -> list[dict]:
 
 
 def _brief(spec: dict, agent: agents.AgentType, agent_id: str, resumed: bool,
-           sibling_tasks: list[dict] | None = None) -> str:
+           sibling_tasks: list[dict] | None = None, decisions: list[str] | None = None,
+           budget: dict | None = None) -> str:
     """What a sub-agent works from. It does not see the parent's conversation, so the brief carries the task, the shape of
     the answer, the boundaries and how to use its notes."""
     deliverable = str(spec.get("deliverable") or "").strip() or (
@@ -3033,6 +3075,9 @@ def _brief(spec: dict, agent: agents.AgentType, agent_id: str, resumed: bool,
              f"Task: {str(spec['task']).strip()}", f"Return: {deliverable}"]
     if str(spec.get("constraints") or "").strip():
         parts.append(f"Boundaries: {str(spec['constraints']).strip()}")
+    # Mission 17: what counts as done, the person's decisions and the budget with its stop rules (runtime/a2a.py).
+    parts.extend(a2a.brief_sections(spec, decisions or [], budget or {"steps": agent.steps, "parts": SUB_CONTINUES,
+                                                                          "repeat_run": SUB_REPEAT_RUN}))
     if sibling_tasks:
         siblings = []
         for sibling in sibling_tasks:
@@ -3059,6 +3104,31 @@ def _brief(spec: dict, agent: agents.AgentType, agent_id: str, resumed: bool,
     if resumed:
         parts.append("You are continuing earlier work: your earlier steps are in the evidence. Build on them.")
     return "\n\n".join(parts)
+
+
+MAIN_CLOSE = {"met": "completed", "checkpoint": "checkpoint", "partial": "partial", "stalled": "partial",
+              "impossible": "partial", "budget": "partial"}
+
+
+def _close_main(ctx: Ctx, status: Any) -> None:
+    """Mirror the lead's outcome onto its own agent session (Mission 17, audit: "main" was created running and never closed,
+    so the roster showed a finished mission's lead as running). Never raises: the session row is a mirror, not the result."""
+    try:
+        from prophet_agent.runtime.agent_sessions import AgentSessions
+        sessions = AgentSessions(ctx.store)
+        if sessions.get(ctx.mission_id, "main")["status"] == "running":
+            sessions.transition(ctx.mission_id, "main", MAIN_CLOSE.get(str(status), "partial"))
+    except Exception:  # noqa: BLE001 - no lead session (collaboration off) or a store without the table
+        pass
+
+
+def _child_brief(spec: dict, agent: agents.AgentType, agent_id: str, resumed: bool, history: list[dict], cfg: GoalConfig,
+                 siblings: list[dict] | None = None) -> str:
+    """The one brief a child is registered and run with: the person's decisions from the lead's history and the budget
+    from the config, so the roster row written before the run and the run itself agree (SessionConflict otherwise)."""
+    cap = cfg.child_segments if cfg.collaboration else SUB_CONTINUES
+    return _brief(spec, agent, agent_id, resumed, siblings, decisions=_decisions(history),
+                  budget={"steps": agent.steps, "parts": cap, "repeat_run": SUB_REPEAT_RUN})
 
 
 def _files_of(evidence: list[dict]) -> list[str]:
@@ -3123,20 +3193,6 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
     runtime/lanes.py) makes it a research lane: it gets the board, shares identical web calls with the other lanes, reads its
     board messages before each step and cannot ask the person."""
     agent = agents.get(spec.get("agent_type")) or agents.TYPES["general"]
-    agent_id = f"a{number}"
-    sub_tools = agents.allowed(agent, tools)
-    # The brief's tool list is the lead's decision and is read from the mission's tools, not only the type's: live AURATE
-    # (round 20261128-063203) sent twenty analyst lanes to download and test drivers, and each reported "download_open_data
-    # is not available" because the analyst type has no download tools.
-    asked = [n for n in (spec.get("tools") or []) if isinstance(n, str) and n in tools and n not in ("notes", "board")]
-    if asked:
-        sub_tools = {n: tools[n] for n in asked}
-    sub_tools.pop("notes", None)
-    sub_tools["notes"] = _notes_for(ctx, agent_id)
-    sub_tools["context_files"] = _context_for(ctx, agent_id)
-    if lane:
-        sub_tools = lanes.shared_tools(ctx, sub_tools)
-        sub_tools["board"] = lanes.board_tool(ctx, agent_id, lane["roster"])
     prior = None
     if spec.get("resume"):
         prior = next((h for h in reversed(history) if h.get("kind") == "subagent" and h.get("agent_id") == spec["resume"]), None)
@@ -3145,27 +3201,59 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
                     + (", ".join(sorted({h['agent_id'] for h in history if h.get('kind') == 'subagent' and h.get('agent_id')})) or "none")
                     + ". resume must be an exact existing agent ID. For new work, omit resume or set it to an empty string; "
                       "put a readable label in name instead."}
+    # Mission 17 (audit of /agents): a resumed agent keeps its own id, session and transcript, as Claude Code, OpenCode and
+    # Codex continue a child by its id. Before, every resume minted a new id and left the named session "completed".
+    agent_id = prior["agent_id"] if prior else f"a{number}"
+    # Which run of this agent this is (0 for a new one): suffixes its transcript keys so a resumed run never reuses them.
+    run_no = sum(1 for h in history if h.get("kind") == "subagent" and h.get("agent_id") == agent_id)
+    sfx = f"@{run_no}" if run_no else ""
+    sub_tools = agents.allowed(agent, tools)
+    # The brief's tool list is the lead's decision and is read from the mission's tools, not only the type's: live AURATE
+    # (round 20261128-063203) sent twenty analyst lanes to download and test drivers, and each reported "download_open_data
+    # is not available" because the analyst type has no download tools.
+    asked = [n for n in (spec.get("tools") or []) if isinstance(n, str) and n in tools and n not in ("notes", "board")]
+    if asked:
+        sub_tools = {n: tools[n] for n in asked}
+    elif agent.tools != ("*",) and not sub_tools:
+        # Mission 17 (audit): a type whose tools exist only with a data context (verifier, data scientist) ran with none
+        # and could only report that nothing was available. Refused here, with the fix, before any step is spent.
+        return {"kind": "delegate", "error": f"agent_type {agent.name} has none of its tools in this mission (it uses "
+                f"{', '.join(agent.tools)}). Pick another agent_type, or name the tools it needs in tools."}
+    sub_tools.pop("notes", None)
+    sub_tools["notes"] = _notes_for(ctx, agent_id)
+    sub_tools["context_files"] = _context_for(ctx, agent_id)
+    if lane:
+        sub_tools = lanes.shared_tools(ctx, sub_tools)
+        sub_tools["board"] = lanes.board_tool(ctx, agent_id, lane["roster"])
     # The step budget is the type's own (AgentType.steps). It was declared but never read (audit item 24), so every sub-agent
     # got cfg.sub_steps whatever its type said.
     sub_cfg = GoalConfig(max_iterations=agent.steps, stall_window=cfg.stall_window, depth=1, sub_steps=cfg.sub_steps,
                          tag=f"d1.{agent_id}", lane=agent_id if lane else "", collaboration=cfg.collaboration,
-                         agent_scope=agent_id)
+                         agent_scope=agent_id,
+                         done_when=tuple(c["text"] for c in a2a.criteria(spec)))
     # Live (Beijing 3c379255, 2026-11-23): four analysts started with an empty history and each ran the lead's inspect_data
     # again, then read the same pages, and the step stalled. They start with the lead's tool results so far, so an identical
     # call is answered with the earlier result, as it is for the lead.
     sub_history: list[dict] = list(prior["evidence"]) if prior else seed_history(history)
     seeded_len = len(sub_history)
     sub_tools = _sub_observation_tools(sub_tools, sub_history)
-    goal = _brief(spec, agent, agent_id, prior is not None, lane.get("siblings") if lane else None)
+    goal = _child_brief(spec, agent, agent_id, prior is not None, history, cfg, lane.get("siblings") if lane else None)
     if lane:
         goal += "\n\n" + lane["brief"]
     from prophet_agent.runtime.agent_sessions import AgentSessions
     sessions = AgentSessions(ctx.store)
-    sessions.create(ctx.mission_id, agent_id, parent_agent_id="main", mode="lane" if lane else "delegate",
-                    agent_type=agent.name, brief=goal)
-    session = sessions.get(ctx.mission_id, agent_id)
-    if session["status"] in ("created", "checkpoint", "partial"):
-        sessions.transition(ctx.mission_id, agent_id, "running")
+    try:
+        existing = sessions.get(ctx.mission_id, agent_id)
+    except KeyError:
+        existing = None
+    if prior is not None and existing is not None:
+        sessions.resume(ctx.mission_id, agent_id, goal, idem_key=f"resume:{ctx.step_idx}")
+    else:
+        sessions.create(ctx.mission_id, agent_id, parent_agent_id="main", mode="lane" if lane else "delegate",
+                        agent_type=agent.name, brief=goal)
+        session = sessions.get(ctx.mission_id, agent_id)
+        if session["status"] in ("created", "checkpoint", "partial"):
+            sessions.transition(ctx.mission_id, agent_id, "running")
     if cfg.collaboration:
         sub_tools["agent_messages"] = _messages_for(ctx, agent_id)
     label = names.for_task(spec.get("task"), spec.get("name"), fallback=f"{agent.name.capitalize()} {number}")
@@ -3205,7 +3293,7 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
                 break
             sessions.checkpoint(ctx.mission_id, agent_id, {"step_index": ctx.step_idx, "segment": part - 1},
                                 memo=child_memory.text if child_memory is not None else None,
-                                idem_key=f"segment:{part - 1}")
+                                idem_key=f"segment:{part - 1}{sfx}")
             sub_history.append({"kind": "continued", "note": SUB_CONTINUE_NOTE})
             seeded_len = len(sub_history)
             sub = _run(ctx, brain, goal, sub_tools, replace(sub_cfg, segment=part, start=part * sub_cfg.max_iterations),
@@ -3254,6 +3342,12 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
                        for f in sub.get("figures") or [] if isinstance(f, dict) and "name" in f and "value" in f][:20]}
     if sub.get("limits"):
         obs["limits"] = str(sub["limits"])[:400]     # met with limits: what the lane tried and could not establish
+    # Mission 17: the structured report (runtime/a2a.py). Criteria marks are kept only where this agent's own steps show them.
+    checked = a2a.check_criteria(spec, sub.get("criteria"), sub_history)
+    own = [h for h in sub_history if isinstance(h, dict) and h.get("kind") == "tool" and not h.get("seeded")]
+    obs["report"] = a2a.report(status, agent_id, checked, obs["files"],
+                               {"steps": len(sub_history), "own_calls": sum(1 for h in own if "repeat_of" not in h),
+                                "successful_calls": _own_progress(sub_history), "repeats": sum(1 for h in own if "repeat_of" in h)})
     # A4-14: the sub-agent's own figure list is reconciled too. A figure it marked unsourced reaches the lead even when the
     # answer text leaves it out, so the lead never reads an unsourced figure as checked.
     bad = unverified(answer, sub_history, "") if answer else []
@@ -3265,12 +3359,12 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
     if claim_checks.parse_claims(answer):
         checked = ctx.step(f"claims:{agent_id}", lambda _c: claim_checks.check_report_claims(answer, sub_history))
         obs["claims"], obs["claim_summary"] = checked["claims"], checked["summary"]
-    sessions.append(ctx.mission_id, agent_id, "report", obs, idem_key="report")
+    sessions.append(ctx.mission_id, agent_id, "report", obs, idem_key=f"report{sfx}")
     current = sessions.get(ctx.mission_id, agent_id)["status"]
     if current == "running":
         sessions.checkpoint(ctx.mission_id, agent_id, {"step_index": ctx.step_idx, "status": status},
                             memo=child_memory.text if child_memory is not None else None,
-                            idem_key="final-checkpoint")
+                            idem_key=f"final-checkpoint{sfx}")
         sessions.transition(ctx.mission_id, agent_id, "completed" if status == "met" else "partial")
     return obs
 
@@ -3284,10 +3378,13 @@ def _delegate(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Goa
     specs = [sp for sp in _specs(plan) if str(sp.get("task") or "").strip()]
     if not specs:
         return [{"kind": "delegate", "error": "a delegated task needs a task description"}]
-    started = sum(1 for h in history if h.get("kind") == "subagent")
-    if started + len(specs) > agents.MAX_AGENTS:
-        return [{"kind": "delegate", "error": f"this mission already started {started} sub-agents; the limit is "
-                 f"{agents.MAX_AGENTS}. Do the step yourself."}]
+    started = sum(1 for h in history if h.get("kind") == "subagent")       # numbers new ids; resumes keep theirs
+    distinct = len({h.get("agent_id") for h in history if h.get("kind") == "subagent"})
+    fresh = sum(1 for sp in specs if not sp.get("resume"))
+    if distinct + fresh > agents.MAX_AGENTS:
+        # Mission 17: the limit counts distinct agents, so continuing one by its id never spends a place.
+        return [{"kind": "delegate", "error": f"this mission already started {distinct} sub-agents; the limit is "
+                 f"{agents.MAX_AGENTS}. Resume one by its id, or do the step yourself."}]
     unknown = [sp.get("agent_type") for sp in specs if sp.get("agent_type") and agents.get(sp["agent_type"]) is None]
     if unknown:
         return [{"kind": "delegate", "error": f"unknown agent_type {unknown}; types: {', '.join(agents.TYPES)}"}]
@@ -3295,14 +3392,13 @@ def _delegate(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Goa
         # Persist the complete roster before any worker starts, including workers that may crash before their first plan.
         from prophet_agent.runtime.agent_sessions import AgentSessions
         sessions = AgentSessions(ctx.store)
-        known = {h.get("agent_id") for h in history if h.get("kind") == "subagent"}
         for k, spec in enumerate(specs):
-            if spec.get("resume") and spec["resume"] not in known:
-                continue
+            if spec.get("resume"):
+                continue                 # an existing agent keeps its session; _one_agent records the resume
             ident = f"a{started + 1 + k}"
             role = agents.get(spec.get("agent_type")) or agents.TYPES["general"]
             sessions.create(ctx.mission_id, ident, parent_agent_id="main", mode="delegate", agent_type=role.name,
-                            brief=_brief(spec, role, ident, bool(spec.get("resume"))))
+                            brief=_child_brief(spec, role, ident, False, history, cfg))
     if len(specs) == 1:
         return [_one_agent(ctx, brain, specs[0], started + 1, tools, cfg, context, history)]
 
@@ -3858,7 +3954,9 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         if cfg.collaboration:
             from prophet_agent.runtime.agent_sessions import AgentSessions
             sessions = AgentSessions(ctx.store)
-            sessions.create(ctx.mission_id, "main", mode="lead", agent_type="orchestrator", brief=goal, status="running")
+            lead = sessions.create(ctx.mission_id, "main", mode="lead", agent_type="orchestrator", brief=goal, status="running")
+            if lead["status"] in ("checkpoint", "partial", "completed"):
+                sessions.resume(ctx.mission_id, "main", goal, idem_key=f"reopen:{ctx.step_idx}")   # a later part reopens the lead
             tools["agent_messages"] = _messages_for(ctx, "main")
         if isinstance(stored, dict) and stored.get("capabilities"):
             from prophet_agent.runtime.capabilities import selection_context
@@ -3917,6 +4015,8 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                        "The task cannot be marked met while any remain unexecuted.")
         if (read_note := _skills_read_note(ctx)):
             note += "\n\n" + read_note
+        if (folded := _folded_playbooks(history, memo)):
+            note += "\n\n" + folded
         if (repeat_note := _repeat_error_note(history)):
             note += "\n\n" + repeat_note
         if (card := _state_card(history)):
@@ -4081,9 +4181,14 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             elif name not in tools:
                 # Round 20261203-093650: nine calls of a researcher to sandbox_python, a tool it was never given, because the
                 # lead's results it starts with came from that tool. The refusal names what the agent may call.
-                have = ", ".join(sorted(tools)[:30])
+                # Mission 17 (audit): only the first 30 names were listed, with no suggestion. Now the nearest names come first,
+                # then every tool this agent has.
+                import difflib
+                near = difflib.get_close_matches(str(name), list(tools), n=3, cutoff=0.55)
+                have = ", ".join(sorted(tools))
                 obs = {"kind": "tool", "tool": name, "args": args,
-                       "error": f"unknown tool {name!r}" + (f"; this agent can call: {have}" if have else "")}
+                       "error": f"unknown tool {name!r}" + (f"; did you mean {', '.join(near)}?" if near else "")
+                                + (f"; this agent can call: {have}; load_tools shows a contract" if have else "")}
             else:
                 if (pos := _repeat_of(name, args, history)) is not None:
                     obs = _repeat_obs(name, args, history, pos)     # not sent again: the earlier result stands
@@ -4142,7 +4247,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 # A sub-agent's report goes to the lead, not to the person: the lead's answer writer turned a stalled research
                 # lane into an S&P 500 forecast (round 20261201-100524, SPX a3). Its report is what it found, marked partial.
                 why = ("it kept repeating the same step (" + _stall_label(_run_of_same_result(history) or [obs]) + ")")
-                return {"status": "partial", "iterations": i + 1, "evidence": history,
+                return {"status": "partial", "iterations": i + 1, "evidence": history, "criteria": verdict.get("criteria") or [],
                         "answer": partial_report(history, why, verdict.get("reason", ""), verdict.get("answer", "")),
                         "reason": "The analysis kept repeating the same step, so this report rests on what was found "
                                   "before that."}
@@ -4278,8 +4383,13 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 and refusal_quotes_absent(str(verdict.get("reason") or ""), prewritten)):
             verdict = {"verdict": "met", "answer": "",
                        "reason": "the quoted text the refusal rests on is not in the written answer"}
+        evidenced = (a2a.outcome(a2a.check_criteria({"done_when": list(cfg.done_when)}, verdict.get("criteria"), history))
+                     if cfg.depth > 0 and cfg.done_when else "incomplete")
         if (cfg.depth > 0 and plan.get("action") == "finish" and verdict.get("verdict") == "not_met"
-                and not _untried_step(verdict, history) and (rejected_finishes >= 1 or _step_already_made(verdict, history))):
+                and not _untried_step(verdict, history)
+                and (rejected_finishes >= 1 or _step_already_made(verdict, history) or evidenced != "incomplete")):
+            # Mission 17: a refusal whose own criteria marks show every done-when item met or unavailable on the agent's own
+            # calls names no gap left, so it is accepted at once, with the unavailable items as limits.
             # Mission 16 (lane survey): 23 of 69 sub-agents ended partial on two refused finishes, and 22 of those refusals
             # named no step left to try ("not yet released", "PDF 404", "403 on every primary domain"). A refusal that names
             # a call the lane already made is met with limits at once; one that names no call sends the lane back once (its
@@ -4435,6 +4545,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             out = {"status": "met", "iterations": i + 1, "answer": answer, "evidence": history}
             if cfg.depth:
                 out["findings"], out["figures"] = verdict.get("findings") or [], verdict.get("figures") or []
+                out["criteria"] = verdict.get("criteria") or []
                 if verdict.get("limits"):
                     out["limits"] = verdict["limits"]
             return out
@@ -4466,6 +4577,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                    "draft": verdict.get("answer", ""), "evidence": history, "memory": memo.text}
             if cfg.depth:
                 out["findings"], out["figures"] = verdict.get("findings") or [], verdict.get("figures") or []
+                out["criteria"] = verdict.get("criteria") or []
             return out
         if plan["action"] == "finish":
             rejected_finishes += 1
@@ -4480,6 +4592,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                         "answer": partial_report(history, "its finish was judged short of the brief twice",
                                                  verdict.get("reason", ""), verdict.get("answer", "")),
                         "findings": verdict.get("findings") or [], "figures": verdict.get("figures") or [],
+                        "criteria": verdict.get("criteria") or [],
                         "reason": "The sub-agent finished short of its brief: " + str(verdict.get("reason") or "")[:300]}
             if rejected_finishes >= MAX_REJECTED_FINISHES:
                 # The planner keeps saying it is done and the evaluator keeps saying it is not: more passes will not settle
@@ -4757,6 +4870,7 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
             brain.on_text = show
             show("")                       # a draft left by a crashed run is not the answer of this run
         result = _run(ctx, brain, goal, tools, cfg, context, history)
+        _close_main(ctx, result.get("status"))
         from prophet_agent.runtime.capabilities import pending_tools
         pending = pending_tools(list(cfg.selections), history)
         if pending and result.get("status") == "met":

@@ -12,7 +12,49 @@ from prophet_agent.runtime.store import Store, canonical
 
 
 def notify_completion(store: Store, side_mission_id: str) -> bool:
-    """Publish one compact completion event and, if available, one durable root inbox message."""
+    """Publish one compact completion event and, if available, one durable root inbox message. The full answer is also
+    filed in the notebook's workspace (``archive_answer``), so later turns and agents can read it whole."""
+    done = _notify(store, side_mission_id)
+    if done:
+        try:
+            archive_answer(store, side_mission_id)
+        except Exception:  # noqa: BLE001 - the inbox and event above stand; the archive is a convenience copy
+            pass
+    return done
+
+
+SIDE_FOLDER = "sides"
+
+
+def archive_answer(store: Store, side_mission_id: str) -> str | None:
+    """File a finished side answer in full as ``sides/<id>.md`` in the root's notebook workspace space (Mission 17, audit:
+    the notebook context carried a 300-character excerpt and nothing could read the rest). The per-turn workspace index then
+    lists it for every later mission and agent of the notebook, and context_files reads or greps it. Written once."""
+    from prophet_agent.runtime.context_workspace import ContextWorkspace, space_key
+    with store.lock:
+        row = store.conn.execute(
+            "SELECT m.goal,m.status,m.answer_json,r.notebook_id FROM side_missions s JOIN missions m ON m.id=s.side_mission_id "
+            "JOIN missions r ON r.id=s.root_mission_id WHERE s.side_mission_id=?", (side_mission_id,)).fetchone()
+    if row is None or not row["notebook_id"]:
+        return None
+    answer = json.loads(row["answer_json"] or "null")
+    text = str(answer.get("answer") or answer.get("text") or answer.get("reason") or "" if isinstance(answer, dict)
+               else answer or "")
+    path = f"{SIDE_FOLDER}/{side_mission_id}.md"
+    ws = ContextWorkspace(store)
+    key = space_key("notebook", "", row["notebook_id"])
+    try:
+        ws.read(key, path, scope="shared")
+        return path                                  # already filed
+    except ValueError:
+        pass
+    goal = " ".join(str(row["goal"] or "").split())
+    body = f"# Side request\n\nAsked: {goal}\n\nStatus: {row['status']}\n\n## Answer\n\n{text.strip() or '(no answer)'}\n"
+    ws.write(key, "shared", path, body, f"Side answer: {goal[:120]}", "a /btw answer, kept in full for later turns")
+    return path
+
+
+def _notify(store: Store, side_mission_id: str) -> bool:
     with store._tx() as c:
         link = c.execute("SELECT * FROM side_missions WHERE side_mission_id=?", (side_mission_id,)).fetchone()
         if link is None or link["notified_at"] is not None:

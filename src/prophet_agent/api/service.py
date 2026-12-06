@@ -241,8 +241,15 @@ class MissionService:
                                             side_root_id=root_id, side_request_key=request_key)
         return side_id
 
+    SIDE_NOTEBOOK_CHARS = 4500   # recent exchanges of the notebook the side request can see
+    SIDE_CONTEXT_CHARS = 7500
+
     def _side_context(self, parent: dict, root: dict) -> str:
-        """A bounded task/evidence snapshot, deliberately excluding parent transcripts and tool history."""
+        """A bounded task/evidence snapshot, deliberately excluding parent transcripts and tool history.
+
+        Mission 17: the notebook part was cut to 1,600 characters of a 3,600-character whole, so a side question saw little
+        of the conversation it was asked in (Claude Code's /btw sees the conversation, replaying the newest exchanges).
+        The bounds are wider; the parent's tool transcript stays out."""
         bits = ["Parent mission request: " + str(parent["goal"])[:1200]]
         answer = parent.get("answer")
         if answer is not None:
@@ -254,8 +261,8 @@ class MissionService:
         if notebook_id:
             snapshot = self.notebooks.context(notebook_id, before_seq=root.get("seq"))
             if snapshot:
-                bits.append("Bounded notebook evidence snapshot: " + snapshot[:1600])
-        return "\n\n".join(bits)[:3600]
+                bits.append("Bounded notebook evidence snapshot: " + snapshot[:self.SIDE_NOTEBOOK_CHARS])
+        return "\n\n".join(bits)[:self.SIDE_CONTEXT_CHARS]
 
     def _with_mentioned_files(self, goal: str, dataset_ids: list[str] | None) -> list[str]:
         known = []

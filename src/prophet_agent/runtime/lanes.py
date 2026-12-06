@@ -125,7 +125,7 @@ def shared_tools(ctx: Ctx, tools: dict[str, Tool]) -> dict[str, Tool]:
 
 
 def specs(plan: dict) -> list[dict]:
-    keys = ("task", "agent_type", "deliverable", "constraints", "tools", "name")
+    keys = ("task", "agent_type", "deliverable", "constraints", "tools", "name", "why", "done_when")   # Mission 17 brief fields
     raw = plan.get("lanes")
     if not isinstance(raw, list):
         return []

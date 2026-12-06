@@ -108,7 +108,11 @@ def load_tools_tool(tools: dict[str, Tool]) -> Tool:
         if names is not None and (not isinstance(names, list) or not names or any(not isinstance(n, str) for n in names)):
             raise ValueError("names must be a non-empty list of tool names")
         if names and any(n not in tools for n in names):
-            raise ValueError("unknown tool; use this agent's catalogue names")
+            import difflib
+            bad = [n for n in names if n not in tools]
+            hints = {n: difflib.get_close_matches(n, list(tools), n=2, cutoff=0.6) for n in bad}
+            said = "; ".join(f"{n} (did you mean {', '.join(h)}?)" if h else n for n, h in hints.items())
+            raise ValueError(f"unknown tool {said}. This agent's tools: {', '.join(sorted(tools))}")
         query = args.get("query", "")
         group = args.get("group")
         if not isinstance(query, str) or (group is not None and not isinstance(group, str)):
@@ -128,9 +132,17 @@ def load_tools_tool(tools: dict[str, Tool]) -> Tool:
                     "limit?: 1..30): load full contracts before use. Discovery includes only this agent's permitted tools.")
 
 
+DEFERRED_BUDGET = 3500   # characters of one-line deferred entries before the listing falls back to names by group
+
+
 def tool_lines(tools: dict[str, Tool], history: list[dict]) -> str:
-    """Short grouped discovery entries; only active contracts occupy full prompt space."""
-    from prophet_agent.catalogue import tool_catalogue
+    """Short grouped discovery entries; only active contracts occupy full prompt space.
+
+    Mission 17 (audit): every deferred tool printed a 180-character cut of its doc, mid-word, on every step, so the listing
+    grew with the catalogue. Now a deferred entry is its first complete sentence (at most 120 characters), and when those
+    entries pass DEFERRED_BUDGET the deferred tools are listed by name within their group, with load_tools(query=...) to
+    search them, as Claude Code defers tools behind a search once they exceed a share of the context."""
+    from prophet_agent.catalogue import one_line, tool_catalogue
 
     active = {"load_tools", "notes", "analyst_skill", "read_observation", "context_files", "agent_messages"}
     for obs in history:
@@ -138,12 +150,19 @@ def tool_lines(tools: dict[str, Tool], history: list[dict]) -> str:
             active.add(obs.get("tool"))
             if obs.get("tool") == "load_tools":
                 active.update(row["name"] for row in (obs.get("result") or {}).get("tools", []))
-    lines = ["Use load_tools to read a deferred tool's complete arguments before calling it."]
+    rows = sorted(tool_catalogue(tools.values()), key=lambda r: (r["group"], r["name"]))
+    deferred = {r["name"]: one_line(r["summary"] or tools[r["name"]].doc or "") for r in rows if r["name"] not in active}
+    compact = sum(len(n) + len(d) + 4 for n, d in deferred.items()) > DEFERRED_BUDGET
+    lines = ["Use load_tools to read a deferred tool's complete arguments before calling it"
+             + (" (names only below; load_tools with query= finds a tool by what it does)." if compact else ".")]
     group = None
-    for row in sorted(tool_catalogue(tools.values()), key=lambda r: (r["group"], r["name"])):
+    for row in rows:
         if row["group"] != group:
             group = row["group"]
-            lines.append(f"{group}:")
-        doc = tools[row["name"]].doc if row["name"] in active else row["summary"][:180] + " [deferred contract]"
-        lines.append(f'- {row["name"]}: {doc}')
+            names = [r["name"] for r in rows if r["group"] == group and r["name"] in deferred]
+            lines.append(f"{group}:" + (f" deferred: {', '.join(names)}" if compact and names else ""))
+        if row["name"] in active:
+            lines.append(f'- {row["name"]}: {tools[row["name"]].doc}')
+        elif not compact:
+            lines.append(f'- {row["name"]}: {deferred[row["name"]]} [deferred contract]')
     return "\n".join(lines)

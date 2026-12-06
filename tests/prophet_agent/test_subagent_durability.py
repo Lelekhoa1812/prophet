@@ -97,15 +97,17 @@ class Queue:
         return "S1 states the decision."
 
 
-def _run(store, plans, evals, steps=12):
+def _run(store, plans, evals, steps=12, done_when=()):
     tools = {"web_research": Tool("web_research", lambda args, key: _research_result(), idempotent=True)}
     brain = Queue(plans, evals)
     seen = {}
 
     def program(ctx):
         cfg = GoalConfig(max_iterations=steps, tool_budget=20)
-        seen["obs"] = _one_agent(ctx, brain, {"agent_type": "researcher", "task": "Read the latest policy decision."}, 1,
-                                 tools, cfg, "", [])
+        spec = {"agent_type": "researcher", "task": "Read the latest policy decision."}
+        if done_when:
+            spec["done_when"] = list(done_when)
+        seen["obs"] = _one_agent(ctx, brain, spec, 1, tools, cfg, "", [])
         return {"status": "done"}
 
     mid = store.create_mission("policy research", {"max_tool_calls": 20, "max_seconds": 900})

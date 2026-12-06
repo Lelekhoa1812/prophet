@@ -14,6 +14,17 @@ def _command(value: str) -> str:
     return "_".join(words[:3]) or "item"
 
 
+def one_line(text: str, limit: int = 120) -> str:
+    """The first complete sentence of a description, cut at a word with an ellipsis when it is longer than ``limit``."""
+    flat = " ".join(str(text or "").split())
+    m = re.match(r"(.+?[a-z0-9)\]][.])(?:\s|$)", flat)       # a full stop after a word, not inside "e.g." or a number
+    first = m.group(1) if m else flat
+    if len(first) <= limit:
+        return first
+    cut = first[:limit].rsplit(" ", 1)[0].rstrip(",;:")
+    return cut + "..."
+
+
 def _unique(rows: list[dict[str, Any]], kind: str) -> list[dict[str, Any]]:
     seen: set[str] = set()
     for row in rows:
@@ -110,6 +121,21 @@ _TOOL_METADATA: dict[str, dict[str, str]] = {
     "league_backtest": {"group": "Sports"},
     "simulate_season": {"group": "Sports"},
     "sandbox_python": {"group": "Computation"},
+    "notes": {"group": "Memory and coordination"},
+    "context_files": {"group": "Memory and coordination"},
+    "read_observation": {"group": "Memory and coordination"},
+    "agent_messages": {"group": "Memory and coordination"},
+    "board": {"group": "Memory and coordination"},
+    "load_tools": {"group": "Memory and coordination"},
+    "save_table": {"group": "Data tables"},
+    "validate_table": {"group": "Data tables"},
+    "bind_series": {"group": "Data tables"},
+    "state_table_claim": {"group": "Data tables"},
+    "diagnose_source": {"group": "Data tables"},
+    "extract_page_tables": {"group": "Data tables"},
+    "fuse_sources": {"group": "Data tables"},
+    "calibrate_overlap": {"group": "Data tables"},
+    "extract_text_figures": {"group": "Research"},
 }
 
 

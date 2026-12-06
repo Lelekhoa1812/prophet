@@ -467,8 +467,10 @@ class Notebooks:
                         excerpt = side_answer.get("answer") or side_answer.get("text") or side_answer.get("reason") or ""
                     else:
                         excerpt = side_answer or ""
+                    full = len(str(excerpt)) > 300
                     lines.append(f"Side request [{side['id']}] ({side['status']}): "
-                                 f"{plain(side['goal'])[:180]}\nSide answer: {str(excerpt)[:300]}")
+                                 f"{plain(side['goal'])[:180]}\nSide answer: {str(excerpt)[:300]}"
+                                 + (f"... (full answer: context_files space=notebook path=sides/{side['id']}.md)" if full else ""))
             parts.append("\n".join(lines))
         out = "\n\n".join(parts)
         return out if len(out) <= CONTEXT_CHARS else out[:CONTEXT_CHARS] + "\n...[notebook context cut]"

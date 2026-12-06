@@ -204,3 +204,26 @@ def test_delete_root_refuses_live_side_and_purges_inactive_children(tmp_path):
             svc.store.mission(child)
     finally:
         svc.close()
+
+
+def test_mission17_a_finished_side_answer_is_filed_in_full_in_the_notebook_workspace(tmp_path):
+    from prophet_agent.api.side_agents import notify_completion
+    from prophet_agent.runtime.context_workspace import ContextWorkspace
+    svc = service(tmp_path)
+    try:
+        nb = svc.notebooks.create("test")
+        root = svc.create_turn(nb["id"], "Root task")
+        side = svc.create_side_mission(root, "What is the RBA cash rate?", "req-9")
+        long_answer = "The cash rate is 3.85 per cent. " + "Detail. " * 300
+        with svc.store._tx() as c:
+            c.execute("UPDATE missions SET status='completed',answer_json=? WHERE id=?", (json.dumps({"answer": long_answer}), side))
+        assert notify_completion(svc.store, side)
+        ws = ContextWorkspace(svc.store)
+        got = ws.read(f"nb:{nb['id']}", f"sides/{side}.md", scope="shared", max_chars=100000) if "max_chars" in \
+            ws.read.__code__.co_varnames else ws.read(f"nb:{nb['id']}", f"sides/{side}.md", scope="shared")
+        assert got["content"].startswith("# Side request") and "What is the RBA cash rate?" in got["content"]
+        assert ws.grep(f"nb:{nb['id']}", "3.85 per cent")["matches"]
+        assert not notify_completion(svc.store, side)                 # once only; the file is not written twice
+        assert ws.history(f"nb:{nb['id']}", "shared", f"sides/{side}.md")["current_version"] == 1
+    finally:
+        svc.close()

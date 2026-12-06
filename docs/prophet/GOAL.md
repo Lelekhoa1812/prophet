@@ -5148,3 +5148,11 @@ finishes, 22 of those for data that is not published. First changes: notebook an
 grep, glob, fuzzy patches and a per-turn index; repeats answered with the earlier result and judged as a run with no
 progress; the withdrawal removed; refusals of a lane's finish must name an untried step; skill and tool names cut to
 snake_case of at most three words with aliases. The lane outcome mix on live rounds is not yet measured.
+
+## Mission 17: agent platform to enterprise grade (opened 2026-12-06)
+
+Tracked requirement by requirement in [AGENT_PLATFORM_MISSION_17.md](AGENT_PLATFORM_MISSION_17.md). Research read A2A
+v1.0, OpenCode v2.4.5, the Codex source and the Claude Code 2.1.304 bundle; three read-only audits listed the open gaps.
+First batch: a structured brief (why, done-when criteria, the person's decisions, budget and stop rules), a structured
+report (A2A state, outcome, each criterion checked against the child's own steps), resume under the same agent id and
+session, and planner.v43 naming load_tools, context_files and the brief fields. Live effect not yet measured.

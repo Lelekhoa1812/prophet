@@ -15,6 +15,10 @@ from .store import LeaseBound, Store, canonical
 
 PAGE_MAX = 1000
 _STATUSES = {"created", "running", "partial", "checkpoint", "completed", "failed", "cancelled", "outcome_unknown"}
+# Mission 17: a completed agent can be continued by its id (Claude Code resumes by agent id, OpenCode by sessionID, Codex by
+# resume_agent). Only resume() takes this edge, after recording the new brief; an ordinary transition still treats completed
+# as terminal.
+_RESUME_EDGES = {("completed", "running")}
 _TRANSITIONS = {
     "created": {"running", "cancelled", "failed", "outcome_unknown"},
     "running": {"partial", "checkpoint", "completed", "failed", "cancelled", "outcome_unknown"},
@@ -169,7 +173,7 @@ class AgentSessions:
         return {"items": records, "next_cursor": records[-1]["agent_id"] if more and records else None}
 
     def transition(self, mission_id: str, agent_id: str, status: str, *, expected: str | None = None,
-                   reason: str = "") -> dict:
+                   reason: str = "", _resuming: bool = False) -> dict:
         if status not in _STATUSES:
             raise ValueError(f"unknown status {status!r}")
         with self._write(mission_id) as c:
@@ -182,7 +186,7 @@ class AgentSessions:
                 raise SessionConflict(f"expected status {expected!r}, found {old!r}")
             if status == old:
                 return self.get(mission_id, agent_id)
-            if status not in _TRANSITIONS[old]:
+            if status not in _TRANSITIONS[old] and not (_resuming and (old, status) in _RESUME_EDGES):
                 raise SessionConflict(f"cannot transition child agent from {old!r} to {status!r}")
             now = time.time()
             c.execute("UPDATE child_agents SET status=?,updated=? WHERE mission_id=? AND agent_id=?",
@@ -213,6 +217,15 @@ class AgentSessions:
                 raise SessionConflict("checkpoint requires a running or checkpoint child agent")
             c.execute("INSERT INTO child_agent_events (mission_id,agent_id,kind,payload_json,idem_key,created) VALUES (?,?,?,?,?,?)",
                       (mission_id, agent_id, "checkpoint", payload, idem_key, now))
+
+    def resume(self, mission_id: str, agent_id: str, brief: str, *, idem_key: str) -> dict:
+        """Continue an existing agent under its own id: record the new brief as a ``resumed`` event, then mark it running.
+        Retries with the same key are no-ops, so a replay resumes once."""
+        current = self.get(mission_id, agent_id)
+        self.append(mission_id, agent_id, "resumed", {"brief": brief, "from_status": current["status"]}, idem_key=idem_key)
+        if current["status"] in ("completed", "partial", "checkpoint"):
+            return self.transition(mission_id, agent_id, "running", reason="resumed", _resuming=True)
+        return current
 
     def append(self, mission_id: str, agent_id: str, kind: str, payload: Any, *, idem_key: str | None = None) -> int:
         """Append a transcript event. Optional key makes retries idempotent."""

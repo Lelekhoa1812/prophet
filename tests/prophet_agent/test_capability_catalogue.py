@@ -29,7 +29,8 @@ def test_tools_keep_execution_name_and_hide_internal_helpers_from_user_menu():
     assert rows[0]["command"] == "inspect_data"
     assert rows[0]["visibility"] == "user"
     assert rows[1]["name"] == "notes" and rows[1]["visibility"] == "agent"
-    assert rows[1]["group"] == "Agent tools"
+    assert rows[1]["group"] == "Memory and coordination"        # Mission 17: runtime tools have a feature group too
+    assert tool_catalogue([SimpleNamespace(name="brand_new_tool", doc="d")])[0]["group"] == "Agent tools"   # unknown: fallback
 
 
 def test_tool_aliases_are_short_and_unique():
