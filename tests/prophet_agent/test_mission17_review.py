@@ -114,3 +114,36 @@ def test_a_resume_replayed_after_the_status_moved_is_a_no_op(tmp_path):
     s.transition(mid, "a1", "partial")
     s.resume(mid, "a1", "b2", idem_key="r-1")       # a crash replay: same key, new status, must not conflict
     assert [e["kind"] for e in s.transcript(mid, "a1")["items"]].count("resumed") == 1
+
+
+def test_a_later_turn_resumes_an_agent_of_an_earlier_turn(tmp_path):
+    from tests.prophet_agent.api.test_activity_panel import LaneBrain, _client
+    from prophet_agent.runtime.goal import earlier_turn_report
+
+    class Turn2(LaneBrain):
+        def __init__(self):
+            super().__init__()
+            self.lead = [{"action": "delegate", "rationale": "continue it", "task": "keep going on market pricing",
+                          "agent_type": "researcher", "resume": "t1.a2"}, {"action": "finish", "rationale": "done"}]
+
+    client, service = _client(tmp_path)
+    nb = client.post("/api/notebooks", json={"title": "resume"}).json()["id"]
+    first = client.post(f"/api/notebooks/{nb}/turns", json={"goal": "What will the RBA cash rate be?"}).json()["id"]
+    service.wait(first, timeout=20)
+    seq = service.store.conn.execute("SELECT seq FROM missions WHERE id=?", (first,)).fetchone()[0]
+    ctx_text = service.notebooks.context(nb)
+    assert f"t{seq}.a1" in ctx_text and f"t{seq}.a2" in ctx_text, ctx_text
+
+    service.brain_factory = lambda: Turn2()
+    second = client.post(f"/api/notebooks/{nb}/turns", json={"goal": "And the market path?"}).json()["id"]
+    service.wait(second, timeout=20)
+    got = earlier_turn_report(service.store, second, f"t{seq}.a2")
+    assert isinstance(got, dict) and got["agent_id"] == "a2" and got["evidence"]
+    assert "no earlier turn" in earlier_turn_report(service.store, second, "t99.a1")
+    assert "no sub-agent a9" in earlier_turn_report(service.store, second, f"t{seq}.a9")
+    started = [e["payload"] for e in service.store.events(second) if e["kind"] == "agent.started"]
+    assert started and started[0]["agent_id"] == "a1" and started[0]["resumed"] is True, started
+    from prophet_agent.runtime.agent_sessions import AgentSessions
+    report = AgentSessions(service.store).transcript(second, "a1", limit=200)["items"]
+    final = [e for e in report if e["kind"] == "report"][-1]["payload"]
+    assert any(h.get("tool") == "analyst_skill" for h in final["evidence"]), "the earlier agent's steps carried over"

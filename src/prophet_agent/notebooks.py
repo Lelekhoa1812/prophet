@@ -410,6 +410,23 @@ class Notebooks:
                  "updated": r["updated"], "answer": json.loads(r["answer_json"] or "null"),
                  "model": json.loads(r["budget_json"] or "{}").get("model")} for r in rows]
 
+    def _turn_agents(self, mission_id: str, seq: int, limit: int = 8) -> str:
+        """The sub-agents of an earlier turn with a finished report, by the id a later turn resumes them with (t<seq>.aN)."""
+        try:
+            with self.store.lock:
+                rows = self.store.conn.execute(
+                    "SELECT agent_id, json_extract(payload_json,'$.name') AS name, json_extract(payload_json,'$.status') AS status "
+                    "FROM child_agent_events WHERE mission_id=? AND kind='report' AND agent_id<>'main' "
+                    "AND seq IN (SELECT max(seq) FROM child_agent_events WHERE mission_id=? AND kind='report' GROUP BY agent_id) "
+                    "ORDER BY CAST(substr(agent_id,2) AS INTEGER)", (mission_id, mission_id)).fetchall()
+        except Exception:  # noqa: BLE001 - a store without the agent tables has no agents to list
+            return ""
+        if not rows:
+            return ""
+        shown = [f"t{seq}.{r['agent_id']} {str(r['name'] or '')[:40]} ({r['status']})" for r in rows[:limit]]
+        more = f"; {len(rows) - limit} more" if len(rows) > limit else ""
+        return "Agents (continue one with resume set to its id): " + ", ".join(shown) + more
+
     def context(self, nid: str, before_seq: int | None = None) -> str:
         """What the planner should know about this notebook before it reads the question."""
         nb = self.get(nid)
@@ -455,6 +472,9 @@ class Notebooks:
                 ans = t["answer"] if isinstance(t["answer"], dict) else {}
                 text = ans.get("answer") or ans.get("reason") or f"({t['status']})"
                 lines.append(f"Q{t['seq']}: {plain(t['goal'])[:300]}\nA{t['seq']}: {text[:700]}")
+                agents_line = self._turn_agents(t["id"], t["seq"])
+                if agents_line:
+                    lines.append(agents_line)
                 with self.store.lock:
                     side_rows = self.store.conn.execute(
                         "SELECT m.id,m.goal,m.status,m.answer_json FROM side_missions s "

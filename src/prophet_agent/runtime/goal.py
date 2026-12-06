@@ -72,8 +72,8 @@ PLAN_SCHEMA: dict[str, Any] = {
         "constraints": {"type": "string", "maxLength": 600},
         **a2a.BRIEF_FIELDS,
         "resume": {"type": "string", "maxLength": 12,
-                    "description": "Exact ID of an earlier existing sub-agent (for example a1) whose work should continue. "
-                                   "For new work, omit this field or use an empty string. Put a readable label in name, never in resume."},
+                    "description": "Exact ID of an earlier existing sub-agent whose work should continue: a1 for one in this turn, "
+                                   "t2.a1 for one an earlier turn of this notebook lists. For new work, omit this field or use an empty string. Put a readable label in name, never in resume."},
         "tasks": {"type": "array", "maxItems": agents.MAX_PARALLEL, "items": {
             "type": "object", "required": ["task"], "additionalProperties": False,
             "properties": {"task": {"type": "string", "maxLength": 1200},
@@ -84,8 +84,8 @@ PLAN_SCHEMA: dict[str, Any] = {
                            **a2a.BRIEF_FIELDS,
                            "tools": {"type": "array", "items": {"type": "string"}, "maxItems": 12},
                            "resume": {"type": "string", "maxLength": 12,
-                                       "description": "Exact ID of an earlier existing sub-agent (for example a1) whose work should continue. "
-                                                      "For a new child task, omit this field or use an empty string. Put its readable label in name, not resume."}}}},
+                                       "description": "Exact ID of an earlier existing sub-agent whose work should continue: a1 in this turn, t2.a1 "
+                                                      "from an earlier turn of this notebook. For a new child task, omit this field or use an empty string. Put its readable label in name, not resume."}}}},
         "lanes": {"type": "array", "minItems": 1, "maxItems": lanes.MAX_LANES, "items": {
             "type": "object", "required": ["task"], "additionalProperties": False,
             "properties": {"name": {"type": "string", "maxLength": 60},
@@ -3208,6 +3208,36 @@ def _agent_started(ctx: Ctx, agent_id: str, agent_type: str, spec: dict, lane: b
         pass
 
 
+TURN_AGENT = re.compile(r"t(\d{1,4})\.(a\d{1,3})")   # an agent of an earlier notebook turn: t<turn seq>.<agent id>
+
+
+def earlier_turn_report(store: Any, mission_id: str, ref: str) -> dict | str | None:
+    """The stored report of an agent from an earlier turn of this mission's notebook (Mission 17, 2b.4: each turn is its own
+    mission, so ``resume`` could only reach agents of the same turn, unlike Claude Code's resume of an agent by id). Read
+    from that agent's own session transcript, its newest ``report`` event, which holds its whole history. The earlier
+    turn has finished, so the read is stable on replay. A string is the error to show the planner."""
+    m = TURN_AGENT.fullmatch(ref)
+    if m is None:
+        return None
+    seq, agent_id = int(m.group(1)), m.group(2)
+    from prophet_agent.tools.context_tool import mission_notebook
+    db = getattr(store, "_store", store)
+    nb = mission_notebook(store, mission_id)
+    if not nb:
+        return f"{ref} names an earlier turn, but this mission is not part of a notebook; resume an agent of this turn (a1)"
+    with db.lock:
+        row = db.conn.execute("SELECT id FROM missions WHERE notebook_id=? AND seq=? AND dropped_by IS NULL AND id<>?",
+                              (nb, seq, mission_id)).fetchone()
+        if row is None:
+            return f"there is no earlier turn {seq} in this notebook to resume {ref} from"
+        event = db.conn.execute("SELECT payload_json FROM child_agent_events WHERE mission_id=? AND agent_id=? AND kind='report' "
+                                "ORDER BY seq DESC LIMIT 1", (row["id"], agent_id)).fetchone()
+    if event is None:
+        return f"turn {seq} has no sub-agent {agent_id} with a finished report to resume"
+    report = json.loads(event["payload_json"])
+    return report if isinstance(report, dict) else None
+
+
 def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, Tool], cfg: GoalConfig, context: str,
                history: list[dict], lane: dict | None = None) -> dict:
     """Runs one sub-agent with its own history, memo, notes and a tool list scoped by its type. ``lane`` (from
@@ -3215,8 +3245,14 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
     board messages before each step and cannot ask the person."""
     agent = agents.get(spec.get("agent_type")) or agents.TYPES["general"]
     prior = None
+    earlier = False                     # continued from an earlier turn of the notebook, under a new id in this turn
     if spec.get("resume"):
         prior = next((h for h in reversed(history) if h.get("kind") == "subagent" and h.get("agent_id") == spec["resume"]), None)
+        if prior is None and TURN_AGENT.fullmatch(str(spec["resume"])):
+            prior = earlier_turn_report(ctx.store, ctx.mission_id, str(spec["resume"]))
+            if isinstance(prior, str):
+                return {"kind": "delegate", "error": prior}
+            earlier = True
         if prior is None:
             return {"kind": "delegate", "error": f"no earlier sub-agent {spec['resume']!r} to resume; known: "
                     + (", ".join(sorted({h['agent_id'] for h in history if h.get('kind') == 'subagent' and h.get('agent_id')})) or "none")
@@ -3224,7 +3260,7 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
                       "put a readable label in name instead."}
     # Mission 17 (audit of /agents): a resumed agent keeps its own id, session and transcript, as Claude Code, OpenCode and
     # Codex continue a child by its id. Before, every resume minted a new id and left the named session "completed".
-    agent_id = prior["agent_id"] if prior else f"a{number}"
+    agent_id = prior["agent_id"] if prior and not earlier else f"a{number}"
     # Which run of this agent this is (0 for a new one): suffixes its transcript keys so a resumed run never reuses them.
     run_no = sum(1 for h in history if h.get("kind") == "subagent" and h.get("agent_id") == agent_id)
     sfx = f"@{run_no}" if run_no else ""
@@ -3255,7 +3291,7 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
     # Live (Beijing 3c379255, 2026-11-23): four analysts started with an empty history and each ran the lead's inspect_data
     # again, then read the same pages, and the step stalled. They start with the lead's tool results so far, so an identical
     # call is answered with the earlier result, as it is for the lead.
-    sub_history: list[dict] = list(prior["evidence"]) if prior else seed_history(history)
+    sub_history: list[dict] = list(prior.get("evidence") or []) if prior else seed_history(history)
     seeded_len = len(sub_history)
     sub_tools = _sub_observation_tools(sub_tools, sub_history)
     goal = _child_brief(spec, agent, agent_id, prior is not None, history, cfg, lane.get("siblings") if lane else None)
@@ -3401,7 +3437,7 @@ def _delegate(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Goa
         return [{"kind": "delegate", "error": "a delegated task needs a task description"}]
     started = sum(1 for h in history if h.get("kind") == "subagent")       # numbers new ids; resumes keep theirs
     distinct = len({h.get("agent_id") for h in history if h.get("kind") == "subagent"})
-    fresh = sum(1 for sp in specs if not sp.get("resume"))
+    fresh = sum(1 for sp in specs if not sp.get("resume") or TURN_AGENT.fullmatch(str(sp["resume"])))
     if distinct + fresh > agents.MAX_AGENTS:
         # Mission 17: the limit counts distinct agents, so continuing one by its id never spends a place.
         return [{"kind": "delegate", "error": f"this mission already started {distinct} sub-agents; the limit is "

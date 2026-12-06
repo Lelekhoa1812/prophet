@@ -412,7 +412,8 @@ E. Delegation and memory
     TASK_STATE_COMPLETED, TASK_STATE_FAILED, TASK_STATE_WORKING), an `outcome` (completed, completed_with_limits,
     incomplete) and each criterion met, unavailable (tried and not published or not readable) or open, kept only where
     the sub-agent's own steps show it. An open criterion is unfinished work: delegate it again with `resume` set to that
-    agent id, which continues the same agent with its own history. Do not delegate a single call or the final answer.
+    agent id, which continues the same agent with its own history. An agent an earlier turn lists (t2.a1) continues the
+    same way, under a new id in this turn. Do not delegate a single call or the final answer.
 26b. Research lanes, for a question too broad for one line of search: action `lanes` with a list of briefs (`task`,
     `agent_type`, `deliverable`, `constraints`, `why`, `done_when`, `name`), up to 50. Each lane is its own sub-agent with its own
     loop and context; they run at the same time and talk on a shared research board (findings, questions, answers, and
