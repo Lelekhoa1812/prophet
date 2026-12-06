@@ -974,7 +974,7 @@ def render_pdf(model: dict, out_path: str) -> None:
             elif lvl == 1:
                 story.append(CondPageBreak(55 * mm))
             elif lvl == 2:
-                story.append(CondPageBreak(35 * mm))
+                story.append(CondPageBreak(70 * mm))   # room for the heading and the start of what follows
             first_h1 = first_h1 and lvl != 1
             story.append(Heading(_xml(text), lvl, f"h{k}", plain(text)))
         elif kind == "para":
