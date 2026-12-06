@@ -133,7 +133,15 @@ def outcome(checked: list[dict]) -> str:
 
 def report(status: str, agent_id: str, checked: list[dict], files: list[str], budget_used: dict) -> dict:
     """The structured part of a sub-agent's report to the lead."""
-    return {"protocol": "prophet.a2a/1", "task_id": agent_id, "state": A2A_STATES.get(status, "TASK_STATE_COMPLETED"),
-            "outcome": outcome(checked) if status not in ("not_met", "failed", "cancelled", "outcome_unknown") else "failed",
+    # Mission 17 (review): an unknown status fails closed (A2A's UNSPECIFIED, not COMPLETED), and only a finished task gets an
+    # outcome from its criteria; a task still working says so.
+    state = A2A_STATES.get(status, "TASK_STATE_UNSPECIFIED")
+    if state in ("TASK_STATE_WORKING", "TASK_STATE_INPUT_REQUIRED", "TASK_STATE_UNSPECIFIED"):
+        result = "working" if state != "TASK_STATE_UNSPECIFIED" else "unknown"
+    elif state in ("TASK_STATE_FAILED", "TASK_STATE_CANCELED", "TASK_STATE_REJECTED"):
+        result = "failed"
+    else:
+        result = outcome(checked)
+    return {"protocol": "prophet.a2a/1", "task_id": agent_id, "state": state, "outcome": result,
             "criteria": [{k: c[k] for k in ("id", "text", "status", "evidence", "claimed") if k in c} for c in checked],
             "artifacts": files[:30], "budget_used": budget_used, "resume": agent_id}

@@ -33,6 +33,46 @@ class StaleVersion(RuntimeError):
 
 PROJECT_SPACE = "project"
 HISTORY_KEEP = 20
+GREP_SECONDS = 2.0        # wall-clock budget for one grep over a space
+GREP_LINE_CHARS = 1000    # characters of a line a regular expression is run over
+_NESTED = re.compile(r"\([^()]*[+*][^()]*\)\s*[+*{]")      # (a+)+, (x*)*, (a|b+){2,}: catastrophic backtracking shapes
+
+
+def _strict_bool(v: Any, name: str) -> bool:
+    if type(v) is not bool:
+        raise ValueError(f"{name} must be true or false, not {v!r}")
+    return v
+
+
+def _line_matcher(pattern: str, regex: bool, case_sensitive: bool):
+    """A line test for grep. A regular expression comes from an agent, so it must not hang the runtime (Mission 17 review:
+    ``(a+)+b`` over a long line ran for minutes). With the ``regex`` module each search has a timeout and the whole grep a
+    deadline; without it, nested-quantifier shapes are refused. A literal pattern is plain, case-folded containment."""
+    if not regex:
+        needle=pattern if case_sensitive else pattern.casefold()
+        return (lambda line,_d: needle in line) if case_sensitive else (lambda line,_d: needle in line.casefold())
+    try:
+        import regex as rx_mod  # type: ignore[import-untyped]
+    except ImportError:
+        rx_mod=None
+    if rx_mod is None and _NESTED.search(pattern):
+        raise ValueError("pattern nests repeats (such as (a+)+), which can run without end; write it without the nesting")
+    mod=rx_mod or re
+    try:
+        rx=mod.compile(pattern,0 if case_sensitive else mod.IGNORECASE)
+    except Exception as exc:  # noqa: BLE001 - re.error and regex.error differ
+        raise ValueError(f"pattern is not a valid regular expression: {exc}") from None
+
+    def search(line: str, deadline: float) -> bool:
+        left=deadline-time.monotonic()
+        if left<=0:raise ValueError(f"the regular expression took longer than {GREP_SECONDS:g} s; make it more specific")
+        if rx_mod is None:
+            return rx.search(line) is not None
+        try:
+            return rx.search(line,timeout=min(left,0.5)) is not None
+        except TimeoutError:
+            raise ValueError("the regular expression backtracks without end on this text; make it more specific") from None
+    return search
 INDEX_FILE = "MEMORY.md"
 
 # Folder conventions and starting templates for the kinds of document agents keep. A doc_type puts the file in its folder and,
@@ -267,8 +307,11 @@ class ContextWorkspace:
         hits=[]; used=32
         for row in rows:
             for n,line in enumerate(row["content"].splitlines(),1):
-                at=line.casefold().find(query)
+                folded=line.casefold()
+                at=folded.find(query)
                 if at>=0:
+                    if len(folded)!=len(line):
+                        at=0      # folding changed the length (ß -> ss), so the offset does not map back; show the line start
                     left=max(0,at-context_chars//2); right=min(len(line),at+len(query)+context_chars//2)
                     hit={"scope":row["scope"],"path":row["path"],"line":n,"version":row["version"],"text":line[left:right]}
                     cost=len(json.dumps(hit,ensure_ascii=False,separators=(",",":")))+1
@@ -345,7 +388,7 @@ class ContextWorkspace:
                         or not isinstance(edit["old"],str) or not edit["old"] or not isinstance(edit["new"],str)
                         or not isinstance(edit.get("replace_all",False),bool)):
                     raise ValueError("each edit must contain non-empty old text, new text and optional replace_all true/false")
-                updated, how = self._apply_edit(updated, edit["old"], edit["new"], bool(edit.get("replace_all")), n)
+                updated, how = self._apply_edit(updated, edit["old"], edit["new"], _strict_bool(edit.get("replace_all", False), "replace_all"), n)
                 applied.append(how)
             result=self._put(row,updated,row["description"],row["purpose"],"patch")
             result["matched"]=applied
@@ -414,7 +457,11 @@ class ContextWorkspace:
             if self.conn.execute("SELECT 1 FROM context_files WHERE mission_id=? AND scope=? AND path=?",(mission_id,scope,new_path)).fetchone():
                 raise ValueError(f"{new_path!r} already exists in scope {scope!r}; delete it first or choose another path")
             self._archive(row,f"move to {new_path}")
-            version=row["version"]+1
+            # Mission 17 (review): the moved file took version + 1 even when the target path had archived versions from a
+            # deleted file, and the archive's INSERT OR REPLACE then overwrote that history. Numbers continue past both.
+            prior=self.conn.execute("SELECT max(version) FROM context_file_versions WHERE mission_id=? AND scope=? AND path=?",
+                                    (mission_id,scope,new_path)).fetchone()[0]
+            version=max(row["version"],prior or 0)+1
             self.conn.execute("UPDATE context_files SET path=?,version=?,updated=? WHERE mission_id=? AND scope=? AND path=?",
                               (new_path,version,time.time(),mission_id,scope,path))
             self._index(row["rowid"],mission_id,scope,new_path,row["content"])
@@ -471,6 +518,8 @@ class ContextWorkspace:
         hits=[dict(r) for r in rows if fnmatch.fnmatchcase(r["path"],pat) or fnmatch.fnmatchcase(r["path"],pattern.strip())]
         return {"files":hits[:limit],"total":len(hits),"truncated":len(hits)>limit}
 
+    MANIFEST_INDEX_CHARS = 1200   # the MEMORY.md head may use at most this much of the manifest
+
     def grep(self, mission_id: str, pattern: str, scope: str | None = None, *, regex: bool = False, case_sensitive: bool = False,
              glob: str | None = None, context_lines: int = 0, output: str = "content", limit: int = 50) -> dict:
         """Search file contents line by line. ``pattern`` is literal unless ``regex``; ``glob`` limits the paths; ``output`` is
@@ -479,11 +528,7 @@ class ContextWorkspace:
         if output not in ("content","files","count"):raise ValueError("output must be content, files or count")
         if type(limit) is not int or not 1<=limit<=200:raise ValueError("limit must be 1..200")
         if type(context_lines) is not int or not 0<=context_lines<=10:raise ValueError("context_lines must be 0..10")
-        flags=0 if case_sensitive else re.IGNORECASE
-        try:
-            rx=re.compile(pattern if regex else re.escape(pattern),flags)
-        except re.error as exc:
-            raise ValueError(f"pattern is not a valid regular expression: {exc}") from None
+        search=_line_matcher(pattern,regex,case_sensitive)
         where=["f.mission_id=?"]; params: list[Any]=[mission_id]
         if scope is not None:where.append("f.scope=?");params.append(scope)
         literal=None if regex else pattern.casefold()
@@ -498,9 +543,10 @@ class ContextWorkspace:
             g=glob.replace("**/","*").replace("**","*")
             rows=[r for r in rows if fnmatch.fnmatchcase(r["path"],g) or fnmatch.fnmatchcase(r["path"],glob)]
         files: list[dict]=[]; hits: list[dict]=[]; used=64; truncated=False
+        deadline=time.monotonic()+GREP_SECONDS
         for r in rows:
             lines=r["content"].splitlines()
-            nums=[i for i,line in enumerate(lines) if rx.search(line[:4000])]
+            nums=[i for i,line in enumerate(lines) if search(line[:GREP_LINE_CHARS if regex else 4000],deadline)]
             if not nums:continue
             files.append({"scope":r["scope"],"path":r["path"],"version":r["version"],"count":len(nums)})
             if output!="content":continue
@@ -531,9 +577,15 @@ class ContextWorkspace:
             lines=[f"[{label}] {len(rows)} file(s)"]
             index=next((r for r in rows if r["path"]==INDEX_FILE),None)
             if index is not None:
-                head=index["content"].splitlines()[:index_lines]
+                # Mission 17 (review): forty 200-character lines could pass the whole budget and push out the file list and
+                # its overflow line. The head keeps to MANIFEST_INDEX_CHARS, so the list always has room.
+                head=[]; spent=0
+                for h in index["content"].splitlines()[:index_lines]:
+                    piece="  "+h[:200]
+                    if spent+len(piece)+1>min(self.MANIFEST_INDEX_CHARS,max_chars//3):break
+                    head.append(piece); spent+=len(piece)+1
                 lines.append(f"{index['scope']}/{INDEX_FILE} (first {len(head)} lines):")
-                lines.extend("  "+h[:200] for h in head)
+                lines.extend(head)
             listed=0
             for r in rows:
                 if r["path"]==INDEX_FILE:continue
@@ -569,7 +621,7 @@ class ContextWorkspace:
 
     def _archive(self,row,reason):
         """Keep the version being replaced or removed, then trim the path's history to the newest ``HISTORY_KEEP``."""
-        self.conn.execute("INSERT OR REPLACE INTO context_file_versions VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+        self.conn.execute("INSERT INTO context_file_versions VALUES(?,?,?,?,?,?,?,?,?,?,?)",     # a collision fails loudly
                           (row["mission_id"],row["scope"],row["path"],row["version"],row["description"],row["purpose"],
                            row["content"],row["sha256"],row["updated"],time.time(),reason))
         self.conn.execute("DELETE FROM context_file_versions WHERE mission_id=? AND scope=? AND path=? AND version NOT IN "

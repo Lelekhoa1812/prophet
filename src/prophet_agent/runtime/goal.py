@@ -2966,17 +2966,35 @@ def _untried_step(verdict: dict, history: list[dict]) -> dict | None:
     tool, what = str(step.get("tool") or "").strip(), " ".join(str(step.get("what") or "").split()).lower()
     if not tool or len(what) < 4:
         return None
-    for h in history:
-        if h.get("kind") == "tool" and h.get("tool") == tool and what in " ".join(canonical(h.get("args")).split()).lower():
-            return None
+    if _step_made(tool, what, history):
+        return None
     return step
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9][a-z0-9.%-]*", text.lower())
+
+
+def _step_made(tool: str, what: str, history: list[dict]) -> bool:
+    """Whether a call of ``tool`` already carried the step's description as a whole phrase of at least two words (Mission 17
+    review: a bare substring let a generic "2027" match any call that mentioned the year)."""
+    want = _words(what)
+    if len(want) < 2:
+        return False
+    phrase = " ".join(want)
+    for h in history:
+        if h.get("kind") == "tool" and h.get("tool") == tool:
+            if f" {phrase} " in " " + " ".join(_words(canonical(h.get("args")))) + " ":
+                return True
+    return False
 
 
 def _step_already_made(verdict: dict, history: list[dict]) -> bool:
     """Whether the evaluator's untried step is a call the evidence shows was made (same tool, its description in the args)."""
     step = verdict.get("untried_step")
-    return isinstance(step, dict) and bool(str(step.get("tool") or "").strip()) and _untried_step(verdict, history) is None \
-        and len(" ".join(str(step.get("what") or "").split())) >= 4
+    if not isinstance(step, dict) or not str(step.get("tool") or "").strip():
+        return False
+    return _step_made(str(step["tool"]).strip(), " ".join(str(step.get("what") or "").split()).lower(), history)
 
 
 def _is_progress(h: Any) -> bool:
@@ -3107,7 +3125,8 @@ def _brief(spec: dict, agent: agents.AgentType, agent_id: str, resumed: bool,
 
 
 MAIN_CLOSE = {"met": "completed", "checkpoint": "checkpoint", "partial": "partial", "stalled": "partial",
-              "impossible": "partial", "budget": "partial"}
+              "impossible": "partial", "budget": "partial", "cancelled": "cancelled", "failed": "failed",
+              "outcome_unknown": "outcome_unknown"}
 
 
 def _close_main(ctx: Ctx, status: Any) -> None:
@@ -3171,7 +3190,9 @@ def seed_history(history: list[dict]) -> list[dict]:
     repeats are left out. The most recent SEED_RESULTS are kept, so the analyst's prompt does not grow with the run."""
     usable = [h for h in history if h.get("kind") == "tool" and "result" in h and not h.get("repeat_of")
               and not h.get("rejected") and "error" not in h]
-    return [{**h, "seeded": True} for h in usable[-SEED_RESULTS:]]
+    # Mission 17 (review): the seeds kept the lead's step numbers, but read_observation pages by position in the sub-agent's
+    # own history, so "step 5" on a seeded line paged a different call. A seed's step is its position.
+    return [{**h, "seeded": True, "step": k + 1} for k, h in enumerate(usable[-SEED_RESULTS:])]
 
 
 def _agent_started(ctx: Ctx, agent_id: str, agent_type: str, spec: dict, lane: bool) -> None:
@@ -4869,13 +4890,28 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
 
             brain.on_text = show
             show("")                       # a draft left by a crashed run is not the answer of this run
-        result = _run(ctx, brain, goal, tools, cfg, context, history)
-        _close_main(ctx, result.get("status"))
+        try:
+            result = _run(ctx, brain, goal, tools, cfg, context, history)
+        except BudgetExceeded:
+            _close_main(ctx, "checkpoint")
+            raise
+        except Cancelled:
+            _close_main(ctx, "cancelled")
+            raise
+        except OutcomeUnknown:
+            _close_main(ctx, "outcome_unknown")
+            raise
+        except (Paused, LeaseLost):
+            raise                       # waiting for the person, or another runtime owns the lead now: it stays running
+        except Exception:
+            _close_main(ctx, "failed")
+            raise
         from prophet_agent.runtime.capabilities import pending_tools
         pending = pending_tools(list(cfg.selections), history)
         if pending and result.get("status") == "met":
             result = {**result, "status": "partial", "pending_tools": pending,
                       "reason": "selected tools have not run: " + ", ".join(pending)}
+        _close_main(ctx, result.get("status"))      # after the final status is decided (Mission 17 review)
         # Outside claims are checked against the pages first (lines whose figures no page holds are removed), then the whole
         # answer is grounded against the analysis evidence plus the text of the pages that were read.
         stored = ctx.store.step_output(ctx.mission_id, 0)         # the contracts step ({"v": ...}): the run's stored date

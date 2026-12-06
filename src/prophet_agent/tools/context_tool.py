@@ -26,6 +26,14 @@ ALLOWED = {"action", "space", "path", "new_path", "scope", "query", "pattern", "
 SPACES = ("mission", "notebook", "project")
 
 
+def _flag(args: dict, name: str) -> bool:
+    """A true/false argument. Text such as "false" is refused rather than read as true (bool("false") is True)."""
+    v = args.get(name, False)
+    if type(v) is not bool:
+        raise ValueError(f"{name} must be true or false, not {v!r}")
+    return v
+
+
 def mission_notebook(store: Any, mission_id: str) -> str | None:
     """The notebook a mission belongs to; a side mission takes its root mission's notebook."""
     db = getattr(store, "_store", store)
@@ -85,8 +93,8 @@ def context_files_tool(store, mission_id: str, scope: str, workspace: ContextWor
             return {"matches": workspace.search(key, args.get("query"), any_scope, int(args.get("limit", 30)),
                                                   int(args.get("context_chars", 180)))}
         if action == "grep":
-            return workspace.grep(key, args.get("pattern") or args.get("query"), any_scope, regex=bool(args.get("regex", False)),
-                                  case_sensitive=bool(args.get("case_sensitive", False)), glob=args.get("glob"),
+            return workspace.grep(key, args.get("pattern") or args.get("query"), any_scope, regex=_flag(args, "regex"),
+                                  case_sensitive=_flag(args, "case_sensitive"), glob=args.get("glob"),
                                   context_lines=int(args.get("context_lines", 0)), output=args.get("output", "content"),
                                   limit=int(args.get("limit", 50)))
         if action == "glob":

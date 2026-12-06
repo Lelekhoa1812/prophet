@@ -222,7 +222,9 @@ class AgentSessions:
         """Continue an existing agent under its own id: record the new brief as a ``resumed`` event, then mark it running.
         Retries with the same key are no-ops, so a replay resumes once."""
         current = self.get(mission_id, agent_id)
-        self.append(mission_id, agent_id, "resumed", {"brief": brief, "from_status": current["status"]}, idem_key=idem_key)
+        # The keyed payload holds only the brief: a replay after an interruption finds the agent in another status, and a
+        # status in the payload would make the same key conflict (Mission 17 review). The status change is its own event.
+        self.append(mission_id, agent_id, "resumed", {"brief": brief}, idem_key=idem_key)
         if current["status"] in ("completed", "partial", "checkpoint"):
             return self.transition(mission_id, agent_id, "running", reason="resumed", _resuming=True)
         return current

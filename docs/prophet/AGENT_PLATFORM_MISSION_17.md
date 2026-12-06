@@ -66,6 +66,29 @@ the Claude Code docs. Three read-only audits of this repository (2026-12-06) sup
   695,429,629 bytes. 12,928 folders remain, all newer or referenced. Logs and the research cache were left alone: the
   research cache is live and the older API logs may be audit evidence.
 
+## Independent review (2026-12-06)
+
+A fresh reviewer read the Mission 16 and 17 diff without this mission's reasoning. Findings and what was done, each pinned by
+`tests/prophet_agent/test_mission17_review.py` unless noted:
+
+1. Seeded results kept the lead's step numbers, so `read_observation` paged the wrong call. Seeds are numbered by position.
+2. A resume replayed after the agent's status moved conflicted on its idempotency key. The keyed payload holds only the brief.
+3. Moving a file onto a deleted path restarted its version numbers and overwrote archived history. Numbers continue past
+   the archive; the archive uses plain inserts.
+4. A regular expression from an agent could backtrack for minutes. Grep runs under a 2 s deadline, on at most 1,000
+   characters a line, with the `regex` module's timeout or, without it, a refusal of nested repeats.
+5. An `unavailable` mark may cite a successful call. Kept by decision: a successful call can be the evidence that a figure is
+   not published (an empty table, a 404 page from the publisher's own site).
+6. A long `MEMORY.md` could fill the manifest and push out the file list. Its head is capped at 1,200 characters.
+7. Text booleans such as `"false"` were read as true. They are refused.
+8. An unknown status reported `TASK_STATE_COMPLETED`, and a task still working got a criteria outcome. Unknown is
+   `TASK_STATE_UNSPECIFIED` with outcome `unknown`; working and input-required report outcome `working`.
+9. The lead's session closed before the pending-tools rule turned `met` into `partial`, and never closed on a budget stop,
+   cancellation or failure. It closes after the final status, and on each of those paths; a pause leaves it running.
+10. The untried-step check matched substrings, so a bare "2027" counted as done. It needs the whole phrase, at least two
+    words, from a call of the same tool.
+11. A search snippet was misplaced when case-folding changed the text's length. It falls back to the line start.
+
 ## Loop
 
 Each batch runs Investigate, Design, Implement, Execute, Test, Evaluate, Audit, Repair, Refine and Revalidate: the gate
