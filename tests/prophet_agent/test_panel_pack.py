@@ -104,7 +104,8 @@ def test_workbook_summary_has_a_row_per_series_and_the_document_a_table():
     assert len(forecast_rows) - 1 == 3 * 7
     assert forecast_rows[1][1] == series[0]["future_dates"][0] and forecast_rows[8][1] is None  # B has no dates
     doc = Document(out / "report.docx")
-    assert len(doc.inline_shapes) == 1 and len(doc.tables[0].rows) == 4
+    summary_table = next(t for t in doc.tables if t.rows[0].cells[0].text == "Series" and len(t.columns) == 6)
+    assert len(doc.inline_shapes) == 1 and len(summary_table.rows) == 4
     assert any("Synthetic." in p.text for p in doc.paragraphs)
 
 

@@ -107,29 +107,27 @@ wb.save("out/forecast.xlsx")
 # failed five times because only the workbook existed).
 json.dump({"dates": d.get("future_dates"), "point": fc, "q10": lo, "q90": hi, "title": title}, open("out/forecast.json", "w"))
 
-from docx import Document
-from docx.shared import Inches
-doc = Document()
-doc.add_heading(title, level=1)
-if note:
-    doc.add_paragraph(note)
-doc.add_picture("out/forecast.png", width=Inches(6))
-doc.save("out/report.docx")
-
-from reportlab.lib.pagesizes import A4
-from reportlab.pdfgen import canvas
-c = canvas.Canvas("out/report.pdf", pagesize=A4)
-c.setFont("Times-Bold", 16)
-c.drawString(72, 780, title[:90])
-import textwrap
-c.setFont("Times-Roman", 10)
-wrapped = textwrap.wrap(note, 105)
-# Six lines fit above the chart. A longer note is cut here and the page says so; report.docx has the full note (R6l).
-lines = wrapped if len(wrapped) <= 6 else wrapped[:5] + ["Note cut to fit the page; the full note is in report.docx."]
-for k, line in enumerate(lines):
-    c.drawString(72, 764 - 13 * k, line)
-c.drawImage("out/forecast.png", 72, 380, width=460, preserveAspectRatio=True)
-c.save()
+# The pack's own note: the same engine as the mission report (artifacts/document.py), with what the pack knows.
+_rows = [[str(i + 1), (d["future_dates"][i][:10] if dates else "–"), f"{p:,.3f}", f"{a:,.3f}", f"{b:,.3f}"]
+         for i, (p, a, b) in enumerate(zip(fc, lo, hi))]
+if len(_rows) > 30:
+    _k = -(-len(_rows) // 29)
+    _rows = [r for j, r in enumerate(_rows) if j % _k == 0 or j == len(_rows) - 1]
+_model = {"meta": {"title": title if title.lower() not in ("forecast", "dated") else "Forecast note", "kicker": "Prophet forecast note",
+                   "subtitle": f"{h} steps ahead" + (f", {d['future_dates'][0][:10]} to {d['future_dates'][-1][:10]}" if dates else ""),
+                   "header_title": title, "as_of_label": (f"Data to {d['dates'][-1][:10]}" if dates else ""), "footer": "Prophet forecast pack"},
+          "cover": {"facts": [["Series", title], ["Observations", str(n)], ["Horizon", f"{h} steps"],
+                              ["Unit", d.get("unit") or "as in the data"]],
+                    "notice": "The mission report, written after the answer, holds the full analysis; this note is the pack's own summary."},
+          "blocks": [{"type": "heading", "level": 1, "text": "Forecast"},
+                     {"type": "figure", "path": "out/forecast.png", "caption": "History and forecast with the 10 to 90 range.",
+                      "alt": "Line chart of history and forecast with shaded range.", "source": "Source: measured, this run."},
+                     {"type": "table", "caption": "Forecast by step", "columns": ["Step", "Date", "Centre", "Low (P10)", "High (P90)"],
+                      "rows": _rows, "source": "forecast.xlsx holds every step." if len(_rows) < h else "Source: measured, this run."},
+                     {"type": "heading", "level": 1, "text": "Method"},
+                     {"type": "para", "text": note or "TimesFM 3 forecast with its quantile band."}]}
+render_docx(json.loads(json.dumps(_model)), "out/report.docx")
+render_pdf(json.loads(json.dumps(_model)), "out/report.pdf")
 print("built", sorted(__import__("os").listdir("out")))
 '''
 
@@ -153,7 +151,7 @@ def build_forecast_pack(*, history: list[float], point: list[float], q10: list[f
     if q30 and q70 and len(q30) == len(q70) == len(point):
         payload.update(q30=[float(v) for v in q30], q70=[float(v) for v in q70])
     data = json.dumps(payload).encode("utf-8")
-    return run_python(_TEMPLATE, timeout_s=timeout_s, mem_mb=2048, file_mb=64, files={"data/input.json": data})
+    return run_python(_engine() + _TEMPLATE, timeout_s=timeout_s, mem_mb=2048, file_mb=64, files={"data/input.json": data})
 
 
 _LEAGUE_TEMPLATE = r"""
@@ -382,53 +380,27 @@ wb.save("out/forecast.xlsx")
 json.dump({"series": {s["name"]: {"dates": s.get("future_dates"), "point": s["point"], "q10": s["q10"], "q90": s["q90"]}
                       for s in series}, "title": title}, open("out/forecast.json", "w"))
 
-from docx import Document
-from docx.shared import Inches
-doc = Document()
-doc.add_heading(title, level=1)
-if note:
-    doc.add_paragraph(note)
-for stem in stems:
-    doc.add_picture(f"out/{stem}.png", width=Inches(6.5))
-doc.add_heading("Summary", level=2)
-heads = ["Series", "Last value", "Step 1", "Last step", "P10, last step", "P90, last step"]
-table = doc.add_table(rows=1, cols=len(heads))
-table.style = "Table Grid"
-for cell, text in zip(table.rows[0].cells, heads):
-    cell.text = text
-for s in series:
-    vals = [s["name"], s["history"][-1], s["point"][0], s["point"][-1], s["q10"][-1], s["q90"][-1]]
-    for cell, v in zip(table.add_row().cells, vals):
-        cell.text = v if isinstance(v, str) else f"{v:,.2f}"
-centre_notes = [(s["name"], s["centre_note"]) for s in series if s.get("centre_note")]
-if centre_notes:
-    doc.add_heading("Centre lines", level=2)
-    for name, text in centre_notes:
-        doc.add_paragraph(f"{name}: {text}")
-doc.save("out/report.docx")
-
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.utils import ImageReader
-from reportlab.pdfgen import canvas
-import textwrap
-c = canvas.Canvas("out/report.pdf", pagesize=A4)
-c.setFont("Times-Bold", 16)
-c.drawString(72, 780, title[:90])
-c.setFont("Times-Roman", 10)
-wrapped = textwrap.wrap(note, 105)
-# Six lines fit above the grid. A longer note is cut here and the page says so; report.docx has the full note (R6l).
-lines = wrapped if len(wrapped) <= 6 else wrapped[:5] + ["Note cut to fit the page; the full note is in report.docx."]
-if len(series) > PER_FIGURE:
-    lines.append(f"First {PER_FIGURE} of {len(series)} series shown; the other panels are in the chart files and the workbook.")
-for k, line in enumerate(lines):
-    c.drawString(72, 764 - 13 * k, line)
-top = 764 - 13 * len(lines) - 12
-first = f"out/{stems[0]}.png"
-iw, ih = ImageReader(first).getSize()
-width = min(460.0, (top - 72) * iw / ih)          # fit the grid on the page, keeping its shape
-height = width * ih / iw
-c.drawImage(first, 72, top - height, width=width, height=height)
-c.save()
+# The pack's own note on the report engine (artifacts/document.py): every grid, the summary table and centre notes.
+_sum = [[s["name"], f"{s['history'][-1]:,.3f}", f"{s['point'][0]:,.3f}", f"{s['point'][-1]:,.3f}", f"{s['q10'][-1]:,.3f}",
+         f"{s['q90'][-1]:,.3f}"] for s in series]
+_blocks = [{"type": "heading", "level": 1, "text": "Forecasts"}]
+for _i, stem in enumerate(stems):
+    _blocks.append({"type": "figure", "path": f"out/{stem}.png", "caption": f"Forecast panels, part {_i + 1} of {len(stems)}: "
+                    "history, centre line and 10 to 90 range.", "alt": "Small multiple line charts of each series.",
+                    "source": "Source: measured, this run."})
+_blocks += [{"type": "heading", "level": 1, "text": "Summary"},
+            {"type": "table", "caption": "Each series at the first and last forecast step",
+             "columns": ["Series", "Last value", "Step 1", "Last step", "P10, last", "P90, last"], "rows": _sum,
+             "source": "forecast.xlsx holds every step of every series."}]
+_cn = [f"**{s['name']}**: {s['centre_note']}" for s in series if s.get("centre_note")]
+if _cn:
+    _blocks += [{"type": "heading", "level": 2, "text": "Centre lines"}, {"type": "bullets", "items": _cn}]
+_blocks += [{"type": "heading", "level": 1, "text": "Method"}, {"type": "para", "text": note or "TimesFM 3 forecasts."}]
+_model = {"meta": {"title": title, "kicker": "Prophet forecast note", "subtitle": f"{len(series)} series",
+                   "header_title": title, "footer": "Prophet forecast pack"},
+          "cover": {"facts": [["Series", str(len(series))], ["Unit", unit or "as in the data"]]}, "blocks": _blocks}
+render_docx(json.loads(json.dumps(_model)), "out/report.docx")
+render_pdf(json.loads(json.dumps(_model)), "out/report.pdf")
 print("built", sorted(os.listdir("out")))
 '''
 
@@ -469,4 +441,46 @@ def build_panel_pack(*, series: list[dict], title: str, note: str = "", timeout_
         items.append(item)
     payload = {"title": title, "note": note, "unit": unit[:40], "per_figure": PANEL_PER_FIGURE, "series": items}
     data = json.dumps(payload).encode("utf-8")
-    return run_python(_PANEL_TEMPLATE, timeout_s=timeout_s, mem_mb=2048, file_mb=64, files={"data/input.json": data})
+    return run_python(_engine() + _PANEL_TEMPLATE, timeout_s=timeout_s, mem_mb=2048, file_mb=64, files={"data/input.json": data})
+
+
+def _engine() -> str:
+    """The report engine's source, run unchanged ahead of a template inside the sandbox."""
+    from pathlib import Path
+    from prophet_agent.artifacts import document as _doc
+    # Executed as its own module, so a template's globals (INK, title, ...) never shadow the engine's design tokens.
+    source = Path(_doc.__file__).read_text(encoding="utf-8")
+    return ("import types as _types, sys as _sys\n"
+            "_docmod = _types.ModuleType('prophet_document')\n"
+            "_sys.modules['prophet_document'] = _docmod\n"
+            f"exec(compile({source!r}, 'document.py', 'exec'), _docmod.__dict__)\n"
+            "render_docx, render_pdf, draw_charts = _docmod.render_docx, _docmod.render_pdf, _docmod.draw_charts\n")
+
+
+_REPORT_DRIVER = r'''
+import json as _json, os as _os
+_os.makedirs("out", exist_ok=True)
+_model = _json.load(open("data/model.json", encoding="utf-8"))
+draw_charts(_model)
+render_docx(_json.loads(_json.dumps(_model)), "out/report.docx")
+render_pdf(_json.loads(_json.dumps(_model)), "out/report.pdf")
+_json.dump(_model, open("out/report_model.json", "w", encoding="utf-8"), indent=1)
+print("built", sorted(_os.listdir("out")))
+'''
+
+
+def build_report_document(model: dict, images: dict[str, Any] | None = None, timeout_s: int = 180) -> SandboxResult:
+    """The mission report (report.docx, report.pdf and the model they came from) built in the sandbox from a document
+    model (``artifacts/report_content.py``). The engine's source (``artifacts/document.py``) runs unchanged inside the
+    run; ``images`` maps a path in the run (``img/...``) to a chart file a tool wrote, copied in before the run."""
+    from pathlib import Path
+    from prophet_agent.sandbox.runner import SANDBOX_ROOT
+    engine = _engine()
+    files: dict[str, bytes] = {"data/model.json": json.dumps(model).encode("utf-8")}
+    root = Path(SANDBOX_ROOT).resolve()
+    for dest, src in (images or {}).items():
+        p = Path(src).resolve()
+        if root not in p.parents or not p.is_file() or not str(dest).startswith("img/") or ".." in str(dest):
+            continue                                   # only a chart an earlier run of this sandbox wrote
+        files[str(dest)] = p.read_bytes()
+    return run_python(engine + "\n" + _REPORT_DRIVER, timeout_s=timeout_s, mem_mb=2048, file_mb=64, files=files)

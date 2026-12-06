@@ -21,3 +21,10 @@ their source. The console reports whatever the person supplied as their own data
 ## Secrets
 
 `.env` holds NVIDIA NIM keys and is git-ignored. Keys are never printed, logged, stored in the ledger or committed.
+
+## Report document methods
+
+The report engine (`src/prophet_agent/artifacts/document.py`) follows methods described in Anthropic's `docx` and `pdf`
+skills (Apache License 2.0): styled heading levels with keep-with-next, real list numbering, fixed table widths with
+`clear` shading, paragraph borders for rules, and rendering the file to check the pages. No code from those skills is
+copied. Fonts embedded in report PDFs are STIX and DejaVu, shipped with Matplotlib under their own licences.

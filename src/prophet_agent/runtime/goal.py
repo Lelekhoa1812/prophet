@@ -270,6 +270,7 @@ class GoalConfig:
     collaboration: bool = True              # persisted protocol version gates inbox steps on replay
     agent_scope: str = "main"
     done_when: tuple[str, ...] = ()         # Mission 17: a sub-agent's done-when criteria, from its brief (runtime/a2a.py)
+    report_document: bool = True           # write report.docx and report.pdf from the final answer (artifacts/report_content.py)
     orchestrate: bool = False                # /agents requires a planned fan-out before ordinary work
     child_segments: int | None = None       # explicit cap only; productive children otherwise keep checkpointing
 
@@ -5018,6 +5019,9 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
         if trust and isinstance(result.get("answer"), str) and result["answer"].strip() and "Accuracy check (computed" not in result["answer"]:
             # Written by code from the stored backtest, after grounding: the figures in it are the ledger's own.
             result = {**result, "answer": result["answer"].rstrip() + "\n\n" + trust, "trust": contracts.trust_facts(history)}
+        report = _report_document(ctx, goal, result, history, cfg, brief)
+        if report:
+            result = {**result, "report": report}
         show = getattr(brain, "on_text", None)
         final = result.get("answer")
         if callable(show) and isinstance(final, str) and final:
@@ -5025,6 +5029,46 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
         return {**result, "stop_reason": STOP_REASONS.get(result.get("status", ""), "unknown")}
 
     return program
+
+
+REPORT_TOOLS = ("forecast_report", "scenario_forecast", "simulate_season")   # a forecast deliverable the report is built on
+
+
+def _report_document(ctx: Ctx, goal: str, result: dict, history: list[dict], cfg: GoalConfig, brief: Any) -> dict | None:
+    """The mission report (report.docx and report.pdf), written once the answer is final, as a ledger step and a tool
+    call, so a resumed run returns the stored files and the files panel lists them. Only for the lead, only when the
+    mission built a forecast deliverable, and never at the cost of the answer: a failed build leaves the answer as it is."""
+    if not cfg.report_document or cfg.depth > 0 or result.get("status") not in ("met", "partial"):
+        return None
+    if not isinstance(result.get("answer"), str) or not result["answer"].strip():
+        return None
+    if not any(isinstance(h, dict) and h.get("kind") == "tool" and h.get("tool") in REPORT_TOOLS and "error" not in h
+               for h in history):
+        return None
+    from prophet_agent.artifacts.report_content import build_model
+    from prophet_agent.tools.report_document_tool import report_document_tool
+    import datetime as _dt
+    today = brief.get("today") if isinstance(brief, dict) and brief.get("today") else _dt.date.today().isoformat()
+
+    def make(c: Ctx) -> dict:
+        model, images = build_model(goal, result, history, today=str(today), mission_id=c.mission_id,
+                                    sandbox_root=SANDBOX_ROOT)
+        try:
+            out = c.call(report_document_tool(), {"model": model, "images": {k: str(v) for k, v in images.items()}})
+        except (BudgetExceeded, Cancelled, Paused, LeaseLost, OutcomeUnknown):
+            raise
+        except Exception as exc:  # noqa: BLE001 - the report is a deliverable beside the answer, never a reason to lose it
+            return {"error": redact(str(exc))[:400]}
+        return {"run_id": out.get("run_id"), "files": [f.get("path") for f in out.get("files") or []],
+                "sections": out.get("sections") or []}
+
+    try:
+        got = ctx.step("report_document", make)
+    except (BudgetExceeded, Cancelled, Paused, LeaseLost, OutcomeUnknown):
+        raise
+    except Exception:  # noqa: BLE001 - see above
+        return None
+    return got if isinstance(got, dict) else None
 
 
 def _ground_result(result: dict, history: list[dict], goal: str, today: str | None = None) -> dict:

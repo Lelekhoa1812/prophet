@@ -67,24 +67,31 @@ def _panel(note: str):
     return res
 
 
-def test_a_cut_single_pack_note_says_so_on_the_pdf_and_keeps_the_full_note_in_the_docx():
+def _plain_pdf(path: Path) -> str:
+    import pdfplumber
+    with pdfplumber.open(path) as pdf:
+        return " ".join(" ".join((pg.extract_text() or "").split()) for pg in pdf.pages)
+
+
+# Report mission (2026-12-06): the pack note is laid out by the report engine, which flows a long note over the page
+# instead of cutting it, so the R6l rule (never drop note text silently) holds by keeping the whole note in both files.
+def test_a_long_single_pack_note_is_printed_whole_in_the_pdf_and_the_docx():
     res = _single(LONG_NOTE)
-    assert CUT_MARKER in _pdf_text(_out(res, "report.pdf"))
+    text = _plain_pdf(_out(res, "report.pdf"))
+    assert "Sentence 01 explains" in text and "Sentence 30 explains" in text and "Note cut to fit" not in text
     from docx import Document
-    texts = [p.text for p in Document(_out(res, "report.docx")).paragraphs]
-    assert LONG_NOTE in texts
+    assert LONG_NOTE in [p.text for p in Document(_out(res, "report.docx")).paragraphs]
 
 
-def test_a_cut_panel_pack_note_says_so_on_the_pdf_and_keeps_the_full_note_in_the_docx():
+def test_a_long_panel_pack_note_is_printed_whole_in_the_pdf_and_the_docx():
     res = _panel(LONG_NOTE)
-    assert CUT_MARKER in _pdf_text(_out(res, "report.pdf"))
+    text = _plain_pdf(_out(res, "report.pdf"))
+    assert "Sentence 01 explains" in text and "Sentence 30 explains" in text and "Note cut to fit" not in text
     from docx import Document
-    texts = [p.text for p in Document(_out(res, "report.docx")).paragraphs]
-    assert LONG_NOTE in texts
+    assert LONG_NOTE in [p.text for p in Document(_out(res, "report.docx")).paragraphs]
 
 
 def test_a_short_note_is_printed_whole_without_the_cut_line():
     res = _single(SHORT_NOTE)
-    pdf = _pdf_text(_out(res, "report.pdf"))
-    assert b"Synthetic data, one short line." in pdf
-    assert CUT_MARKER not in pdf
+    text = _plain_pdf(_out(res, "report.pdf"))
+    assert "Synthetic data, one short line." in text and "Note cut to fit" not in text

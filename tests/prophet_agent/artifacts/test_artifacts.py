@@ -63,8 +63,8 @@ def test_xlsx_reopens_with_the_forecast_rows(pack):
 def test_docx_reopens_with_title_and_picture(pack):
     from docx import Document
     doc = Document(_out(pack, "report.docx"))
-    texts = [p.text for p in doc.paragraphs]
-    assert "Weekly demand forecast (synthetic)" in texts
+    texts = [p.text for p in doc.paragraphs] + [p.text for t in doc.tables for c in t._cells for p in c.paragraphs]
+    assert "Weekly demand forecast (synthetic)" in texts        # the title, on the cover band
     assert any("Synthetic data." in t for t in texts)
     assert len(doc.inline_shapes) == 1
 
