@@ -3209,6 +3209,17 @@ def _agent_started(ctx: Ctx, agent_id: str, agent_type: str, spec: dict, lane: b
         pass
 
 
+def _gated_history(history: list[dict], depth: int) -> list[dict]:
+    """What the forecast evidence gates judge. A sub-agent starts with the lead's tool results, forecasts included; without this
+    a research lane, which has no sandbox and makes no forecast, was held to "the dataset scan was saved" and ended partial
+    (panel round 20261206-160415: 12 of 14 non-met lanes on SPX and gold). A sub-agent is judged on a forecast only when it
+    made one itself, and then with the lead's results counted as before."""
+    if depth == 0:
+        return history
+    own = [h for h in history if not (isinstance(h, dict) and h.get("seeded"))]
+    return history if any(contracts._forecast_record(h) is not None for h in own) else own
+
+
 TURN_AGENT = re.compile(r"t(\d{1,4})\.(a\d{1,3})")   # an agent of an earlier notebook turn: t<turn seq>.<agent id>
 
 
@@ -3401,7 +3412,8 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
     if sub.get("limits"):
         obs["limits"] = str(sub["limits"])[:400]     # met with limits: what the lane tried and could not establish
     # Mission 17: the structured report (runtime/a2a.py). Criteria marks are kept only where this agent's own steps show them.
-    checked = a2a.check_criteria(spec, sub.get("criteria"), sub_history)
+    checked = a2a.check_criteria(spec, sub.get("criteria"), sub_history, run_status=status,
+                                  unsourced=bool(answer and (unverified(answer, sub_history, "") or any(not f["sourced"] for f in obs["figures"]))))
     own = [h for h in sub_history if isinstance(h, dict) and h.get("kind") == "tool" and not h.get("seeded")]
     obs["report"] = a2a.report(status, agent_id, checked, obs["files"],
                                {"steps": len(sub_history), "own_calls": sum(1 for h in own if "repeat_of" not in h),
@@ -4488,7 +4500,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 if wording:
                     answer = _mechanical_fixes(answer, history, wording)
                 horizon = horizon + prediction_quality.prediction_checks(history, goal, answer)
-            blocked = contracts.blocking(contracts.check_evidence(history, run_root=SANDBOX_ROOT) + horizon)
+            blocked = contracts.blocking(contracts.check_evidence(_gated_history(history, cfg.depth), run_root=SANDBOX_ROOT) + horizon)
             if (blocked and out_of_calls and not repair_granted and cfg.depth == 0 and cfg.tool_budget is not None
                     and _may_block_again(history, blocked) and not last and not cfg.finish_now):
                 # The tool budget is spent, so the fix could not run and the answer would leave partial for want of one call.

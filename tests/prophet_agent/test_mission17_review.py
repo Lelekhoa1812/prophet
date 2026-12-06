@@ -147,3 +147,29 @@ def test_a_later_turn_resumes_an_agent_of_an_earlier_turn(tmp_path):
     report = AgentSessions(service.store).transcript(second, "a1", limit=200)["items"]
     final = [e for e in report if e["kind"] == "report"][-1]["payload"]
     assert any(h.get("tool") == "analyst_skill" for h in final["evidence"]), "the earlier agent's steps carried over"
+
+
+def test_default_criterion_is_met_for_a_met_agent_with_its_own_successful_call():
+    hist = [{"kind": "tool", "tool": "web_search", "seeded": True, "args": {}, "result": {"x": 1}},
+            {"kind": "tool", "tool": "web_search", "args": {"q": "a"}, "result": {"x": 1}}]
+    got = a2a.check_criteria({}, None, hist, run_status="met")
+    assert got[0]["status"] == "met" and got[0]["derived"] and got[0]["evidence"] == "step 2"
+    assert a2a.outcome(got) == "completed"
+    assert a2a.check_criteria({}, None, hist, run_status="partial")[0]["status"] == "open"
+    assert a2a.check_criteria({}, None, hist, run_status="met", unsourced=True)[0]["status"] == "open"
+    assert a2a.check_criteria({}, None, hist[:1], run_status="met")[0]["status"] == "open", "only the lead's seeded result"
+    assert a2a.check_criteria({"done_when": ["x"]}, None, hist, run_status="met")[0]["status"] == "open", "set criteria need marks"
+
+
+def test_a_sub_agent_is_not_gated_on_the_leads_forecast():
+    from prophet_agent.runtime import contracts
+    from prophet_agent.runtime.goal import _gated_history
+    fc = {"kind": "tool", "tool": "timesfm_forecast", "seeded": True, "args": {"values": [1, 2, 3]},
+          "result": {"ok": True, "point": [1], "q10": [0], "q90": [2]}}
+    own_search = {"kind": "tool", "tool": "web_search", "args": {}, "result": {"ok": True}}
+    hist = [fc, own_search]
+    assert contracts._forecast_record(fc) is not None
+    assert _gated_history(hist, 1) == [own_search]
+    own_fc = {**fc, "seeded": False}
+    assert _gated_history([own_fc, own_search], 1) == [own_fc, own_search], "its own forecast is still gated"
+    assert _gated_history(hist, 0) == hist

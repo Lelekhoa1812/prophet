@@ -96,12 +96,14 @@ def _own_tool(history: list[dict], n: int) -> dict | None:
     return None
 
 
-def check_criteria(spec: dict, given: Any, history: list[dict]) -> list[dict]:
+def check_criteria(spec: dict, given: Any, history: list[dict], *, run_status: str | None = None,
+                   unsourced: bool = False) -> list[dict]:
     """Each criterion with the status the evidence supports. ``met`` stands when a cited step is a successful tool call of the
     agent's own; ``unavailable`` stands when the cited steps are calls of its own (failed ones count: they are the tries).
     Anything else, or no mark at all, is ``open``. The lead reads this, not the bare claim."""
     marks = {str(g.get("id") or "").strip().upper(): g for g in (given if isinstance(given, list) else []) if isinstance(g, dict)}
     out = []
+    derived = False
     for c in criteria(spec):
         g = marks.get(c["id"], {})
         status, evidence = str(g.get("status") or ""), " ".join(str(g.get("evidence") or "").split())[:200]
@@ -114,11 +116,33 @@ def check_criteria(spec: dict, given: Any, history: list[dict]) -> list[dict]:
             final = "unavailable"
         elif status == "not_met":
             final = "not_met"
+        elif _derived_default(spec, c, run_status, unsourced) and (own := _last_own_ok(history)) is not None:
+            # The default criterion (no done_when was set) is the run's own finish: the answer was written and every figure in
+            # it was printed by the agent's own calls, which the run has already checked. Panel round 20261206-160415: no
+            # agent marked it, so every report read "incomplete", met agents included.
+            final, evidence, derived = "met", f"step {own}", True
         else:
             final = "open"
         out.append({**c, "status": final, **({"evidence": evidence} if evidence else {}),
-                    **({"claimed": status} if status and status != final else {})})
+                    **({"claimed": status} if status and status != final else {}),
+                    **({"derived": True} if derived else {})})
+        derived = False
     return out
+
+
+def _derived_default(spec: dict, c: dict, run_status: str | None, unsourced: bool) -> bool:
+    return run_status == "met" and not unsourced and not spec.get("done_when") and c["id"] == "C1" \
+        and c["text"] == DEFAULT_CRITERION
+
+
+def _last_own_ok(history: list[dict]) -> int | None:
+    """The 1-based position of the agent's own last successful, non-repeated tool call, or None."""
+    for n in range(len(history), 0, -1):
+        h = history[n - 1]
+        if isinstance(h, dict) and h.get("kind") == "tool" and not h.get("seeded") and "result" in h and not h.get("error") \
+                and not h.get("repeat_of") and not (isinstance(h.get("result"), dict) and h["result"].get("ok") is False):
+            return n
+    return None
 
 
 def outcome(checked: list[dict]) -> str:
@@ -143,5 +167,5 @@ def report(status: str, agent_id: str, checked: list[dict], files: list[str], bu
     else:
         result = outcome(checked)
     return {"protocol": "prophet.a2a/1", "task_id": agent_id, "state": state, "outcome": result,
-            "criteria": [{k: c[k] for k in ("id", "text", "status", "evidence", "claimed") if k in c} for c in checked],
+            "criteria": [{k: c[k] for k in ("id", "text", "status", "evidence", "claimed", "derived") if k in c} for c in checked],
             "artifacts": files[:30], "budget_used": budget_used, "resume": agent_id}

@@ -89,6 +89,22 @@ A fresh reviewer read the Mission 16 and 17 diff without this mission's reasonin
     words, from a call of the same tool.
 11. A search snippet was misplaced when case-folding changed the text's length. It falls back to the line start.
 
+## First panel round on the Mission 17 code (2026-12-06)
+
+Round 20261206-160415 on 4238e5a: AURATE, EPL and SPX done_verified, GOLD partial (`blocked_by_check`). Sub-agents: 31, met
+share 0.419 (previous round 0.70). The reports showed two causes, both repaired in the next commit:
+
+- Every report read `outcome: incomplete`, met agents included. The lead's auto-delegated briefs carry no `done_when`, so each
+  agent had the default criterion, and nothing marked it. The default criterion now stands as met when the run finished
+  `met`, no figure is unsourced and the agent made a successful call of its own; the mark says `derived` and cites the step.
+  Criteria the lead wrote still need the agent's own marks.
+- 12 of the 14 non-met lanes on SPX and gold ended partial with "the dataset scan was never saved". A sub-agent starts with the
+  lead's results, a forecast among them, so a research lane with no sandbox was held to the forecast gates. A sub-agent is now
+  judged on a forecast only when it made one itself (`_gated_history`).
+
+Workspace (3d): `context_files` has 0 rows after the round, so agents still do not use the workspace unprompted; open.
+EPL took 69.6 minutes with 21 lanes; not yet investigated.
+
 ## Loop
 
 Each batch runs Investigate, Design, Implement, Execute, Test, Evaluate, Audit, Repair, Refine and Revalidate: the gate
