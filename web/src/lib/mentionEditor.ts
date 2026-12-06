@@ -1,7 +1,9 @@
 import { Extension, mergeAttributes } from "@tiptap/core";
 import Mention from "@tiptap/extension-mention";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { SuggestionProps } from "@tiptap/suggestion";
+import { leadingCommand } from "./commands";
 import { SIGIL, type MentionKind } from "./mentions";
 
 // One row in the "/" or "@" list. A row either becomes a chip (attrs) or inserts plain words (text, for the quick starts).
@@ -93,6 +95,31 @@ export function mentionExtensions(host: EditorHost) {
   return [
     chip("fileMention", "@", "file", "file", host),
     chip("commandMention", "/", "command", "skill", host),
+    // "/agents" and "/btw" are plain words at the start of the message that the server reads as commands. They are marked
+    // as one, as the chips are, so the person sees they were understood. Only the first paragraph's first text counts.
+    Extension.create({
+      name: "leadingCommand",
+      addProseMirrorPlugins() {
+        return [
+          new Plugin({
+            key: new PluginKey("leadingCommand"),
+            props: {
+              decorations: ({ doc }) => {
+                const first = doc.firstChild;
+                if (!first || !first.isTextblock) return null;
+                const found = leadingCommand(first.textContent);
+                if (!found || first.childCount === 0 || !first.firstChild?.isText) return null;
+                const lead = first.firstChild.text ?? "";
+                if (found[1] > lead.length) return null;      // the command word is split by a chip or break: not a command
+                return DecorationSet.create(doc, [
+                  Decoration.inline(1 + found[0], 1 + found[1], { class: "composer-command", "data-command": lead.slice(found[0] + 1, found[1]).toLowerCase() }),
+                ]);
+              },
+            },
+          }),
+        ];
+      },
+    }),
     // Enter sends and Shift+Enter breaks the line. On a touch screen Enter breaks the line, and Enter that confirms an
     // input-method candidate is left alone. The plugin runs before the editor's own Enter (which would split the
     // paragraph) and hands Enter to the open list first, so choosing a row never sends.

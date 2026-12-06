@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { docFromGoal, goalFromDoc, plainFromDoc } from "../src/lib/mentions.ts";
-import { composerSubmission, sideTask } from "../src/lib/commands.ts";
+import { composerSubmission, leadingCommand, sideTask } from "../src/lib/commands.ts";
 
 test("new command metadata controls chip text while the stable id is stored", () => {
   const doc = docFromGoal("Use this playbook.");
@@ -27,4 +27,16 @@ test("a side command can send alongside a working task while ordinary sends stay
   assert.equal(composerSubmission("/btw Check", false, true, true, false).canSend, false);
   assert.equal(sideTask("Ask about /btw in prose"), null);
   assert.equal(sideTask("/btw [/handover](prophet:skill/deliverables-and-handover)"), "[/handover](prophet:skill/deliverables-and-handover)");
+});
+
+test("only a leading /agents or /btw word is marked as a command", () => {
+  assert.deepEqual(leadingCommand("/agents plan the work"), [0, 7]);
+  assert.deepEqual(leadingCommand("/BTW check this"), [0, 4]);
+  assert.deepEqual(leadingCommand("  /btw"), [2, 6]);
+  assert.deepEqual(leadingCommand("/agents"), [0, 7]);
+  assert.equal(leadingCommand("/btwx check"), null);
+  assert.equal(leadingCommand("/agentsx"), null);
+  assert.equal(leadingCommand("ask /btw later"), null);
+  assert.equal(leadingCommand("/choose_model first"), null);
+  assert.equal(leadingCommand(""), null);
 });

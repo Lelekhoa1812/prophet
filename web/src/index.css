@@ -175,6 +175,14 @@ html[data-theme="light"] {
   background: var(--color-night-3);
   color: var(--color-sand-0);
 }
+.composer-command {
+  padding: 0 0.3em;
+  margin: 0 -0.05em;
+  border-radius: 0.375rem;
+  background: var(--color-ember-soft);
+  color: var(--color-ember-strong);
+  font-weight: 600;
+}
 .composer-editor .ProseMirror-selectednode {
   outline: 2px solid var(--color-ember);
   outline-offset: 1px;
