@@ -5066,3 +5066,19 @@ AGENT_PLATFORM_MISSION.md. This is not completion of Mission 15 or the panel shi
 Only explicit owned files were staged; `.claude/launch.json`, `s.json` and the foreign
 handoff file remain excluded. The panel round already running on `cbe4610` is unaffected
 by this milestone and cannot validate its runtime changes; a subsequent round must do so.
+
+### Published milestone and old panel-session cleanup
+
+Committed and pushed runtime milestone `51550e0` to `origin/main` after the frozen gate.
+The active panel round remains on `cbe4610` and is not interrupted. Archived the four
+completed `Panel M9 {AURATE,EPL,GOLD,SPX} 1204-1235` notebooks' full mission records,
+notebook metadata and downloadable data bundles under ignored
+`data/notebook_cleanup/20261206-panel-1204-1235/` (43 MB), then deleted those four
+notebooks through the API. Each was checked inactive before deletion. The receipt names
+the four notebook IDs. Current and immediately previous panel notebooks were retained.
+
+The scenario-coverage provenance repair is being prepared in isolated branch
+`codex/scenario-primary`, based on `51550e0`, while measurement continues. It preserves
+conditional calculations and applied-scenario evidence, and will distinguish unscored
+alternatives from the scored primary forecast. This is not a claim of mixture calibration
+and changes no acceptance threshold. It must pass its tests and full gate before publication.

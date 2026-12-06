@@ -173,3 +173,11 @@ lifecycle/developer-verdict regression, all new API/recovery/cleanup tests and b
 resume-guidance tests. `npm run test:mentions` passed 3 tests and `npm run build`
 completed. The changed-file secret scan found no key-shaped values. Foreign workspace
 files remain excluded from staging.
+
+Read-only synthetic catalogue scaling probe (`data/catalogue_scale_probe.json`): with
+100, 1,000 and 10,000 helper tools, discovery text is 22,091, 220,091 and 2,200,091
+characters respectively, while loading one matched contract returns 1,144 serialized
+characters in each case. Deferred full contracts work, but the discovery list itself
+still grows linearly with all tools. The large-catalogue bounded-prompt requirement is
+therefore open; the current implementation must not be described as solving that scale.
+These are synthetic metadata measurements, not observed provider workloads.
