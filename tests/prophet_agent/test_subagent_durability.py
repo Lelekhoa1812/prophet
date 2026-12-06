@@ -337,3 +337,40 @@ def test_mission16_a_lane_repeating_with_progress_between_is_not_stopped_and_not
     assert obs["status"] == "met", (obs["status"], obs.get("reason"))
     assert not [h for h in obs["evidence"] if h.get("kind") in ("withdrawn", "pivot")]
     assert sum(1 for h in obs["evidence"] if h.get("repeat_of")) == 3
+
+
+def test_a_lane_stopped_for_repeating_resumes_once_with_its_dead_ends_named(store):
+    """Panel rounds 20261206-194609 and -214221: 19 of 73 lanes ended partial on repeats; the pivots did not change what the
+    model sent. A lane with its own progress gets one more part with the dead ends listed, and may then finish."""
+    n = {"k": 0}
+
+    def search(args, key):
+        n["k"] += 1
+        r = _research_result(2)
+        r["sources"][0]["title"] = f"Policy page {n['k']}"          # each call reads a different page, so none is a repeat
+        return r
+
+    tools = {"web_research": Tool("web_research", search, idempotent=True),
+             "web_fetch": Tool("web_fetch", lambda args, key: (_ for _ in ()).throw(ValueError("HTTP 404")), idempotent=True)}
+    distinct = [{"action": "call_tool", "tool": "web_research", "args": {**ARGS, "queries": [f"decision {k}"]},
+                 "rationale": "search"} for k in range(4)]
+    dead = {"action": "call_tool", "tool": "web_fetch", "args": {"url": "https://bank.example/guessed", "queries": ["x"]},
+            "rationale": "read the page"}
+    finish = {"action": "finish", "rationale": "found what exists"}
+    verdict = {"verdict": "not_met", "answer": "", "reason": "the minutes were not found"}
+    met = {"verdict": "met", "answer": "S1 states the decision.", "reason": "done", "findings": ["decision read"], "figures": []}
+    brain = Queue(distinct + [dict(dead) for _ in range(8)] + [finish], [verdict, met])
+
+    def program(ctx):
+        seen["obs"] = _one_agent(ctx, brain, {"agent_type": "researcher", "task": "Read the latest policy decision."}, 1, tools,
+                                 GoalConfig(max_iterations=12, tool_budget=40), "", [])
+        return {"status": "done"}
+
+    seen: dict = {}
+    mid = store.create_mission("policy research", {"max_tool_calls": 40, "max_seconds": 900})
+    Runtime(store, owner="p1").run(mid, program)
+    obs = seen["obs"]
+    cont = [h for h in obs["evidence"] if h.get("kind") == "continued" and h.get("note")]
+    assert len(cont) == 1 and cont[0]["note"].startswith(goal.SUB_STALL_NOTE), cont
+    assert "Dead ends:" in cont[0]["note"] and "https://bank.example/guessed" in cont[0]["note"], cont[0]["note"]
+    assert obs["status"] == "met", (obs["status"], obs.get("reason"))

@@ -3050,6 +3050,37 @@ def _pivot(history: list[dict], why: str, repeated: str = "", note: str = LEAD_P
 PARTIAL_SOURCES = 15   # sources a partial report lists
 SUB_CONTINUES = 1      # further parts a sub-agent gets when its allowance ran out while it was still finding things
 SUB_PROGRESS_CALLS = 4  # own successful, non-repeated tool calls in a part that count as still finding things
+SUB_STALL_NOTE = ("You were stopped for repeating calls that gave nothing new, so you get one more part with the dead ends "
+                  "listed below. Do not send any of them again, with other wording or with render set. Take the open items "
+                  "from a different site or a different tool, or finish with your report of what you found and what you "
+                  "could not.")
+DEAD_ENDS = 8
+
+
+def _stall_resume_note(history: list[dict]) -> str:
+    """The note a lane stopped for repeating gets for its one more part: the calls that failed or gave nothing new, named.
+
+    Panel rounds 20261206-194609 and -214221: 19 of 73 lanes ended partial on repeats, and the pivot notes did not change what
+    the model sent. Claude Code hands such a child's work back and lets the parent resume it by id; here the lane resumes
+    once on its own, with its evidence kept and its dead ends in front of it. Read from the stored history, so a replay agrees."""
+    ends: list[str] = []
+    for h in history:
+        if h.get("kind") != "tool" or h.get("seeded"):
+            continue
+        args = h.get("args") if isinstance(h.get("args"), dict) else {}
+        if h.get("error") and not h.get("rejected"):
+            what = args.get("url") or ", ".join(str(q) for q in (args.get("queries") or [])[:2]) or h.get("tool")
+            line = f"{h.get('tool')} {str(what)[:110]}: {str(h.get('error'))[:70]}"
+        elif h.get("repeat_of") is not None:
+            what = args.get("url") or ", ".join(str(q) for q in (args.get("queries") or [])[:2]) or ""
+            line = f"{h.get('tool')} {str(what)[:110]}: sent again, same result"
+        else:
+            continue
+        if line not in ends:
+            ends.append(line)
+    return SUB_STALL_NOTE + ("\nDead ends:\n- " + "\n- ".join(ends[-DEAD_ENDS:]) if ends else "")
+
+
 SUB_CONTINUE_NOTE = ("Your step allowance ran out while you were still finding things, so you get one more part. Your earlier "
                      "steps are above: do not repeat a call. Close the most important open item, then finish with your "
                      "report of what you found and what you could not.")
@@ -3476,12 +3507,13 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
             # Claude Code resumes a sub-agent with its own transcript; here a sub-agent whose step allowance ran out while it
             # was still finding things gets another part of its own loop, with its history kept. The decision is read from
             # the stored history, and the part starts at the next step index, so a resumed run replays both parts in order.
-            if sub.get("status") != "checkpoint" or _own_progress(sub_history[seeded_len:]) < SUB_PROGRESS_CALLS:
+            stalled = bool(sub.get("stalled"))
+            if (sub.get("status") != "checkpoint" and not stalled) or _own_progress(sub_history[seeded_len:]) < SUB_PROGRESS_CALLS:
                 break
             sessions.checkpoint(ctx.mission_id, agent_id, {"step_index": ctx.step_idx, "segment": part - 1},
                                 memo=child_memory.text if child_memory is not None else None,
                                 idem_key=f"segment:{part - 1}{sfx}")
-            sub_history.append({"kind": "continued", "note": SUB_CONTINUE_NOTE})
+            sub_history.append({"kind": "continued", "note": _stall_resume_note(sub_history) if stalled else SUB_CONTINUE_NOTE})
             seeded_len = len(sub_history)
             sub = _run(ctx, brain, goal, sub_tools, replace(sub_cfg, segment=part, start=part * sub_cfg.max_iterations),
                        sub_context.strip(), sub_history, child_memory)
@@ -4446,7 +4478,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 return {"status": "partial", "iterations": i + 1, "evidence": history, "criteria": verdict.get("criteria") or [],
                         "answer": partial_report(history, why, verdict.get("reason", ""), verdict.get("answer", "")),
                         "reason": "The analysis kept repeating the same step, so this report rests on what was found "
-                                  "before that."}
+                                  "before that.", "stalled": True}
             draft = _gap_draft(verdict)
             written = _compose(ctx, brain, f"composestall:{tag}:{i}", goal, history, memo, context, draft)
             text = written if written is not None else verdict.get("answer", "")

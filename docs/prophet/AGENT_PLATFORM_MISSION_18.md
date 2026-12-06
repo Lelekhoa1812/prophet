@@ -77,6 +77,17 @@ answer put "Market pricing" under the Industrial dimension and said the markets 
 bank-bill forwards dipped then rose: `composer.v12` defines each dimension and says that market pricing is not a driver, and the
 market sentence now asks for matching direction before it says "agrees".
 
+## Round 20261206-214221 on 05c9e4a (third live measure)
+
+AURATE, EPL, GOLD done_verified; SPX partial, blocked by `fundamentals_covered` (no political or geopolitical driver traced:
+the dimension rule working, the lead did not recover inside its allowance). 26 sub-agents, 16 met (0.62), 8 repeat-stopped, all
+26 with a usable report. Three rounds on db557cc, 04b7d65 and 05c9e4a gave lane met shares of 0.5 to 0.73, so the notes and
+lists did not move it: AURATE and EPL lanes still re-fetched 404 addresses with the same-site list in front of them, and some
+lanes repeated an identical sandbox_python cell. A lane stopped for repeating that had made at least four calls of its own
+now gets one more part with its dead ends named (`_stall_resume_note`, `SUB_STALL_NOTE`), as a parent resumes a child by id
+in Claude Code; it shares the one further part a lane already gets when its allowance runs out (`SUB_CONTINUES`). Not yet
+measured live.
+
 ## Open
 
 - Measure the next panel rounds: lane met share, partial reasons, dimension coverage in answers.
