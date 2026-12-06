@@ -69,6 +69,14 @@ sessions under finished missions: none open. SPX took 80.7 minutes (14 lanes), t
   base case of 0 %. `scenario_forecast` accepts any total up to 1. Whether to reserve a base-case share is a modelling
   decision, left open below.
 
+Console audit on the live app (same session): a tab left on a deleted notebook sent 500 activity requests that answered 404
+(pollers now stop on 404/410, `ApiError`); Settings took up to 11.7 s each time its 60 s data-size cache lapsed (297,000
+files under data/), and the composer's model list waits on it (now stale-while-revalidate, `_data_bytes_soft`); a `/btw`
+side request on a finished mission completed in one minute with a grounded answer and a closed agent session. The AURATE
+answer put "Market pricing" under the Industrial dimension and said the markets agree with a forecast that rose while the
+bank-bill forwards dipped then rose: `composer.v12` defines each dimension and says that market pricing is not a driver, and the
+market sentence now asks for matching direction before it says "agrees".
+
 ## Open
 
 - Measure the next panel rounds: lane met share, partial reasons, dimension coverage in answers.

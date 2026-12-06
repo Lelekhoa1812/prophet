@@ -2101,7 +2101,10 @@ def _compose_messages(goal: str, history: list[dict], memo: Memo, context: str, 
                    "with its volume and address) is appended after your answer by code. Write no market price, probability or "
                    "percentage of your own: the block carries them (round 20261130-221938: a typed '20 to 25 per cent' "
                    "recession price stood above the block's 2.8). Say in a sentence, in words, whether the markets' view "
-                   "agrees with the forecast." + ("\n\n" + outside if outside else ""))
+                   "agrees with the forecast, and say so only when the market's path and the forecast's centre move the same way "
+                   "over the same months; when they point different ways, say the markets disagree and name both directions "
+                   "(round 20261206-194609, AURATE: 'markets agree, both price cuts from early 2027' under a centre that rose "
+                   "from 4.87 to 5.41)." + ("\n\n" + outside if outside else ""))
     from prophet_agent.runtime import monthly_path
     if monthly_path.derived_markdown(history, goal):
         outside = ("A monthly table derived from the quarterly forecast is appended after your answer by code (each month "

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ApiError, errorMessage, isGone } from "./format";
+import { ApiError } from "./api";
+import { errorMessage, isGone } from "./format";
 
 // The right-hand panel's data (API: /api/missions/{id}/activity, /api/notebooks/{id}/activity). Everything is read from the
 // mission's stored record; nothing here asks the model.

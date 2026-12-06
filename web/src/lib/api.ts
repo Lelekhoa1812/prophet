@@ -1,4 +1,3 @@
-import { ApiError } from "./format";
 export type EventRow = { seq: number; kind: string; payload: Record<string, unknown>; ts: number };
 
 export type StepRow = { idx: number; name: string; status: string; output: any };
@@ -194,6 +193,16 @@ export type NotebookRow = {
   sources: number;
   status: string | null;
 };
+
+// An error from the API with its HTTP status, so a poller can stop on 404 or 410 (isGone in format.ts).
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
 
 async function send<T>(path: string, init: RequestInit): Promise<T> {
   // no-store: mission state must never come from a stale HTTP cache entry (a dev port reused by another app caused this).

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ApiError, isGone } from "../src/lib/format.ts";
+import { ApiError } from "../src/lib/api.ts";
+import { isGone } from "../src/lib/format.ts";
 
 // A deleted notebook or round answers 404 or 410; the pollers stop on it instead of asking every few seconds.
 test("a 404 or 410 from the API means the thing is gone", () => {
