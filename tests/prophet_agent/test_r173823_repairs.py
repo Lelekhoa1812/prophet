@@ -201,3 +201,20 @@ def test_the_official_quarterly_figure_is_not_read_as_the_derived_series_value()
     wrong = [c for c in contracts.check_answer("The latest value is 4.1%.", fr)
              if c["name"] == "answer_latest_value" and not c["ok"]]
     assert wrong
+
+
+def test_a_source_id_that_is_not_s_n_keeps_its_recorded_address_under_a_research_id(monkeypatch):
+    """Round 20261207-012139 (SPX): a lane saved the official series with the id "official_series" and the Shiller address the
+    harness had fetched and recorded; six calls changed the id in the call, where it is not read, and the mission stalled."""
+    import pytest
+    from prophet_agent.tools import series_io
+    monkeypatch.setattr(series_io, "_fetch_record_exists", lambda url: url.startswith("https://img1.wsimg.com/"))
+    raw = {"origin": "retrieved", "source_name": "Shiller + FRED SP500",
+           "sources": [{"id": "official_series", "url": "https://img1.wsimg.com/blobby/x/ie_data.xls"},
+                       {"id": "S1", "url": "https://img1.wsimg.com/blobby/y/other.xls"}]}
+    got = series_io.check_provenance(raw, "out/series_prepared.json")
+    assert [s["id"] for s in got["sources"]] == ["S2", "S1"] or sorted(s["id"] for s in got["sources"]) == ["S1", "S2"]
+    assert {s["url"] for s in got["sources"]} == {"https://img1.wsimg.com/blobby/x/ie_data.xls", "https://img1.wsimg.com/blobby/y/other.xls"}
+    unread = {**raw, "sources": [{"id": "official_series", "url": "https://example.org/never-read.xls"}]}
+    with pytest.raises(ValueError, match="series file's own provenance block"):
+        series_io.check_provenance(unread, "out/series_prepared.json")

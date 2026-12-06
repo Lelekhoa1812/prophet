@@ -110,6 +110,15 @@ to judgement left its evidence empty (the only evidence was a Kalshi "Recession 
 "within 2027"), scenario_forecast refused it ("evidence must name the tool output"), and the unmatched market label stayed the
 newest successful run. `market_source_fix` now gives a demoted scenario a plain evidence sentence when nothing is left.
 
+## Round 20261207-012139 on 4990a1d (first with cfa450e)
+
+AURATE, EPL and GOLD done_verified (GOLD was blocked in the two rounds before; the GPR reading now covers geopolitics). SPX
+partial, stalled: a lane had saved `series_prepared.json` with the source id "official_series" and the Shiller address the harness
+had fetched and recorded, and the lead's `backtest_series` was refused six times with "needs id"; it changed the id in its own
+call, where it is not read (the file's provenance block is). `check_provenance` now keeps a recorded address under the next free
+`S<n>` when the id is a label such as a tool name (a missing id and an unread address are still refused), and the refusal says the
+id lives in the file's own provenance block.
+
 ## Open
 
 - Measure the next panel rounds: lane met share, partial reasons, dimension coverage in answers.

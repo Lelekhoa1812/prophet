@@ -179,7 +179,18 @@ def check_provenance(raw: Any, name: str = "series") -> dict | None:
             raise ValueError(f"each source of {name!r} is an object with id and url")
         sid, url = src.get("id"), src.get("url")
         if not isinstance(sid, str) or not SOURCE_ID.match(sid):
-            raise ValueError(f"a source of {name!r} needs id: the research id, such as 'S2'")
+            # Round 20261207-012139 (SPX): a lane saved the official series with the source id "official_series" and the
+            # Shiller address the harness had fetched and recorded; the lead changed the id in its own call six times (the
+            # file's block is what is read) and the mission stalled. The id is a label; the address and its fetch record are
+            # what trace the source. A page this mission has a record for keeps its address under the next free S<n>.
+            # A missing id stays refused (test_provenance_guard); a label that names a tool or a dataset does not.
+            if (isinstance(sid, str) and sid.strip() and isinstance(url, str) and HTTP_URL.match(url.strip())
+                    and _fetch_record_exists(url.strip())):
+                taken = {c["id"] for c in clean} | {x.get("id") for x in sources if isinstance(x, dict)}
+                sid = next(f"S{n}" for n in range(1, 99) if f"S{n}" not in taken)
+            else:
+                raise ValueError(f"a source of {name!r} needs id: the research id, such as 'S2' (the id is written in the "
+                                 "series file's own provenance block, not in this call; save the file again with it)")
         if not isinstance(url, str) or not HTTP_URL.match(url.strip()):
             raise ValueError(f"source {sid} of {name!r} needs a url that starts with http:// or https://")
         if not _fetch_record_exists(url.strip()):
