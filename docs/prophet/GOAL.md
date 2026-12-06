@@ -5082,3 +5082,60 @@ The scenario-coverage provenance repair is being prepared in isolated branch
 conditional calculations and applied-scenario evidence, and will distinguish unscored
 alternatives from the scored primary forecast. This is not a claim of mixture calibration
 and changes no acceptance threshold. It must pass its tests and full gate before publication.
+
+### 2026-12-06 round 104335: third 4/4 label, strict acceptance still open
+
+Archived the complete round under ignored `data/panel_audits/20261206-104335/`
+before starting its successor. This round ran `cbe4610`; all four missions completed
+with `done_verified`, empty reason codes and zero *checker-flagged* unverified figures.
+Together with 090907 and 093835 this establishes three consecutive 4/4 stop labels.
+It does not establish every strict acceptance criterion: direct provenance and coverage
+review below found remaining failures. The successor began at 11:16:23 on `ee8dba0`,
+which includes runtime milestone `51550e0`; no running API was interrupted.
+
+| Topic | Minutes | Lanes | Met | Repeat stops | Pivots |
+|---|---:|---:|---:|---:|---:|
+| AURATE | 22.0 | 7 | 1 | 6 | 14 |
+| EPL | 21.5 | 5 | 0 | 2 | 9 |
+| GOLD | 28.0 | 6 | 1 | 4 | 12 |
+| SPX | 31.1 | 5 | 0 | 2 | 6 |
+
+Totals from record/summary files: 23 lanes, 2 met, 14 repeat stops, no out-of-steps
+or missing reports, 23 usable reports (20 scaffold), 41 pivots, 83 research calls
+(39 without a source), and 379 queries (58 failed everywhere). These small counts
+do not establish an improvement over the prior round's 10 repeat stops.
+
+The current AURATE base combination is materially different from the previous round:
+forecast_report observation 15 reports **35.8% rolling coverage over 33 windows**
+(1,980 points), with widening true. Its current-width diagnostic is 46.5%, which is
+not rolling coverage. Both are outside the 70–90% criterion; widening true alone is
+not evidence of calibrated performance. GOLD's base coverage is 76.4% over 106 windows
+(observation 17), SPX's 76.6% over 94 (observation 23). Scenario observations 38, 36
+and 47 respectively still deliver conditional shifts without a historical mixture
+coverage score. The isolated scenario repair must not imply that every base is scored
+adequately, or promote these shifts to calibrated primary endpoints.
+
+AURATE's final answer also says its latest monthly FIRMMCRT observation is 4.83%
+on 2026-11-30 but that the level held 4.35% through November 2026; its scenario labels
+retain a 4.35% hold and a rise to 4.85%. These are provenance concerns despite an empty
+unverified-token list. Current-rate reconciliation needs a fresh exact-source audit,
+including the separate decision-table target versus monthly-average measurement.
+SPX observation 47 uses a second recession weight of 13.1% labelled model, while the
+recession_probability result (observation 5) gives NFCI 11.7% and yield-curve 24.8%
+with negative yield-curve Brier skill. Subtracting overlapping models' probabilities
+is not a demonstrated model of mutually exclusive events. This remains an open
+probability-source audit; no unsupported historical gain is inferred.
+
+### Mission 13 carry-forward audit: missing terminal evidence
+
+Read-only review located no terminal vLLM run-5 mission in the current nonempty stored
+mission databases. The accessible GOAL/HANDOFF notes retain only running snapshots
+(86 steps initially, then 94 steps/13 calls at 10:20 on December 5). A missing terminal
+ledger cannot establish final success or error rate. The stored successful vLLM job
+`data/local_llm/jobs/1853488e3ebc.json` is for the base 4-bit model, not proof of the
+Instruct-2507 mission outcome. D5's repeated questions are documented for vLLM run 5;
+D6's `ps` NameError and D7's unsupported final rate range are documented for the earlier
+Ollama run, not a verified terminal vLLM answer. Their vLLM outcomes remain unknown.
+Root independently checked the provider source's 8,192-token reply caps, the Ollama
+pointer's 65,536 configuration, and log lines showing actual 40,960 slots. The slot
+mismatch and reply-cap owner decision remain open; this audit changed no services.
