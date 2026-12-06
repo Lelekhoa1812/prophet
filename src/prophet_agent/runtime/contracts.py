@@ -3409,6 +3409,13 @@ def _fix_fed_threshold_quotes(text: str, obs: list) -> str:
                     if (quoted and _threshold_direction(quoted.group("direction")) == direction
                             and abs(float(quoted.group("level")) - level) < 1e-9):
                         values.add(round(100 * float(market["yes"]), 6))
+            if not values:
+                # Panel round 20261206-194609 (GOLD): "96% probability of Fed funds above 4% by Jan 2027 (thin volume)" where no
+                # liquid fetched market has that threshold; two composer rewrites kept the figure and the answer ended partial.
+                # With no liquid price to replace it by, the figure is left out and the clause says why.
+                replacements.append((unit_start + part.start() + probability.start(), unit_start + part.start() + probability.end(),
+                                     "an unpriced probability (no liquid market quotes this threshold)"))
+                continue
             if len(values) != 1:
                 continue
             expected = values.pop()

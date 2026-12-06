@@ -489,3 +489,28 @@ def test_a_market_word_after_the_turn_does_not_make_the_figures_before_it_market
            "market prices wide uncertainty; equity drawdowns could drive haven flows. |")
     assert contracts._market_sentence_percents(row, {"Yes": [0.5]}) == []
     assert contracts._market_sentence_percents("Prediction markets price a cut at 30%.", {"Yes": [0.5]})
+
+
+def test_a_fed_threshold_with_no_liquid_market_loses_its_figure_instead_of_blocking_the_answer():
+    """Panel round 20261206-194609 (GOLD): '96% probability of Fed funds above 4% by Jan 2027 (thin volume)' stood where the only
+    market at that threshold was thin; two composer rewrites kept the number and the answer ended partial."""
+    from prophet_agent.runtime import contracts
+
+    event = {"title": "Fed funds rate after Jan 2027 meeting?", "url": "https://kalshi.com/event/KXFED-27JAN",
+             "ends": "2027-01-27", "coherent": True, "markets": [
+                 {"label": "Above 4.00%", "yes": 0.96, "thin": True},
+                 {"label": "Above 3.75%", "yes": 0.97, "thin": False}]}
+    hist = [{"kind": "tool", "tool": "prediction_markets", "result": {"as_of": "2026-12-06", "events": [event]}}]
+    text = ("**Markets view:** Kalshi shows a 96% probability of Fed funds above 4% by Jan 2027 (thin volume), "
+            "while the forecast's recession probability is higher.")
+    assert [c["name"] for c in contracts.check_answer(text, hist)].count("answer_market_price") == 1
+    fixed = contracts.fix_market_quotes(text, hist)
+    assert "96%" not in fixed and "no liquid market quotes this threshold" in fixed
+    assert [c["name"] for c in contracts.check_answer(fixed, hist)].count("answer_market_price") == 0
+
+
+def test_a_probability_bound_written_as_total_is_not_a_total_of_the_measure():
+    from prophet_agent.runtime import grounding
+    line = "The geopolitical escalation scenario (30%) was dropped to keep total ≤ 1."
+    assert grounding.claimed_totals(line) == []
+    assert grounding.claimed_totals("The total over the next 24 months is 118.2 points.") != []

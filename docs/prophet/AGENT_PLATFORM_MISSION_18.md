@@ -49,8 +49,31 @@ partial), so repair 4 holds live. Findings and repairs (second commit):
 - 19 of 19 met agents with lead-set `done_when` returned no criteria marks, so each read `incomplete`. `criteria` is now
   required in the evaluator's schema whenever the lead set `done_when` (`sub_eval_schema`).
 
+## Round 20261206-194609 on 04b7d65 (second live measure; synthetic-free, measured on the live app)
+
+AURATE, EPL, SPX done_verified; GOLD partial, blocked by two answer checks. 47 sub-agents, 34 met (0.72), 11 repeat-stopped, 2
+other, none without a usable report. Criteria marks: every met agent whose brief carried `done_when` returned marks. Agent
+sessions under finished missions: none open. SPX took 80.7 minutes (14 lanes), the longest round of the day.
+
+- 11 repeat stops: web_fetch 7 (four on an address that had answered 403 or 404, three of those re-sent with `render` set,
+  which does not change the address), web_research 3 (one lane sent the same four `site:` queries in new order 16 times and
+  every call returned the same pages), download_web_data 1. The same-site list from 04b7d65 did not stop them: it reached
+  only 404s, and 403 refusals (CBO, a bot wall) were not covered. A 403 or bot-check refusal now gets the same list, says
+  when the site refuses automated reads and none of its pages appeared in the results, and says that `render` is refused
+  too (`_dead_page_help`).
+- GOLD: the answer said "96% probability of Fed funds above 4% by Jan 2027 (thin volume)" where only a thin market quoted
+  that threshold, and "dropped to keep total ≤ 1" about scenario weights. `answer_market_price` could replace a wrong figure
+  by a liquid price but not remove one with no liquid price; it now does. `answer_total_withheld` read a probability bound
+  written as "total ≤ 1" as a total of the measure; it no longer does.
+- Not repaired: the scenario set in that answer was two weights summing to 1.0 (11.7 % recession, 88.3 % "higher rates") with a
+  base case of 0 %. `scenario_forecast` accepts any total up to 1. Whether to reserve a base-case share is a modelling
+  decision, left open below.
+
 ## Open
 
 - Measure the next panel rounds: lane met share, partial reasons, dimension coverage in answers.
 - Workspace use in live runs (Mission 17, 3d): still zero rows.
 - EPL round time (69.6 minutes with 21 lanes).
+- Scenario sets with no base-case share (GOLD, round 194609): decide whether `scenario_forecast` reserves a minimum base share.
+- web_research lanes that re-send the same family with reordered queries (AURATE a4, 16 calls): no primary-page registry exists
+  for Australian activity indicators (GDP, retail trade, PMI), so round 0 reads nothing; each page would need its URL measured first.

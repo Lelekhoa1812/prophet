@@ -1117,7 +1117,10 @@ _COUNT_NOUNS = (r"(?:months?|weeks?|days?|years?|quarters?|steps?|windows?|origi
 # Round 20261130-232113 (SPX): an outside note's "18% total return projection" was read as a total of the index over the horizon.
 # A total return is a price change plus dividends, not a sum of the forecast's steps.
 # Round 20261201-105237 (GOLD): "unreported ~63% of total" gives a share of central-bank buying, not a total of the measure.
-_TOTAL_LABEL = re.compile(r"\bof\s+(?:the\s+)?total\b|\btotal[\s-]+(?:returns?|shareholder returns?|earnings|revenues?|debt|assets)\b|"
+_TOTAL_LABEL = re.compile(r"\bof\s+(?:the\s+)?total\b|"
+                          # Panel round 20261206-194609 (GOLD): "dropped to keep total \u2264 1" bounds probabilities, it is not a summed level.
+                          r"\btotal\s*(?:[\u2264\u2265<>]=?|=|at most|at least)\s*(?:1(?:\.0+)?|100\s*%)(?!\d)|"
+                          r"\btotal[\s-]+(?:returns?|shareholder returns?|earnings|revenues?|debt|assets)\b|"
                           r"\btotal\s+probabilit(?:y|ies)\b|\bprobabilit(?:y|ies)\s+(?:sum|add)\w*\s+(?:to\s+)?(?:a\s+)?total\b"
                           r"|\b(?:ages?\s*\d+\s*\+?(?:\s*(?:and over|years))?|both sexes|sexes|sex|persons|all ages)\s*[,:/-]?\s*total\b"
                           # Round 20261129-185831 (AUUNEMP): "(monthly, seasonally adjusted, total, ages 15+)" describes the

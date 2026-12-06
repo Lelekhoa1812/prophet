@@ -761,6 +761,10 @@ def _repeat_of(name: str, args: Any, history: list[dict]) -> int | None:
 
 
 _DEAD_PAGE = re.compile(r"already answered HTTP (?:404|410)|HTTP (?:404|410)\b|not found", re.I)
+# Panel round 20261206-194609: five of the eleven repeat-stopped lanes re-sent an address that had answered HTTP 403 (a bot
+# wall) or 404, the last three of them again with render set, and the note named no other page. A refusal on a 403 or on a
+# bot check gets the same list, and says that render does not change the address.
+_BLOCKED_PAGE = re.compile(r"already answered HTTP (?:401|403|429|451)|HTTP (?:401|403|429|451)\b|bot check|CAPTCHA", re.I)
 _URL = re.compile(r"https?://[^\s\"'<>\\)\]]+")
 KNOWN_PAGES = 6
 
@@ -794,6 +798,24 @@ def _known_pages(args: Any, history: list[dict]) -> list[str]:
             if len(seen) >= KNOWN_PAGES:
                 return seen
     return seen
+
+
+def _dead_page_help(obs: dict, history: list[dict]) -> None:
+    """Adds to a refused or dead page's error what the agent can do instead: the same-site pages its own results returned, or
+    that the site refuses automated reads, and that render does not change a refused address."""
+    err = str(obs.get("error") or "")
+    dead, blocked = bool(_DEAD_PAGE.search(err)), bool(_BLOCKED_PAGE.search(err))
+    if not (dead or blocked):
+        return
+    alts = _known_pages(obs.get("args"), history)
+    if alts:
+        err += " Pages on the same site your earlier results returned: " + "; ".join(alts)
+    elif blocked:
+        err += (" This site refuses automated reads and none of its other pages came up in your results: take the figure from "
+                "another site (search other wording), or finish and say what the site would have supplied")
+    if "already answered" in err and isinstance(obs.get("args"), dict) and obs["args"].get("render"):
+        err += ". Setting render does not change the address, so it is refused too"
+    obs["error"] = err
 
 
 REPEAT_EXCERPT = 6000   # characters of an earlier result a repeated call is answered with. Mission 18: Claude Code and Codex keep
@@ -4349,9 +4371,8 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             note = _coverage_note(obs, history)
             if note:
                 obs["coverage_note"] = note
-            if obs.get("tool") in ("web_fetch", "find_in_page", "download_web_data") and _DEAD_PAGE.search(str(obs.get("error") or "")):
-                if (alts := _known_pages(obs.get("args"), history)):
-                    obs["error"] = f"{obs['error']} Pages on the same site your earlier results returned: " + "; ".join(alts)
+            if obs.get("tool") in ("web_fetch", "find_in_page", "download_web_data"):
+                _dead_page_help(obs, history)
             if (verdicts := contracts.panel_verdicts(obs, history)) is not None:
                 obs["verdicts"] = verdicts          # derived from stored results, so a replay derives the same
         history.append(obs)

@@ -249,3 +249,20 @@ def test_criteria_marks_are_required_when_the_lead_set_done_when():
     assert sub_eval_schema(GoalConfig()) is SUB_EVAL_SCHEMA and "criteria" not in SUB_EVAL_SCHEMA["required"]
     got = sub_eval_schema(GoalConfig(done_when=("a", "b")))
     assert "criteria" in got["required"] and got["properties"]["criteria"]["minItems"] == 2
+
+
+def test_a_blocked_page_names_other_pages_or_says_the_site_refuses_and_render_is_refused_too():
+    from prophet_agent.runtime.goal import _dead_page_help
+    hist = [{"kind": "tool", "tool": "web_research", "args": {}, "result": {"sources": [
+        {"url": "https://www.cbo.gov/topics/budget", "title": "Budget"}]}}]
+    obs = {"kind": "tool", "tool": "web_fetch", "args": {"url": "https://www.cbo.gov/publication/60870", "render": True},
+           "error": "this address already answered HTTP 403 in this mission; do not fetch it again. Choose another page or source"}
+    _dead_page_help(obs, hist)
+    assert "https://www.cbo.gov/topics/budget" in obs["error"] and "render does not change the address" in obs["error"]
+    alone = {"kind": "tool", "tool": "web_fetch", "args": {"url": "https://www.cbo.gov/publication/60870"},
+             "error": "this address already answered HTTP 403 in this mission; do not fetch it again."}
+    _dead_page_help(alone, [])
+    assert "refuses automated reads" in alone["error"] and "render" not in alone["error"]
+    fine = {"kind": "tool", "tool": "web_fetch", "args": {"url": "https://x.org/a"}, "error": "timed out"}
+    _dead_page_help(fine, hist)
+    assert fine["error"] == "timed out"
