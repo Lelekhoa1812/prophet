@@ -419,14 +419,49 @@ def _band_edges(text: str) -> set[float]:
     return out
 
 
-def unverified(answer: str, history: list, goal: str, today: str | None = None) -> list[str]:
-    """Figures in the answer that no number in the evidence or the goal supports. Empty means grounded. ``today`` is the
-    run's stored date (YYYY-MM-DD), when known."""
-    # Magnitudes: "a loss of 1,683.5" or "-\u00a31,683.5" is the printed -1683.5, whose sign the prose carries in its words.
+def fix_rounded_figures(text: str, history: list, goal: str, today: str | None = None) -> str:
+    """Whole numbers the writer moved to a rounder figure, written as the evidence prints them.
+
+    Panel round 20261206-233057 (SPX): the evidence printed a 90th percentile of 10887.7151 and the answer said "6,137 to
+    10,890", so the answer stayed partial on one figure. A number that ends in zeros claims the rounding those zeros stand
+    for (10,890 is within 5 of what it rounds); when exactly one printed number lies inside that claim, the figure is that
+    printed number to the unit. Anything with more than one printed neighbour, a percentage, a scale letter or a decimal is
+    left to the check."""
+    miss = unverified(text, history, goal, today)
+    if not miss:
+        return text
+    pool = _evidence_pool(history, goal)
+    for token in miss:
+        if not re.fullmatch(r"\d{1,3}(?:,\d{3})+|\d{4,}", token):
+            continue
+        value = float(token.replace(",", ""))
+        zeros = len(token) - len(token.rstrip("0"))
+        if zeros < 1:
+            continue
+        reach = 0.5 * 10 ** zeros
+        near = {round(v) for v in pool if v != value and abs(v - value) <= reach and v >= 1000}
+        if len(near) != 1:
+            continue
+        printed = near.pop()
+        shown = f"{printed:,}" if "," in token else str(printed)
+        text = re.sub(rf"(?<![\d,.]){re.escape(token)}(?![\d]|,\d|\.\d)", shown, text)
+    return text
+
+
+def _evidence_pool(history: list, goal: str) -> list[float]:
+    """Magnitudes of every figure the evidence and the goal print."""
     pool = []
     for t in figures(evidence_text(history, goal), references=False):
         v, _, _ = _parse(t)
         pool.append(abs(v) * _scale_of(t))
+    return pool
+
+
+def unverified(answer: str, history: list, goal: str, today: str | None = None) -> list[str]:
+    """Figures in the answer that no number in the evidence or the goal supports. Empty means grounded. ``today`` is the
+    run's stored date (YYYY-MM-DD), when known."""
+    # Magnitudes: "a loss of 1,683.5" or "-\u00a31,683.5" is the printed -1683.5, whose sign the prose carries in its words.
+    pool = _evidence_pool(history, goal)
     # The distance between the combination's highest and lowest member end is a difference of two printed figures the checks
     # themselves name (round 20261204-140733, GOLD: "end 1,571 apart" was held as unverified); it is not a new measurement.
     try:

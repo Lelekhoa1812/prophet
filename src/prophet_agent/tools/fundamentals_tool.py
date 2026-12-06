@@ -298,6 +298,10 @@ def _member_paths(scenarios: Any, run_id: Any, d: dict) -> Any:
 def _scenario_forecast(args: dict, _key: str) -> dict[str, Any]:
     from prophet_agent.artifacts.fundamentals import build_scenario_chart
     from prophet_agent.forecast import scenarios as sc
+    # Round 20261206-233057, SPX: the lead sent "goal", which most forecasting tools take, was refused, and then finished
+    # three times without the two scenario runs the fundamentals check needed. The scenarios carry their own evidence, so
+    # the goal wording is read and dropped rather than refused.
+    args = {k: v for k, v in args.items() if k not in ("goal", "target")}
     extra = sorted(set(args) - {"pack", "scenarios", "floor", "title", "unit", "seed"})
     if extra:
         raise ValueError(f"unknown arguments {extra}; allowed: pack, scenarios, floor, title, unit, seed")

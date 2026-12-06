@@ -4729,6 +4729,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 # Round 20261130-101126 (EPL): typed team lines whose figures the simulation does not hold go before the
                 # figure check (the computed table carries every club's figures), not after a round of gathering.
                 answer = league_table.strip_team_tables(answer, history)
+            answer = grounding.fix_rounded_figures(answer, history, goal, run_today)
             bad = unverified(answer, history, goal, run_today)
             if bad and _corrections(history) < MAX_CORRECTIONS and not last and not out_of_calls and not cfg.finish_now:
                 # Gather before repairing: the figure may simply be an output the analysis has not printed yet. The
@@ -4753,6 +4754,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 # Round 20261128-222642 (AUUNEMP, GOLD): the repair rewrite dropped the level sentence added above, and the
                 # check below blocked the answer on it. Sentences that follow from stored results are added again.
                 answer = contracts.finishing_sentences(answer, history)
+                answer = grounding.fix_rounded_figures(answer, history, goal, run_today)
                 bad = unverified(answer, history, goal, run_today)
             if pre_repair is not None and answer != pre_repair and cfg.depth == 0:
                 # The claims above were checked on the text before the repair. The rewrite may have changed a claim the stored

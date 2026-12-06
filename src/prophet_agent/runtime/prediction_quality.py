@@ -1192,6 +1192,19 @@ def _read_families(flat: list[dict], domain: str) -> set[str]:
     listed as missing while no current CAPE was in reach; official_series now reads it from Shiller's file, dated, so a
     current (not stale) reading covers the family as researched (it is not a test against the target)."""
     out: set[str] = set()
+    # Round 20261206-233057 (GOLD): risk_regime had read the Caldara-Iacoviello geopolitical risk index with its ten-year
+    # percentile, and the geopolitical dimension was still listed as having no traced research while two lanes failed on bot
+    # checks. A dated reading of that index is the family's own first data hint, so it counts as read, like a driver_scan row
+    # counts as tested; it is not a test against the target.
+    from prophet_agent.research import driver_families as dfam
+    if any(f["key"] == "geopolitics" for f in dfam.DOMAINS.get(domain, {}).get("families", [])):
+        for h in flat:
+            res = _ok_result(h, "risk_regime")
+            full = h.get("full") if isinstance(h.get("full"), dict) else res
+            rows = (full.get("indices") if isinstance(full, dict) else None) or (res.get("indices") if isinstance(res, dict) else None) or []
+            if any(isinstance(r, dict) and str(r.get("index", "")).startswith("gpr") and r.get("month") and r.get("value") is not None
+                   for r in rows):
+                out.add("geopolitics")
     if domain == "equity_index":
         for h in flat:
             res = _ok_result(h, "official_series")

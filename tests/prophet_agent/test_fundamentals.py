@@ -264,3 +264,36 @@ def test_scenarios_that_hold_the_whole_distribution_leave_no_base_case_and_are_r
         sc.validate(two, 5, None)
     two[1]["probability"] = 0.8
     assert [s["name"] for s in sc.validate(two, 5, None)] == ["recession", "higher rates"]
+
+
+def test_scenario_forecast_reads_and_drops_goal_and_target_but_refuses_other_unknown_arguments(monkeypatch):
+    """Panel round 20261206-233057 (SPX): the lead sent "goal", the call was refused, and the lead finished three times with
+    no scenario run. Goal wording is accepted and ignored; a misspelled argument still names the allowed ones."""
+    from prophet_agent.tools import fundamentals_tool as ft
+
+    class Reached(Exception):
+        pass
+
+    def stop(_pack):
+        raise Reached
+
+    monkeypatch.setattr(ft, "_pack_input", stop)
+    for extra in ({"goal": "forecast the S&P 500"}, {"target": "S&P 500"}, {"goal": "g", "target": "t"}):
+        with pytest.raises(Reached):
+            ft._scenario_forecast({"pack": "p", "scenarios": [], **extra}, "k")
+    with pytest.raises(ValueError, match=r"unknown arguments \['horizon'\]"):
+        ft._scenario_forecast({"pack": "p", "scenarios": [], "goal": "g", "horizon": 12}, "k")
+
+
+def test_a_dated_reading_of_the_geopolitical_risk_index_covers_the_geopolitics_family():
+    """Panel round 20261206-233057 (GOLD): risk_regime read the GPR with its percentile and the geopolitical dimension was
+    still listed with no traced research. The reading counts as read, not as tested."""
+    from prophet_agent.runtime import prediction_quality as pq
+    row = {"index": "gpr", "label": "Geopolitical risk", "month": "2026-11", "value": 131.2, "percentile_10y": 0.81}
+    call = {"kind": "tool", "tool": "risk_regime", "args": {"series": "gold"}, "result": {"indices": [row], "registered_index": "gpr"}}
+    assert pq._read_families([call], "precious_metal") == {"geopolitics"}
+    assert pq._read_families([call], "sports_league") == set(), "a sports table has no geopolitics family"
+    epu_only = {**call, "result": {"indices": [{**row, "index": "epu_us"}]}}
+    assert pq._read_families([epu_only], "precious_metal") == set()
+    undated = {**call, "result": {"indices": [{**row, "month": ""}]}}
+    assert pq._read_families([undated], "precious_metal") == set()
