@@ -224,3 +224,28 @@ def test_the_panel_reads_a_delegated_agents_report_from_its_session(tmp_path):
     assert got["status"] == "partial" and got["report"]["state"] == "TASK_STATE_COMPLETED" and "evidence" not in got
     rows = activity._agents([], {}, "completed", activity._session_reports(store, mid))
     assert rows[0]["status"] == "partial"
+
+
+def test_a_dead_page_names_same_site_pages_the_agent_already_saw():
+    from prophet_agent.runtime.goal import _DEAD_PAGE, _known_pages
+    hist = [
+        {"kind": "tool", "tool": "web_research", "args": {}, "result": {"sources": [
+            {"url": "https://www.rba.gov.au/monetary-policy/rba-board-minutes/2026/", "title": "Minutes"},
+            {"url": "https://www.rba.gov.au/statistics/cash-rate/", "title": "Cash rate"},
+            {"url": "https://www.ecb.europa.eu/press/", "title": "ECB"},
+            {"url": "https://www.rba.gov.au/monetary-policy/dead-page.html", "title": "x"}]}},
+        {"kind": "tool", "tool": "web_fetch", "args": {"url": "https://www.rba.gov.au/monetary-policy/dead-page.html"},
+         "error": "this address already answered HTTP 404 in this mission"}]
+    args = {"url": "https://www.rba.gov.au/monetary-policy/guessed.html"}
+    got = _known_pages(args, hist)
+    assert got == ["https://www.rba.gov.au/monetary-policy/rba-board-minutes/2026/",
+                   "https://www.rba.gov.au/statistics/cash-rate/"], got
+    assert _DEAD_PAGE.search("this address already answered HTTP 404 in this mission")
+    assert _known_pages({"url": ""}, hist) == []
+
+
+def test_criteria_marks_are_required_when_the_lead_set_done_when():
+    from prophet_agent.runtime.goal import GoalConfig, SUB_EVAL_SCHEMA, sub_eval_schema
+    assert sub_eval_schema(GoalConfig()) is SUB_EVAL_SCHEMA and "criteria" not in SUB_EVAL_SCHEMA["required"]
+    got = sub_eval_schema(GoalConfig(done_when=("a", "b")))
+    assert "criteria" in got["required"] and got["properties"]["criteria"]["minItems"] == 2

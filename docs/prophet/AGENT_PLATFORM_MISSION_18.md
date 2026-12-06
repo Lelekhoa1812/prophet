@@ -35,6 +35,20 @@ a repeat is answered with the result itself; status rows never outlive their mis
 API audit (all 37 GET routes on 8010 with real ids): no errors, no route slower than 1 s, every path the web code builds
 has a route.
 
+## Round 20261206-180816 on db557cc (first live measure)
+
+AURATE, EPL, SPX done_verified; GOLD partial, blocked by the new dimension rule (no geopolitical driver researched), which is
+the gate working. 31 sub-agents. Agent sessions: none left running or created under a finished mission (all completed or
+partial), so repair 4 holds live. Findings and repairs (second commit):
+
+- 10 lanes still ended partial on repeats. 9 had never asked to finish (5 to 12 successful calls, then the same fetch again),
+  so `_stall_settles` rightly left them partial. The common loop was a lane guessing addresses that answer 404 (RBA pages)
+  and re-sending them with other queries: the refusal said "choose another page" and named none while the lane's own search
+  results already held working pages of the same site. A dead-page error now lists up to six same-site addresses from the
+  agent's earlier results (`_known_pages`).
+- 19 of 19 met agents with lead-set `done_when` returned no criteria marks, so each read `incomplete`. `criteria` is now
+  required in the evaluator's schema whenever the lead set `done_when` (`sub_eval_schema`).
+
 ## Open
 
 - Measure the next panel rounds: lane met share, partial reasons, dimension coverage in answers.

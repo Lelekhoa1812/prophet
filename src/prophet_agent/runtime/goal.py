@@ -141,6 +141,17 @@ SUB_EVAL_SCHEMA: dict[str, Any] = {
     },
 }
 
+def sub_eval_schema(cfg: "GoalConfig") -> dict[str, Any]:
+    """The sub-agent judgement schema. With done-when criteria from the lead, marking them is required: panel round
+    20261206-180816, 19 of 19 met agents with lead-set criteria returned none, so every report read incomplete and the lead
+    could not tell what each lane had established. The marks still count only where the agent's own steps show them."""
+    if not cfg.done_when:
+        return SUB_EVAL_SCHEMA
+    criteria = {**a2a.CRITERIA_SCHEMA, "minItems": len(cfg.done_when)}
+    return {**SUB_EVAL_SCHEMA, "required": [*SUB_EVAL_SCHEMA["required"], "criteria"],
+            "properties": {**SUB_EVAL_SCHEMA["properties"], "criteria": criteria}}
+
+
 OBS_CHARS = 4000          # one observation, as the planner sees it
 VIEW_CHARS = 32000        # uncompacted observations shown before the older ones fold into the memo
 KEEP_RECENT = 6           # newest observations never compacted
@@ -747,6 +758,42 @@ def _repeat_of(name: str, args: Any, history: list[dict]) -> int | None:
                 return None
             return pos
     return None
+
+
+_DEAD_PAGE = re.compile(r"already answered HTTP (?:404|410)|HTTP (?:404|410)\b|not found", re.I)
+_URL = re.compile(r"https?://[^\s\"'<>\\)\]]+")
+KNOWN_PAGES = 6
+
+
+def _known_pages(args: Any, history: list[dict]) -> list[str]:
+    """Addresses on the same site as a dead page that this agent's earlier results returned (search hits, links, fetched pages),
+    newest first, without the dead one and without any address that itself failed.
+
+    Panel round 20261206-180816: 10 lanes ended partial on repeats. The commonest was a lane guessing RBA addresses that
+    answered 404 and re-sending them with other queries; the refusal said "choose another page" and named none, while its own
+    web_research results already held working rba.gov.au pages. Claude Code and Codex leave this to the model; here the
+    candidates come from the stored results, so a replay names the same ones."""
+    from urllib.parse import urlsplit
+    url = str((args or {}).get("url") or "") if isinstance(args, dict) else ""
+    host = (urlsplit(url).hostname or "").removeprefix("www.")
+    if not host:
+        return []
+    dead = {url.rstrip("/")}
+    for h in history:
+        if h.get("kind") == "tool" and h.get("error") and isinstance(h.get("args"), dict) and h["args"].get("url"):
+            dead.add(str(h["args"]["url"]).rstrip("/"))
+    seen: list[str] = []
+    for h in reversed(history):
+        if h.get("kind") != "tool" or "result" not in h or h.get("repeat_of"):
+            continue
+        for u in _URL.findall(canonical(h.get("result"))):
+            u = u.rstrip(".,;")
+            if (urlsplit(u).hostname or "").removeprefix("www.") != host or u.rstrip("/") in dead or u in seen:
+                continue
+            seen.append(u)
+            if len(seen) >= KNOWN_PAGES:
+                return seen
+    return seen
 
 
 REPEAT_EXCERPT = 6000   # characters of an earlier result a repeated call is answered with. Mission 18: Claude Code and Codex keep
@@ -4302,6 +4349,9 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             note = _coverage_note(obs, history)
             if note:
                 obs["coverage_note"] = note
+            if obs.get("tool") in ("web_fetch", "find_in_page", "download_web_data") and _DEAD_PAGE.search(str(obs.get("error") or "")):
+                if (alts := _known_pages(obs.get("args"), history)):
+                    obs["error"] = f"{obs['error']} Pages on the same site your earlier results returned: " + "; ".join(alts)
             if (verdicts := contracts.panel_verdicts(obs, history)) is not None:
                 obs["verdicts"] = verdicts          # derived from stored results, so a replay derives the same
         history.append(obs)
@@ -4442,7 +4492,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             prewritten = _compose(ctx, brain, f"precompose:{tag}:{i}", goal, history, memo, context, draft)
             if prewritten and prewritten.strip():
                 judge_context = ((context + "\n\n") if context else "") + "Written answer to judge:\n" + prewritten.strip()
-        eval_schema = SUB_EVAL_SCHEMA if cfg.depth else EVAL_SCHEMA
+        eval_schema = sub_eval_schema(cfg) if cfg.depth else EVAL_SCHEMA
         verdict = ctx.step(f"eval:{tag}:{i}", lambda c: brain.decide(_eval_messages(goal, history, memo, judge_context, bool(cfg.depth)),
                                                                  eval_schema, "eval"))
         # The evaluator may find that one decision by the person would change the answer. It is asked once per run,
