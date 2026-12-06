@@ -88,6 +88,21 @@ now gets one more part with its dead ends named (`_stall_resume_note`, `SUB_STAL
 in Claude Code; it shares the one further part a lane already gets when its allowance runs out (`SUB_CONTINUES`). Not yet
 measured live.
 
+## Round 20261206-233057 on ad03cbe (fourth live measure, first with the stall resume)
+
+AURATE and EPL done_verified; GOLD partial (`blocked_by_check`) and SPX partial (`unverified_figures`: "10,890"). 33 lanes, 20
+met (0.61). The stall resume fired on seven lanes and none of them finished: each sent the same call again in its new part (a1
+re-read the same FRED page with identical arguments; f3324b a4 re-ran a cell that raised NameError on `pl`). The resume is kept
+(it costs a few steps and gives the lane a way out) but lane met share is not the lever; the mission-level failures are.
+
+- SPX: the lead called `scenario_forecast` with `goal`, which the tool refused, then finished three times with 0 of 2 scenario
+  runs. The tool now reads and drops `goal` and `target`. The last band edge printed as 10887.7151 was written as 10,890;
+  `grounding.fix_rounded_figures` writes the printed figure to the unit when exactly one printed number lies inside the claimed
+  rounding, before the check and after the repair rewrite.
+- GOLD: `risk_regime` had read the GPR with its percentile, and the geopolitical dimension still showed no traced research.
+  A dated GPR reading now counts as the geopolitics family read (`_read_families`), like a driver_scan row counts as tested.
+  Not a test against the target.
+
 ## Open
 
 - Measure the next panel rounds: lane met share, partial reasons, dimension coverage in answers.
