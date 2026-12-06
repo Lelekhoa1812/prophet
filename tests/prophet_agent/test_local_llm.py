@@ -209,7 +209,9 @@ def test_job_cancel_kills_the_running_command(monkeypatch, tmp_path):
     assert _wait(job).status == "cancelled"
 
 
-def test_failed_job_keeps_the_error():
+def test_failed_job_keeps_the_error(monkeypatch, tmp_path):
+    from prophet_agent.local_llm import paths
+    monkeypatch.setattr(paths, "jobs_dir", lambda: tmp_path)     # never the app's own jobs folder (it showed "boom" jobs)
     m = JobManager()
 
     def boom(j):

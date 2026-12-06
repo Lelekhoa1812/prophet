@@ -311,7 +311,7 @@ def test_mission16_a_refusal_naming_a_call_already_made_is_met_at_once(store):
 
 
 def test_mission16_a_repeat_carries_the_start_of_the_earlier_result():
-    earlier = {"kind": "tool", "tool": "web_research", "args": ARGS, "result": {"events": ["x" * 3000]}}
+    earlier = {"kind": "tool", "tool": "web_research", "args": ARGS, "result": {"events": ["x" * (goal.REPEAT_EXCERPT + 2000)]}}
     obs = goal._repeat_obs("web_research", ARGS, [earlier], 1)
     assert obs["earlier_result"].startswith('{"events"') and obs["earlier_result"].endswith("[read_observation pages the rest]")
     assert len(obs["earlier_result"]) <= goal.REPEAT_EXCERPT + 40

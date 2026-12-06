@@ -119,6 +119,43 @@ def _sub_reports(steps: list[dict]) -> dict[str, dict]:
     return out
 
 
+REPORT_FIELDS = ("agent_id", "name", "agent_type", "task", "status", "answer", "reason", "findings", "limits", "report",
+                 "unverified", "files")
+
+
+def _session_reports(store, mission_id: str) -> dict[str, dict]:
+    """Each sub-agent's newest report from its own session transcript (``report`` events), without its working history.
+
+    Owner, 2026-12-06: a mission read Done while its sub-agent read "Not finished". A delegated sub-agent's report is not a
+    ledger step (the lead's delegate observation is rebuilt by replay), so the panel found no report and fell back to the
+    agent's last evaluation verdict, not_met, although its session had closed partial with a written report. The session
+    transcript is where the report is stored, so the panel reads it there first."""
+    fields = ",".join(f"json_extract(payload_json,'$.{f}') AS {f}" for f in REPORT_FIELDS)
+    try:
+        with store.lock:
+            rows = store.conn.execute(
+                f"SELECT {fields} FROM child_agent_events WHERE mission_id=? AND kind='report' AND seq IN "
+                "(SELECT max(seq) FROM child_agent_events WHERE mission_id=? AND kind='report' GROUP BY agent_id)",
+                (mission_id, mission_id)).fetchall()
+    except Exception:  # noqa: BLE001 - a store without the agent tables
+        return {}
+    out: dict[str, dict] = {}
+    for r in rows:
+        rep = {"kind": "subagent"}
+        for f in REPORT_FIELDS:
+            v = r[f]
+            if isinstance(v, str) and f in ("findings", "report", "unverified", "files") and v[:1] in "[{":
+                try:
+                    v = json.loads(v)
+                except ValueError:
+                    pass
+            if v is not None:
+                rep[f] = v
+        if rep.get("agent_id"):
+            out[rep["agent_id"]] = rep
+    return out
+
+
 def _planned(steps: list[dict]) -> dict[str, dict]:
     """Briefs of sub-agents from the lead's delegate and lanes plans, for runs whose agents wrote no start event. Agents are
     numbered in the order they start, across the mission, one number per brief."""
@@ -166,8 +203,9 @@ def _status(agent: str, report: dict | None, verdicts: dict[str, str], steps: li
     return "done" if after else "stopped"
 
 
-def _agents(steps: list[dict], started: dict[str, dict], mission_status: str) -> list[dict]:
-    reports = _sub_reports(steps)
+def _agents(steps: list[dict], started: dict[str, dict], mission_status: str,
+            session_reports: dict[str, dict] | None = None) -> list[dict]:
+    reports = {**_sub_reports(steps), **(session_reports or {})}
     planned, verdicts = _planned(steps), _verdicts(steps)
     started = {**planned, **started}
     seen: dict[str, dict] = {}
@@ -302,7 +340,7 @@ def mission_activity(service, mission_ids: list[str], sandbox_root: Path, merge)
             files.sort(key=lambda f: (f["kind"], f["name"]))
             groups.append({"mission_id": mid, "topic": mentions.plain(m["goal"])[:120], "files": files})
     tools, skills = _tools_and_skills(mission, calls, started, titles)
-    return {"main": main, "code": _code_runs(calls, by_idx, status)[-40:], "agents": _agents(steps, started, status),
+    return {"main": main, "code": _code_runs(calls, by_idx, status)[-40:], "agents": _agents(steps, started, status, _session_reports(store, current_id)),
             "files": groups, "tools": tools, "skills": skills}
 
 
@@ -312,7 +350,7 @@ def agent_session(service, mission_id: str, agent_id: str) -> dict:
     mission = store.mission(mission_id)
     steps = _steps(store, mission_id)
     started = {**_planned(steps), **_started_events(store, mission_id)}
-    report = _sub_reports(steps).get(agent_id)
+    report = _session_reports(store, mission_id).get(agent_id) or _sub_reports(steps).get(agent_id)
     mine = [s for s in steps if _agent_of(s["name"]) == agent_id]
     if not mine and agent_id not in started and report is None:
         raise KeyError(agent_id)

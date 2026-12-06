@@ -173,3 +173,54 @@ def test_a_sub_agent_is_not_gated_on_the_leads_forecast():
     own_fc = {**fc, "seeded": False}
     assert _gated_history([own_fc, own_search], 1) == [own_fc, own_search], "its own forecast is still gated"
     assert _gated_history(hist, 0) == hist
+
+
+def test_a_stalled_lane_that_asked_to_finish_ends_met_with_limits_only_when_sourced():
+    from prophet_agent.runtime.goal import _stall_settles
+    own = {"kind": "tool", "tool": "web_fetch", "args": {"url": "u"}, "result": {"text": "cash rate 3.85 per cent"}}
+    ev = {"kind": "evaluation", "verdict": "not_met"}
+    v = {"verdict": "not_met", "answer": "The cash rate is 3.85 per cent.", "reason": "Table 5.1 missing"}
+    assert _stall_settles(v, [own]) is None, "never asked to finish and judged short: partial"
+    assert _stall_settles(v, [own, ev]) == v["answer"]
+    assert _stall_settles({**v, "verdict": "met"}, [own]) == v["answer"]
+    assert _stall_settles({**v, "answer": "The cash rate is 9.99 per cent."}, [own, ev]) is None, "unsourced figure"
+    assert _stall_settles({**v, "verdict": "impossible"}, [own, ev]) is None
+    assert _stall_settles({**v, "answer": ""}, [own, ev]) is None
+    seeded = {**own, "seeded": True}
+    assert _stall_settles(v, [seeded, ev]) is None, "only the lead's results: no work of its own"
+
+
+def test_a_mission_that_ends_closes_its_open_agent_sessions(tmp_path):
+    from prophet_agent.runtime.agent_sessions import AgentSessions
+    from prophet_agent.runtime.store import Store
+    store = Store(tmp_path / "m.sqlite")
+    s = AgentSessions(store)
+    for final, running_to, created_to in (("completed", "partial", "cancelled"), ("cancelled", "cancelled", "cancelled"),
+                                          ("failed", "failed", "failed"), ("checkpoint", "checkpoint", "cancelled")):
+        mid = store.create_mission("g", {})
+        s.create(mid, "a1", agent_type="researcher", brief="b", status="running")
+        s.create(mid, "a2", agent_type="researcher", brief="b")
+        s.create(mid, "a3", agent_type="researcher", brief="b", status="running")
+        s.transition(mid, "a3", "completed")
+        store.set_status(mid, final)
+        assert s.get(mid, "a1")["status"] == running_to, final
+        assert s.get(mid, "a2")["status"] == created_to, final
+        assert s.get(mid, "a3")["status"] == "completed", "a closed agent is not touched"
+        why = [e for e in s.transcript(mid, "a1", limit=50)["items"] if e["kind"] == "status"][-1]["payload"]
+        assert final in why["reason"]
+
+
+def test_the_panel_reads_a_delegated_agents_report_from_its_session(tmp_path):
+    from prophet_agent.api import activity
+    from prophet_agent.runtime.agent_sessions import AgentSessions
+    from prophet_agent.runtime.store import Store
+    store = Store(tmp_path / "m.sqlite")
+    mid = store.create_mission("g", {})
+    s = AgentSessions(store)
+    s.create(mid, "a1", agent_type="researcher", brief="b", status="running")
+    s.append(mid, "a1", "report", {"kind": "subagent", "agent_id": "a1", "status": "partial", "answer": "found x",
+                                   "evidence": [{"big": "x" * 1000}], "report": {"state": "TASK_STATE_COMPLETED"}})
+    got = activity._session_reports(store, mid)["a1"]
+    assert got["status"] == "partial" and got["report"]["state"] == "TASK_STATE_COMPLETED" and "evidence" not in got
+    rows = activity._agents([], {}, "completed", activity._session_reports(store, mid))
+    assert rows[0]["status"] == "partial"

@@ -163,7 +163,7 @@ DOMAINS: dict[str, dict[str, Any]] = {
         "match": r"exchange rate|aud/?usd|eur/?usd|usd/?jpy|\bforex\b|\bfx\b|currency",
         "families": [_MONETARY, _f("rate_differential", "interest rate gap between the two economies",
                                    ["2-year yield spread"], ["{target} rate differential outlook"]),
-                     _COMMODITIES, _EXTERNAL, _GLOBAL, _GEOPOLITICS, _FINANCIAL, _INFLATION, _SENTIMENT],
+                     _COMMODITIES, _EXTERNAL, _GLOBAL, _GEOPOLITICS, _FINANCIAL, _INFLATION, _FISCAL, _SENTIMENT],
         "benchmarks": ["bank forecasts", "forward rates"],
         "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
@@ -189,6 +189,45 @@ DOMAINS: dict[str, dict[str, Any]] = {
         "minimum": {"researched": 4, "tested": 1, "benchmarks": 1, "scenarios": 2},
     },
 }
+
+# Which kind of driver each family is (Mission 18, owner 2026-12-06: "predictions still haven't deeply accounted for the
+# indirect factors: political and geopolitical, economic, industrial, social"). The family minimum alone could be met
+# with five direct economic families; a forecast now also covers every dimension its domain has families for: economic,
+# political and geopolitical, and at least one of industrial or social. A sports table has its own families and no
+# dimension rule.
+DIMENSION = {
+    "monetary_policy": "economic", "inflation": "economic", "labour_market": "economic", "activity": "economic",
+    "financial_conditions": "economic", "rate_differential": "economic", "real_rates": "economic", "earnings": "economic",
+    "valuation": "economic", "demand": "economic", "global_spillover": "economic", "external_trade": "economic",
+    "us_dollar": "economic", "calendar": "economic",
+    "fiscal_policy": "political",
+    "geopolitics": "geopolitical",
+    "supply": "industrial", "structural": "industrial", "concentration_themes": "industrial",
+    "commodities_energy": "industrial", "central_bank_buying": "industrial", "price_and_supply": "industrial",
+    "sentiment": "social", "risk_appetite": "social", "flows_positioning": "social", "investment_flows": "social",
+    "volatility": "social",
+}
+REQUIRED_DIMENSIONS = ("economic", "political", "geopolitical")
+EITHER_DIMENSIONS = ("industrial", "social")
+
+
+def dimension_gaps(domain: str, researched: list[str] | set[str]) -> list[tuple[str, list[str]]]:
+    """The driver dimensions a forecast in ``domain`` has not covered yet, each with the domain's families that would cover
+    it. Empty when every dimension the domain has families for is covered (and always for a sports table)."""
+    if domain == "sports_league" or domain not in DOMAINS:
+        return []
+    keys = [f["key"] for f in DOMAINS[domain]["families"]]
+    have = {DIMENSION.get(k) for k in researched}
+    gaps: list[tuple[str, list[str]]] = []
+    for dim in REQUIRED_DIMENSIONS:
+        fams = [k for k in keys if DIMENSION.get(k) == dim]
+        if fams and dim not in have:
+            gaps.append((dim, fams))
+    either = [k for k in keys if DIMENSION.get(k) in EITHER_DIMENSIONS]
+    if either and not (have & set(EITHER_DIMENSIONS)):
+        gaps.append(("industrial or social", either))
+    return gaps
+
 
 ORDER = ("sports_league", "policy_rate", "labour_market", "precious_metal", "equity_index", "currency", "commodity")
 

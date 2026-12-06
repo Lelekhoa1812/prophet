@@ -1150,6 +1150,12 @@ def check_fundamentals(history: Any, goal: str = "") -> dict | None:
         missing.append(f"families tested against the target: {len(tested)} of {minimum['tested']} (score the driver "
                        "series as covariates with control_lab with_covariates or backtest_series, or a lead-lag or "
                        "regression cell, and give that call's run id as the evidence)")
+    gaps = dfam.dimension_gaps(domain, researched)
+    if gaps:
+        missing.append("driver dimensions with no traced research: " + "; ".join(
+            f"{dim} (one of {', '.join(fams)})" for dim, fams in gaps)
+            + ". A forecast moves on political, geopolitical, industrial and social drivers too, not only the economic ones: "
+            "research each, say how it acts on the target and through what channel, and record it in driver_map")
     if n_bench < minimum["benchmarks"]:
         missing.append("an official or market benchmark forecast of the target, with its value and the URL it was read "
                        "from (" + "; ".join(dfam.DOMAINS[domain]["benchmarks"][:2]) + ")")
@@ -1158,11 +1164,14 @@ def check_fundamentals(history: Any, goal: str = "") -> dict | None:
                        "policy and geopolitical risks with a probability and a shift, and run scenario_forecast on the "
                        "pack)" + _scenario_skeleton(flat))
     if not missing:
+        dims = sorted({dfam.DIMENSION[k] for k in researched if k in dfam.DIMENSION})
         return _check("fundamentals_covered", True,
-                      f"{len(researched)} driver families researched, {len(tested)} tested, {n_bench} benchmarks, "
+                      f"{len(researched)} driver families researched across {', '.join(dims) or 'no tagged dimension'}, {len(tested)} tested, {n_bench} benchmarks, "
                       f"{applied} scenarios applied ({domain})", FUNDAMENTALS_SEVERITY)
     plan = dfam.plan(goal or "", domain)
-    todo = [f for f in plan["families"] if f["family"] not in researched][:5]
+    gap_keys = {k for _d, fams in dfam.dimension_gaps(domain, researched) for k in fams}
+    todo = sorted([f for f in plan["families"] if f["family"] not in researched],
+                  key=lambda f: f["family"] not in gap_keys)[:5]      # the uncovered dimensions first
     hint = "; ".join(f"{f['family']} ({f['data'][0]}; search '{f['queries'][0]}')" for f in todo if f["data"] and f["queries"])
     detail = (f"the forecast does not yet account for the fundamentals that drive it ({domain}). Missing: "
               + "; ".join(missing) + ". " + (f"Families not covered yet: {hint}. " if hint else "")

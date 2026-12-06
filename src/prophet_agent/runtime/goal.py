@@ -749,7 +749,9 @@ def _repeat_of(name: str, args: Any, history: list[dict]) -> int | None:
     return None
 
 
-REPEAT_EXCERPT = 1500   # characters of an earlier result a repeated call is answered with
+REPEAT_EXCERPT = 6000   # characters of an earlier result a repeated call is answered with. Mission 18: Claude Code and Codex keep
+                        # a tool result verbatim in the child's context (research_notes/Agent loop durability); a lane that
+                        # re-sent a call here saw 1,500 characters of it and asked again (panel round 20261206-160415).
 
 
 def _repeat_obs(name: str, args: Any, history: list[dict], pos: int) -> dict:
@@ -3027,6 +3029,27 @@ def _own_progress(part: list[dict]) -> int:
                and not (isinstance(h.get("result"), dict) and h["result"].get("ok") is False))
 
 
+def _stall_settles(verdict: dict, history: list[dict]) -> str | None:
+    """The answer a stalled sub-agent ends met with, or None to end it partial.
+
+    Panel round 20261206-160415: 11 lanes ended partial on repeats. In each one the lane had researched its brief and
+    asked to finish; the evaluator then named one more item (the RBA's Table 5.1, a FRED page behind a block) and the lane
+    re-sent the call that had already failed to give it until the repeat rule stopped it, and its findings went back marked
+    incomplete. Claude Code and Codex hand back a child's work at its limit with what is missing stated; here a lane whose
+    stall evaluation judged the findings enough, or which had already asked to finish, ends met with the gap as its limits,
+    when its answer is written and every figure in it was printed by its own calls. A lane that never asked to finish and
+    is judged short stays partial."""
+    answer = str(verdict.get("answer") or "").strip()
+    if not answer or verdict.get("verdict") == "impossible":
+        return None
+    asked_to_finish = any(isinstance(h, dict) and h.get("kind") == "evaluation" for h in history)
+    if verdict.get("verdict") != "met" and not asked_to_finish:
+        return None
+    if _own_progress(history) < 1 or unverified(answer, history, ""):
+        return None
+    return answer
+
+
 def partial_report(history: list[dict], why: str, assessment: str = "", draft: str = "") -> str:
     """The report of a sub-agent that stopped before meeting its brief, from its own steps.
 
@@ -4317,6 +4340,12 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 # A sub-agent's report goes to the lead, not to the person: the lead's answer writer turned a stalled research
                 # lane into an S&P 500 forecast (round 20261201-100524, SPX a3). Its report is what it found, marked partial.
                 why = ("it kept repeating the same step (" + _stall_label(_run_of_same_result(history) or [obs]) + ")")
+                settled = _stall_settles(verdict, history)
+                if settled is not None:
+                    return {"status": "met", "iterations": i + 1, "evidence": history, "answer": settled,
+                            "criteria": verdict.get("criteria") or [], "findings": verdict.get("findings") or [],
+                            "figures": verdict.get("figures") or [],
+                            "limits": (f"stopped when {why[3:]}; still open: " + str(verdict.get("reason") or "")).strip()[:400]}
                 return {"status": "partial", "iterations": i + 1, "evidence": history, "criteria": verdict.get("criteria") or [],
                         "answer": partial_report(history, why, verdict.get("reason", ""), verdict.get("answer", "")),
                         "reason": "The analysis kept repeating the same step, so this report rests on what was found "

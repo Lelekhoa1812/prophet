@@ -415,6 +415,7 @@ class Store:
             self._fence(c, mission_id)
             c.execute("UPDATE missions SET status=?, updated=? WHERE id=?", (status, time.time(), mission_id))
             self._emit(c, mission_id, "mission.status", {"status": status})
+            _close_agents(c, mission_id, status)
 
     def set_budget(self, mission_id: str, budget: dict) -> None:
         with self._tx() as c:
@@ -516,6 +517,7 @@ class Store:
                           "WHERE id=?", (now, mid))
                 self._emit(c, mid, "mission.status", {"status": "interrupted",
                                                       "reason": "the runtime stopped before this mission finished"})
+                _close_agents(c, mid, "interrupted")
         # The record of who held the lease is kept: a runtime that stalled past its lease is still fenced by the database
         # check in _fence, and must not regain the mission's writes because a sweep ran on this store (round 6m).
         return ids
@@ -910,3 +912,36 @@ class LeaseBound:
                 finally:
                     store._caller = previous
         return bound
+
+
+# What an agent session still open when its mission reaches a status becomes. A mission that ended (any outcome) leaves no
+# agent working: owner, 2026-12-06, sub-agents and side agents read "Working" or "Not finished" under a closed mission. One
+# that stopped part way (interrupted, checkpoint) keeps its agents resumable.
+AGENT_CLOSE = {"completed": "partial", "partial": "partial", "impossible": "partial", "stalled": "partial",
+               "iteration_budget": "partial", "failed": "failed", "cancelled": "cancelled",
+               "outcome_unknown": "outcome_unknown", "interrupted": "checkpoint", "checkpoint": "checkpoint"}
+OPEN_AGENT = ("created", "running")
+
+
+def _close_agents(c, mission_id: str, status: str) -> None:
+    """Close the mission's agent sessions that are still open, in the caller's transaction, each with a status event that
+    says why. The lead's own session ("main") is closed with the mission's outcome by goal.py first, so it is normally
+    already closed here; a lead left open (a crash path) is closed the same way."""
+    to = AGENT_CLOSE.get(status)
+    if to is None:
+        return
+    try:
+        rows = c.execute(f"SELECT agent_id,status FROM child_agents WHERE mission_id=? AND status IN "
+                         f"({','.join('?' * len(OPEN_AGENT))})", (mission_id, *OPEN_AGENT)).fetchall()
+    except sqlite3.OperationalError:
+        return                          # a store without the agent tables
+    now = time.time()
+    for r in rows:
+        new = "completed" if (r["agent_id"] == "main" and status == "completed") else to
+        if r["status"] == "created" and new in ("partial", "checkpoint"):
+            new = "cancelled"           # never started: nothing to resume or report
+        c.execute("UPDATE child_agents SET status=?,updated=? WHERE mission_id=? AND agent_id=?",
+                  (new, now, mission_id, r["agent_id"]))
+        c.execute("INSERT INTO child_agent_events (mission_id,agent_id,kind,payload_json,created) VALUES (?,?,?,?,?)",
+                  (mission_id, r["agent_id"], "status", canonical({"from": r["status"], "to": new,
+                   "reason": f"the mission ended {status} before this agent reported"}), now))

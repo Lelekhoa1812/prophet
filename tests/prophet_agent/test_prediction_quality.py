@@ -183,6 +183,29 @@ def test_fundamentals_pass_when_every_finding_is_traced_and_scenarios_applied():
     # A benchmark's value must be written on the page it cites (round 232627): the SMP page states the 3.85 it records.
     sources = [call("web_fetch", {"url": f"https://www.rba.gov.au/{k}"},
                     text="The cash rate is assumed to be 3.85 per cent in 2027." if k == "smp" else "x") for k in
+               ("smp", "cpi", "labour", "gdp", "asx-tracker", "budget", "gpr", "confidence")]
+    test1 = call("control_lab", {"with_covariates": True, "past_covariates": [[1.0]]}, run_id="a" * 32)
+    test2 = call("sandbox_python", {"code": "import statsmodels.api as sm; m = sm.OLS(y, X).fit(); print(m.params)"},
+                 run_id="b" * 32)
+    findings = [F("monetary_policy", "researched", "https://www.rba.gov.au/smp"),
+                F("inflation", "tested", "a" * 32), F("labour_market", "tested", "b" * 32),
+                F("activity", "researched", "rba.gov.au/gdp"),
+                F("market_pricing", "researched", "https://www.rba.gov.au/asx-tracker"),
+                # Mission 18: the political, geopolitical and social dimensions are covered too
+                F("fiscal_policy", "researched", "https://www.rba.gov.au/budget"),
+                F("geopolitics", "researched", "https://www.rba.gov.au/gpr"),
+                F("sentiment", "researched", "https://www.rba.gov.au/confidence")]
+    bench = [{"source": "RBA SMP", "value": "3.85", "what": "cash rate 2027", "evidence": "https://www.rba.gov.au/smp"}]
+    scen = call("scenario_forecast", {"pack": "c" * 32, "scenarios": [{"name": "a"}, {"name": "b"}]},
+                end={"q10": 3.1, "q90": 4.6}, files=["out/scenario_forecast.png"])
+    hist = sources + [test1, test2, pack(MOVING), record(findings, bench), scen]
+    c = pq.check_fundamentals(hist, GOAL)
+    assert c["ok"], c["detail"]
+
+
+def test_mission18_economic_families_alone_do_not_cover_the_drivers():
+    sources = [call("web_fetch", {"url": f"https://www.rba.gov.au/{k}"},
+                    text="The cash rate is assumed to be 3.85 per cent in 2027." if k == "smp" else "x") for k in
                ("smp", "cpi", "labour", "gdp", "asx-tracker")]
     test1 = call("control_lab", {"with_covariates": True, "past_covariates": [[1.0]]}, run_id="a" * 32)
     test2 = call("sandbox_python", {"code": "import statsmodels.api as sm; m = sm.OLS(y, X).fit(); print(m.params)"},
@@ -194,9 +217,10 @@ def test_fundamentals_pass_when_every_finding_is_traced_and_scenarios_applied():
     bench = [{"source": "RBA SMP", "value": "3.85", "what": "cash rate 2027", "evidence": "https://www.rba.gov.au/smp"}]
     scen = call("scenario_forecast", {"pack": "c" * 32, "scenarios": [{"name": "a"}, {"name": "b"}]},
                 end={"q10": 3.1, "q90": 4.6}, files=["out/scenario_forecast.png"])
-    hist = sources + [test1, test2, pack(MOVING), record(findings, bench), scen]
-    c = pq.check_fundamentals(hist, GOAL)
-    assert c["ok"], c["detail"]
+    c = pq.check_fundamentals(sources + [test1, test2, pack(MOVING), record(findings, bench), scen], GOAL)
+    assert not c["ok"]
+    assert "political (one of fiscal_policy)" in c["detail"] and "geopolitical (one of geopolitics)" in c["detail"]
+    assert c["detail"].index("fiscal_policy (") < c["detail"].index("global_spillover ("), "uncovered dimensions first"
 
 
 def test_fundamentals_drop_evidence_no_call_produced_and_tests_that_measured_nothing():
