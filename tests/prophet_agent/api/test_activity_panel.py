@@ -130,3 +130,17 @@ def test_a_chart_saved_as_png_and_svg_is_listed_once(tmp_path, monkeypatch):
     assert names == ["fc.csv", "fc.png", "other.svg"]       # the PNG stands for its SVG twin; a different chart still shows
     shas = [f["sha256"] for g in got["files"] for f in g["files"] if f["name"] == "fc.png"]
     assert shas == ["aa"], "a chart rebuilt later in the same question replaces the earlier one"
+
+
+def test_mission17_the_session_view_shows_the_structured_report_status_and_messages(tmp_path):
+    from prophet_agent.runtime.agent_sessions import AgentSessions
+    client, service = _client(tmp_path)
+    mid = client.post("/api/missions", json={"goal": "What will the RBA cash rate be?"}).json()["id"]
+    service.wait(mid, timeout=20)
+    sessions = AgentSessions(service.store)
+    sessions.send(mid, "a1", "a2", {"text": "I have the May decision; take market pricing"}, idem_key="t-1")
+    s = client.get(f"/api/missions/{mid}/agents/a2").json()
+    assert s["report"]["state"] == "TASK_STATE_COMPLETED" and s["report"]["criteria"][0]["id"] == "C1"
+    assert s["session_status"] in ("completed", "partial")
+    assert s["messages"] == [{**s["messages"][0], "from": "a1", "to": "a2",
+                              "text": "I have the May decision; take market pricing"}]

@@ -1,19 +1,21 @@
-import { ArrowLeft, CheckCircle2, CircleAlert, Lightbulb, MessagesSquare, PanelRightClose, Wrench } from "lucide-react";
-import { useState } from "react";
-import { useAgentSession, type SessionEntry } from "../lib/activity";
+import { ArrowLeft, CheckCircle2, Circle, CircleAlert, CircleMinus, Lightbulb, ListChecks, Mail, MessagesSquare, PanelRightClose, Wrench } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { useAgentSession, type AgentMessage, type ReportCard, type SessionEntry } from "../lib/activity";
 import { humanise } from "../lib/format";
 import { cn } from "../lib/utils";
 import { agentName, agentNumber, stateOf, StateDot } from "./ActivityPanel";
 import { IconButton, Spinner } from "./ui";
 
-function Entry({ e }: { e: SessionEntry }) {
+// ``n`` is the entry's place in this agent's own session. The ledger index (e.step) of a parallel lane is a branch number
+// such as 401902, which means nothing to a reader.
+function Entry({ e, n }: { e: SessionEntry; n: number }) {
   if (e.role === "plan") {
     return (
       <li className="flex gap-2">
         <Lightbulb aria-hidden="true" className="mt-1 size-4 shrink-0 text-ember" />
         <div className="min-w-0 flex-1">
           <p className="text-micro font-semibold text-sand-2">
-            Step {e.step} · {e.action === "call_tool" && e.tool ? `calls ${humanise(e.tool)}` : humanise(e.action ?? "plan")}
+            Step {n} · {e.action === "call_tool" && e.tool ? `calls ${humanise(e.tool)}` : humanise(e.action ?? "plan")}
           </p>
           {e.rationale && <p className="text-caption whitespace-pre-wrap text-sand-0 [overflow-wrap:anywhere]">{e.rationale}</p>}
           {e.args && (
@@ -62,6 +64,78 @@ function Entry({ e }: { e: SessionEntry }) {
   );
 }
 
+const OUTCOME_LABEL: Record<string, string> = {
+  completed: "Every criterion met",
+  completed_with_limits: "Met, with criteria shown unavailable",
+  incomplete: "Some criteria still open",
+  failed: "Failed",
+};
+
+const CRITERION: Record<string, { label: string; icon: ReactNode }> = {
+  met: { label: "Met", icon: <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ok" /> },
+  unavailable: { label: "Unavailable", icon: <CircleMinus aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ember" /> },
+  not_met: { label: "Not met", icon: <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-bad" /> },
+  open: { label: "Open", icon: <Circle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-sand-2" /> },
+};
+
+// The structured report: the outcome, then each done-when criterion with the status its evidence supports.
+function ReportChecklist({ report }: { report: ReportCard }) {
+  return (
+    <div className="rounded-lg border border-sand-2/25 p-2">
+      <p className="mb-1 flex items-center gap-1.5 text-micro font-semibold text-sand-2">
+        <ListChecks aria-hidden="true" className="size-4" /> Done when · {OUTCOME_LABEL[report.outcome] ?? humanise(report.outcome)}
+      </p>
+      <ul className="grid gap-1.5">
+        {report.criteria.map((c) => {
+          const look = CRITERION[c.status] ?? CRITERION.open;
+          return (
+            <li key={c.id} className="flex gap-2">
+              {look.icon}
+              <div className="min-w-0 flex-1">
+                <p className="text-caption text-sand-0 [overflow-wrap:anywhere]">
+                  <span className="font-semibold">{c.id}</span> {c.text}
+                </p>
+                <p className="text-micro text-sand-2 [overflow-wrap:anywhere]">
+                  {look.label}
+                  {c.evidence ? ` · ${c.evidence}` : ""}
+                  {c.claimed ? ` · claimed ${humanise(c.claimed)} without evidence from its own steps` : ""}
+                </p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function who(id: string): string {
+  if (id === "main") return "Lead";
+  if (id.startsWith("side:")) return "Side request";
+  return `Sub-agent ${id.replace(/^a/, "")}`;
+}
+
+function Messages({ items, self }: { items: AgentMessage[]; self: string }) {
+  return (
+    <div>
+      <p className="mb-2 flex items-center gap-1.5 text-micro font-semibold text-sand-2">
+        <Mail aria-hidden="true" className="size-4" /> Messages ({items.length})
+      </p>
+      <ol className="grid gap-2">
+        {items.map((m) => (
+          <li key={m.seq} className="rounded-md bg-night-0 p-2">
+            <p className="text-micro font-semibold text-sand-2">
+              {m.from === self ? `To ${who(m.to)}` : `From ${who(m.from)}`}
+              {m.kind && m.kind !== "message" ? ` · ${humanise(m.kind)}` : ""}
+            </p>
+            <p className="text-caption whitespace-pre-wrap text-sand-1 [overflow-wrap:anywhere]">{m.text}</p>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 // One sub-agent in full: its brief, the report it returned, and its session in order (each plan, tool result, message read
 // from the board, and check).
 export function AgentSessionView({ missionId, agentId, onBack, onClose }: { missionId: string; agentId: string; onBack: () => void; onClose: () => void }) {
@@ -104,6 +178,7 @@ export function AgentSessionView({ missionId, agentId, onBack, onClose }: { miss
                 </>
               )}
             </div>
+            {session.report && session.report.criteria.length > 0 && <ReportChecklist report={session.report} />}
             {(session.answer || session.findings.length > 0) && (
               <div className="rounded-lg border border-sand-2/25 p-2">
                 <p className="mb-1 text-micro font-semibold text-sand-2">Report</p>
@@ -115,13 +190,14 @@ export function AgentSessionView({ missionId, agentId, onBack, onClose }: { miss
                 )}
               </div>
             )}
+            {session.messages && session.messages.length > 0 && <Messages items={session.messages} self={session.agent_id} />}
             <div>
               <p className="mb-2 text-micro font-semibold text-sand-2">Session ({session.entries.length} entries)</p>
               {session.entries.length === 0 ? (
                 <p className="text-micro text-sand-2">No steps yet.</p>
               ) : (
                 <ol className="grid gap-3">
-                  {session.entries.map((e, k) => <Entry key={`${e.step}-${k}`} e={e} />)}
+                  {session.entries.map((e, k) => <Entry key={`${e.step}-${k}`} e={e} n={session.entries.slice(0, k + 1).filter((x) => x.role === "plan").length} />)}
                 </ol>
               )}
             </div>

@@ -53,7 +53,15 @@ export type AgentSession = {
   answer: string;
   findings: string[];
   entries: SessionEntry[];
+  // Mission 17: the structured report (runtime/a2a.py), the durable session status and the agent's messages.
+  report?: ReportCard | null;
+  session_status?: string | null;
+  messages?: AgentMessage[];
 };
+
+export type Criterion = { id: string; text: string; status: "met" | "unavailable" | "not_met" | "open" | string; evidence?: string; claimed?: string };
+export type ReportCard = { state: string; outcome: string; criteria: Criterion[]; budget_used: Record<string, number> };
+export type AgentMessage = { seq: number; from: string; to: string; kind: string; text: string; created: number };
 
 // What the panel shows: a notebook (this round is its newest question) or one quick forecast.
 export type ActivityTarget = { kind: "notebook"; id: string } | { kind: "mission"; id: string };

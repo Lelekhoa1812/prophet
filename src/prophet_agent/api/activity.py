@@ -339,4 +339,53 @@ def agent_session(service, mission_id: str, agent_id: str) -> dict:
             "lane": bool(info.get("lane")),
             "status": _status(agent_id, report, _verdicts(steps), steps, mission["status"]),
             "answer": str((report or {}).get("answer") or "")[:8000],
-            "findings": (report or {}).get("findings") or [], "entries": entries}
+            "findings": (report or {}).get("findings") or [], "entries": entries,
+            # Mission 17 (audit: the view never read the session tables): the structured report, the durable session
+            # status and the messages this agent sent or received.
+            "report": _report_card((report or {}).get("report")),
+            "session_status": _session_status(store, mission_id, agent_id),
+            "messages": _agent_messages(store, mission_id, agent_id)}
+
+
+MESSAGES_SHOWN = 200
+
+
+def _report_card(report: Any) -> dict | None:
+    """The A2A-style report a sub-agent returned (runtime/a2a.py), trimmed for display; None for older reports."""
+    if not isinstance(report, dict) or not report.get("state"):
+        return None
+    crit = [{k: str(c.get(k) or "")[:300] for k in ("id", "text", "status", "evidence", "claimed") if c.get(k)}
+            for c in report.get("criteria") or [] if isinstance(c, dict)]
+    return {"state": report.get("state"), "outcome": report.get("outcome"), "criteria": crit[:6],
+            "budget_used": report.get("budget_used") or {}}
+
+
+def _session_status(store, mission_id: str, agent_id: str) -> str | None:
+    try:
+        with store.lock:
+            row = store.conn.execute("SELECT status FROM child_agents WHERE mission_id=? AND agent_id=?",
+                                     (mission_id, agent_id)).fetchone()
+    except Exception:  # noqa: BLE001 - a store from before agent sessions has no table
+        return None
+    return row[0] if row else None
+
+
+def _agent_messages(store, mission_id: str, agent_id: str) -> list[dict]:
+    """Messages between this agent and the lead or the other agents, oldest first (the newest MESSAGES_SHOWN)."""
+    try:
+        with store.lock:
+            rows = store.conn.execute(
+                "SELECT seq,sender,recipient,kind,body_json,created FROM child_agent_messages WHERE mission_id=? "
+                "AND (sender=? OR recipient=?) ORDER BY seq DESC LIMIT ?", (mission_id, agent_id, agent_id, MESSAGES_SHOWN)).fetchall()
+    except Exception:  # noqa: BLE001 - a store from before agent sessions has no table
+        return []
+    out = []
+    for r in reversed(rows):
+        try:
+            body = json.loads(r["body_json"])
+        except (TypeError, ValueError):
+            body = r["body_json"]
+        text = body.get("text") or body.get("message") or body.get("body") if isinstance(body, dict) else body
+        out.append({"seq": r["seq"], "from": r["sender"], "to": r["recipient"], "kind": r["kind"],
+                    "text": str(text if text is not None else body)[:2000], "created": r["created"]})
+    return out
