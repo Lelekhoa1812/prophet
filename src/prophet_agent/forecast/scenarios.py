@@ -106,6 +106,8 @@ def _step_of(value: Any, dates: list[str] | None, name: str, what: str, last: bo
     return hit[0]
 
 
+MAX_SCENARIO_TOTAL = 0.95   # the share the scenarios may hold together; the rest is the base case
+
 def validate(scenarios: Any, h: int, dates: list[str] | None, median: list[float] | None = None) -> list[dict]:
     """Checked scenarios: name, probability (each above 0, together at most 1), shift, shift_pct or hold_at, start and end
     (steps 1..h or dates in the forecast window), ramp, shift_sd, band_scale. Raises ValueError with the fix."""
@@ -185,6 +187,13 @@ def validate(scenarios: Any, h: int, dates: list[str] | None, median: list[float
     if total > 1 + 1e-9:
         raise ValueError(f"the scenario probabilities add to {total:.2f}; together they must be at most 1 (the rest is the "
                          "base case)")
+    # Panel round 20261206-194609 (GOLD): two weights (11.7 % and 88.3 %) were scaled to sum to 1.0 after a third was dropped, so
+    # "the base-case probability is therefore 0 %" reached the answer. Scenarios are departures from the base forecast, not a
+    # partition of the outcomes: one that holds nearly all the weight is the base case, which the base forecast already carries.
+    if total > MAX_SCENARIO_TOTAL + 1e-9:
+        raise ValueError(f"the scenario probabilities add to {total:.2f}, which leaves no base case; keep them at most "
+                         f"{MAX_SCENARIO_TOTAL:.2f} together. A scenario that holds nearly all the weight is the base case the base "
+                         "forecast already carries: drop it, or lower the weights so the departures from the base add to less")
     names = [s["name"].lower() for s in out]
     if len(set(names)) != len(names):
         raise ValueError("each scenario needs its own name")

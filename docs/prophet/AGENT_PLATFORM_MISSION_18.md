@@ -65,9 +65,9 @@ sessions under finished missions: none open. SPX took 80.7 minutes (14 lanes), t
   that threshold, and "dropped to keep total ≤ 1" about scenario weights. `answer_market_price` could replace a wrong figure
   by a liquid price but not remove one with no liquid price; it now does. `answer_total_withheld` read a probability bound
   written as "total ≤ 1" as a total of the measure; it no longer does.
-- Not repaired: the scenario set in that answer was two weights summing to 1.0 (11.7 % recession, 88.3 % "higher rates") with a
-  base case of 0 %. `scenario_forecast` accepts any total up to 1. Whether to reserve a base-case share is a modelling
-  decision, left open below.
+- The scenario set in that answer was two weights summing to 1.0 (11.7 % recession, 88.3 % "higher rates") with a base case of
+  0 %. `scenario_forecast` now refuses a total above 0.95 (`MAX_SCENARIO_TOTAL`) and says that a scenario holding nearly all
+  the weight is the base case the base forecast already carries. The 5 % floor is a judgement, not a measured value.
 
 Console audit on the live app (same session): a tab left on a deleted notebook sent 500 activity requests that answered 404
 (pollers now stop on 404/410, `ApiError`); Settings took up to 11.7 s each time its 60 s data-size cache lapsed (297,000
@@ -82,7 +82,7 @@ market sentence now asks for matching direction before it says "agrees".
 - Measure the next panel rounds: lane met share, partial reasons, dimension coverage in answers.
 - Workspace use in live runs (Mission 17, 3d): still zero rows.
 - EPL round time (69.6 minutes with 21 lanes).
-- Scenario sets with no base-case share (GOLD, round 194609): decide whether `scenario_forecast` reserves a minimum base share.
+- Measure whether the 0.95 scenario total refuses sets that the planner then fails to repair (extra lane or lead steps).
 - web_research lanes that re-send the same family with reordered queries (AURATE a4, 16 calls): every call returned unrelated
   pages for `site:abs.gov.au` queries. The research digest now carries `site_misses`: each site asked for that gave no source,
   with the advice to read an address on it with web_fetch (`_site_misses`). No primary-page registry exists for Australian

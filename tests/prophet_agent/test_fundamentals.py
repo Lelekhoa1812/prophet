@@ -254,3 +254,13 @@ def test_a_scenario_end_after_the_horizon_holds_the_shift_and_one_before_start_i
     assert held[0].get("end") in (None, 8)
     with pytest.raises(ValueError, match="end must be a step"):
         sc.validate([dict(base, end=1)], 8, None)
+
+
+def test_scenarios_that_hold_the_whole_distribution_leave_no_base_case_and_are_refused():
+    """Panel round 20261206-194609 (GOLD): 11.7 % and 88.3 % summed to 1.0, so the answer said the base case was 0 %."""
+    two = [{"name": "recession", "probability": 0.117, "shift": -1, "evidence": "recession_probability step 9"},
+           {"name": "higher rates", "probability": 0.883, "shift": -2, "evidence": "prediction_markets step 3"}]
+    with pytest.raises(ValueError, match="leaves no base case"):
+        sc.validate(two, 5, None)
+    two[1]["probability"] = 0.8
+    assert [s["name"] for s in sc.validate(two, 5, None)] == ["recession", "higher rates"]
