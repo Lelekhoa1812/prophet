@@ -1,0 +1,16 @@
+[
+ "| Real rates | US 10-yr real yield (DFII10) 2.79\u20132.91% (2026-12-04) | Yes | Won: MASE gain 0.12, monthly-change correlation \u20130.31 |",
+ "| US dollar | Broad dollar index (DTWEXBGS) 119.2 (2026-11-30) | Yes | Won: MASE gain 0.08, correlation \u20130.28 |",
+ "| Inflation expectations | 5-yr breakeven (T5YIE) 2.12%, 10-yr (T10YIE) 2.11% (2026-12-04) | Yes | Won: MASE gain 0.05, correlation +0.19 |",
+ "| Central bank demand | Q3 2026 net purchases 321 t; Oct 2026 40 t (7th straight monthly gain); YTD 675 t (+6% vs 2025) | Researched (not a covariate) | Structural demand floor; each 100 t/yr historically ~$50\u2013100/oz support |",
+ "| Geopolitics | GPR index 3-mo change \u20136.71 (low regime, 11th percentile) | Researched | Asymmetric upside on spikes: event study shows +$100\u2013300/oz during escalation |",
+ "The driver scan was run and confirmed real rates, the dollar and inflation expectations as measured covariates that improved accuracy; central bank demand, geopolitics, investment flows and supply were researched but not usable as covariates.",
+ "| Economic | US real yields | 10-yr TIPS yield 2.79\u20132.91% (FRED `DFII10`, 2026-12-04) | Higher real yields \u2192 higher opportunity cost \u2192 lower gold | Down | Yes (covariate, MASE gain 0.12) |",
+ "| Economic | US dollar | Broad index 119.2 (FRED `DTWEXBGS`, 2026-11-30) | Stronger dollar \u2192 gold cheaper in other currencies \u2192 lower demand | Down | Yes (covariate, MASE gain 0.08) |",
+ "| Economic | Inflation expectations | 5-yr breakeven 2.12%, 10-yr 2.11% (FRED `T5YIE`/`T10YIE`, 2026-12-04) | Higher breakevens \u2192 inflation hedge demand \u2192 higher gold | Up | Yes (covariate, MASE gain 0.05) |",
+ "| Geopolitical | Geopolitical risk (GPR) | 3-mo change \u20136.71, low regime (risk_regime step 20, 2026-12-11) | Escalation spikes \u2192 safe-haven demand \u2192 higher gold | Up (tail) | Scenario (shift +12%, prob. 15%, judgement) |",
+ "| Industrial | Central bank buying | Q3 2026 321 t, Oct 40 t, YTD 675 t (WGC, 2026-12-01/03) | Sustained official buying \u2192 structural demand floor | Up | Researched (not a covariate) |",
+ "| Geopolitical escalation (tariffs/conflict) | 15% | Judgement (GPR low but asymmetric upside) | +12% |",
+ "Driver scan (written by code from the stored scan): 15 outside drivers across 7 families (real rates, us dollar, inflation, risk appetite, investment flows, monetary policy, fiscal policy) were each added to the forecast model as a covariate, shifted one period so it was known at the origin, and scored on 11 past windows (horizon 12) against the same model without it. A negative gain means the driver made the forecast worse. The false-discovery correction spans all 15 drivers (measured on the series' own history).",
+ "Not scored: USEPUINDXM (not scored: this scan does not load point-in-time EPU vintages)."
+]

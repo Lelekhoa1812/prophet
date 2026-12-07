@@ -1,0 +1,358 @@
+[
+ {
+  "kind": "tool",
+  "tool": "driver_scan",
+  "args": {},
+  "result": {
+   "scored": [
+    {
+     "family": "monetary_policy",
+     "id": "DGS10",
+     "decision": "harmful"
+    },
+    {
+     "family": "financial_conditions",
+     "id": "T10Y2Y",
+     "decision": "no evidence"
+    },
+    {
+     "family": "volatility",
+     "id": "VIXCLS",
+     "decision": "no evidence"
+    },
+    {
+     "family": "flows_positioning",
+     "id": "DTWEXBGS",
+     "decision": "harmful"
+    },
+    {
+     "family": "inflation",
+     "id": "DCOILBRENTEU",
+     "decision": "harmful"
+    },
+    {
+     "family": "financial_conditions",
+     "id": "BAA10Y",
+     "decision": "harmful"
+    },
+    {
+     "family": "inflation",
+     "id": "CPIAUCSL",
+     "decision": "harmful"
+    },
+    {
+     "family": "activity",
+     "id": "UNRATE",
+     "decision": "harmful"
+    },
+    {
+     "family": "activity",
+     "id": "INDPRO",
+     "decision": "no evidence"
+    },
+    {
+     "family": "flows_positioning",
+     "id": "UMCSENT",
+     "decision": "no evidence"
+    },
+    {
+     "family": "activity",
+     "id": "CFNAI",
+     "decision": "harmful"
+    }
+   ]
+  },
+  "full": {
+   "drivers": [
+    {
+     "family": "monetary_policy",
+     "id": "DGS10",
+     "label": "US 10-year Treasury yield (daily)",
+     "verdict": {
+      "decision": "harmful",
+      "mase_gain_pct": -5.13,
+      "wins": 3,
+      "folds": 9
+     }
+    },
+    {
+     "family": "financial_conditions",
+     "id": "T10Y2Y",
+     "label": "US 10-year less 2-year yield (daily)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": -6.78,
+      "wins": 5,
+      "folds": 9
+     }
+    },
+    {
+     "family": "volatility",
+     "id": "VIXCLS",
+     "label": "CBOE VIX, S&P 500 30-day implied volatility (daily)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": -10.64,
+      "wins": 5,
+      "folds": 9
+     }
+    },
+    {
+     "family": "flows_positioning",
+     "id": "DTWEXBGS",
+     "label": "US dollar broad trade-weighted index (daily)",
+     "verdict": {
+      "decision": "harmful",
+      "mase_gain_pct": -17.89,
+      "wins": 2,
+      "folds": 9
+     }
+    },
+    {
+     "family": "inflation",
+     "id": "DCOILBRENTEU",
+     "label": "Brent crude oil price (daily)",
+     "verdict": {
+      "decision": "harmful",
+      "mase_gain_pct": -7.95,
+      "wins": 2,
+      "folds": 9
+     }
+    },
+    {
+     "family": "financial_conditions",
+     "id": "BAA10Y",
+     "label": "Moody's Baa corporate yield less 10-year Treasury (daily)",
+     "verdict": {
+      "decision": "harmful",
+      "mase_gain_pct": -17.83,
+      "wins": 2,
+      "folds": 9
+     }
+    },
+    {
+     "family": "inflation",
+     "id": "CPIAUCSL",
+     "label": "US consumer price index (monthly)",
+     "verdict": {
+      "decision": "harmful",
+      "mase_gain_pct": -7.84,
+      "wins": 3,
+      "folds": 9
+     }
+    },
+    {
+     "family": "activity",
+     "id": "UNRATE",
+     "label": "US unemployment rate (monthly)",
+     "verdict": {
+      "decision": "harmful",
+      "mase_gain_pct": -14.96,
+      "wins": 4,
+      "folds": 9
+     }
+    },
+    {
+     "family": "activity",
+     "id": "INDPRO",
+     "label": "US industrial production (monthly)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": -0.28,
+      "wins": 4,
+      "folds": 9
+     }
+    },
+    {
+     "family": "flows_positioning",
+     "id": "UMCSENT",
+     "label": "University of Michigan consumer sentiment (monthly)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": -1.82,
+      "wins": 4,
+      "folds": 9
+     }
+    },
+    {
+     "family": "activity",
+     "id": "CFNAI",
+     "label": "Chicago Fed national activity index (monthly)",
+     "verdict": {
+      "decision": "harmful",
+      "mase_gain_pct": -7.54,
+      "wins": 5,
+      "folds": 9
+     }
+    }
+   ]
+  }
+ },
+ {
+  "kind": "tool",
+  "tool": "risk_regime",
+  "args": {},
+  "result": {
+   "indices": [
+    {
+     "index": "epu_us",
+     "label": "economic policy uncertainty, United States (Baker-Bloom-Davis EPU)",
+     "month": "2026-11",
+     "value": 185.91,
+     "percentile_10y": 0.73,
+     "regime": "high",
+     "change_3m": 12.55
+    },
+    {
+     "index": "gpr",
+     "label": "geopolitical risk, global (Caldara-Iacoviello GPR)",
+     "month": "2026-11",
+     "value": 119.04,
+     "percentile_10y": 0.59,
+     "regime": "mid",
+     "change_3m": -6.71
+    },
+    {
+     "index": "gpr_threats",
+     "label": "geopolitical threats (GPR threats)",
+     "month": "2026-11",
+     "value": 133.37,
+     "percentile_10y": 0.57,
+     "regime": "mid",
+     "change_3m": -5.65
+    },
+    {
+     "index": "gpr_acts",
+     "label": "geopolitical acts (GPR acts)",
+     "month": "2026-11",
+     "value": 113.27,
+     "percentile_10y": 0.69,
+     "regime": "high",
+     "change_3m": -14.01
+    },
+    {
+     "index": "epu_global",
+     "label": "economic policy uncertainty, global (GDP-weighted EPU)",
+     "month": "2026-07",
+     "value": 241.69,
+     "percentile_10y": 0.6,
+     "regime": "mid",
+     "change_3m": -100.74
+    },
+    {
+     "index": "gpr_usa",
+     "label": "geopolitical risk, United States (GPR country index)",
+     "month": "2026-11",
+     "value": 3.11,
+     "percentile_10y": 0.66,
+     "regime": "mid",
+     "change_3m": -0.12
+    }
+   ],
+   "event_studies": [
+    {
+     "index": "epu_us",
+     "measured": false,
+     "reason": "this study does not load historical epu_us vintages; release timing or revisions are not verified"
+    },
+    {
+     "index": "gpr",
+     "measured": false,
+     "reason": "this study does not load historical gpr vintages; release timing or revisions are not verified"
+    }
+   ]
+  }
+ },
+ {
+  "kind": "tool",
+  "tool": "event_calendar",
+  "args": {},
+  "result": {
+   "ahead": [
+    "2026-12-09 FOMC decision, 2026-12-09 [official]",
+    "2027-01-10 US-China tariff truce runs to 10 Jan 2027 [third_party]",
+    "2027-01-27 FOMC decision, 2027-01-27 [media]",
+    "2027-03-17 FOMC decision, 2027-03-17 [media]",
+    "2027-04-28 FOMC decision, 2027-04-28 [media]",
+    "2027-06-09 FOMC decision, 2027-06-09 [media]",
+    "2027-07-28 FOMC decision, 2027-07-28 [media]",
+    "2027-09-15 FOMC decision, 2027-09-15 [media]",
+    "2027-10-27 FOMC decision, 2027-10-27 [media]",
+    "2027-11-17 FOMC decision, 2027-11-17 [media]"
+   ],
+   "recent": [
+    "2026-11-03 US midterm elections: Democrats won the House [media]: Democrats won the House; Senate result not verified",
+    "2026-10-28 FOMC decision, 2026-10-28 [official]: range held 3.75-4.00%, vote 10-2 (two preferred +25 bp)"
+   ],
+   "calendar_version": "2026-11-30_01",
+   "target": "SPX"
+  }
+ },
+ {
+  "kind": "tool",
+  "tool": "recession_probability",
+  "args": {},
+  "result": {
+   "model": "NFCI",
+   "models": {
+    "NFCI": {
+     "base_rate": 0.221,
+     "probability": 0.117,
+     "usable": true,
+     "labels_used": 533,
+     "recessions_in_labels": 118
+    }
+   }
+  }
+ },
+ {
+  "kind": "tool",
+  "tool": "scenario_forecast",
+  "args": {
+   "pack": "135d721edab94add9c80451e37556395",
+   "scenarios": [
+    {
+     "evidence": "Polymarket US recession by end of 2027 34.5% (bid 0.34/ask 0.35; volume 66; 951); sub-agent a15 report; https://polymarket.com/event/us-recession-by-end-of-2027-20260807185409760",
+     "name": "US recession in 2027",
+     "probability": 0.345,
+     "probability_source": "market",
+     "shift_pct": -15
+    },
+    {
+     "evidence": "sub-agent a11 report",
+     "name": "Geopolitical escalation (Taiwan conflict)",
+     "probability": 0.03,
+     "probability_source": "judgement",
+     "shift_pct": -8,
+     "why": "No matching market probability was retrieved for this event and horizon; this is a judgement."
+    },
+    {
+     "evidence": "sub-agent a11 report",
+     "name": "US-China tariff escalation",
+     "probability": 0.02,
+     "probability_source": "judgement",
+     "shift_pct": -5,
+     "why": "No matching market probability was retrieved for this event and horizon; this is a judgement."
+    },
+    {
+     "evidence": "2027' Yes price 96.2% as of 2026-12-07; sub-agent a11 report",
+     "name": "Middle East escalation",
+     "probability": 0.038,
+     "probability_source": "judgement",
+     "shift_pct": -4,
+     "why": "No matching market probability was retrieved for this event and horizon; this is a judgement."
+    },
+    {
+     "evidence": "Polymarket Russia/Ukraine conflict 'December 31; 2027' Yes price 66.5% as of 2026-12-07; sub-agent a11 report; https://polymarket.com/event/russia-x-ukraine-peace-parlay",
+     "name": "Russia/Ukraine conflict continuation",
+     "probability": 0.006,
+     "probability_source": "market",
+     "shift_pct": -3
+    }
+   ]
+  },
+  "result": {
+   "ok": true
+  }
+ }
+]

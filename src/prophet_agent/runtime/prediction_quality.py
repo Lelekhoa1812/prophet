@@ -23,7 +23,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from prophet_agent.runtime import contracts
+from prophet_agent.runtime import contracts, driver_quality
 from prophet_agent.runtime.contracts import _check, _ok_result
 
 FLAT_STRATEGIES = 4
@@ -1117,12 +1117,15 @@ def check_fundamentals(history: Any, goal: str = "") -> dict | None:
         except ValueError:
             continue
     untraced = [f"{f['family']}: {f['evidence'][:60]}" for f in findings.values() if not _traced(f["evidence"], texts)]
-    good = [f for f in findings.values() if _traced(f["evidence"], texts)]
+    # Mission 19 (AURATE 368e2665: five of fourteen "researched" families were recorded as not retrieved): a record whose signal
+    # says it was not retrieved, blocked or unavailable is a gap the answer names, not research.
+    good = [f for f in findings.values() if _traced(f["evidence"], texts) and not driver_quality.is_empty_finding(f)]
     # driver_scan rows are tested by construction (each one is a control-lab run of the driver against the target), and a
     # market_benchmark result is a market-implied benchmark read from its source (owner decision 2026-11-28: the harness runs
     # both, so their results count without a hand-written driver_map record).
     scanned = _scanned_families(flat)
-    researched = sorted({f["family"] for f in good} | scanned | _read_families(flat, domain))
+    read = _read_families(flat, domain)
+    researched = sorted({f["family"] for f in good} | scanned | read)
     tested = sorted({f["family"] for f in good if f["kind"] == "tested" and _traced(f["evidence"], test_texts)} | scanned)
     end = data_end(history)
     bench_status = {k: trace_benchmark(b, history, end)["status"] for k, b in benches.items()}
@@ -1150,6 +1153,7 @@ def check_fundamentals(history: Any, goal: str = "") -> dict | None:
         missing.append(f"families tested against the target: {len(tested)} of {minimum['tested']} (score the driver "
                        "series as covariates with control_lab with_covariates or backtest_series, or a lead-lag or "
                        "regression cell, and give that call's run id as the evidence)")
+    missing.extend(driver_quality.depth_gaps(domain, driver_quality.quantified_families(good, scanned, read), researched))
     gaps = dfam.dimension_gaps(domain, researched)
     if gaps:
         missing.append("driver dimensions with no traced research: " + "; ".join(
@@ -1164,7 +1168,7 @@ def check_fundamentals(history: Any, goal: str = "") -> dict | None:
                        "policy and geopolitical risks with a probability and a shift, and run scenario_forecast on the "
                        "pack)" + _scenario_skeleton(flat))
     if not missing:
-        dims = sorted({dfam.DIMENSION[k] for k in researched if k in dfam.DIMENSION})
+        dims = sorted({dfam.dimension_of(k) for k in researched})
         return _check("fundamentals_covered", True,
                       f"{len(researched)} driver families researched across {', '.join(dims) or 'no tagged dimension'}, {len(tested)} tested, {n_bench} benchmarks, "
                       f"{applied} scenarios applied ({domain})", FUNDAMENTALS_SEVERITY)
@@ -1205,6 +1209,16 @@ def _read_families(flat: list[dict], domain: str) -> set[str]:
             if any(isinstance(r, dict) and str(r.get("index", "")).startswith("gpr") and r.get("month") and r.get("value") is not None
                    for r in rows):
                 out.add("geopolitics")
+    # Mission 19 (AURATE 368e2665 read Australia's policy uncertainty at the 90th percentile of ten years and wrote no political driver
+    # from it): a dated reading of an economic policy uncertainty index is the political dimension's first data hint, like the GPR
+    # reading is the geopolitical one. Read by construction, not a test against the target.
+    for h in flat if domain != "sports_league" else []:
+        res = _ok_result(h, "risk_regime")
+        full = h.get("full") if isinstance(h.get("full"), dict) else res
+        rows = (full.get("indices") if isinstance(full, dict) else None) or (res.get("indices") if isinstance(res, dict) else None) or []
+        if any(isinstance(r, dict) and str(r.get("index", "")).startswith("epu") and r.get("month") and r.get("value") is not None
+               for r in rows):
+            out.add("policy_uncertainty")
     if domain == "equity_index":
         for h in flat:
             res = _ok_result(h, "official_series")
@@ -3258,6 +3272,10 @@ def prediction_checks(history: Any, goal: str = "", answer: str = "") -> list[di
              lambda: check_combination_stated(answer, history), lambda: check_league_backtest_stated(answer, history),
              lambda: check_calibration_stated(answer, history), lambda: check_scenarios_traced(answer, history),
              lambda: check_risk_stated(answer, history), lambda: check_combination_claims(answer, history),
+             lambda: driver_quality.check_driver_test_claims(answer, history),
+             lambda: driver_quality.check_risk_readings(answer, history),
+             lambda: driver_quality.check_release_figures(answer, history),
+             lambda: driver_quality.check_scenario_depth(history),
              lambda: check_members_stated(answer, history), lambda: check_newest_series(history),
              lambda: check_series_column(history, goal), lambda: check_forecast_table(answer, history))
     for fn in calls:

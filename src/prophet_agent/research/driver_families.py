@@ -88,6 +88,10 @@ DOMAINS: dict[str, dict[str, Any]] = {
             _f("fixture_load", "remaining schedule strength, European games, congestion",
                ["remaining fixtures with opponent strength", "European competition calendar"],
                ["{target} fixture difficulty remaining schedule", "{target} Champions League fixture congestion"]),
+            _f("regulation_finance", "squad cost rules, ownership and financial sanctions, broadcast income: what limits a club's "
+                                     "squad and can cost points",
+               ["Premier League squad cost ratio and compliance dates", "published club accounts and open sanction cases"],
+               ["Premier League squad cost ratio rules 2026/27 clubs at risk", "{target} points deduction financial rules"]),
         ],
         "benchmarks": ["bookmaker outright odds (title, top four, relegation), overround removed",
                        "published model projections (Opta supercomputer, FiveThirtyEight-style ratings, ClubElo)"],
@@ -206,7 +210,34 @@ DIMENSION = {
     "commodities_energy": "industrial", "central_bank_buying": "industrial", "price_and_supply": "industrial",
     "sentiment": "social", "risk_appetite": "social", "flows_positioning": "social", "investment_flows": "social",
     "volatility": "social",
+    # Mission 19: a risk_regime reading of the policy-uncertainty index is the political dimension's own first data hint; the
+    # Premier League's squad cost rules, ownership and sanctions are the regulatory (political) driver of a league table.
+    "policy_uncertainty": "political", "regulation_finance": "political",
 }
+_OTHER_DIMENSION = (("geopolit", "geopolitical"), ("sanction", "geopolitical"), ("tariff", "geopolitical"), ("war", "geopolitical"),
+                    ("fiscal", "political"), ("budget", "political"), ("election", "political"), ("regulat", "political"),
+                    ("policy_uncert", "political"), ("supply", "industrial"), ("commodit", "industrial"), ("industr", "industrial"),
+                    ("central_bank_b", "industrial"), ("structur", "industrial"), ("sentiment", "social"), ("confidence", "social"),
+                    ("flow", "social"), ("position", "social"), ("demograph", "social"))
+
+
+def dimension_of(family: str) -> str:
+    """The dimension of a family key; an 'other:<name>' key is read by the words in its name, economic when none matches."""
+    if family in DIMENSION:
+        return DIMENSION[family]
+    name = family.split(":", 1)[-1].lower()
+    if name in DIMENSION:
+        return DIMENSION[name]
+    for word, dim in _OTHER_DIMENSION:
+        if word in name:
+            return dim
+    return "economic"
+
+
+# Families a finished answer must have quantified (a traced reading with a figure and a date, a scan row, or a reading a data
+# tool took from its source), by domain. Mission 11's ship gate asks for four; a league table is held to three.
+QUANTIFIED_MINIMUM = {"policy_rate": 4, "labour_market": 4, "precious_metal": 4, "equity_index": 4, "currency": 4, "commodity": 4,
+                      "sports_league": 3, "general": 3}
 REQUIRED_DIMENSIONS = ("economic", "political", "geopolitical")
 EITHER_DIMENSIONS = ("industrial", "social")
 
@@ -217,7 +248,7 @@ def dimension_gaps(domain: str, researched: list[str] | set[str]) -> list[tuple[
     if domain == "sports_league" or domain not in DOMAINS:
         return []
     keys = [f["key"] for f in DOMAINS[domain]["families"]]
-    have = {DIMENSION.get(k) for k in researched}
+    have = {dimension_of(k) for k in researched}
     gaps: list[tuple[str, list[str]]] = []
     for dim in REQUIRED_DIMENSIONS:
         fams = [k for k in keys if DIMENSION.get(k) == dim]

@@ -1,0 +1,408 @@
+[
+ {
+  "kind": "tool",
+  "tool": "driver_scan",
+  "args": {},
+  "result": {
+   "scored": [
+    {
+     "family": "real_rates",
+     "id": "DFII10",
+     "decision": "no evidence"
+    },
+    {
+     "family": "us_dollar",
+     "id": "DTWEXBGS",
+     "decision": "harmful"
+    },
+    {
+     "family": "inflation",
+     "id": "T10YIE",
+     "decision": "no evidence"
+    },
+    {
+     "family": "risk_appetite",
+     "id": "VIXCLS",
+     "decision": "harmful"
+    },
+    {
+     "family": "inflation",
+     "id": "DCOILBRENTEU",
+     "decision": "no evidence"
+    },
+    {
+     "family": "risk_appetite",
+     "id": "GVZCLS",
+     "decision": "harmful"
+    },
+    {
+     "family": "investment_flows",
+     "id": "M2SL",
+     "decision": "no evidence"
+    },
+    {
+     "family": "risk_appetite",
+     "id": "BAA10Y",
+     "decision": "harmful"
+    },
+    {
+     "family": "monetary_policy",
+     "id": "FEDFUNDS",
+     "decision": "no evidence"
+    },
+    {
+     "family": "monetary_policy",
+     "id": "T10Y2Y",
+     "decision": "harmful"
+    },
+    {
+     "family": "inflation",
+     "id": "CPIAUCSL",
+     "decision": "no evidence"
+    },
+    {
+     "family": "monetary_policy",
+     "id": "WALCL",
+     "decision": "no evidence"
+    },
+    {
+     "family": "real_rates",
+     "id": "THREEFYTP10",
+     "decision": "harmful"
+    },
+    {
+     "family": "inflation",
+     "id": "T5YIFR",
+     "decision": "no evidence"
+    },
+    {
+     "family": "fiscal_policy",
+     "id": "GFDEGDQ188S",
+     "decision": "no evidence"
+    }
+   ]
+  },
+  "full": {
+   "drivers": [
+    {
+     "family": "real_rates",
+     "id": "DFII10",
+     "label": "US 10-year real yield, TIPS (daily)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": -2.29,
+      "wins": 7,
+      "folds": 11
+     }
+    },
+    {
+     "family": "us_dollar",
+     "id": "DTWEXBGS",
+     "label": "US dollar broad trade-weighted index (daily)",
+     "verdict": {
+      "decision": "harmful",
+      "mase_gain_pct": -6.61,
+      "wins": 5,
+      "folds": 10
+     }
+    },
+    {
+     "family": "inflation",
+     "id": "T10YIE",
+     "label": "US 10-year breakeven inflation (daily)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": -0.45,
+      "wins": 7,
+      "folds": 11
+     }
+    },
+    {
+     "family": "risk_appetite",
+     "id": "VIXCLS",
+     "label": "CBOE VIX, S&P 500 30-day implied volatility (daily)",
+     "verdict": {
+      "decision": "harmful",
+      "mase_gain_pct": -8.75,
+      "wins": 4,
+      "folds": 12
+     }
+    },
+    {
+     "family": "inflation",
+     "id": "DCOILBRENTEU",
+     "label": "Brent crude oil price (daily)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": -6.17,
+      "wins": 6,
+      "folds": 12
+     }
+    },
+    {
+     "family": "risk_appetite",
+     "id": "GVZCLS",
+     "label": "CBOE gold volatility index (daily)",
+     "verdict": {
+      "decision": "harmful",
+      "mase_gain_pct": -8.59,
+      "wins": 3,
+      "folds": 9
+     }
+    },
+    {
+     "family": "investment_flows",
+     "id": "M2SL",
+     "label": "US M2 money stock (monthly)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": -2.56,
+      "wins": 5,
+      "folds": 12
+     }
+    },
+    {
+     "family": "risk_appetite",
+     "id": "BAA10Y",
+     "label": "Moody's Baa corporate yield less 10-year Treasury (daily)",
+     "verdict": {
+      "decision": "harmful",
+      "mase_gain_pct": -8.35,
+      "wins": 4,
+      "folds": 12
+     }
+    },
+    {
+     "family": "monetary_policy",
+     "id": "FEDFUNDS",
+     "label": "US federal funds rate (monthly)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": -8.05,
+      "wins": 7,
+      "folds": 12
+     }
+    },
+    {
+     "family": "monetary_policy",
+     "id": "T10Y2Y",
+     "label": "US 10-year less 2-year yield (daily)",
+     "verdict": {
+      "decision": "harmful",
+      "mase_gain_pct": -8.16,
+      "wins": 6,
+      "folds": 12
+     }
+    },
+    {
+     "family": "inflation",
+     "id": "CPIAUCSL",
+     "label": "US consumer price index (monthly)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": -3.77,
+      "wins": 5,
+      "folds": 12
+     }
+    },
+    {
+     "family": "monetary_policy",
+     "id": "WALCL",
+     "label": "Federal Reserve total assets (weekly)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": -0.18,
+      "wins": 7,
+      "folds": 11
+     }
+    },
+    {
+     "family": "real_rates",
+     "id": "THREEFYTP10",
+     "label": "US 10-year Treasury term premium, ACM (daily)",
+     "verdict": {
+      "decision": "harmful",
+      "mase_gain_pct": -9.27,
+      "wins": 4,
+      "folds": 12
+     }
+    },
+    {
+     "family": "inflation",
+     "id": "T5YIFR",
+     "label": "US 5-year, 5-year forward inflation expectation (daily)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": -2.03,
+      "wins": 7,
+      "folds": 11
+     }
+    },
+    {
+     "family": "fiscal_policy",
+     "id": "GFDEGDQ188S",
+     "label": "US federal debt as a share of GDP (quarterly)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": -2.3,
+      "wins": 5,
+      "folds": 12
+     }
+    }
+   ]
+  }
+ },
+ {
+  "kind": "tool",
+  "tool": "risk_regime",
+  "args": {},
+  "result": {
+   "indices": [
+    {
+     "index": "gpr",
+     "label": "geopolitical risk, global (Caldara-Iacoviello GPR)",
+     "month": "2026-11",
+     "value": 119.04,
+     "percentile_10y": 0.59,
+     "regime": "mid",
+     "change_3m": -6.71
+    },
+    {
+     "index": "gpr_threats",
+     "label": "geopolitical threats (GPR threats)",
+     "month": "2026-11",
+     "value": 133.37,
+     "percentile_10y": 0.57,
+     "regime": "mid",
+     "change_3m": -5.65
+    },
+    {
+     "index": "gpr_acts",
+     "label": "geopolitical acts (GPR acts)",
+     "month": "2026-11",
+     "value": 113.27,
+     "percentile_10y": 0.69,
+     "regime": "high",
+     "change_3m": -14.01
+    },
+    {
+     "index": "epu_global",
+     "label": "economic policy uncertainty, global (GDP-weighted EPU)",
+     "month": "2026-07",
+     "value": 241.69,
+     "percentile_10y": 0.6,
+     "regime": "mid",
+     "change_3m": -100.74
+    },
+    {
+     "index": "epu_us",
+     "label": "economic policy uncertainty, United States (Baker-Bloom-Davis EPU)",
+     "month": "2026-11",
+     "value": 185.91,
+     "percentile_10y": 0.73,
+     "regime": "high",
+     "change_3m": 12.55
+    },
+    {
+     "index": "gpr_usa",
+     "label": "geopolitical risk, United States (GPR country index)",
+     "month": "2026-11",
+     "value": 3.11,
+     "percentile_10y": 0.66,
+     "regime": "mid",
+     "change_3m": -0.12
+    }
+   ],
+   "event_studies": [
+    {
+     "index": "gpr",
+     "measured": false,
+     "reason": "this study does not load historical gpr vintages; release timing or revisions are not verified"
+    }
+   ]
+  }
+ },
+ {
+  "kind": "tool",
+  "tool": "event_calendar",
+  "args": {},
+  "result": {
+   "ahead": [
+    "2026-12-09 FOMC decision, 2026-12-09 [official]",
+    "2027-01-10 US-China tariff truce runs to 10 Jan 2027 [third_party]",
+    "2027-01-27 FOMC decision, 2027-01-27 [media]",
+    "2027-03-17 FOMC decision, 2027-03-17 [media]",
+    "2027-04-28 FOMC decision, 2027-04-28 [media]",
+    "2027-06-09 FOMC decision, 2027-06-09 [media]",
+    "2027-07-28 FOMC decision, 2027-07-28 [media]",
+    "2027-09-15 FOMC decision, 2027-09-15 [media]",
+    "2027-10-27 FOMC decision, 2027-10-27 [media]",
+    "2027-11-17 FOMC decision, 2027-11-17 [media]"
+   ],
+   "recent": [
+    "2026-11-03 US midterm elections: Democrats won the House [media]: Democrats won the House; Senate result not verified",
+    "2026-10-28 FOMC decision, 2026-10-28 [official]: range held 3.75-4.00%, vote 10-2 (two preferred +25 bp)"
+   ],
+   "calendar_version": "2026-11-30_01",
+   "target": "GOLD"
+  }
+ },
+ {
+  "kind": "tool",
+  "tool": "recession_probability",
+  "args": {},
+  "result": {
+   "model": "NFCI",
+   "models": {
+    "NFCI": {
+     "base_rate": 0.221,
+     "probability": 0.117,
+     "usable": true,
+     "labels_used": 533,
+     "recessions_in_labels": 118
+    }
+   }
+  }
+ },
+ {
+  "kind": "tool",
+  "tool": "scenario_forecast",
+  "args": {
+   "pack": "6a028d56edbc47fbb8a3bc9987bd4de1",
+   "scenarios": [
+    {
+     "evidence": "event_calendar step 6 (2027-01-10), sub-agent a6",
+     "name": "US-China trade truce expires",
+     "probability": 0.3,
+     "probability_source": "judgement",
+     "shift_pct": 5
+    },
+    {
+     "evidence": "sub-agent a11",
+     "name": "Fed cuts accelerate (3+ cuts in 2027)",
+     "probability": 0.25,
+     "probability_source": "judgement",
+     "shift_pct": 7,
+     "why": "No matching market probability was retrieved for this event and horizon; this is a judgement."
+    },
+    {
+     "evidence": "recession_probability step 7 (model probability 0.117)",
+     "name": "US recession (NBER dated)",
+     "probability": 0.117,
+     "probability_source": "model",
+     "shift_pct": 10
+    },
+    {
+     "evidence": "sub-agent a8 (5-yr avg 227t vs current 321t)",
+     "name": "Central bank buying slows to 5-year average",
+     "probability": 0.2,
+     "probability_source": "judgement",
+     "shift_pct": -4
+    }
+   ]
+  },
+  "result": {
+   "ok": true
+  }
+ }
+]

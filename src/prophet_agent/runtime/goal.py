@@ -44,6 +44,7 @@ from prophet_agent.nim.transport import BUDGET_S, DEFAULT_CHAIN, preview_text
 
 from . import contracts
 from . import prediction_quality
+from . import driver_quality
 from . import grounding
 from .grounding import snap, snap_note, unverified
 from . import a2a, agents
@@ -4887,7 +4888,8 @@ ANSWER_SCOPED = frozenset({"answer_table_matches_data", "data_end_stated", "answ
                            "league_claims_match_fit", "league_chances_match_sim", "market_stated", "answer_forecast_table_matches_pack",
                            "answer_ranges_match_pack", "answer_market_range_matches_benchmark",
                            "combination_stated", "calibration_stated", "risk_stated", "answer_current_rate",
-                           "members_stated", "combination_claims"})
+                           "members_stated", "combination_claims", "driver_claims_match_scan", "risk_readings_match",
+                           "release_figures_match_calendar"})
 
 
 def _gap_answer_claims(text: str, history: list[dict], goal: str) -> list[dict]:
@@ -4934,7 +4936,8 @@ MECHANICAL_FIXES = frozenset({"answer_causes_cited", "answer_flat_claim_after_ti
                              "answer_market_range_matches_benchmark", "answer_table_matches_data",
                              "answer_current_rate", "answer_scan_consistent", "combination_claims",
                              "answer_band_coverage_matches_report", "answer_sports_settings_match",
-                             "answer_market_price"}) | STATED_FIXES
+                             "answer_market_price", "driver_claims_match_scan", "risk_readings_match",
+                             "release_figures_match_calendar"}) | STATED_FIXES
 
 
 def _mechanical_pass(text: str, history: list[dict], claims: list[dict], goal: str) -> tuple[str, list[dict]]:
@@ -4970,6 +4973,12 @@ def _mechanical_fixes(text: str, history: list[dict], claims: list[dict]) -> str
         text = contracts.fix_sports_settings(text, history)
     if "combination_claims" in names:
         text = prediction_quality.drop_combination_claims(text, history)
+    if "driver_claims_match_scan" in names:
+        text = driver_quality.fix_driver_test_claims(text, history)
+    if "risk_readings_match" in names:
+        text = driver_quality.fix_risk_readings(text, history)
+    if "release_figures_match_calendar" in names:
+        text = driver_quality.fix_release_figures(text, history)
     if "answer_band_matches_pack" in names:
         text = prediction_quality.replace_band(text, history)
     if "market_stated" in names:
@@ -5223,6 +5232,11 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
             # Written by code from the stored market reads, after grounding (Mission 11): the decision, recession and title
             # prices the answer would otherwise type.
             result = {**result, "answer": result["answer"].rstrip() + "\n\n" + mkt_block}
+        view = driver_quality.view_block(history, goal)
+        if view and isinstance(result.get("answer"), str) and result["answer"].strip() and driver_quality.HEADER not in result["answer"]:
+            # Written by code from the stored reads, after grounding (Mission 19): the evidence grade of each driver family, the
+            # outside view and the dated events that would change the view.
+            result = {**result, "answer": result["answer"].rstrip() + "\n\n" + view}
         trust = contracts.trust_statement(history)
         if trust and isinstance(result.get("answer"), str) and result["answer"].strip() and "Accuracy check (computed" not in result["answer"]:
             # Written by code from the stored backtest, after grounding: the figures in it are the ledger's own.

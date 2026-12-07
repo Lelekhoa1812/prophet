@@ -294,6 +294,8 @@ def test_a_dated_reading_of_the_geopolitical_risk_index_covers_the_geopolitics_f
     assert pq._read_families([call], "precious_metal") == {"geopolitics"}
     assert pq._read_families([call], "sports_league") == set(), "a sports table has no geopolitics family"
     epu_only = {**call, "result": {"indices": [{**row, "index": "epu_us"}]}}
-    assert pq._read_families([epu_only], "precious_metal") == set()
+    # Mission 19: a dated policy-uncertainty reading is the political dimension's own reading, not the geopolitics family.
+    assert pq._read_families([epu_only], "precious_metal") == {"policy_uncertainty"}
+    assert pq._read_families([epu_only], "sports_league") == set()
     undated = {**call, "result": {"indices": [{**row, "month": ""}]}}
     assert pq._read_families([undated], "precious_metal") == set()

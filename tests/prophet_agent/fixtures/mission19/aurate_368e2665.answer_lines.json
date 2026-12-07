@@ -1,0 +1,5 @@
+[
+ "| Economic | Unemployment | 4.1% Oct 2026 (sub-agent a4, ABS) | Tight labour market \u2192 wage pressure | Mixed | Researched |",
+ "Driver scan (written by code from the stored scan): 11 outside drivers across 7 families (inflation, activity, labour market, financial conditions, global spillover, external trade, geopolitics) were each added to the forecast model as a covariate, shifted one period so it was known at the origin, and scored on 7 past windows (horizon 30) against the same model without it. A negative gain means the driver made the forecast worse. The false-discovery correction spans all 11 drivers (measured on the series' own history).",
+ "Not scored: USEPUINDXM (not scored: this scan does not load point-in-time EPU vintages)."
+]

@@ -169,7 +169,8 @@ def record(findings, benchmarks=(), target=GOAL):
 
 
 def F(family, kind, evidence, signal=None):
-    return {"family": family, "signal": signal or f"{family} signal", "kind": kind, "direction": "up",
+    # Mission 19: a family counts as quantified only with a figure and a date in its signal, so the default carries both.
+    return {"family": family, "signal": signal or f"{family} signal 3.1% in September 2026", "kind": kind, "direction": "up",
             "effect": "e", "evidence": evidence}
 
 

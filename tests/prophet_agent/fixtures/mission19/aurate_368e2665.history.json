@@ -1,0 +1,347 @@
+[
+ {
+  "kind": "tool",
+  "tool": "driver_scan",
+  "args": {},
+  "result": {
+   "scored": [
+    {
+     "family": "inflation",
+     "id": "GCPIOCPMTMYP",
+     "decision": "no evidence"
+    },
+    {
+     "family": "activity",
+     "id": "GGDPCVGDPY",
+     "decision": "no evidence"
+    },
+    {
+     "family": "labour_market",
+     "id": "LRUNTTTTAUM156S",
+     "decision": "no evidence"
+    },
+    {
+     "family": "financial_conditions",
+     "id": "IRLTLT01AUM156N",
+     "decision": "no evidence"
+    },
+    {
+     "family": "global_spillover",
+     "id": "FEDFUNDS",
+     "decision": "no evidence"
+    },
+    {
+     "family": "activity",
+     "id": "AUSLOLITOAASTSAM",
+     "decision": "no evidence"
+    },
+    {
+     "family": "financial_conditions",
+     "id": "QAUR628BIS",
+     "decision": "no evidence"
+    },
+    {
+     "family": "global_spillover",
+     "id": "CHNLOLITOAASTSAM",
+     "decision": "no evidence"
+    },
+    {
+     "family": "external_trade",
+     "id": "DCOILBRENTEU",
+     "decision": "no evidence"
+    },
+    {
+     "family": "financial_conditions",
+     "id": "DTWEXBGS",
+     "decision": "no evidence"
+    },
+    {
+     "family": "geopolitics",
+     "id": "VIXCLS",
+     "decision": "no evidence"
+    }
+   ]
+  },
+  "full": {
+   "drivers": [
+    {
+     "family": "inflation",
+     "id": "GCPIOCPMTMYP",
+     "label": "Australia trimmed-mean inflation, year-ended (quarterly, RBA G1)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": -0.99,
+      "wins": 5,
+      "folds": 7
+     }
+    },
+    {
+     "family": "activity",
+     "id": "GGDPCVGDPY",
+     "label": "Australia real GDP growth, year-ended (quarterly, RBA H1)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": 2.92,
+      "wins": 5,
+      "folds": 7
+     }
+    },
+    {
+     "family": "labour_market",
+     "id": "LRUNTTTTAUM156S",
+     "label": "Australia unemployment rate (monthly, OECD harmonised)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": -0.8,
+      "wins": 4,
+      "folds": 7
+     }
+    },
+    {
+     "family": "financial_conditions",
+     "id": "IRLTLT01AUM156N",
+     "label": "Australia 10-year government bond yield (monthly, OECD)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": 3.7,
+      "wins": 5,
+      "folds": 7
+     }
+    },
+    {
+     "family": "global_spillover",
+     "id": "FEDFUNDS",
+     "label": "US federal funds rate (monthly)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": 0.33,
+      "wins": 3,
+      "folds": 7
+     }
+    },
+    {
+     "family": "activity",
+     "id": "AUSLOLITOAASTSAM",
+     "label": "Australia OECD composite leading indicator (monthly)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": 6.14,
+      "wins": 4,
+      "folds": 7
+     }
+    },
+    {
+     "family": "financial_conditions",
+     "id": "QAUR628BIS",
+     "label": "Australia real residential property prices, BIS (quarterly)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": 0.04,
+      "wins": 5,
+      "folds": 7
+     }
+    },
+    {
+     "family": "global_spillover",
+     "id": "CHNLOLITOAASTSAM",
+     "label": "China OECD composite leading indicator (monthly)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": 8.08,
+      "wins": 5,
+      "folds": 7
+     }
+    },
+    {
+     "family": "external_trade",
+     "id": "DCOILBRENTEU",
+     "label": "Brent crude oil price (daily)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": 0.67,
+      "wins": 6,
+      "folds": 7
+     }
+    },
+    {
+     "family": "financial_conditions",
+     "id": "DTWEXBGS",
+     "label": "US dollar broad trade-weighted index (daily)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": 5.36,
+      "wins": 4,
+      "folds": 8
+     }
+    },
+    {
+     "family": "geopolitics",
+     "id": "VIXCLS",
+     "label": "CBOE VIX, S&P 500 30-day implied volatility (daily)",
+     "verdict": {
+      "decision": "no evidence",
+      "mase_gain_pct": -6.0,
+      "wins": 4,
+      "folds": 7
+     }
+    }
+   ]
+  }
+ },
+ {
+  "kind": "tool",
+  "tool": "risk_regime",
+  "args": {},
+  "result": {
+   "indices": [
+    {
+     "index": "epu_au",
+     "label": "economic policy uncertainty, Australia (Baker-Bloom-Davis EPU)",
+     "month": "2026-11",
+     "value": 255.16,
+     "percentile_10y": 0.9,
+     "regime": "high",
+     "change_3m": 49.82
+    },
+    {
+     "index": "gpr",
+     "label": "geopolitical risk, global (Caldara-Iacoviello GPR)",
+     "month": "2026-11",
+     "value": 119.04,
+     "percentile_10y": 0.59,
+     "regime": "mid",
+     "change_3m": -6.71
+    },
+    {
+     "index": "gpr_threats",
+     "label": "geopolitical threats (GPR threats)",
+     "month": "2026-11",
+     "value": 133.37,
+     "percentile_10y": 0.57,
+     "regime": "mid",
+     "change_3m": -5.65
+    },
+    {
+     "index": "gpr_acts",
+     "label": "geopolitical acts (GPR acts)",
+     "month": "2026-11",
+     "value": 113.27,
+     "percentile_10y": 0.69,
+     "regime": "high",
+     "change_3m": -14.01
+    },
+    {
+     "index": "epu_global",
+     "label": "economic policy uncertainty, global (GDP-weighted EPU)",
+     "month": "2026-07",
+     "value": 241.69,
+     "percentile_10y": 0.6,
+     "regime": "mid",
+     "change_3m": -100.74
+    },
+    {
+     "index": "gpr_aus",
+     "label": "geopolitical risk, Australia (GPR country index)",
+     "month": "2026-11",
+     "value": 0.12,
+     "percentile_10y": 0.4,
+     "regime": "mid",
+     "change_3m": -0.06
+    }
+   ],
+   "event_studies": [
+    {
+     "index": "epu_au",
+     "measured": false,
+     "reason": "this study does not load historical epu_au vintages; release timing or revisions are not verified"
+    },
+    {
+     "index": "gpr",
+     "measured": false,
+     "reason": "this study does not load historical gpr vintages; release timing or revisions are not verified"
+    }
+   ]
+  }
+ },
+ {
+  "kind": "tool",
+  "tool": "event_calendar",
+  "args": {},
+  "result": {
+   "ahead": [
+    "2026-12-08 RBA Monetary Policy Board decision, 2026-12-08 [official]",
+    "2026-12-17 ABS Labour Force, Australia, November 2026 [official]",
+    "2027-02-09 RBA Monetary Policy Board decision, 2027-02-09 [official]",
+    "2027-03-23 RBA Monetary Policy Board decision, 2027-03-23 [official]",
+    "2027-05-04 RBA Monetary Policy Board decision, 2027-05-04 [official]",
+    "2027-06-22 RBA Monetary Policy Board decision, 2027-06-22 [official]",
+    "2027-08-10 RBA Monetary Policy Board decision, 2027-08-10 [official]",
+    "2027-09-28 RBA Monetary Policy Board decision, 2027-09-28 [official]",
+    "2027-11-02 RBA Monetary Policy Board decision, 2027-11-02 [official]"
+   ],
+   "recent": [
+    "2026-11-19 ABS Labour Force, October 2026: unemployment 4.9% (seasonally adjusted) [official]: unemployment 4.9% SA, up 0.1 pt; trend 4.8%",
+    "2026-11-03 RBA Monetary Policy Board decision, 2026-11-03 [official]: cash rate target +25 bp to 4.85%, vote 6-3 (three held at 4.60%)"
+   ],
+   "calendar_version": "2026-11-30_01",
+   "target": "AURATE"
+  }
+ },
+ {
+  "kind": "tool",
+  "tool": "recession_probability",
+  "args": {},
+  "result": {
+   "model": "NFCI",
+   "models": {
+    "NFCI": {
+     "base_rate": 0.221,
+     "probability": 0.117,
+     "usable": true,
+     "labels_used": 533,
+     "recessions_in_labels": 118
+    }
+   }
+  }
+ },
+ {
+  "kind": "tool",
+  "tool": "scenario_forecast",
+  "args": {
+   "pack": "7d9cee3b61cc4c38bb6c644a5e274a53",
+   "scenarios": [
+    {
+     "evidence": "RBA SMP Nov 2026 notes inflation 'expected to stay high for longer'; trimmed mean 3.8% y/y Sep 2026 (sub-agent a3)",
+     "name": "Sticky inflation",
+     "probability": 0.3,
+     "probability_source": "judgement",
+     "shift_pct": 8
+    },
+    {
+     "evidence": "US recession probability model 11.7% (recession_probability step 9)",
+     "name": "Global recession",
+     "probability": 0.117,
+     "probability_source": "model",
+     "shift_pct": -15
+    },
+    {
+     "evidence": "China property sector stress (sub-agent a6 C5); Australia export exposure",
+     "name": "China hard landing",
+     "probability": 0.15,
+     "probability_source": "judgement",
+     "shift_pct": -12
+    },
+    {
+     "evidence": "AI and technology adoption narratives; RBA speeches on productivity",
+     "name": "Productivity boom",
+     "probability": 0.1,
+     "probability_source": "judgement",
+     "shift_pct": -5
+    }
+   ]
+  },
+  "result": {
+   "ok": true
+  }
+ }
+]

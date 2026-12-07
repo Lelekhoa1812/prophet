@@ -30,6 +30,7 @@ from prophet_agent.sandbox.runner import SANDBOX_ROOT
 KINDS = ("researched", "tested", "benchmark")
 DIRECTIONS = ("up", "down", "mixed", "none")
 MAX_FINDINGS = 60
+OPTIONAL_FIELDS = ("magnitude", "lag", "counter", "trigger")
 RUN_ID = re.compile(r"^[0-9a-f]{32}$")
 
 
@@ -86,8 +87,14 @@ def _findings(raw: Any, domain: str) -> list[dict]:
         signal = _text(f.get("signal"), 120)
         if not signal:
             raise ValueError(f"finding {i}: signal must say what was found (for example 'trimmed mean CPI 3.1% y/y, Q3')")
-        out.append({"family": fam, "signal": signal, "kind": kind, "direction": direction,
-                    "effect": _text(f.get("effect"), 300), "evidence": evidence})
+        rec = {"family": fam, "signal": signal, "kind": kind, "direction": direction,
+               "effect": _text(f.get("effect"), 300), "evidence": evidence}
+        # Mission 19: the validity fields of a driver (size, timing, the evidence against it, what would change the view) are
+        # kept when given; none is required, so a record without them is stored as before.
+        for key in OPTIONAL_FIELDS:
+            if _text(f.get(key), 200):
+                rec[key] = _text(f.get(key), 200)
+        out.append(rec)
     return out
 
 
@@ -384,7 +391,8 @@ DRIVER_MAP_SPEC = {
         "findings": "record: list of {family (a key from plan, or 'other:<name>'), signal (what was found, with its figure "
                     "and date), kind ('researched' read in a source, 'tested' measured against the target by a covariate "
                     "backtest, lead-lag or regression, 'benchmark'), direction ('up', 'down', 'mixed', 'none': its push "
-                    "on the target), effect (size and timing in words or numbers), evidence (URL, file name or run id)}",
+                    "on the target), effect (size and timing in words or numbers), evidence (URL, file name or run id); "
+                    "optional magnitude, lag, counter (evidence against it), trigger (the dated observable that would change the view)}",
         "benchmarks": "record: list of {source (for example 'RBA SMP November 2026'), value (its forecast of the target, "
                       "the figures exactly as the page writes them), what (measure and date), evidence (the URL, or the "
                       "call's tool, step and source id such as 'web_research step 8, source S7')}. A value whose figures "

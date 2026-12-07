@@ -1,0 +1,7 @@
+[
+ "- **Economic \u2014 monetary policy:** FOMC decision 2026-12-09; Kalshi market >4.00% at 96.5%. Near-term hold supports dollar/real yields (down for gold); 2027 cuts would lower opportunity cost (up). Researched, not yet a tested covariate.",
+ "- **Geopolitical \u2014 risk:** GPR index at 142 (78th percentile of last 10 years); US\u2013China trade truce expires 2027-01-10 [event_calendar, sub-agent a6]. Elevated risk supports safe-haven demand. Researched.",
+ "The driver scan was run and found nine drivers across real rates, dollar, monetary policy, central bank buying, investment flows, supply, geopolitical risk, positioning and market forward; four were measured in structural or market candidates (real rates, dollar, positioning, market forward) and five were researched without a tested covariate.",
+ "Driver scan (written by code from the stored scan): 15 outside drivers across 7 families (real rates, us dollar, inflation, risk appetite, investment flows, monetary policy, fiscal policy) were each added to the forecast model as a covariate, shifted one period so it was known at the origin, and scored on 11 past windows (horizon 12) against the same model without it. A negative gain means the driver made the forecast worse. The false-discovery correction spans all 15 drivers (measured on the series' own history).",
+ "Not scored: USEPUINDXM (not scored: this scan does not load point-in-time EPU vintages)."
+]

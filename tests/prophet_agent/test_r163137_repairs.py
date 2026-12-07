@@ -77,7 +77,7 @@ def test_c_the_simple_rule_sentence_names_the_delivered_centre():
     finally:
         contracts.trust_facts = orig
     assert "TimesFM's range as the band" not in text and "backtest-weighted combination" in text
-    assert current("composer").version == "composer.v12"
+    assert current("composer").version == "composer.v13"
     assert "Never type a forecast table" in " ".join(current("composer").text.split())
 
 
