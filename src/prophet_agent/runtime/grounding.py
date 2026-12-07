@@ -457,6 +457,25 @@ def _evidence_pool(history: list, goal: str) -> list[float]:
     return pool
 
 
+def strip_unverified(answer: str, bad: list[str]) -> tuple[str, list[str]]:
+    """The answer without the lines that state a figure no call printed, and the figures taken out.
+
+    Mission 19 (owner, 2026-12-07): 7 of 24 lane reports that ended partial were otherwise complete reports whose figures no tool
+    had printed (rounds 20261207-082217 and -092244). A research lane's report goes to the lead, which only cites what was read, so
+    the honest repair is to leave the unsupported line out and say it was left out. A line is dropped whole (a table row, a bullet,
+    a sentence line): editing a number out of a sentence would leave a claim without its figure. Headings are kept."""
+    if not bad:
+        return answer, []
+    kept, taken = [], []
+    for line in answer.split("\n"):
+        hit = [t for t in bad if t and t in line]
+        if hit and not line.lstrip().startswith("#"):
+            taken.extend(t for t in hit if t not in taken)
+            continue
+        kept.append(line)
+    return "\n".join(kept).strip(), taken
+
+
 def unverified(answer: str, history: list, goal: str, today: str | None = None) -> list[str]:
     """Figures in the answer that no number in the evidence or the goal supports. Empty means grounded. ``today`` is the
     run's stored date (YYYY-MM-DD), when known."""

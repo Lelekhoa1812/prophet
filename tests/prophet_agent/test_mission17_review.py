@@ -223,7 +223,9 @@ def test_the_panel_reads_a_delegated_agents_report_from_its_session(tmp_path):
     got = activity._session_reports(store, mid)["a1"]
     assert got["status"] == "partial" and got["report"]["state"] == "TASK_STATE_COMPLETED" and "evidence" not in got
     rows = activity._agents([], {}, "completed", activity._session_reports(store, mid))
-    assert rows[0]["status"] == "partial"
+    # Mission 19: under a closed mission a partial report with an answer reads "completed_with_gaps", not "partial".
+    assert rows[0]["status"] == "completed_with_gaps"
+    assert activity._agents([], {}, "running", activity._session_reports(store, mid))[0]["status"] == "partial"
 
 
 def test_a_dead_page_names_same_site_pages_the_agent_already_saw():

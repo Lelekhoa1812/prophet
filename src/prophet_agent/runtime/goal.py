@@ -4797,6 +4797,16 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                             "reason": "The repaired answer states something the analysis output does not support: "
                                       + contracts.summarise(stale),
                             "contract_failures": [c["name"] for c in stale]}
+            if bad and cfg.depth > 0:
+                # Mission 19: a lane's report goes to the lead, which cites only what a call printed. Lines whose figures no call
+                # printed are left out and named in the limits; the rest of the report stands as met with those limits.
+                stripped, taken = grounding.strip_unverified(answer, bad)
+                if (stripped and taken and len(stripped) >= 0.4 * len(answer) and _own_progress(history) > 0
+                        and not unverified(stripped, history, goal, run_today)):
+                    return {"status": "met", "iterations": i + 1, "answer": stripped, "evidence": history,
+                            "findings": verdict.get("findings") or [], "figures": verdict.get("figures") or [],
+                            "criteria": verdict.get("criteria") or [],
+                            "limits": ("left out because no call printed them: " + ", ".join(taken[:8]))[:400]}
             if bad:
                 return {"status": "partial", "iterations": i + 1, "answer": answer,
                         "reason": "Some figures in this answer could not be matched to the analysis output.",

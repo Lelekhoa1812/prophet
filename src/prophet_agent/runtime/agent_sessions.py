@@ -14,18 +14,27 @@ from typing import Any
 from .store import LeaseBound, Store, canonical
 
 PAGE_MAX = 1000
-_STATUSES = {"created", "running", "partial", "checkpoint", "completed", "failed", "cancelled", "outcome_unknown"}
+_STATUSES = {"created", "running", "partial", "checkpoint", "completed", "failed", "cancelled", "outcome_unknown",
+             "completed_with_gaps", "superseded"}
+# Mission 19 (owner, 2026-12-07): sub-agents read "Partly done" under missions that had closed. A mission that ended leaves no
+# agent half-open: a partial lane whose report the lead used ends ``completed_with_gaps`` (the gaps stay on its report), and one
+# a fresh-context successor completed ends ``superseded``. Both are terminal for an ordinary transition; resume() may continue them.
 # Mission 17: a completed agent can be continued by its id (Claude Code resumes by agent id, OpenCode by sessionID, Codex by
 # resume_agent). Only resume() takes this edge, after recording the new brief; an ordinary transition still treats completed
 # as terminal.
-_RESUME_EDGES = {("completed", "running")}
+_RESUME_EDGES = {("completed", "running"), ("completed_with_gaps", "running"), ("superseded", "running")}
 _TRANSITIONS = {
     "created": {"running", "cancelled", "failed", "outcome_unknown"},
     "running": {"partial", "checkpoint", "completed", "failed", "cancelled", "outcome_unknown"},
     # Partial output is durable and resumable. A resumed agent may continue or finish from it.
-    "partial": {"running", "checkpoint", "completed", "failed", "cancelled", "outcome_unknown"},
-    "checkpoint": {"running", "partial", "completed", "failed", "cancelled", "outcome_unknown"},
-    "completed": set(), "failed": set(), "cancelled": set(), "outcome_unknown": set(),
+    "partial": {"running", "checkpoint", "completed", "completed_with_gaps", "superseded", "failed", "cancelled",
+                "outcome_unknown"},
+    "checkpoint": {"running", "partial", "completed", "completed_with_gaps", "superseded", "failed", "cancelled",
+                   "outcome_unknown"},
+    # A lane that failed and whose fresh-context successor completed its brief is superseded, not left "failed".
+    "failed": {"superseded"},
+    "completed": set(), "cancelled": set(), "outcome_unknown": set(),
+    "completed_with_gaps": set(), "superseded": set(),
 }
 
 
@@ -225,7 +234,7 @@ class AgentSessions:
         # The keyed payload holds only the brief: a replay after an interruption finds the agent in another status, and a
         # status in the payload would make the same key conflict (Mission 17 review). The status change is its own event.
         self.append(mission_id, agent_id, "resumed", {"brief": brief}, idem_key=idem_key)
-        if current["status"] in ("completed", "partial", "checkpoint"):
+        if current["status"] in ("completed", "partial", "checkpoint", "completed_with_gaps", "superseded"):
             return self.transition(mission_id, agent_id, "running", reason="resumed", _resuming=True)
         return current
 

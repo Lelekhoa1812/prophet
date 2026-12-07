@@ -209,11 +209,25 @@ def lane_brief(lane_id: str) -> str:
             "person: post the question to the lead instead and carry on with what you can do.")
 
 
+def _supersede(ctx: Ctx, old_id: str, new_id: str) -> None:
+    """Record that ``new_id`` completed the brief ``old_id`` stopped on, and settle the old session. Safe to repeat on a replay."""
+    from prophet_agent.runtime.agent_sessions import AgentSessions, SessionConflict
+    sessions = AgentSessions(ctx.store)
+    try:
+        if sessions.get(ctx.mission_id, old_id)["status"] in ("partial", "failed", "checkpoint", "running"):
+            sessions.append(ctx.mission_id, old_id, "superseded", {"by": new_id}, idem_key="superseded")
+            sessions.transition(ctx.mission_id, old_id, "superseded", reason=f"{new_id} completed this brief from a handoff")
+    except (KeyError, SessionConflict):
+        pass                            # a mission recorded without agent sessions has nothing to settle
+
+
 def _digest(results: list[dict], board_to_lead: list[dict]) -> dict:
     rows = []
     for r in results:
         rows.append({"lane": r.get("agent_id"), "name": r.get("name"), "type": r.get("agent_type"),
                      "status": r.get("status"), "task": str(r.get("task") or "")[:140],
+                     **({"successor_of": r["successor_of"]} if r.get("successor_of") else {}),
+                     **({"superseded_by": r["superseded_by"]} if r.get("superseded_by") else {}),
                      "findings": [str(f)[:200] for f in (r.get("findings") or [])][:4],
                      "figures": [f for f in (r.get("figures") or [])][:6],
                      "files": (r.get("files") or [])[:6],
@@ -223,6 +237,39 @@ def _digest(results: list[dict], board_to_lead: list[dict]) -> dict:
     return {"kind": "lanes", "lanes": rows, "summary": f"{len(results)} lanes: {done} met their brief",
             "to_lead": [{k: m[k] for k in ("seq", "sender", "kind", "text")} for m in board_to_lead][-30:],
             "note": "each lane's full report follows this digest; read_observation pages a long one"}
+
+
+SUCCESSOR_HANDOFF = 2_400   # characters of the earlier lane's work a successor's brief carries
+_STALL_REASON = "repeating the same step"
+
+
+def successor_wanted(obs: Any) -> bool:
+    """True for a lane that ended on a stall or an exception with no usable finish, which gets one fresh-context successor.
+
+    Mission 19 (owner, 2026-12-07; panel rounds 20261207-092244 and -100906): of 24 lane reports that ended partial, 15 were
+    repeat stops. The stall resume (goal.SUB_STALL_NOTE) re-enters the same context, which holds the loop, and rescued none of
+    seven. Anthropic's long-running agent harness and OpenCode's child sessions both start the next worker from a handoff, not
+    from the worn context. Read from the lane's stored result, so a replay starts the same successors."""
+    if not isinstance(obs, dict) or obs.get("successor_of") or obs.get("status") not in ("partial", "not_met", "failed"):
+        return False
+    if obs.get("status") == "failed":
+        return "BudgetExceeded" not in str(obs.get("reason") or "")
+    return _STALL_REASON in str(obs.get("reason") or "")
+
+
+def handoff_task(task: str, obs: dict, agent_id: str) -> str:
+    """The successor's task: the brief unchanged, then what the earlier lane read and the calls that led nowhere."""
+    from prophet_agent.runtime import goal            # late: goal imports this module
+    note = goal._stall_resume_note(obs.get("evidence") or []) if obs.get("evidence") else ""
+    dead = note.split("Dead ends:", 1)[1].strip() if "Dead ends:" in note else ""
+    work = str(obs.get("answer") or "").strip()
+    head = (f"HANDOFF from lane {agent_id}, which worked this brief and stopped ({str(obs.get('reason') or 'it failed')[:160]}). "
+            "You start with a clean context; its steps are not yours. Build on what it established, do not send its dead ends "
+            "again with other wording, take what is still open from a different site or tool, and finish with what you "
+            "found and what you could not.")
+    body = ("\n\nWhat it established or read:\n" + work[:SUCCESSOR_HANDOFF] if work else "") + \
+           ("\n\nDead ends:\n" + dead[:900] if dead else "")
+    return (str(task).strip() + "\n\n" + head + body)[:SUCCESSOR_HANDOFF + 1_800]
 
 
 def run_lanes(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Any, context: str, history: list[dict],
@@ -307,6 +354,62 @@ def run_lanes(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Any
 
     with ThreadPoolExecutor(max_workers=max(1, min(workers, len(lane_specs)))) as pool:
         list(pool.map(work, range(len(lane_specs))))
+    for kind in (Cancelled, LeaseLost, OutcomeUnknown, Paused, BudgetExceeded):
+        for exc in stops:
+            if isinstance(exc, kind):
+                raise exc
+    # Second wave: one fresh-context successor for each lane that stalled or failed, in the ledger slots after the first wave
+    # (BRANCH_BLOCK holds 52 lane blocks; a plan of more than 50 lanes leaves fewer slots, and a lane without one keeps its result).
+    n = len(lane_specs)
+    wanted = [k for k in range(n) if successor_wanted(results[k])][:max(0, branch_block // LANE_STRIDE - n - 1)]
+    succ: list[tuple[int, int, str]] = []        # (first-wave index, slot index, successor id)
+    for j, k in enumerate(wanted):
+        succ.append((k, n + j, f"a{started + n + 1 + j}"))
+    if succ:
+        if budget.get("max_delegated_calls") is not None:
+            budget["max_delegated_calls"] = int(budget["max_delegated_calls"]) + LANE_CALLS * len(succ)
+        results.extend([None] * len(succ))
+        stops.extend([None] * len(succ))
+
+        def work2(item: tuple[int, tuple[int, int, str]]) -> None:
+            slot, (k, at, sid) = item
+            end_idx = base + (at + 1) * LANE_STRIDE - 1
+            stored = ctx.store.step_record(ctx.mission_id, end_idx)
+            if stored is not None and stored.get("status") == "done":
+                results[n + slot] = stored["v"]
+                return
+            prev = results[k]
+            spec = {**lane_specs[k], "task": handoff_task(lane_specs[k]["task"], prev, ids[k])}
+            lane_ctx = ctx.branch(base + at * LANE_STRIDE)
+            siblings = [{"id": ids[j], "name": sp.get("name"), "task": sp.get("task")} for j, sp in enumerate(lane_specs) if j != k]
+            lane = {"id": sid, "roster": [i for i in ids if i != ids[k]], "siblings": siblings, "brief": lane_brief(sid)}
+            try:
+                obs = one_agent(lane_ctx, brain, spec, started + n + 1 + slot, tools, cfg, context, history, lane=lane)
+            except (Cancelled, LeaseLost, OutcomeUnknown, Paused) as exc:
+                stops[n + slot] = exc
+                return
+            except BudgetExceeded as exc:
+                if exc.which == "max_seconds":
+                    stops[n + slot] = exc
+                    return
+                obs = {"kind": "subagent", "agent_id": sid, "name": names.for_task(spec["task"], lane_specs[k].get("name")),
+                       "agent_type": spec["agent_type"], "task": str(lane_specs[k]["task"]).strip(), "status": "budget",
+                       "answer": "", "reason": f"the lane reached its {exc.which} allowance", "evidence": []}
+            except Exception as exc:    # noqa: BLE001 - a successor's failure is its result
+                obs = {"kind": "subagent", "agent_id": sid, "name": names.for_task(spec["task"], lane_specs[k].get("name")),
+                       "agent_type": spec["agent_type"], "task": str(lane_specs[k]["task"]).strip(), "status": "failed",
+                       "answer": "", "reason": f"{type(exc).__name__}: {str(exc)[:300]}", "evidence": []}
+            # The brief shown for the successor is the lead's own, not the handoff text.
+            obs = {**obs, "lane": True, "successor_of": ids[k], "task": str(lane_specs[k]["task"]).strip()}
+            results[n + slot] = ctx.branch(end_idx).step(f"lane:{sid}:end", lambda _c: obs)
+
+        with ThreadPoolExecutor(max_workers=max(1, min(workers, len(succ)))) as pool:
+            list(pool.map(work2, enumerate(succ)))
+        for slot, (k, _at, sid) in enumerate(succ):
+            done = results[n + slot]
+            if isinstance(done, dict) and done.get("status") == "met":
+                _supersede(ctx, ids[k], sid)
+                results[k] = {**results[k], "superseded_by": sid}
     for kind in (Cancelled, LeaseLost, OutcomeUnknown, Paused, BudgetExceeded):
         for exc in stops:
             if isinstance(exc, kind):

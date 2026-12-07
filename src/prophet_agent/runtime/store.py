@@ -930,6 +930,8 @@ def _close_agents(c, mission_id: str, status: str) -> None:
     to = AGENT_CLOSE.get(status)
     if to is None:
         return
+    if status not in ("interrupted", "checkpoint"):
+        reconcile_agents(c, mission_id)
     try:
         rows = c.execute(f"SELECT agent_id,status FROM child_agents WHERE mission_id=? AND status IN "
                          f"({','.join('?' * len(OPEN_AGENT))})", (mission_id, *OPEN_AGENT)).fetchall()
@@ -945,3 +947,28 @@ def _close_agents(c, mission_id: str, status: str) -> None:
         c.execute("INSERT INTO child_agent_events (mission_id,agent_id,kind,payload_json,created) VALUES (?,?,?,?,?)",
                   (mission_id, r["agent_id"], "status", canonical({"from": r["status"], "to": new,
                    "reason": f"the mission ended {status} before this agent reported"}), now))
+
+
+def reconcile_agents(c, mission_id: str) -> int:
+    """Settle the mission's partial or checkpointed sub-agents once the mission ended, in the caller's transaction.
+
+    Mission 19 (owner, 2026-12-07): 26 of 78 agent sessions read "Partly done" under missions that had closed; the lead had read
+    each of their reports, so none was still open work. A lane a successor completed (its ``superseded`` event names it) ends
+    ``superseded``; any other partial lane ends ``completed_with_gaps``, its report and gaps unchanged. The lead's own session
+    ("main") is settled by goal.py. Returns how many sessions changed. Safe to run twice."""
+    try:
+        rows = c.execute("SELECT agent_id,status FROM child_agents WHERE mission_id=? AND agent_id<>'main' AND "
+                         "status IN ('partial','checkpoint')", (mission_id,)).fetchall()
+    except sqlite3.OperationalError:
+        return 0                        # a store without the agent tables
+    now = time.time()
+    for r in rows:
+        successor = c.execute("SELECT 1 FROM child_agent_events WHERE mission_id=? AND agent_id=? AND kind='superseded'",
+                              (mission_id, r["agent_id"])).fetchone()
+        new = "superseded" if successor else "completed_with_gaps"
+        c.execute("UPDATE child_agents SET status=?,updated=? WHERE mission_id=? AND agent_id=?",
+                  (new, now, mission_id, r["agent_id"]))
+        c.execute("INSERT INTO child_agent_events (mission_id,agent_id,kind,payload_json,created) VALUES (?,?,?,?,?)",
+                  (mission_id, r["agent_id"], "status", canonical({"from": r["status"], "to": new,
+                   "reason": "the mission ended; its report went to the lead" + ("; a successor completed the brief" if successor else "")}), now))
+    return len(rows)

@@ -54,6 +54,11 @@ def archive_answer(store: Store, side_mission_id: str) -> str | None:
     return path
 
 
+# Mission 19: a side request that ended is a finished agent. "partial", "stalled" and "impossible" answered with limits, so the
+# agent row reads "Done, with gaps" under the closed mission, never "partial" or "stalled" (owner, 2026-12-07).
+SIDE_AGENT_STATUS = {"partial": "completed_with_gaps", "stalled": "completed_with_gaps", "impossible": "completed_with_gaps"}
+
+
 def _notify(store: Store, side_mission_id: str) -> bool:
     with store._tx() as c:
         link = c.execute("SELECT * FROM side_missions WHERE side_mission_id=?", (side_mission_id,)).fetchone()
@@ -76,7 +81,7 @@ def _notify(store: Store, side_mission_id: str) -> bool:
             now = time.time()
             c.execute("INSERT OR IGNORE INTO child_agents(mission_id,agent_id,parent_agent_id,mode,agent_type,brief,status,created,updated) "
                       "VALUES(?,?,'main','side','side_request',?,?,?,?)",
-                      (link["root_mission_id"], sender, compact[:500], side["status"], now, now))
+                      (link["root_mission_id"], sender, compact[:500], SIDE_AGENT_STATUS.get(side["status"], side["status"]), now, now))
             body = {"side_mission_id": side_mission_id, "status": side["status"], "text": compact}
             c.execute("INSERT OR IGNORE INTO child_agent_messages(mission_id,sender,recipient,kind,body_json,idem_key,created) "
                       "VALUES(?,?,'main','side.completed',?,?,?)",

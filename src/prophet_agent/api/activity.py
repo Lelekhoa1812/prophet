@@ -120,7 +120,7 @@ def _sub_reports(steps: list[dict]) -> dict[str, dict]:
 
 
 REPORT_FIELDS = ("agent_id", "name", "agent_type", "task", "status", "answer", "reason", "findings", "limits", "report",
-                 "unverified", "files")
+                 "unverified", "files", "successor_of")
 
 
 def _session_reports(store, mission_id: str) -> dict[str, dict]:
@@ -220,10 +220,18 @@ def _agents(steps: list[dict], started: dict[str, dict], mission_status: str,
             row["tool_calls"] += 1
             row["last"] = v.get("tool")
     ids = sorted(set(seen) | set(started) | set(reports), key=lambda a: int(a[1:]) if a[1:].isdigit() else 0)
+    # Mission 19: a lane a fresh-context successor completed reads "superseded"; once the mission ended, a lane that wrote a
+    # report with gaps reads "completed_with_gaps" (its report still lists them), never "Partly done" under a closed mission.
+    replaced = {r["successor_of"] for r in reports.values()
+                if r.get("successor_of") and r.get("status") in ("met", "done", "completed")}
     out = []
     for a in ids:
         info, rep, row = started.get(a, {}), reports.get(a), seen.get(a, {})
         status = _status(a, rep, verdicts, steps, mission_status)
+        if a in replaced and status not in ("met", "done", "completed"):
+            status = "superseded"
+        elif mission_status != "running" and status in ("partial", "not_met", "budget") and str((rep or {}).get("answer") or "").strip():
+            status = "completed_with_gaps"
         out.append({"agent_id": a, "name": _agent_name(a, info, rep), "agent_type": info.get("agent_type") or (rep or {}).get("agent_type") or "general",
                     "task": str(info.get("task") or (rep or {}).get("task") or "")[:600], "lane": bool(info.get("lane")),
                     "status": status, "steps": row.get("steps", 0), "tool_calls": row.get("tool_calls", 0),

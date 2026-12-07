@@ -28,6 +28,8 @@ const STATE: Record<string, { label: string; tone: "ember" | "ok" | "bad" | "san
   met: { label: "Done", tone: "ok" },
   completed: { label: "Done", tone: "ok" },
   partial: { label: "Partly done", tone: "ember" },
+  completed_with_gaps: { label: "Done, with gaps", tone: "sand" },
+  superseded: { label: "Replaced by a retry", tone: "sand" },
   not_met: { label: "Not finished", tone: "sand" },
   failed: { label: "Failed", tone: "bad" },
   stalled: { label: "Stuck", tone: "bad" },

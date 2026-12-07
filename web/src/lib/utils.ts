@@ -32,6 +32,8 @@ const STATUS: Record<string, { label: string; tone: Tone }> = {
   budget_exhausted: { label: "Paused at a checkpoint", tone: "ember" },
   iteration_budget: { label: "Paused at a checkpoint", tone: "ember" },
   partial: { label: "Partly answered", tone: "ember" },
+  completed_with_gaps: { label: "Done, with gaps", tone: "sand" },
+  superseded: { label: "Replaced by a retry", tone: "sand" },
   stalled: { label: "Stuck", tone: "bad" },
   impossible: { label: "Not possible with this data", tone: "bad" },
   cancelled: { label: "Stopped", tone: "sand" },

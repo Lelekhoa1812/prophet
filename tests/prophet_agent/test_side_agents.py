@@ -227,3 +227,23 @@ def test_mission17_a_finished_side_answer_is_filed_in_full_in_the_notebook_works
         assert ws.history(f"nb:{nb['id']}", "shared", f"sides/{side}.md")["current_version"] == 1
     finally:
         svc.close()
+
+
+@pytest.mark.parametrize("ended,agent_row", [("completed", "completed"), ("partial", "completed_with_gaps"),
+                                             ("stalled", "completed_with_gaps"), ("impossible", "completed_with_gaps"),
+                                             ("failed", "failed"), ("cancelled", "cancelled")])
+def test_mission19_a_finished_side_agent_never_reads_partial_or_stalled(tmp_path, ended, agent_row):
+    """Owner, 2026-12-07: side agents read 'partial' or 'stalled' under a root that had closed."""
+    svc = service(tmp_path)
+    try:
+        root = svc.create("Root")
+        sessions = AgentSessions(svc.store)
+        sessions.create(root, "main", agent_type="lead", brief="root")
+        side = svc.create_side_mission(root, "Side task", "req-2")
+        with svc.store._tx() as c:
+            c.execute("UPDATE missions SET status=?,answer_json=? WHERE id=?", (ended, json.dumps({"answer": "Finding"}), side))
+        from prophet_agent.api.side_agents import notify_completion
+        assert notify_completion(svc.store, side)
+        assert sessions.get(root, f"side:{side}")["status"] == agent_row
+    finally:
+        svc.close()
