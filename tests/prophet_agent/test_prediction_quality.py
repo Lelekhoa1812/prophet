@@ -184,7 +184,7 @@ def test_fundamentals_pass_when_every_finding_is_traced_and_scenarios_applied():
     # A benchmark's value must be written on the page it cites (round 232627): the SMP page states the 3.85 it records.
     sources = [call("web_fetch", {"url": f"https://www.rba.gov.au/{k}"},
                     text="The cash rate is assumed to be 3.85 per cent in 2027." if k == "smp" else "x") for k in
-               ("smp", "cpi", "labour", "gdp", "asx-tracker", "budget", "gpr", "confidence")]
+               ("smp", "cpi", "labour", "gdp", "asx-tracker", "budget", "gpr", "confidence", "energy")]
     test1 = call("control_lab", {"with_covariates": True, "past_covariates": [[1.0]]}, run_id="a" * 32)
     test2 = call("sandbox_python", {"code": "import statsmodels.api as sm; m = sm.OLS(y, X).fit(); print(m.params)"},
                  run_id="b" * 32)
@@ -195,7 +195,9 @@ def test_fundamentals_pass_when_every_finding_is_traced_and_scenarios_applied():
                 # Mission 18: the political, geopolitical and social dimensions are covered too
                 F("fiscal_policy", "researched", "https://www.rba.gov.au/budget"),
                 F("geopolitics", "researched", "https://www.rba.gov.au/gpr"),
-                F("sentiment", "researched", "https://www.rba.gov.au/confidence")]
+                F("sentiment", "researched", "https://www.rba.gov.au/confidence"),
+                # Depth audit (2026-12-07): industrial and social are each required, not either
+                F("commodities_energy", "researched", "https://www.rba.gov.au/energy")]
     bench = [{"source": "RBA SMP", "value": "3.85", "what": "cash rate 2027", "evidence": "https://www.rba.gov.au/smp"}]
     scen = call("scenario_forecast", {"pack": "c" * 32, "scenarios": [{"name": "a"}, {"name": "b"}]},
                 end={"q10": 3.1, "q90": 4.6}, files=["out/scenario_forecast.png"])
@@ -410,3 +412,14 @@ def test_a_level_a_page_gives_for_an_earlier_meeting_is_not_the_newest_level():
     # and a sentence naming no month, or the series' own last month, is read as before
     assert pq.check_newest_level([news("2026-12-03", "The RBA held the cash rate at 3.60 percent."), pack_], GOAL)["ok"] is False
     assert pq.check_newest_level([news("2026-12-03", "The RBA held the cash rate at 3.60 percent in November."), pack_], GOAL)["ok"] is False
+
+
+def test_industrial_and_social_are_each_required_when_the_domain_has_families_for_them():
+    """Depth audit (round 20261207-120912, GOLD): one of industrial or social was enough, so a forecast with industrial and no
+    social row passed. Each dimension with families in the domain now needs its own traced research."""
+    from prophet_agent.research import driver_families as dfam
+    have_industrial_only = ["inflation", "commodities_energy"]
+    gaps = [dim for dim, _ in dfam.dimension_gaps("policy_rate", have_industrial_only)]
+    assert "industrial" not in gaps, "industrial is covered"
+    assert "social" in gaps, "social is required on its own, even with industrial covered"
+    assert dfam.dimension_gaps("sports_league", []) == []

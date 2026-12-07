@@ -197,8 +197,10 @@ DOMAINS: dict[str, dict[str, Any]] = {
 # Which kind of driver each family is (Mission 18, owner 2026-12-06: "predictions still haven't deeply accounted for the
 # indirect factors: political and geopolitical, economic, industrial, social"). The family minimum alone could be met
 # with five direct economic families; a forecast now also covers every dimension its domain has families for: economic,
-# political and geopolitical, and at least one of industrial or social. A sports table has its own families and no
-# dimension rule.
+# political and geopolitical, industrial and social. A sports table has its own families and no dimension rule.
+# Depth audit (round 20261207-120912, GOLD 676956b6): the answer covered economic, political, geopolitical and industrial,
+# and had no social row at all, because one of industrial or social was enough. The owner asked for social factors explicitly
+# (2026-12-07), so each dimension that has families in the domain is now required on its own.
 DIMENSION = {
     "monetary_policy": "economic", "inflation": "economic", "labour_market": "economic", "activity": "economic",
     "financial_conditions": "economic", "rate_differential": "economic", "real_rates": "economic", "earnings": "economic",
@@ -238,8 +240,7 @@ def dimension_of(family: str) -> str:
 # tool took from its source), by domain. Mission 11's ship gate asks for four; a league table is held to three.
 QUANTIFIED_MINIMUM = {"policy_rate": 4, "labour_market": 4, "precious_metal": 4, "equity_index": 4, "currency": 4, "commodity": 4,
                       "sports_league": 3, "general": 3}
-REQUIRED_DIMENSIONS = ("economic", "political", "geopolitical")
-EITHER_DIMENSIONS = ("industrial", "social")
+REQUIRED_DIMENSIONS = ("economic", "political", "geopolitical", "industrial", "social")
 
 
 def dimension_gaps(domain: str, researched: list[str] | set[str]) -> list[tuple[str, list[str]]]:
@@ -254,9 +255,6 @@ def dimension_gaps(domain: str, researched: list[str] | set[str]) -> list[tuple[
         fams = [k for k in keys if DIMENSION.get(k) == dim]
         if fams and dim not in have:
             gaps.append((dim, fams))
-    either = [k for k in keys if DIMENSION.get(k) in EITHER_DIMENSIONS]
-    if either and not (have & set(EITHER_DIMENSIONS)):
-        gaps.append(("industrial or social", either))
     return gaps
 
 
@@ -270,10 +268,9 @@ DIMENSION_TOOLS = ("web_research", "web_search", "web_fetch", "find_in_page", "d
 def gap_families(goal: str, domain: str, dim: str) -> list[dict]:
     """The families of ``plan(goal)`` that cover one dimension gap, with their queries filled in for the goal's place and target
     (``dimension_gaps`` names the gap). Empty when the domain has no family for it."""
-    want = EITHER_DIMENSIONS if dim == "industrial or social" else (dim,)
     if domain not in DOMAINS:
         return []
-    return [f for f in plan(goal, domain)["families"] if DIMENSION.get(f["family"]) in want]
+    return [f for f in plan(goal, domain)["families"] if DIMENSION.get(f["family"]) == dim]
 
 
 def dimension_brief(goal: str, domain: str, dim: str) -> dict | None:
