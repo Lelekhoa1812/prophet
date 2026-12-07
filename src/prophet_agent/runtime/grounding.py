@@ -917,6 +917,11 @@ def claimed_shift_dates(answer: str) -> list[tuple[int, str, "date | None"]]:
     from datetime import date
     out: list[tuple[int, str, date | None]] = []
     for unit in sentences(answer):
+        # Round 20261207-131450 (GOLD 5a07c4e9): "Regime break: Series truncated at December 1971 (end of Bretton Woods)" states
+        # where the data's coverage ends, not a level shift; the scan's breaks were listed beside it and were correct. A truncation
+        # or sample-start note is coverage, so its date is not checked as a shift date.
+        if re.search(r"\btruncat\w*|\bsample (?:starts|begins|starting)\b|\bseries (?:starts|begins|starting)\b", unit, re.I):
+            continue
         # Round 12 (GISTEMP): "Level shifts detected (e.g., post-1970s acceleration)": the dots of "e.g." ended the tail.
         unit = re.sub(r"\b(e\.g|i\.e)\.", lambda m: m.group(1).replace(".", ""), unit)
         for m in _SHIFT_DATE.finditer(unit):

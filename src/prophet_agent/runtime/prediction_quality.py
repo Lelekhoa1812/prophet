@@ -2852,6 +2852,43 @@ def check_scenarios_traced(answer: str, history: Any) -> dict | None:
     return _check("scenarios_traced", False, ". ".join(parts))
 
 
+def scenario_evidence_refusal(scenarios: list, history: Any) -> str | None:
+    """The refusal a scenario_forecast call gets before it runs when a shift cites nothing this mission returned.
+
+    Round 20261207-131450 (GOLD 5a07c4e9): three scenario_forecast calls cited kalshi.com, matteoiacoviello.com and
+    biznes.pap.pl, which no call of the mission had fetched, and the check that asks for a trace (``check_scenarios_traced``)
+    ran only at finish, after the lead had built the forecast on them. The same predicates now run at the call, and the
+    refusal names the sources the mission did return, so the planner can cite one of those or fetch the source first.
+    A refused call is not a tool call and is not charged; the decision reads stored history only, so replays agree."""
+    flat = _flatten(history)
+    texts = [_call_text(h) for h in flat
+             if h.get("kind") == "tool" and h.get("tool") not in _SELF and not h.get("error")]
+    loose = [s for s in scenarios if isinstance(s, dict) and not s.get("path_of")
+             and not _traced(str(s.get("evidence") or ""), texts)
+             and not _cited_calls(str(s.get("evidence") or ""), history)
+             and not _cites_read_source(str(s.get("evidence") or ""), texts)]
+    if not loose:
+        return None
+    seen: list[str] = []
+    raw = [json.dumps({"args": h.get("args") or {}, "body": h.get("full") if isinstance(h.get("full"), dict) else h.get("result")},
+                      default=str)
+           for h in flat if h.get("kind") == "tool" and h.get("tool") not in _SELF and not h.get("error")]
+    for t in raw:
+        for m in re.finditer(r"https?://[^\s\"'<>\])]+", t or ""):
+            url = m.group(0).rstrip(".,;")
+            if url not in seen:
+                seen.append(url)
+            if len(seen) >= 8:
+                break
+        if len(seen) >= 8:
+            break
+    returned = ("; ".join(seen) if seen else "none yet: fetch a source first (web_fetch or download_web_data), then cite it")
+    return (f"{len(loose)} scenario shift{'s' if len(loose) > 1 else ''} cite nothing a call of this mission returned: "
+            + "; ".join(f"{str(s.get('name'))[:60]} (evidence {str(s.get('evidence'))[:80] or 'none'})" for s in loose[:4])
+            + ". Cite a source a call of this mission returned, a run id, a market price (probability_source market) or a "
+            "step (for example 'web_research step 12'), or fetch the source first. Sources this mission returned: " + returned)
+
+
 _MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november",
            "december")
 

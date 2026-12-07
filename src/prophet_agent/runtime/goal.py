@@ -4473,7 +4473,14 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                     # read from the ledger here and passed in; a planner value under the same key is replaced.
                     from prophet_agent.runtime.driver_quality import adopted_driver_ids
                     args = {**args, "_tested": adopted_driver_ids(history)}
-                if (pos := _repeat_of(name, args, history)) is not None:
+                refusal = None
+                if name == "scenario_forecast" and isinstance(args.get("scenarios"), list):
+                    # Refused before it runs: a shift must cite a source this mission returned (see scenario_evidence_refusal).
+                    from prophet_agent.runtime.prediction_quality import scenario_evidence_refusal
+                    refusal = scenario_evidence_refusal(args["scenarios"], history)
+                if refusal:
+                    obs = {"kind": "tool", "tool": name, "args": args, "error": refusal, "rejected": True}
+                elif (pos := _repeat_of(name, args, history)) is not None:
                     obs = _repeat_obs(name, args, history, pos)     # not sent again: the earlier result stands
                 elif _ledger_skipped_act(ctx, f"act:{tag}:{i}"):
                     # Follows the ledger: a stored run that did not call the tool here (it was not offered then) is replayed
