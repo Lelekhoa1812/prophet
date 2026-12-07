@@ -17,7 +17,7 @@ from typing import Any
 from prophet_agent.forecast.sports import (DEFAULT_HALF_LIFE_DAYS, DEFAULT_POINTS, DEFAULT_PRIOR_SD, FOOTBALL, WIN_LOSS,
                                            compare_outright, parse_matches, placeholder_rows, simulate_season)
 from prophet_agent.runtime.runner import Tool
-from prophet_agent.tools.series_io import source_path
+from prophet_agent.tools.series_io import RUN_ID, run_id_refusal, source_path
 
 MAX_SIMS = 100_000
 ALLOWED = {"sport", "results", "history", "source", "fixtures", "teams", "simulations", "seed", "points", "half_life_days",
@@ -40,6 +40,14 @@ def _fetch(url: str) -> bytes:
 def _named_text(name: Any, datasets: dict[str, Path], label: str) -> tuple[str, str]:
     """The text of a mission file name, a sandbox run's out/ file ({run_id, file}) or a football-data.co.uk season URL."""
     if isinstance(name, dict):
+        if not RUN_ID.match(str(name.get("run_id", ""))):
+            # Round 20261207-100906 (EPL, mission c598d2d2): {"file": "in/epl-2026-GMTStandardTime.csv", "run_id": "2"} and {"file":
+            # "https://football-data.co.uk/mmz4281/2526/E0.csv"} were refused five times. Neither names a run: the first is a file
+            # the mission holds, the second a season address. Each is read as what it names; anything else is refused with the form.
+            named = name.get("file")
+            if isinstance(named, str) and (FOOTBALL_DATA.match(named.strip()) or re.sub(r"^(?:\./)?(?:in/)?", "", named.strip()) in datasets):
+                return _named_text(named, datasets, label)
+            raise ValueError(run_id_refusal(name, label) + (f". The mission's own files are {sorted(datasets)}" if datasets else ""))
         path = source_path({"source": name})
         return path.read_text(encoding="utf-8"), path.name
     if isinstance(name, str) and (m := FOOTBALL_DATA.match(name.strip())):

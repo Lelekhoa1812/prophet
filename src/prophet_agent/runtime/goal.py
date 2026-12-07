@@ -841,6 +841,27 @@ def _dead_page_help(obs: dict, history: list[dict]) -> None:
     obs["error"] = err
 
 
+RUN_HELP_RUNS = 4        # runs named in a refused source's help, newest first
+RUN_HELP_FILES = 6
+
+
+def _run_id_help(obs: dict, history: list[dict]) -> None:
+    """Adds to a "source needs run_id" refusal the runs of this mission and the files each wrote, so the call can copy a real id.
+
+    Round 20261207-100906 (EPL, mission c598d2d2): simulate_season was refused five times because source named run_id "2" or
+    none. The lead had five runs' ids in its own results but the refusal said only that an id is 32 characters; the mission
+    ended partial on the repeat. Derived from the stored history, so a replay writes the same text."""
+    err = str(obs.get("error") or "")
+    if "source needs run_id" not in err or "Runs of this mission" in err:
+        return
+    runs = [(rid, sorted(paths)) for rid, paths in _runs_with_outputs(history) if any(p.startswith("out/") for p in paths)]
+    if not runs:
+        return
+    rows = [f"{rid}: " + ", ".join(p for p in paths if p.startswith("out/"))[:240] for rid, paths in runs[-RUN_HELP_RUNS:][::-1]]
+    obs["error"] = (err + ". Runs of this mission and the out/ files each wrote (newest first; copy the run_id of the run that "
+                    "wrote the file you mean): " + "; ".join(rows))
+
+
 REPEAT_EXCERPT = 6000   # characters of an earlier result a repeated call is answered with. Mission 18: Claude Code and Codex keep
                         # a tool result verbatim in the child's context (research_notes/Agent loop durability); a lane that
                         # re-sent a call here saw 1,500 characters of it and asked again (panel round 20261206-160415).
@@ -4431,6 +4452,8 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 obs["coverage_note"] = note
             if obs.get("tool") in ("web_fetch", "find_in_page", "download_web_data"):
                 _dead_page_help(obs, history)
+            if obs.get("error") and "source needs run_id" in str(obs["error"]):
+                _run_id_help(obs, history)
             if (verdicts := contracts.panel_verdicts(obs, history)) is not None:
                 obs["verdicts"] = verdicts          # derived from stored results, so a replay derives the same
         history.append(obs)
@@ -4503,12 +4526,17 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                     if fixed is not None and fixed.strip():
                         text = contracts.finishing_sentences(fixed, history)
                         claims = contracts.blocking(contracts.check_answer(text, history, run_root=SANDBOX_ROOT, goal=goal))
+                # Panel round 20261207-022637 (AURATE, "kept as genuine policy moves"): the finished-answer and gap-answer paths take
+                # an uncited cause out (and make the other fixes stored data alone gives) when the rewrite kept it; this path
+                # stopped after one rewrite, so the answer left blocked on a phrase the harness can remove. Same fixes here.
+                text, claims = _mechanical_pass(text, history, claims, goal)
                 bad = unverified(text, history, goal, run_today)
                 if bad:
                     repaired = _compose(ctx, brain, f"repairstall:{tag}:{i}", goal, history, memo, context, text, bad)
                     if repaired is not None and repaired.strip():
                         text = repaired
                         claims = contracts.blocking(contracts.check_answer(text, history, run_root=SANDBOX_ROOT, goal=goal))
+                        text, claims = _mechanical_pass(text, history, claims, goal)
                 failures = [c["name"] for c in claims]
                 if failures:
                     reason += " It still states something the analysis output does not support: " + contracts.summarise(claims)
@@ -4907,6 +4935,14 @@ MECHANICAL_FIXES = frozenset({"answer_causes_cited", "answer_flat_claim_after_ti
                              "answer_current_rate", "answer_scan_consistent", "combination_claims",
                              "answer_band_coverage_matches_report", "answer_sports_settings_match",
                              "answer_market_price"}) | STATED_FIXES
+
+
+def _mechanical_pass(text: str, history: list[dict], claims: list[dict], goal: str) -> tuple[str, list[dict]]:
+    """The answer after the fixes stored data alone gives for the claims still blocking it, and the claims that remain."""
+    if claims and {c["name"] for c in claims} & MECHANICAL_FIXES:
+        text = _mechanical_fixes(text, history, claims)
+        claims = contracts.blocking(contracts.check_answer(text, history, run_root=SANDBOX_ROOT, goal=goal))
+    return text, claims
 
 
 def _mechanical_fixes(text: str, history: list[dict], claims: list[dict]) -> str:

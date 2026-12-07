@@ -81,12 +81,33 @@ def _out_file(run_id: str, rel: str) -> Path:
     return target
 
 
+def run_id_refusal(source: Any, label: str = "source") -> str:
+    """The refusal for a ``source`` without a 32-character run id, saying how to pass one.
+
+    Round 20261207-100906 (EPL, mission c598d2d2): simulate_season was refused five times with "source needs run_id (the
+    32-character id of the analysis run that wrote the file)". The calls gave {"file": "in/epl-2026-GMTStandardTime.csv",
+    "run_id": "2"}, a file a download landed with a run id the model made up, and football-data.co.uk addresses as {"file":
+    <url>} with no run id; the refusal named neither the argument nor the form that works, and the lead re-sent the shape."""
+    if not isinstance(source, dict):
+        given = f"{label} is {type(source).__name__ if source is not None else 'missing'}"
+    elif source.get("run_id") in (None, ""):
+        given = f"{label} has no run_id"
+    else:
+        given = f"{label} has run_id {str(source.get('run_id'))[:40]!r}"
+    return ("source needs run_id (the 32-character id of the analysis run that wrote the file). " + given + ". Pass "
+            + label + ' as {"run_id": "<32 lowercase hex characters>", "file": "out/<name>"}: the run_id is the one a '
+            "sandbox_python result returned for the run that wrote out/<name> (copy it from that result, never type a short "
+            "number), and file is a path under that run's out/ folder. A file download_web_data or an upload put in the "
+            "mission has no run: name it as plain text, the mission file name, and a football-data.co.uk season as its web "
+            "address text, not as {run_id, file}")
+
+
 def source_path(args: dict) -> Path:
     """The file a ``source`` argument names, after the same checks as resolve_series: a hex run id and a file inside the
     run's ``out/`` folder. Raises ValueError with the fix when either check fails."""
     source = args.get("source")
     if not isinstance(source, dict) or not RUN_ID.match(str(source.get("run_id", ""))):
-        raise ValueError("source needs run_id (the 32-character id of the analysis run that wrote the file)")
+        raise ValueError(run_id_refusal(source))
     rel = str(source.get("file", f"{OUT_DIR}/series.json"))
     target = _out_file(source["run_id"], rel)
     if not target.is_file():
@@ -397,7 +418,7 @@ def resolve_series(args: dict) -> list[tuple[str, np.ndarray]]:
                              "synthetic and say so in the answer")
         return [("series", clean)]
     if not isinstance(source, dict) or not RUN_ID.match(str(source.get("run_id", ""))):
-        raise ValueError("source needs run_id (the 32-character id of the analysis run that wrote the file)")
+        raise ValueError(run_id_refusal(source))
     rel = str(source.get("file", f"{OUT_DIR}/series.json"))
     target = _out_file(source["run_id"], rel)
     if not target.is_file():

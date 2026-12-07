@@ -130,6 +130,44 @@ GOLD and EPL done_verified. SPX and AURATE stopped partial_unverified (stalled; 
   hint says what `load_series` returns, what the JSON keys are, and that a valid file is passed on as source {run_id, file}, not re-saved.
 - Not measured live yet. The answer_causes_cited block on AURATE ("kept as genuine policy moves") is a separate repair-loop outcome to watch.
 
+## Round 20261207-100906 (on cd3203e): the three unverified causes from the handoff
+
+Rounds 082217, 092244 and 100906 on `cd3203e`: AURATE and GOLD passed in the last two, EPL stalled once, SPX ended `blocked_by_check` in all
+three. The stored reasons exist only for the two partial missions still in the database (`cf4f8621` SPX, `c598d2d2` EPL); the older
+missions (including AURATE `62444e22` of round 022637 and every mission of rounds 082217 and 092244) were removed by the notebook clean-up,
+so their `blocked_by_check` reasons cannot be read any more. Each repair below is tied to what the stored rows show.
+
+- **SPX `answer_market_price` (`cf4f8621`).** Reason: the driver table row "Polymarket 66.5% (by Dec 2027)" is "not a stored
+  prediction_markets price (the stored prices include 96.5, 71.9, ...)". The 66.5 is a stored price: sub-agent call at step 22205719
+  (`prediction_markets`, "Russia x Ukraine ceasefire agreement by December 31, 2027", yes 0.665, bid 0.66, ask 0.67). The check's price pool read
+  only the lead's own calls (`market_block._events` walks top-level tool entries), so a price printed by a sub-agent was "not stored", though
+  grounding already reads a sub-agent's evidence. Replaying the stored answer against the stored calls reproduced the block. Repair:
+  `market_block.all_events` walks sub-agent evidence (every snapshot, no de-duplication by address) and the sentence-level check
+  (`contracts._market_sentence_percents`, via `_market_prices(obs, subagents=True)` and `_market_spreads`) reads it. The label-pairing
+  checks stay on the lead's own calls: with the sub-agents' contracts a label such as "Ukraine" or "US" (outcomes of other contracts) would
+  claim any line that names the country (first attempt, caught in the replay: "gives 66.5% for Ukraine as a market price"). A figure no
+  call stored is still blocked. Test: `test_subagent_market_prices.py`. Not decided by this repair: whether the rows' wording matches each
+  contract (the table also printed "96.2% (by Jun 2027)" under Middle East escalation, a Netanyahu-out price); that is a semantic check no
+  rule here makes.
+- **EPL `simulate_season` "source needs run_id" (`c598d2d2`).** Five lead calls (steps 23, 26, 32, 64, 70) were refused with the same
+  sentence. They passed `fixtures`/`results` as `{"file": "in/epl-2026-GMTStandardTime.csv", "run_id": "2"}` (a file `download_web_data` landed;
+  `2` is not a run) and `history` as `{"file": "https://football-data.co.uk/mmz4281/2526/E0.csv"}` (a season address, no run). The refusal named
+  neither the argument nor a form that works. Repair, three parts: (1) `sports_tool._named_text` reads a `{file, run_id}` whose `run_id` is not
+  a 32-character id as what its `file` names when that is a football-data season address or a file the mission holds (an `in/` prefix is
+  stripped); (2) `series_io.run_id_refusal` says which argument, what it had, and the form `{"run_id": "<32 hex>", "file": "out/<name>"}`, that
+  the id is the one a `sandbox_python` result returned, and that a downloaded file is named as plain text; (3) `goal._run_id_help` appends to
+  that refusal the mission's own runs and the `out/` files each wrote, newest first (derived from the stored history, so a replay writes the
+  same text). Test: `test_simulate_season_run_id.py`.
+- **AURATE `answer_causes_cited` ("kept as genuine policy moves", round 022637).** Decision: yes, rewrite automatically; the harness already
+  does (`grounding.drop_uncited_causes` turns the clause into "(cause not established)", `MECHANICAL_FIXES`), on the finished-answer and
+  gap-answer paths. The round's reasons were `blocked_by_check` plus `stalled`: the stalled-exit path (`goal.py`, "claimsstall") checked the
+  answer, asked the composer once, and shipped what still failed, with no mechanical fix. Mission `62444e22` is no longer stored, so the
+  exact sentence is not replayed; the phrase family was run against `drop_uncited_causes` (the stored-phrase case is removed). Repair: the
+  stalled path applies `_mechanical_pass` (the fixes stored data alone gives, then the check again) after the rewrite and after the figure
+  repair. The same pass now covers every `MECHANICAL_FIXES` claim on that path, not only this one. Test:
+  `test_stalled_answer_mechanical_fixes.py` (fails without the change).
+- **Not measured live yet.** None of the three has run in a panel round on a sha that contains it. The strict gate streak stays 0.
+
 ## Open
 
 - Measure the next panel rounds: lane met share, partial reasons, dimension coverage in answers.

@@ -35,6 +35,35 @@ def _events(history: list[dict]) -> list[tuple[str, dict]]:
     return out
 
 
+def all_events(history: list[dict]) -> list[tuple[str, dict]]:
+    """(as_of, event) for every event of every successful prediction_markets call in the mission, the sub-agents' own calls
+    included, one row per call and event (no de-duplication by address, so two snapshots of one event both count).
+
+    Round 20261207-100906 (SPX, mission cf4f8621): the driver table printed "Polymarket 66.5% (by Dec 2027)", the price a
+    sub-agent's prediction_markets call stored for the Russia x Ukraine ceasefire contract. The price check read only the
+    lead's own calls, whose prices did not include it, and blocked the answer as an invented market price. A price any call of
+    the mission printed is a stored price, as grounding already reads a sub-agent's evidence."""
+    out: list[tuple[str, dict]] = []
+
+    def walk(items: list) -> None:
+        for h in reversed(items):
+            if not isinstance(h, dict):
+                continue
+            if h.get("kind") == "subagent":
+                walk(h.get("evidence") or [])
+                continue
+            if h.get("kind") != "tool" or h.get("tool") != "prediction_markets" or "error" in h:
+                continue
+            full = h.get("full") if isinstance(h.get("full"), dict) else h.get("result")
+            if not isinstance(full, dict):
+                continue
+            out.extend((str(full.get("as_of") or ""), e) for e in full.get("events") or []
+                       if isinstance(e, dict) and isinstance(e.get("markets"), list))
+
+    walk(history)
+    return out
+
+
 def _sim_title(history: list[dict]) -> dict[str, float]:
     from prophet_agent.forecast.sports import club_key
     from prophet_agent.runtime import league_table

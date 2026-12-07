@@ -2820,12 +2820,16 @@ _OWN_CLAUSE = re.compile(r"\b(?:simulation|simulated|model|forecast|backtest|our
 _CLAUSE_BREAK = re.compile(r"\b(?:while|whereas|versus|vs\.?|but|compared|against|than)\b|;", re.I)
 
 
-def _market_prices(obs: list) -> dict[str, list[float]]:
-    """{outcome label: [price as a share, ...]} over the liquid and thin markets of every stored prediction_markets call."""
+def _market_prices(obs: list, subagents: bool = False) -> dict[str, list[float]]:
+    """{outcome label: [price as a share, ...]} over the liquid and thin markets of every stored prediction_markets call.
+
+    ``subagents`` also reads the calls a sub-agent made. Only the check that asks whether a percentage beside a market's name is
+    some stored price uses it; the checks that pair a label ("Ukraine", "US", "China") with the price beside it read the lead's
+    own calls, since a sub-agent's contracts bring labels of unrelated outcomes that a line could be mistaken to name."""
     from prophet_agent.runtime import market_block
     out: dict[str, list[float]] = {}
     spelled: dict[str, str] = {}
-    for _as_of, e in market_block._events(obs):
+    for _as_of, e in (market_block.all_events(obs) if subagents else market_block._events(obs)):
         for m in e.get("markets") or []:
             if isinstance(m, dict) and m.get("label") and isinstance(m.get("yes"), (int, float)):
                 # Round 20261201-064721 (AURATE): "No change" (8 Dec meeting, 97.9%) and "No Change" (February, 73.5%) were two
@@ -2913,7 +2917,7 @@ def _market_spreads(obs: list) -> list[tuple[float, float]]:
     """(bid, ask) as percentages, for every stored market that prints both."""
     from prophet_agent.runtime import market_block
     out: list[tuple[float, float]] = []
-    for _as_of, e in market_block._events(obs):
+    for _as_of, e in market_block.all_events(obs):
         for m in e.get("markets") or []:
             if isinstance(m, dict) and isinstance(m.get("bid"), (int, float)) and isinstance(m.get("ask"), (int, float)):
                 out.append((100 * float(m["bid"]), 100 * float(m["ask"])))
@@ -3328,7 +3332,7 @@ def _market_quotes(text: str, obs: list) -> list[dict]:
     pair_claims, paired_lines = _model_vs_market_claims(text, prices)
     if pair_claims:
         return pair_claims
-    sentence = _market_sentence_percents(text, prices, _market_spreads(obs), obs)
+    sentence = _market_sentence_percents(text, _market_prices(obs, subagents=True), _market_spreads(obs), obs)
     if sentence:
         return sentence
     from prophet_agent.forecast.sports import club_key
