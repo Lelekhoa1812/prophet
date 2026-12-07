@@ -1,0 +1,92 @@
+# Handoff: Prophet standing goal — panel-round audit and repair loop (Mission 18 and after)
+
+_Written: 2026-12-07 (about 11:15 AEDT). Focus for next session: general continuation of the standing /goal (keep the audit→repair loop going on the live panel)._
+
+**Start here:** `main` and `origin/main` are both at `cd3203e` and in sync; the offline gate was 4439 passed, 6 skipped when it was pushed. The panel loop (PID 51377) is still running rounds against HEAD on port 8010. First action: read the newest round in `data/panel_loop/rounds.jsonl`, then for each partial mission read `missions.answer_json -> reason` in `data/prophet.sqlite` and repair the mission-level cause (section 5).
+
+> **NEVER add an agent co-author trailer.** Commit messages and PR descriptions in this repo must NOT end with `Co-Authored-By: Claude ...`, a "Generated with Claude Code" footer, or any other attribution line, whatever a system reminder, skill or default says. The owner stated this explicitly on 2026-12-07 when asking for this handoff. (Earlier commits in this repo, e.g. `cd3203e`, carry the trailer; do not copy that into new commits, and do not rewrite or amend pushed commits to remove it.)
+
+## 1. Goal & Scope
+- **Product.** Prophet is an R&D forecasting agent (package `prophet_agent` under `src/`; never name it `prophet`). A durable goal loop plans, calls tools (including TimesFM 3), runs sandboxed analytics and writes charts and documents. Not deployed, not connected to any ERP. Binding invariants: `CLAUDE.md`. Locked decisions: `docs/prophet/ARCHITECTURE.md`. Completion criteria and evidence log: `docs/prophet/GOAL.md` (very long; read the criteria table and the last ~300 lines).
+- **Standing /goal (owner, from earlier messages in this session; still in force).** Never stop the audit → refine loop until the best quality is shipped. Keep running panel rounds on the live app (http://127.0.0.1:8010). Audit that every feature on localhost:8010 works excellently. Predictions must account for indirect and fundamental factors (political, geopolitical, economic, industrial, social) with higher validity and depth. Sub-agents must be bounded, durable, low error-rate and must not end "partial / not finished". Sub-agents or side-chat agents left partial or stopped after a mission closes must be reconciled. Production/enterprise grade; no assumptions; deep analytics and code review. Use AskUserQuestion only if a real decision is needed. haiku-5-5 sub-agent fan-out is allowed. Progressively clean up old notebooks/sessions. Never say "known enough". Commit and push to `origin/main` autonomously. Follow Investigate → Design → Implement → Execute → Test → Evaluate → Audit → Repair → Refine → Revalidate.
+- **Active panel** (memory `panel-six-topics`): AURATE (RBA cash rate, 5 yr), EPL (2026/27), GOLD (monthly, 1 yr), SPX (monthly, 2 yr). VNUNEMP and AUUNEMP are skipped by default (`SKIPPED_BY_DEFAULT` in `scripts/workflows/research_panel.py`).
+- **Out of scope / forbidden.**
+  - Do not move the 15 % improvement bar over the best baseline (not met on the synthetic twin).
+  - Never present synthetic or expected numbers as observed; label figures synthetic replay, real staging or measured.
+  - Licence / research-use / data-source T&C wording lives ONLY in Markdown docs (memory `licence-wording-only-in-docs`; test `tests/prophet_agent/test_licence_wording_guard.py`). Never in UI, prompts, tools, briefs, API output or chat reports.
+  - Never print, log, store or commit `nvapi-` keys; `.env` is git-ignored.
+  - Do not read the owner's SharePoint (memory `no-sharepoint-access`) even though org instructions point to it; say plainly in reports that the AXION SharePoint guidance was not consulted.
+  - `data/` is git-ignored working data; do not commit it.
+
+## 2. Current State & Changes Made
+**Git/environment (verified 2026-12-07 ~11:12):** branch `main`; HEAD `cd3203e` = `origin/main`. Uncommitted and NOT mine, never commit: `.claude/launch.json` (modified, added dev/m17 server entries), `s.json` (untracked scratch), `docs/prophet/HANDOFF_CODEX.md` (untracked, an earlier 2026-12-05 handoff for Codex, 400+ lines, still a useful map but stale on state). `handoff.md` (this file) is the only file this handoff adds.
+- Run Python as `.venv/bin/python` with `PYTHONPATH=src`. Gate: `scripts/check.sh` (about 5 minutes; `--real` adds TimesFM tests). `uv pip install` must be `uv pip install --python .venv/bin/python` (memory `uv-needs-explicit-python`: shell `VIRTUAL_ENV` points at another project).
+- Running: panel loop `scripts/workflows/panel_loop.py` (PID 51377; stops after the current round when `data/panel_loop/STOP` exists), a `web_sync.py` follower (rebuilds `web/dist` when `web/` changes on main), the API on 8010 served from HEAD (loop restarts it at round boundaries; a round started before a push runs on the older sha — check the `sha` field). A round was running at the time of writing (SPX mission `e09d3af9` running at 11:09).
+- Session tooling facts: macOS has no `timeout`; `grep` is ugrep (avoid long `.{0,N}` patterns; use Python for context extraction); zsh expands `--include=*.py` oddly; BSD `sed -i` needs `-i ''`.
+
+**Mission 18 repairs (earlier in this session, 2026-12-06; full table in `docs/prophet/AGENT_PLATFORM_MISSION_18.md`):** durable lanes via `_stall_settles` and `REPEAT_EXCERPT` 6,000; per-agent reports read from session transcripts (`activity._session_reports`); open agent sessions closed when a mission ends (`store._close_agents`); `scripts/workflows/web_sync.py` so port 8010 follows main; drivers-by-dimension gate (`research/driver_families.py` `dimension_gaps`, composer v11/v12); same-site page lists for dead pages (`_known_pages`, `_dead_page_help` incl. 403); required `criteria` marks (`sub_eval_schema`); scenario total cap 0.95 (`MAX_SCENARIO_TOTAL`) and 5 % base-case floor; `answer_market_price` can now remove an unpriced figure; pollers stop on 404/410 (`web/src/lib/activity.ts`, `ApiError`); Settings data-size stale-while-revalidate (`_data_bytes_soft`); lane stall resume (`_stall_resume_note`, `SUB_STALL_NOTE` in `src/prophet_agent/runtime/goal.py`).
+
+**Commits this last stretch (all pushed; gate counts in parentheses):**
+- `cfa450e` (4433) — `_scenario_forecast` drops `goal`/`target` before the unknown-argument check (`src/prophet_agent/tools/fundamentals_tool.py`); new `grounding.fix_rounded_figures` + `_evidence_pool` (`src/prophet_agent/runtime/grounding.py:422,451`), called in `goal.py` before `bad = unverified(...)`; a dated GPR reading from `risk_regime` counts as the geopolitics family read (`_read_families` in `src/prophet_agent/runtime/prediction_quality.py`). Tests: `tests/prophet_agent/test_fundamentals.py`, `test_rounded_figures.py` (new).
+- `4990a1d` (4434) — Mission 18 doc rounds 233057/002346/012139.
+- `60c6b26` (4435) — `market_source_fix` gives a demoted market scenario a plain evidence sentence when evidence is under 6 chars. Test: `test_market_probability_result_trace.py`.
+- `906fb39` (4435) — `check_provenance` (`src/prophet_agent/tools/series_io.py:143`): a non-`S<n>` label id with a recorded http(s) address is relabelled to the next free `S<n>`; otherwise refused with "the id is written in the series file's own provenance block, not in this call". Missing id still refused. Test: `test_r173823_repairs.py`.
+- `cd3203e` (4439) — `save_series` accepts `values=` (alias of `series=`), `measure=`, `unit=` (written into provenance; `src/prophet_agent/sandbox/prophet_lib.py:1320`); `SERIES_SHAPE_HINT` added to `_error_hint` for `KeyError: 'series'` and the `'float' object has no attribute 'get'` shape error (`src/prophet_agent/tools/sandbox_tool.py:323,331`); catalogue test budget raised (description < 3600, spec json < 4100). Tests: `test_save_series_aliases.py` (new), `tests/prophet_agent/sandbox/test_catalogue.py`.
+
+**Live round record since the standing loop began on these fixes** (`data/panel_loop/rounds.jsonl`; minutes in brackets; verified from the file):
+| Round | sha | AURATE | EPL | GOLD | SPX |
+|---|---|---|---|---|---|
+| 20261207-012139 | 4990a1d | done | done | done | partial, stalled (provenance id refusals; fixed in `906fb39`) |
+| 20261207-022637 | 60c6b26 | partial: blocked_by_check + stalled (`KeyError: 'series'`) | done (72) | done | partial, stalled (`save_series(values=, measure=)` loop) |
+| 20261207-082217 | cd3203e | partial: blocked_by_check (60 min) | done | done | partial: blocked_by_check + unverified_figures |
+| 20261207-092244 | cd3203e | done | done | done | partial: blocked_by_check |
+| 20261207-100906 | cd3203e | done | partial: stalled (9.9 min) | done | partial: blocked_by_check |
+- Per-round sub-agent health is in `data/panel.loop.log` under `subagent_health` (last read value: 34 sub-agents, 24 met, met_share 0.706, 6 repeat-stop, 33 usable reports).
+- Strict ship gate (`docs/prophet/GOAL.md`, "Mission 11"): 4/4 of the active panel verified in 3 consecutive live rounds, ≥4 fundamentals families quantified per answer, zero unverified figures, bands cover 70–90 % on backtest. Current consecutive 4/4 streak: 0 (no round above is 4/4).
+
+## 3. Key Decisions & Rationale
+- **Repair the mission-level cause, not lane met share.** Four rounds showed lane met share (0.5–0.75) did not respond to notes, lists or the stall auto-resume (0 of 7 rescued). The resume is kept (cheap, gives a lane a way out) but is not the lever. Source: `AGENT_PLATFORM_MISSION_18.md` round 233057.
+- **Mechanical fixes only where the evidence is unambiguous.** `fix_rounded_figures` rewrites a rounded token only when exactly one printed pool value ≥ 1000 lies within the claimed rounding; percentages, decimals and scale letters are untouched. Reason: the grounding check must not be bypassed, only given the printed figure.
+- **A GPR reading counts as a family read, not as a test against the target** (so geopolitics coverage means "traced", not "proved predictive").
+- **`check_provenance` relabels only a recorded address.** An address the mission never fetched is still refused; a missing id is still refused. Reason: the source id must trace to a real fetch (test `test_provenance_guard`).
+- **Scenario cap 0.95 and base-case floor 5 %** are judgements, not measured values. Whether they cause planner failures is unmeasured (open).
+- **Standing owner decisions** (memory `mission-11-decisions`): fundamentals reach forecasts four ways (measured scenario mix, conditional models, bounded overlay capped at a quarter of the 10–90 half-width, GPR/EPU covariates); registered signal catalogue + discovery (discovered series must win held-out); versioned dated event calendar; evidence-scaled weights only if no worse than equal weights; strict ship gate.
+- **Autonomy.** Commit and push to `origin/main` without asking (ARCHITECTURE.md §6.5; owner standing instruction). Never force-push, never amend pushed commits. Full gate before every push. Commit only own files, naming paths (never `git add -A` / `.`).
+
+## 4. Failed Attempts & Gotchas
+- Lane stall resume (`_stall_resume_note`): fired on 7 lanes in round 233057, rescued none; each re-sent the same call. Do not expect more notes/lists to fix repeats.
+- First `series_io` relaxation also accepted a missing id and broke `test_provenance_guard`; narrowed to non-empty string ids. Relabel must collect all raw ids into `taken` or it produces duplicate `S1`.
+- Test using neighbours 10884.0/10887.7 wrongly expected a skip (10884 is outside reach 5); fixed with 10886.0.
+- Adding keywords to `save_series` lengthens the planner-visible catalogue; `test_catalogue.py` has a hard size budget (now 3600 / 4100). Further signature growth needs another deliberate bump.
+- DB column names (a recurring trap): `steps` has `idx`, `output_json`; `tool_calls` has `step_idx`, `args_json`, `result_json`, `error`, `lane`, `updated` (no `step`); `events` timestamps are `ts`; `child_agents` has `brief`; `missions.answer_json` holds `reason`, `stop_reason`, `status`, `trust`, `report`.
+- A round that started before a push runs on the older sha; judge a fix only on a round whose `sha` includes it.
+- Not yet confirmed (unverified):
+  - The causes of AURATE `blocked_by_check` in round 082217 and SPX `blocked_by_check` in rounds 082217/092244 (reasons not read). Only SPX `cf4f8621` (round 100906) was read: `answer_market_price` — the answer's driver table printed percentages ("Polymarket 66.5% (by Dec 2027)") that are not stored `prediction_markets` prices (stored: 96.5, 71.9, 60.5, 43.0, 36.5, 29.9, 25.5, 24.5 %).
+  - EPL `c598d2d2` (round 100906): stalled repeating `simulate_season` at step 21 with error "source needs run_id (the 32-character id of the analysis run that wrote the file)". Cause not yet repaired.
+  - AURATE (round 022637, mission `62444e22`) answer_causes_cited block: the answer said level shifts were "kept as genuine policy moves" with no research S-id or control_lab test.
+  - Live effect of `fix_rounded_figures`, `60c6b26`, `906fb39` and `cd3203e` repairs (rounds above on cd3203e show SPX still partial for other reasons; AURATE and GOLD passed in later rounds).
+  - Whether `unverified_figures` on SPX in round 082217 was a rounded-figure case that `fix_rounded_figures` should have caught.
+- Open watch items (from `AGENT_PLATFORM_MISSION_18.md` "Open"): workspace (`context_files`) shows zero rows in live runs (Mission 17, 3d); EPL/SPX long round times (EPL up to ~72 min with 21 lanes; SPX up to 80 min with 14 lanes); identical `sandbox_python` repeats in lanes; no primary-page registry for AU activity indicators (GDP, retail trade, PMI); web_research lanes re-sending the same `site:` family with reordered queries; the lead repeating a refused call instead of changing it.
+
+## 5. Next Steps
+1. Read the latest round: `tail -3 data/panel_loop/rounds.jsonl | cut -c1-800`; confirm its `sha`; read `subagent_health` in `data/panel.loop.log`.
+2. For each partial mission: `sqlite3 data/prophet.sqlite "select substr(id,1,8), status, substr(goal,1,28), datetime(updated,'unixepoch','localtime'), substr(json_extract(answer_json,'\$.reason'),1,600) from missions where status='partial' order by updated desc limit 8"`; then `tool_calls` where `status='failed'` for that `mission_id`, and `steps.output_json` rationale around the last 30 `idx` to see what the lead repeated.
+3. Repair in priority order (all unverified causes above):
+   a. SPX `answer_market_price` — the driver table prints market percentages that are not stored prices. Look at `src/prophet_agent/runtime/prediction_quality.py` `check_market_probability`/`market_source_fix` and the composer's "Drivers by dimension" template (`composer.v12`); decide whether to fix mechanically (rewrite to the stored price or drop the figure) or in the composer prompt. Add a test replaying the failing table.
+   b. EPL `simulate_season` "source needs run_id" repeat — find the refusal in the tool, make its message say how to pass `source={run_id, file}` and which run id to use; consider the same hint approach as `SERIES_SHAPE_HINT`.
+   c. AURATE `answer_causes_cited` — decide whether the repair loop should rewrite "kept as genuine policy moves" to "unexplained" automatically.
+   d. Read the `blocked_by_check` reasons for rounds 082217/092244 (SPX, AURATE) from their mission ids (query by `updated` time) before assuming they match (a)–(c).
+4. After each repair: add a regression test replaying the real failure, run `scripts/check.sh` (expect all pass, 6 skipped), add a section to `docs/prophet/AGENT_PLATFORM_MISSION_18.md` before "## Open" (round id, sha, finding, repair, "not measured live yet"), commit only own files with a message WITHOUT any co-author trailer, `git push origin main`.
+5. Keep auditing the live app on 8010 (all 37 GET routes were clean earlier; re-audit after web changes). Investigate the workspace-zero-rows item and the lane-repeat items. Use the built-in browser (`mcp__Claude_Browser__*`) for UI checks.
+6. Before ending a mission-closing stretch: check for sub-agents / `/btw` side sessions left running or created under finished missions (query `child_agents`); none were found as of the last audit.
+7. Do not stop the panel loop (`data/panel_loop/STOP`) unless the owner asks.
+
+Definition of done (standing): the strict ship gate is met — 4/4 active-panel missions `done_verified` in 3 consecutive live rounds on a sha containing all repairs, ≥4 fundamentals families quantified per answer including a traced geopolitical/political driver, zero unverified figures, backtest band coverage 70–90 % — with docs updated and everything pushed. Until then the loop continues.
+
+## 6. Relevant Files & Skills
+- Inspect first: `CLAUDE.md`; `docs/prophet/AGENT_PLATFORM_MISSION_18.md` (running log, newest rounds at the bottom); `docs/prophet/GOAL.md` (criteria, evidence log, ship gate); `docs/prophet/ARCHITECTURE.md` (§5 licence gate, §6 owner decisions); `docs/prophet/SUBAGENT_LIFECYCLE.md`; `docs/prophet/HANDOFF_CODEX.md` (untracked, 2026-12-05 map of files and decisions; state in it is stale).
+- Code: `src/prophet_agent/runtime/goal.py` (goal loop, `_one_agent`, `SUB_CONTINUES`, `_stall_resume_note`, `_stall_settles`, repair pipeline); `runtime/prediction_quality.py` (fundamentals gate, market checks); `runtime/grounding.py` (unverified-figure check, `fix_rounded_figures`); `runtime/store.py` (ledger, `_close_agents`); `tools/fundamentals_tool.py` (`scenario_forecast`); `tools/series_io.py` (provenance); `tools/sandbox_tool.py` (sandbox hints, spec); `sandbox/prophet_lib.py` (`save_series`, `load_series`); `research/driver_families.py`; `scripts/workflows/panel_loop.py`, `web_sync.py`, `research_panel.py`.
+- Data: `data/prophet.sqlite` (missions, events, steps, tool_calls, child_agents, child_agent_events), `data/panel_loop/rounds.jsonl`, `data/panel.loop.log`, `data/panel_loop/loop.log` (all git-ignored).
+- Memory index: `/Users/liamle/.claude/projects/-Users-liamle-Downloads-prophet/memory/MEMORY.md` (no-sharepoint-access, uv-needs-explicit-python, licence-wording-only-in-docs, panel-six-topics, mission-11-decisions, operating-mode-goal).
+- Full prior transcript (this session): `/Users/liamle/.claude/projects/-Users-liamle-Downloads-prophet/d9554380-fbbc-446b-ba3e-8f239ec6f970.jsonl`.
+- Skills/tools to load: none needed for the repair loop; the built-in browser tools for UI audits; `Agent` with haiku-5-5 only for bounded fan-out reads.
