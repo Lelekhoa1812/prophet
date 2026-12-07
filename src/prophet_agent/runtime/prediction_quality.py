@@ -2852,6 +2852,48 @@ def check_scenarios_traced(answer: str, history: Any) -> dict | None:
     return _check("scenarios_traced", False, ". ".join(parts))
 
 
+def returned_sources(history: Any, limit: int = 8) -> str:
+    """The URLs a successful call of this mission printed or was asked for, in order, for a refusal to name them."""
+    flat = _flatten(history)
+    raw = [json.dumps({"args": h.get("args") or {}, "body": h.get("full") if isinstance(h.get("full"), dict) else h.get("result")},
+                      default=str)
+           for h in flat if h.get("kind") == "tool" and h.get("tool") not in _SELF and not h.get("error")]
+    seen: list[str] = []
+    for t in raw:
+        for m in re.finditer(r"https?://[^\s\"'<>\])]+", t or ""):
+            url = m.group(0).rstrip(".,;")
+            if url not in seen:
+                seen.append(url)
+            if len(seen) >= limit:
+                break
+        if len(seen) >= limit:
+            break
+    return "; ".join(seen) if seen else "none yet: fetch a source first (web_fetch or download_web_data), then cite it"
+
+
+def driver_evidence_refusal(findings: Any, history: Any) -> str | None:
+    """The refusal a driver_map record call gets before it runs when a finding cites evidence no call of this mission printed.
+
+    Round 20261207-141948 (AURATE 2ef96a03, GOLD 80b56279): the dimension researchers recorded findings citing rba.gov.au and
+    fred.stlouisfed.org pages they had not fetched. driver_state dropped those findings after the call, so the dimension stayed
+    uncovered and both missions ended partial. The predicate is the one driver_state uses (_traced), so a refused finding is
+    exactly one that would have been dropped."""
+    flat = _flatten(history)
+    calls = [h for h in flat if h.get("kind") == "tool" and h.get("tool") not in _SELF
+             and _ok_result(h, str(h.get("tool"))) is not None]
+    texts = [_call_text(h) for h in calls]
+    if not isinstance(findings, list):
+        return None
+    loose = [f for f in findings if isinstance(f, dict) and str(f.get("evidence") or "").strip()
+             and not _traced(str(f.get("evidence")), texts)]
+    if not loose:
+        return None
+    return (f"{len(loose)} finding{'s' if len(loose) > 1 else ''} cite{'' if len(loose) > 1 else 's'} evidence no call of this "
+            "mission printed: " + "; ".join(f"{str(f.get('family'))[:40]} ({str(f.get('evidence'))[:80]})" for f in loose[:4])
+            + ". Record only sources a call of this mission returned: fetch the page first (web_fetch or download_web_data), then "
+            "cite its URL. Sources this mission returned: " + returned_sources(history))
+
+
 def scenario_evidence_refusal(scenarios: list, history: Any) -> str | None:
     """The refusal a scenario_forecast call gets before it runs when a shift cites nothing this mission returned.
 
@@ -2869,20 +2911,7 @@ def scenario_evidence_refusal(scenarios: list, history: Any) -> str | None:
              and not _cites_read_source(str(s.get("evidence") or ""), texts)]
     if not loose:
         return None
-    seen: list[str] = []
-    raw = [json.dumps({"args": h.get("args") or {}, "body": h.get("full") if isinstance(h.get("full"), dict) else h.get("result")},
-                      default=str)
-           for h in flat if h.get("kind") == "tool" and h.get("tool") not in _SELF and not h.get("error")]
-    for t in raw:
-        for m in re.finditer(r"https?://[^\s\"'<>\])]+", t or ""):
-            url = m.group(0).rstrip(".,;")
-            if url not in seen:
-                seen.append(url)
-            if len(seen) >= 8:
-                break
-        if len(seen) >= 8:
-            break
-    returned = ("; ".join(seen) if seen else "none yet: fetch a source first (web_fetch or download_web_data), then cite it")
+    returned = returned_sources(history)
     return (f"{len(loose)} scenario shift{'s' if len(loose) > 1 else ''} cite nothing a call of this mission returned: "
             + "; ".join(f"{str(s.get('name'))[:60]} (evidence {str(s.get('evidence'))[:80] or 'none'})" for s in loose[:4])
             + ". Cite a source a call of this mission returned, a run id, a market price (probability_source market) or a "

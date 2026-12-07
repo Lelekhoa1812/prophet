@@ -4478,6 +4478,10 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                     # Refused before it runs: a shift must cite a source this mission returned (see scenario_evidence_refusal).
                     from prophet_agent.runtime.prediction_quality import scenario_evidence_refusal
                     refusal = scenario_evidence_refusal(args["scenarios"], history)
+                elif name == "driver_map" and args.get("action") == "record" and isinstance(args.get("findings"), list):
+                    # Refused before it runs: a finding must cite a source this mission returned (see driver_evidence_refusal).
+                    from prophet_agent.runtime.prediction_quality import driver_evidence_refusal
+                    refusal = driver_evidence_refusal(args["findings"], history)
                 if refusal:
                     obs = {"kind": "tool", "tool": name, "args": args, "error": refusal, "rejected": True}
                 elif (pos := _repeat_of(name, args, history)) is not None:

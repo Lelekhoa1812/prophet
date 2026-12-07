@@ -45,3 +45,20 @@ def test_a_truncation_note_is_coverage_not_a_level_shift_date():
     # A real claimed shift in a year still counts
     got = g.claimed_shift_dates("The scan found a level shift in December 1971.")
     assert got and got[0][0] == 1971
+
+
+def test_a_finding_citing_an_unfetched_page_is_refused_before_it_is_recorded():
+    """Round 20261207-141948 (AURATE 2ef96a03, GOLD 80b56279): findings citing unfetched pages were dropped after the call."""
+    history = [_web("CPI rose. https://www.rba.gov.au/statistics/cpi.html", "https://www.rba.gov.au/statistics/cpi.html")]
+    findings = [{"family": "sentiment", "signal": "consumer confidence", "kind": "researched", "direction": "up",
+                 "effect": "confidence lifts spending", "evidence": "https://www.melbourneinstitute.com/confidence"}]
+    msg = pq.driver_evidence_refusal(findings, history)
+    assert msg is not None and "sentiment" in msg and "melbourneinstitute" in msg
+    assert "https://www.rba.gov.au/statistics/cpi.html" in msg, "the refusal names the sources the mission returned"
+
+
+def test_a_finding_citing_a_returned_page_is_accepted():
+    history = [_web("CPI rose. https://www.rba.gov.au/statistics/cpi.html", "https://www.rba.gov.au/statistics/cpi.html")]
+    findings = [{"family": "inflation", "signal": "cpi", "kind": "researched", "direction": "up", "effect": "x",
+                 "evidence": "https://www.rba.gov.au/statistics/cpi.html"}]
+    assert pq.driver_evidence_refusal(findings, history) is None
