@@ -955,9 +955,10 @@ def reconcile_agents(c, mission_id: str) -> int:
     Mission 19 (owner, 2026-12-07): 26 of 78 agent sessions read "Partly done" under missions that had closed; the lead had read
     each of their reports, so none was still open work. A lane a successor completed (its ``superseded`` event names it) ends
     ``superseded``; any other partial lane ends ``completed_with_gaps``, its report and gaps unchanged. The lead's own session
-    ("main") is settled by goal.py. Returns how many sessions changed. Safe to run twice."""
+    ("main") is closed by goal.py first; a lead that closed partial ends completed_with_gaps here, like any other agent, so no
+    open lead remains under a closed mission. Returns how many sessions changed. Safe to run twice."""
     try:
-        rows = c.execute("SELECT agent_id,status FROM child_agents WHERE mission_id=? AND agent_id<>'main' AND "
+        rows = c.execute("SELECT agent_id,status FROM child_agents WHERE mission_id=? AND "
                          "status IN ('partial','checkpoint')", (mission_id,)).fetchall()
     except sqlite3.OperationalError:
         return 0                        # a store without the agent tables

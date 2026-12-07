@@ -36,8 +36,8 @@ installed Claude apps.
   something. Otherwise it still ends partial.
 - `runtime/agent_sessions.py`: statuses `completed_with_gaps` and `superseded`; `failed` may become `superseded`; both can be
   resumed by id.
-- `runtime/store.py`: `reconcile_agents` (partial / checkpoint lanes of an ended mission become `superseded` or
-  `completed_with_gaps`), called from `_close_agents` for every ending except interrupted and checkpoint.
+- `runtime/store.py`: `reconcile_agents` (partial / checkpoint agents of an ended mission, the lead `main` included, become
+  `superseded` or `completed_with_gaps`; a reopened lead resumes from `completed_with_gaps` as from `partial`), called from `_close_agents` for every ending except interrupted and checkpoint.
 - `api/activity.py` and the web status maps: "Done, with gaps" and "Replaced by a retry"; a lane with a report reads "Done, with
   gaps" once its mission closed, never "Partly done".
 - `api/side_agents.py`: a finished side request's agent row maps `partial`, `stalled` and `impossible` to

@@ -170,3 +170,15 @@ def test_a_lane_report_with_one_unprinted_figure_is_met_with_that_line_left_out(
     assert sub["status"] == "met", sub.get("reason")
     assert "4.45" not in sub["answer"] and "3.85%" in sub["answer"] and "3.27%" in sub["answer"]
     assert "left out because no call printed them" in sub["limits"] and "4.45%" in sub["limits"]
+
+
+def test_a_lead_that_closed_partial_settles_and_can_be_reopened(store):
+    """A partial mission's lead ends completed_with_gaps, and a later part reopens it under the same resume rule."""
+    mid = store.create_mission("g", {})
+    sessions = AgentSessions(store)
+    sessions.create(mid, "main", parent_agent_id=None, mode="lead", agent_type="orchestrator", brief="g", status="running")
+    sessions.transition(mid, "main", "partial")
+    store.set_status(mid, "partial")
+    assert sessions.get(mid, "main")["status"] == "completed_with_gaps"
+    reopened = sessions.resume(mid, "main", "continue", idem_key="reopen:1")
+    assert reopened["status"] == "running"

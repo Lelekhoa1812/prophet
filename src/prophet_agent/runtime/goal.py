@@ -4197,7 +4197,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             from prophet_agent.runtime.agent_sessions import AgentSessions
             sessions = AgentSessions(ctx.store)
             lead = sessions.create(ctx.mission_id, "main", mode="lead", agent_type="orchestrator", brief=goal, status="running")
-            if lead["status"] in ("checkpoint", "partial", "completed"):
+            if lead["status"] in ("checkpoint", "partial", "completed", "completed_with_gaps"):
                 sessions.resume(ctx.mission_id, "main", goal, idem_key=f"reopen:{ctx.step_idx}")   # a later part reopens the lead
             tools["agent_messages"] = _messages_for(ctx, "main")
         if isinstance(stored, dict) and stored.get("capabilities"):
