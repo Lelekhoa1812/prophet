@@ -617,3 +617,16 @@ def test_a_quoted_outside_page_figure_is_not_read_as_the_simulated_team_probabil
     assert contracts._team_probabilities('**Arsenal**\n- Title probability: 67% (quoted: "Arsenal 74% to win")', [sim])
     assert contracts._team_probabilities("**Arsenal**\n- Probability to win the title: **67%**", [sim])
     assert contracts._team_probabilities("**Arsenal**\n- Probability to win the title: **74%**", [sim]) == []
+
+
+def test_a_plateau_share_before_a_comma_list_of_outlier_shares_is_not_an_outlier_claim():
+    """Live (GOLD 278da80b, round 20261207-193654): the answer's censoring plateau share (1.2% of values) was read as an outlier
+    share, because the match crossed the closing bracket and the comma. The outlier shares that follow are the measured ones."""
+    from prophet_agent.runtime.contracts import _OUTLIER_CLAIM
+    gold = ("a plateau at the upper bound (censoring.plateau, 1.2% of values), and outlier shares of 0.0%, 3.1%, 12.8%, "
+            "21.2% across the four regimes")
+    tokens = [m.group(1) or m.group(2) for m in _OUTLIER_CLAIM.finditer(gold)]
+    assert tokens == ["0.0"], tokens
+    # a share that really is an outlier claim is still read, on either side of the word
+    assert [m.group(1) or m.group(2) for m in _OUTLIER_CLAIM.finditer("The series has outliers: 1.7% of points.")] == ["1.7"]
+    assert [m.group(1) or m.group(2) for m in _OUTLIER_CLAIM.finditer("About 4.4% of points are outliers.")] == ["4.4"]

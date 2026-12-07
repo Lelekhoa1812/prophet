@@ -53,11 +53,21 @@ def test_a_mission_without_driver_map_or_web_tools_is_not_sent_one():
     assert plan is None or not plan.get("auto", "").startswith("dimension:")
 
 
-def test_a_sports_table_has_no_driver_dimensions_to_send():
+def test_a_sports_table_sends_a_lane_for_each_uncovered_family():
+    """Live (EPL b0949248, round 20261207-193654): the fundamentals check named four sports families as uncovered, and the
+    harness sent no lane for any of them because a sports table had no dimension gaps. Each family is now its own gap."""
+    goal = "Forecast the English Premier League 2026/27 final table"
+    gaps = dfam.dimension_gaps("sports_league", [])
+    assert gaps and all(fams == [dim] for dim, fams in gaps)
     history = [FLAT] + _calls(DIMENSION_AFTER_CALLS)
-    plan = _harness_plan("Forecast the English Premier League 2026/27 final table", history, WITH_DRIVER_MAP)
-    assert plan is None or not plan.get("auto", "").startswith("dimension:")
-    assert dfam.dimension_gaps("sports_league", []) == []
+    first = _harness_plan(goal, history, WITH_DRIVER_MAP)
+    assert first is not None and first["auto"].startswith("dimension:") and first["agent_type"] == "researcher"
+    assert first["auto"].split(":", 1)[1] in {dim for dim, _ in gaps}
+    done = history + [{"kind": "subagent", "agent_type": "researcher", "auto": first["auto"]}]
+    second = _harness_plan(goal, done, WITH_DRIVER_MAP)
+    assert second is not None and second["auto"] != first["auto"]
+    # Covered families leave the gap list: a researched family is not sent again.
+    assert all(dim != first["auto"].split(":", 1)[1] for dim, _ in dfam.dimension_gaps("sports_league", [first["auto"].split(":", 1)[1]]))
 
 
 def test_the_gap_names_families_with_their_place_queries():
@@ -87,3 +97,29 @@ def test_a_lane_that_records_its_own_family_counts_as_researched():
     assert dfam.dimension_of("fiscal_policy") == "political"
     gaps = [dim for dim, _ in dfam.dimension_gaps("policy_rate", state["researched"])]
     assert "political" not in gaps
+
+
+def test_a_dimension_lane_that_recorded_nothing_gets_one_retry_with_the_record_instruction():
+    """Live (SPX 89d0cf62, round 20261207-193654): the political, geopolitical, industrial and social lanes finished with no
+    driver_map record, and no lane was sent again. One retry per dimension now, and the retry says what to record."""
+    history = [FLAT] + _calls(DIMENSION_AFTER_CALLS)
+    first = _harness_plan(GOAL, history, WITH_DRIVER_MAP)
+    done = history + [{"kind": "subagent", "agent_type": "researcher", "auto": first["auto"], "evidence": _calls(2)}]
+    again = _harness_plan(GOAL, done, WITH_DRIVER_MAP)
+    dim = first["auto"].split(":", 1)[1]
+    assert again is not None and again["auto"] == first["auto"] + "#retry"
+    assert "without recording any finding" in again["task"] and "action record" in again["task"]
+    # the retry is sent once: its own lane, recorded or not, is not sent again
+    retried = done + [{"kind": "subagent", "agent_type": "researcher", "auto": again["auto"], "evidence": _calls(2)}]
+    later = _harness_plan(GOAL, retried, WITH_DRIVER_MAP)
+    assert later is None or later.get("auto") not in (first["auto"], again["auto"]), dim
+
+
+def test_a_dimension_lane_that_recorded_its_findings_is_not_retried():
+    record = {"kind": "tool", "tool": "driver_map", "args": {"action": "record", "findings": []},
+              "result": {"ok": True, "run_id": "e" * 32}}
+    history = [FLAT] + _calls(DIMENSION_AFTER_CALLS)
+    first = _harness_plan(GOAL, history, WITH_DRIVER_MAP)
+    done = history + [{"kind": "subagent", "agent_type": "researcher", "auto": first["auto"], "evidence": [record]}]
+    nxt = _harness_plan(GOAL, done, WITH_DRIVER_MAP)
+    assert nxt is None or nxt.get("auto") != first["auto"] + "#retry"

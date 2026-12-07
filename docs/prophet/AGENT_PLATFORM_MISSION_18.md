@@ -213,6 +213,24 @@ so their `blocked_by_check` reasons cannot be read any more. Each repair below i
   dropper was considered and rejected: it would have deleted the honest bullets. Test:
   `test_a_bullet_under_what_is_not_established_is_not_a_claim_of_use`.
 
+## Round 20261207-193654 (on 38d1506) and the repairs after it
+
+- 193654: AURATE partial (`not_settled`), EPL partial (`blocked_by_check`), GOLD `done_verified`, SPX partial (`stalled`). Live measure: 1 of 4.
+- EPL: the league-claim false positive is gone (the answer now says what was fitted on). The block moved to `fundamentals_covered`:
+  the check named four sports families, but `dimension_gaps` returned none for a sports table, so no lane was sent for them.
+  Repair: each uncovered sports family is its own gap (`research/driver_families.py`).
+- SPX `stalled`: a planner read the save_series file with `series_data['values']`; the file holds 'series' and 'dates'. The stall
+  came from that one mistake repeated with small changes, and the probe named no loader. Repair: a KeyError from a cell that read a
+  file with json.load now names `pl.load_series` (`goal._hand_parsed_file_hint`).
+- SPX lanes: the political, geopolitical, industrial and social researchers finished with no driver_map record; one said it would
+  record each family and stopped. Repair: one retry per dimension lane that recorded nothing (`goal._dimension_step`).
+- GOLD (21:03 round, partial on `answer_measures_match`): the outlier regex crossed ")" and "," and read a censoring plateau share
+  (1.2%) as an outlier share. Repair: the gap never crosses a bracket or a comma (`contracts._OUTLIER_CLAIM`).
+- RBA (19:36 round, `223ad643`): the finish reviewer rejected the answer's 4.83% headline as contradicting "4.35% on 2026-11-30".
+  The stored series and the sandbox output both give 4.83 on that date; 4.35 appears only on July and August rows. Judged a
+  reviewer false positive. Open: a finish refusal should be checked for value-and-date pairing against stored results before it
+  ends a mission; a plain figure check would not catch this case.
+
 ## Open
 
 - Measure the next panel rounds: lane met share, partial reasons, dimension coverage in answers.

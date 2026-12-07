@@ -245,9 +245,15 @@ REQUIRED_DIMENSIONS = ("economic", "political", "geopolitical", "industrial", "s
 
 def dimension_gaps(domain: str, researched: list[str] | set[str]) -> list[tuple[str, list[str]]]:
     """The driver dimensions a forecast in ``domain`` has not covered yet, each with the domain's families that would cover
-    it. Empty when every dimension the domain has families for is covered (and always for a sports table)."""
-    if domain == "sports_league" or domain not in DOMAINS:
+    it. Empty when every dimension the domain has families for is covered. A sports table has no dimensions, so each of its
+    uncovered families is its own gap (the fundamentals check asks for every family, and the harness sends a lane per gap).
+    Live (EPL b0949248, round 20261207-193654): the check named four sports families as uncovered, and no lane was sent for
+    any of them, because a sports table gave no gaps here."""
+    if domain not in DOMAINS:
         return []
+    if domain == "sports_league":
+        have = set(researched)
+        return [(f["key"], [f["key"]]) for f in DOMAINS[domain]["families"] if f["key"] not in have]
     keys = [f["key"] for f in DOMAINS[domain]["families"]]
     have = {dimension_of(k) for k in researched}
     gaps: list[tuple[str, list[str]]] = []
@@ -270,6 +276,8 @@ def gap_families(goal: str, domain: str, dim: str) -> list[dict]:
     (``dimension_gaps`` names the gap). Empty when the domain has no family for it."""
     if domain not in DOMAINS:
         return []
+    if domain == "sports_league":
+        return [f for f in plan(goal, domain)["families"] if f["family"] == dim]
     return [f for f in plan(goal, domain)["families"] if DIMENSION.get(f["family"]) == dim]
 
 

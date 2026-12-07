@@ -1193,7 +1193,10 @@ def check_fundamentals(history: Any, goal: str = "") -> dict | None:
                        "regression cell, and give that call's run id as the evidence)")
     missing.extend(driver_quality.depth_gaps(domain, driver_quality.quantified_families(good, scanned, read), researched))
     gaps = dfam.dimension_gaps(domain, researched)
-    if gaps:
+    if gaps and domain == "sports_league":
+        missing.append("driver families with no traced research: " + "; ".join(dim for dim, _fams in gaps)
+                       + ". Research each, say how it acts on the target and through what channel, and record it in driver_map")
+    elif gaps:
         missing.append("driver dimensions with no traced research: " + "; ".join(
             f"{dim} (one of {', '.join(fams)})" for dim, fams in gaps)
             + ". A forecast moves on political, geopolitical, industrial and social drivers too, not only the economic ones: "

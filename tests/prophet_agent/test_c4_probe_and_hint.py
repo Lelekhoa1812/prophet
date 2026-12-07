@@ -95,3 +95,22 @@ def test_the_hint_reaches_the_planner_in_the_observation_and_not_in_the_ledger(s
     assert obs and "call_tool" in obs[0].get("hint", ""), obs
     stored = store.tool_results(mid, "sandbox_python")
     assert stored and all("hint" not in r for r in stored), "the hint was written into the ledger"
+
+
+def _cell(code: str, message: str) -> dict:
+    return {"kind": "tool", "tool": "sandbox_python", "args": {"code": code},
+            "result": {"ok": False, "stderr_tail": f"Traceback (most recent call last):\n  File \"program.py\", line 20\n{message}"}}
+
+
+def test_a_keyerror_from_a_hand_parsed_library_file_names_the_loader():
+    # Live (SPX c9fb78e2, round 20261207-193654): series_data['values'] on a save_series file, repeated with small changes.
+    code = "import json\nseries_data = json.load(open('out/series.json'))\nvalues = series_data['values']"
+    history = [_cell(code, "KeyError: 'values'"), _cell(code + "\nprint(1)", "KeyError: 'values'")]
+    note = _budget_note(2, GoalConfig(max_iterations=12), history)
+    assert "pl.load_series" in note and "'series' and 'dates'" in note, note
+
+
+def test_a_keyerror_without_a_hand_parse_gets_no_loader_hint():
+    history = [_cell("print(d['x'])", "KeyError: 'x'"), _cell("print(d['x'])", "KeyError: 'x'")]
+    note = _budget_note(2, GoalConfig(max_iterations=12), history)
+    assert "pl.load_series" not in note, note

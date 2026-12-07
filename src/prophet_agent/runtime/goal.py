@@ -1250,6 +1250,13 @@ def _harness_plan(goal: str, history: list[dict], tools: dict[str, Tool],
 DIMENSION_AFTER_CALLS = 8   # successful calls of the lead before an uncovered driver dimension gets a researcher of its own
 
 
+def _lane_recorded(lane: dict) -> bool:
+    """True when a sub-agent lane made at least one driver_map record of its own that the mission accepted."""
+    return any(isinstance(e, dict) and e.get("kind") == "tool" and e.get("tool") == "driver_map"
+               and isinstance(e.get("args"), dict) and e["args"].get("action") == "record" and not e.get("error")
+               and not e.get("rejected") for e in (lane.get("evidence") or []))
+
+
 def _dimension_step(goal: str, history: list[dict], tools: dict[str, Tool], kinds: set) -> dict | None:
     """A driver dimension the forecast has no traced research in gets a researcher of its own, once per dimension.
 
@@ -1266,14 +1273,31 @@ def _dimension_step(goal: str, history: list[dict], tools: dict[str, Tool], kind
     from prophet_agent.runtime import prediction_quality as pq
     domain = dfam.detect(goal or "")
     researched = pq.driver_state(history, goal, domain)["researched"]
+    lanes: dict[str, list[dict]] = {}
+    for h in history:
+        if h.get("kind") == "subagent" and str(h.get("auto", "")).startswith("dimension:"):
+            lanes.setdefault(h["auto"], []).append(h)
     for dim, _fams in dfam.dimension_gaps(domain, researched):
         key = "dimension:" + dim
-        if key in kinds:
+        sent, retried = lanes.get(key, []), lanes.get(key + "#retry", [])
+        note = ""
+        if not sent:
+            auto = key
+        elif not retried and not _lane_recorded(sent[-1]):
+            # Live (SPX 89d0cf62, round 20261207-193654): four dimension researchers ended "completed" with no driver_map record.
+            # One of them said it would record each family and stopped. One retry per dimension, when its lane recorded nothing.
+            auto = key + "#retry"
+            note = ("Your earlier researcher for this dimension finished without recording any finding. Read what it already "
+                    "gathered in this mission, then call driver_map with action record, one finding per family you read, each "
+                    "with its evidence URL. Do not start new searches unless a family has no source at all.")
+        else:
             continue
         brief = dfam.dimension_brief(goal, domain, dim)
         if brief is None:
             continue
-        return {"action": "delegate", "auto": key, "agent_type": "researcher",
+        if note:
+            brief["task"] = note + " " + brief["task"]
+        return {"action": "delegate", "auto": auto, "agent_type": "researcher",
                 "tools": [t for t in dfam.DIMENSION_TOOLS if t in tools],
                 "rationale": f"the forecast has no traced research in its {dim} dimension after {DIMENSION_AFTER_CALLS} calls; "
                              "a researcher of its own covers it and records what it finds",
@@ -1880,6 +1904,24 @@ def _short_calls_note(cfg: "GoalConfig", history: list[dict], items: list[dict])
             "these, in order, one call each, with no further exploratory cells: " + "; ".join(open_items[:6]) + ".")
 
 
+def _hand_parsed_file_hint(history: list[dict]) -> str:
+    """A KeyError from a cell that parsed a file by hand with json.load names the library loader. Live (SPX c9fb78e2, round
+    20261207-193654): the planner read the save_series file with series_data['values'] (the file holds 'series' and 'dates'),
+    sent that cell about ten times with small changes, and the stall came from the same mistake, not from the data."""
+    for h in reversed(history):
+        if h.get("kind") not in ("tool", "ask_user"):
+            continue
+        why = _failure_text(h)
+        if why is None:
+            break
+        code = str((h.get("args") or {}).get("code", "")) if isinstance(h.get("args"), dict) else ""
+        if h.get("tool") == "sandbox_python" and why.startswith("KeyError") and "json.load" in code:
+            return (" This cell read a file by hand with json.load. A file the library wrote is read with "
+                    "pl.load_series('in/carried/<file name>') after carry=[{'run_id': ..., 'file': 'out/<file name>'}] in the "
+                    "sandbox call; its keys are 'series' and 'dates', so a KeyError on another name is the hand parse.")
+    return ""
+
+
 def _budget_note(i: int, cfg: "GoalConfig", history: list[dict]) -> str:
     left = cfg.end - i
     if cfg.tool_budget is not None:
@@ -1897,6 +1939,7 @@ def _budget_note(i: int, cfg: "GoalConfig", history: list[dict]) -> str:
         note += (f" The last {count} calls failed in a row ({err}). Stop writing the large step again. Run one small cell "
                  "that only prints the structure that failed (print(type(x)); print(list(x)[:20]) or x.keys()), read it, "
                  "then fix that one line; keep the part that worked in a separate cell so it is not re-run.")
+        note += _hand_parsed_file_hint(history)
     elif streak >= 2:
         note += (f" The last {streak} calls failed ({err}). Do not repeat them: change the arguments or the approach, "
                  "or ask the person.")

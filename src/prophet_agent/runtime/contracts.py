@@ -2548,7 +2548,10 @@ _SPAN_END = re.compile(r"(?:\bto\b|\bthrough\b|\buntil\b|\bending\b|[–—]|\s-
 
 _STRENGTH_CLAIM = re.compile(r"\b(?:cycle|seasonal(?:ity)?|season)\b[^.;\n]{0,40}?\bstrength\s*(?:of\s*|=\s*|:\s*|~\s*)?(\d?\.\d+)"
                              r"|\bstrength\s*(?:of\s*|=\s*|:\s*|~\s*)?(\d?\.\d+)[^.;\n]{0,40}?\b(?:cycle|seasonal|season)", re.I)
-_OUTLIER_CLAIM = re.compile(r"\boutliers?\b[^.;\n]{0,25}?(\d+(?:\.\d+)?)\s*%|(\d+(?:\.\d+)?)\s*%[^.;\n]{0,25}?\boutliers?\b", re.I)
+# Live (GOLD 278da80b, round 20261207-193654): "a plateau at the upper bound (censoring.plateau, 1.2% of values), and outlier
+# shares of 0.0%, 3.1%..." read 1.2% as an outlier share, because the gap crossed ")" and ",". A gap never crosses a bracket
+# or a comma, so a percentage belongs to the outlier it sits beside.
+_OUTLIER_CLAIM = re.compile(r"\boutliers?\b[^.;\n(),]{0,25}?(\d+(?:\.\d+)?)\s*%|(\d+(?:\.\d+)?)\s*%[^.;\n(),]{0,25}?\boutliers?\b", re.I)
 
 
 def _keyed_values(obj: Any, key_test: Callable[[str], bool], out: list[float], depth: int = 0) -> None:

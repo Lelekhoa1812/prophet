@@ -439,4 +439,5 @@ def test_industrial_and_social_are_each_required_when_the_domain_has_families_fo
     gaps = [dim for dim, _ in dfam.dimension_gaps("policy_rate", have_industrial_only)]
     assert "industrial" not in gaps, "industrial is covered"
     assert "social" in gaps, "social is required on its own, even with industrial covered"
-    assert dfam.dimension_gaps("sports_league", []) == []
+    # a sports table has no dimensions: each of its uncovered families is a gap of its own (live EPL b0949248)
+    assert all(fams == [dim] for dim, fams in dfam.dimension_gaps("sports_league", []))
