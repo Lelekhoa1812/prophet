@@ -333,7 +333,9 @@ def _scenario_forecast(args: dict, _key: str) -> dict[str, Any]:
     title = _text(args.get("title"), 110) or (_text(d.get("title"), 80) + ": with scenarios")
     note = ("Scenario-weighted forecast: the base pack's distribution with each scenario's shift applied from its start, "
             "weighted by its probability (base case " + f"{100 * mixed['base_case_probability']:.0f}%). "
-            + "; ".join(f"{s['name']} {100 * s['probability']:.0f}% ({s['probability_source']}): {s['last_shift']:+.3g} by the end"
+            + "; ".join((f"{s['name']} {100 * s['probability']:.0f}% ({s['probability_source']}): held, stated "
+                         f"{s['stated_last_shift']:+.3g} by the end, no adopted driver so the centre does not move") if s.get("gated")
+                        else f"{s['name']} {100 * s['probability']:.0f}% ({s['probability_source']}): {s['last_shift']:+.3g} by the end"
                         for s in mixed["scenarios"]))[:600]
     payload = {"history": d["history"], "dates": d.get("dates"), "future_dates": dates, "point": mixed["point"],
                "q10": mixed["quantiles"]["0.1"], "q90": mixed["quantiles"]["0.9"], "quantiles": mixed["quantiles"],

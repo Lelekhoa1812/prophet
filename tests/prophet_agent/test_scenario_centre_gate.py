@@ -131,3 +131,22 @@ def test_adopted_driver_ids_come_from_the_newest_scan_only():
         {"id": "DTWEXBGS", "family": "us_dollar", "verdict": {"decision": "adopt"}},
         {"id": "DFII10", "family": "real_rates", "verdict": {"decision": "no evidence"}}]}}
     assert driver_quality.adopted_driver_ids([old, new]) == ["DTWEXBGS"]
+
+
+def test_the_note_says_a_held_shift_is_held_with_its_stated_size(monkeypatch):
+    import prophet_agent.artifacts.fundamentals as fundamentals
+
+    base_pack = {"point": [4.0] * H, "q10": [3.8] * H, "q90": [4.2] * H, "history": [1.0], "dates": None,
+                 "future_dates": None, "unit": "pct", "title": "t"}
+    captured = {}
+
+    class _Pack:
+        ok, run_id, workdir, outputs = True, "b" * 32, "/tmp/unused", []
+
+    monkeypatch.setattr(ft, "_pack_input", lambda _p: base_pack)
+    monkeypatch.setattr(ft, "_member_paths", lambda scen, _p, _d: scen)
+    monkeypatch.setattr(fundamentals, "build_scenario_chart", lambda payload: (captured.update(payload), _Pack())[1])
+    args = {"pack": "a" * 32, "scenarios": [{"name": "cut", "probability": 0.4, "shift": -0.5, "evidence": "web_research S1",
+                                             "driver": "DFF"}]}
+    ft._scenario_forecast(args, "k")
+    assert "held, stated -0.5" in captured["note"] and "centre does not move" in captured["note"]

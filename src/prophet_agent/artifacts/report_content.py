@@ -425,7 +425,8 @@ def build_model(goal: str, result: dict, history: list[dict], *, today: str, mis
         blocks.append({"type": "heading", "level": 1, "text": "Scenarios and risks"})
         blocks.append({"type": "para", "text": _scenario_intro(sr)})
         srows = [[s.get("name", ""), _pct(s.get("probability")), str(s.get("probability_source") or "–"),
-                  fmt(s.get("last_shift")), _cut(str(s.get("evidence") or s.get("why") or ""), 220)]
+                  (f"held: stated {fmt(s.get('stated_last_shift'))}, centre not moved" if s.get("gated")
+                   else fmt(s.get("last_shift"))), _cut(str(s.get("evidence") or s.get("why") or ""), 220)]
                  for s in sr["scenarios"] if isinstance(s, dict)]
         if isinstance(sr.get("base_case_probability"), (int, float)):
             srows.insert(0, ["Base case (no shift)", _pct(sr["base_case_probability"]), "remainder", "0", "The unadjusted forecast."])
