@@ -1216,6 +1216,8 @@ def _harness_plan(goal: str, history: list[dict], tools: dict[str, Tool],
         return step
     if (step := _risk_regime_step(goal, history, tools)) is not None:
         return step
+    if (step := _dimension_step(goal, history, tools, kinds)) is not None:
+        return step
     panel = _panel_hint(history, full)
     forecast_done = any(contracts._forecast_record(h) for h in history)
     if "panel" not in kinds and panel and not forecast_done and "sandbox_python" in tools:
@@ -1242,6 +1244,40 @@ def _harness_plan(goal: str, history: list[dict], tools: dict[str, Tool],
                           "constraints": "Do not forecast. Only your slice of entities. Print short summaries, not raw rows."})
         return {"action": "delegate", "auto": "panel", "tasks": tasks,
                 "rationale": f"{n} entities share dates; slices are analysed in parallel before modelling"}
+    return None
+
+
+DIMENSION_AFTER_CALLS = 8   # successful calls of the lead before an uncovered driver dimension gets a researcher of its own
+
+
+def _dimension_step(goal: str, history: list[dict], tools: dict[str, Tool], kinds: set) -> dict | None:
+    """A driver dimension the forecast has no traced research in gets a researcher of its own, once per dimension.
+
+    Mission 19 (SPX 1648cba0, 2026-12-07): the lead spent its allowance on the economic and market reads, the fundamentals check
+    named fiscal policy as having no traced research, and the mission ended partial with that dimension never researched. The
+    planner was only told at the finish; here the harness sends the researcher as soon as the lead has made its first calls and
+    the gap is still there. A researcher gets driver_map so it records its own findings (its record must be in the mission to
+    count). Decided from the stored history only, so a replay sends the same researcher."""
+    if "driver_map" not in tools or not any(t in tools for t in ("web_research", "web_search")):
+        return None
+    if sum(1 for h in history if h.get("kind") == "tool" and not h.get("error") and not h.get("seeded")) < DIMENSION_AFTER_CALLS:
+        return None
+    from prophet_agent.research import driver_families as dfam
+    from prophet_agent.runtime import prediction_quality as pq
+    domain = dfam.detect(goal or "")
+    researched = pq.driver_state(history, goal, domain)["researched"]
+    for dim, _fams in dfam.dimension_gaps(domain, researched):
+        key = "dimension:" + dim
+        if key in kinds:
+            continue
+        brief = dfam.dimension_brief(goal, domain, dim)
+        if brief is None:
+            continue
+        return {"action": "delegate", "auto": key, "agent_type": "researcher",
+                "tools": [t for t in dfam.DIMENSION_TOOLS if t in tools],
+                "rationale": f"the forecast has no traced research in its {dim} dimension after {DIMENSION_AFTER_CALLS} calls; "
+                             "a researcher of its own covers it and records what it finds",
+                **brief}
     return None
 
 

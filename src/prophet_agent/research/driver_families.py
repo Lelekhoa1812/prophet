@@ -260,6 +260,43 @@ def dimension_gaps(domain: str, researched: list[str] | set[str]) -> list[tuple[
     return gaps
 
 
+# Tools a researcher sent to one dimension gets: the web and open-data readers, the market reads, and driver_map so the lane
+# records its own findings (a researcher type has no driver_map, and a finding counts only when its record call is in the mission).
+DIMENSION_TOOLS = ("web_research", "web_search", "web_fetch", "find_in_page", "download_web_data", "search_open_data",
+                   "download_open_data", "event_calendar", "prediction_markets", "market_benchmark", "official_outlook",
+                   "driver_map")
+
+
+def gap_families(goal: str, domain: str, dim: str) -> list[dict]:
+    """The families of ``plan(goal)`` that cover one dimension gap, with their queries filled in for the goal's place and target
+    (``dimension_gaps`` names the gap). Empty when the domain has no family for it."""
+    want = EITHER_DIMENSIONS if dim == "industrial or social" else (dim,)
+    if domain not in DOMAINS:
+        return []
+    return [f for f in plan(goal, domain)["families"] if DIMENSION.get(f["family"]) in want]
+
+
+def dimension_brief(goal: str, domain: str, dim: str) -> dict | None:
+    """The task, deliverable and constraints of a researcher that covers one uncovered dimension. Each family is named with
+    its what, data and first queries (the same material the lanes get), and the record call it must make, in the words the
+    driver_map tool takes. None when the domain has no family for the dimension."""
+    fams = gap_families(goal, domain, dim)
+    if not fams:
+        return None
+    target = re.sub(r"\s+", " ", (goal or "").strip())[:80] or "the target"
+    covers = " ".join(f"{f['family']}: {f['what']} Data: {'; '.join(f['data'][:3])}. Start with: "
+                      f"{'; '.join(repr(q) for q in f['queries'][:3])}." for f in fams)
+    return {"task": (f"Driver research for {target}, the {dim} dimension only. Cover these families and no others: {covers} "
+                     f"Then record each family you read with the driver_map tool, action record, domain '{domain}', the target, "
+                     "and findings, one per family: family (the key above), signal (the series or fact read), kind ('researched' "
+                     "when read in a source; 'benchmark' for an official or market forecast of the target), direction (up, down or "
+                     "none), effect (the size and its basis), and evidence (the URL you read it from)."),
+            "deliverable": "for each family: its dated facts and figures, each with the URL it came from; the driver_map record's "
+                           "run id; and the families you could not find, with what you searched",
+            "constraints": "Do not forecast and do not analyse data files. Record only figures a fetched passage contains. Stop "
+                           "when each family has two dated findings or its sources are exhausted."}
+
+
 ORDER = ("sports_league", "policy_rate", "labour_market", "precious_metal", "equity_index", "currency", "commodity")
 
 

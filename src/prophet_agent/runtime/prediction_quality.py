@@ -1078,24 +1078,15 @@ def _scenario_skeleton(flat: list[dict]) -> str:
             "probabilities together at most 1)")
 
 
-def check_fundamentals(history: Any, goal: str = "") -> dict | None:
-    """The forecast accounts for the fundamentals that drive the target, each traced to a call in the mission.
-
-    Owner review (2026-11-27): "the predictions on most missions haven't accounted for other fundamental factors, such as
-    political and geopolitical, economical, and other factors that could drive the final decision". Logic: the goal's domain
-    (research.driver_families) sets the minimum: driver families researched, families tested against the target, an
-    official or market benchmark, and scenarios applied with scenario_forecast. Findings come from driver_map record calls
-    (their arguments, newest per family and signal). A finding counts only when its evidence (URL, file or run id) appears
-    in a successful call of this mission; a tested finding only when that call measured a driver against the target
-    (covariates scored, a driver file built, a regression or lead-lag cell, or a season fitted on its signals). Blocks with
-    what is missing and the uncovered families' queries. None when no prediction stands."""
+def driver_state(history: Any, goal: str = "", domain: str | None = None) -> dict:
+    """What a mission has traced to its driver families: the driver_map findings whose evidence a successful call of this
+    mission printed, the scans and data readings, and the families researched and tested. Shared by the fundamentals check
+    and the harness, which sends a researcher to a dimension that is still uncovered (Mission 19, SPX 1648cba0: fiscal policy
+    was never researched and the mission ended partial). Read from the stored history only, so a replay sees the same state."""
     from prophet_agent.research import driver_families as dfam
     from prophet_agent.tools.fundamentals_tool import _benchmarks, _findings
     flat = _flatten(history)
-    if not any(_ok_result(h, t) is not None for h in flat for t in PREDICTION_TOOLS):
-        return None
-    domain = dfam.detect(goal or "")
-    minimum = dfam.DOMAINS[domain]["minimum"]
+    domain = domain or dfam.detect(goal or "")
     calls = [h for h in flat if h.get("kind") == "tool" and h.get("tool") not in _SELF
              and _ok_result(h, str(h.get("tool"))) is not None]
     texts = [_call_text(h) for h in calls]
@@ -1127,6 +1118,33 @@ def check_fundamentals(history: Any, goal: str = "") -> dict | None:
     read = _read_families(flat, domain)
     researched = sorted({f["family"] for f in good} | scanned | read)
     tested = sorted({f["family"] for f in good if f["kind"] == "tested" and _traced(f["evidence"], test_texts)} | scanned)
+    return {"domain": domain, "flat": flat, "calls": calls, "texts": texts, "test_texts": test_texts,
+            "findings": findings, "benches": benches, "untraced": untraced, "good": good, "scanned": scanned,
+            "read": read, "researched": researched, "tested": tested}
+
+
+def check_fundamentals(history: Any, goal: str = "") -> dict | None:
+    """The forecast accounts for the fundamentals that drive the target, each traced to a call in the mission.
+
+    Owner review (2026-11-27): "the predictions on most missions haven't accounted for other fundamental factors, such as
+    political and geopolitical, economical, and other factors that could drive the final decision". Logic: the goal's domain
+    (research.driver_families) sets the minimum: driver families researched, families tested against the target, an
+    official or market benchmark, and scenarios applied with scenario_forecast. Findings come from driver_map record calls
+    (their arguments, newest per family and signal). A finding counts only when its evidence (URL, file or run id) appears
+    in a successful call of this mission; a tested finding only when that call measured a driver against the target
+    (covariates scored, a driver file built, a regression or lead-lag cell, or a season fitted on its signals). Blocks with
+    what is missing and the uncovered families' queries. None when no prediction stands."""
+    from prophet_agent.research import driver_families as dfam
+    flat = _flatten(history)
+    if not any(_ok_result(h, t) is not None for h in flat for t in PREDICTION_TOOLS):
+        return None
+    domain = dfam.detect(goal or "")
+    minimum = dfam.DOMAINS[domain]["minimum"]
+    st = driver_state(history, goal, domain)
+    calls, texts, test_texts = st["calls"], st["texts"], st["test_texts"]
+    findings, benches, good = st["findings"], st["benches"], st["good"]
+    untraced, scanned, read = st["untraced"], st["scanned"], st["read"]
+    researched, tested = st["researched"], st["tested"]
     end = data_end(history)
     bench_status = {k: trace_benchmark(b, history, end)["status"] for k, b in benches.items()}
     dropped_bench = [f"{b['source'][:40]} {b['value'][:30]} ({bench_status[k].replace('_', ' ')})"
