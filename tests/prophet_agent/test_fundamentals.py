@@ -47,7 +47,7 @@ def test_scenarios_shift_the_distribution_by_their_probability():
     h = 12
     q = {0.1: [9.0] * h, 0.3: [9.6] * h, 0.5: [10.0] * h, 0.7: [10.4] * h, 0.9: [11.0] * h}
     s = sc.validate([{"name": "hike", "probability": 0.5, "shift": 2.0, "start": 4, "ramp": 2, "shift_sd": 0.0, "evidence": "web_research S1"}], h, None)
-    m = sc.mix(q, s, n=40000)
+    m = sc.mix(q, s, n=40000, gate=False)                   # the probability mechanics; the centre gate has its own tests
     assert abs(m["point"][0] - 10.0) < 0.05                 # before the start: the base
     assert m["quantiles"]["0.9"][-1] > 11.8                 # half the paths moved up by 2
     assert m["scenarios"][0]["median"][-1] == pytest.approx(12.0)

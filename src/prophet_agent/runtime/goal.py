@@ -4468,6 +4468,11 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                        "error": f"unknown tool {name!r}" + (f"; did you mean {', '.join(near)}?" if near else "")
                                 + (f"; this agent can call: {have}; load_tools shows a contract" if have else "")}
             else:
+                if name == "scenario_forecast":
+                    # Centre gate (owner decision, 2026-12-07): the drivers this mission's driver_scan adopted out of sample are
+                    # read from the ledger here and passed in; a planner value under the same key is replaced.
+                    from prophet_agent.runtime.driver_quality import adopted_driver_ids
+                    args = {**args, "_tested": adopted_driver_ids(history)}
                 if (pos := _repeat_of(name, args, history)) is not None:
                     obs = _repeat_obs(name, args, history, pos)     # not sent again: the earlier result stands
                 elif _ledger_skipped_act(ctx, f"act:{tag}:{i}"):

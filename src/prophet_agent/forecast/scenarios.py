@@ -12,6 +12,8 @@ scenario adds a shift from its start step, reached over ``ramp`` steps and held 
 in the series' units, or a percentage of the base median, and is itself uncertain (``shift_sd`` as a share of the shift).
 ``band_scale`` widens or narrows the spread around the median inside that scenario. The output is the mixture's quantiles,
 each scenario's own median path, and the probability-weighted shift at the last step.
+Gate (owner decision, 2026-12-07, "gate the centre"): a shift moves the centre only when the scenario names a driver that
+``driver_scan`` adopted out of sample in the same mission (``held_by_gate``). A held shift adds a zero-mean spread of its size.
 """
 from __future__ import annotations
 
@@ -182,6 +184,7 @@ def validate(scenarios: Any, h: int, dates: list[str] | None, median: list[float
                     "kind": "path" if path is not None else ("level" if has_abs else "pct"), "shift": float(val),
                     **({"shift_path": [float(v) for v in path]} if path is not None else {}),
                     "start": int(start), "ramp": int(ramp), "end": end, "shift_sd": float(sd), "band_scale": float(scale),
+                    "driver": str(s.get("driver") or "").strip()[:80],
                     "why": str(s.get("why") or "")[:300], "evidence": str(s.get("evidence") or "")[:300]})
     total = sum(s["probability"] for s in out)
     if total > 1 + 1e-9:
@@ -200,11 +203,25 @@ def validate(scenarios: Any, h: int, dates: list[str] | None, median: list[float
     return out
 
 
+def held_by_gate(s: dict, tested: set[str] | None, gate: bool = True) -> bool:
+    """True when a scenario's shift may not move the centre. A shift moves it only when the scenario names a driver that
+    ``driver_scan`` adopted in this mission (out of sample, against its benchmark). Any other shift, including an event with
+    no driver, is held: its mean is not applied and its uncertainty is kept instead."""
+    if not gate:
+        return False
+    names = {t.lower() for t in (tested or set())}
+    return not (s.get("driver") and s["driver"].lower() in names)
+
+
 def mix(quantiles: dict[float, list[float]], scenarios: list[dict], *, n: int = 20000, seed: int = 0,
-        floor: float | None = None) -> dict[str, Any]:
+        floor: float | None = None, tested: set[str] | None = None, gate: bool = True) -> dict[str, Any]:
     """The scenario-weighted distribution. ``quantiles`` holds the base pack's knots {0.1: [...], 0.5: [...], ...} (0.5 is
     required); ``scenarios`` come from ``validate``. ``floor`` clips draws (0 for a rate or a price that cannot go below).
-    Returns point (median), the OUT_LEVELS quantiles, each scenario's median path and the weighted last-step shift."""
+    ``tested`` holds the ids of drivers adopted out of sample in this mission. A scenario whose driver is not in it is held
+    (Motivation, owner 2026-12-07: a driver may move the centre only after it beats a named benchmark out of sample): its
+    shift is not added to the centre, and a zero-mean spread of its full size is added instead. ``gate=False`` restores the
+    unconditional shift. Returns point (median), the OUT_LEVELS quantiles, each scenario's median path and the weighted
+    last-step shift that was applied."""
     q = {float(k): np.asarray(v, float) for k, v in quantiles.items()}
     if 0.5 not in q:
         raise ValueError("the base forecast needs its median")
@@ -224,8 +241,16 @@ def mix(quantiles: dict[float, list[float]], scenarios: list[dict], *, n: int = 
             full = np.asarray(s["shift_path"], dtype=float)
         else:
             full = s["shift"] if s["kind"] == "level" else s["shift"] / 100.0 * median
-        noise = 1.0 + s["shift_sd"] * rng.standard_normal(int(rows.sum()))
-        shift = np.outer(noise, prof * full)
+        held = held_by_gate(s, tested, gate)
+        if held:
+            # Held: no mean move. The shift's size is kept as a zero-mean spread, one draw per path (a path stays high or low).
+            z = rng.standard_normal(int(rows.sum()))
+            shift = np.outer(z, np.abs(prof * full))
+            applied = np.zeros_like(full)
+        else:
+            noise = 1.0 + s["shift_sd"] * rng.standard_normal(int(rows.sum()))
+            shift = np.outer(noise, prof * full)
+            applied = full
         # Round 20261130-221938 (AURATE): a one-month "RBA holds through December" scenario carried band_scale 0.5 and the market's
         # 89% probability. The scale was applied at every step, so 89% of the paths had their five-year spread halved and the
         # delivered 10-90% range (3.27 to 6.45) was about half the base band (1.60 to 7.41). The scale acts inside the
@@ -233,10 +258,11 @@ def mix(quantiles: dict[float, list[float]], scenarios: list[dict], *, n: int = 
         scale_t = 1.0 + (s["band_scale"] - 1.0) * prof
         spread = (base[rows] - median[None, :]) * scale_t[None, :]
         out[rows] = median[None, :] + spread + shift
-        cond = median + prof * full
+        cond = median + prof * applied
         per.append({"name": s["name"], "probability": s["probability"],
                     "probability_source": s.get("probability_source", "judgement"), "median": cond.tolist(),
-                    "last_shift": float((prof * full)[-1]), "start": s["start"], "why": s["why"],
+                    "last_shift": float((prof * applied)[-1]), "stated_last_shift": float((prof * full)[-1]),
+                    "gated": held, "driver": s.get("driver", ""), "start": s["start"], "why": s["why"],
                     "evidence": s.get("evidence", "")})
     if floor is not None:
         out = np.maximum(out, floor)

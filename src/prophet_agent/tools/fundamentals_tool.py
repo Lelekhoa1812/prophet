@@ -309,6 +309,10 @@ def _scenario_forecast(args: dict, _key: str) -> dict[str, Any]:
     # three times without the two scenario runs the fundamentals check needed. The scenarios carry their own evidence, so
     # the goal wording is read and dropped rather than refused.
     args = {k: v for k, v in args.items() if k not in ("goal", "target")}
+    # The harness supplies the ids of the drivers this mission's driver_scan adopted (goal.py reads them from the ledger); a
+    # planner value under the same key is replaced there, so only stored adoptions move a centre.
+    tested_raw = args.pop("_tested", None) or []
+    tested = {str(t).strip() for t in tested_raw if str(t).strip()} if isinstance(tested_raw, list) else set()
     extra = sorted(set(args) - {"pack", "scenarios", "floor", "title", "unit", "seed"})
     if extra:
         raise ValueError(f"unknown arguments {extra}; allowed: pack, scenarios, floor, title, unit, seed")
@@ -325,7 +329,7 @@ def _scenario_forecast(args: dict, _key: str) -> dict[str, Any]:
     seed = args.get("seed", 0)
     if not isinstance(seed, int) or isinstance(seed, bool) or seed < 0:
         raise ValueError("seed must be a whole number")
-    mixed = sc.mix(knots, scen, seed=seed, floor=None if floor is None else float(floor))
+    mixed = sc.mix(knots, scen, seed=seed, floor=None if floor is None else float(floor), tested=tested)
     title = _text(args.get("title"), 110) or (_text(d.get("title"), 80) + ": with scenarios")
     note = ("Scenario-weighted forecast: the base pack's distribution with each scenario's shift applied from its start, "
             "weighted by its probability (base case " + f"{100 * mixed['base_case_probability']:.0f}%). "
@@ -341,9 +345,15 @@ def _scenario_forecast(args: dict, _key: str) -> dict[str, Any]:
     fc = {"point": mixed["point"], "quantiles": mixed["quantiles"], **({"future_dates": dates} if dates else {})}
     rows = [{"step": i + 1, **({"date": dates[i]} if dates else {}), "median": mixed["point"][i],
              "q10": mixed["quantiles"]["0.1"][i], "q90": mixed["quantiles"]["0.9"][i]} for i in range(h)]
+    held = [s["name"] for s in mixed["scenarios"] if s.get("gated")]
     return {"forecast": fc, "pack": args["pack"], "scenarios": [{k: s.get(k) for k in ("name", "probability", "probability_source",
-                                                                                       "start", "last_shift", "why", "evidence")}
+                                                                                       "start", "last_shift", "stated_last_shift",
+                                                                                       "gated", "driver", "why", "evidence")}
                                                                 for s in mixed["scenarios"]],
+            "centre_gate": {"tested_drivers": sorted(tested), "held": held,
+                            "note": ("the shifts of " + ", ".join(held) + " are held: no driver adopted out of sample backs them, so "
+                                     "they widen the range but do not move the centre" if held else
+                                     "every shift is backed by an adopted driver; the centre moves by the stated shifts")},
             "base_case_probability": mixed["base_case_probability"], "weighted_last_shift": mixed["weighted_last_shift"],
             "end": {"q10": rows[-1]["q10"], "median": rows[-1]["median"], "q90": rows[-1]["q90"],
                     **({"date": dates[-1]} if dates else {})},
@@ -425,7 +435,7 @@ SCENARIO_FORECAST_SPEC = {
                      "default 1), ramp (steps to reach the full shift, default 1), end (optional step or date after which "
                      "it fades), shift_sd (uncertainty of the shift as a share of it, default 0.3), band_scale (0.5 to 3, "
                      "default 1; the spread scales only while the scenario's shift is in force, from start to end, with the same "
-                     "ramp and fade), why (one line), evidence (required: the URL or run id of the tool output the shift is read from, which the finish check looks for in this mission's calls; path_of fills it), a shift of 0 is refused, probability_source ('market' when the probability is read from market pricing such as a rate tracker, futures or outright odds, with that URL as evidence; 'model' when it is read from a model with a record, such as recession_probability, citing that call; 'judgement' when neither prices it)}",
+                     "ramp and fade), driver (the id of the driver_scan row the shift comes from; the shift moves the centre only when that driver was adopted by driver_scan in this mission, out of sample, otherwise the shift is held: no mean move, and a zero-mean spread of its size is added), why (one line), evidence (required: the URL or run id of the tool output the shift is read from, which the finish check looks for in this mission's calls; path_of fills it), a shift of 0 is refused, probability_source ('market' when the probability is read from market pricing such as a rate tracker, futures or outright odds, with that URL as evidence; 'model' when it is read from a model with a record, such as recession_probability, citing that call; 'judgement' when neither prices it)}",
         "floor": "optional lower bound for the values (0 for a rate or a price)",
         "title": "optional chart title",
         "unit": "optional unit label",

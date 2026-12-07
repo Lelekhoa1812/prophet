@@ -12,9 +12,10 @@ ft = importlib.import_module("prophet_agent.tools.fundamentals_tool")
 
 def test_shift_path_moves_the_scenario_by_step():
     scen = sc.validate([{"name": "market path", "probability": 0.4, "shift_path": [0.0, 0.1, 0.3], "evidence": "web_research S1"}], 3, None)
+    # Held by the centre gate unless the driver is adopted; this test checks the path mechanics, so the gate is off here.
     assert scen[0]["kind"] == "path"
     knots = {0.1: [3.9, 3.8, 3.7], 0.5: [4.0, 4.0, 4.0], 0.9: [4.1, 4.2, 4.3]}
-    out = sc.mix(knots, scen, seed=1)
+    out = sc.mix(knots, scen, seed=1, gate=False)
     assert out["scenarios"][0]["median"] == pytest.approx([4.0, 4.1, 4.3])
     assert out["weighted_last_shift"] == pytest.approx(0.4 * 0.3)
     with pytest.raises(ValueError, match="exactly one"):
@@ -46,7 +47,7 @@ def test_band_scale_acts_only_inside_the_scenarios_window():
     base = sc.mix(knots, [], seed=3)
     scen = sc.validate([{"name": "one month hold", "probability": 0.9, "hold_at": 5.2, "end": 2, "band_scale": 0.5,
                          "ramp": 1, "evidence": "market"}], h, None, median=knots[0.5])
-    out = sc.mix(knots, scen, seed=3)
+    out = sc.mix(knots, scen, seed=3, gate=False)
     width = lambda r, j: r["quantiles"]["0.9"][j] - r["quantiles"]["0.1"][j]
     assert width(out, 0) < 0.7 * width(base, 0), "inside the window the spread narrows"
     assert width(out, h - 1) == pytest.approx(width(base, h - 1), rel=0.05), "after the window it is the base spread"

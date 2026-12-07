@@ -62,6 +62,13 @@ def scan_rows(history: Any) -> list[dict]:
     return [d for d in (scan or {}).get("drivers") or [] if isinstance(d, dict) and isinstance(d.get("verdict"), dict)]
 
 
+def adopted_driver_ids(history: Any) -> list[str]:
+    """The ids of the newest driver_scan's drivers it adopted: the only drivers that may move a forecast's centre
+    (scenario_forecast's gate). Read from the stored verdicts, so a replayed mission gets the same ids."""
+    return sorted({str(r["id"]).strip() for r in scan_rows(history)
+                   if str(r.get("id") or "").strip() and (r.get("verdict") or {}).get("decision") == "adopt"})
+
+
 def risk_rows(history: Any) -> tuple[list[dict], bool]:
     """The newest risk_regime indices (index, month, value, percentile_10y, regime) and whether any event study was measured."""
     for h in reversed(_flat(history)):
