@@ -889,6 +889,26 @@ _SIGNAL_WORDS = {"xg": re.compile(r"\bx ?g\b|expected[- ]goals?", re.I),
 _USED = re.compile(r"\b(?:us(?:e|es|ed|ing)|weight(?:s|ed|ing)?|fit(?:s|ted)?|blend(?:s|ed)?|combin(?:es|ed)|based on|"
                    r"draws? on|includ(?:es|ed|ing)|incorporat(?:es|ed|ing)|with)\b", re.I)
 _NOT = re.compile(r"\b(?:no|not|without|unavailable|missing|lack(?:s|ed)?|absent|could not|couldn't|none)\b", re.I)
+_NEG_HEADING = re.compile(r"\b(?:not|unavailable|missing|gaps?|absent|lacking|open questions?)\b", re.I)
+
+
+def _claim_sentences(answer: str) -> list[str]:
+    """The sentences that can claim a signal was used: every line outside a section whose heading says something is missing
+    or not established. A bullet under 'What is not established' names a signal the answer does not have; it claims nothing.
+    Round 20261207 (EPL 669a30a1): '- A forecast that incorporates market prices' under that heading was blocked as a
+    claim of use, although the simulation counted 0 priced matches and the answer said so."""
+    out, negated = [], False
+    for line in answer.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        bullet = re.match(r"^(?:[-*•]|\d+[.)])\s", s)
+        if not bullet and (s.startswith("#") or (len(s) <= 80 and not re.search(r"[.!?]$", s))):
+            negated = bool(_NEG_HEADING.search(s))
+        if negated:
+            continue
+        out.extend(p for p in re.split(r"(?<=[.!?])\s+", s) if p)
+    return out
 
 
 def check_league_claims(answer: str, history: Any) -> dict | None:
@@ -909,7 +929,7 @@ def check_league_claims(answer: str, history: Any) -> dict | None:
         sig = settings.get("signals") if isinstance(settings.get("signals"), dict) else {}
         counts = {"xg": int(sig.get("xg") or 0), "market": int(sig.get("market") or 0) + int(sig.get("market_fixtures") or 0)}
         wrong = []
-        for sentence in re.split(r"(?<=[.!?])\s+|\n+", answer):
+        for sentence in _claim_sentences(answer):
             for key, rx in _SIGNAL_WORDS.items():
                 if counts[key] == 0 and rx.search(sentence) and _USED.search(sentence) and not _NOT.search(sentence):
                     wrong.append(f"{key}: \"{sentence.strip()[:140]}\"")

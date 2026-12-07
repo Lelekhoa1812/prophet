@@ -199,6 +199,20 @@ so their `blocked_by_check` reasons cannot be read any more. Each repair below i
   so whether planners recovered from them is still unknown. The ship gate needs three consecutive 4/4 rounds on a sha with
   every repair; `153258` is one, and the next rounds on `ebf41c9` are the rest.
 
+## Round 20261207-172038 (on ebf41c9) and round 20261207-181908 (on bf5db82, EPL repaired after it)
+
+- 172038 on ebf41c9: AURATE and EPL `done_verified`; GOLD and SPX `partial_unverified` (`blocked_by_check`; GOLD also
+  `unverified_figures`). Live measure: 2 of 4. `rounds.jsonl` does not name the check per mission; the stored answers do.
+  The SPX combination defect (equal weights presented as sound while the backtest ranked drift ahead of TimesFM) is still
+  open and is the likely SPX block.
+- 181908 on bf5db82: EPL `partial_unverified` on `league_claims_match_fit`. The check was a false positive. The answer
+  (mission 669a30a1) lists "A forecast that incorporates market prices" under "What is not established", with 0 priced
+  matches in the simulation; the check read that bullet as a claim of use. An earlier note in this log said the answer
+  claimed xG and market use: that was wrong. Repair: `prediction_quality._claim_sentences` skips lines under a heading that
+  names a gap or says "not" (`_NEG_HEADING`), so a claim under a normal heading is still checked. A mechanical sentence
+  dropper was considered and rejected: it would have deleted the honest bullets. Test:
+  `test_a_bullet_under_what_is_not_established_is_not_a_claim_of_use`.
+
 ## Open
 
 - Measure the next panel rounds: lane met share, partial reasons, dimension coverage in answers.

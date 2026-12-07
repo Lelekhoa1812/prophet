@@ -363,6 +363,23 @@ def test_an_answer_cannot_claim_xg_the_fit_did_not_have():
     assert pq.check_league_claims(claim, []) is None
 
 
+def test_a_bullet_under_what_is_not_established_is_not_a_claim_of_use():
+    # Round 20261207 (EPL 669a30a1, bf5db82): the answer listed "A forecast that incorporates market prices" under
+    # "What is not established" with 0 priced matches; the check blocked it. The section names a gap, it claims nothing.
+    answer = ("The forecast is not reliable. The season simulation was run on only 137 matches of goal data.\n\n"
+              "What is established\n- Fixture list: 380 matches, 137 played.\n\n"
+              "What is not established\n- A forecast that incorporates multi-season strength (earlier seasons' results).\n"
+              "- A forecast that incorporates chance quality (HxG/AxG from football-data.co.uk).\n"
+              "- A forecast that incorporates market prices (closing odds from football-data.co.uk).\n\n"
+              "Why the gap remains\nNo expected-goals or bookmaker data was downloaded.")
+    assert pq.check_league_claims(answer, [_season()]) is None
+    # The same bullet under a heading that is not a gap heading is still a claim of use.
+    claimed = answer.replace("What is not established", "What the forecast uses")
+    assert pq.check_league_claims(claimed, [_season()])["ok"] is False
+    # A claim written as a plain line, with no heading above it, is still checked.
+    assert pq.check_league_claims("The ratings use bookmaker odds from two seasons.", [_season()])["ok"] is False
+
+
 def test_what_the_season_simulation_was_fitted_on_counts_as_read_and_traced_outright_odds_as_a_benchmark():
     """Round 20261202-112638 (EPL): three earlier seasons, bookmaker weighting, remaining fixtures and Polymarket title prices fed
     simulate_season; the check counted three families and no benchmark, and the mission ended partial."""
