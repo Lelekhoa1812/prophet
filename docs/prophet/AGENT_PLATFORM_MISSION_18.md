@@ -168,6 +168,23 @@ so their `blocked_by_check` reasons cannot be read any more. Each repair below i
   `test_stalled_answer_mechanical_fixes.py` (fails without the change).
 - **Not measured live yet.** None of the three has run in a panel round on a sha that contains it. The strict gate streak stays 0.
 
+## Round 20261207-131450 (on 33a2f75: first live round with the centre gate) and the repairs after it
+
+- Result: AURATE and GOLD partial (`blocked_by_check`, `unverified_figures`), EPL and SPX `done_verified`. Live measure: 2 of 4.
+- GOLD `5a07c4e9`: three `scenario_forecast` calls cited kalshi.com, matteoiacoviello.com and biznes.pap.pl. No call of the
+  mission had returned them. `check_scenarios_traced` ran only at finish, so the forecast was built on them first. Repair: a
+  scenario shift that cites nothing the mission returned is refused at the call, and the refusal lists the sources the mission
+  did return (`prediction_quality.scenario_evidence_refusal`, `goal.py`). Commit `c0a31aa`.
+- GOLD `5a07c4e9`: "Regime break: Series truncated at December 1971" was read as a level-shift date by
+  `grounding.claimed_shift_dates`. The scan's breaks (1979, 2009, 2020, 2025) were listed correctly beside it, so this was a
+  false positive. Repair: truncation and sample-start notes are coverage, not shift dates. Commit `c0a31aa`.
+- AURATE `272fc4c3`: one of industrial or social was enough, so the mission had no social research, and it applied 1 of 2
+  scenarios. Repair (commit `177fd5c`): industrial and social are each required when the domain has families for them. The
+  dimension lanes dispatch one researcher per uncovered dimension.
+- Gate: 4516 passed, 6 skipped.
+- Not measured live yet: whether planners recover from the call-time refusal or keep citing unreturned sources; the social
+  dimension's effect on AURATE and GOLD.
+
 ## Open
 
 - Measure the next panel rounds: lane met share, partial reasons, dimension coverage in answers.
