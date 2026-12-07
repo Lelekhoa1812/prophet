@@ -185,6 +185,20 @@ so their `blocked_by_check` reasons cannot be read any more. Each repair below i
 - Not measured live yet: whether planners recover from the call-time refusal or keep citing unreturned sources; the social
   dimension's effect on AURATE and GOLD.
 
+## Round 20261207-141948 (on 177fd5c) and round 20261207-153258 (on 5dc1fe3)
+
+- 141948: AURATE and GOLD partial, SPX partial (`unverified_figures`), EPL done. Live measure: 1 of 4. The stricter
+  industrial-and-social rule (`177fd5c`) failed AURATE and GOLD because their dimension researchers recorded findings that cited
+  pages they had not fetched; `driver_state` dropped those findings, so the dimensions stayed uncovered. Repair: a `driver_map`
+  record that cites an unprinted source is refused at the call, naming the sources the mission returned
+  (`prediction_quality.driver_evidence_refusal`, `goal.py`). Commit `ebf41c9`. SPX's partial was a different claim: an
+  equal-weight combination presented as sound while the backtest ranked drift ahead of TimesFM (not repaired; open).
+- 153258 on 5dc1fe3 (includes the scenario refusal `c0a31aa` and the social rule, not the driver refusal): all four
+  `done_verified`. Live measure: 4 of 4. Social content appears in AURATE, GOLD and SPX answers; EPL is a sports table.
+- Not measured: the refusals did not appear in the stored steps of these missions. Rejected calls may not be persisted there,
+  so whether planners recovered from them is still unknown. The ship gate needs three consecutive 4/4 rounds on a sha with
+  every repair; `153258` is one, and the next rounds on `ebf41c9` are the rest.
+
 ## Open
 
 - Measure the next panel rounds: lane met share, partial reasons, dimension coverage in answers.
