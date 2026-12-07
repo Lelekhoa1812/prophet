@@ -4497,6 +4497,20 @@ def _series_read_from_download(obs: list, paths: list[str]) -> bool:
     return False
 
 
+_AGGREGATES = re.compile(r"\.resample\(|\.asfreq\(|\.to_period\(")
+
+
+def _aggregated_in_sandbox(obs: list) -> bool:
+    """True when a successful sandbox_python call changed a series' frequency (resample, asfreq, to_period)."""
+    for h in obs:
+        if _ok_result(h, "sandbox_python") is None:
+            continue
+        code = str((h.get("args") or {}).get("code") or "")
+        if _AGGREGATES.search(code):
+            return True
+    return False
+
+
 def _series_shorter_than_file(obs: list) -> dict | None:
     """The forecast used a small paste of a file the mission already downloaded.
 
@@ -4524,6 +4538,11 @@ def _series_shorter_than_file(obs: list) -> dict | None:
     # A mission can download two series. The forecast covers the file it actually used when its history
     # is at least half of that file. Block only when the history is a short paste of every downloaded file.
     if used is None or any(used >= rows * 0.5 for rows, _path in files):
+        return None
+    # Round 20261207-172038 (SPX 8b981423): 2609 daily FRED rows were resampled to 121 monthly points, about ten years, and the
+    # check compared months with days and blocked a full forecast. Aggregating a download is not pasting it: an aggregated
+    # history of at least two years of periods is the file's own series. A short paste of the file is still blocked.
+    if used >= 24 and _aggregated_in_sandbox(obs):
         return None
     # Round 20261129-203444 (VNUNEMP): the forecast used the statistics office's 27 quarters from official_series, and the
     # mission had also downloaded ILOSTAT's 56 quarters of another measure (the ILO 15-and-over rate, ending 2024-Q4). The

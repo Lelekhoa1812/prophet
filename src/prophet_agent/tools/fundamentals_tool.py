@@ -29,6 +29,11 @@ from prophet_agent.sandbox.runner import SANDBOX_ROOT
 
 KINDS = ("researched", "tested", "benchmark")
 DIRECTIONS = ("up", "down", "mixed", "none")
+# Round 20261207-172038 (GOLD 1b61997d, SPX 8b981423): the lead sent "positive", "negative", "neutral" and "uncertain" for the push
+# on the target, and three record calls for the industrial findings were refused on the word, so the dimension stayed uncovered.
+# These read as the same push; a leading direction word ("down, rates fall ...") is read by its first word.
+DIRECTION_SYNONYMS = {"positive": "up", "higher": "up", "rising": "up", "negative": "down", "lower": "down", "falling": "down",
+                      "neutral": "none", "flat": "none", "uncertain": "mixed", "unclear": "mixed"}
 MAX_FINDINGS = 60
 OPTIONAL_FIELDS = ("magnitude", "lag", "counter", "trigger")
 RUN_ID = re.compile(r"^[0-9a-f]{32}$")
@@ -57,6 +62,24 @@ KIND_SYNONYMS = {"model": "researched", "modelled": "researched", "modeled": "re
                  "forecast": "benchmark", "consensus": "benchmark"}
 
 
+def _direction(raw: Any) -> str | None:
+    """The push on the target as one of DIRECTIONS: the word itself, a synonym, or the leading word of a longer note."""
+    text = _text(raw, 60).lower().strip()
+    if not text:
+        return "none"
+    if text in DIRECTIONS:
+        return text
+    if text in DIRECTION_SYNONYMS:
+        return DIRECTION_SYNONYMS[text]
+    lead = re.match(r"[a-z]+", text)
+    if lead:
+        word = lead.group(0)
+        if word in DIRECTIONS:
+            return word
+        return DIRECTION_SYNONYMS.get(word)
+    return None
+
+
 def _findings(raw: Any, domain: str) -> list[dict]:
     if raw is None:
         return []
@@ -77,9 +100,10 @@ def _findings(raw: Any, domain: str) -> list[dict]:
             raise ValueError(f"finding {i}: kind must be one of {list(KINDS)}: researched (read in a source), tested "
                              "(measured against the target: a covariate backtest, a lead-lag or regression test), or "
                              "benchmark (an official or market forecast of the target)")
-        direction = _text(f.get("direction"), 8).lower() or "none"
-        if direction not in DIRECTIONS:
-            raise ValueError(f"finding {i}: direction must be one of {list(DIRECTIONS)} (its push on the target)")
+        direction = _direction(f.get("direction"))
+        if direction is None:
+            raise ValueError(f"finding {i}: direction must be one of {list(DIRECTIONS)} (its push on the target); "
+                             "positive reads as up, negative as down, neutral as none, uncertain as mixed")
         evidence = _text(f.get("evidence"), 300)
         if len(evidence) < 6:
             raise ValueError(f"finding {i}: evidence must name where it came from: the URL, dataset or file name, or the "
@@ -203,6 +227,9 @@ def coverage(domain: str, findings: list[dict], benchmarks: list[dict], scenario
 
 
 def _driver_map(args: dict, _key: str) -> dict[str, Any]:
+    # The lead sends goal, horizon and place with every call (the same habit scenario_forecast had); they carry nothing this
+    # tool reads, so they are dropped rather than refused (the record calls of 20261207-172038 were refused on them).
+    args = {k: v for k, v in args.items() if k not in ("goal", "horizon", "place")}
     extra = sorted(set(args) - {"action", "target", "domain", "findings", "benchmarks", "scenarios", "title"})
     if extra:
         raise ValueError(f"unknown arguments {extra}; allowed: action, target, domain, findings, benchmarks, scenarios, title")
