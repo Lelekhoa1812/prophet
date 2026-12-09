@@ -378,6 +378,32 @@ AURATE and EPL ended `done_verified`. GOLD `0f3b1d07` ended `partial_unverified`
   rounded to tens while its other figures (6,037 and 8,047) were to the unit. The check was right; the composer should copy
   the stored figure. No repair; watch for it.
 
+## Round 20261209-144720 (on 4b6feec, 1,500-character tool errors and the spaced "bn"): 2 of 4, and the repairs after it
+
+EPL `0bcfac00` and GOLD `f775d19e` ended `done_verified`. AURATE `e52e7688` ended `partial_unverified` (`blocked_by_check`) and SPX
+`a6da1c1d` ended `partial_unverified` (`unverified_figures`). The round took 73.0 minutes. The GOLD repair (spaced "bn") held: GOLD
+passed, and no cap refusal text was clipped.
+
+- **AURATE, `answer_total_withheld` false positive:** the answer wrote "Judgement probabilities capped at 1.3% each (total 2.6%)".
+  The pack withheld the horizon total of a level, and `claimed_totals` read "total 2.6%" as that total. A per cent total in a
+  sentence about probabilities, scenarios or weights is a share of probability mass. `grounding.claimed_totals` now drops it (a real
+  total in a scenario sentence is still caught).
+- **SPX, root cause of "three judgement scenarios capped and not applied":** the lead saved `series_log.json` and forecast the log
+  of the index. The answer led with "9.006" (log points; the index is about 7,350). `shift_pct` is per cent of the base median, so
+  a -8% shift read as -0.7 log points, "AI/tech earnings disappointment" measured 340 nats from the base (budget 0.05) and all three
+  judgement scenarios were dropped after two refusals (steps 891, 894). The recession scenario that was held (-15%) was also -1.3
+  log points, a factor of four, not the intended 15 per cent. The caps did their job on a wrong-scale input.
+  Repairs: a blocking contract check `forecast_in_level_units` (an equity index or gold whose forecast history ends below 30 is a
+  log; the message names the level it implies and says to rebuild from the level series), and a sentence in the `backtest_series`
+  description that a price goes in its own units because the tools build the band in logs.
+- **SPX, `unverified_figures` ("37.2"):** the figure is not in the composed answer text I could search (searched "37", "37.2"); it
+  came from the report document or an outside claim. Not diagnosed; recheck on the next SPX record.
+- **SPX, fundamentals:** fiscal policy and the geopolitical risk index were not researched after more than 900 steps, mostly
+  web_research and web_fetch. The finish said so, so the status is honest. Watch whether the SPY holdings source (79cfa36) and the
+  level-scale check let the lead finish the scenarios in fewer steps.
+- **Not measured:** the round that started on 79cfa36 at 16:00:27 is the first with SPY holdings and the ramp hint; this round's
+  repairs are in the round after it.
+
 ## Mission 20 (started): transmission depth of the drivers
 
 Measured live on `2664800`, the first rounds with `composer.v13` (Mission 19 left this unmeasured): of 113 findings recorded with

@@ -148,3 +148,39 @@ def test_a_concentration_query_gets_the_holdings_source_and_the_family_names_it(
     assert catalogue.direct_sources("gold price outlook")[0]["source"] == "world_bank_pink_sheet"
     fam = next(f for f in dfam.DOMAINS["equity_index"]["families"] if f["key"] == "concentration_themes")
     assert "spy_holdings" in " ".join(fam["data"])
+
+
+def test_probability_total_is_not_a_summed_level():
+    from prophet_agent.runtime import grounding
+    line = "- **Scenario probabilities**: Judgement probabilities capped at 1.3% each (total 2.6%) because no scored record exists;"
+    assert grounding.claimed_totals(line) == []
+    # a real total of the measure is still caught, even in a sentence that names a scenario
+    assert grounding.claimed_totals("The total over the next 12 months is 52,000 dollars under the recession scenario.") != []
+
+
+def _pack(tmp_path, monkeypatch, history):
+    import json
+    from prophet_agent.sandbox import runner
+    monkeypatch.setattr(runner, "SANDBOX_ROOT", tmp_path)
+    run_id = "a" * 32
+    (tmp_path / run_id / "data").mkdir(parents=True, exist_ok=True)
+    (tmp_path / run_id / "data" / "input.json").write_text(json.dumps({"history": history}))
+    return [{"kind": "tool", "tool": "forecast_report", "args": {}, "result": {"run_id": run_id, "forecast": {}}}]
+
+
+def test_log_transformed_price_forecast_is_blocked(tmp_path, monkeypatch):
+    from prophet_agent.runtime import contracts
+    obs = _pack(tmp_path, monkeypatch, [8.5, 8.7, 8.90194])
+    chk = contracts._forecast_in_logs("Find the S&P 500 index and forecast it for 2 years", obs)
+    assert chk and chk["ok"] is False and chk["severity"] == "block"
+    assert "7,3" in chk["detail"] or "7,4" in chk["detail"]      # exp(8.90194) is about 7,346
+
+
+def test_level_price_forecast_passes_and_other_domains_are_left_alone(tmp_path, monkeypatch):
+    from prophet_agent.runtime import contracts
+    obs = _pack(tmp_path, monkeypatch, [7100.0, 7300.0, 7346.2])
+    chk = contracts._forecast_in_logs("Find the S&P 500 index and forecast it for 2 years", obs)
+    assert chk and chk["ok"] is True
+    # an unemployment rate near 4 is a level, not a log
+    obs = _pack(tmp_path, monkeypatch, [4.1, 4.2, 4.3])
+    assert contracts._forecast_in_logs("Forecast Australia's unemployment rate", obs) is None

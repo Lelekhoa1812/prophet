@@ -4322,6 +4322,8 @@ def check_answer(answer, history, *, run_root=None, goal: str = "") -> list[dict
         checks.append(table)
     if (short := _series_shorter_than_file(obs)) is not None:
         checks.append(short)
+    if (logged := _forecast_in_logs(goal, obs)) is not None:
+        checks.append(logged)
     if (level := _flat_expected_level_sentence(text, obs)) is not None:
         checks.append(level)
     if (tilted := _flat_claim_after_tilt(text, obs)) is not None:
@@ -4616,6 +4618,43 @@ def _official_series_in_hand(obs: list) -> list[tuple[int, str]]:
                  if src.get("run_id") and src.get("file") else "its source")
         out.append((n, f"official_series {name} ({n} points, {where})"))
     return out
+
+
+def _forecast_in_logs(goal: str, obs: list) -> dict | None:
+    """A price forecast run on a log-transformed copy of the series, so every figure in the pack is in log points.
+
+    Round 20261209-144720 (SPX a6da1c1d): the lead saved series_log.json and forecast it. The answer led with "9.006" for an
+    index near 7,400, and every scenario shift_pct (per cent of the base median) was applied to a median of about 8.9: a
+    -8 per cent shift read as -0.7 log points, the AI-disappointment scenario diverged 340 nats from the base, and all three
+    judgement scenarios were dropped at the budget. The tools already build a price band in logs from the level series, so
+    nothing is gained by logging first. Domains whose levels are never below 30 (an equity index, gold) make the test sound."""
+    from prophet_agent.research import driver_families as dfam
+    if dfam.detect(goal or "") not in ("equity_index", "precious_metal"):
+        return None
+    from prophet_agent.runtime.prediction_quality import _pack_input
+    for h in reversed(obs):
+        res = _ok_result(h, "forecast_report")
+        run_id = res.get("run_id") if isinstance(res, dict) else None
+        if not run_id and isinstance(res, dict) and isinstance(res.get("manifest"), str):
+            run_id = res["manifest"].rstrip("/").split("/")[-2] if "/" in res["manifest"] else None
+        d = _pack_input(run_id)
+        hist = d.get("history") if isinstance(d, dict) else None
+        if not isinstance(hist, list) or not hist:
+            continue
+        try:
+            last = float(hist[-1])
+        except (TypeError, ValueError):
+            return None
+        if 0 < last < 30:
+            import math
+            return _check("forecast_in_level_units", False,
+                          f"the forecast was run on a log-transformed series (its latest value is {last:.3f}, which is the "
+                          f"natural log of about {math.exp(last):,.0f}), so the centre, the range and every scenario shift are in "
+                          "log points: a shift_pct is read as per cent of that log value, not of the index. Forecast the level "
+                          "series itself (the tools build the band in logs for a price); rebuild backtest_series, "
+                          "calibrate_intervals, forecast_report and scenario_forecast from the level series, and report levels")
+        return _check("forecast_in_level_units", True, "the forecast was run on the level series")
+    return None
 
 
 def _series_shorter_than_file(obs: list) -> dict | None:

@@ -1253,11 +1253,20 @@ def _claim_units(answer: str) -> list[str]:
     return units
 
 
+# Panel round 20261209-144720 (AURATE): "Judgement probabilities capped at 1.3% each (total 2.6%)" was read as a summed
+# level and blocked the round. A per cent total in a sentence about probabilities, scenarios or weights is a share of
+# probability mass, not a total of the measure.
+_PROB_WORDS = re.compile(r"\b(?:probabilit|scenario|weights?\b|mass\b|likelihood)", re.I)
+_PCT_TOTAL = re.compile(r"\btotal\s*(?:of\s*)?\d[\d.,]*\s*(?:%|per ?cent|percent)", re.I)
+
+
 def claimed_totals(answer: str) -> list[str]:
     """Sentences that state a total with a figure and do not explain why a total is withheld (quoted sources aside)."""
     out = []
     for u in _claim_units(answer):
         own = _QUOTED_SOURCE.sub(" ", u)
+        if _PROB_WORDS.search(own):
+            own = _PCT_TOTAL.sub(" ", own)
         if _TOTAL_WORD.search(_TOTAL_LABEL.sub(" ", own)) and figures(own) and not _WITHHELD_WORD.search(u):
             out.append(u)
     return out
