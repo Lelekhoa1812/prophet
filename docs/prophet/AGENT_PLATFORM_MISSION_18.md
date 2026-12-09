@@ -404,6 +404,19 @@ passed, and no cap refusal text was clipped.
 - **Not measured:** the round that started on 79cfa36 at 16:00:27 is the first with SPY holdings and the ramp hint; this round's
   repairs are in the round after it.
 
+## Round 20261209-160027 (on 79cfa36): 4 of 4
+
+All four missions ended `done_verified` (AURATE 97.5, EPL 94.6, GOLD 74.9, SPX 107.3 minutes; 107.3 for the round). First 4 of 4 since
+the judgement caps. Audit of the stored answers:
+
+- SPX used `download_open_data source spy_holdings` (the concentration source from 79cfa36), forecast the level series (8,047 by
+  December 2028, range 6,037 to 10,762, in index points, not logs), ran 7 `driver_map` calls and one `scenario_forecast`.
+- AURATE and EPL ran 6 and 9 `driver_map` calls. The AURATE answer states probabilities capped with a per cent total again; this round
+  passed, but the check repair in defe14a covers that wording.
+- Not audited this round: the share of missions meeting `driver_transmission`, and how many cap refusals each lead took. Both stay open.
+- Ship gate: this round ran on 79cfa36, which does not contain defe14a (level-scale block, probability total). The three consecutive
+  4 of 4 rounds must run on a sha with every repair, so the count starts at the round on defe14a. It is 0 of 3 for that sha.
+
 ## Mission 20 (started): transmission depth of the drivers
 
 Measured live on `2664800`, the first rounds with `composer.v13` (Mission 19 left this unmeasured): of 113 findings recorded with
