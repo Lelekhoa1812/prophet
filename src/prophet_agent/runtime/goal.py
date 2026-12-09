@@ -1737,6 +1737,9 @@ def _state_card(history: list[dict]) -> str:
         keep = sorted(newest.items(), key=lambda kv: kv[0])[-12:]
         lines.append("Files you can carry (carry=[{run_id, file}], then open in/carried/<file name>): "
                      + "; ".join(f"{p} from run {r}" for p, r in keep))
+    if (saved := _tool_saved_series(history)):
+        lines.append("Series saved by tools (pass as source={run_id, file} to backtest_series, calibrate_intervals and "
+                     "forecast_report, or carry it): " + "; ".join(saved))
     facts = contracts.trust_facts(history)
     if facts and facts.get("timesfm_mase") is not None:
         lines.append(f"Backtest so far: TimesFM MASE {facts['timesfm_mase']} vs {facts['best_baseline']} {facts['baseline_mase']} "
@@ -1747,6 +1750,30 @@ def _state_card(history: list[dict]) -> str:
                      + " ".join(str(h.get("answer") or h.get("reason") or "").split())[:300]
                      + (f" Files: {', '.join(h.get('files', [])[:4])}." if h.get("files") else ""))
     return ("State of the work (computed from the evidence):\n- " + "\n- ".join(lines)) if lines else ""
+
+
+def _tool_saved_series(history: list[dict]) -> list[str]:
+    """Series a tool saved itself (official_series, download_market_prices and the like), newest last, at most six.
+
+    Round 20261209-105307 (SPX 2ab20e21): official_series saved 1,872 months of the S&P 500 at step 1 as source
+    {run_id, file}. The card listed only sandbox outputs, so once compaction folded step 1 away the lead wrote "we don't have
+    the run_id", downloaded FRED's ten years and forecast 121 months, and the finish was refused. A source the tool produced
+    (its call had no source of its own) is listed with its span so it survives compaction."""
+    out: dict[str, str] = {}
+    for h in _with_subagent_steps(history):
+        if h.get("kind") != "tool" or h.get("error"):
+            continue
+        res, args = h.get("result"), h.get("args") or {}
+        if not isinstance(res, dict) or "source" in args:
+            continue
+        src = res.get("source")
+        if not (isinstance(src, dict) and isinstance(src.get("run_id"), str) and isinstance(src.get("file"), str)):
+            continue
+        span = res.get("span") or (f"{res.get('points')} points" if isinstance(res.get("points"), int) else "")
+        label = str(args.get("series") or src.get("name") or h.get("tool"))
+        out[f"{src['run_id']}:{src['file']}"] = (f"{h.get('tool')} {label} = {{run_id: {src['run_id']}, file: {src['file']}}}"
+                                                 + (f" ({span})" if span else ""))
+    return list(out.values())[-6:]
 
 
 FOLDED_PLAYBOOKS = 2        # playbooks restated after compaction folded their text out of view

@@ -4580,12 +4580,42 @@ _AGGREGATES = re.compile(r"\.resample\(|\.asfreq\(|\.to_period\(")
 def _aggregated_in_sandbox(obs: list) -> bool:
     """True when a successful sandbox_python call changed a series' frequency (resample, asfreq, to_period)."""
     for h in obs:
-        if _ok_result(h, "sandbox_python") is None:
+        # Round 20261209-105307 (SPX 2ab20e21): the call resampled 2,608 daily closes to 121 months and saved them, then failed on
+        # a second save, so it counted as no aggregation. A call that wrote its outputs before failing still made them.
+        res = _ok_result(h, "sandbox_python")
+        if res is None:
+            raw = h.get("result") if isinstance(h, dict) and h.get("tool") == "sandbox_python" else None
+            res = raw if isinstance(raw, dict) and raw.get("outputs") else None
+        if res is None:
             continue
         code = str((h.get("args") or {}).get("code") or "")
         if _AGGREGATES.search(code):
             return True
     return False
+
+
+_SPAN_COUNT = re.compile(r"\((\d[\d,]*) (?:months|quarters|weeks|days|years|points)\)")
+
+
+def _official_series_in_hand(obs: list) -> list[tuple[int, str]]:
+    """(points, how to pass it) of each series official_series saved. The planner's view of the result carries the count
+    only in its span ("1871-01-01 to 2026-12-01 (1872 months)"), not as points, so both are read."""
+    out: list[tuple[int, str]] = []
+    for h in obs:
+        res = _ok_result(h, "official_series")
+        if not isinstance(res, dict):
+            continue
+        n = res.get("points")
+        if not isinstance(n, int) and (m := _SPAN_COUNT.search(str(res.get("span") or ""))):
+            n = int(m.group(1).replace(",", ""))
+        if not isinstance(n, int):
+            continue
+        src = res.get("source") if isinstance(res.get("source"), dict) else {}
+        name = (h.get("args") or {}).get("series") or src.get("name") or "official_series"
+        where = (f"source={{run_id: {src['run_id']}, file: {src['file']}}}"
+                 if src.get("run_id") and src.get("file") else "its source")
+        out.append((n, f"official_series {name} ({n} points, {where})"))
+    return out
 
 
 def _series_shorter_than_file(obs: list) -> dict | None:
@@ -4616,6 +4646,14 @@ def _series_shorter_than_file(obs: list) -> dict | None:
     # is at least half of that file. Block only when the history is a short paste of every downloaded file.
     if used is None or any(used >= rows * 0.5 for rows, _path in files):
         return None
+    official = _official_series_in_hand(obs)
+    # Round 20261209-105307 (SPX 2ab20e21): the forecast used FRED's 121 months while official_series had saved 1,872 months
+    # of the same index, and the refusal named the FRED file. The longer official series is the one to forecast.
+    longer = [how for n, how in official if n >= 2 * used]
+    if longer and not any(used >= 0.5 * n for n, _how in official):
+        return _check("series_covers_download", False,
+                      f"the forecast used {used} points, but {longer[-1]} holds the same series over a far longer span. "
+                      "Pass that source to backtest_series, calibrate_intervals and forecast_report, then rebuild the pack")
     # Round 20261207-172038 (SPX 8b981423): 2609 daily FRED rows were resampled to 121 monthly points, about ten years, and the
     # check compared months with days and blocked a full forecast. Aggregating a download is not pasting it: an aggregated
     # history of at least two years of periods is the file's own series. A short paste of the file is still blocked.
@@ -4624,9 +4662,7 @@ def _series_shorter_than_file(obs: list) -> dict | None:
     # Round 20261129-203444 (VNUNEMP): the forecast used the statistics office's 27 quarters from official_series, and the
     # mission had also downloaded ILOSTAT's 56 quarters of another measure (the ILO 15-and-over rate, ending 2024-Q4). The
     # official series is not a paste of that file.
-    official = [res.get("points") for res in (_ok_result(h, "official_series") for h in obs)
-                if isinstance(res, dict) and isinstance(res.get("points"), int)]
-    if any(used >= 0.5 * n for n in official):
+    if any(used >= 0.5 * n for n, _how in official):
         return None
     if _series_read_from_download(obs, [p for _r, p in files if p]):
         return None

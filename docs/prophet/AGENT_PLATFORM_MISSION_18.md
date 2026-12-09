@@ -321,6 +321,33 @@ AURATE `6fb4aab3`, EPL `6992a2ab` and SPX `05ef2566` ended `done_verified`. GOLD
 - **Next-call hint:** the hint that carries the recorded scenario odds into a ready `scenario_forecast` call now fits the
   judgement probabilities to the caps first.
 
+## Round 20261209-105307 (on 0857c57, the same code as 2664800): 3 of 4, and the repairs after it
+
+AURATE, EPL and GOLD ended `done_verified`. GOLD verified on the old code, before the `column` repair, so that repair is not
+measured yet. SPX `2ab20e21` ended `partial_unverified` (`blocked_by_check`, `unverified_figures`) after 117 minutes and 56
+iterations.
+
+- **SPX, the series:**
+  - At step 1, `official_series` saved 1,872 months (Shiller to 2016, then FRED) as `{run_id, file}`. Its result says to use this
+    series for the backtest and the forecast.
+  - The state card that survives compaction listed only sandbox outputs. At step 788 the lead wrote "we don't have the run_id",
+    downloaded FRED's 2,608 daily closes and forecast 121 months. The backtest got 4 origins instead of 12.
+  - The finish was refused with `series_covers_download`, whose message named the FRED file as "a pasted preview". The message
+    was wrong: the aggregation exemption missed the resample, because that call saved its monthly file and then failed on a
+    second save.
+  - Repairs:
+    - The state card lists every series a tool saved (`goal._tool_saved_series`), with its span.
+    - The check reads the official series' count from its span, which is all the planner's view carries. When the forecast
+      used under half of an official series it names that source (`contracts._official_series_in_hand`).
+    - A sandbox call that wrote outputs before failing counts as an aggregation.
+- **SPX, `unverified_figures`:** "2027 EPS ~$270 (Reuters compilation, 4 Dec 2026)" appears in no tool result of the mission.
+  The guard was right to hold it.
+- **SPX, earlier refusals:** a draft gave concentration figures (top-10 weight 40.6%) that sub-agent a21 had reported as not
+  established. The final answer marks them as a gap, as it should.
+- **Driver depth, the baseline before the briefs:** `driver_transmission`, replayed offline from the ledger on this round's four
+  missions, is met by none of them. They recorded 13, 6, 19 and 30 findings, and none of those findings carries a traced size
+  or counter-evidence. The briefs and the check first ship in `54d77e7`, so the next round is the first measured one.
+
 ## Mission 20 (started): transmission depth of the drivers
 
 Measured live on `2664800`, the first rounds with `composer.v13` (Mission 19 left this unmeasured): of 113 findings recorded with
