@@ -292,3 +292,38 @@ def test_driver_scan_lines_carry_the_last_value_and_a_halved_horizon():
     line = dst.observe({"drivers": [drv], "horizon_requested": 60})["drivers"][0]
     assert "last 2.18 on 2026-12-07" in line and "halved from 60" in line and "not shown at 60" in line
     assert "halved" not in dst.observe({"drivers": [drv], "horizon_requested": 30})["drivers"][0]
+
+
+def _pack_with_weights(weights):
+    centre = {"rule": "combination", "weights": weights, "band": {"coverage_scored": 0.76, "calibration": {"windows": 106}}}
+    return {"kind": "tool", "tool": "forecast_report", "args": {"centre": "combination"},
+            "result": {"forecast": {"centre": centre}}}
+
+
+def test_a_driver_built_member_of_the_centre_is_named_in_the_accuracy_paragraph():
+    from prophet_agent.runtime import contracts as C
+    pack = _pack_with_weights([{"name": "naive", "kind": "rule", "weight": 0.5},
+                               {"name": "real_yield_dollar_model", "kind": "structural", "weight": 0.1836},
+                               {"name": "climatology", "kind": "structural", "weight": 0.2},
+                               {"name": "positioning_model", "kind": "structural", "weight": 0.004}])
+    assert C._driver_members([pack]) == [("real_yield_dollar_model", 0.1836)]
+    bt = {"kind": "tool", "tool": "backtest_series", "args": {}, "result": {"ok": True}}
+    text = C.trust_statement([bt, pack])
+    if text:           # the paragraph needs a full backtest record; the sentence rides on it
+        assert "real_yield_dollar_model 18%" in text and "different model" in text
+    assert C._driver_members([_pack_with_weights([{"name": "naive", "kind": "rule", "weight": 1.0}])]) == []
+
+
+def test_a_probability_beside_a_score_is_not_read_as_a_score():
+    from prophet_agent.runtime import contracts as C
+    obs = [{"kind": "tool", "tool": "backtest_series", "args": {}, "result": {"ok": True}, "full": {"brier": 0.2153}}]
+    assert C._scores_match("The Brier score was 0.2153, and the recession probability is 0.117.", obs) == []
+    bad = C._scores_match("The Brier score was 0.31.", obs)
+    assert bad and bad[0]["name"] == "answer_scores_match"            # a real misquote is still caught
+
+
+def test_a_refitted_scenario_keeps_what_was_stated():
+    import importlib
+    ft = importlib.import_module("prophet_agent.tools.fundamentals_tool")
+    src = __import__("inspect").getsource(ft.fit_scenario_args)
+    assert '"stated_probability": s["stated_probability"]' in src

@@ -2322,6 +2322,13 @@ def trust_statement(history) -> str:
         if isinstance(am, (int, float)) and (am > 0.6 or am < 0.4):
             rng += (f" {_pct(am)} of outcomes came in above its centre line, so the centre ran "
                     f"{'low' if am > 0.6 else 'high'} in the backtest.")
+    members = _driver_members(history if isinstance(history, list) else [])
+    if members and drawn == "combination":
+        names = ", ".join(f"{n} {100 * w:.0f}%" for n, w in members)
+        rng += (f" Part of the centre line is built on named drivers: {names} (together {100 * sum(w for _, w in members):.0f}%). "
+                "Each earned its weight in the same backtest as every other candidate; the driver scan tested TimesFM with "
+                "a driver as a covariate, which is a different model, so its verdict on a driver does not remove that driver "
+                "from these members.")
     if isinstance(f.get("origins"), (int, float)) and f["origins"] < FEW_WINDOWS:
         # Round 20261130-232113 (VNUNEMP): "held 100% of outcomes" over two windows of a 27-quarter series is two outcomes' record.
         rng += (f" That is {int(f['origins'])} window{'s' if f['origins'] != 1 else ''} of a short series, too few to tell "
@@ -3951,6 +3958,9 @@ def _stored_scores(obs: list) -> dict[str, list[float]]:
     return found
 
 
+_PROB_CLAUSE = re.compile(r"\b(?:probabilit\w*|chance|odds|weight\w*|likelihood|share)\b", re.I)
+
+
 def _scores_match(text: str, obs: list) -> list[dict]:
     """Blocks an RPS or Brier score in the answer that none of the mission's tools stored.
 
@@ -3974,6 +3984,11 @@ def _scores_match(text: str, obs: list) -> list[dict]:
             token = m.group(0)
             x = float(token)
             if not 0.05 <= x <= 1 or any(_matches_value(token, v) for v in values):
+                continue
+            # Audit 2026-12-09 (E7): "Brier skill 0.12; the recession probability is 0.117" read 0.117 as a score. A decimal
+            # whose own clause says probability, chance, weight or odds, and names no score, is not a score.
+            clause = re.split(r"[;,()]|\band\b", unit[:m.start()])[-1]
+            if _PROB_CLAUSE.search(clause) and not any(w.search(clause) for w in _SCORE_WORDS.values()):
                 continue
             shown = ", ".join(f"{v:.3f}" for v in sorted(set(round(v, 3) for v in values))[:10])
             return [_check("answer_scores_match", False,
@@ -4489,6 +4504,28 @@ def _delivered_band(obs: list) -> dict | None:
                         "widened": bool(band.get("widened"))}
         return None
     return None
+
+
+def _driver_members(obs: list) -> list[tuple[str, float]]:
+    """(name, weight) of the structural members of the newest combination centre: models built on named drivers.
+
+    Audit 2026-12-09 (B6, GOLD): a real-yield and dollar model held 18.4% of the centre while the answer said drivers do not
+    move the centre. driver_scan tests TimesFM with a driver as a covariate; a structural member is scored on its own."""
+    for h in reversed(obs if isinstance(obs, list) else []):
+        res = _ok_result(h, "forecast_report") if isinstance(h, dict) else None
+        if res is None:
+            continue
+        for src in (h.get("full"), res):
+            fc = src.get("forecast") if isinstance(src, dict) else None
+            centre = fc.get("centre") if isinstance(fc, dict) else None
+            ws = centre.get("weights") if isinstance(centre, dict) else None
+            if isinstance(ws, list):
+                # A member at under 1% does not set the centre; climatology is structural but reads no driver.
+                return [(str(w.get("name")), float(w["weight"])) for w in ws
+                        if isinstance(w, dict) and w.get("kind") == "structural" and w.get("name") != "climatology"
+                        and isinstance(w.get("weight"), (int, float)) and w["weight"] >= 0.01]
+        return []
+    return []
 
 
 def _delivered_centre(obs: list) -> str | None:

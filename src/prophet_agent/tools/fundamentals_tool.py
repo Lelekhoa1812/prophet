@@ -481,7 +481,11 @@ def fit_scenario_args(args: dict, tested: set[str] | None = None) -> dict:
     if len(scen) != len(raw) or all(abs(float(s["probability"]) - float(r.get("probability") or 0)) < 1e-9
                                     for s, r in zip(scen, raw)):
         return args
-    return {**args, "scenarios": [{**r, "probability": s["probability"]} for s, r in zip(scen, raw)]}
+    # Audit 2026-12-09 (E7): the stored arguments kept only the lowered probability, so the ledger lost what was stated.
+    return {**args, "scenarios": [{**r, "probability": s["probability"],
+                                   **({"stated_probability": s["stated_probability"]} if "stated_probability" in s
+                                      and abs(float(s["probability"]) - float(r.get("probability") or 0)) >= 1e-9 else {})}
+                                  for s, r in zip(scen, raw)]}
 
 
 def _judgement_weight(scen: list[dict], mixed: dict, knots: dict, budget: dict) -> dict[str, Any]:
