@@ -469,3 +469,27 @@ def test_a_dimension_researcher_is_told_how_many_files_it_may_download():
     from prophet_agent.research import driver_families as dfam
     brief = dfam.dimension_brief("Find the S&P 500 index from the series", "equity_index", "economic")
     assert brief is not None and "at most two files" in brief["constraints"] and "ten files" in brief["constraints"]
+
+
+def test_a_page_that_came_back_unchanged_three_times_is_not_fetched_again():
+    """Round 20261210-093309 (AURATE): one archived page was fetched eight times and returned the same 2,015 characters."""
+    import pytest
+    from prophet_agent import tools
+    pages = {"a": {"ok": True, "sha256": "x" * 64, "chars": 2015}, "b": {"ok": True, "sha256": "y" * 64, "chars": 900}}
+    calls = []
+
+    def fetch(args, key):
+        calls.append(args["url"])
+        return dict(pages[args["url"]])
+
+    run = tools.refuse_walled_hosts(fetch)
+    for _ in range(tools.SAME_PAGE_FETCHES):
+        run({"url": "a"}, "k")
+    with pytest.raises(ValueError, match="same page"):
+        run({"url": "a"}, "k")
+    assert calls.count("a") == tools.SAME_PAGE_FETCHES
+    pages["b"] = {"ok": True, "sha256": "z" * 64, "chars": 950}          # a page that changes between fetches is still fetched
+    for _ in range(5):
+        run({"url": "b"}, "k")
+        pages["b"] = {"ok": True, "sha256": str(len(calls)).rjust(64, "0"), "chars": 950}
+    assert calls.count("b") == 5

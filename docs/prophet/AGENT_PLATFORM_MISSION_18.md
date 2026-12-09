@@ -561,3 +561,18 @@ AURATE, EPL and GOLD verified. SPX 586122d2 partial; the fourth SPX partial in f
   The dimension brief now tells each researcher to download at most two files and to read tables with `web_fetch` or
   `find_in_page`. Not measured yet: it takes a round.
 - SPX unverified '1.12%' is not in the stored answer text and could not be traced; not repaired.
+
+## Round 20261210-093309 on 617c750: 3 of 4
+
+EPL, GOLD and SPX done and verified, the first time SPX passed in five rounds (the three false-positive repairs and the file budget
+were not in that round's sha except the first; the file budget came after). AURATE 07e87af8 partial, `stalled`. Ship-gate count:
+still 0 of 3.
+
+- AURATE 07e87af8: the lead re-recorded `driver_map` about twenty times between steps 241 and 294 and the stall guard ended the run at
+  70 minutes. Its own evaluation had said "met" at step 230; the later stall evaluation blamed findings that cite "driver_scan step
+  26". That is not the blocker: the stored scan scored inflation and labour_market, and scanned families count as researched
+  without a record. What did block the finish is not recoverable from the stored events (the lead's later record calls left no
+  ledger rows and the messages are empty), so the root cause of the stall is not found. Recorded as open.
+- Found in the same mission: a delegated researcher fetched one Internet Archive copy of the ASX rate tracker eight times, each time
+  the same 2,015 characters of introduction. A page that has returned the same text three times in a row is no longer fetched again
+  in the mission (`SAME_PAGE_FETCHES`); a page that changes between fetches still is.

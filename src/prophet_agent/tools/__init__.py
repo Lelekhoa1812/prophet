@@ -124,6 +124,7 @@ def refuse_walled_hosts(fn):
     walled: dict[str, str] = {}
     failed: dict[str, str] = {}
     timeouts: dict[str, int] = {}
+    same: dict[str, list] = {}    # address -> [sha256 of the page last returned, times in a row it came back unchanged]
     guard = threading.Lock()      # researchers run side by side (audit D5); the counters below are read, changed and written
 
     def archived(args, key, address, why):
@@ -159,12 +160,20 @@ def refuse_walled_hosts(fn):
         if address in failed:
             raise ValueError(f"this address already answered {failed[address]} in this mission; do not fetch it again. "
                              "Choose another page or source")
+        if address and same.get(address, [None, 0])[1] >= SAME_PAGE_FETCHES:
+            raise ValueError(f"this address returned the same page {same[address][1]} times in this mission; fetching it again "
+                             "returns the same text. Use what it gave, or choose another page or source")
         if host and timeouts.get(host, 0) >= DEAD_HOST_TIMEOUTS:
             raise ValueError(f"{host} did not answer {timeouts[host]} times in this mission; do not fetch it again. Choose "
                              "another source for the same figures (search_open_data, an official statistics table, or a "
                              "page a search returned)")
         out = fn(args, key)
         note = str(out.get("note") or "") if isinstance(out, dict) else ""
+        sha = out.get("sha256") if isinstance(out, dict) and out.get("ok") else None
+        if address and isinstance(sha, str):
+            with guard:
+                last = same.get(address)
+                same[address] = [sha, last[1] + 1 if last and last[0] == sha else 1]
         if host and dead.search(note):
             with guard:
                 timeouts[host] = timeouts.get(host, 0) + 1
@@ -178,6 +187,11 @@ def refuse_walled_hosts(fn):
         return out
     return run
 
+
+# Round 20261210-093309 (AURATE 07e87af8): a researcher fetched one Internet Archive copy of the ASX rate tracker eight times, each
+# returning the same 2,015 characters of introduction, and spent its budget on it. A page that has come back unchanged this many
+# times in a row is not fetched again.
+SAME_PAGE_FETCHES = 3
 
 DEAD_HOST_TIMEOUTS = 2      # timeouts or failed lookups after which a host is not fetched again in the mission
 
