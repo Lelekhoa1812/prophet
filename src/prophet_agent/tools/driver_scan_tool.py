@@ -67,6 +67,18 @@ def _fetch(url: str) -> bytes:
     return market._get(url, timeout_s=market.DEFAULT_TIMEOUT_S, resolver=None)[0]
 
 
+def _last_value(rows) -> float | None:
+    """The driver's latest observation, in its own units, so a driver table quotes the value the scan read.
+
+    Round 20261209-174751 (GOLD 58e0f576): the answer's driver table gave each FRED driver's current level (real yield 2.18%,
+    dollar index 119.6, M2 $21.4T); the scan printed only the date of the last point, so five levels came from nowhere."""
+    try:
+        v = float(rows[-1][1])
+    except (IndexError, TypeError, ValueError):
+        return None
+    return round(v, 4) if v == v else None
+
+
 def _verdict(res: dict) -> dict:
     row = next((r for r in res.get("table", []) if r.get("name") == "with_covariates"), None)
     if row is None:
@@ -190,7 +202,7 @@ def _run(args: dict, _key: str, engine_factory: Callable[[], Any] | None = None,
             direction = "none" if abs(corr) < 0.1 or test["p_value"] > 0.1 else ("up" if corr > 0 else "down")
             scored.append({**c, "from": dates[start][:10], "to": dates[-1][:10], "points": len(y), "horizon_scored": None,
                            "lag_periods": ds.LAG_PERIODS, "change_corr": corr, "direction": direction,
-                           "data_last": rows[-1][0],
+                           "data_last": rows[-1][0], "last_value": _last_value(rows),
                            "verdict": {"decision": "association_only", "p_value": test["p_value"],
                                        "permutations": test["permutations"],
                                        "reason": f"too few points for the control lab ({str(exc)[:120]}); the lagged change "
@@ -203,7 +215,7 @@ def _run(args: dict, _key: str, engine_factory: Callable[[], Any] | None = None,
         direction = "none" if corr is None or abs(corr) < 0.1 else ("up" if corr > 0 else "down")
         scored.append({**c, "from": dates[start][:10], "to": dates[-1][:10], "points": len(y), "horizon_scored": h,
                        "lag_periods": ds.LAG_PERIODS, "change_corr": corr, "direction": direction,
-                       "data_last": rows[-1][0], "verdict": _verdict(res)})
+                       "data_last": rows[-1][0], "last_value": _last_value(rows), "verdict": _verdict(res)})
     family = _adjust_family(scored)
     won = [s["id"] for s in scored if s["verdict"].get("decision") == "adopt"]
     use = None
@@ -219,7 +231,8 @@ def _run(args: dict, _key: str, engine_factory: Callable[[], Any] | None = None,
                 "backtest with backtest_series) on source = use.source with past_covariates = use.past_covariates. They are "
                 "past covariates (known only up to now), never future_covariates, whose values for the forecast periods "
                 "are not known")
-    return {"target": name, "domain": domain, "place": place, "points": len(target), "drivers": scored,
+    return {"target": name, "domain": domain, "place": place, "points": len(target), "horizon_requested": horizon,
+            "drivers": scored,
             "not_scored": not_scored, "adopted": won, "use": use, "candidates": "with_covariates", "family": family,
             "method": ("each driver is the mean of its observations in each target period, shifted one period later (known "
                        "by the end of the period before); the target is cut to the periods the driver covers; TimesFM with the "
@@ -229,18 +242,28 @@ def _run(args: dict, _key: str, engine_factory: Callable[[], Any] | None = None,
             "next": nxt}
 
 
+def _last(s: dict) -> str:
+    v = s.get("last_value")
+    return f", last {v:g} on {str(s.get('data_last'))[:10]}" if isinstance(v, (int, float)) else ""
+
+
 def observe(result: dict) -> dict:
     lines = []
     for s in result.get("drivers", []):
         v = s["verdict"]
         gain = v.get("mase_gain_pct")
         if v.get("decision") == "association_only":
-            lines.append(f"{s['family']}: {s['label']} [{s['id']}], {s['points']} periods {s['from']} to {s['to']}: "
+            lines.append(f"{s['family']}: {s['label']} [{s['id']}], {s['points']} periods {s['from']} to {s['to']}{_last(s)}: "
                          f"association only (too few points for the lab), change corr {s['change_corr']}, permutation "
                          f"p {v.get('p_value')} ({s['direction']}); evidence {s['url']}")
             continue
-        lines.append(f"{s['family']}: {s['label']} [{s['id']}], {s['points']} periods {s['from']} to {s['to']}, horizon "
-                     f"{s['horizon_scored']}: MASE gain {'n/a' if gain is None else f'{gain:+.1f}%'}, pinball "
+        asked = result.get("horizon_requested")
+        # Audit 2026-12-09 (B5, AURATE): a driver scored at horizon 30 for a 60-month forecast was cited as tested for it.
+        short = (f" (halved from {asked}: the overlap holds too few folds there; a gain at {s['horizon_scored']} periods is "
+                 f"not shown at {asked})" if isinstance(asked, int) and s.get("horizon_scored") and s["horizon_scored"] < asked
+                 else "")
+        lines.append(f"{s['family']}: {s['label']} [{s['id']}], {s['points']} periods {s['from']} to {s['to']}{_last(s)}, horizon "
+                     f"{s['horizon_scored']}{short}: MASE gain {'n/a' if gain is None else f'{gain:+.1f}%'}, pinball "
                      f"{v.get('pinball_gain_pct')}, wins {v.get('wins')}/{v.get('folds')}, {v.get('decision')}; change "
                      f"corr {s['change_corr']} ({s['direction']}); evidence {s['url']}")
     return {"target": result.get("target"), "domain": result.get("domain"), "place": result.get("place"),

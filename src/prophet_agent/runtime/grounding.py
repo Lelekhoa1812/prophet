@@ -1717,3 +1717,107 @@ def misdated_figures(text: str, dates: list, values: list) -> list[str]:
         seen.add((token, day))
         out.append(f"{token} on {day} (the series has {at[-1]:g} then; {token} is its value on {', '.join(elsewhere[-3:])})")
     return out
+
+
+# ------------------------------------------------------------------ figures cited to a named source (audit 2026-12-09, A2/A3)
+# A figure was grounded by any equal number anywhere in the evidence. SPX 895620b4: "Markets price a 2.8% recession probability
+# (Kalshi)" while Kalshi printed 1.5%; AURATE 94c1988f: "ASX 30-day cash rate futures imply cuts: ... Jun 2027 4.35% ..." while
+# the same answer said the futures pages were blocked; the levels were past RBA decisions printed elsewhere. A clause that names
+# a source must quote figures that source's results print.
+_SOURCE_CUES = (
+    (re.compile(r"\bkalshi\b|\bpolymarket\b|\bprediction[ _-]?markets?\b", re.I), ("prediction_markets",)),
+    (re.compile(r"\bfutures\b|\bOIS\b|\bovernight index swaps?\b|\bbank[ -]bills?\b", re.I),
+     ("market_benchmark", "prediction_markets")),
+    (re.compile(r"\brecession[_ ]probability\b(?= (?:step|call|tool|result|model))|\brecession_probability\b", re.I),
+     ("recession_probability",)),
+    (re.compile(r"\bmarket_benchmark\b"), ("market_benchmark",)),
+    (re.compile(r"\brisk_regime\b"), ("risk_regime",)),
+    (re.compile(r"\bevent_calendar\b"), ("event_calendar",)),
+    (re.compile(r"\bofficial_series\b"), ("official_series",)),
+)
+_CLAUSE_CUT = re.compile(r";|\||\n|\s(?:but|while|whereas|against|versus|vs\.?|compared with|unlike)\s|"
+                         r"\swell (?:below|above)\s|,\s(?:below|above) the\s", re.I)
+_TENOR = re.compile(r"^\d+(?:\.\d+)?[mMyYdDwWqQ]$")
+_UNIT_AFTER = re.compile(r"^\s*-?\s*(?:day|week|month|year|quarter|meeting|step|bp\b|basis)", re.I)
+_STEP_BEFORE = re.compile(r"(?:\bsteps?\s*|\b[aS#])$")      # "step 6", "a13", "S12": an id, not a figure
+_URL = re.compile(r"https?://\S+")
+_PAST_KEYS = {"recent_decisions", "history", "past", "decisions"}    # a benchmark's record of the past is not its forward view
+
+
+_PRICE_KEYS = {"yes", "no", "bid", "ask", "price", "last", "probability", "yes_price", "no_price", "mid"}
+_COMPACT_PRICE = re.compile(r":\s*(\d+(?:\.\d+)?)\s*%")
+
+
+def _market_prices(obj: Any, out: list[float]) -> None:
+    """The prices a prediction_markets result prints: values under price keys, and the per cent after a colon in the compact
+    "Outcome: 74.5%" form. Titles ("cash rate at 4.35%?") and volumes are not prices."""
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if str(k).lower() in _PRICE_KEYS and isinstance(v, (int, float)) and not isinstance(v, bool):
+                out.extend([float(v), float(v) * 100])
+            else:
+                _market_prices(v, out)
+    elif isinstance(obj, list):
+        for v in obj:
+            _market_prices(v, out)
+    elif isinstance(obj, str):
+        out.extend(float(m.group(1)) for m in _COMPACT_PRICE.finditer(obj))
+
+
+def _pool_of(history: list, tools: tuple) -> list[float]:
+    pool: list[float] = []
+    for h in history:
+        if isinstance(h, dict) and h.get("kind") == "tool" and h.get("tool") == "prediction_markets" \
+                and "prediction_markets" in tools and "result" in h:
+            _market_prices(h["result"], pool)
+            if isinstance(h.get("full"), (dict, list)):
+                _market_prices(h["full"], pool)
+    keep = [({**h, "result": {k: v for k, v in h["result"].items() if k not in _PAST_KEYS}}
+             if h.get("tool") == "market_benchmark" and isinstance(h.get("result"), dict) else h)
+            for h in history if isinstance(h, dict) and h.get("kind") == "tool" and h.get("tool") in tools
+            and h.get("tool") != "prediction_markets"]
+    # A scenario's own settings (its probability and shift) are quoted as the forecast's configuration beside their source.
+    for h in history:
+        if isinstance(h, dict) and h.get("tool") == "scenario_forecast" and isinstance(h.get("args"), dict):
+            for x in h["args"].get("scenarios") or []:
+                if isinstance(x, dict):
+                    pool.extend(abs(float(v)) for k, v in x.items() if k in ("probability", "shift_pct", "shift")
+                                and isinstance(v, (int, float)) and not isinstance(v, bool))
+    for t in figures("\n".join(_observed(keep)), references=False):
+        try:
+            v, _, _ = _parse(t)
+        except ValueError:
+            continue
+        pool.append(abs(v) * _scale_of(t))
+    return pool
+
+
+def source_clause_mismatches(answer: str, history: list) -> list[tuple[str, str, tuple]]:
+    """(figure, clause, tools) for each figure in a clause that names a source (Kalshi, futures, a tool) and is not printed by
+    that source's results. Years, tenors (1m, 6m), counts of days or months and step numbers are not figures here."""
+    flat = history if isinstance(history, list) else []
+    out: list[tuple[str, str, tuple]] = []
+    pools: dict[tuple, list[float]] = {}
+    for unit in _claim_units(answer or ""):
+        for clause in _CLAUSE_CUT.split(_QUOTED_SOURCE.sub(" ", unit)):
+            tools = tuple(dict.fromkeys(t for rx, ts in _SOURCE_CUES if rx.search(clause) for t in ts))
+            if not tools:
+                continue
+            pool = pools.setdefault(tools, _pool_of(flat, tools))
+            cleaned = _cleaned(_URL.sub(" ", clause))
+            for m in _NUM.finditer(cleaned):
+                tok = m.group().rstrip(",")
+                if _YEAR.fullmatch(tok) or _TENOR.match(tok) or _UNIT_AFTER.match(cleaned[m.end():m.end() + 12]) \
+                        or _STEP_BEFORE.search(cleaned[max(0, m.start() - 6):m.start()]):
+                    continue
+                try:
+                    value, decimals, pct = _parse(tok)
+                except ValueError:
+                    continue
+                value, scale = abs(value), _scale_of(tok)
+                cands = [value / 100.0] if pct else []
+                if any(_near(v, value * scale, decimals, scale) for v in pool) or \
+                        any(_near(v, c, decimals + 2) for v in pool for c in cands):
+                    continue
+                out.append((tok, " ".join(clause.split())[:160], tools))
+    return out

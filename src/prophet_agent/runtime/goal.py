@@ -1293,7 +1293,8 @@ def _dimension_step(goal: str, history: list[dict], tools: dict[str, Tool], kind
             auto = key + "#retry"
             note = ("Your earlier researcher for this dimension finished without recording any finding. Read what it already "
                     "gathered in this mission, then call driver_map with action record, one finding per family you read, each "
-                    "with its evidence URL. Do not start new searches unless a family has no source at all.")
+                    "with its evidence URL. Searching and fetching are closed for you: a family the earlier researcher found no "
+                    "source for is reported as missing.")
         else:
             continue
         brief = dfam.dimension_brief(goal, domain, dim)
@@ -1301,8 +1302,13 @@ def _dimension_step(goal: str, history: list[dict], tools: dict[str, Tool], kind
             continue
         if note:
             brief["task"] = note + " " + brief["task"]
+        # A retry records what the first researcher gathered; it is given no search or fetch tool (SPX 0a04c609: each retry
+        # was told not to search and fetched eight pages, then ran out of steps unrecorded).
+        allowed = [t for t in dfam.DIMENSION_TOOLS if t in tools and not (note and t in FETCH_TOOLS)]
+        if note:
+            allowed += [t for t in ("read_observation", "sandbox_python") if t in tools and t not in allowed]
         return {"action": "delegate", "auto": auto, "agent_type": "researcher",
-                "tools": [t for t in dfam.DIMENSION_TOOLS if t in tools],
+                "tools": allowed,
                 "rationale": f"the forecast has no traced research in its {dim} dimension after {DIMENSION_AFTER_CALLS} calls; "
                              "a researcher of its own covers it and records what it finds",
                 **brief}
@@ -1555,7 +1561,8 @@ def _grain_source(flat: list[dict]) -> dict | None:
         if h.get("tool") != "sandbox_python" or h.get("error") or GRAIN_MARK not in str((h.get("args") or {}).get("code") or ""):
             continue
         res = h.get("result") if isinstance(h.get("result"), dict) else {}
-        made = [str(o).split(" ")[0] for o in res.get("outputs") or [] if str(o).startswith("out/series_")]
+        paths = [str(o.get("path") or "") if isinstance(o, dict) else str(o).split(" ")[0] for o in res.get("outputs") or []]
+        made = [p for p in paths if p.startswith("out/series_")]
         if res.get("ok") is not False and made and RUN_ID_RE.match(str(res.get("run_id") or "")):
             return {"run_id": res["run_id"], "file": made[0]}
     return None
@@ -1951,6 +1958,37 @@ def _hand_parsed_file_hint(history: list[dict]) -> str:
                     "pl.load_series('in/carried/<file name>') after carry=[{'run_id': ..., 'file': 'out/<file name>'}] in the "
                     "sandbox call; its keys are 'series' and 'dates', so a KeyError on another name is the hand parse.")
     return ""
+
+
+RECORD_BY_LEFT = 5          # steps left at which a researcher that recorded nothing is offered only the recording tools
+RECORD_TOOLS = ("driver_map", "read_observation", "find_in_page", "sandbox_python", "notes", "context_files")
+FETCH_TOOLS = ("web_research", "web_search", "web_fetch", "download_web_data")
+
+
+def _record_focus(history: list[dict], tools: dict, cfg: "GoalConfig", i: int) -> tuple[dict, str]:
+    """A researcher that has read sources but recorded nothing is offered only the tools that record, near its budget's end.
+
+    Round 20261209-174751 (SPX 0a04c609): all five dimension researchers spent their 20 steps on searches and fetches and none
+    called driver_map; one wrote "Findings recorded via driver_map" with a run id that does not exist. Each retry was told
+    not to search again and fetched eight more pages. The lead then called finish ten times against the fundamentals check.
+    Decided from the stored history and the step number, so a replay offers the same tools."""
+    if "driver_map" not in tools or not any(t in tools for t in FETCH_TOOLS):
+        return tools, ""
+    own = [h for h in history if h.get("kind") == "tool" and not h.get("seeded")]
+    if any(h.get("tool") == "driver_map" and not h.get("error") and (h.get("args") or {}).get("action") == "record"
+           for h in own):
+        return tools, ""
+    read = sum(1 for h in own if h.get("tool") in FETCH_TOOLS + ("read_observation",) and not h.get("error"))
+    left = cfg.end - i
+    tried_finish = any(h.get("kind") == "finish_refused" or (h.get("kind") == "evaluation" and h.get("verdict") == "not_met")
+                       for h in history if not h.get("seeded"))
+    if read < 2 or (left > RECORD_BY_LEFT and not tried_finish):
+        return tools, ""
+    kept = {k: v for k, v in tools.items() if k in RECORD_TOOLS}
+    return kept, (f"Record now: {max(left, 0)} steps are left and you have recorded no finding. Call driver_map with action "
+                  "record, one finding per family you read, each with the URL you read it from (a figure you computed from "
+                  "a downloaded file names that file and its run id). Searching and fetching are closed for the rest of "
+                  "this research. A family you found no source for is reported as missing, not recorded.")
 
 
 def _budget_note(i: int, cfg: "GoalConfig", history: list[dict]) -> str:
@@ -4431,7 +4469,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         else:
             # The allowance decision is stored with the plan (A5-07). A resumed run after a top-up recomputes out_of_calls as
             # False, but the stored plan was made when the allowance was spent, so the gates below read the stored value.
-            plan_tools, focus = _focus_tools(history, tools) if cfg.depth == 0 else (tools, "")
+            plan_tools, focus = _focus_tools(history, tools) if cfg.depth == 0 else _record_focus(history, tools, cfg, i)
             if focus:
                 note += "\n\n" + focus
             exhausted = cfg.depth == 0 and lanes_exhausted(history)

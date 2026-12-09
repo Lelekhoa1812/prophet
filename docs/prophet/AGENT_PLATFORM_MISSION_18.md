@@ -469,3 +469,28 @@ probability moves the forecast. The owner chose the report's full design:
   pages for `site:abs.gov.au` queries. The research digest now carries `site_misses`: each site asked for that gave no source,
   with the advice to read an address on it with web_fetch (`_site_misses`). No primary-page registry exists for Australian
   activity indicators (GDP, retail trade, PMI), so round 0 reads nothing; each page would need its URL measured first.
+
+## Round 20261209-174751 on defe14a: 2 of 4
+
+AURATE and EPL done and verified. GOLD and SPX partial. Ship-gate count: 0 of 3.
+
+- GOLD 58e0f576, `series_covers_download`: a false refusal from two defects in `_series_read_from_download`.
+  - The planner cut the World Bank file (803 months) to the 323 months from 2000 in code, which is a regime choice; gold was
+    fixed before 1971.
+  - The check missed the chain twice. Sandbox outputs are `{path, bytes, sha256}` records whose text was taken as a file
+    name. The cell that wrote `gold_raw.json` failed after saving it, so it counted as not run.
+  - Both are repaired, and so is the same record-reading defect in `goal._grain_source`. Replayed, the check passes.
+- GOLD, unverified figures: the driver table gave each FRED driver's current level (real yield 2.18%, dollar index 119.6,
+  breakeven 2.32%, Brent $72.4, M2 $21.4T). `driver_scan` printed only the date of each driver's last point, so these levels
+  came from nowhere, and grounding was right to flag them. `driver_scan` now prints `last_value`.
+- SPX 0a04c609, the fundamentals check failed for `concentration_themes` and `fiscal_policy`.
+  - All five dimension researchers spent their 20 steps on searches and fetches, and none called `driver_map`.
+  - The industrial researcher reported "Findings recorded via driver_map" with a run id that does not exist.
+  - Each retry was told not to search again, and fetched eight more pages.
+  - The lead then called `finish` ten times.
+  - Repairs:
+    - A researcher that has recorded nothing is offered only the recording tools once five or fewer steps are left, or as
+      soon as its finish is refused (`goal._record_focus`).
+    - A retry researcher gets no search or fetch tool.
+
+Round 20261209-192833 is running on 11665e9. It carries B1 and D but not these repairs.

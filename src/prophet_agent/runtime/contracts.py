@@ -4325,6 +4325,16 @@ def check_answer(answer, history, *, run_root=None, goal: str = "") -> list[dict
         else:
             checks.append(_check("answer_total_withheld", True, "the answer gives no total the pack withheld, and says why"))
 
+    # Audit 2026-12-09 (A2/A3): a figure in a clause that names its source (Kalshi, futures, a tool) must be one that source's
+    # results print. Measured first as a warning; on the audit's four answers it found exactly SPX's "2.8% (Kalshi)" and
+    # AURATE's futures path, and nothing else.
+    cited = grounding.source_clause_mismatches(text, obs)
+    if cited:
+        fig, clause, tools = cited[0]
+        checks.append(_check("answer_figures_match_cited_source", False,
+                             f"{len(cited)} figure(s) are cited to a source whose results do not print them: {fig} in "
+                             f"\"{clause[:140]}\" (no {' or '.join(tools)} result prints it). Quote the figure that source "
+                             "printed, name the source the figure came from, or take the claim out", CITED_SOURCE_SEVERITY))
     methods = grounding.unsupported_method_claims(text, obs)
     if methods:
         checks.append(_check("answer_methods_run", False,
@@ -4600,13 +4610,18 @@ def _series_read_from_download(obs: list, paths: list[str]) -> bool:
     derived = set(names)
     for h in obs:
         res = _ok_result(h, "sandbox_python")
+        if res is None:      # a cell that wrote its outputs and then failed still made them (GOLD 58e0f576, step 784)
+            raw = h.get("result") if isinstance(h, dict) and h.get("tool") == "sandbox_python" else None
+            res = raw if isinstance(raw, dict) and raw.get("outputs") else None
         if not isinstance(res, dict):
             continue
         code = str((h.get("args") or {}).get("code") or "")
         reads = any(n in code for n in derived)
         if reads:
+            # Round 20261209-174751 (GOLD 58e0f576): outputs are {path, bytes, sha256} records; their text was taken as a
+            # name, so gold_raw.json and gold_prepared.json never joined the chain and a filtered read was refused as a paste.
             for out in res.get("outputs") or []:
-                derived.add(str(out).split(" (", 1)[0].rsplit("/", 1)[-1])
+                derived.add(_output_path(out).rsplit("/", 1)[-1])
         if str(res.get("run_id")) == source_run:
             return reads
     return False
@@ -4654,6 +4669,9 @@ def _official_series_in_hand(obs: list) -> list[tuple[int, str]]:
                  if src.get("run_id") and src.get("file") else "its source")
         out.append((n, f"official_series {name} ({n} points, {where})"))
     return out
+
+
+CITED_SOURCE_SEVERITY = "warn"      # measured on a live round before it blocks
 
 
 def _forecast_in_logs(goal: str, obs: list) -> dict | None:

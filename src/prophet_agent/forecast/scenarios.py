@@ -266,8 +266,9 @@ def validate(scenarios: Any, h: int, dates: list[str] | None, median: list[float
     # "the base-case probability is therefore 0 %" reached the answer. Scenarios are departures from the base forecast, not a
     # partition of the outcomes: one that holds nearly all the weight is the base case, which the base forecast already carries.
     if total > MAX_SCENARIO_TOTAL + 1e-9:
-        raise ValueError(f"the scenario probabilities add to {total:.2f}, which leaves no base case; keep them at most "
-                         f"{1 - BASE_FLOOR:.2f} together. A scenario that holds nearly all the weight is the base case the base "
+        raise ValueError(f"the scenario probabilities add to {total:.2f}, which leaves no base case; they may hold at most "
+                         f"{MAX_SCENARIO_TOTAL:.2f} together, and judgement scenarios are then fitted so the base case keeps at "
+                         f"least {BASE_FLOOR:.2f}. A scenario that holds nearly all the weight is the base case the base "
                          "forecast already carries: drop it, or lower the weights so the departures from the base add to less")
     names = [s["name"].lower() for s in out]
     if len(set(names)) != len(names):

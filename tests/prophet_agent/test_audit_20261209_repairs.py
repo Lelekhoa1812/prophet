@@ -201,3 +201,94 @@ def test_a_failed_fetch_is_remembered_across_missions(tmp_path, monkeypatch):
     assert second.note.startswith("HTTP 404 (remembered from a fetch")
     # a refusal or a one-off error is not remembered
     assert rf.failure_kind("refused: private address") is None and rf.failure_kind("HTTP 404") == "gone"
+
+
+def _pm(yes):
+    return {"kind": "tool", "tool": "prediction_markets", "args": {"query": "recession"},
+            "result": {"events": [{"title": "US recession in 2026? (2.8% GDP threshold)", "volume": 2800,
+                                   "markets": [{"outcome": "Yes", "yes": yes}]}]}}
+
+
+def test_a_probability_cited_to_kalshi_must_be_a_price_kalshi_printed():
+    hist = [_pm(0.015)]
+    bad = grounding.source_clause_mismatches("Markets price a 2.8% recession probability (Kalshi), well below the "
+                                             "model's 11.7%.", hist)
+    assert [b[0] for b in bad] == ["2.8%"]                   # titles and volumes are not prices; the model's figure is apart
+    assert grounding.source_clause_mismatches("Kalshi prices a 1.5% recession probability.", hist) == []
+
+
+def test_a_market_path_needs_the_forward_view_not_the_past_decisions():
+    mb = {"kind": "tool", "tool": "market_benchmark", "args": {"kind": "au_cash_rate"},
+          "result": {"implied_forwards": [{"tenor": "3m", "rate": 4.72}], "target": 4.85,
+                     "recent_decisions": [{"from": 4.35, "to": 4.60}, {"from": 4.60, "to": 4.85}]}}
+    bad = grounding.source_clause_mismatches("ASX futures imply 4.85% now and 4.35% by Jun 2027; bank bills 3m 4.72%.", [mb])
+    assert [b[0] for b in bad] == ["4.35%"]
+
+
+def test_ids_tenors_and_urls_are_not_figures_here():
+    hist = [_pm(0.015)]
+    line = "Kalshi (step 67, sub-agent a13, S12) over 30-day and 6m tenors, https://kalshi.com/markets/rec-2026 at 1.5%."
+    assert grounding.source_clause_mismatches(line, hist) == []
+
+
+def test_the_scenario_total_message_names_the_limit_it_enforces():
+    import pytest
+    from prophet_agent.forecast import scenarios as sc
+    with pytest.raises(ValueError) as exc:
+        sc.validate([{"name": "A", "probability": 0.6, "shift_pct": -5, "evidence": "https://example.org/a"}, {"name": "B", "probability": 0.38, "shift_pct": 5, "evidence": "https://example.org/b"}], 12, None)
+    msg = str(exc.value)
+    assert f"at most {sc.MAX_SCENARIO_TOTAL:.2f} together" in msg and f"at least {sc.BASE_FLOOR:.2f}" in msg
+
+
+def _cfg(end):
+    from prophet_agent.runtime.goal import GoalConfig
+    return GoalConfig(max_iterations=end, depth=1)
+
+
+def _research_tools():
+    names = ("web_research", "web_fetch", "web_search", "download_web_data", "driver_map", "read_observation",
+             "sandbox_python", "notes", "event_calendar")
+    return {n: object() for n in names}
+
+
+def test_a_researcher_that_recorded_nothing_is_offered_only_recording_tools_near_its_end():
+    from prophet_agent.runtime import goal as g
+    reads = [{"kind": "tool", "tool": "web_research", "args": {}, "result": {}} for _ in range(6)]
+    cfg = _cfg(20)
+    tools, note = g._record_focus(reads, _research_tools(), cfg, 5)
+    assert note == "" and "web_research" in tools                     # early on, nothing changes
+    tools, note = g._record_focus(reads, _research_tools(), cfg, cfg.end - 3)
+    assert set(tools) <= set(g.RECORD_TOOLS) and "driver_map" in tools and note.startswith("Record now: 3 steps")
+    refused = reads + [{"kind": "evaluation", "verdict": "not_met"}]
+    assert "web_fetch" not in g._record_focus(refused, _research_tools(), cfg, 5)[0]     # a refused finish narrows at once
+    recorded = reads + [{"kind": "tool", "tool": "driver_map", "args": {"action": "record"}, "result": {"ok": True}}]
+    assert "web_research" in g._record_focus(recorded, _research_tools(), cfg, cfg.end - 1)[0]
+    seeded = [{**h, "seeded": True} for h in refused]                  # the lead's history seeded in does not count
+    assert "web_research" in g._record_focus(seeded, _research_tools(), cfg, 5)[0]
+
+
+def test_a_retry_researcher_gets_no_search_or_fetch_tool():
+    from prophet_agent.runtime import goal as g
+    from prophet_agent.research import driver_families as dfam
+    goal = "Find the S&P 500 index from public sources and forecast it month by month over the next 2 years"
+    tools = {n: object() for n in (*dfam.DIMENSION_TOOLS, "read_observation", "sandbox_python")}
+    calls = [{"kind": "tool", "tool": "official_series", "args": {}, "result": {}} for _ in range(g.DIMENSION_AFTER_CALLS)]
+    first = g._dimension_step(goal, calls, tools, set())
+    assert first and "web_research" in first["tools"]
+    lane = {"kind": "subagent", "auto": first["auto"], "evidence": []}          # it recorded nothing
+    retry = g._dimension_step(goal, calls + [lane], tools, set())
+    assert retry["auto"] == first["auto"] + "#retry"
+    assert not set(retry["tools"]) & set(g.FETCH_TOOLS) and {"driver_map", "read_observation"} <= set(retry["tools"])
+
+
+def test_driver_scan_lines_carry_the_last_value_and_a_halved_horizon():
+    import importlib
+    dst = importlib.import_module("prophet_agent.tools.driver_scan_tool")
+    assert dst._last_value([("2026-12-05", "2.18")]) == 2.18 and dst._last_value([("2026-12-05", ".")]) is None
+    drv = {"family": "real_rates", "label": "US 10-year real yield", "id": "DFII10", "points": 120, "from": "2016-12-31",
+           "to": "2026-11-30", "data_last": "2026-12-07", "last_value": 2.18, "horizon_scored": 30, "change_corr": -0.3,
+           "direction": "down", "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFII10",
+           "verdict": {"decision": "no evidence", "mase_gain_pct": 0.4, "wins": 5, "folds": 12}}
+    line = dst.observe({"drivers": [drv], "horizon_requested": 60})["drivers"][0]
+    assert "last 2.18 on 2026-12-07" in line and "halved from 60" in line and "not shown at 60" in line
+    assert "halved" not in dst.observe({"drivers": [drv], "horizon_requested": 30})["drivers"][0]
