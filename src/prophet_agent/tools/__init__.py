@@ -114,10 +114,15 @@ def refuse_walled_hosts(fn):
     from urllib.parse import urlsplit
 
     from prophet_agent.research import archive
-    wall = re.compile(r"^interstitial (bot_check|captcha)\b")
-    gone = re.compile(r"^HTTP (401|403|404|410)\b")      # round 6 (GISTEMP): one 404 page fetched five times
+    # Audit 2026-12-09 (owner decision: block dead hosts): consent and login walls are a host's, like a bot check; a host
+    # that timed out or did not resolve twice is dead for the mission (worldgoldcouncil.org: 19 timeouts); a 406, a 5xx and
+    # a file that is not text are not fetched twice either.
+    wall = re.compile(r"^interstitial (bot_check|captcha|consent_wall|login_wall)\b")
+    gone = re.compile(r"^(HTTP (?:401|403|404|406|410|5\d\d)|content type \S+ is not text)\b")
+    dead = re.compile(r"^fetch failed: (?:Connect|Read|Pool)?Timeout|did not resolve|no complete response")
     walled: dict[str, str] = {}
     failed: dict[str, str] = {}
+    timeouts: dict[str, int] = {}
 
     def archived(args, key, address, why):
         """The Internet Archive's copy of a walled page, labelled as one, or None (VN Unemployment, 2026-11-27)."""
@@ -152,17 +157,26 @@ def refuse_walled_hosts(fn):
         if address in failed:
             raise ValueError(f"this address already answered {failed[address]} in this mission; do not fetch it again. "
                              "Choose another page or source")
+        if host and timeouts.get(host, 0) >= DEAD_HOST_TIMEOUTS:
+            raise ValueError(f"{host} did not answer {timeouts[host]} times in this mission; do not fetch it again. Choose "
+                             "another source for the same figures (search_open_data, an official statistics table, or a "
+                             "page a search returned)")
         out = fn(args, key)
         note = str(out.get("note") or "") if isinstance(out, dict) else ""
+        if host and dead.search(note):
+            timeouts[host] = timeouts.get(host, 0) + 1
         if host and (m := wall.match(note)):
             walled[host] = m.group(1).replace("_", " ")
             copy = archived(args, key, address, walled[host])
             if copy is not None:
                 return copy
         elif address and (m := gone.match(note)):
-            failed[address] = f"HTTP {m.group(1)}"
+            failed[address] = m.group(1)
         return out
     return run
+
+
+DEAD_HOST_TIMEOUTS = 2      # timeouts or failed lookups after which a host is not fetched again in the mission
 
 
 def _open_data_tools(context: OpenDataContext | None, live: LiveMounts) -> dict[str, tuple]:

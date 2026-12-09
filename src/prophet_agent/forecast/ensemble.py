@@ -235,6 +235,48 @@ def _summary(rows: list[dict]) -> dict[str, float]:
             "coverage": float(np.mean([r["inside"].mean() for r in rows])), "origins": len(rows)}
 
 
+LOCATION_MIN_WINDOWS = 12   # past windows needed before a location shift is learned at an origin
+LOCATION_GAIN = 0.01        # the learned shift is kept only when it lowers the scored windows' mean WIS by this share
+
+
+def learn_location(comb_rows: list, orig: Any, h: int, actual: np.ndarray, norm: np.ndarray, scale: float
+                   ) -> tuple[dict[str, Any], list, np.ndarray | None]:
+    """A location shift for the combination, learned out of sample and kept only where it earned its place.
+
+    Audit 2026-12-09 (owner decision): on trending prices the combined centre ran low (SPX 70% of outcomes above the median and
+    18% above the 90th percentile, GOLD 69% and 22%), and the band repair only widens. At each scored origin the shift is the
+    median of the combination's errors at each step over the windows complete before it (at least LOCATION_MIN_WINDOWS); the
+    shifted bands are scored against the unshifted ones on the same windows. When the shift lowers mean WIS by LOCATION_GAIN or
+    more, the scored windows carry their shift and today's forecast moves by the median error over every window. Otherwise
+    nothing changes. Returns (report, rows, shift per step in the windows' own units, or None)."""
+    errs = {i: (actual[i] - q[:, 4]) / norm[i] for i, q in comb_rows}
+    shifted: dict[int, np.ndarray] = {}
+    for i, q in comb_rows:
+        past = [errs[k] for k, _ in comb_rows if orig[k] + h <= orig[i]]
+        if len(past) >= LOCATION_MIN_WINDOWS:
+            shifted[i] = q + (np.median(np.stack(past), axis=0) * norm[i])[:, None]
+    if len(shifted) < LOCATION_MIN_WINDOWS:
+        return ({"adopted": False, "reason": f"{len(shifted)} windows had {LOCATION_MIN_WINDOWS} earlier windows to learn from; "
+                 f"{LOCATION_MIN_WINDOWS} are needed", "windows": len(shifted)}, comb_rows, None)
+    rows = {i: q for i, q in comb_rows}
+    before = float(np.mean([_score(actual[i], rows[i], scale, norm[i])["wis"].mean() for i in shifted]))
+    after = float(np.mean([_score(actual[i], q, scale, norm[i])["wis"].mean() for i, q in shifted.items()]))
+    final = np.median(np.stack(list(errs.values())), axis=0)
+    above_before = float(np.mean([np.mean(actual[i] > rows[i][:, 4]) for i in shifted]))
+    above_after = float(np.mean([np.mean(actual[i] > q[:, 4]) for i, q in shifted.items()]))
+    adopted = bool(np.isfinite(before) and np.isfinite(after) and after < before * (1 - LOCATION_GAIN))
+    thirds = [round(float(final[idx].mean()), 5) for idx in _thirds(h)]
+    report = {"adopted": adopted, "windows": len(shifted), "wis_before": round(before, 5), "wis_after": round(after, 5),
+              "wis_change_pct": round(100 * (after / before - 1), 2) if before > 0 else None,
+              "above_median_before": round(above_before, 3), "above_median_after": round(above_after, 3),
+              "shift_by_third": thirds,
+              "rule": ("median past error of the combined centre at each step, from windows complete before each origin; kept "
+                       f"when it lowers mean WIS by at least {LOCATION_GAIN:.0%} on the windows it could be learned for")}
+    if not adopted:
+        return report, comb_rows, None
+    return report, [(i, shifted.get(i, q)) for i, q in comb_rows], final
+
+
 def run(values: Any, horizon: int, candidates: list[Candidate], *, n_origins: int = 12, step: int | None = None,
         min_train: int = 24, season: int = 1, relative: bool = False, method: str = "inverse",
         kappa: float = KAPPA, regimes: list[str | None] | None = None, regime_name: str = "",
@@ -322,6 +364,7 @@ def run(values: Any, horizon: int, candidates: list[Candidate], *, n_origins: in
         past = np.nanmean(W[done], axis=(0, 2))
         past = np.where(ok & np.isfinite(past), past, np.inf)
         pick_rows.append((i, Q[i, int(np.argmin(past))]))
+    location, comb_rows, loc_shift = learn_location(comb_rows, orig, h, actual, norm, scale)
     combo = [_score(actual[i], q, scale, norm[i]) for i, q in comb_rows]
     equal = [_score(actual[i], q, scale, norm[i]) for i, q in eq_rows]
     picked = [_score(actual[i], q, scale, norm[i]) for i, q in pick_rows]
@@ -365,6 +408,9 @@ def run(values: Any, horizon: int, candidates: list[Candidate], *, n_origins: in
     w_used = w_final * ok[:, None]
     w_used = w_used / w_used.sum(axis=0, keepdims=True)
     q_final = combine(final_q, w_final, ok)
+    if loc_shift is not None:
+        lv0 = abs(y[-1]) if relative and y[-1] != 0 else 1.0
+        q_final = q_final + (loc_shift * lv0)[:, None]
     # Band repair (split conformal, never narrower): would the final band's own widths have held the combination's past
     # errors? Members' bands built from past errors already carry the old misses, so the old combined bands' coverage would
     # count them twice (the cash rate's 2022 rises widened a 24-month band to 0-20 per cent that way).
@@ -404,6 +450,7 @@ def run(values: Any, horizon: int, candidates: list[Candidate], *, n_origins: in
                     for j, n in enumerate(names)],
         "shrinkage": {"lam": round(lam_final, 4), "kappa": kappa, "complete_windows": len(done), "method": method,
                       "relative": relative},
+        "location": location,
         "band": {"coverage_scored": cs["coverage"], "target": TARGET_COVERAGE, "widened": widened, "scales": scales,
                  "final_band_held_past_errors": None if held is None else round(held, 3), "calibration": calib,
                  "regime": regime},

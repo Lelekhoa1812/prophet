@@ -335,12 +335,44 @@ def fetch_page(url: str, *, max_bytes: int = 2_000_000, timeout: float = 15.0, u
     ``render`` asks for the page to be drawn in headless Chromium before extraction. A JavaScript shell is rendered
     even without it. ``renderer`` replaces the render (tests only); the default is render.render_page.
     """
+    neg = _failure_path(url, cache_dir) if use_cache and isinstance(url, str) and url.strip() else None
+    if neg is not None and not render:
+        hit = read_cache(neg, max(FAILURE_TTL_S.values()))
+        if hit and time.time() - float(hit["saved_at"]) <= FAILURE_TTL_S.get(hit.get("kind"), 0):
+            age = (time.time() - float(hit["saved_at"])) / 3600
+            return _failed(url, f"{hit.get('note')} (remembered from a fetch {age:.1f} hours ago; not tried again until "
+                                f"{FAILURE_TTL_S[hit['kind']] / 3600:g} hours have passed)", status=hit.get("status"))
     try:
-        return _fetch(url, max_bytes=max_bytes, timeout=timeout, use_cache=use_cache, cache_dir=cache_dir,
+        page = _fetch(url, max_bytes=max_bytes, timeout=timeout, use_cache=use_cache, cache_dir=cache_dir,
                       client=client, resolver=resolver, robots=robots, throttle=throttle,
                       total_seconds=total_seconds, render=render, renderer=renderer)
     except Exception as exc:   # last line of defence: the research tools must always get an answer
-        return _failed(url, f"fetch failed: {type(exc).__name__}")
+        page = _failed(url, f"fetch failed: {type(exc).__name__}")
+    if neg is not None and not page.ok and (kind := failure_kind(page.note)):
+        write_cache(neg, {"note": page.note[:300], "kind": kind, "status": page.status})
+    return page
+
+
+# Audit 2026-12-09 (owner decision: cache failures): research/fetch cached successes only, so a dead page was fetched again
+# in every mission; worldgoldcouncil.org timed out 19 times across two missions and cbo.gov answered 0 of 23. A failure is
+# remembered across missions for a time set by its kind; a render request still tries again.
+FAILURE_TTL_S = {"gone": 24 * 3600, "wall": 6 * 3600, "timeout": 3600, "media": 24 * 3600}
+_FAIL_KINDS = (("gone", re.compile(r"^HTTP (404|410)\b")),
+               ("wall", re.compile(r"^interstitial (bot_check|captcha|consent_wall|login_wall)\b")),
+               ("timeout", re.compile(r"^fetch failed: (Connect|Read|Pool)?Timeout|did not resolve|no complete response")),
+               ("media", re.compile(r"^content type \S+ is not text")))
+
+
+def failure_kind(note: str) -> str | None:
+    """The kind of a failed fetch worth remembering, or None (a refusal, a robots rule, a one-off error)."""
+    for kind, rx in _FAIL_KINDS:
+        if rx.search(note or ""):
+            return kind
+    return None
+
+
+def _failure_path(url: str, cache_dir=None):
+    return (cache_dir or cache_root()) / "failures" / f"{cache_key('page', url.strip())}.json"
 
 
 def _fetch(url, *, max_bytes, timeout, use_cache, cache_dir, client, resolver, robots, throttle,

@@ -159,6 +159,14 @@ def _combination_note(centre: dict) -> str:
     calib = (f" On the backtest, {cal['below_p10']:.0%} of outcomes fell below the 10th percentile and {cal['above_p90']:.0%} "
              f"above the 90th (10% each when calibrated); {cal['above_median']:.0%} came in above the median; the band was "
              f"{cal['reading']}." if cal.get("points") else "")
+    loc = centre.get("location") or {}
+    if loc.get("adopted"):
+        thirds = ", ".join(f"{100 * v:+.1f}%" if (centre.get("shrinkage") or {}).get("relative", True) else f"{v:+.3g}"
+                           for v in loc.get("shift_by_third") or [])
+        calib += (f" The centre was moved by the median past error at each step (learned only from windows complete before "
+                  f"each origin), because that lowered the interval score by {-loc['wis_change_pct']:.1f}% on {loc['windows']} "
+                  f"windows and took the share of outcomes above the centre from {loc['above_median_before']:.0%} to "
+                  f"{loc['above_median_after']:.0%}; the move by horizon third: {thirds}.")
     reg = band.get("regime") or {}
     if reg.get("coverage_by_regime"):
         cov = ", ".join(f"{k} {v:.0%}" for k, v in reg["coverage_by_regime"].items())
@@ -488,7 +496,8 @@ def _combination_centre(fc: dict, values: list[float], args: dict, name: str) ->
     first = dates[res["origins"][0]][:10] if dates else f"value {res['origins'][0]}"
     centre = {"rule": "combination", "weights": res["weights"], "candidates": res["candidates"],
               "combination": res["combination"], "equal_weights": res["equal_weights"], "best_so_far": res["best_so_far"],
-              "band": res["band"], "significance": res["significance"], "shrinkage": res["shrinkage"],
+              "band": res["band"], "location": res.get("location"), "significance": res["significance"],
+              "shrinkage": res["shrinkage"],
               "origins": len(res["origins"]), "first_origin": first,
               "notes": notes, "method": res["method"],
               "members_final": {k: [round(float(v), 4) for v in np.asarray(m)[:, 4]] for k, m in res["members"].items()},

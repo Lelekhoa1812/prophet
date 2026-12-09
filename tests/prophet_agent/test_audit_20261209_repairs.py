@@ -116,3 +116,88 @@ def test_an_unmatched_market_label_is_refused_with_the_stored_prices_not_relabel
     chk = pq.check_market_probability(hist)
     assert chk and chk["ok"] is False
     assert "Market prices this mission read: Fed funds upper bound above 4.00% after March 2027: Yes 0.97 (thin)" in chk["detail"]
+
+
+def _trend_cands():
+    import numpy as np
+    from prophet_agent.forecast import candidates as cd
+    rng = np.random.default_rng(3)
+    y = 100 * np.exp(np.cumsum(0.008 + 0.01 * rng.standard_normal(400)))      # a price rising 0.8% a period
+    cands, _, rel = cd.build(y, [], domain="equity_index", place=None, engine=None, fetch=None)
+    return y, cands, rel
+
+
+def test_a_centre_that_runs_low_on_a_trend_is_moved_when_the_move_earns_it():
+    from prophet_agent.forecast import ensemble as en
+    y, cands, rel = _trend_cands()
+    res = en.run(y, 12, cands, n_origins=120, step=1, min_train=60, relative=rel)
+    loc = res["location"]
+    assert loc["adopted"] is True and loc["wis_after"] < loc["wis_before"]
+    assert loc["above_median_after"] < loc["above_median_before"]
+    assert all(v > 0 for v in loc["shift_by_third"])          # the centre moves up on a rising price
+
+
+def test_no_move_on_a_series_without_a_bias():
+    import numpy as np
+    from prophet_agent.forecast import candidates as cd, ensemble as en
+    rng = np.random.default_rng(5)
+    y = 4 + np.cumsum(0.05 * rng.standard_normal(300))        # a level with no drift
+    cands, _, rel = cd.build(y, [], domain="policy_rate", place=None, engine=None, fetch=None)
+    res = en.run(y, 12, cands, n_origins=100, step=1, min_train=60, relative=rel)
+    assert res["location"]["adopted"] is False
+
+
+def test_too_few_windows_leave_the_centre_alone():
+    import numpy as np
+    from prophet_agent.forecast import ensemble as en
+    rows = [(i, np.zeros((3, 9))) for i in range(5)]
+    report, out, shift = en.learn_location(rows, list(range(5)), 3, np.ones((5, 3)), np.ones(5), 1.0)
+    assert report["adopted"] is False and shift is None and out is rows
+
+
+def test_a_host_that_times_out_twice_is_not_fetched_again_in_the_mission():
+    import pytest
+    from prophet_agent.tools import refuse_walled_hosts
+    calls = []
+
+    def fetch(args, key):
+        calls.append(args["url"])
+        return {"ok": False, "note": "fetch failed: ConnectTimeout"}
+    guarded = refuse_walled_hosts(fetch)
+    guarded({"url": "https://www.worldgoldcouncil.org/a"}, "k1")
+    guarded({"url": "https://www.worldgoldcouncil.org/b"}, "k2")
+    with pytest.raises(ValueError, match="did not answer 2 times"):
+        guarded({"url": "https://www.worldgoldcouncil.org/c"}, "k3")
+    assert len(calls) == 2
+
+
+def test_a_consent_wall_blocks_the_host_and_a_server_error_the_address(monkeypatch):
+    import pytest
+    from prophet_agent.research import archive
+    from prophet_agent.tools import refuse_walled_hosts
+    monkeypatch.setattr(archive, "snapshot", lambda url: None)
+    notes = {"https://www.asx.com.au/x": "interstitial consent_wall (consent wall), not read: cookie",
+             "https://www.cbo.gov/y": "HTTP 503"}
+    guarded = refuse_walled_hosts(lambda args, key: {"ok": False, "note": notes[args["url"]]})
+    guarded({"url": "https://www.asx.com.au/x"}, "k1")
+    with pytest.raises(ValueError, match="consent wall"):
+        guarded({"url": "https://www.asx.com.au/other"}, "k2")
+    guarded({"url": "https://www.cbo.gov/y"}, "k3")
+    with pytest.raises(ValueError, match="already answered HTTP 503"):
+        guarded({"url": "https://www.cbo.gov/y"}, "k4")
+
+
+def test_a_failed_fetch_is_remembered_across_missions(tmp_path, monkeypatch):
+    from prophet_agent.research import fetch as rf
+    live = []
+
+    def fake(url, **kw):
+        live.append(url)
+        return rf._failed(url, "HTTP 404", status=404)
+    monkeypatch.setattr(rf, "_fetch", fake)
+    first = rf.fetch_page("https://www.rba.gov.au/guessed", cache_dir=tmp_path)
+    second = rf.fetch_page("https://www.rba.gov.au/guessed", cache_dir=tmp_path)
+    assert not first.ok and not second.ok and len(live) == 1
+    assert second.note.startswith("HTTP 404 (remembered from a fetch")
+    # a refusal or a one-off error is not remembered
+    assert rf.failure_kind("refused: private address") is None and rf.failure_kind("HTTP 404") == "gone"
