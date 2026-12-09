@@ -1093,9 +1093,14 @@ def _scenario_skeleton(flat: list[dict]) -> str:
                      "evidence": str(x.get("evidence"))[:60], "shift_pct": None})
     if not rows:
         return ""
+    # Mission 20: the suggested call carries judgement probabilities already within the caps, so it is not refused for them.
+    from prophet_agent.forecast import scenarios as sc
+    fitted = sc.fitted_probabilities(rows)
+    for r, f in zip(rows, fitted or []):
+        r["probability"] = f
     return (". Next call, with your own shift for each: scenario_forecast " + json.dumps({"pack": pack, "scenarios": rows})
             + " (shift_pct is a signed number, per cent of the base median, for example -8, each read from a tool output; "
-            "probabilities together at most 1)")
+            "probabilities together at most 0.5, judgement ones at most 0.10 each and 0.25 together)")
 
 
 def driver_state(history: Any, goal: str = "", domain: str | None = None) -> dict:
@@ -1121,9 +1126,11 @@ def driver_state(history: Any, goal: str = "", domain: str | None = None) -> dic
             continue
         dom = a.get("domain") if a.get("domain") in dfam.DOMAINS else dfam.detect(str(a.get("target") or goal))
         try:
-            for f in _findings(a.get("findings"), dom):
+            # A record call keeps its valid items when others are refused (round 20261209-072935); the stored arguments may
+            # still hold the refused ones, so they are read the same way here.
+            for f in _findings(a.get("findings"), dom, []):
                 findings[(f["family"], f["signal"].lower())] = f
-            for b in _benchmarks(a.get("benchmarks")):
+            for b in _benchmarks(a.get("benchmarks"), []):
                 benches[b["source"].lower()] = b
         except ValueError:
             continue
@@ -2147,9 +2154,10 @@ def ground_benchmarks(args: Any, history: Any) -> tuple[Any, list[str]]:
     benchmark left out. A benchmark found on another page than the one cited keeps that page as its evidence."""
     if not isinstance(args, dict) or args.get("action") != "record" or not isinstance(args.get("benchmarks"), list):
         return args, []
+    from prophet_agent.tools.fundamentals_tool import normalise_benchmark
     end = data_end(history)
     kept, notes = [], []
-    for b in args["benchmarks"]:
+    for b in map(normalise_benchmark, args["benchmarks"]):
         if not isinstance(b, dict):
             kept.append(b)
             continue
@@ -2165,7 +2173,7 @@ def ground_benchmarks(args: Any, history: Any) -> tuple[Any, list[str]]:
             kept.append({**b, "evidence": f"{str(b.get('evidence') or '')[:180]}; read from {t['url']}"[:300]})
         else:
             kept.append(b)
-    if not notes:
+    if not notes and kept == args["benchmarks"]:
         return args, []
     return {**args, "benchmarks": kept}, notes
 
@@ -2517,6 +2525,131 @@ def _matching_market_quote(scenario: dict, history: Any) -> dict | None:
     return {"as_of": newest, "price": price, "url": url}
 
 
+# Owner decision 2026-12-09 (round 20261209-072935, GOLD 8df665f9): Polymarket's 3.6% for "Will the U.S. invade Iran before 2027?",
+# a contract settling three weeks after the data, was used as the probability over a twelve-month forecast. A price for an event
+# "by" or "before" a date that falls inside the horizon is converted at a constant hazard, p_H = 1 - (1 - p) ** (H / w), and labelled
+# a market probability scaled to the horizon, with both windows stated in its evidence.
+HAZARD_MARK = "scaled to the horizon at a constant hazard"
+# The same mission: 3.6% over 23 days stretched to 356 days at a constant hazard is 43.3%, a fifteen-fold extrapolation of a price
+# for an imminent window (near-expiry long shots are priced high). A window is stretched at most four times; a shorter one keeps
+# its price and the note says the market does not price the horizon.
+MAX_HAZARD_STRETCH = 4.0
+_BY_DATE = re.compile(r"\b(?:by|before)\b", re.I)
+_SCALED = re.compile(r"market (?P<url>https?://\S+): (?P<p>[\d.]+)% by (?P<ends>\d{4}-\d{2}-\d{2}) \((?P<w>\d+) days\), "
+                     + re.escape(HAZARD_MARK) + r": (?P<q>[\d.]+)% over (?P<h>\d+) days")
+
+
+def _stems(text: str) -> set[str]:
+    low = re.sub(r"\bu\.\s?s\.?(?=\s|$)", " us ", text.lower())
+    return {w[:5] for w in re.findall(r"[a-z]{3,}", low)
+            if w not in {"will", "the", "and", "before", "after", "with", "from", "president", "agreement", "what"}}
+
+
+def _date(text: Any) -> "date | None":
+    from datetime import date
+    try:
+        return date.fromisoformat(str(text)[:10])
+    except ValueError:
+        return None
+
+
+def _horizon_end(pack: Any) -> "date | None":
+    run = pack.get("run_id") if isinstance(pack, dict) else pack
+    try:
+        from prophet_agent.tools.fundamentals_tool import _pack_input
+        d = _pack_input(run)
+    except (ValueError, OSError, json.JSONDecodeError):
+        return None
+    fut = d.get("future_dates")
+    return _date(fut[-1]) if isinstance(fut, list) and fut else None
+
+
+def _short_window_price(s: dict, history: Any) -> dict | None:
+    """The cited (or any) liquid prediction-market price equal to the scenario's probability, for an event by a date, with its
+    window: {url, p, as_of, ends}."""
+    p = s.get("probability")
+    if not isinstance(p, (int, float)) or isinstance(p, bool):
+        return None
+    calls = [c for c in _cited_calls(str(s.get("evidence") or ""), history) if c.get("tool") == "prediction_markets"] or \
+        [c for c in _flatten(history) if c.get("tool") == "prediction_markets" and _ok_call(c)]
+    name = _stems(str(s.get("name") or ""))
+    for call in reversed(calls):
+        body = call.get("full") if isinstance(call.get("full"), dict) else call.get("result")
+        if not isinstance(body, dict) or not _date(body.get("as_of")):
+            continue
+        for event in body.get("events") or []:
+            if not isinstance(event, dict) or (event.get("exclusive") and event.get("coherent") is not True):
+                continue
+            for m in _prediction_market_rows(event):
+                yes = m.get("yes") if isinstance(m, dict) else None
+                if not isinstance(yes, (int, float)) or isinstance(yes, bool) or m.get("thin") is not False \
+                        or abs(float(yes) - float(p)) > 0.0005:
+                    continue
+                contract = " ".join(str(x or "") for x in (event.get("title"), m.get("question"), m.get("label")))
+                ends = _date(m.get("ends") or event.get("ends"))
+                if ends is None or not _BY_DATE.search(contract) or len(name & _stems(contract)) < 2:
+                    continue
+                return {"url": str(event.get("url") or ""), "p": float(yes), "as_of": _date(body["as_of"]), "ends": ends}
+    return None
+
+
+def scale_market_windows(args: Any, history: Any) -> tuple[Any, list[str]]:
+    """scenario_forecast arguments with each short-window market price converted to the horizon. Read from the stored history and
+    the pack's own file, so a replay builds the same arguments."""
+    if not isinstance(args, dict) or not isinstance(args.get("scenarios"), list):
+        return args, []
+    end = _horizon_end(args.get("pack"))
+    if end is None:
+        return args, []
+    out, notes = [], []
+    for s in args["scenarios"]:
+        quote = None if not isinstance(s, dict) or HAZARD_MARK in str(s.get("evidence") or "") else _short_window_price(s, history)
+        if quote is None or not quote["url"]:
+            out.append(s)
+            continue
+        w, h = (quote["ends"] - quote["as_of"]).days, (end - quote["as_of"]).days
+        if not 0 < w < h:
+            out.append(s)
+            continue
+        if h / w > MAX_HAZARD_STRETCH:
+            out.append(s)
+            notes.append(f"{str(s.get('name'))[:60]}: the market's {100 * quote['p']:.1f}% is for {w} days (to {quote['ends']}), under a "
+                         f"quarter of the forecast's {h} days, so it does not price the horizon; label it judgement and say so, "
+                         "or find a contract that runs to the horizon")
+            continue
+        q = 1 - (1 - quote["p"]) ** (h / w)
+        evidence = (f"{str(s.get('evidence') or '')[:120]}; market {quote['url']}: {100 * quote['p']:.1f}% by {quote['ends']} "
+                    f"({w} days), {HAZARD_MARK}: {100 * q:.1f}% over {h} days to {end}")
+        out.append({**s, "probability": round(min(q, 0.99), 4), "probability_source": "market", "evidence": evidence})
+        notes.append(f"{str(s.get('name'))[:60]}: the market's {100 * quote['p']:.1f}% is for {w} days (to {quote['ends']}); over the "
+                     f"forecast's {h} days at a constant hazard it is {100 * q:.1f}%")
+    if out == args["scenarios"]:
+        return args, notes
+    return {**args, "scenarios": out}, notes
+
+
+def _scaled_market_traced(s: dict, history: Any) -> bool:
+    """A scenario scaled by scale_market_windows: its stated price is in a market call for that address, and its probability is
+    the stated conversion."""
+    m = _SCALED.search(str(s.get("evidence") or ""))
+    if not m:
+        return False
+    p, w, h = float(m.group("p")) / 100, int(m.group("w")), int(m.group("h"))
+    if w <= 0 or abs(float(s.get("probability") or 0) - min(1 - (1 - p) ** (h / w), 0.99)) > 0.002:
+        return False
+    url = _norm(m.group("url").rstrip(".,;)"))
+    for call in _flatten(history):
+        body = call.get("full") if isinstance(call.get("full"), dict) else call.get("result")
+        if call.get("tool") != "prediction_markets" or not _ok_call(call) or not isinstance(body, dict):
+            continue
+        for event in body.get("events") or []:
+            if isinstance(event, dict) and _norm(str(event.get("url") or "")) == url and any(
+                    isinstance(r, dict) and isinstance(r.get("yes"), (int, float)) and abs(float(r["yes"]) - p) <= 0.0006
+                    for r in _prediction_market_rows(event)):
+                return True
+    return False
+
+
 def check_market_probability(history: Any) -> dict | None:
     """Use a matching liquid contract or an event-scoped market statement, not a coincidentally equal figure.
 
@@ -2529,7 +2662,8 @@ def check_market_probability(history: Any) -> dict | None:
     if sc is None:
         return None
     scenarios = [s for s in (sc.get("args") or {}).get("scenarios") or [] if isinstance(s, dict)]
-    market = [s for s in scenarios if str(s.get("probability_source") or "").strip().lower() == "market"]
+    market = [s for s in scenarios if str(s.get("probability_source") or "").strip().lower() == "market"
+              and not _scaled_market_traced(s, history)]
     priced_judgement = [(s, quote) for s in scenarios
                         if str(s.get("probability_source") or "").strip().lower() == "judgement"
                         if (quote := _matching_market_quote(s, history)) is not None]
@@ -2770,11 +2904,24 @@ def market_source_fix(history: Any) -> dict | None:
         x["why"] = _without_unmatched_market_claims(x.get("why"))
     if not changed:
         return None
-    fixed = {**sc["args"], "scenarios": scen}
-    if any(isinstance(h.get("args"), dict) and h["args"] == fixed for h in flat
+    fixed = _fitted({**sc["args"], "scenarios": scen}, history)
+    if any(isinstance(h.get("args"), dict) and _same_call(h["args"], fixed) for h in flat
            if h.get("kind") == "tool" and h.get("tool") == "scenario_forecast"):
         return None
     return fixed
+
+
+def _fitted(args: dict, history: Any) -> dict:
+    """Mission 20: a scenario the harness relabels judgement keeps its probability only within the judgement caps and the
+    divergence budget; the stored call carries the probabilities applied."""
+    from prophet_agent.runtime.driver_quality import adopted_driver_ids
+    from prophet_agent.tools.fundamentals_tool import fit_scenario_args
+    return fit_scenario_args(args, set(adopted_driver_ids(history)))
+
+
+def _same_call(a: dict, b: dict) -> bool:
+    return ({k: v for k, v in a.items() if k not in ("_tested", "_fit")}
+            == {k: v for k, v in b.items() if k not in ("_tested", "_fit")})
 
 
 def model_probability_fix(history: Any) -> dict | None:
@@ -2814,8 +2961,8 @@ def model_probability_fix(history: Any) -> dict | None:
             x["probability"], changed = round(target, 3), True
     if not changed or sum(float(x.get("probability") or 0) for x in scen) > 1.0:
         return None
-    fixed = {**sc["args"], "scenarios": scen}
-    if any(isinstance(h.get("args"), dict) and h["args"] == fixed for h in flat
+    fixed = _fitted({**sc["args"], "scenarios": scen}, history)
+    if any(isinstance(h.get("args"), dict) and _same_call(h["args"], fixed) for h in flat
            if h.get("kind") == "tool" and h.get("tool") == "scenario_forecast"):
         return None                                  # already tried: the lead is left with the check's own message
     return fixed
@@ -3383,6 +3530,7 @@ def prediction_checks(history: Any, goal: str = "", answer: str = "") -> list[di
              lambda: driver_quality.check_risk_readings(answer, history),
              lambda: driver_quality.check_release_figures(answer, history),
              lambda: driver_quality.check_scenario_depth(history),
+             lambda: driver_quality.check_transmission(history, goal),
              lambda: check_members_stated(answer, history), lambda: check_newest_series(history),
              lambda: check_series_column(history, goal), lambda: check_forecast_table(answer, history))
     for fn in calls:

@@ -159,6 +159,17 @@ def _code(pattern: re.Pattern, what: str) -> Callable[[Any], str]:
     return check
 
 
+COLUMN_NAME = re.compile(r"[A-Za-z][A-Za-z0-9 ,.%()$/&*'-]{1,59}")
+
+
+def _column_name(value: Any) -> str:
+    """A column of a wide workbook by its name, such as 'Gold' or 'Crude oil, Brent'."""
+    text = " ".join(str(value).split()) if isinstance(value, str) else ""
+    if not COLUMN_NAME.fullmatch(text):
+        raise ValueError("is not a column name (letters first, up to 60 characters, for example 'Gold' or 'Crude oil, Brent')")
+    return text
+
+
 def _month(value: Any) -> str:
     """A calendar month as YYYYMM (AEMO's file names). YYYY-MM is accepted and written without the dash."""
     text = str(value) if isinstance(value, (str, int)) and not isinstance(value, bool) else ""
@@ -579,9 +590,15 @@ SOURCES: dict[str, Source] = {
         url_template=("https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/"
                       "CMO-Historical-Data-Monthly.xlsx"),
         fixed_query=(),
-        params={},
+        # Round 20261209-093233 (GOLD f0edf099): the 89-column table was read by position in the sandbox; the lead took Tin
+        # (44,151) and then Nickel (15,646) for gold, which the sheet prices at 3,821, and ended partial on the unit gap. One
+        # column by name comes back as date (YYYY-MM) and value, so no index is counted.
+        params={"column": Param("text", False, "One commodity column by name, for example 'Gold', 'Silver' or 'Crude oil, "
+                                "Brent'. Returns two columns, date (YYYY-MM) and that price, instead of all 70 commodities.",
+                                _column_name)},
         licence_key="world_bank",
         body_kind="xlsx",
+        local_params=("column",),
     ),
     # Panel CPI (2026-11-26): the planner asked download_open_data for source "fred" and was refused as unknown, then spent
     # its budget on web research. FRED's graph CSV needs no key; the series code is the only required value.

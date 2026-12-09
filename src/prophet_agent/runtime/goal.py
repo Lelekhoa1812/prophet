@@ -4493,6 +4493,8 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             args, unsourced = _drop_unsourced_entities(args, history, goal)
             if name == "driver_map":
                 args, bench_notes = prediction_quality.ground_benchmarks(args, history)
+            if name == "scenario_forecast":
+                args, _scaled = prediction_quality.scale_market_windows(args, history)
             args = _fill_data_end(name, args, history)
             stand_in = (stand_in_reason(str(args.get("code") or ""), goal)
                         if name == "sandbox_python" and isinstance(args, dict) else None) or \
@@ -4515,7 +4517,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                     # Centre gate (owner decision, 2026-12-07): the drivers this mission's driver_scan adopted out of sample are
                     # read from the ledger here and passed in; a planner value under the same key is replaced.
                     from prophet_agent.runtime.driver_quality import adopted_driver_ids
-                    args = {**args, "_tested": adopted_driver_ids(history)}
+                    args = {**args, "_tested": adopted_driver_ids(history), "_fit": bool(plan.get("auto"))}
                 refusal = None
                 if name == "scenario_forecast" and isinstance(args.get("scenarios"), list):
                     # Refused before it runs: a shift must cite a source this mission returned (see scenario_evidence_refusal).
@@ -4944,6 +4946,14 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 out["criteria"] = verdict.get("criteria") or []
             return out
         if plan["action"] == "finish":
+            misdated = _misdated_rejection(verdict, history)
+            if misdated:
+                # The refusal rests on a figure put on the wrong date: it is answered, not counted toward the limit.
+                history.append({"kind": "evaluation", "verdict": "not_met", "misdated": misdated,
+                                "missing": verdict["reason"] + " Correction from the stored series: the refusal ties "
+                                + "; ".join(misdated) + ". If that was the only gap, finish again with the same answer; "
+                                "otherwise close the rest."})
+                continue
             rejected_finishes += 1
             if (rejected_finishes == PIVOT_AFTER_REJECTIONS and cfg.depth == 0 and not cfg.finish_now
                     and _pivot(history, "rejected finishes: " + str(verdict.get("reason") or "")[:200])):
@@ -4987,6 +4997,27 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
     # Unreachable: the last step of the part always returns above. Kept so a future edit cannot fall through silently.
     return {"status": "checkpoint", "iterations": cfg.end, "segment": cfg.segment,
             "reason": "this part of the work is spent", "evidence": history, "memory": memo.text}
+
+
+def _misdated_rejection(verdict: dict, history: list) -> list[str]:
+    """The evaluator's date-tied figures that the delivered series contradicts, once per refusal reason; none when there is no
+    forecast pack to read or the same correction was already given."""
+    reason = str(verdict.get("reason") or "")
+    if not reason:
+        return []
+    pack = next((r.get("run_id") for h in reversed(history) if isinstance(h, dict) and h.get("kind") == "tool"
+                 and h.get("tool") == "forecast_report" and "error" not in h
+                 and isinstance(r := (h.get("full") if isinstance(h.get("full"), dict) else h.get("result")), dict)), None)
+    if not isinstance(pack, str):
+        return []
+    try:
+        from prophet_agent.tools.fundamentals_tool import _pack_input
+        d = _pack_input(pack)
+    except Exception:                                      # an unreadable pack leaves the refusal as it is
+        return []
+    found = grounding.misdated_figures(reason, d.get("dates") or [], d.get("history") or [])
+    given = {m for h in history if isinstance(h, dict) and h.get("kind") == "evaluation" for m in h.get("misdated") or []}
+    return [] if not found or set(found) <= given else found
 
 
 ANSWER_SCOPED = frozenset({"answer_table_matches_data", "data_end_stated", "answer_band_matches_pack",
@@ -5331,6 +5362,9 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
                 track_record.record(history, _tk, _today)
         except Exception:                 # noqa: BLE001 - the record is a side effect, never a reason to lose an answer
             pass
+        if isinstance(result.get("answer"), str) and result["answer"].strip():
+            # Round 20261209-093233 (EPL 6992a2ab): padding rows and a malformed row in the driver table, tidied from the text alone.
+            result = {**result, "answer": driver_quality.tidy_driver_tables(result["answer"])}
         from prophet_agent.runtime import market_block
         mkt_block = market_block.table_markdown(history)
         if mkt_block and isinstance(result.get("answer"), str) and result["answer"].strip() and market_block.HEADER not in result["answer"]:

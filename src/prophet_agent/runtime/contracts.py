@@ -2458,7 +2458,10 @@ def _scan_contradictions(text: str, obs: list, run_root) -> list[dict]:
                 return any(abs((s - claimed).days) <= SHIFT_DATE_DAYS for s in stamps)
             lo, hi = date(y, 1, 1) - timedelta(days=SHIFT_DATE_DAYS), date(y, 12, 31) + timedelta(days=SHIFT_DATE_DAYS)
             return any(lo <= s <= hi for s in stamps)
-        wrong = [(y, s) for y, s, d in grounding.claimed_shift_dates(text) if not near(y, d)]
+        # A shift dated after today is a path the forecast may take, never a break the scan could have found in the history.
+        today = date.today()
+        wrong = [(y, s) for y, s, d in grounding.claimed_shift_dates(text)
+                 if not near(y, d) and not (d is not None and d > today) and not (d is None and y > today.year)]
         if wrong:
             y, s = wrong[0]
             checks.append(_check("answer_shift_dates_match", False,
@@ -2746,7 +2749,10 @@ def _team_probabilities(text: str, obs: list) -> list[dict]:
     section_prob = False
     # Round 20261201-073737 (EPL): "All other clubs have <1% title probability." after a blank line was read against Brighton, the
     # last club listed. A blank line ends the club's paragraph, and a line about other or every club names no single club.
-    others = re.compile(r"\b(?:all |the )?(?:other|remaining) (?:clubs|teams)\b|\bevery (?:club|team)\b|\beach (?:club|team)\b", re.I)
+    # Round 20261209-072935 (EPL aa7026ea): "any top-six club breaching the 115% red threshold faces ..." under Man City's lines was
+    # read as City's probability. A line about any club names no single club.
+    others = re.compile(r"\b(?:all |the )?(?:other|remaining) (?:clubs|teams)\b|\bevery (?:club|team)\b|\beach (?:club|team)\b|"
+                        r"\bany (?:[\w-]+ ){0,2}(?:club|team|side)s?\b", re.I)
     for line in text.splitlines():
         if not line.strip():
             team = None
@@ -2788,6 +2794,9 @@ def _team_probabilities(text: str, obs: list) -> list[dict]:
             # Round 20261204-210500 (EPL): "expected final 81.2 points (10-90% 73-89)" gave "90%" for Arsenal, the label of a range;
             # a percentage that closes a range ("10-90%", "10 to 90%") is not a team's probability.
             if re.search(r"\d\s*(?:[-\u2013\u2014]|to)\s*$", line[max(0, m.start(1) - 6):m.start(1)]):
+                continue
+            # The same round: 115% is a ratio (a wage or squad-cost threshold), and no probability is above 100%.
+            if float(token) > 100:
                 continue
             if not any(_matches_value(token, 100 * v) for v in probs[team]):
                 return [_check("answer_team_probability", False,
@@ -3894,6 +3903,70 @@ def _series_health_named(text: str, obs: list) -> dict | None:
     return None
 
 
+_SCORE_WORDS = {"rps": re.compile(r"\bRPS\b|ranked probability score", re.I), "brier": re.compile(r"\bBrier\b", re.I)}
+_SCORE_TOKEN = re.compile(r"(?<![\d.])0?\.\d{2,}(?!\d|\.\d|%)")
+_SCORE_PRINTED = re.compile(r"\b(rps|brier)\w*['\"]?\s*[:=]?\s*(0?\.\d+)", re.I)
+
+
+def _stored_scores(obs: list) -> dict[str, list[float]]:
+    """Every RPS and Brier value the mission's tools stored: a value under a key that names the score, at any depth, and a
+    score printed in an analysis cell's output ("rps: 0.2153")."""
+    found: dict[str, list[float]] = {"rps": [], "brier": []}
+
+    def walk(node: Any, key: str = "") -> None:
+        if isinstance(node, dict):
+            for k, v in node.items():
+                walk(v, str(k))
+        elif isinstance(node, list):
+            for v in node:
+                walk(v, key)
+        elif isinstance(node, (int, float)) and not isinstance(node, bool):
+            for name in found:
+                if name in key.lower():
+                    found[name].append(float(node))
+        elif isinstance(node, str) and len(node) < 200_000:
+            for m in _SCORE_PRINTED.finditer(node):
+                found[m.group(1).lower()].append(float(m.group(2)))
+
+    for h in with_delegated(obs):
+        if isinstance(h, dict) and h.get("kind") == "tool" and not h.get("error"):
+            walk(h.get("full"))
+            walk(h.get("result"))
+    return found
+
+
+def _scores_match(text: str, obs: list) -> list[dict]:
+    """Blocks an RPS or Brier score in the answer that none of the mission's tools stored.
+
+    Round 20261209-072935 (EPL aa7026ea): "the model with history and market weights beat equal weights on RPS at every cut
+    (e.g. after MD 19: 0.196 vs 0.203)". No call stored either figure: the backtest's scores were Dixon-Coles 0.2153 and equal
+    0.2282 over all matches, with no per-matchday score. 0.203 passed the figure check only because a team's defence_sd was
+    0.2034. A score is read against the scores of its own name, not against any number in the evidence.
+    Logic: each sentence that names RPS or Brier; its decimals between 0.05 and 1 must each be a stored value of that score at
+    the written rounding. A score with no stored values is not judged here."""
+    if not text or not any(w.search(text) for w in _SCORE_WORDS.values()):
+        return []
+    stored = _stored_scores(obs)
+    # "(e.g. after MD 19: 0.196 vs 0.203)": the dots of "e.g." would end the sentence before its figures.
+    text = re.sub(r"\b(e\.g|i\.e)\.", lambda m: m.group(1).replace(".", ""), text)
+    for unit in grounding.sentences(text):
+        names = [n for n, w in _SCORE_WORDS.items() if w.search(unit)]
+        values = [v for n in names for v in stored[n]]
+        if not names or not values:
+            continue
+        for m in _SCORE_TOKEN.finditer(unit):
+            token = m.group(0)
+            x = float(token)
+            if not 0.05 <= x <= 1 or any(_matches_value(token, v) for v in values):
+                continue
+            shown = ", ".join(f"{v:.3f}" for v in sorted(set(round(v, 3) for v in values))[:10])
+            return [_check("answer_scores_match", False,
+                           f"the answer gives {token} as a {'/'.join(n.upper() if n == 'rps' else n.title() for n in names)} "
+                           f"score ({unit.strip()[:160]}), but no call in this mission stored that score; the stored scores are "
+                           f"{shown}. Give a stored score, or leave the figure out")]
+    return []
+
+
 MAE_WORD = re.compile(r"\bMAE\b", re.I)
 
 
@@ -4118,6 +4191,7 @@ def check_answer(answer, history, *, run_root=None, goal: str = "") -> list[dict
 
     checks.extend(_annual_word(text, obs))
     checks.extend(_team_probabilities(text, obs))
+    checks.extend(_scores_match(text, obs))
     checks.extend(_sports_settings_match(text, obs))
     checks.extend(_market_quotes(text, obs))
     checks.extend(_delivered_band_coverage_claims(text, obs))

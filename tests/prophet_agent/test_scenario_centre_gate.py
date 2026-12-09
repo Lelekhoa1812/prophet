@@ -87,8 +87,8 @@ def test_the_tool_reads_the_harness_supplied_adoptions_and_reports_what_was_held
     monkeypatch.setattr(ft, "_member_paths", lambda scen, _p, _d: scen)
     monkeypatch.setattr(fundamentals, "build_scenario_chart", fake_chart)
     args = {"pack": "a" * 32, "_tested": ["DFF"],
-            "scenarios": [{"name": "cut", "probability": 0.4, "shift": -0.5, "evidence": "web_research S1", "driver": "DFF"},
-                          {"name": "vote", "probability": 0.2, "shift": 0.3, "evidence": "web_research S2"}]}
+            "scenarios": [{"name": "cut", "probability": 0.4, "probability_source": "market", "shift": -0.5, "evidence": "web_research S1", "driver": "DFF"},
+                          {"name": "vote", "probability": 0.1, "probability_source": "market", "shift": 0.3, "evidence": "web_research S2"}]}
     out = ft._scenario_forecast(args, "k")
     gate = out["centre_gate"]
     assert gate["tested_drivers"] == ["DFF"]
@@ -111,7 +111,7 @@ def test_the_tool_holds_every_shift_when_the_harness_supplies_no_adoptions(monke
     monkeypatch.setattr(ft, "_pack_input", lambda _p: base_pack)
     monkeypatch.setattr(ft, "_member_paths", lambda scen, _p, _d: scen)
     monkeypatch.setattr(fundamentals, "build_scenario_chart", lambda payload: _Pack())
-    args = {"pack": "a" * 32, "scenarios": [{"name": "cut", "probability": 0.4, "shift": -0.5, "evidence": "web_research S1",
+    args = {"pack": "a" * 32, "scenarios": [{"name": "cut", "probability": 0.4, "probability_source": "market", "shift": -0.5, "evidence": "web_research S1",
                                              "driver": "DFF"}]}
     out = ft._scenario_forecast(args, "k")
     assert out["centre_gate"]["tested_drivers"] == [] and out["centre_gate"]["held"] == ["cut"]
@@ -146,7 +146,7 @@ def test_the_note_says_a_held_shift_is_held_with_its_stated_size(monkeypatch):
     monkeypatch.setattr(ft, "_pack_input", lambda _p: base_pack)
     monkeypatch.setattr(ft, "_member_paths", lambda scen, _p, _d: scen)
     monkeypatch.setattr(fundamentals, "build_scenario_chart", lambda payload: (captured.update(payload), _Pack())[1])
-    args = {"pack": "a" * 32, "scenarios": [{"name": "cut", "probability": 0.4, "shift": -0.5, "evidence": "web_research S1",
+    args = {"pack": "a" * 32, "scenarios": [{"name": "cut", "probability": 0.4, "probability_source": "market", "shift": -0.5, "evidence": "web_research S1",
                                              "driver": "DFF"}]}
     ft._scenario_forecast(args, "k")
     assert "held, stated -0.5" in captured["note"] and "centre does not move" in captured["note"]

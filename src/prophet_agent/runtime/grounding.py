@@ -910,6 +910,10 @@ _SHIFT_DATE = re.compile(r"\b(?:level[- ]shifts?|structural breaks?|breaks?|regi
 _DATE_IN = re.compile(r"(?<![\d.,])((?:19|20)\d{2})(?:-(\d{2})(?:-(\d{2}))?)?(?!\d|,\d)")
 
 
+_CONDITIONAL_SHIFT = re.compile(r"\b(?:if|unless|scenarios?|would|should\s+(?:a|the)\b|hypothetical\w*|assum\w+|suppose\w*|"
+                          r"in case|stress(?:ed)?\s+(?:test|case|path)|in the event)\b", re.I)
+
+
 def claimed_shift_dates(answer: str) -> list[tuple[int, str, "date | None"]]:
     """(year, sentence, date or None) for each date the answer places a level shift, break or regime change on: "one level
     shift (2020-03-23)" gives the day, "a break in early 2012" the year only (date None). Only dates within a few words after
@@ -921,6 +925,10 @@ def claimed_shift_dates(answer: str) -> list[tuple[int, str, "date | None"]]:
         # where the data's coverage ends, not a level shift; the scan's breaks were listed beside it and were correct. A truncation
         # or sample-start note is coverage, so its date is not checked as a shift date.
         if re.search(r"\btruncat\w*|\bsample (?:starts|begins|starting)\b|\bseries (?:starts|begins|starting)\b", unit, re.I):
+            continue
+        # Round 20261209-072935 (SPX 4f531250): "Scenario: -25% level shift if recession starts Jan 2027." is a branch the forecast
+        # may take, not a break the scan found in the history. A conditional or scenario sentence places no shift on the past.
+        if _CONDITIONAL_SHIFT.search(unit):
             continue
         # Round 12 (GISTEMP): "Level shifts detected (e.g., post-1970s acceleration)": the dots of "e.g." ended the tail.
         unit = re.sub(r"\b(e\.g|i\.e)\.", lambda m: m.group(1).replace(".", ""), unit)
@@ -1594,4 +1602,44 @@ def entity_row_mismatches(answer: str, history: list) -> list[str]:
                 if not any(_near(abs(r), o, decimals + (2 if (pct and o != value) else 0)) for r in records for o in options):
                     if token not in out:
                         out.append(token)
+    return out
+
+
+# Round 20261208 (AURATE, see handoff 2026-12-09): the finish evaluator refused a finish because "the cash rate was 4.35% on
+# 2026-11-30"; the stored series has 4.83 on that date, and 4.35 only on its July and August rows. A plain figure check passes 4.35
+# (it is in the data), so the false refusal counted toward the mission's limit like a true one. A figure the evaluator ties to a
+# date is checked against the delivered series at that date.
+_VALUE_ON_DATE = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?)\s*%?\s*(?:on|at|as of|for|in|\()\s*(\d{4}-\d{2}(?:-\d{2})?)\b")
+_DATE_THEN_VALUE = re.compile(r"\b(\d{4}-\d{2}(?:-\d{2})?)\)?\s*(?::|=|was|is|of|at|reads?)\s*(\d+(?:\.\d+)?)\s*%?(?![\d.])")
+
+
+def _close(a: float, b: float) -> bool:
+    return abs(a - b) <= max(0.005, 0.005 * abs(b))
+
+
+def misdated_figures(text: str, dates: list, values: list) -> list[str]:
+    """Each figure the text ties to a date (4.35% on 2026-11-30, or 2026-11-30: 4.35) where the series holds another value on that
+    date and the figure itself belongs to other dates, as 'figure on date (the series has X then; figure is its value on ...)'."""
+    stamps = [str(d)[:10] for d in dates]
+    nums = []
+    for v in values:
+        try:
+            nums.append(float(v))
+        except (TypeError, ValueError):
+            nums.append(float("nan"))
+    if not stamps or len(stamps) != len(nums):
+        return []
+    pairs = [(m.group(1), m.group(2)) for m in _VALUE_ON_DATE.finditer(text or "")]
+    pairs += [(m.group(2), m.group(1)) for m in _DATE_THEN_VALUE.finditer(text or "")]
+    out, seen = [], set()
+    for token, day in pairs:
+        value = float(token)
+        at = [n for s, n in zip(stamps, nums) if s.startswith(day) and n == n]
+        if not at or any(_close(value, n) for n in at) or (token, day) in seen:
+            continue
+        elsewhere = [s for s, n in zip(stamps, nums) if n == n and _close(value, n) and not s.startswith(day)]
+        if not elsewhere:
+            continue
+        seen.add((token, day))
+        out.append(f"{token} on {day} (the series has {at[-1]:g} then; {token} is its value on {', '.join(elsewhere[-3:])})")
     return out

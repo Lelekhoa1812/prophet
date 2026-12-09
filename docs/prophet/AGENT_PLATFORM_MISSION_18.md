@@ -231,12 +231,144 @@ so their `blocked_by_check` reasons cannot be read any more. Each repair below i
   reviewer false positive. Open: a finish refusal should be checked for value-and-date pairing against stored results before it
   ends a mission; a plain figure check would not catch this case.
 
+## Rounds 20261208-162912 to 20261209-072935 (on 2664800) and the repairs after them
+
+Live measure per round on `2664800` (from `data/panel_loop/rounds.jsonl`): 162912 2/4, 180949 2/4, 203641 2/4, 224557 2/4,
+013355 4/4, 034555 2/4, 052218 3/4, 072935 1/4. One 4/4 round, not followed by two more: the ship gate is not met. Only the
+072935 missions were still in the working database, so the causes below are from that round; earlier partials in the window are
+known only by their reason codes (`blocked_by_check`, `unverified_figures`). The AXION SharePoint guidance was not consulted.
+
+- GOLD `8df665f9` (`fundamentals_covered`, industrial dimension). The research was done: lanes a13 and a16 read central bank buying
+  (WGC Q3 2026 net purchases 321 t) and mine supply (Metals Focus 3,800 t for 2027). The lead's last `driver_map` record carried both
+  findings and three benchmarks written `{name, target, what, evidence}`; the tool refused the whole call on benchmark 1 ("value
+  must be the forecast it states"), so neither finding was stored. Repair (`tools/fundamentals_tool.py`): each finding and benchmark
+  is parsed on its own; a bad item is named in `items_not_recorded` and the rest are stored; a call is refused only when none of its
+  items is valid. A benchmark's institution and figure are read under `name`, `institution`, `target`, `forecast` and the like
+  (`normalise_benchmark`, also applied in `prediction_quality.ground_benchmarks`).
+- SPX `4f531250` (`answer_shift_dates_match`). "Scenario: -25% level shift if recession starts Jan 2027." was read as a level
+  shift placed in 2027 against the scan's breaks (1996-11, 2017-01, 2020-11, 2024-02). A checker false positive. Repair: a
+  conditional or scenario sentence places no shift on the past (`grounding._CONDITIONAL_SHIFT`), and a shift dated after today is
+  never a scan claim (`contracts._scan_contradictions`).
+- EPL `aa7026ea` (`answer_team_probability`). "any top-six club breaching the 115% red threshold" (the squad cost ratio rule) under
+  Man City's lines was read as City's probability. A checker false positive. Repair: a line about any club names no single club,
+  and no figure above 100% is a probability (`contracts._team_probabilities`).
+- EPL `aa7026ea` (`unverified: 0.196`), a real defect behind the false positive: "beat equal weights on RPS at every cut (e.g. after
+  MD 19: 0.196 vs 0.203)". No call stored either score; the backtest held Dixon-Coles 0.2153 and equal 0.2282 over all matches. 0.203
+  passed the figure check only because a team's `defence_sd` was 0.2034. Repair: `contracts._scores_match` (block,
+  `answer_scores_match`) reads an RPS or Brier figure against the stored scores of that name only.
+- AURATE `05825a67` (`done_verified`, a defect that passed). "Driver scan tested 10 families; two were adopted as covariates
+  (trimmed-mean inflation, commodities ...). The rest were ... not adopted" while the stored scan adopted none of 11 drivers and the
+  code-written block below it said so. The "not" of the second sentence excused the whole line. The commodities row also carried the
+  inflation driver's verdict: the earlier mechanical fix matched "inflation" in the row's channel cell. Repair
+  (`runtime/driver_quality.py`): claims are read one sentence at a time; a claim of adoption that names no scored driver is false when
+  none was adopted, and the line is rewritten whole; a table row is matched on its leading cells (dimension, driver, reading), not on
+  its channel.
+- SPX `4f531250` (found in the scenario arguments, not a stop reason): the lead sent `shift {"kind": "level", "value_pct": -0.25}`
+  for a recession it described as a "median drawdown ~25-30%", was refused four times with "the shift must be a number", then sent
+  `shift -0.25`: a quarter of an index point on a level near 8,000. All five scenarios moved the index by under 0.01% while the
+  answer said "-25% level shift if recession". Repair (`forecast/scenarios.py`): a nested shift is refused with the flat fields in
+  the lead's own numbers ("write shift_pct -25"); an absolute shift under 0.2% of the base level, and a `shift_pct` below 1 whose
+  reason states the per cent it meant, are refused with the fix.
+- GOLD `8df665f9` (open, not repaired): four scenarios carry prediction-market prices labelled judgement (US invades Iran 3.6%,
+  Putin out 8.5%, ceasefire 66.5%). `market_probability_traced` did not match them because the contracts' windows differ from the
+  scenarios': "invade Iran before 2027" settles three weeks after the data, and its price was used over a twelve-month horizon. The
+  defect is a short-window price applied to a longer window, not the label. Owner decision (2026-12-09): scale by a constant
+  hazard. Built (`prediction_quality.scale_market_windows`, applied to `scenario_forecast` arguments in `goal.py` from the stored
+  history and the pack's own dates, so replay-stable): a scenario probability equal to a liquid "by/before a date" price whose
+  contract ends inside the horizon becomes p_H = 1 - (1 - p)^(H/w), labelled market with both windows in its evidence;
+  `market_probability_traced` accepts it when the stated price is in a market call for that address and the probability is the
+  stated conversion (`_scaled_market_traced`). Guard added beyond the decision, for the owner to confirm: a window is stretched at
+  most four times (`MAX_HAZARD_STRETCH`). On the stored GOLD call, "invade Iran" (3.6% over 23 days) would become 43.3% over 356
+  days, a fifteen-fold extrapolation of a near-expiry long-shot price; it is left unscaled with a note that the market does not
+  price the horizon. "Putin out" (8.5% over 204 days) becomes 14.4% over 356 days.
+- EPL `6992a2ab` (`done_verified`, audit, not repaired yet): the "Drivers by dimension" table pads dimensions with rows that state
+  they do not act on the target ("Xabi Alonso pressure ... Not a PL club ... no direct PL impact"; "Coaching background link ...
+  amateur club"), files a Manchester City funding investigation under "Geopolitical", carries one malformed row (`| Management|
+  Management |`, seven cells under a six-column header) and sizes no driver, while sourced sizes exist (Understat: season xGD fits
+  final points at R-squared about 0.83; research note `research_notes/driver_magnitudes_2026-12-09.md`). Next: drop a driver row
+  that says it has no effect on the target, and repair a row whose cell count differs from its header.
+- Tests: `tests/prophet_agent/test_r072935_repairs.py` (fixture `fixtures/mission19/aurate_05825a67.history.json`, the stored
+  driver_scan rows of that live run). Replayed on the five stored answers: the new score check fires on `aa7026ea` only; the driver
+  claim check fires on `05825a67` only, and its fix passes the check.
+
+## Round 20261209-093233 (on 2664800): 3 of 4, and the repairs after it
+
+AURATE `6fb4aab3`, EPL `6992a2ab` and SPX `05ef2566` ended `done_verified`. GOLD `f0edf099` ended `partial_unverified`
+(`not_settled`).
+
+- **GOLD `f0edf099`:**
+  - The World Bank monthly table has 89 columns. The lead read it by position in the sandbox and took Tin (latest 44,151), then
+    Nickel (15,646), for gold, which the sheet prices at 3,821 for 2026M11. It found the gap against spot quotes near 3,800 but
+    never closed it.
+  - Repair: `world_bank_pink_sheet` takes `column` (a local parameter, never on the URL). `containers.select_column` returns
+    the date (YYYY-MM) and that one column, matching the name without its unit: exact first, then as a prefix, then as a
+    substring. More than one match, or none, is refused with the names to choose from.
+  - The direct hint of `search_open_data` now carries the commodity's own column name (gold gives `{"column": "Gold"}`).
+- **SPX `05ef2566`:**
+  - The lead again sent shift -0.15 (index points) for "a 15% level shift", and the call ran: the same defect as round 072935.
+    The scale check in the uncommitted repairs refuses it with "write shift_pct -15".
+  - Start 0 was refused on all four scenarios. It now means the first forecast step.
+  - The run's judgement held 0.75 of the probability, with the base case 13%. Under the new caps the lead would be refused,
+    with 0.083 per judgement scenario as the fit.
+- **AURATE `6fb4aab3`:** one `driver_map` benchmark with a malformed value refused the whole record. The partial-record repair
+  from round 072935 keeps the valid items.
+
+- **Finish evaluator, value and date (the RBA case in the 2026-12-09 handoff):**
+  - The evaluator refused a finish for "4.35% on 2026-11-30". The series holds 4.83 on that date, and 4.35 only in July and
+    August. `grounding.misdated_figures` checks each figure the refusal ties to a date against the delivered pack.
+  - A refusal that rests on a misdated figure is answered with the correction and does not count toward the five-refusal limit.
+    It is answered once per figure (`goal._misdated_rejection`).
+- **Next-call hint:** the hint that carries the recorded scenario odds into a ready `scenario_forecast` call now fits the
+  judgement probabilities to the caps first.
+
+## Mission 20 (started): transmission depth of the drivers
+
+Measured live on `2664800`, the first rounds with `composer.v13` (Mission 19 left this unmeasured): of 113 findings recorded with
+`driver_map` across eight missions, 6 carried a magnitude, 6 a trigger, none a lag and none counter-evidence. With the strict
+measure below, the five stored answers have one sized family between them (EPL `regulation_finance`) and none with counter-evidence.
+The prompt alone does not produce depth.
+
+- Standard: per domain, families whose push on the target is sized (the `magnitude` field: a figure with its unit or basis, and a
+  lag or timing) with a figure of that size printed by the call holding the finding's evidence (a size from memory does not count),
+  and families with counter-evidence (`counter`). Minimum 3 sized and 2 countered (a league 2 and 1)
+  (`driver_families.TRANSMISSION_MINIMUM`).
+- Enforced: `driver_quality.check_transmission` (`driver_transmission`), severity warn for one live round (measured first, as
+  `scenario_depth` was), then block if the lanes can meet it. `driver_map record` lists the missing depth in `coverage.missing`, so
+  the lead sees it at record time. Lane and dimension briefs ask for magnitude, lag, counter and trigger read from a cited source.
+  The answer gains a code-written table of the sized and countered findings, every cell a stored field of a traced record.
+- Not done: a size is traced as a number on the cited page, not as the same claim; elasticities are not estimated by the system
+  (the driver scan scores covariates, it does not report a coefficient); counter-evidence is prose and is not checked.
+
+### Judgement weight (owner decision 2026-12-09, after deep research)
+
+In round 20261209-072935, SPX `4f531250` had judgement holding 0.50, a market 0.30 and the recession model 0.117, leaving the
+base case 8%. GOLD `f0edf099` had judgement at 0.75 after the harness relabelled a market. The report `reports/Judgement scenario
+weighting methods.md` (git-ignored, local) found no central bank that publishes a numeric cap on judgement weight, and none that
+lets judgement hold most of the probability. It also found that a cap on the total share does not measure how far the
+probability moves the forecast. The owner chose the report's full design:
+
+- **Share:** the base case keeps at least 0.50. Judgement is capped at 0.25 in total and 0.10 per scenario. Market and model
+  probabilities count only toward the base floor (`scenarios.within_caps`, `fitted_probabilities`).
+- **Distance:** the judgement scenarios' weighted Gaussian divergence from the base is capped at 0.05 nats
+  (`scenarios.divergence`, `within_budget`). By convexity this bounds the mixture's own divergence. A held shift counts as added
+  spread, because its mean is not applied. An applied shift counts as a mean move.
+- **Enforcement:** a lead call over a cap is refused, and the refusal lists the probabilities that fit. A call the harness writes
+  has its judgement probabilities lowered and stored as applied (`fundamentals_tool.fit_scenario_args`, `_fit`).
+  - Example: a market relabelled as judgement by `market_source_fix` or `model_probability_fix`.
+- **Stage zero:** each result carries `judgement_weight`, marked as a prior and not a finding. It includes the totals, the
+  divergence, any capped scenarios, how far the tails moved, and a flag when every judgement shift points the same way. The
+  adjustment ledger stores the same measure, so a scored record can later earn judgement weight through the credibility blend
+  Z = n/(n+K), K = 20.
+- **Status of the numbers:** they are design choices, not sourced facts.
+- **Short-window market prices:** prices whose contract window is shorter than the horizon are scaled at a constant hazard. The
+  4x stretch guard was confirmed by the owner.
+
 ## Open
 
 - Measure the next panel rounds: lane met share, partial reasons, dimension coverage in answers.
 - Workspace use in live runs (Mission 17, 3d): still zero rows.
 - EPL round time (69.6 minutes with 21 lanes).
-- Measure whether the 0.95 scenario total refuses sets that the planner then fails to repair (extra lane or lead steps).
+- Measure whether the judgement caps and divergence budget are refused calls that the lead then fails to repair (one retry expected).
 - web_research lanes that re-send the same family with reordered queries (AURATE a4, 16 calls): every call returned unrelated
   pages for `site:abs.gov.au` queries. The research digest now carries `site_misses`: each site asked for that gave no source,
   with the advice to read an address on it with web_fetch (`_site_misses`). No primary-page registry exists for Australian

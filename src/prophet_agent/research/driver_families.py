@@ -241,6 +241,14 @@ def dimension_of(family: str) -> str:
 QUANTIFIED_MINIMUM = {"policy_rate": 4, "labour_market": 4, "precious_metal": 4, "equity_index": 4, "currency": 4, "commodity": 4,
                       "sports_league": 3, "general": 3}
 REQUIRED_DIMENSIONS = ("economic", "political", "geopolitical", "industrial", "social")
+# Mission 20 (round 20261209-072935, measured live on 2664800): 6 of 113 recorded findings carried a magnitude, none a lag and
+# none counter-evidence, although composer.v13 asked for all three. Families whose push on the target is sized (a figure with its
+# basis, traced to the page cited) and timed, and families with the strongest evidence against them, per domain.
+TRANSMISSION_MINIMUM = {"sports_league": {"sized": 2, "countered": 1}, "general": {"sized": 3, "countered": 2}}
+DEPTH_FIELDS = ("magnitude: the size of the push on the target with its basis, read from the source (for example '+25 to 50 bp of "
+                "cash rate per 1 pp of trimmed-mean inflation above target, RBA SMP Nov 2026'), lag: when it lands (for example "
+                "'within 2 to 3 quarters'), counter: the strongest reading or source that argues the other way, and trigger: the "
+                "dated observable and level that would change the view")
 
 
 def dimension_gaps(domain: str, researched: list[str] | set[str]) -> list[tuple[str, list[str]]]:
@@ -295,11 +303,36 @@ def dimension_brief(goal: str, domain: str, dim: str) -> dict | None:
                      f"Then record each family you read with the driver_map tool, action record, domain '{domain}', the target, "
                      "and findings, one per family: family (the key above), signal (the series or fact read), kind ('researched' "
                      "when read in a source; 'benchmark' for an official or market forecast of the target), direction (up, down or "
-                     "none), effect (the size and its basis), and evidence (the URL you read it from)."),
+                     "none), effect (how it acts on the target, through what channel), evidence (the URL you read it from), "
+                     f"and {DEPTH_FIELDS}."),
             "deliverable": "for each family: its dated facts and figures, each with the URL it came from; the driver_map record's "
                            "run id; and the families you could not find, with what you searched",
             "constraints": "Do not forecast and do not analyse data files. Record only figures a fetched passage contains. Stop "
                            "when each family has two dated findings or its sources are exhausted."}
+
+
+# Mission 20: a search that surfaces a published size of each family's push on the target, per family. The phrasings are those
+# that surfaced sourced sizes in the research note research_notes/driver_magnitudes_2026-12-09.md (for example RBA RDP 2026-06 on
+# the perceived policy rule, PIMCO on gold and real yields, the WGC on gold and the GPR index, Understat on xG and points). They are
+# search phrasings only; no figure from the note is used by the system.
+SIZE_QUERIES = {
+    "inflation": "{place} central bank policy rule response to inflation basis points per percentage point",
+    "labour_market": "{place} policy rate response to unemployment gap basis points Taylor rule estimate",
+    "global_spillover": "US Federal Reserve spillover to {place} policy rate estimate share of variation",
+    "commodities_energy": "{place} terms of trade shock effect on inflation and interest rates estimate",
+    "real_rates": "gold price sensitivity to real yields per 100 basis points regression",
+    "us_dollar": "gold price elasticity to US dollar index estimate",
+    "central_bank_buying": "central bank gold purchases tonnes effect on gold price estimate",
+    "investment_flows": "gold ETF flows effect on gold price model World Gold Council",
+    "geopolitics": "{target} response to geopolitical risk index increase estimate",
+    "valuation": "CAPE forward 10-year return R-squared regression",
+    "earnings": "S&P 500 earnings growth and index returns relationship estimate",
+    "risk_appetite": "S&P 500 median drawdown recession bear market",
+    "chance_quality": "expected goal difference xG final league points R-squared season",
+    "management": "manager change effect points per match study Premier League",
+    "squad_and_transfers": "wage bill league position points relationship Premier League study",
+    "availability": "injuries days lost effect on league points study",
+}
 
 
 ORDER = ("sports_league", "policy_rate", "labour_market", "precious_metal", "equity_index", "currency", "commodity")
@@ -377,8 +410,10 @@ def plan(goal: str, domain: str | None = None, year: int | None = None) -> dict:
     own = PLACE_FAMILIES.get(place, {})
     for f in spec["families"]:
         data, queries = own.get(f["key"], (f["data"], f["queries"]))
+        size = SIZE_QUERIES.get(f["key"])
         fams.append({"family": f["key"], "what": f["what"], "data": list(data),
-                     "queries": [q.format(place=place, target=target, year=yr) for q in queries]})
+                     "queries": [q.format(place=place, target=target, year=yr) for q in queries]
+                     + ([size.format(place=place, target=target, year=yr)] if size else [])})
     return {"domain": name, "place": place, "families": fams, "benchmarks": list(spec["benchmarks"]),
             "minimum": dict(spec["minimum"]), "lanes": lane_briefs(target, fams, list(spec["benchmarks"]))}
 
@@ -395,7 +430,9 @@ def lane_briefs(target: str, fams: list[dict], benchmarks: list[str], per_lane: 
     for k, g in enumerate(groups):
         others = "; ".join(n for j, n in enumerate(names_all) if j != k)
         fam_text = " ".join(f"{f['family']}: {f['what']} Data: {'; '.join(f['data'][:3])}. Start with: "
-                            f"{'; '.join(repr(q) for q in f['queries'][:3])}." for f in g)
+                            f"{'; '.join(repr(q) for q in f['queries'][:2])}."
+                            + (f" For its size: {f['queries'][-1]!r}." if f["family"] in SIZE_QUERIES and len(f["queries"]) > 2 else "")
+                            for f in g)
         word = lambda key: max(key.split("_"), key=len)
         out.append({"name": " and ".join(word(f["family"]) for f in g).capitalize() + " research",
                     "agent_type": "researcher",
@@ -403,7 +440,7 @@ def lane_briefs(target: str, fams: list[dict], benchmarks: list[str], per_lane: 
                             f"{others}.",
                     "deliverable": "for each family: the newest dated facts and figures that push the target up or down, "
                                    "each with its date and source URL; the series that measures it (where to download it); "
-                                   "and the direction and rough size of its effect",
+                                   "the direction of its effect and, read from a source and cited, its " + DEPTH_FIELDS,
                     "constraints": "newest first, nothing older than three years unless it is the long-run series; no figure "
                                    "without its source URL; stop when each family has two solid dated findings"})
     out.append({"name": "benchmarks and scenario odds", "agent_type": "researcher",

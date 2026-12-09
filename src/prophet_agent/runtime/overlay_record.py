@@ -59,4 +59,9 @@ def record(history: list[dict], target: str, today: str, path: Path | None = Non
     adj = {"label": "+".join(labels) or overlay.LABEL, "direction": "up" if last > 0 else "down" if last < 0 else "none",
            "cap": None, "lam": None, "net_size": round(last, 6), "base": base, "adjusted": [float(v) for v in adjusted],
            "shift": shift, "signals": scen, "pack": full["pack"]}
+    # Mission 20 stage zero: what judgement held and how far it moved the forecast, so a scored record can earn it weight.
+    jw = full.get("judgement_weight")
+    if isinstance(jw, dict):
+        adj["judgement"] = {k: jw.get(k) for k in ("stage", "judgement_total", "base_case", "divergence_nats", "budget_nats",
+                                                   "tails_moved_share", "capped") if k in jw}
     return ledger.add(target, today, [str(d) for d in dates], adj)

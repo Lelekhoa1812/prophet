@@ -110,6 +110,64 @@ def _step_of(value: Any, dates: list[str] | None, name: str, what: str, last: bo
 
 MAX_SCENARIO_TOTAL = 0.95   # the share the scenarios may hold together; the rest is the base case
 
+# Mission 20 (owner decision 2026-12-09, after the deep research "Judgement scenario weighting methods"): in live runs judgement
+# scenarios held about 80% of the probability (SPX 4f531250, GOLD f0edf099) and the base case 8%. No central bank lets judgement
+# hold most of the mass, and a cap on the total says nothing about how far the mass moves the forecast. With no scored record of
+# judgement yet, its weight is a prior and is bounded on two quantities: its share (the base case keeps at least half; judgement
+# at most a quarter in total and a tenth per scenario; market and model prices count toward the base floor only) and its distance
+# from the base (the weighted Gaussian divergence of the judgement scenarios from the base, at most 0.05 nats, which bounds the
+# mixture's own divergence by convexity). The numbers are design choices, not sourced facts; weight is earned later from the
+# adjustment ledger's scores (overlay_record), through a credibility blend.
+BASE_FLOOR = 0.50
+JUDGEMENT_CAP = 0.25
+JUDGEMENT_BRANCH_CAP = 0.10
+DIVERGENCE_BUDGET = 0.05    # nats
+TAIL_MOVE_SHARE = 0.25      # a 10th or 90th percentile moved by more than this share of the base 10-90 width needs a reason
+_Z_WIDTH = 2.5631031310892007   # the 10-90 width of a standard normal
+
+
+# Round 20261209-072935 (SPX 4f531250): the lead sent shift {"kind": "level", "value_pct": -0.25} for a US recession it described
+# as "median drawdown ~25-30%", was refused four times with "the shift must be a number", then sent shift -0.25: a quarter of an
+# index point on a level near 8,000. Every scenario of that mission moved the S&P 500 by less than 0.01%, while the answer said
+# "-25% level shift if recession". A nested shift is answered with the flat fields it maps to, in the lead's own numbers, and a
+# shift too small for the series, or a per-cent shift that disagrees with the per cent its own reason states, is refused.
+MIN_LEVEL_SHARE = 0.002     # an absolute shift under 0.2% of the base level is no event's move
+_PCT_IN_TEXT = re.compile(r"(\d+(?:\.\d+)?)\s*(?:%|per ?cent)", re.I)
+
+
+def _nested_shift_message(name: str, raw: dict) -> str:
+    v = next((raw[k] for k in ("value_pct", "pct", "percent", "value", "size") if isinstance(raw.get(k), (int, float))
+              and not isinstance(raw.get(k), bool)), None)
+    kind = str(raw.get("kind") or "").lower()
+    hint = ""
+    if v is not None and kind.startswith("vol"):
+        hint = f" For a wider range write band_scale {1 + abs(v) if abs(v) <= 1 else 1 + abs(v) / 100:g} with a small shift_pct."
+    elif v is not None and any(k in raw for k in ("value_pct", "pct", "percent")):
+        pct = v * 100 if abs(v) <= 1 else v
+        hint = f" For {pct:+g} per cent of the base median write shift_pct {pct:g}."
+    return (f"scenario {name!r}: shift is one number, not an object. Use the flat fields: shift_pct (per cent of the base "
+            "median, -25 for minus 25 per cent), or shift (in the series' own units), with start, end, ramp and band_scale "
+            "beside it." + hint)
+
+
+def _check_shift_scale(name: str, s: dict, val: float, absolute: bool, median: list[float] | None) -> None:
+    text = f"{s.get('why') or ''} {s.get('reason') or ''} {name}"
+    stated = [float(x) for x in _PCT_IN_TEXT.findall(text) if 1 <= float(x) <= 100]
+    if absolute and median:
+        level = float(np.nanmean(np.abs(np.asarray(median, dtype=float))))
+        if np.isfinite(level) and level > 0 and abs(val) < MIN_LEVEL_SHARE * level:
+            pct = abs(val) * 100 if abs(val) <= 1 else None
+            raise ValueError(
+                f"scenario {name!r}: shift {val:g} is in the series' own units, {100 * abs(val) / level:.3g}% of the base "
+                f"level ({level:,.4g}), too small to be the event's move"
+                + (f"; if {val:g} meant {val * 100:+g} per cent, write shift_pct {val * 100:g}" if pct is not None else "")
+                + ". Give shift_pct in per cent, or shift in the series' units")
+    if not absolute and abs(val) < 1 and stated:
+        meant = [x for x in stated if abs(x - 100 * abs(val)) <= max(1.0, 0.25 * x)]
+        if meant:
+            raise ValueError(f"scenario {name!r}: shift_pct is in per cent; {val:g} is {abs(val):g} of one per cent while "
+                             f"the reason states {meant[0]:g}%. Write shift_pct {val * 100:g} for {val * 100:+g} per cent")
+
 def validate(scenarios: Any, h: int, dates: list[str] | None, median: list[float] | None = None) -> list[dict]:
     """Checked scenarios: name, probability (each above 0, together at most 1), shift, shift_pct or hold_at, start and end
     (steps 1..h or dates in the forecast window), ramp, shift_sd, band_scale. Raises ValueError with the fix."""
@@ -138,9 +196,14 @@ def validate(scenarios: Any, h: int, dates: list[str] | None, median: list[float
                 raise ValueError(f"scenario {name!r}: shift_path must hold {h} numbers, one per step")
             val = 0.0
         else:
-            val = _plain_number(s.get("shift") if has_abs else s.get("shift_pct"))
+            raw = s.get("shift") if has_abs else s.get("shift_pct")
+            if isinstance(raw, dict):
+                raise ValueError(_nested_shift_message(name, raw))
+            val = _plain_number(raw)
         if not isinstance(val, (int, float)) or isinstance(val, bool) or not np.isfinite(val):
             raise ValueError(f"scenario {name!r}: the shift must be a number")
+        if path is None and val != 0:
+            _check_shift_scale(name, s, val, has_abs, median)
         # M10-6: a scenario moves the forecast, and the move comes from somewhere a reader can check.
         if path is None and val == 0:
             raise ValueError(f"scenario {name!r}: a shift of 0 moves nothing; that is the base case. Give the shift the "
@@ -149,6 +212,10 @@ def validate(scenarios: Any, h: int, dates: list[str] | None, median: list[float
         if path is not None and max(abs(float(v)) for v in path) == 0:
             raise ValueError(f"scenario {name!r}: this path is the delivered median; it moves nothing")
         start = _step_of(s.get("start", 1), dates, name, "start")
+        # Round 20261209-093233 (SPX 05ef2566): start 0 for "from now" was refused on every scenario and the lead re-sent all
+        # four with start 1. Step 0 is the last observation; a shift from now starts at the first forecast step.
+        if start == 0 and not isinstance(start, bool):
+            start = 1
         if not isinstance(start, int) or isinstance(start, bool) or not 1 <= start <= h:
             raise ValueError(f"scenario {name!r}: start must be a step from 1 to {h} or a date in the window")
         ramp = s.get("ramp", 1)
@@ -195,12 +262,141 @@ def validate(scenarios: Any, h: int, dates: list[str] | None, median: list[float
     # partition of the outcomes: one that holds nearly all the weight is the base case, which the base forecast already carries.
     if total > MAX_SCENARIO_TOTAL + 1e-9:
         raise ValueError(f"the scenario probabilities add to {total:.2f}, which leaves no base case; keep them at most "
-                         f"{MAX_SCENARIO_TOTAL:.2f} together. A scenario that holds nearly all the weight is the base case the base "
+                         f"{1 - BASE_FLOOR:.2f} together. A scenario that holds nearly all the weight is the base case the base "
                          "forecast already carries: drop it, or lower the weights so the departures from the base add to less")
     names = [s["name"].lower() for s in out]
     if len(set(names)) != len(names):
         raise ValueError("each scenario needs its own name")
     return out
+
+
+def _judged(s: dict) -> bool:
+    return str(s.get("probability_source") or "judgement") == "judgement"
+
+
+def _floor3(x: float) -> float:
+    return float(np.floor(x * 1000 + 1e-9) / 1000)
+
+
+def fitted_probabilities(scen: list[dict]) -> list[float] | None:
+    """Each scenario's probability within the caps: judgement ones cut to the per-scenario cap, then scaled together to the
+    judgement cap and to what the base floor leaves after the market and model prices. None when the priced scenarios alone
+    leave the base case less than the floor (no judgement weight can fix that)."""
+    priced = sum(s["probability"] for s in scen if not _judged(s))
+    if priced > 1 - BASE_FLOOR + 1e-9:
+        return None
+    room = min(JUDGEMENT_CAP, 1 - BASE_FLOOR - priced)
+    cut = [min(s["probability"], JUDGEMENT_BRANCH_CAP) if _judged(s) else s["probability"] for s in scen]
+    held = sum(c for c, s in zip(cut, scen) if _judged(s))
+    k = min(1.0, room / held) if held > 0 else 1.0
+    return [_floor3(c * k) if _judged(s) and (k < 1 or c < s["probability"]) else c for c, s in zip(cut, scen)]
+
+
+def within_caps(out: list[dict], fit: bool = False) -> list[dict]:
+    """The validated scenarios with judgement inside its caps: a lead's call over them is refused with the probabilities that
+    fit; a harness call (fit) has them lowered, each keeping its stated_probability."""
+    fitted = fitted_probabilities(out)
+    if fitted is None:
+        priced = [s for s in out if not _judged(s)]
+        big = max(priced, key=lambda s: s["probability"])
+        head = (f"the market and model scenarios hold {sum(s['probability'] for s in priced):.2f} together, which leaves the "
+                f"base case under {BASE_FLOOR:.0%}; the base case must stay the most likely outcome. ")
+        if big["probability"] > BASE_FLOOR:
+            raise ValueError(head + f"{big['name']!r} is priced at {big['probability']:.0%}, so it is what the base forecast "
+                             "should carry: build it into the base (path_of a candidate that follows it) and give its opposite as "
+                             f"the scenario, at {1 - big['probability']:.3g}")
+        raise ValueError(head + "Keep the priced scenarios that bear most on the target and drop the others, so together they "
+                         f"hold at most {1 - BASE_FLOOR:.2f}")
+    if all(abs(f - s["probability"]) < 1e-9 for f, s in zip(fitted, out)):
+        return out
+    if not fit:
+        raise ValueError(
+            f"judgement probabilities are a prior with no scored record yet, so they are capped: at most "
+            f"{JUDGEMENT_BRANCH_CAP:.2f} each and {JUDGEMENT_CAP:.2f} together, and the base case keeps at least "
+            f"{BASE_FLOOR:.2f} after the market and model prices. Send the same scenarios with these probabilities: "
+            + "; ".join(f"{s['name']} {f:g}" for f, s in zip(fitted, out))
+            + ". Or price a scenario from a market or a model (probability_source 'market' or 'model', with its evidence)")
+    for f, s in zip(fitted, out):
+        if abs(f - s["probability"]) >= 1e-9:
+            s["stated_probability"], s["probability"] = s["probability"], f
+    return out
+
+
+def divergence(quantiles: dict[float, list[float]], scenarios: list[dict], tested: set[str] | None = None,
+               gate: bool = True) -> list[float]:
+    """Each scenario's divergence from the base in nats: the Gaussian KL(scenario || base) at the step where it is largest. The
+    base spread at a step is its 10-90 width over 2.563; a scenario adds its mean shift (none when the centre gate holds it),
+    scales the spread by band_scale and adds the shift's own spread (shift_sd of it, or the whole shift when held)."""
+    q = {float(k): np.asarray(v, float) for k, v in quantiles.items()}
+    median = q[0.5]
+    h = median.size
+    sd0 = (q[0.9] - q[0.1]) / _Z_WIDTH if 0.9 in q and 0.1 in q else np.full(h, np.nan)
+    out = []
+    for s in scenarios:
+        prof = _profile(h, s["start"], s["ramp"], s["end"])
+        if s["kind"] == "path":
+            full = np.asarray(s["shift_path"], dtype=float)
+        else:
+            full = np.full(h, s["shift"]) if s["kind"] == "level" else s["shift"] / 100.0 * median
+        move = prof * full
+        held = held_by_gate(s, tested, gate)
+        scale = 1.0 + (s["band_scale"] - 1.0) * prof
+        ok = np.isfinite(sd0) & (sd0 > 0)
+        if not ok.any():
+            out.append(0.0)
+            continue
+        var1 = (scale * sd0) ** 2 + (move ** 2 if held else (s["shift_sd"] * move) ** 2)
+        mean = np.zeros(h) if held else move
+        kl = np.log(sd0 / np.sqrt(var1)) + (var1 + mean ** 2) / (2 * sd0 ** 2) - 0.5
+        out.append(float(np.max(kl[ok])))
+    return out
+
+
+def within_budget(quantiles: dict[float, list[float]], scenarios: list[dict], tested: set[str] | None = None,
+                  gate: bool = True, fit: bool = False) -> tuple[list[dict], dict[str, Any]]:
+    """The scenarios with the judgement ones inside the divergence budget, and the measure. Over budget, a call from the lead is
+    refused with the probabilities that fit (the bound is linear in them); a harness call has them scaled and says so."""
+    kl = divergence(quantiles, scenarios, tested, gate)
+    spent = sum(s["probability"] * d for s, d in zip(scenarios, kl) if _judged(s))
+    info = {"divergence_nats": round(spent, 4), "budget_nats": DIVERGENCE_BUDGET,
+            "branches": [{"name": s["name"], "probability_source": s.get("probability_source", "judgement"),
+                          "probability": s["probability"], "divergence_nats": round(d, 4)} for s, d in zip(scenarios, kl)]}
+    if spent <= DIVERGENCE_BUDGET + 1e-9:
+        return scenarios, info
+    k = DIVERGENCE_BUDGET / spent
+    fitted = [_floor3(s["probability"] * k) if _judged(s) else s["probability"] for s in scenarios]
+    if any(f <= 0 for f, s in zip(fitted, scenarios) if _judged(s)):
+        fitted = [max(f, 0.001) if _judged(s) else f for f, s in zip(fitted, scenarios)]
+    worst = max((x for x in zip(scenarios, kl) if _judged(x[0])), key=lambda x: x[0]["probability"] * x[1])
+    if not fit:
+        raise ValueError(
+            f"the judgement scenarios move the forecast {spent:.3f} nats from the base (the weighted divergence of each from the "
+            f"base distribution); the budget is {DIVERGENCE_BUDGET} while judgement has no scored record. The largest is "
+            f"{worst[0]['name']!r} ({worst[1]:.2f} nats at {worst[0]['probability']:g}). Send the same scenarios with these "
+            "probabilities: " + "; ".join(f"{s['name']} {f:g}" for f, s in zip(fitted, scenarios))
+            + ", or a smaller shift where the evidence supports one")
+    capped = []
+    for f, s in zip(fitted, scenarios):
+        if abs(f - s["probability"]) >= 1e-9:
+            capped.append({"name": s["name"], "stated": s.get("stated_probability", s["probability"]), "applied": f})
+            s.setdefault("stated_probability", s["probability"])
+            s["probability"] = f
+    info["divergence_nats"] = round(sum(s["probability"] * d for s, d in zip(scenarios, kl) if _judged(s)), 4)
+    info["scaled_to_budget"] = capped
+    for b, s in zip(info["branches"], scenarios):
+        b["probability"] = s["probability"]
+    return scenarios, info
+
+
+def tail_move(base: dict[float, list[float]], mixed: dict[str, list[float]]) -> float:
+    """The largest move of the 10th or 90th percentile, as a share of the base 10-90 width at that step."""
+    b10, b90 = np.asarray(base[0.1], float), np.asarray(base[0.9], float)
+    m10, m90 = np.asarray(mixed["0.1"], float), np.asarray(mixed["0.9"], float)
+    w = b90 - b10
+    ok = np.isfinite(w) & (w > 0)
+    if not ok.any():
+        return 0.0
+    return float(np.max(np.maximum(np.abs(m10 - b10), np.abs(m90 - b90))[ok] / w[ok]))
 
 
 def held_by_gate(s: dict, tested: set[str] | None, gate: bool = True) -> bool:
@@ -260,6 +456,7 @@ def mix(quantiles: dict[float, list[float]], scenarios: list[dict], *, n: int = 
         out[rows] = median[None, :] + spread + shift
         cond = median + prof * applied
         per.append({"name": s["name"], "probability": s["probability"],
+                    **({"stated_probability": s["stated_probability"]} if "stated_probability" in s else {}),
                     "probability_source": s.get("probability_source", "judgement"), "median": cond.tolist(),
                     "last_shift": float((prof * applied)[-1]), "stated_last_shift": float((prof * full)[-1]),
                     "gated": held, "driver": s.get("driver", ""), "start": s["start"], "why": s["why"],

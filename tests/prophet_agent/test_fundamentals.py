@@ -262,7 +262,9 @@ def test_scenarios_that_hold_the_whole_distribution_leave_no_base_case_and_are_r
            {"name": "higher rates", "probability": 0.883, "shift": -2, "evidence": "prediction_markets step 3"}]
     with pytest.raises(ValueError, match="leaves no base case"):
         sc.validate(two, 5, None)
-    two[1]["probability"] = 0.8
+    two[1]["probability"] = 0.3
+    two[1]["probability_source"] = "market"
+    two[1]["evidence"] = "https://kalshi.com/markets/fed"
     assert [s["name"] for s in sc.validate(two, 5, None)] == ["recession", "higher rates"]
 
 

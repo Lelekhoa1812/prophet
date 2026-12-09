@@ -80,66 +80,110 @@ def _direction(raw: Any) -> str | None:
     return None
 
 
-def _findings(raw: Any, domain: str) -> list[dict]:
+def _keep_valid(items: list, parse, label: str, rejected: list | None) -> list[dict]:
+    """Each item parsed on its own. Round 20261209-072935 (GOLD 8df665f9): the lead's last record call carried the central bank
+    buying and mine supply findings (the industrial dimension) with three benchmarks whose figure sat under "target", and the
+    whole call was refused on benchmark 1; the mission ended partial with the industrial dimension uncovered although its
+    research was done. One bad item no longer discards the good ones: the bad ones are named in the result with their reason,
+    and the call is refused only when none of its items is valid (so the lead still learns the rule)."""
+    out, errors = [], []
+    for i, item in enumerate(items, start=1):
+        try:
+            out.append(parse(i, item))
+        except ValueError as exc:
+            errors.append(str(exc))
+    if errors and (rejected is None or not out):
+        raise ValueError(errors[0])
+    if rejected is not None:
+        rejected.extend(f"{label}: {e}" for e in errors)
+    return out
+
+
+def _findings(raw: Any, domain: str, rejected: list | None = None) -> list[dict]:
     if raw is None:
         return []
     if not isinstance(raw, list) or len(raw) > MAX_FINDINGS:
         raise ValueError(f"findings must be a list of at most {MAX_FINDINGS} objects")
     known = set(dfam.family_keys(domain))
-    out = []
-    for i, f in enumerate(raw, start=1):
-        if not isinstance(f, dict):
-            raise ValueError(f"finding {i} must be an object {{family, signal, kind, direction, effect, evidence}}")
-        fam = _family_key(_text(f.get("family"), 40).lower().replace(" ", "_"), known)
-        kind = _text(f.get("kind"), 12).lower()
-        # Round 20261201-221845 (SPX): two record calls failed whole on one finding with kind "model" (a model's probability, read
-        # from a call), and the mission ended partial with "no driver map". A word that names one of the three kinds is read as
-        # it; whether a "tested" finding counts is still decided by its evidence (a call that measured it), not its word.
-        kind = KIND_SYNONYMS.get(kind, kind)
-        if kind not in KINDS:
-            raise ValueError(f"finding {i}: kind must be one of {list(KINDS)}: researched (read in a source), tested "
-                             "(measured against the target: a covariate backtest, a lead-lag or regression test), or "
-                             "benchmark (an official or market forecast of the target)")
-        direction = _direction(f.get("direction"))
-        if direction is None:
-            raise ValueError(f"finding {i}: direction must be one of {list(DIRECTIONS)} (its push on the target); "
-                             "positive reads as up, negative as down, neutral as none, uncertain as mixed")
-        evidence = _text(f.get("evidence"), 300)
-        if len(evidence) < 6:
-            raise ValueError(f"finding {i}: evidence must name where it came from: the URL, dataset or file name, or the "
-                             "run id of the call that found or tested it")
-        signal = _text(f.get("signal"), 120)
-        if not signal:
-            raise ValueError(f"finding {i}: signal must say what was found (for example 'trimmed mean CPI 3.1% y/y, Q3')")
-        rec = {"family": fam, "signal": signal, "kind": kind, "direction": direction,
-               "effect": _text(f.get("effect"), 300), "evidence": evidence}
-        # Mission 19: the validity fields of a driver (size, timing, the evidence against it, what would change the view) are
-        # kept when given; none is required, so a record without them is stored as before.
-        for key in OPTIONAL_FIELDS:
-            if _text(f.get(key), 200):
-                rec[key] = _text(f.get(key), 200)
-        out.append(rec)
+    return _keep_valid(raw, lambda i, f: _finding(i, f, known), "finding", rejected)
+
+
+def _finding(i: int, f: Any, known: set[str]) -> dict:
+    if not isinstance(f, dict):
+        raise ValueError(f"finding {i} must be an object {{family, signal, kind, direction, effect, evidence}}")
+    fam = _family_key(_text(f.get("family"), 40).lower().replace(" ", "_"), known)
+    kind = _text(f.get("kind"), 12).lower()
+    # Round 20261201-221845 (SPX): two record calls failed whole on one finding with kind "model" (a model's probability, read
+    # from a call), and the mission ended partial with "no driver map". A word that names one of the three kinds is read as
+    # it; whether a "tested" finding counts is still decided by its evidence (a call that measured it), not its word.
+    kind = KIND_SYNONYMS.get(kind, kind)
+    if kind not in KINDS:
+        raise ValueError(f"finding {i}: kind must be one of {list(KINDS)}: researched (read in a source), tested "
+                         "(measured against the target: a covariate backtest, a lead-lag or regression test), or "
+                         "benchmark (an official or market forecast of the target)")
+    direction = _direction(f.get("direction"))
+    if direction is None:
+        raise ValueError(f"finding {i}: direction must be one of {list(DIRECTIONS)} (its push on the target); "
+                         "positive reads as up, negative as down, neutral as none, uncertain as mixed")
+    evidence = _text(f.get("evidence"), 300)
+    if len(evidence) < 6:
+        raise ValueError(f"finding {i}: evidence must name where it came from: the URL, dataset or file name, or the "
+                         "run id of the call that found or tested it")
+    signal = _text(f.get("signal"), 120)
+    if not signal:
+        raise ValueError(f"finding {i}: signal must say what was found (for example 'trimmed mean CPI 3.1% y/y, Q3')")
+    rec = {"family": fam, "signal": signal, "kind": kind, "direction": direction,
+           "effect": _text(f.get("effect"), 300), "evidence": evidence}
+    # Mission 19: the validity fields of a driver (size, timing, the evidence against it, what would change the view) are
+    # kept when given; none is required, so a record without them is stored as before.
+    for key in OPTIONAL_FIELDS:
+        if _text(f.get(key), 200):
+            rec[key] = _text(f.get(key), 200)
+    return rec
+
+
+# Round 20261209-072935 (GOLD 8df665f9): the lead wrote {name: "Goldman Sachs", target: "Gold $4,650 by 2027", what, evidence}; the
+# institution and the figure it forecasts were there under other names. These names are read as source and value.
+_BENCH_SOURCE = ("source", "name", "institution", "provider", "publisher")
+_BENCH_VALUE = ("value", "target", "forecast", "level", "estimate", "range")
+
+
+def _first(b: dict, keys: tuple[str, ...]) -> Any:
+    return next((b[k] for k in keys if k in b and not isinstance(b[k], bool) and isinstance(b[k], (int, float, str))
+                 and _text(b[k], 60) != ""), None)
+
+
+def normalise_benchmark(b: Any) -> Any:
+    """The benchmark with its institution under source and its figure under value, read from the other names they come in."""
+    if not isinstance(b, dict):
+        return b
+    out = dict(b)
+    for key, names in (("source", _BENCH_SOURCE), ("value", _BENCH_VALUE)):
+        got = _first(b, names)
+        if got is not None and _first(b, (key,)) is None:
+            out[key] = got
     return out
 
 
-def _benchmarks(raw: Any) -> list[dict]:
+def _benchmark(i: int, b: Any) -> dict:
+    if not isinstance(b, dict):
+        raise ValueError(f"benchmark {i} must be an object")
+    value = _first(b, _BENCH_VALUE)
+    if value is None:
+        raise ValueError(f"benchmark {i}: value must be the forecast it states (a number, or a short range '3.85-4.10')")
+    evidence = _text(b.get("evidence"), 300)
+    if len(evidence) < 6:
+        raise ValueError(f"benchmark {i}: evidence must be the URL or file it was read from")
+    return {"source": _text(_first(b, _BENCH_SOURCE), 80) or "unnamed", "value": _text(value, 60),
+            "what": _text(b.get("what"), 120), "evidence": evidence}
+
+
+def _benchmarks(raw: Any, rejected: list | None = None) -> list[dict]:
     if raw is None:
         return []
     if not isinstance(raw, list) or len(raw) > 12:
         raise ValueError("benchmarks must be a list of at most 12 objects {source, value, what, evidence}")
-    out = []
-    for i, b in enumerate(raw, start=1):
-        if not isinstance(b, dict):
-            raise ValueError(f"benchmark {i} must be an object")
-        value = b.get("value")
-        if isinstance(value, bool) or not isinstance(value, (int, float, str)) or _text(value, 60) == "":
-            raise ValueError(f"benchmark {i}: value must be the forecast it states (a number, or a short range '3.85-4.10')")
-        evidence = _text(b.get("evidence"), 300)
-        if len(evidence) < 6:
-            raise ValueError(f"benchmark {i}: evidence must be the URL or file it was read from")
-        out.append({"source": _text(b.get("source"), 80) or "unnamed", "value": _text(value, 60),
-                    "what": _text(b.get("what"), 120), "evidence": evidence})
-    return out
+    return _keep_valid(raw, _benchmark, "benchmark", rejected)
 
 
 def _probability_source(s: dict, label: str) -> str:
@@ -222,8 +266,20 @@ def coverage(domain: str, findings: list[dict], benchmarks: list[dict], scenario
     if len(scenarios) < minimum["scenarios"]:
         missing.append(f"{minimum['scenarios'] - len(scenarios)} more scenarios with probability and impact")
     untouched = [k for k in dfam.family_keys(domain) if k not in researched]
+    # Mission 20: the depth of each driver, counted from the fields as given; the finish check also traces each size to the
+    # page its finding cites.
+    need = dfam.TRANSMISSION_MINIMUM.get(domain, dfam.TRANSMISSION_MINIMUM["general"])
+    sized = sorted({f["family"] for f in findings if re.search(r"\d", f.get("magnitude", "")) and f.get("lag")})
+    countered = sorted({f["family"] for f in findings if len(f.get("counter", "")) >= 15})
+    if len(sized) < need["sized"]:
+        missing.append(f"size and timing for {need['sized'] - len(sized)} more families: give each finding a magnitude (the push "
+                       "on the target with its basis, read from the source cited) and a lag (when it lands)")
+    if len(countered) < need["countered"]:
+        missing.append(f"counter-evidence for {need['countered'] - len(countered)} more families: counter, the strongest reading or "
+                       "source that argues the other way")
     return {"families_researched": researched, "families_tested": tested, "benchmarks": bench,
-            "scenarios": len(scenarios), "minimum": minimum, "missing": missing, "families_not_covered": untouched}
+            "scenarios": len(scenarios), "minimum": {**minimum, **need}, "missing": missing, "families_not_covered": untouched,
+            "families_sized": sized, "families_countered": countered}
 
 
 def _driver_map(args: dict, _key: str) -> dict[str, Any]:
@@ -256,8 +312,9 @@ def _driver_map(args: dict, _key: str) -> dict[str, Any]:
     if action != "record":
         raise ValueError("action must be plan (families, data and queries for the target) or record (the findings)")
     dom = domain or dfam.detect(target)
-    findings = _findings(args.get("findings"), dom)
-    benchmarks = _benchmarks(args.get("benchmarks"))
+    rejected: list[str] = []
+    findings = _findings(args.get("findings"), dom, rejected)
+    benchmarks = _benchmarks(args.get("benchmarks"), rejected)
     dropped: list[dict] = []
     scenarios = _scenario_notes(args.get("scenarios"), dropped)
     if not findings:
@@ -278,7 +335,9 @@ def _driver_map(args: dict, _key: str) -> dict[str, Any]:
         {"scenarios_not_recorded": [f"{x['name']} {x['probability']:g}" for x in dropped],
          "scenarios_note": "these scenarios were left out because the probabilities of all scenarios must add to at most 1 "
                            "(they are branches of one future); record a risk that can happen alongside the others as a finding "
-                           "of its family, or fold it into one branch, then record again"} if dropped else {})
+                           "of its family, or fold it into one branch, then record again"} if dropped else {}) | (
+        {"items_not_recorded": rejected,
+         "items_note": "the other items were recorded; repair these and record them again"} if rejected else {})
 
 
 def _observe_map(result: dict) -> dict:
@@ -340,16 +399,21 @@ def _scenario_forecast(args: dict, _key: str) -> dict[str, Any]:
     # planner value under the same key is replaced there, so only stored adoptions move a centre.
     tested_raw = args.pop("_tested", None) or []
     tested = {str(t).strip() for t in tested_raw if str(t).strip()} if isinstance(tested_raw, list) else set()
+    # Mission 20: a call the harness makes (a relabelled or re-priced scenario) has its judgement probabilities fitted to the caps
+    # and the divergence budget, and says so; a call from the lead is refused with the probabilities that fit.
+    fit = args.pop("_fit", False) is True
     extra = sorted(set(args) - {"pack", "scenarios", "floor", "title", "unit", "seed"})
     if extra:
         raise ValueError(f"unknown arguments {extra}; allowed: pack, scenarios, floor, title, unit, seed")
     d = _pack_input(args.get("pack"))
     h = len(d["point"])
     dates = d.get("future_dates") if isinstance(d.get("future_dates"), list) and len(d["future_dates"]) == h else None
-    scen = sc.validate(_member_paths(args.get("scenarios"), args.get("pack"), d), h, dates, [float(v) for v in d["point"]])
+    scen = sc.within_caps(sc.validate(_member_paths(args.get("scenarios"), args.get("pack"), d), h, dates,
+                                      [float(v) for v in d["point"]]), fit=fit)
     knots = {0.1: d["q10"], 0.5: d["point"], 0.9: d["q90"]}
     if isinstance(d.get("q30"), list) and len(d["q30"]) == h and isinstance(d.get("q70"), list) and len(d["q70"]) == h:
         knots.update({0.3: d["q30"], 0.7: d["q70"]})
+    scen, budget = sc.within_budget(knots, scen, tested, fit=fit)
     floor = args.get("floor")
     if floor is not None and (not isinstance(floor, (int, float)) or isinstance(floor, bool)):
         raise ValueError("floor must be a number (for example 0 for a rate or a price), or left out")
@@ -358,6 +422,7 @@ def _scenario_forecast(args: dict, _key: str) -> dict[str, Any]:
         raise ValueError("seed must be a whole number")
     mixed = sc.mix(knots, scen, seed=seed, floor=None if floor is None else float(floor), tested=tested)
     title = _text(args.get("title"), 110) or (_text(d.get("title"), 80) + ": with scenarios")
+    judgement = _judgement_weight(scen, mixed, knots, budget)
     note = ("Scenario-weighted forecast: the base pack's distribution with each scenario's shift applied from its start, "
             "weighted by its probability (base case " + f"{100 * mixed['base_case_probability']:.0f}%). "
             + "; ".join((f"{s['name']} {100 * s['probability']:.0f}% ({s['probability_source']}): held, stated "
@@ -383,6 +448,7 @@ def _scenario_forecast(args: dict, _key: str) -> dict[str, Any]:
                             "note": ("the shifts of " + ", ".join(held) + " are held: no driver adopted out of sample backs them, so "
                                      "they widen the range but do not move the centre" if held else
                                      "every shift is backed by an adopted driver; the centre moves by the stated shifts")},
+            "judgement_weight": judgement,
             "base_case_probability": mixed["base_case_probability"], "weighted_last_shift": mixed["weighted_last_shift"],
             "end": {"q10": rows[-1]["q10"], "median": rows[-1]["median"], "q90": rows[-1]["q90"],
                     **({"date": dates[-1]} if dates else {})},
@@ -392,6 +458,60 @@ def _scenario_forecast(args: dict, _key: str) -> dict[str, Any]:
             "files": [{"path": o.path, "sha256": o.sha256, "bytes": o.bytes} for o in pack.outputs],
             "deliverables": "scenario_forecast.png and .svg (chart), .csv and .json (table); this range is now the "
                             "delivered one: quote end.q10 and end.q90 for the range at the end of the horizon"}
+
+
+def fit_scenario_args(args: dict, tested: set[str] | None = None) -> dict:
+    """The scenario_forecast arguments with each judgement probability lowered to what the caps and the divergence budget allow,
+    for a call the harness writes (a relabelled or re-priced scenario), so the stored arguments are the probabilities applied.
+    Arguments that cannot be checked here are returned unchanged; the tool then refuses or fits them itself."""
+    from prophet_agent.forecast import scenarios as sc
+    raw = args.get("scenarios")
+    if not isinstance(raw, list) or not all(isinstance(s, dict) for s in raw):
+        return args
+    try:
+        d = _pack_input(args.get("pack"))
+        h = len(d["point"])
+        dates = d.get("future_dates") if isinstance(d.get("future_dates"), list) and len(d["future_dates"]) == h else None
+        scen = sc.within_caps(sc.validate(_member_paths(raw, args.get("pack"), d), h, dates,
+                                          [float(v) for v in d["point"]]), fit=True)
+        knots = {0.1: d["q10"], 0.5: d["point"], 0.9: d["q90"]}
+        scen, _ = sc.within_budget(knots, scen, tested, fit=True)
+    except Exception:                 # noqa: BLE001 - left for the tool to refuse with its own message
+        return args
+    if len(scen) != len(raw) or all(abs(float(s["probability"]) - float(r.get("probability") or 0)) < 1e-9
+                                    for s, r in zip(scen, raw)):
+        return args
+    return {**args, "scenarios": [{**r, "probability": s["probability"]} for s, r in zip(scen, raw)]}
+
+
+def _judgement_weight(scen: list[dict], mixed: dict, knots: dict, budget: dict) -> dict[str, Any]:
+    """What judgement holds in this run and how far it moves the forecast, written beside the result and into the adjustment
+    ledger, so a scored record can later earn judgement more or less weight (Mission 20, stage zero)."""
+    from prophet_agent.forecast import scenarios as sc
+    judged = [s for s in scen if s.get("probability_source", "judgement") == "judgement"]
+    signs = {(s.get("shift", 0) > 0) - (s.get("shift", 0) < 0) for s in judged if s.get("kind") != "path"}
+    tails = sc.tail_move(knots, mixed["quantiles"])
+    capped = [{"name": s["name"], "stated": s["stated_probability"], "applied": s["probability"]}
+              for s in scen if "stated_probability" in s]
+    out = {"stage": "prior",
+           "judgement_total": round(sum(s["probability"] for s in judged), 4),
+           "base_case": round(mixed["base_case_probability"], 4),
+           "caps": {"base_floor": sc.BASE_FLOOR, "judgement_total": sc.JUDGEMENT_CAP, "judgement_each": sc.JUDGEMENT_BRANCH_CAP},
+           **budget,
+           "tails_moved_share": round(tails, 3),
+           "note": ("judgement probabilities are a prior, not a finding: no scored record of judgement exists yet, so they are "
+                    f"capped (base case at least {sc.BASE_FLOOR:.0%}, judgement at most {sc.JUDGEMENT_CAP:.0%} in total and "
+                    f"{sc.JUDGEMENT_BRANCH_CAP:.0%} each, divergence from the base at most {sc.DIVERGENCE_BUDGET} nats)")}
+    if capped:
+        out["capped"] = capped
+        out["note"] += "; " + ", ".join(f"{c['name']} {c['stated']:g} lowered to {c['applied']:g}" for c in capped)
+    if tails > sc.TAIL_MOVE_SHARE:
+        out["tails_need_reason"] = (f"the 10th or 90th percentile moved by {tails:.0%} of the base 10-90 width; say in the "
+                                    "answer which scenario moves the tail and why")
+    if len(judged) >= 2 and len(signs) == 1:
+        out["one_direction"] = ("every judgement shift points the same way; one-sided judgement is a known bias, so name the "
+                                "evidence for the other side or say none was found")
+    return out
 
 
 def _observe_scenario(result: dict) -> dict:
@@ -456,7 +576,7 @@ SCENARIO_FORECAST_SPEC = {
                    "event risks the history cannot show (a signalled rate move, tariffs, an election, a war, a budget).",
     "args": {
         "pack": "run_id of the forecast_report pack to build on (one series)",
-        "scenarios": "list of 1 to 6 {name, probability (0 to 1; together at most 1), shift (in the series' units, "
+        "scenarios": "list of 1 to 6 {name, probability (0 to 1; together at most 0.5, so the base case stays the most likely outcome; a judgement probability at most 0.10 each and 0.25 together, and the judgement scenarios together may move the forecast at most 0.05 nats from the base), shift (in the series' units, "
                      "for example 0.25) or shift_pct (per cent of the base median, for example -8) or path_of (the name of "
                      "a candidate of the pack's combination, for example 'market_path' or 'vacancy_model': the scenario "
                      "follows that candidate's median path) or hold_at (the value the series holds at from start, for "

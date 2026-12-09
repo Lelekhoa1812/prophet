@@ -484,6 +484,8 @@ def download_to_dataset(source_key: str, params: dict, datasets: DatasetStore, *
     extra_provenance: dict = {}
     if source.body_kind in ("zip", "xlsx"):
         table_bytes = containers.to_csv(downloaded, source.body_kind, canonical.get("series_id"))
+        if canonical.get("column"):
+            table_bytes = containers.select_column(table_bytes, canonical["column"])
         fmt = "csv"
     elif source.body_kind == "dbnomics":
         table_bytes, extra_provenance = dbnomics_csv(downloaded)

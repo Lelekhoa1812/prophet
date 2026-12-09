@@ -137,9 +137,9 @@ DIRECT: tuple[tuple[re.Pattern[str], dict], ...] = (
                 r"natural gas|coal|wheat|maize|corn|soybean|coffee|cocoa|sugar|commodit)", re.I),
      {"source": "world_bank_pink_sheet", "frequency": "M",
       "what": "World Bank Pink Sheet: monthly prices of about 70 commodities in nominal US dollars, 1960 to last month",
-      "call": {"tool": "download_open_data", "args": {"source": "world_bank_pink_sheet", "params": {}}},
-      "read": "sheet 'Monthly Prices': the names are on the row after 'Updated on ...' (for example 'Gold'), the units on "
-              "the next row ('($/troy oz)'), then one row per month with dates like 2026M10 in the first column"}),
+      "call": {"tool": "download_open_data", "args": {"source": "world_bank_pink_sheet", "params": {"column": "Gold"}}},
+      "read": "params.column names one commodity (for example 'Gold', 'Silver', 'Crude oil, Brent'); the file is then two "
+              "columns, date (YYYY-MM) and that price. Without it the file holds about 70 commodities side by side"}),
     # Round 20261129-111603 (AURATE): the only direct hint was the market benchmark, which returns today's target and the
     # implied path, not a history; the planner then took the RBA decision table (A2), 100 irregular dates, as its series.
     (re.compile(r"\b(cash rate|rba|australia(?:'s|n)? (?:official |policy )?interest rate)", re.I),
@@ -160,7 +160,29 @@ DIRECT: tuple[tuple[re.Pattern[str], dict], ...] = (
 
 
 def direct_sources(query: str) -> list[dict]:
-    return [dict(hint) for rx, hint in DIRECT if rx.search(query or "")]
+    out = []
+    for rx, hint in DIRECT:
+        m = rx.search(query or "")
+        if not m:
+            continue
+        hint = json.loads(json.dumps(hint))
+        params = hint["call"]["args"].get("params")
+        if isinstance(params, dict) and "column" in params:
+            column = _COMMODITY_COLUMN.get(m.group(1).lower())
+            if column:
+                params["column"] = column
+            else:                             # "commodity" names no one column
+                params.pop("column")
+        out.append(hint)
+    return out
+
+
+# The Pink Sheet's own column names for the words the direct pattern matches.
+_COMMODITY_COLUMN = {"gold": "Gold", "silver": "Silver", "platinum": "Platinum", "copper": "Copper", "aluminium": "Aluminum",
+                     "aluminum": "Aluminum", "nickel": "Nickel", "zinc": "Zinc", "iron ore": "Iron ore", "crude": "Crude oil, average",
+                     "brent": "Crude oil, Brent", "wti": "Crude oil, WTI", "oil price": "Crude oil, average",
+                     "natural gas": "Natural gas, US", "coal": "Coal, Australian", "wheat": "Wheat, US HRW", "maize": "Maize",
+                     "corn": "Maize", "soybean": "Soybeans", "coffee": "Coffee, Arabica", "cocoa": "Cocoa", "sugar": "Sugar, world"}
 
 
 def search(query: Any, dataset: Any = None, limit: Any = 10) -> dict:

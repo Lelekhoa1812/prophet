@@ -1,0 +1,563 @@
+[
+ {
+  "args": {
+   "goal": "Find Australia's official interest rate (the Reserve Bank of Australia cash rate target) and forecast it over the next 5 years with a range. Search for the drivers that move it, and cite the source of every figure.",
+   "horizon": 60,
+   "source": {
+    "file": "out/rba_cash_rate_series.json",
+    "run_id": "4e49eaf01a5e19167d6b80611dc89540"
+   }
+  },
+  "full": {
+   "adopted": [],
+   "candidates": "with_covariates",
+   "domain": "policy_rate",
+   "drivers": [
+    {
+     "change_corr": 0.109,
+     "data_last": "2026-12-31",
+     "direction": "up",
+     "family": "inflation",
+     "format": "rba",
+     "from": "1990-10-31",
+     "horizon_scored": 30,
+     "id": "GCPIOCPMTMYP",
+     "label": "Australia trimmed-mean inflation, year-ended (quarterly, RBA G1)",
+     "lag_days": 92,
+     "lag_periods": 1,
+     "points": 434,
+     "to": "2026-11-30",
+     "url": "https://www.rba.gov.au/statistics/tables/csv/g1-data.csv",
+     "verdict": {
+      "decision": "no evidence",
+      "fold_diffs": [
+       1.0944,
+       0.3084,
+       0.9668,
+       0.2999,
+       -3.2006,
+       0.082,
+       -0.171
+      ],
+      "folds": 7,
+      "interval_pct": [
+       -11.89,
+       6.96
+      ],
+      "mase_gain_pct": -0.99,
+      "p_value": 0.4688,
+      "pinball_gain_pct": -6.06,
+      "q_value": 0.8594,
+      "wins": 5
+     }
+    },
+    {
+     "change_corr": -0.004,
+     "data_last": "2026-12-31",
+     "direction": "none",
+     "family": "activity",
+     "format": "rba",
+     "from": "1990-10-31",
+     "horizon_scored": 30,
+     "id": "GGDPCVGDPY",
+     "label": "Australia real GDP growth, year-ended (quarterly, RBA H1)",
+     "lag_days": 92,
+     "lag_periods": 1,
+     "points": 434,
+     "to": "2026-11-30",
+     "url": "https://www.rba.gov.au/statistics/tables/csv/h1-data.csv",
+     "verdict": {
+      "decision": "no evidence",
+      "fold_diffs": [
+       0.1097,
+       0.2469,
+       0.7496,
+       3.4582,
+       -2.7521,
+       0.0276,
+       -0.0174
+      ],
+      "folds": 7,
+      "interval_pct": [
+       -8.32,
+       13.77
+      ],
+      "mase_gain_pct": 2.92,
+      "p_value": 0.2969,
+      "pinball_gain_pct": -3.22,
+      "q_value": 0.8594,
+      "wins": 5
+     }
+    },
+    {
+     "change_corr": -0.2,
+     "data_last": "2026-10-16",
+     "direction": "down",
+     "family": "labour_market",
+     "from": "1990-09-30",
+     "horizon_scored": 30,
+     "id": "LRUNTTTTAUM156S",
+     "label": "Australia unemployment rate (monthly, OECD harmonised)",
+     "lag_days": 45,
+     "lag_periods": 1,
+     "points": 435,
+     "to": "2026-11-30",
+     "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=LRUNTTTTAUM156S",
+     "verdict": {
+      "decision": "no evidence",
+      "fold_diffs": [
+       0.9859,
+       0.7043,
+       1.0666,
+       -1.2657,
+       -1.7692,
+       -0.2899,
+       0.0854
+      ],
+      "folds": 7,
+      "interval_pct": [
+       -8.46,
+       6.15
+      ],
+      "mase_gain_pct": -0.8,
+      "p_value": 0.9375,
+      "pinball_gain_pct": -3.14,
+      "q_value": 0.9375,
+      "wins": 4
+     }
+    },
+    {
+     "change_corr": 0.316,
+     "data_last": "2026-11-15",
+     "direction": "up",
+     "family": "financial_conditions",
+     "from": "1990-09-30",
+     "horizon_scored": 30,
+     "id": "IRLTLT01AUM156N",
+     "label": "Australia 10-year government bond yield (monthly, OECD)",
+     "lag_days": 45,
+     "lag_periods": 1,
+     "points": 435,
+     "to": "2026-11-30",
+     "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01AUM156N",
+     "verdict": {
+      "decision": "no evidence",
+      "fold_diffs": [
+       1.6034,
+       0.5358,
+       1.0966,
+       1.3709,
+       -1.5395,
+       0.0739,
+       -0.9137
+      ],
+      "folds": 7,
+      "interval_pct": [
+       -4.54,
+       11.33
+      ],
+      "mase_gain_pct": 3.7,
+      "p_value": 0.4688,
+      "pinball_gain_pct": -2.55,
+      "q_value": 0.8594,
+      "wins": 5
+     }
+    },
+    {
+     "change_corr": 0.452,
+     "data_last": "2026-11-01",
+     "direction": "up",
+     "family": "global_spillover",
+     "from": "1990-09-30",
+     "horizon_scored": 30,
+     "id": "FEDFUNDS",
+     "label": "US federal funds rate (monthly)",
+     "lag_periods": 1,
+     "points": 435,
+     "to": "2026-11-30",
+     "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=FEDFUNDS",
+     "verdict": {
+      "decision": "no evidence",
+      "fold_diffs": [
+       0.905,
+       0.3808,
+       0.6709,
+       -0.3013,
+       -1.0617,
+       -0.1934,
+       -0.2039
+      ],
+      "folds": 7,
+      "interval_pct": [
+       -4.23,
+       4.65
+      ],
+      "mase_gain_pct": 0.33,
+      "p_value": 0.9375,
+      "pinball_gain_pct": -6.9,
+      "q_value": 0.9375,
+      "wins": 3
+     }
+    },
+    {
+     "change_corr": -0.102,
+     "data_last": "2026-11-15",
+     "direction": "down",
+     "family": "activity",
+     "from": "1990-09-30",
+     "horizon_scored": 30,
+     "id": "AUSLOLITOAASTSAM",
+     "label": "Australia OECD composite leading indicator (monthly)",
+     "lag_days": 45,
+     "lag_periods": 1,
+     "points": 435,
+     "to": "2026-11-30",
+     "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=AUSLOLITOAASTSAM",
+     "verdict": {
+      "decision": "no evidence",
+      "fold_diffs": [
+       0.4784,
+       0.4824,
+       1.2732,
+       3.0974,
+       -1.4294,
+       -0.029,
+       -0.1728
+      ],
+      "folds": 7,
+      "interval_pct": [
+       -2.92,
+       15.6
+      ],
+      "mase_gain_pct": 6.14,
+      "p_value": 0.4688,
+      "pinball_gain_pct": -5.95,
+      "q_value": 0.8594,
+      "wins": 4
+     }
+    },
+    {
+     "change_corr": 0.058,
+     "data_last": "2026-10-01",
+     "direction": "none",
+     "family": "financial_conditions",
+     "from": "1990-10-31",
+     "horizon_scored": 30,
+     "id": "QAUR628BIS",
+     "label": "Australia real residential property prices, BIS (quarterly)",
+     "lag_days": 183,
+     "lag_periods": 1,
+     "points": 434,
+     "to": "2026-11-30",
+     "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=QAUR628BIS",
+     "verdict": {
+      "decision": "no evidence",
+      "fold_diffs": [
+       0.6319,
+       0.5049,
+       0.5832,
+       0.7696,
+       -2.4726,
+       0.0127,
+       -0.0021
+      ],
+      "folds": 7,
+      "interval_pct": [
+       -8.81,
+       6.08
+      ],
+      "mase_gain_pct": 0.04,
+      "p_value": 0.375,
+      "pinball_gain_pct": -6.5,
+      "q_value": 0.8594,
+      "wins": 5
+     }
+    },
+    {
+     "change_corr": 0.111,
+     "data_last": "2026-11-15",
+     "direction": "up",
+     "family": "global_spillover",
+     "from": "1992-06-30",
+     "horizon_scored": 30,
+     "id": "CHNLOLITOAASTSAM",
+     "label": "China OECD composite leading indicator (monthly)",
+     "lag_days": 45,
+     "lag_periods": 1,
+     "points": 414,
+     "to": "2026-11-30",
+     "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CHNLOLITOAASTSAM",
+     "verdict": {
+      "decision": "no evidence",
+      "fold_diffs": [
+       -1.5693,
+       1.2595,
+       0.8819,
+       8.9744,
+       -2.7727,
+       0.1326,
+       0.1963
+      ],
+      "folds": 7,
+      "interval_pct": [
+       -7.42,
+       26.33
+      ],
+      "mase_gain_pct": 8.08,
+      "p_value": 0.6875,
+      "pinball_gain_pct": -3.22,
+      "q_value": 0.9375,
+      "wins": 5
+     }
+    },
+    {
+     "change_corr": 0.141,
+     "data_last": "2026-12-01",
+     "direction": "up",
+     "family": "external_trade",
+     "from": "1990-09-30",
+     "horizon_scored": 30,
+     "id": "DCOILBRENTEU",
+     "label": "Brent crude oil price (daily)",
+     "lag_periods": 1,
+     "points": 435,
+     "to": "2026-11-30",
+     "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILBRENTEU",
+     "verdict": {
+      "decision": "no evidence",
+      "fold_diffs": [
+       0.4693,
+       0.424,
+       0.6744,
+       0.522,
+       -1.9016,
+       0.1988,
+       0.0196
+      ],
+      "folds": 7,
+      "interval_pct": [
+       -6.61,
+       5.45
+      ],
+      "mase_gain_pct": 0.67,
+      "p_value": 0.2969,
+      "pinball_gain_pct": -0.36,
+      "q_value": 0.8594,
+      "wins": 6
+     }
+    },
+    {
+     "change_corr": -0.17,
+     "data_last": "2026-12-04",
+     "direction": "down",
+     "family": "financial_conditions",
+     "from": "2006-01-31",
+     "horizon_scored": 15,
+     "id": "DTWEXBGS",
+     "label": "US dollar broad trade-weighted index (daily)",
+     "lag_periods": 1,
+     "points": 251,
+     "to": "2026-11-30",
+     "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DTWEXBGS",
+     "verdict": {
+      "decision": "no evidence",
+      "fold_diffs": [
+       -0.0273,
+       0.8222,
+       0.0647,
+       -0.0731,
+       0.3077,
+       -0.0477,
+       3.0112,
+       -0.6961
+      ],
+      "folds": 8,
+      "interval_pct": [
+       -1.34,
+       14.3
+      ],
+      "mase_gain_pct": 5.36,
+      "p_value": 0.5469,
+      "pinball_gain_pct": 5.3,
+      "q_value": 0.8594,
+      "wins": 4
+     }
+    },
+    {
+     "change_corr": -0.069,
+     "data_last": "2026-12-07",
+     "direction": "none",
+     "family": "geopolitics",
+     "from": "1990-09-30",
+     "horizon_scored": 30,
+     "id": "VIXCLS",
+     "label": "CBOE VIX, S&P 500 30-day implied volatility (daily)",
+     "lag_periods": 1,
+     "points": 435,
+     "to": "2026-11-30",
+     "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=VIXCLS",
+     "verdict": {
+      "decision": "no evidence",
+      "fold_diffs": [
+       1.6696,
+       0.4636,
+       1.0958,
+       -2.1784,
+       -3.9155,
+       0.0208,
+       -0.7712
+      ],
+      "folds": 7,
+      "interval_pct": [
+       -19.96,
+       6.15
+      ],
+      "mase_gain_pct": -6.0,
+      "p_value": 0.8125,
+      "pinball_gain_pct": -8.63,
+      "q_value": 0.9375,
+      "wins": 4
+     }
+    }
+   ],
+   "family": {
+    "adopted": 0,
+    "dropped_by_correction": [],
+    "dropped_by_held_out": [],
+    "expected_false_adoptions_uncorrected": 0.55,
+    "q_limit": 0.1,
+    "tested": 11
+   },
+   "method": "each driver is the mean of its observations in each target period, shifted one period later (known by the end of the period before); the target is cut to the periods the driver covers; TimesFM with the driver as a past covariate is compared with TimesFM alone on the same rolling origins (control lab, Holm-adjusted within a driver, then Benjamini-Hochberg across the drivers tested). change_corr is the correlation of period changes of the target and the lagged driver; direction is its sign where |corr| >= 0.1.",
+   "next": "record each scored driver with driver_map action record (kind 'tested', its family, the verdict and change_corr as the effect, and its url as evidence); a driver with no evidence of gain is reported as tested and dropped",
+   "not_scored": [
+    {
+     "family": "geopolitics",
+     "id": "USEPUINDXM",
+     "label": "US economic policy uncertainty index (monthly)",
+     "reason": "not scored: this scan does not load point-in-time EPU vintages",
+     "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=USEPUINDXM"
+    }
+   ],
+   "place": "Australia",
+   "points": 436,
+   "target": "series",
+   "use": null
+  },
+  "kind": "tool",
+  "result": {
+   "adopted": [],
+   "domain": "policy_rate",
+   "drivers": [
+    "inflation: Australia trimmed-mean inflation, year-ended (quarterly, RBA G1) [GCPIOCPMTMYP], 434 periods 1990-10-31 to 2026-11-30, horizon 30: MASE gain -1.0%, pinball -6.06, wins 5/7, no evidence; change corr 0.109 (up); evidence https://www.rba.gov.au/statistics/tables/csv/g1-data.csv",
+    "activity: Australia real GDP growth, year-ended (quarterly, RBA H1) [GGDPCVGDPY], 434 periods 1990-10-31 to 2026-11-30, horizon 30: MASE gain +2.9%, pinball -3.22, wins 5/7, no evidence; change corr -0.004 (none); evidence https://www.rba.gov.au/statistics/tables/csv/h1-data.csv",
+    "labour_market: Australia unemployment rate (monthly, OECD harmonised) [LRUNTTTTAUM156S], 435 periods 1990-09-30 to 2026-11-30, horizon 30: MASE gain -0.8%, pinball -3.14, wins 4/7, no evidence; change corr -0.2 (down); evidence https://fred.stlouisfed.org/graph/fredgraph.csv?id=LRUNTTTTAUM156S",
+    "financial_conditions: Australia 10-year government bond yield (monthly, OECD) [IRLTLT01AUM156N], 435 periods 1990-09-30 to 2026-11-30, horizon 30: MASE gain +3.7%, pinball -2.55, wins 5/7, no evidence; change corr 0.316 (up); evidence https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01AUM156N",
+    "global_spillover: US federal funds rate (monthly) [FEDFUNDS], 435 periods 1990-09-30 to 2026-11-30, horizon 30: MASE gain +0.3%, pinball -6.9, wins 3/7, no evidence; change corr 0.452 (up); evidence https://fred.stlouisfed.org/graph/fredgraph.csv?id=FEDFUNDS",
+    "activity: Australia OECD composite leading indicator (monthly) [AUSLOLITOAASTSAM], 435 periods 1990-09-30 to 2026-11-30, horizon 30: MASE gain +6.1%, pinball -5.95, wins 4/7, no evidence; change corr -0.102 (down); evidence https://fred.stlouisfed.org/graph/fredgraph.csv?id=AUSLOLITOAASTSAM",
+    "financial_conditions: Australia real residential property prices, BIS (quarterly) [QAUR628BIS], 434 periods 1990-10-31 to 2026-11-30, horizon 30: MASE gain +0.0%, pinball -6.5, wins 5/7, no evidence; change corr 0.058 (none); evidence https://fred.stlouisfed.org/graph/fredgraph.csv?id=QAUR628BIS",
+    "global_spillover: China OECD composite leading indicator (monthly) [CHNLOLITOAASTSAM], 414 periods 1992-06-30 to 2026-11-30, horizon 30: MASE gain +8.1%, pinball -3.22, wins 5/7, no evidence; change corr 0.111 (up); evidence https://fred.stlouisfed.org/graph/fredgraph.csv?id=CHNLOLITOAASTSAM",
+    "external_trade: Brent crude oil price (daily) [DCOILBRENTEU], 435 periods 1990-09-30 to 2026-11-30, horizon 30: MASE gain +0.7%, pinball -0.36, wins 6/7, no evidence; change corr 0.141 (up); evidence https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILBRENTEU",
+    "financial_conditions: US dollar broad trade-weighted index (daily) [DTWEXBGS], 251 periods 2006-01-31 to 2026-11-30, horizon 15: MASE gain +5.4%, pinball 5.3, wins 4/8, no evidence; change corr -0.17 (down); evidence https://fred.stlouisfed.org/graph/fredgraph.csv?id=DTWEXBGS",
+    "geopolitics: CBOE VIX, S&P 500 30-day implied volatility (daily) [VIXCLS], 435 periods 1990-09-30 to 2026-11-30, horizon 30: MASE gain -6.0%, pinball -8.63, wins 4/7, no evidence; change corr -0.069 (none); evidence https://fred.stlouisfed.org/graph/fredgraph.csv?id=VIXCLS"
+   ],
+   "family": {
+    "adopted": 0,
+    "dropped_by_correction": [],
+    "dropped_by_held_out": [],
+    "expected_false_adoptions_uncorrected": 0.55,
+    "q_limit": 0.1,
+    "tested": 11
+   },
+   "method": "each driver is the mean of its observations in each target period, shifted one period later (known by the end of the period before); the target is cut to the periods the driver covers; TimesFM with the driver as a past covariate is compared with TimesFM alone on the same rolling origins (control lab, Holm-adjusted within a driver, then Benjamini-Hochberg across the drivers tested). change_corr is the correlation of period changes of the target and the lagged driver; direction is its sign where |corr| >= 0.1.",
+   "next": "record each scored driver with driver_map action record (kind 'tested', its family, the verdict and change_corr as the effect, and its url as evidence); a driver with no evidence of gain is reported as tested and dropped",
+   "not_scored": [
+    "USEPUINDXM: not scored: this scan does not load point-in-time EPU vintages"
+   ],
+   "place": "Australia",
+   "scored": [
+    {
+     "decision": "no evidence",
+     "direction": "up",
+     "family": "inflation",
+     "id": "GCPIOCPMTMYP",
+     "url": "https://www.rba.gov.au/statistics/tables/csv/g1-data.csv"
+    },
+    {
+     "decision": "no evidence",
+     "direction": "none",
+     "family": "activity",
+     "id": "GGDPCVGDPY",
+     "url": "https://www.rba.gov.au/statistics/tables/csv/h1-data.csv"
+    },
+    {
+     "decision": "no evidence",
+     "direction": "down",
+     "family": "labour_market",
+     "id": "LRUNTTTTAUM156S",
+     "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=LRUNTTTTAUM156S"
+    },
+    {
+     "decision": "no evidence",
+     "direction": "up",
+     "family": "financial_conditions",
+     "id": "IRLTLT01AUM156N",
+     "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IRLTLT01AUM156N"
+    },
+    {
+     "decision": "no evidence",
+     "direction": "up",
+     "family": "global_spillover",
+     "id": "FEDFUNDS",
+     "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=FEDFUNDS"
+    },
+    {
+     "decision": "no evidence",
+     "direction": "down",
+     "family": "activity",
+     "id": "AUSLOLITOAASTSAM",
+     "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=AUSLOLITOAASTSAM"
+    },
+    {
+     "decision": "no evidence",
+     "direction": "none",
+     "family": "financial_conditions",
+     "id": "QAUR628BIS",
+     "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=QAUR628BIS"
+    },
+    {
+     "decision": "no evidence",
+     "direction": "up",
+     "family": "global_spillover",
+     "id": "CHNLOLITOAASTSAM",
+     "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CHNLOLITOAASTSAM"
+    },
+    {
+     "decision": "no evidence",
+     "direction": "up",
+     "family": "external_trade",
+     "id": "DCOILBRENTEU",
+     "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILBRENTEU"
+    },
+    {
+     "decision": "no evidence",
+     "direction": "down",
+     "family": "financial_conditions",
+     "id": "DTWEXBGS",
+     "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DTWEXBGS"
+    },
+    {
+     "decision": "no evidence",
+     "direction": "none",
+     "family": "geopolitics",
+     "id": "VIXCLS",
+     "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=VIXCLS"
+    }
+   ],
+   "target": "series",
+   "use": null
+  },
+  "step": 31,
+  "tool": "driver_scan"
+ }
+]

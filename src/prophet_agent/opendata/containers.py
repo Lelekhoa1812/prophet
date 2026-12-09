@@ -212,3 +212,50 @@ def _xls_csv(body: bytes) -> bytes:
     if not sheets:
         raise ContainerError("the workbook has no sheets")
     return _rows_csv(_best_sheet(sheets))
+
+
+_STAR = re.compile(r"\s*\*+\s*")
+_YM = re.compile(r"^(\d{4})M(\d{2})$")
+
+
+def _bare(name: str) -> str:
+    """A column name without its unit in brackets and footnote stars, lower case: 'Gold ($/troy oz)' -> 'gold'."""
+    return " ".join(_STAR.sub(" ", re.sub(r"\([^)]*\)", " ", name)).lower().split())
+
+
+def select_column(table: bytes, name: str) -> bytes:
+    """The date column and one named column of a wide table, dates like 2026M11 written 2026-11 and rows with no number left
+    out. The name matches a column's name without its unit, exactly first, else as the start of it, else inside it; more than
+    one match, or none, is refused with the names to choose from."""
+    rows = list(csv.reader(io.StringIO(table.decode("utf-8"))))
+    if len(rows) < 2:
+        raise ContainerError("the table has no rows to select a column from")
+    head = rows[0]
+    want = _bare(name)
+    bare = [_bare(h) for h in head]
+    for rule in (lambda b: b == want, lambda b: b.startswith(want), lambda b: want in b):
+        hits = [k for k in range(1, len(head)) if bare[k] and rule(bare[k])]
+        if hits:
+            break
+    if len(hits) != 1:
+        import difflib
+        names = [h for h in head[1:] if h.strip()]
+        near = [head[k] for k in hits] or difflib.get_close_matches(name, names, n=6, cutoff=0.3)
+        raise ContainerError(f"column {name!r} " + ("matches several columns" if hits else "matches no column")
+                             + (": " + "; ".join(near[:8]) if near else "") + ". Give one of these names")
+    k = hits[0]
+    out = [["date", head[k]]]
+    for r in rows[1:]:
+        if len(r) <= k:
+            continue
+        try:
+            float(str(r[k]).replace(",", ""))
+        except ValueError:
+            continue
+        m = _YM.match(str(r[0]).strip())
+        out.append([f"{m.group(1)}-{m.group(2)}" if m else r[0], r[k]])
+    if len(out) < 2:
+        raise ContainerError(f"column {head[k]!r} holds no numbers")
+    buf = io.StringIO()
+    csv.writer(buf).writerows(out)
+    return buf.getvalue().encode("utf-8")

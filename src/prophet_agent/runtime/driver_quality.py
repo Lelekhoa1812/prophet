@@ -122,7 +122,11 @@ def _mentions(line: str, rows: list[dict]) -> list[dict]:
     return named or hit
 
 
-def _verdict_text(rows: list[dict]) -> str:
+def _verdict_text(rows: list[dict], scored: int | None = None) -> str:
+    if not rows:
+        # A claim that names no scored driver, made when the scan adopted none: the scan's own verdict is that none was adopted.
+        return (f"driver scan: none of its {scored} drivers was adopted (none improved the forecast on the corrected test, so "
+                "no driver moved the centre)" if scored else "driver scan: no driver was adopted")
     parts = []
     for r in rows[:3]:
         v = r["verdict"]
@@ -132,17 +136,47 @@ def _verdict_text(rows: list[dict]) -> str:
     return "driver scan, " + "; ".join(parts)
 
 
+# Round 20261209-072935 (AURATE 05825a67, done_verified): "Driver scan tested 10 families; two were adopted as covariates (trimmed-mean
+# inflation, commodities/energy terms-of-trade signal). The rest were researched but not adopted as measured drivers." passed although
+# the scan adopted none: the "not" of the second sentence excused the whole line. Claims are read one sentence at a time. A claim of
+# adoption that names no scored driver is false when the scan adopted none.
+_ADOPT_CLAIM = re.compile(r"\badopted\b|\bimproved (?:the )?(?:forecast|accuracy|MASE|centre|center)|\bkept as (?:a )?covariates?\b|"
+                          r"\bmoved the cent(?:re|er)\b", re.I)
+
+
+def _row_hit(row: str, rows: list[dict]) -> list[dict]:
+    """The scored drivers a table row is about: those named in its leading cells (dimension, driver, reading). The same round:
+    the commodities row's channel cell said "upside inflation risk", and the inflation driver's verdict was written into the
+    commodities row. A family named in a later cell (the channel, the effect) is not the row's driver."""
+    cells = [c for c in row.strip().strip("|").split("|") if c.strip()]
+    for cell in cells[:3]:
+        if _WIN.search(cell) and not _mentions(cell, rows):
+            break                                     # the claim cell: what follows describes, it does not name
+        hit = _mentions(cell, rows)
+        if hit:
+            return hit
+    return []
+
+
 def _false_win_lines(answer: str, history: Any) -> list[tuple[str, list[dict]]]:
     rows = scan_rows(history)
     if not rows:
         return []
+    none_adopted = not any(r["verdict"].get("decision") == "adopt" for r in rows)
     out = []
     for line in prose(answer).splitlines():
-        if not _WIN.search(line) or _NEG.search(line):
-            continue
-        hit = _mentions(line, rows)
-        if hit and not any(r["verdict"].get("decision") == "adopt" for r in hit):
-            out.append((line, hit))
+        table = line.lstrip().startswith("|")
+        units = [line] if table else re.split(r"(?<=[.;])\s+", line)
+        for unit in units:
+            if not _WIN.search(unit) or _NEG.search(unit):
+                continue
+            hit = _row_hit(unit, rows) if table else _mentions(unit, rows)
+            if hit and not any(r["verdict"].get("decision") == "adopt" for r in hit):
+                out.append((line, hit))
+                break
+            if not hit and none_adopted and _ADOPT_CLAIM.search(unit):
+                out.append((line, []))
+                break
     return out
 
 
@@ -154,7 +188,8 @@ def check_driver_test_claims(answer: str, history: Any) -> dict | None:
     if not bad:
         return _check("driver_claims_match_scan", True, "no driver is called a winner that the stored scan did not adopt",
                       CLAIM_SEVERITY)
-    detail = "; ".join(f"'{line.strip()[:110]}' but the stored {_verdict_text(hit)}" for line, hit in bad[:3])
+    scored = len(scan_rows(history))
+    detail = "; ".join(f"'{line.strip()[:110]}' but the stored {_verdict_text(hit, scored)}" for line, hit in bad[:3])
     return _check("driver_claims_match_scan", False,
                   "the answer says a driver won or improved the forecast where the stored driver scan did not adopt it: " + detail
                   + ". State the stored verdict (tested, no effect on the centre) and keep a driver's channel and direction as "
@@ -166,13 +201,15 @@ def fix_driver_test_claims(answer: str, history: Any) -> str:
     bad = {line: hit for line, hit in _false_win_lines(answer, history)}
     if not bad:
         return answer
+    scored = len(scan_rows(history))
+    none_adopted = not adopted_driver_ids(history) and not any(r["verdict"].get("decision") == "adopt" for r in scan_rows(history))
     out = []
     for line in (answer or "").split("\n"):
         hit = bad.get(line)
         if hit is None:
             out.append(line)
             continue
-        text = _verdict_text(hit)
+        text = _verdict_text(hit, scored)
         if line.lstrip().startswith("|"):
             cells = line.split("|")
             idx = [i for i, c in enumerate(cells) if _WIN.search(c) and not _NEG.search(c)]
@@ -181,6 +218,13 @@ def fix_driver_test_claims(answer: str, history: Any) -> str:
             for i in idx:
                 cells[i] = f" Tested: {text} "
             out.append("|".join(cells))
+        elif none_adopted:
+            # The scan adopted no driver: the line's account of which were adopted is replaced whole, so no "the rest were not"
+            # is left pointing at a claim that was taken out.
+            lead = re.match(r"^\s*(?:[-*\u2022]\s+|\d+\.\s+)?", line).group(0)
+            named = f" ({text.removeprefix('driver scan, ')})" if hit else ""
+            out.append(f"{lead}Driver scan: {scored} drivers were scored against the target and none was adopted, because none "
+                       f"improved the forecast on the corrected test{named}; no driver moved the centre.")
         else:
             sents = re.split(r"(?<=[.;])\s+", line)
             keep = [s if not (_WIN.search(s) and not _NEG.search(s)) else f"Tested: {text}." for s in sents]
@@ -422,6 +466,178 @@ def depth_gaps(domain: str, quantified: set[str], researched: list[str]) -> list
     return out
 
 
+# ---------------------------------------------------------------------------------------------------- transmission
+# Mission 20 (round 20261209-072935, live on 2664800): 6 of 113 recorded findings carried a magnitude, none a lag, none
+# counter-evidence. A driver that names a direction and a channel but no size, no timing and nothing against it cannot be weighed
+# against the others, and the reader cannot tell a strong push from a footnote.
+_UNIT = re.compile(r"\bbp\b|basis points?|\bpp\b|percentage points?|%|per ?cent|\$|\bUSD\b|elasticit\w*|coefficient|\bbeta\b|"
+                   r"points?\b|tonnes?|\bt\b|\bx\b|times\b|sigma|standard deviations?", re.I)
+_TIMING = re.compile(r"\b(?:within|after|over|lag\w*|lead\w*|months?|quarters?|years?|weeks?|days?|immediate\w*|"
+                     r"by (?:19|20)\d\d|next \w+|meetings?|seasons?|matchdays?)\b", re.I)
+_YEAR = re.compile(r"^(?:19|20)\d\d$")
+
+
+def _size_text(f: dict) -> str:
+    """The size the record gives in its magnitude field. A figure in the effect is not read as the size: live records put a
+    threshold or a past move there ("clubs over 85% face penalties"), which says nothing of how far the driver pushes the target."""
+    return str(f.get("magnitude") or "")
+
+
+def sized(f: dict, texts: list[str]) -> bool:
+    """A finding whose push is sized and timed: a figure with its unit or basis, a lag or timing, and a figure of the size that
+    the call holding its evidence printed (so a size from memory does not count)."""
+    from prophet_agent.runtime.prediction_quality import _traced
+    size = _size_text(f)
+    nums = [n for n in re.findall(r"\d+(?:\.\d+)?", size) if not _YEAR.match(n) and n not in ("0", "1")]
+    if not nums or not _UNIT.search(size) or not (f.get("lag") or _TIMING.search(size)):
+        return False
+    held = [t for t in texts if _traced(str(f.get("evidence") or ""), [t])]
+    return any(re.search(rf"(?<![\d.]){re.escape(n)}(?![\d])", t) for n in nums for t in held)
+
+
+def countered(f: dict) -> bool:
+    return len(str(f.get("counter") or "").strip()) >= 15
+
+
+def transmission(history: Any, goal: str = "") -> dict | None:
+    """The traced findings that are sized and timed, and those with counter-evidence, against the domain's minimum."""
+    from prophet_agent.research import driver_families as dfam
+    from prophet_agent.runtime.prediction_quality import driver_state
+    st = driver_state(history, goal)
+    good = [f for f in st["good"] if not is_empty_finding(f)]
+    if not good:
+        return None
+    domain = st["domain"]
+    need = dfam.TRANSMISSION_MINIMUM.get(domain, dfam.TRANSMISSION_MINIMUM["general"])
+    size_ok = [f for f in good if sized(f, st["texts"])]
+    counter_ok = [f for f in good if countered(f)]
+    return {"domain": domain, "need": need, "findings": len(good), "sized": size_ok, "countered": counter_ok,
+            "families_sized": sorted({f["family"] for f in size_ok}),
+            "families_countered": sorted({f["family"] for f in counter_ok}),
+            "untraced_sizes": [f["family"] for f in good if _size_text(f) and not sized(f, st["texts"])]}
+
+
+TRANSMISSION_SEVERITY = "warn"     # measured first (as scenario_depth was); promoted once a live round meets it
+
+
+def check_transmission(history: Any, goal: str = "") -> dict | None:
+    """Driver families whose push on the target is sized, timed and traced, and families with counter-evidence."""
+    t = transmission(history, goal)
+    if t is None:
+        return None
+    gaps = []
+    if len(t["families_sized"]) < t["need"]["sized"]:
+        gaps.append(f"{len(t['families_sized'])} of {t['need']['sized']} families have a sized and timed push traced to the page "
+                    f"they cite ({', '.join(t['families_sized']) or 'none'})"
+                    + (f"; sizes not found in their cited page: {', '.join(dict.fromkeys(t['untraced_sizes']))}"
+                       if t["untraced_sizes"] else ""))
+    if len(t["families_countered"]) < t["need"]["countered"]:
+        gaps.append(f"{len(t['families_countered'])} of {t['need']['countered']} families state the strongest evidence against "
+                    f"them ({', '.join(t['families_countered']) or 'none'})")
+    if not gaps:
+        return _check("driver_transmission", True,
+                      f"{len(t['families_sized'])} families sized and timed from their sources, {len(t['families_countered'])} "
+                      "with counter-evidence", TRANSMISSION_SEVERITY)
+    return _check("driver_transmission", False,
+                  "the drivers name directions and channels without enough size, timing or evidence against them: "
+                  + "; ".join(gaps) + ". Read the size of each main driver's push from a source (an elasticity, a policy rule, a "
+                  "past episode), with when it lands, and the strongest reading that argues the other way; record them in "
+                  "driver_map as magnitude, lag and counter", TRANSMISSION_SEVERITY)
+
+
+def _cell(text: Any, n: int) -> str:
+    return re.sub(r"\s+", " ", str(text or "")).replace("|", "/").strip()[:n]
+
+
+def transmission_table(history: Any, goal: str = "") -> list[str]:
+    """Rows of the sized and countered findings, every cell a stored field of a traced record."""
+    t = transmission(history, goal)
+    if t is None:
+        return []
+    from prophet_agent.research import driver_families as dfam
+    rows, seen = [], set()
+    for f in t["sized"] + [f for f in t["countered"] if f not in t["sized"]]:
+        key = (f["family"], f["signal"])
+        if key in seen:
+            continue
+        seen.add(key)
+        size = _cell(_size_text(f), 90) if f in t["sized"] else "not sized from a source"
+        rows.append(f"| {f['family'].replace('_', ' ')} | {dfam.dimension_of(f['family'])} | {f['direction']} | {size} | "
+                    f"{_cell(f.get('lag'), 50) or '-'} | {_cell(f.get('counter'), 110) or '-'} | {_cell(f['evidence'], 60)} |")
+    if not rows:
+        return []
+    return ["", "How the main drivers act on the target (from the driver records; a size counts only when the page cited prints it):",
+            "", "| Family | Dimension | Push | Size and basis | Timing | Evidence against | Source |",
+            "|---|---|---|---|---|---|---|"] + rows[:10]
+
+
+# ---------------------------------------------------------------------------------------------------- the driver table
+# Round 20261209-093233 (EPL 6992a2ab, done_verified): the "Drivers by dimension" table held "Xabi Alonso pressure ... Not a PL club
+# but signals tactical trend; no direct PL impact" and "Coaching background link ... Shared philosophy may affect tactical
+# approaches | none", rows that say they do not act on the target, and "| Management| Management | Manager changes |", a row with one
+# cell more than its header. A row that says it has no effect is padding, not a driver: it is left out and named in one line.
+_NO_EFFECT = re.compile(r"\bno (?:direct |material |measurable )?(?:\w+ )?(?:impact|effect|bearing)\b(?! on (?:the )?(?:\w+ )?"
+                        r"(?:range|band|uncertainty))|\bnot an? (?:PL|EPL|Premier League|league|\w+ League) (?:club|team|side)\b|"
+                        r"\bdoes not (?:affect|act on|move) the (?:target|forecast|title race|outcome)\b", re.I)
+
+
+def _cells(row: str) -> list[str]:
+    return row.strip().strip("|").split("|")
+
+
+def tidy_driver_tables(answer: str) -> str:
+    """The answer with padding rows left out of its driver tables and a duplicated cell merged where a row has one cell more
+    than its header. Only tables whose header names a driver and a channel or direction are touched; code-written blocks are not."""
+    if not answer:
+        return answer
+    body, tail = answer, ""
+    cut = len(answer)
+    for h in _CODE_BLOCKS:
+        i = answer.find(h)
+        if 0 <= i < cut:
+            cut = i
+    body, tail = answer[:cut], answer[cut:]
+    lines = body.split("\n")
+    out: list[str] = []
+    header_n = 0
+    in_table = False
+    dropped: list[str] = []
+    for i, line in enumerate(lines):
+        if not line.lstrip().startswith("|"):
+            if in_table and dropped:
+                out.append("")
+                out.append("_Left out of the driver table because their own rows say they do not act on the target: "
+                           + "; ".join(dropped[:6]) + "._")
+                dropped = []
+            in_table = False
+            out.append(line)
+            continue
+        nxt = lines[i + 1] if i + 1 < len(lines) else ""
+        if not in_table and re.match(r"^\s*\|[\s:|-]+\|\s*$", nxt):
+            in_table = bool(re.search(r"\bdriver\b", line, re.I) and re.search(r"\bchannel\b|\bdirection\b", line, re.I))
+            header_n = len(_cells(line))
+            out.append(line)
+            continue
+        if not in_table or re.match(r"^\s*\|[\s:|-]+\|\s*$", line):
+            out.append(line)
+            continue
+        cells = _cells(line)
+        if len(cells) == header_n + 1:
+            dup = next((k for k in range(len(cells) - 1) if cells[k].strip() and cells[k].strip() == cells[k + 1].strip()), None)
+            if dup is not None:
+                cells = cells[:dup] + cells[dup + 1:]
+                line = "|" + "|".join(cells) + "|"
+        if _NO_EFFECT.search(line):
+            named = next((c.strip() for c in cells[1:3] if c.strip()), cells[0].strip())
+            dropped.append(named[:60])
+            continue
+        out.append(line)
+    if in_table and dropped:
+        out += ["", "_Left out of the driver table because their own rows say they do not act on the target: "
+                + "; ".join(dropped[:6]) + "._"]
+    return "\n".join(out) + tail
+
+
 # ---------------------------------------------------------------------------------------------------- scenarios
 _BASE_RATE = re.compile(r"base rate|reference class|outside view|historical(?:ly)?|since (?:19|20)\d\d|\b\d+ of (?:the last )?\d+\b|"
                         r"\b\d+ out of \d+\b|\d+(?:\.\d+)?\s*%\s*of (?:months|years|meetings|seasons|windows|the time|quarters)|"
@@ -504,6 +720,10 @@ def view_block(history: Any, goal: str = "") -> str:
                      + f", regime {r.get('regime')} |")
     if table:
         lines += ["| Driver family or index | Dimension | Evidence grade | Stored result |", "|---|---|---|---|"] + table
+    try:
+        lines += transmission_table(history, goal)
+    except Exception:                  # noqa: BLE001 - a view block must not break a finish
+        pass
     for h in reversed(_flat(history)):
         res = _ok_result(h, "recession_probability")
         if not isinstance(res, dict):
