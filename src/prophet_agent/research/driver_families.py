@@ -290,6 +290,15 @@ def gap_families(goal: str, domain: str, dim: str) -> list[dict]:
     return [f for f in plan(goal, domain)["families"] if DIMENSION.get(f["family"]) == dim]
 
 
+# Round 20261210-085241 (SPX 586122d2): three dimension researchers ran at once and one downloaded five Geopolitical Risk CSVs; the
+# mission holds ten files for every agent (the request allows ten), so the lead's own download, a later dimension's and the pack's
+# own files were refused and the run ended partial. A researcher reads a table with web_fetch or find_in_page and downloads only a
+# file whose rows it must keep.
+FILE_BUDGET = ("Download at most two files in all: the mission holds ten files for every researcher and the lead together, and a "
+               "file added here can stop another dimension, the chart or the pack from being saved. Read a table with web_fetch or "
+               "find_in_page, and download a file only when its rows must be kept.")
+
+
 def dimension_brief(goal: str, domain: str, dim: str) -> dict | None:
     """The task, deliverable and constraints of a researcher that covers one uncovered dimension. Each family is named with
     its what, data and first queries (the same material the lanes get), and the record call it must make, in the words the
@@ -309,7 +318,7 @@ def dimension_brief(goal: str, domain: str, dim: str) -> dict | None:
             "deliverable": "for each family: its dated facts and figures, each with the URL it came from; the driver_map record's "
                            "run id; and the families you could not find, with what you searched",
             "constraints": "Do not forecast and do not analyse data files. Record only figures a fetched passage contains. Stop "
-                           "when each family has two dated findings or its sources are exhausted."}
+                           "when each family has two dated findings or its sources are exhausted. " + FILE_BUDGET}
 
 
 # Mission 20: a search that surfaces a published size of each family's push on the target, per family. The phrasings are those

@@ -547,3 +547,17 @@ third. Ship-gate count: 0 of 3. Only the third round's missions were still in th
   ratio is a rule's number and is skipped. Replayed: fails on the committed code, passes now.
 - Not changed: a month-first date with a day ("Dec 31, 2026") now has the month scope that the day-first form ("31 Dec 2026")
   already had, so the two orders agree; neither matches a bare-year contract.
+
+## Round 20261210-085241 on f10d49d: 3 of 4
+
+AURATE, EPL and GOLD verified. SPX 586122d2 partial; the fourth SPX partial in four rounds on this sha. The next round (09:33) serves
+617c750, which has the three false-positive repairs above but not the change below.
+
+- SPX 586122d2: dimension research did not close. `download_open_data` was refused five times with "this mission already holds 10
+  files". The ten files are the request's limit and are shared by the lead and every researcher. One delegated researcher had
+  downloaded five Geopolitical Risk CSVs (monthly, daily, event type, country), others FRED fiscal series and SPY holdings
+  tables, so the lead's own download, the concentration family's and later ones were refused, and the volatility family
+  ended with one dated finding. Since D5 the dimension researchers run three at once, so they now race for the same ten files.
+  The dimension brief now tells each researcher to download at most two files and to read tables with `web_fetch` or
+  `find_in_page`. Not measured yet: it takes a round.
+- SPX unverified '1.12%' is not in the stored answer text and could not be traced; not repaired.

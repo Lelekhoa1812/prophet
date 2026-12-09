@@ -462,3 +462,10 @@ def test_a_series_length_in_years_is_a_difference_of_two_stored_dates():
     assert "155" not in grounding.unverified("The series is non-stationary, trending upward over 155 years.", hist, "g")
     assert "99" in grounding.unverified("The series is non-stationary, trending upward over 99 years.", hist, "g")
     assert "155" in grounding.unverified("The series is non-stationary, trending upward over 155 years.", [], "g")
+
+
+def test_a_dimension_researcher_is_told_how_many_files_it_may_download():
+    """Round 20261210-085241 (SPX): one researcher took five of the mission's ten files; the lead's and the others' were refused."""
+    from prophet_agent.research import driver_families as dfam
+    brief = dfam.dimension_brief("Find the S&P 500 index from the series", "equity_index", "economic")
+    assert brief is not None and "at most two files" in brief["constraints"] and "ten files" in brief["constraints"]
