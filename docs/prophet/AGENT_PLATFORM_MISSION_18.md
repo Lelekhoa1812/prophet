@@ -509,3 +509,18 @@ centre shift and the failure cache but none of the later repairs.
   and the evidence given. This one is a real gap, not a false positive. The unverified 52.1 was a GPR reading that
   `risk_regime` marked as not measured, so grounding was right.
 - The loop's dimension researchers run side by side from e7fbb33, so this round did not measure that change.
+
+## Round 20261209-212919 on e7fbb33: 2 of 4
+
+EPL and SPX done and verified. AURATE and GOLD partial. Ship-gate count: 0 of 3.
+
+- AURATE b994aeeb, `answer_band_matches_pack`: the answer gave the first-step range (4.60% to 5.08%) and then the same range
+  at the five-year horizon. The pack ends at 1.75 to 7.57. The mechanical fix rewrote the first range it found, which was
+  the first step, so the five-year figure was never corrected. The fix now skips a pair whose own clause names the first
+  step. Replayed on the stored answer: the check goes from failing to passing, and the first-step range is kept.
+- GOLD 8fdcfdf5, `market_probability_traced`: a scenario labelled "market" at 0.3 cited Kalshi's January 2027 "Above 4.25%"
+  contract, which is a different event and horizon from "rate below 4.0% by mid-2027". The strict label check refused it as
+  designed. No code change; the scenario should be priced as judgement.
+- Parallel dimension researchers ran in every mission of this round (three at once), so D5 is measured: the first backtest
+  came 22 to 33 minutes in (AURATE 22, SPX 33, GOLD 26; EPL had none), against 52 to 82 minutes in round 212919's
+  predecessors (fca6c8c3, 58e0f576, 0a04c609). The measure is from the first ledger write to the first completed backtest.

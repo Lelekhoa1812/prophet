@@ -330,6 +330,22 @@ def _like(token: str, value: float) -> str:
     return f"{value:,.{dec}f}" if "," in token else f"{value:.{dec}f}"
 
 
+# Named for the first step only: "the next year" or "the current range" are the whole horizon, not its first step.
+_FIRST_STEP = re.compile(r"\b(?:first (?:step|period|month|quarter)|next (?:step|period|month|quarter)|one-month|one month|"
+                         r"month ahead|near-term)\b", re.I)
+
+
+def _first_step(sentence: str, pair: Any) -> bool:
+    """True when the range in ``pair`` is named for the first step, not the end of the horizon.
+
+    Live (AURATE b994aeeb, round 20261209-212919): the answer said "a 10-90% range of 4.60% to 5.08% at the first step and
+    4.60% to 5.08% at the five-year horizon". The pack ends at 1.75 to 7.57. replace_band took the first pair, so the first step
+    was rewritten to the end's range and the five-year range was never corrected."""
+    lead = re.split(r" and |;", sentence[max(0, pair.start() - 40):pair.start()])[-1]
+    tail = re.split(r" and |,|;|\.(?!\d)", sentence[pair.end():pair.end() + 40], maxsplit=1)[0]
+    return bool(_FIRST_STEP.search(lead) or _FIRST_STEP.search(tail))
+
+
 def replace_band(answer: str, history: Any) -> str:
     """The answer with its first stated range replaced by the delivered pack's end-of-horizon 10th and 90th percentiles.
 
@@ -343,7 +359,7 @@ def replace_band(answer: str, history: Any) -> str:
     lo, hi = band
     for m in re.finditer(r"(?:[^.\n]|\.(?=\d))+[.\n]?", text):          # a decimal point does not end a sentence
         sent = m.group(0)
-        pair = next(_value_pairs(sent), None) if _RANGE_WORD.search(sent) else None
+        pair = next((p for p in _value_pairs(sent) if not _first_step(sent, p)), None) if _RANGE_WORD.search(sent) else None
         if not pair:
             continue
         a, b = pair.span(1), pair.span(2)

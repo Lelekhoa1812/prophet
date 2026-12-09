@@ -390,3 +390,20 @@ def test_driver_transmission_names_the_numbers_and_evidence_it_could_not_trace()
     assert "commodities_energy" in text and "0.25, 0.5 is not in the text of 'sub-agent a16 report, source S115'" in text
     assert "URL or step" in text
     assert dq._untraced_text({"untraced_sizes": ["a", "b"]}) == "a, b"       # records without detail keep the old wording
+
+
+def test_the_end_of_horizon_range_is_replaced_not_the_first_step_range(monkeypatch):
+    from prophet_agent.runtime import prediction_quality as pq
+    monkeypatch.setattr(pq, "_delivered_band", lambda h: (1.747, 7.569))
+    text = ("The RBA cash rate target is forecast with a 10-90% range of **4.60% to 5.08%** at the first step and "
+            "**4.60% to 5.08%** at the five-year horizon.")
+    out = pq.replace_band(text, [])
+    assert "4.60% to 5.08%** at the first step" in out
+    assert "1.75" in out and "7.57" in out and out.count("4.60% to 5.08%") == 1
+
+
+def test_a_range_over_the_next_year_is_not_a_first_step_range(monkeypatch):
+    from prophet_agent.runtime import prediction_quality as pq
+    monkeypatch.setattr(pq, "_delivered_band", lambda h: (1.747, 7.569))
+    out = pq.replace_band("Over the next year the range is 3.0% to 4.0%.", [])
+    assert out == "Over the next year the range is 1.7% to 7.6%."
