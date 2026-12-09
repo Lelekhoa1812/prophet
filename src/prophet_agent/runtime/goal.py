@@ -1251,6 +1251,7 @@ def _harness_plan(goal: str, history: list[dict], tools: dict[str, Tool],
     return None
 
 
+DIMENSION_PARALLEL = 3      # dimension researchers started together by one harness step
 DIMENSION_AFTER_CALLS = 8   # successful calls of the lead before an uncovered driver dimension gets a researcher of its own
 
 
@@ -1281,6 +1282,7 @@ def _dimension_step(goal: str, history: list[dict], tools: dict[str, Tool], kind
     for h in history:
         if h.get("kind") == "subagent" and str(h.get("auto", "")).startswith("dimension:"):
             lanes.setdefault(h["auto"], []).append(h)
+    batch: list[dict] = []
     for dim, _fams in dfam.dimension_gaps(domain, researched):
         key = "dimension:" + dim
         sent, retried = lanes.get(key, []), lanes.get(key + "#retry", [])
@@ -1307,12 +1309,24 @@ def _dimension_step(goal: str, history: list[dict], tools: dict[str, Tool], kind
         allowed = [t for t in dfam.DIMENSION_TOOLS if t in tools and not (note and t in FETCH_TOOLS)]
         if note:
             allowed += [t for t in ("read_observation", "sandbox_python") if t in tools and t not in allowed]
-        return {"action": "delegate", "auto": auto, "agent_type": "researcher",
-                "tools": allowed,
-                "rationale": f"the forecast has no traced research in its {dim} dimension after {DIMENSION_AFTER_CALLS} calls; "
-                             "a researcher of its own covers it and records what it finds",
-                **brief}
-    return None
+        batch.append({"auto": auto, "agent_type": "researcher", "tools": allowed, "dim": dim, **brief})
+        if len(batch) >= DIMENSION_PARALLEL:
+            break
+    if not batch:
+        return None
+    first = batch[0]
+    plan = {"action": "delegate", "auto": first["auto"], "agent_type": "researcher", "tools": first["tools"],
+            "rationale": f"the forecast has no traced research in its {first['dim']} dimension after {DIMENSION_AFTER_CALLS} "
+                         "calls; a researcher of its own covers it and records what it finds",
+            **{k: v for k, v in first.items() if k not in ("auto", "agent_type", "tools", "dim")}}
+    if len(batch) > 1:
+        # Audit 2026-12-09 (D5): the dimension researchers ran one after another, 45 minutes of a 70 to 90 minute run before the
+        # lead's own analysis began. Up to DIMENSION_PARALLEL start together; each keeps its own tag so each fires once.
+        plan["tasks"] = [{k: v for k, v in b.items() if k != "dim"} for b in batch]
+        plan["rationale"] = (f"the forecast has no traced research in its {', '.join(b['dim'] for b in batch)} dimensions after "
+                             f"{DIMENSION_AFTER_CALLS} calls; a researcher of its own for each runs at the same time and "
+                             "records what it finds")
+    return plan
 
 
 TARGET_TOOLS = ("backtest_series", "timesfm_forecast", "control_lab", "forecast_report")
@@ -3392,6 +3406,16 @@ def partial_report(history: list[dict], why: str, assessment: str = "", draft: s
     return "\n\n".join(parts)
 
 
+def _tag_auto(delegated: list[dict], plan: dict) -> None:
+    """Marks each sub-agent record the harness started with the trigger that started it: the task's own tag when the plan
+    sent several at once (the dimension researchers), else the plan's."""
+    tasks = plan.get("tasks") if isinstance(plan.get("tasks"), list) else []
+    for k, d in enumerate(delegated):
+        if d.get("kind") == "subagent":
+            own = tasks[k].get("auto") if k < len(tasks) and isinstance(tasks[k], dict) else None
+            d["auto"] = own or plan["auto"]
+
+
 def _specs(plan: dict) -> list[dict]:
     """The delegations in a plan: ``tasks`` (parallel) or the single ``task`` with its optional fields."""
     keys = ("task", "agent_type", "deliverable", "constraints", "tools", "resume", "name", "why", "done_when")
@@ -4545,9 +4569,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         elif plan["action"] == "delegate":
             delegated = _delegate(ctx, brain, plan, tools, cfg, context, history)
             if plan.get("auto"):
-                for d in delegated:
-                    if d.get("kind") == "subagent":
-                        d["auto"] = plan["auto"]      # started by the harness, so each trigger fires once
+                _tag_auto(delegated, plan)      # started by the harness, so each trigger fires once
             history.extend(delegated[:-1])
             obs = delegated[-1]
         else:

@@ -327,3 +327,47 @@ def test_a_refitted_scenario_keeps_what_was_stated():
     ft = importlib.import_module("prophet_agent.tools.fundamentals_tool")
     src = __import__("inspect").getsource(ft.fit_scenario_args)
     assert '"stated_probability": s["stated_probability"]' in src
+
+
+def test_uncovered_dimensions_start_together_each_with_its_own_tag():
+    from prophet_agent.runtime import goal as g
+    from prophet_agent.research import driver_families as dfam
+    goal = "Find the S&P 500 index from public sources and forecast it month by month over the next 2 years"
+    tools = {n: object() for n in (*dfam.DIMENSION_TOOLS, "read_observation", "sandbox_python")}
+    calls = [{"kind": "tool", "tool": "official_series", "args": {}, "result": {}} for _ in range(g.DIMENSION_AFTER_CALLS)]
+    plan = g._dimension_step(goal, calls, tools, set())
+    assert plan["action"] == "delegate" and len(plan["tasks"]) == g.DIMENSION_PARALLEL
+    autos = [t["auto"] for t in plan["tasks"]]
+    assert len(set(autos)) == len(autos) and all(a.startswith("dimension:") for a in autos) and plan["auto"] == autos[0]
+    specs = g._specs(plan)
+    assert len(specs) == len(autos) and all(sp["agent_type"] == "researcher" and "driver_map" in sp["tools"] for sp in specs)
+    delegated = [{"kind": "subagent", "agent_id": f"a{k}"} for k in range(len(autos))] + [{"kind": "delegate"}]
+    g._tag_auto(delegated, plan)
+    assert [d.get("auto") for d in delegated[:-1]] == autos and "auto" not in delegated[-1]
+    # after that step the dimensions are sent; the next gaps start, not the same ones again
+    sent = [{"kind": "subagent", "auto": a, "evidence": [{"kind": "tool", "tool": "driver_map",
+                                                         "args": {"action": "record"}, "result": {"ok": True}}]} for a in autos]
+    nxt = g._dimension_step(goal, calls + sent, tools, set())
+    assert nxt is None or not set(t["auto"] for t in nxt.get("tasks", [nxt])) & set(autos)
+
+
+def test_the_dead_host_count_is_exact_when_researchers_fetch_side_by_side():
+    from concurrent.futures import ThreadPoolExecutor
+    import pytest
+    from prophet_agent.tools import refuse_walled_hosts
+    calls = []
+
+    def fetch(args, key):
+        calls.append(1)
+        return {"ok": False, "note": "fetch failed: ConnectTimeout"}
+    guarded = refuse_walled_hosts(fetch)
+
+    def one(k):
+        try:
+            guarded({"url": f"https://slow.example.org/{k}"}, f"k{k}")
+        except ValueError:
+            pass
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(one, range(40)))
+    with pytest.raises(ValueError, match="did not answer"):
+        guarded({"url": "https://slow.example.org/after"}, "kz")

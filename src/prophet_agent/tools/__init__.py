@@ -1,4 +1,5 @@
 """Tools the goal loop can call. Each is a runtime Tool with a stated idempotency."""
+import threading
 from dataclasses import replace
 from pathlib import Path
 
@@ -123,6 +124,7 @@ def refuse_walled_hosts(fn):
     walled: dict[str, str] = {}
     failed: dict[str, str] = {}
     timeouts: dict[str, int] = {}
+    guard = threading.Lock()      # researchers run side by side (audit D5); the counters below are read, changed and written
 
     def archived(args, key, address, why):
         """The Internet Archive's copy of a walled page, labelled as one, or None (VN Unemployment, 2026-11-27)."""
@@ -164,7 +166,8 @@ def refuse_walled_hosts(fn):
         out = fn(args, key)
         note = str(out.get("note") or "") if isinstance(out, dict) else ""
         if host and dead.search(note):
-            timeouts[host] = timeouts.get(host, 0) + 1
+            with guard:
+                timeouts[host] = timeouts.get(host, 0) + 1
         if host and (m := wall.match(note)):
             walled[host] = m.group(1).replace("_", " ")
             copy = archived(args, key, address, walled[host])
