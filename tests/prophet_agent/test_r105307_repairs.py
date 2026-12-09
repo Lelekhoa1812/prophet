@@ -104,3 +104,47 @@ def test_a_figure_with_a_spaced_bn_matches_the_sources_attached_bn():
 def test_a_unit_after_a_space_is_still_not_a_scale():
     from prophet_agent.runtime import grounding
     assert grounding.figures("5 min and 12 km and 3 bnb") == ["5", "12", "3"]
+
+
+# ---------------------------------------------------------------- concentration from the fund's own holdings file
+
+
+def _holdings_workbook() -> bytes:
+    import io
+
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    for row in (["Fund Name:", "State Street SPDR S&P 500 ETF Trust"], ["Ticker Symbol:", "SPY"], ["Holdings:", "As of 07-Dec-2026"], [],
+                ["Name", "Ticker", "Identifier", "SEDOL", "Weight", "Sector", "Shares Held", "Local Currency"],
+                ["APPLE INC", "AAPL", "037833100", "2046251", 8.17, "-", 178942846, "USD"],
+                ["MICROSOFT CORP", "MSFT", "594918104", "2588173", 5.46, "-", 91047549, "USD"],
+                ["NVIDIA CORP", "NVDA", "67066G104", "2379504", 5.07, "-", 296725200, "USD"], [],
+                ["Before investing in a fund, consider its investment objectives, risks, charges and expenses."]):
+        ws.append(row)
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def test_the_spy_holdings_workbook_becomes_a_table_of_weights():
+    import csv
+    import io
+
+    from prophet_agent.opendata import containers, sources
+    src = sources.SOURCES["spy_holdings"]
+    assert src.body_kind == "xlsx" and src.params == {} and src.licence_key == "ssga"
+    rows = list(csv.reader(io.StringIO(containers.to_csv(_holdings_workbook(), "xlsx").decode())))
+    assert rows[0][:5] == ["Name", "Ticker", "Identifier", "SEDOL", "Weight"]
+    assert [r[0] for r in rows[1:4]] == ["APPLE INC", "MICROSOFT CORP", "NVIDIA CORP"]
+    assert sum(float(r[4]) for r in rows[1:4]) == 18.7
+
+
+def test_a_concentration_query_gets_the_holdings_source_and_the_family_names_it():
+    from prophet_agent.opendata import catalogue
+    from prophet_agent.research import driver_families as dfam
+    for q in ("S&P 500 top 10 weight concentration 2026", "top-10 weight of the index", "Magnificent Seven weight in the S&P 500"):
+        assert [h["source"] for h in catalogue.direct_sources(q)] == ["spy_holdings"], q
+    assert catalogue.direct_sources("gold price outlook")[0]["source"] == "world_bank_pink_sheet"
+    fam = next(f for f in dfam.DOMAINS["equity_index"]["families"] if f["key"] == "concentration_themes")
+    assert "spy_holdings" in " ".join(fam["data"])

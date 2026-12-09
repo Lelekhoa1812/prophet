@@ -348,21 +348,35 @@ iterations.
   missions, is met by none of them. They recorded 13, 6, 19 and 30 findings, and none of those findings carries a traced size
   or counter-evidence. The briefs and the check first ship in `54d77e7`, so the next round is the first measured one.
 
-## Round 20261209-125015 (on d6085c2, the first with the judgement caps), in progress
+## Round 20261209-125015 (on d6085c2, the first with the judgement caps): 2 of 4, and the repairs after it
 
-GOLD `0f3b1d07` ended `partial_unverified`; the other three were still running when this was written.
+AURATE and EPL ended `done_verified`. GOLD `0f3b1d07` ended `partial_unverified` (`unverified_figures`). SPX `d14c0cbb` ended
+`partial_unverified` (`blocked_by_check`, `unverified_figures`). The round took 116.9 minutes.
 
-- **Judgement caps, live:** the lead was refused five times before one call ran (steps 691, 694, 703, 708, then 723): twice for the
+- **Judgement caps, live:** GOLD's lead was refused five times before one call ran (steps 691, 694, 703, 708, then 723): twice for the
   per-scenario and base-floor caps, twice for the 0.05-nat budget (the first ask was 0.129 nats; "Geopolitical escalation" alone is
   1.27 nats). The run that went through held the base case at 0.56 and later 0.72. The caps bind as designed.
-- **Defect found in the refusal path:** `redact` cut every tool error to 300 characters, in the ledger and in what the lead sees.
+- **Defect in the refusal path:** `redact` cut every tool error to 300 characters, in the ledger and in what the lead sees.
   The cap refusals end with "Send the same scenarios with these probabilities: ...", which sat past the cut, so the lead never saw
-  the numbers that fit and retried with 0.1 each at step 694. Tool errors now keep 1,500 characters (`TOOL_ERROR_CHARS`), still
-  scrubbed for keys, and the observation is still clipped at 4,000.
+  the numbers that fit and retried with 0.1 each. Tool errors now keep 1,500 characters (`TOOL_ERROR_CHARS`), still scrubbed for
+  keys, and the observation is still clipped at 4,000. SPX dropped its geopolitical scenario after two such refusals (steps 790,
+  793), which left "scenarios applied 1 of 2" at the finish.
 - **GOLD, `unverified_figures`:** the answer's "$37.7 bn" (ETF net inflow) was read as a different figure from the source's
   "$37.70bn", because a space before `bn` made it an unscaled 37.7. `grounding._NUM` now takes one space before `bn`.
 - **Column parameter, live:** the lead called `download_open_data` with `{"column": "Gold"}` and got 803 months of date and gold
   price only, so the `column` repair works.
+- **SPX, the scenario that fitted to 0.2%:** the harness relabelled the market-priced 2027 recession (26.5%, shift -25%) as
+  judgement, and the budget then fitted it to 0.002. A held shift is measured at its full size wherever it applies, and the
+  band is narrowest in the first months, so a shift with no `start` or `ramp` measures 23.7 nats. The budget refusal now says
+  that a shift which builds over the horizon (`start`, `ramp`, `end`) costs less.
+- **SPX, `fundamentals_covered` (industrial, `concentration_themes`):** four lane searches found no top-10 weight, in this round
+  and in round 105307. slickcharts.com and spglobal.com answer automated reads with 403. State Street's SPY daily holdings workbook
+  loads (200) and carries every constituent's weight, with the as-of date in its title rows (07-Dec-2026 when read). It is now
+  the open-data source `spy_holdings` (licence key `ssga`, row in `DATASET_LICENCES.md`, marked not verified). The family's data hint
+  and a `search_open_data` hint name it. The converter drops the title rows, so the answer cites the fetch date.
+- **SPX, `unverified_figures` ("10,760"):** the final-step 90th percentile in the pack is 10,761.37 and the answer wrote 10,760,
+  rounded to tens while its other figures (6,037 and 8,047) were to the unit. The check was right; the composer should copy
+  the stored figure. No repair; watch for it.
 
 ## Mission 20 (started): transmission depth of the drivers
 

@@ -152,6 +152,13 @@ DIRECT: tuple[tuple[re.Pattern[str], dict], ...] = (
      {"source": "market_benchmark", "frequency": "D",
       "what": "RBA F1: the cash rate target by day, its decisions, and the path the bank bill curve implies",
       "call": {"tool": "market_benchmark", "args": {"kind": "au_cash_rate"}}}),
+    (re.compile(r"\b(top[- ]?(?:5|10|ten|five) weight|index concentration|concentration of the s&p|s&p 500 (?:top|largest|weights?|constituents|holdings)|"
+                r"magnificent seven weight|mega[- ]cap weight)", re.I),
+     {"source": "spy_holdings", "frequency": "D",
+      "what": "the SPDR S&P 500 ETF's daily holdings: every constituent's weight in per cent, largest first",
+      "call": {"tool": "download_open_data", "args": {"source": "spy_holdings"}},
+      "read": "the first 10 rows' Weight added is the top-10 weight, the first 5 the top-5; the file has no date, so cite the "
+              "download's fetch date"}),
     (re.compile(r"\b(vix|volatility index|gvz|implied volatility)", re.I),
      {"source": "market_benchmark", "frequency": "D",
       "what": "options-implied volatility (VIX for the S&P 500, GVZ for gold) and the implied range around a level",

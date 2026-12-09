@@ -153,7 +153,8 @@ DOMAINS: dict[str, dict[str, Any]] = {
             _INFLATION,
             _f("volatility", "VIX, realised volatility and drawdown regimes", ["VIX (FRED VIXCLS, market ^VIX)"],
                ["VIX volatility outlook"]),
-            _f("concentration_themes", "mega-cap and AI capital spending concentration", ["top-10 weight", "capex plans"],
+            _f("concentration_themes", "mega-cap and AI capital spending concentration", ["top-10 and top-5 weight: download_open_data source spy_holdings (the SPY fund's daily holdings, Weight in per cent, "
+                "largest first; add the first 10 in sandbox_python and cite the fetch date)", "capex plans"],
                ["AI capex mega cap concentration S&P 500 risk"]),
             _FISCAL | {"what": "tax, tariffs, deficits and elections"},
             _GEOPOLITICS,

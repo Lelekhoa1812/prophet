@@ -172,6 +172,7 @@ def test_every_source_names_a_licence_key():
         "world_bank": "world_bank",
         "eia_bulk": "eia",
         "world_bank_pink_sheet": "world_bank",
+        "spy_holdings": "ssga",
         "fred": "fred",
         "gistemp_monthly": "nasa_giss",
         "aemo_price_demand": "aemo",

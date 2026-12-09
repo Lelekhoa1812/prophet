@@ -458,6 +458,19 @@ SOURCES: dict[str, Source] = {
         params={},
         licence_key="fhfa",
     ),
+    # Round 20261209-125015 (SPX d14c0cbb) and 20261209-105307: concentration_themes was never established from open pages, because
+    # slickcharts and spglobal.com refuse automated reads (403). The fund's own daily holdings workbook loads (200). The
+    # converter drops the workbook's title rows, so the file is name, ticker, identifier, sedol, weight (per cent of the fund),
+    # sector, shares held and currency, largest first. The "as of" date is in the dropped rows: cite the download's fetch date.
+    "spy_holdings": Source(
+        key="spy_holdings",
+        title="SPDR S&P 500 ETF (SPY) daily holdings with weights, as CSV: the index's constituents by weight, largest first",
+        url_template="https://www.ssga.com/library-content/products/fund-data/etfs/us/holdings-daily-us-en-spy.xlsx",
+        fixed_query=(),
+        params={},
+        licence_key="ssga",
+        body_kind="xlsx",
+    ),
     "fao_food_price": Source(
         key="fao_food_price",
         title="FAO food price index, monthly, as CSV",

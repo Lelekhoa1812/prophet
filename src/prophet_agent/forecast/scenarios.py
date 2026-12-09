@@ -374,7 +374,9 @@ def within_budget(quantiles: dict[float, list[float]], scenarios: list[dict], te
             f"base distribution); the budget is {DIVERGENCE_BUDGET} while judgement has no scored record. The largest is "
             f"{worst[0]['name']!r} ({worst[1]:.2f} nats at {worst[0]['probability']:g}). Send the same scenarios with these "
             "probabilities: " + "; ".join(f"{s['name']} {f:g}" for f, s in zip(fitted, scenarios))
-            + ", or a smaller shift where the evidence supports one")
+            + ", or a smaller shift where the evidence supports one, or a shift that builds: a held shift counts at its full "
+            "size wherever it applies, and the band is narrowest in the first months, so a shift that starts at full size in month 1 "
+            "costs the most. Give it start, ramp (steps to reach the full shift) and end where the evidence puts it")
     capped = []
     for f, s in zip(fitted, scenarios):
         if abs(f - s["probability"]) >= 1e-9:
