@@ -348,6 +348,22 @@ iterations.
   missions, is met by none of them. They recorded 13, 6, 19 and 30 findings, and none of those findings carries a traced size
   or counter-evidence. The briefs and the check first ship in `54d77e7`, so the next round is the first measured one.
 
+## Round 20261209-125015 (on d6085c2, the first with the judgement caps), in progress
+
+GOLD `0f3b1d07` ended `partial_unverified`; the other three were still running when this was written.
+
+- **Judgement caps, live:** the lead was refused five times before one call ran (steps 691, 694, 703, 708, then 723): twice for the
+  per-scenario and base-floor caps, twice for the 0.05-nat budget (the first ask was 0.129 nats; "Geopolitical escalation" alone is
+  1.27 nats). The run that went through held the base case at 0.56 and later 0.72. The caps bind as designed.
+- **Defect found in the refusal path:** `redact` cut every tool error to 300 characters, in the ledger and in what the lead sees.
+  The cap refusals end with "Send the same scenarios with these probabilities: ...", which sat past the cut, so the lead never saw
+  the numbers that fit and retried with 0.1 each at step 694. Tool errors now keep 1,500 characters (`TOOL_ERROR_CHARS`), still
+  scrubbed for keys, and the observation is still clipped at 4,000.
+- **GOLD, `unverified_figures`:** the answer's "$37.7 bn" (ETF net inflow) was read as a different figure from the source's
+  "$37.70bn", because a space before `bn` made it an unscaled 37.7. `grounding._NUM` now takes one space before `bn`.
+- **Column parameter, live:** the lead called `download_open_data` with `{"column": "Gold"}` and got 803 months of date and gold
+  price only, so the `column` repair works.
+
 ## Mission 20 (started): transmission depth of the drivers
 
 Measured live on `2664800`, the first rounds with `composer.v13` (Mission 19 left this unmeasured): of 113 findings recorded with

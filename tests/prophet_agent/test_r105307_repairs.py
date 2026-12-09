@@ -53,3 +53,54 @@ def test_an_aggregation_that_saved_before_failing_counts_as_aggregation():
 def test_a_failed_call_with_no_outputs_is_not_an_aggregation():
     bare = {**RESAMPLE, "result": {"ok": False, "returncode": 1, "run_id": "e1", "outputs": []}}
     assert contracts._aggregated_in_sandbox([bare]) is False
+
+
+# ---------------------------------------------------------------- a refusal keeps the corrected call it ends with
+
+
+class _FailingCtx:
+    def __init__(self, exc: Exception):
+        self.exc = exc
+
+    def call(self, tool, args):
+        raise self.exc
+
+
+def test_a_long_refusal_reaches_the_lead_with_the_probabilities_that_fit():
+    """GOLD 0f3b1d07: the 300-character cap cut 'Send the same scenarios with these probabilities: ...' mid-name, and the lead
+    was refused five times for numbers it never saw."""
+    from prophet_agent.runtime.goal import _act
+    from prophet_agent.runtime.runner import ArgumentRejected
+    msg = ("judgement probabilities are a prior with no scored record yet, so they are capped: at most 0.10 each and 0.25 "
+           "together, and the base case keeps at least 0.50 after the market and model prices. Send the same scenarios with "
+           "these probabilities: US recession 0.117; Fed easing cycle 0.25; Geopolitical escalation 0.0665; "
+           "Central bank buying surge 0.0665.")
+    assert len(msg) > 300
+    obs = _act(_FailingCtx(ArgumentRejected(msg)), object(), "scenario_forecast", {})
+    assert obs["rejected"] is True and obs["error"].endswith("Central bank buying surge 0.0665.")
+    obs = _act(_FailingCtx(RuntimeError(msg)), object(), "scenario_forecast", {})
+    assert obs["error"].endswith("Central bank buying surge 0.0665.")
+
+
+def test_a_refusal_still_hides_a_key():
+    from prophet_agent.runtime.goal import _act
+    obs = _act(_FailingCtx(RuntimeError("bad key nvapi-" + "a" * 40 + " " + "x" * 600)), object(), "t", {})
+    assert "nvapi-" not in obs["error"] and len(obs["error"]) > 300
+
+
+# ---------------------------------------------------------------- "$37.7 bn" is the source's "$37.70bn"
+
+
+def test_a_figure_with_a_spaced_bn_matches_the_sources_attached_bn():
+    """GOLD 0f3b1d07: net inflow $37.70bn in the source, "$37.7 bn" in the answer; the mission ended partial_unverified."""
+    from prophet_agent.runtime import grounding
+    ev = [{"kind": "tool", "tool": "web_fetch", "args": {},
+           "result": {"text": "Year to date net inflow | $37.70bn (UK $10.13bn, China $9.37bn)"}}]
+    ans = "ETF flows: YTD 2026 net inflow $37.7 bn (World Gold Council, via Informist)."
+    assert grounding.unverified(ans, ev, "gold") == []
+    assert grounding.unverified("net inflow $41.2 bn", ev, "gold") == ["41.2 bn"]
+
+
+def test_a_unit_after_a_space_is_still_not_a_scale():
+    from prophet_agent.runtime import grounding
+    assert grounding.figures("5 min and 12 km and 3 bnb") == ["5", "12", "3"]

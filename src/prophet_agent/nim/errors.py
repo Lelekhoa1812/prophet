@@ -25,6 +25,12 @@ def scrub_keys(text: str, mark: str = "[key]") -> str:
     return _BEARER.sub(f"Bearer {mark}", text)
 
 
+# A tool's refusal can end with the corrected call ("Send the same scenarios with these probabilities: ..."). Round
+# 20261209-125015 (GOLD 0f3b1d07): the 300-character cap cut that list mid-name, so the lead never saw the probabilities that fit
+# and was refused five times. Errors from tools keep 1500 characters; the observation is still clipped at OBS_CHARS.
+TOOL_ERROR_CHARS = 1500
+
+
 def redact(text: object, limit: int = 300) -> str:
     """Replace anything shaped like a key (see scrub_keys), and a key-like name=value pair, and cap the length."""
     out = scrub_keys(str(text))

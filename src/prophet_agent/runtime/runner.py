@@ -25,7 +25,7 @@ from typing import Any, Callable
 
 import numpy as np
 
-from prophet_agent.nim.errors import redact
+from prophet_agent.nim.errors import TOOL_ERROR_CHARS, redact
 
 from .store import LeaseBound, LeaseHeld, LeaseLost, OutcomeUnknown, Store, idem_key
 
@@ -219,7 +219,7 @@ class Ctx:
         try:
             result = to_json_value(tool.fn(args, key), f"tool {tool.name!r} result")
         except Exception as exc:
-            msg = redact(str(exc))
+            msg = redact(str(exc), TOOL_ERROR_CHARS)
             if is_argument_refusal(exc):
                 self.store.tool_set(key, "rejected", error=msg)
                 self.store.append_event(self.mission_id, "tool.rejected", {"tool": tool.name, "error": msg})

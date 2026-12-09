@@ -16,8 +16,9 @@ import re
 
 # A number as people write it: optional sign, digits with thousands separators, optional decimals, then an optional
 # per cent or a scale word attached to it ("27.9k", "1.2m", "3.4bn"). The scale must touch the digits and end the word, so
-# "5 min" and "12 km" are not read as five million and twelve thousand.
-_NUM = re.compile(r"(?<![A-Za-z_\d.])-?\d[\d,]*(?:\.\d+)?(?:[  ]?%|[\u00a0\u202f ]?(?:per ?cent|percent)\b|(?:[kKmM]|bn|BN|Bn)(?![A-Za-z]))?(?!\d|(?:st|nd|rd|th)\b)")
+# "5 min" and "12 km" are not read as five million and twelve thousand. "bn" may follow a space: GOLD 0f3b1d07 wrote
+# "$37.7 bn" against a source's "$37.70bn", the two were read as different scales, and the mission ended partial.
+_NUM = re.compile(r"(?<![A-Za-z_\d.])-?\d[\d,]*(?:\.\d+)?(?:[  ]?%|[\u00a0\u202f ]?(?:per ?cent|percent)\b|(?:[kKmM]|[\u00a0\u202f ]?(?:bn|BN|Bn))(?![A-Za-z]))?(?!\d|(?:st|nd|rd|th)\b)")
 _SCALES = {"k": 1e3, "m": 1e6, "bn": 1e9}
 # A date is a label, not a figure: "2026-01-19", "Jan 2026" and "3 June 2027" are dropped whole.
 _MONTH = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?"

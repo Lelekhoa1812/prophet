@@ -39,7 +39,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Protocol
 
 from prophet_agent import prompts
-from prophet_agent.nim.errors import Exhausted, NimError, NotConfigured, redact
+from prophet_agent.nim.errors import TOOL_ERROR_CHARS, Exhausted, NimError, NotConfigured, redact
 from prophet_agent.nim.transport import BUDGET_S, DEFAULT_CHAIN, preview_text
 
 from . import contracts
@@ -2686,9 +2686,9 @@ def _act(ctx: Ctx, tool: Tool, name: str, args: dict, tool_names: Any = ()) -> d
     except ArgumentRejected as exc:
         # Round 3 (A5-12): a refused argument list is not a tool call and is not charged. Live: an "unknown arguments" error
         # was counted and the same invalid call was sent again.
-        return {"kind": "tool", "tool": name, "args": args, "error": redact(str(exc)), "rejected": True}
+        return {"kind": "tool", "tool": name, "args": args, "error": redact(str(exc), TOOL_ERROR_CHARS), "rejected": True}
     except Exception as exc:  # a tool failure is evidence for the planner; the ledger already recorded it
-        return {"kind": "tool", "tool": name, "args": args, "error": redact(str(exc))}
+        return {"kind": "tool", "tool": name, "args": args, "error": redact(str(exc), TOOL_ERROR_CHARS)}
     full = result
     if tool.observe is not None:
         try:
