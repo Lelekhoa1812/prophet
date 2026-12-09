@@ -371,3 +371,22 @@ def test_the_dead_host_count_is_exact_when_researchers_fetch_side_by_side():
         list(pool.map(one, range(40)))
     with pytest.raises(ValueError, match="did not answer"):
         guarded({"url": "https://slow.example.org/after"}, "kz")
+
+
+def test_a_per_cent_bound_on_probability_mass_is_not_a_withheld_total():
+    for line in ("- Judgement probabilities capped (base case ≥50%, each ≤10%, total ≤25%, divergence ≤0.05 nats).",
+                 "- Scenario probabilities for Fed policy are judgement‑capped (5% each, 10% total);",
+                 "The scenario weights add to a total of 25% at most."):
+        assert grounding.claimed_totals(line) == [], line
+    assert grounding.claimed_totals("Total demand over the horizon is 4,820 units.")      # a real total is still claimed
+
+
+def test_driver_transmission_names_the_numbers_and_evidence_it_could_not_trace():
+    from prophet_agent.runtime import driver_quality as dq
+    t = {"untraced_sizes": ["commodities_energy"],
+         "untraced_detail": [{"family": "commodities_energy", "numbers": ["0.25", "0.5"],
+                              "evidence": "sub-agent a16 report, source S115"}]}
+    text = dq._untraced_text(t)
+    assert "commodities_energy" in text and "0.25, 0.5 is not in the text of 'sub-agent a16 report, source S115'" in text
+    assert "URL or step" in text
+    assert dq._untraced_text({"untraced_sizes": ["a", "b"]}) == "a, b"       # records without detail keep the old wording

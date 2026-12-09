@@ -494,3 +494,18 @@ AURATE and EPL done and verified. GOLD and SPX partial. Ship-gate count: 0 of 3.
     - A retry researcher gets no search or fetch tool.
 
 Round 20261209-192833 is running on 11665e9. It carries B1 and D but not these repairs.
+
+## Round 20261209-192833 on 11665e9: 1 of 4
+
+EPL done and verified. AURATE, GOLD and SPX partial. Ship-gate count: 0 of 3. The round ran on 11665e9, which has the
+centre shift and the failure cache but none of the later repairs.
+
+- SPX 99b5f3c6 and GOLD 54df15a2, `answer_total_withheld`: both answers carried the scenario-cap line ("total <=25%", "10% total").
+  The pattern that keeps a per cent probability total from being read as a summed level matched only "total of N%". It now
+  matches a bound and the figure written before the word. Both stored answers pass.
+- AURATE ba6871d8, `driver_transmission` (a block since the audit): `commodities_energy` and `sentiment` sizes were not in the
+  text of the evidence given ("sub-agent a16 report, source S115"). The lead re-recorded twice and the run ran out at 91
+  minutes, after also re-pricing a market-labelled scenario once. The refusal now names each family, the numbers looked for
+  and the evidence given. This one is a real gap, not a false positive. The unverified 52.1 was a GPR reading that
+  `risk_regime` marked as not measured, so grounding was right.
+- The loop's dimension researchers run side by side from e7fbb33, so this round did not measure that change.

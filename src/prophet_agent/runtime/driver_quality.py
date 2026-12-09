@@ -495,6 +495,10 @@ def sized(f: dict, texts: list[str]) -> bool:
     return any(re.search(rf"(?<![\d.]){re.escape(n)}(?![\d])", t) for n in nums for t in held)
 
 
+def _size_numbers(f: dict) -> list[str]:
+    return [n for n in re.findall(r"\d+(?:\.\d+)?", _size_text(f)) if not _YEAR.match(n) and n not in ("0", "1")]
+
+
 def countered(f: dict) -> bool:
     return len(str(f.get("counter") or "").strip()) >= 15
 
@@ -514,7 +518,25 @@ def transmission(history: Any, goal: str = "") -> dict | None:
     return {"domain": domain, "need": need, "findings": len(good), "sized": size_ok, "countered": counter_ok,
             "families_sized": sorted({f["family"] for f in size_ok}),
             "families_countered": sorted({f["family"] for f in counter_ok}),
-            "untraced_sizes": [f["family"] for f in good if _size_text(f) and not sized(f, st["texts"])]}
+            "untraced_sizes": [f["family"] for f in good if _size_text(f) and not sized(f, st["texts"])],
+            "untraced_detail": [{"family": f["family"], "numbers": _size_numbers(f)[:4],
+                                 "evidence": str(f.get("evidence") or "")[:90]}
+                                for f in good if _size_text(f) and not sized(f, st["texts"])]}
+
+
+def _untraced_text(t: dict) -> str:
+    """Each family whose size the cited evidence does not print, with the numbers looked for and the evidence given, so the
+    record can be corrected in one call. Round 20261209-192833 (AURATE): the check named commodities_energy and sentiment, the
+    lead re-recorded twice with "sub-agent a16 report, source S115" as the evidence, and the run ended partial after 91 minutes."""
+    seen, out = set(), []
+    for d in t.get("untraced_detail") or []:
+        if d["family"] in seen:
+            continue
+        seen.add(d["family"])
+        nums = ", ".join(d["numbers"]) or "no figure"
+        out.append(f"{d['family']} ({nums} is not in the text of '{d['evidence'] or 'no evidence'}'; give the URL or step of the "
+                   "page that prints the size, and a size that page prints)")
+    return "; ".join(out) or ", ".join(dict.fromkeys(t["untraced_sizes"]))
 
 
 # Measured first (as scenario_depth was). Round 20261209-160027 on 79cfa36 met it in 4 of 4 missions (SPX 5 families sized and 8
@@ -532,8 +554,7 @@ def check_transmission(history: Any, goal: str = "") -> dict | None:
     if len(t["families_sized"]) < t["need"]["sized"]:
         gaps.append(f"{len(t['families_sized'])} of {t['need']['sized']} families have a sized and timed push traced to the page "
                     f"they cite ({', '.join(t['families_sized']) or 'none'})"
-                    + (f"; sizes not found in their cited page: {', '.join(dict.fromkeys(t['untraced_sizes']))}"
-                       if t["untraced_sizes"] else ""))
+                    + (f"; sizes not found in their cited page: {_untraced_text(t)}" if t["untraced_sizes"] else ""))
     if len(t["families_countered"]) < t["need"]["countered"]:
         gaps.append(f"{len(t['families_countered'])} of {t['need']['countered']} families state the strongest evidence against "
                     f"them ({', '.join(t['families_countered']) or 'none'})")
