@@ -524,3 +524,26 @@ EPL and SPX done and verified. AURATE and GOLD partial. Ship-gate count: 0 of 3.
 - Parallel dimension researchers ran in every mission of this round (three at once), so D5 is measured: the first backtest
   came 22 to 33 minutes in (AURATE 22, SPX 33, GOLD 26; EPL had none), against 52 to 82 minutes in round 212919's
   predecessors (fca6c8c3, 58e0f576, 0a04c609). The measure is from the first ledger write to the first completed backtest.
+
+## Rounds 20261210-060233, 071225 and 081520 on f10d49d: 3, 3 and 1 of 4
+
+AURATE verified in all three, which the band fix (f10d49d) was written for. SPX partial in all three, EPL and GOLD partial in the
+third. Ship-gate count: 0 of 3. Only the third round's missions were still in the database; the first two SPX failures
+(`unverified_figures`, then `blocked_by_check`) cannot be replayed and are not diagnosed here.
+
+- GOLD 5f8ce717, `market_probability_traced`: "Fed funds rate at or below 4.25% after 27 Jan 2027 meeting" at 0.315 cited Kalshi's
+  "Above 4.25%: 68.5%" for that meeting. 1 - 0.685 is 0.315, so the price was stored and the scenario its complement. Two defects
+  hid it. The probability was compared with the YES price only. And a contract question written "Jan 27, 2027" read as the bare
+  year 2027 (a day between the month and the year was not parsed), so the title's month scope and the question's year scope
+  disagreed and every matching price for a meeting written that way would have been refused. A scenario that is the "at or below
+  X" side of an "Above X" row, with the same X and one minus the YES price, is now traced; a different level or price is still
+  refused. Replayed: false on the committed code, true now.
+- SPX 6bf65e64, `market_probability_traced`: "Fed holds rates higher for longer" at 0.15 cited the same contract; 0.15 is neither
+  68.5% nor 31.5%. The refusal stands and names the stored prices.
+- SPX 6bf65e64, unverified '155': "trending upward over 155 years" for a series from 1871-01 to 2026-11. A length in years from
+  a stored first and last date is now in the grounding pool (the whole years, the rounded years and the years to one place).
+- EPL 36f3fb69, `answer_team_probability`: "SCR compliance assumes all title contenders remain under 70% UEFA limit" sat on a line
+  that named Manchester City, and 70% was read as its title chance. A percentage that is the figure of a limit, cap, threshold or
+  ratio is a rule's number and is skipped. Replayed: fails on the committed code, passes now.
+- Not changed: a month-first date with a day ("Dec 31, 2026") now has the month scope that the day-first form ("31 Dec 2026")
+  already had, so the two orders agree; neither matches a bare-year contract.

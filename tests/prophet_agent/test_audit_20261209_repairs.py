@@ -407,3 +407,58 @@ def test_a_range_over_the_next_year_is_not_a_first_step_range(monkeypatch):
     monkeypatch.setattr(pq, "_delivered_band", lambda h: (1.747, 7.569))
     out = pq.replace_band("Over the next year the range is 3.0% to 4.0%.", [])
     assert out == "Over the next year the range is 1.7% to 7.6%."
+
+
+def test_market_scope_reads_a_day_between_month_and_year():
+    from prophet_agent.runtime import prediction_quality as pq
+    assert pq._market_scope("following the Fed's Jan 27, 2027 meeting") == ("month", 1, 2027)
+    assert pq._market_scope("after the 27 Jan 2027 meeting") == ("month", 1, 2027)
+    assert pq._market_scope("after the Jan 2027 meeting") == ("month", 1, 2027)
+    assert pq._market_scope("in 2027") == ("year", 2027)
+
+
+def _kalshi_history(scenario):
+    event = {"title": "Fed funds rate after Jan 2027 meeting?", "url": "https://kalshi.com/markets/kxfed#KXFED-27JAN",
+             "exclusive": False, "coherent": True,
+             "markets": [{"ends": "2027-01-27", "label": "Above 4.25%", "thin": False, "volume": 8863, "yes": 0.685,
+                          "question": "Will the upper bound of the federal funds rate be above 4.25% following the Fed's "
+                                      "Jan 27, 2027 meeting?"}]}
+    return [{"kind": "tool", "step": 10, "tool": "prediction_markets", "args": {}, "result": {"events": [event]},
+             "full": {"events": [event]}},
+            {"kind": "tool", "step": 11, "tool": "scenario_forecast", "result": {"ok": True},
+             "args": {"scenarios": [scenario]}}]
+
+
+def test_the_at_or_below_side_of_an_above_contract_is_traced_as_its_complement():
+    """Round 20261210-081520 (GOLD): 'at or below 4.25%' at 0.315 from Kalshi 'Above 4.25%: 68.5%' was refused."""
+    from prophet_agent.runtime import prediction_quality as pq
+    base = {"name": "Fed funds rate at or below 4.25% after 27 Jan 2027 meeting", "probability": 0.315,
+            "probability_source": "market", "evidence": "prediction_markets step 10 (Kalshi 'Above 4.25%: 68.5%')"}
+    ok = pq.check_market_probability(_kalshi_history(base))
+    assert ok is not None and ok["ok"] is True
+    wrong_level = {**base, "name": "Fed funds rate at or below 4.50% after 27 Jan 2027 meeting"}
+    assert pq.check_market_probability(_kalshi_history(wrong_level))["ok"] is False
+    wrong_price = {**base, "probability": 0.15}
+    assert pq.check_market_probability(_kalshi_history(wrong_price))["ok"] is False
+
+
+def test_a_limit_percentage_is_not_a_teams_probability():
+    """Round 20261210-081520 (EPL): 'all title contenders remain under 70% UEFA limit' was read as 70% for Man City."""
+    from prophet_agent.runtime import contracts
+    sim = {"kind": "tool", "tool": "simulate_season", "args": {}, "result": {"ok": True},
+           "full": {"teams": [{"team": "Man City", "title": 0.222, "top4": 0.941, "relegation": 0.0}]}}
+    line = ("Manchester City sanctions timing assumes no in-season deduction. SCR compliance assumes all title contenders "
+            "remain under 70% UEFA limit.")
+    assert contracts._team_probabilities(line, [sim]) == []
+    bad = "Manchester City title probability 70%."
+    assert contracts._team_probabilities(bad, [sim])
+
+
+def test_a_series_length_in_years_is_a_difference_of_two_stored_dates():
+    """Round 20261210-081520 (SPX 6bf65e64): 'trending upward over 155 years' for a series 1871-01 to 2026-11 was held unverified."""
+    from prophet_agent.runtime import grounding
+    hist = [{"kind": "tool", "tool": "official_series", "args": {},
+             "result": {"first": "1871-01-01", "last": "2026-11-01", "points": 1871, "grain": "monthly"}}]
+    assert "155" not in grounding.unverified("The series is non-stationary, trending upward over 155 years.", hist, "g")
+    assert "99" in grounding.unverified("The series is non-stationary, trending upward over 99 years.", hist, "g")
+    assert "155" in grounding.unverified("The series is non-stationary, trending upward over 155 years.", [], "g")

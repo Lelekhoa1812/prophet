@@ -2232,7 +2232,10 @@ _MARKET_TOKEN_ALIASES = {
 def _market_scope(text: str) -> tuple | None:
     """The explicit horizon in a scenario or contract: meeting, year, midyear, or relative year."""
     low = text.lower().replace("–", "-").replace("—", "-")
-    month_pattern = r"\b(" + "|".join(sorted(_MARKET_MONTHS, key=len, reverse=True)) + r")\.?\s+(20\d{2})\b"
+    # "Jan 2027", "27 Jan 2027" and "Jan 27, 2027": a day may sit between the month and the year (Kalshi writes its meeting
+    # questions that way, and round 20261210-081520 refused a matching contract because its scope read as the bare year).
+    month_pattern = (r"\b(" + "|".join(sorted(_MARKET_MONTHS, key=len, reverse=True))
+                     + r")\.?\s+(?:\d{1,2}(?:st|nd|rd|th)?,?\s+)?(20\d{2})\b")
     month = re.search(month_pattern, low)
     if month:
         return ("month", _MARKET_MONTHS[month.group(1).rstrip(".")], int(month.group(2)))
@@ -2438,6 +2441,32 @@ def _probability_in(p: Any, text: str) -> bool:
     return any(abs(v - share) <= 0.002 for v in near)
 
 
+_ABOVE_ROW = re.compile(r"^\s*(?:above|over|more than|greater than|at least)\s+\$?(\d[\d,]*(?:\.\d+)?)\s*(?:%|bp)?\s*$", re.I)
+_BELOW_NAME = re.compile(r"\b(?:at or below|at or under|no (?:higher|more) than|below|under|at most|up to)\s+\$?(\d[\d,]*(?:\.\d+)?)", re.I)
+
+
+def _threshold_complement(market: dict, scenario: dict, probability: float) -> bool:
+    """True when the scenario is the 'at or below X' side of an 'Above X' contract and its probability is one minus the YES price.
+
+    Round 20261210-081520 (GOLD 5f8ce717): "Fed funds rate at or below 4.25% after the 27 Jan 2027 meeting" at 0.315, from Kalshi's
+    'Above 4.25%: 68.5%' for that meeting. 1 - 0.685 is 0.315, so the price is stored and the scenario is its complement; the strict
+    label check refused it because it compared the probability to the YES price only. Only a threshold row with the same number
+    qualifies, so a different event or level is still refused."""
+    row = _ABOVE_ROW.match(str(market.get("label") or market.get("outcome") or market.get("name") or ""))
+    below = _BELOW_NAME.search(str(scenario.get("name") or ""))
+    yes = market.get("yes")
+    if not row or not below or not isinstance(yes, (int, float)) or isinstance(yes, bool):
+        return False
+    same = float(row.group(1).replace(",", "")) == float(below.group(1).replace(",", ""))
+    return same and abs((1.0 - float(yes)) - probability) <= 0.002
+
+
+def _above_twin(scenario: dict) -> dict:
+    """The scenario with its 'at or below X' wording written as 'above X', the side the contract prices, so the event, time scope
+    and polarity checks compare like with like."""
+    return {**scenario, "name": _BELOW_NAME.sub(lambda m: f"above {m.group(1)}", str(scenario.get("name") or ""))}
+
+
 def _result_has_market_probability(call: dict, scenario: dict) -> bool:
     """Only a matching structured event contract can establish a scenario's market probability.
 
@@ -2461,8 +2490,10 @@ def _result_has_market_probability(call: dict, scenario: dict) -> bool:
             for market in _prediction_market_rows(event):
                 if (isinstance(market, dict) and isinstance(market.get("yes"), (int, float))
                         and not isinstance(market.get("yes"), bool) and market.get("thin") is False
-                        and abs(float(market["yes"]) - float(probability)) <= 0.002
-                        and _market_contract_matches_scenario(event, market, scenario)):
+                        and ((abs(float(market["yes"]) - float(probability)) <= 0.002
+                              and _market_contract_matches_scenario(event, market, scenario))
+                             or (_threshold_complement(market, scenario, float(probability))
+                                 and _market_contract_matches_scenario(event, market, _above_twin(scenario))))):
                     return True
         return False
     if call.get("tool") != "web_fetch":

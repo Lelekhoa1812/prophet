@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import date
 
 # A number as people write it: optional sign, digits with thousands separators, optional decimals, then an optional
 # per cent or a scale word attached to it ("27.9k", "1.2m", "3.4bn"). The scale must touch the digits and end the word, so
@@ -513,13 +514,38 @@ def fix_rounded_figures(text: str, history: list, goal: str, today: str | None =
     return text
 
 
+def _series_spans(history: list) -> list[float]:
+    """The length in years of each series a tool reported with a first and a last date: the whole years between the two, and the
+    span in years to one place, so "trending upward over 155 years" for a series from 1871-01 to 2026-11 is a difference of two stored
+    dates and not a new figure. Round 20261210-081520 (SPX 6bf65e64) held '155' unverified; its official_series result said so."""
+    out: list[float] = []
+    for h in _flat(history):
+        for r in (h.get("result"), h.get("full")):
+            if not isinstance(r, dict):
+                continue
+            a, b = str(r.get("first") or "")[:10], str(r.get("last") or "")[:10]
+            if not (_ISO.fullmatch(a) and _ISO.fullmatch(b)):
+                continue
+            try:
+                days = (date.fromisoformat(b) - date.fromisoformat(a)).days
+            except ValueError:
+                continue
+            if days > 0:
+                years = days / 365.25
+                out += [float(int(years)), float(round(years)), round(years, 1), float(int(b[:4]) - int(a[:4]))]
+    return out
+
+
+_ISO = re.compile(r"(?:1[6-9]|20)\d\d-[01]\d-[0-3]\d")
+
+
 def _evidence_pool(history: list, goal: str) -> list[float]:
-    """Magnitudes of every figure the evidence and the goal print."""
+    """Magnitudes of every figure the evidence and the goal print, and the length in years of the series reported."""
     pool = []
     for t in figures(evidence_text(history, goal), references=False):
         v, _, _ = _parse(t)
         pool.append(abs(v) * _scale_of(t))
-    return pool
+    return pool + _series_spans(history)
 
 
 def strip_unverified(answer: str, bad: list[str]) -> tuple[str, list[str]]:

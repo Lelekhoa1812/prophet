@@ -2821,6 +2821,13 @@ def _team_probabilities(text: str, obs: list) -> list[dict]:
             # The same round: 115% is a ratio (a wage or squad-cost threshold), and no probability is above 100%.
             if float(token) > 100:
                 continue
+            # Round 20261210-081520 (EPL 36f3fb69): "SCR compliance assumes all title contenders remain under 70% UEFA limit" was read
+            # as 70% for Man City, named earlier in the line. A percentage that is the figure of a limit, cap, threshold or ratio
+            # (the words follow it, or "limit of" precedes it) is a rule's number, not a team's chance.
+            if (re.match(r"\s*(?:[\w-]+\s+){0,2}(?:limits?|caps?|thresholds?|ceilings?|ratios?|margins?)\b", line[m.end():], re.I)
+                    or re.search(r"\b(?:limits?|caps?|thresholds?|ceilings?|ratios?)\s+(?:of|at|is|was)\s*$",
+                                 line[max(0, m.start(1) - 24):m.start(1)], re.I)):
+                continue
             if not any(_matches_value(token, 100 * v) for v in probs[team]):
                 return [_check("answer_team_probability", False,
                                f"the answer gives {token}% for {team} ({line.strip()[:120]}), but the simulation's "
