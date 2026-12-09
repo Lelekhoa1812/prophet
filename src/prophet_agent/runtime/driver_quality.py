@@ -517,7 +517,10 @@ def transmission(history: Any, goal: str = "") -> dict | None:
             "untraced_sizes": [f["family"] for f in good if _size_text(f) and not sized(f, st["texts"])]}
 
 
-TRANSMISSION_SEVERITY = "warn"     # measured first (as scenario_depth was); promoted once a live round meets it
+# Measured first (as scenario_depth was). Round 20261209-160027 on 79cfa36 met it in 4 of 4 missions (SPX 5 families sized and 8
+# countered, AURATE 4/9, GOLD 8/8, EPL 3/7; baseline 0 of 4 on 105307), so it blocks, per the Mission 20 rule (owner, 2026-12-09:
+# promote after one measured round in which at least half the missions meet it).
+TRANSMISSION_SEVERITY = "block"
 
 
 def check_transmission(history: Any, goal: str = "") -> dict | None:

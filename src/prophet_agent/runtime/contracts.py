@@ -2306,6 +2306,22 @@ def trust_statement(history) -> str:
         call += (" A variance-ratio test finds no evidence of predictability at this sample size: the changes look like a "
                  "random walk, so no method is expected to call its direction; read the range, not the line.")
     rng = f" In that backtest the 10-90% range held {_pct(f.get('backtest_coverage'))} of outcomes (target 80%)."
+    band = _delivered_band(history if isinstance(history, list) else [])
+    if band is not None and drawn not in (None, "timesfm"):
+        # Audit 2026-12-09: "the 10-90% range held 64.5%" quoted TimesFM's own band while the delivered band was the
+        # combination's, which held 81.8% (AURATE); SPX 69.1% against 76.6%, GOLD 68.7% against 76.4%.
+        rng = (f" In that backtest TimesFM's own 10-90% range held {_pct(f.get('backtest_coverage'))} of outcomes. The delivered "
+               f"range is the {CENTRE_WORDS.get(drawn, drawn)}'s: scored on {band['windows']} past windows it held "
+               f"{_pct(band['coverage'])} (target 80%)")
+        if band.get("below") is not None and band.get("above") is not None:
+            rng += f", with {_pct(band['below'])} below its 10th percentile and {_pct(band['above'])} above its 90th"
+        rng += "."
+        if band.get("widened"):
+            rng += " Its sides were widened on today's level to hold the past errors."
+        am = band.get("above_median")
+        if isinstance(am, (int, float)) and (am > 0.6 or am < 0.4):
+            rng += (f" {_pct(am)} of outcomes came in above its centre line, so the centre ran "
+                    f"{'low' if am > 0.6 else 'high'} in the backtest.")
     if isinstance(f.get("origins"), (int, float)) and f["origins"] < FEW_WINDOWS:
         # Round 20261130-232113 (VNUNEMP): "held 100% of outcomes" over two windows of a 27-quarter series is two outcomes' record.
         rng += (f" That is {int(f['origins'])} window{'s' if f['origins'] != 1 else ''} of a short series, too few to tell "
@@ -4445,6 +4461,26 @@ def _latest_health_verdict(obs: list) -> str | None:
 TRENDING_CENTRES = ("drift", "damped_trend", "recent_drift", "momentum", "mean_reversion")   # drawn lines that move
 
 
+def _delivered_band(obs: list) -> dict | None:
+    """How the newest single-series pack's delivered band did in its own backtest: coverage, tail shares, the share above the
+    centre, whether its sides were widened. None when the pack carries no scored band."""
+    for h in reversed(obs if isinstance(obs, list) else []):
+        res = _ok_result(h, "forecast_report") if isinstance(h, dict) else None
+        if res is None:
+            continue
+        for src in (h.get("full"), res):
+            fc = src.get("forecast") if isinstance(src, dict) else None
+            centre = fc.get("centre") if isinstance(fc, dict) else None
+            band = centre.get("band") if isinstance(centre, dict) else None
+            if isinstance(band, dict) and isinstance(band.get("coverage_scored"), (int, float)):
+                cal = band.get("calibration") if isinstance(band.get("calibration"), dict) else {}
+                return {"coverage": float(band["coverage_scored"]), "windows": cal.get("windows") or "the",
+                        "below": cal.get("below_p10"), "above": cal.get("above_p90"), "above_median": cal.get("above_median"),
+                        "widened": bool(band.get("widened"))}
+        return None
+    return None
+
+
 def _delivered_centre(obs: list) -> str | None:
     """The centre named on the newest forecast_report (timesfm when none was named); None when no pack was built."""
     for h in reversed(obs if isinstance(obs, list) else []):
@@ -4647,9 +4683,20 @@ def _forecast_in_logs(goal: str, obs: list) -> dict | None:
             return None
         if 0 < last < 30:
             import math
+            # Code review 2026-12-09: a value under 30 alone also fits an index rebased to 1 or a volatility index. A log is
+            # named only when the source says so or a level printed in the mission is e^x or 10^x of the last value.
+            src = (h.get("args") or {}).get("source")
+            named_log = isinstance(src, dict) and "log" in str(src.get("file") or "").lower()
+            from prophet_agent.runtime import grounding
+            pool = [v for v in grounding._evidence_pool(obs, goal) if v > 30]
+            base = next((b for b, lvl in (("natural", math.exp(last)), ("base-10", 10 ** last)) if lvl < 1e12
+                         and any(abs(v / lvl - 1) < 0.03 for v in pool)), None)
+            if not named_log and base is None:
+                return None
+            level = math.exp(last) if base != "base-10" else 10 ** last
             return _check("forecast_in_level_units", False,
                           f"the forecast was run on a log-transformed series (its latest value is {last:.3f}, which is the "
-                          f"natural log of about {math.exp(last):,.0f}), so the centre, the range and every scenario shift are in "
+                          f"{base or 'natural'} log of about {level:,.0f}), so the centre, the range and every scenario shift are in "
                           "log points: a shift_pct is read as per cent of that log value, not of the index. Forecast the level "
                           "series itself (the tools build the band in logs for a price); rebuild backtest_series, "
                           "calibrate_intervals, forecast_report and scenario_forecast from the level series, and report levels")

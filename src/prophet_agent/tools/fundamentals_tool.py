@@ -489,7 +489,11 @@ def _judgement_weight(scen: list[dict], mixed: dict, knots: dict, budget: dict) 
     ledger, so a scored record can later earn judgement more or less weight (Mission 20, stage zero)."""
     from prophet_agent.forecast import scenarios as sc
     judged = [s for s in scen if s.get("probability_source", "judgement") == "judgement"]
-    signs = {(s.get("shift", 0) > 0) - (s.get("shift", 0) < 0) for s in judged if s.get("kind") != "path"}
+    def _sign(s: dict) -> int:
+        # A path scenario points the way its mean shift points (code review 2026-12-09: paths were left out of the test).
+        v = sum(s.get("shift_path") or [0]) if s.get("kind") == "path" else s.get("shift", 0)
+        return (v > 0) - (v < 0)
+    signs = {_sign(s) for s in judged}
     tails = sc.tail_move(knots, mixed["quantiles"])
     capped = [{"name": s["name"], "stated": s["stated_probability"], "applied": s["probability"]}
               for s in scen if "stated_probability" in s]

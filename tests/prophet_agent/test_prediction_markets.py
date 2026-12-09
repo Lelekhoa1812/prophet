@@ -6,6 +6,17 @@ from prophet_agent.runtime import goal, market_block
 import importlib
 from datetime import date
 
+
+import pytest as _pytest_relabel
+
+
+@_pytest_relabel.fixture(autouse=True)
+def _legacy_relabel(monkeypatch):
+    """These tests pin the relabel path, kept behind MARKET_LABEL_STRICT (owner decision 2026-12-09 turned it off)."""
+    from prophet_agent.runtime import prediction_quality
+    monkeypatch.setattr(prediction_quality, "MARKET_LABEL_STRICT", False)
+
+
 pm = importlib.import_module("prophet_agent.tools.prediction_markets_tool")
 
 DOC = {"events": [

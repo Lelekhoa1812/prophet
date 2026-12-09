@@ -497,6 +497,10 @@ def _clip(obj: Any, step: int | None = None) -> str:
     s = canonical(obj)
     if len(s) <= OBS_CHARS:
         return s
+    if isinstance(obj, dict) and isinstance(obj.get("error"), str) and obj["error"]:
+        # Code review 2026-12-09: sorted keys put a large "args" before "error", so a 1,500-character refusal (with the
+        # probabilities that fit) could fall past the clip. The error leads; the rest follows.
+        s = f"error: {obj['error']} | " + canonical({k: v for k, v in obj.items() if k != "error"})
     if isinstance(obj, dict) and obj.get("tool"):
         # Sorted keys put "tool" after "result", so a clipped observation lost the name of the call that made it.
         s = f"[{obj['tool']}] " + s

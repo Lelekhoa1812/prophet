@@ -3,6 +3,17 @@ from __future__ import annotations
 
 from prophet_agent.runtime import goal, prediction_quality
 
+
+import pytest as _pytest_relabel
+
+
+@_pytest_relabel.fixture(autouse=True)
+def _legacy_relabel(monkeypatch):
+    """These tests pin the relabel path, kept behind MARKET_LABEL_STRICT (owner decision 2026-12-09 turned it off)."""
+    from prophet_agent.runtime import prediction_quality
+    monkeypatch.setattr(prediction_quality, "MARKET_LABEL_STRICT", False)
+
+
 SPX_REASON = ("The evaluation requires a completed driver map with quantified, tested covariates for the equity_index domain "
               "(fundamentals_covered). Step 33 called driver_map record but the evidence does not show the driver map was "
               "accepted as satisfying this check.")

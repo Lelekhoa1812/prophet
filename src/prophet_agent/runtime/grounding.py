@@ -326,6 +326,60 @@ def _scrubbed(text: str, typed: set[str] | None) -> str:
     return pattern.sub(" ", text)
 
 
+# Tools whose results repeat the lead's own arguments (a driver record, a scenario's evidence, a note). Audit 2026-12-09
+# (AURATE 94c1988f): "GPRC_AUS 0.0518 (90th percentile)" was found only in the lead's driver_map and scenario_forecast
+# arguments, echoed back in their results, so a typed figure passed as observed; the measured reading was another value.
+# What these tools compute (a mixture's quantiles, a fitted probability) stays evidence; what they repeat does not.
+_ECHO_TOOLS = ("driver_map", "scenario_forecast", "notes", "board")
+
+
+def _arg_leaves(args: Any) -> tuple[set, list[str]]:
+    """The scalar values of the arguments, and their longer strings (where an echoed passage would be found)."""
+    vals: set = set()
+    texts: list[str] = []
+    stack = [args]
+    while stack:
+        x = stack.pop()
+        if isinstance(x, dict):
+            stack.extend(x.values())
+        elif isinstance(x, (list, tuple)):
+            stack.extend(x)
+        elif isinstance(x, str):
+            vals.add(x.strip())
+            if len(x) >= 12:
+                texts.append(x)
+        elif isinstance(x, (int, float)) and not isinstance(x, bool):
+            vals.add(float(x))
+    return vals, texts
+
+
+def _echo_free(result: Any, args: Any) -> Any:
+    """The result without the text that repeats the call's own arguments: a string equal to an argument or found inside one.
+    Numbers are kept: those the tool computed, and the numeric settings the call applied."""
+    vals, texts = _arg_leaves(args)
+    if not vals:
+        return result
+
+    def keep(x: Any) -> Any:
+        if isinstance(x, dict):
+            return {k: v for k, v in ((k, keep(v)) for k, v in x.items()) if v is not _DROP}
+        if isinstance(x, (list, tuple)):
+            return [v for v in (keep(v) for v in x) if v is not _DROP]
+        if isinstance(x, str):
+            t = x.strip()
+            if t in vals or (len(t) >= 12 and any(t in a for a in texts)):
+                return _DROP
+            return x
+        # A numeric field (a scenario's probability or shift) is the forecast's configuration, quoted as such; only the text
+        # the lead wrote (evidence, reasons, magnitudes) is taken out.
+        return x
+
+    return keep(result)
+
+
+_DROP = object()
+
+
 def _observed(history: list):
     """What the run observed: tool results, the person's answers, and a sub-agent's own tool evidence. Arguments,
     rationale, the planner's words and a sub-agent's written answer are never yielded: the written answer is a claim
@@ -342,9 +396,19 @@ def _observed(history: list):
             continue
         if kind == "tool" and "result" in h:
             scrub = typed if h.get("tool") == "sandbox_python" else None
-            yield _scrubbed(_as_text(h["result"]), scrub)
+            echo = h.get("tool") in _ECHO_TOOLS
+            args = h.get("args") if isinstance(h.get("args"), dict) else {}
+            yield _scrubbed(_as_text(_echo_free(h["result"], args) if echo else h["result"]), scrub)
             if "full" in h:              # what the tool really returned, before its summary cut it (round 4, live panels)
-                yield _scrubbed(_as_text(h["full"]), scrub)
+                yield _scrubbed(_as_text(_echo_free(h["full"], args) if echo else h["full"]), scrub)
+        elif kind == "tool" and h.get("tool") == "scenario_forecast" and isinstance(h.get("error"), str):
+            # A cap refusal prints the probabilities that fit (computed by code); the lead that sends them quotes them. The
+            # lead's own text inside the refusal (scenario names, evidence) is taken out first.
+            err = h["error"]
+            vals, _ = _arg_leaves(h.get("args") if isinstance(h.get("args"), dict) else {})
+            for v in sorted((v for v in vals if isinstance(v, str) and len(v) >= 4), key=len, reverse=True):
+                err = err.replace(v, " ")
+            yield err
         elif kind in ("ask_user", "evaluator_question") and "answers" in h:
             yield _as_text(h["answers"])
         elif kind == "subagent":

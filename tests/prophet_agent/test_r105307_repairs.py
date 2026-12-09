@@ -170,10 +170,20 @@ def _pack(tmp_path, monkeypatch, history):
 
 def test_log_transformed_price_forecast_is_blocked(tmp_path, monkeypatch):
     from prophet_agent.runtime import contracts
+    goal = "Find the S&P 500 index and forecast it for 2 years"
     obs = _pack(tmp_path, monkeypatch, [8.5, 8.7, 8.90194])
-    chk = contracts._forecast_in_logs("Find the S&P 500 index and forecast it for 2 years", obs)
+    # a value under 30 with nothing to say a log was taken (an index rebased to 1, say) is left alone
+    assert contracts._forecast_in_logs(goal, obs) is None
+    level = [{"kind": "tool", "tool": "official_series", "args": {}, "result": {"latest": ["2026-11: 7346.21"]}}]
+    chk = contracts._forecast_in_logs(goal, level + obs)
     assert chk and chk["ok"] is False and chk["severity"] == "block"
-    assert "7,3" in chk["detail"] or "7,4" in chk["detail"]      # exp(8.90194) is about 7,346
+    assert "natural log of about 7,3" in chk["detail"]             # exp(8.90194) is about 7,346
+    obs10 = _pack(tmp_path, monkeypatch, [3.80, 3.85, 3.8661])      # log10(7,346)
+    chk = contracts._forecast_in_logs(goal, level + obs10)
+    assert chk and "base-10 log" in chk["detail"]
+    named = _pack(tmp_path, monkeypatch, [8.5, 8.7, 8.90194])
+    named[0]["args"] = {"source": {"run_id": "b" * 32, "file": "out/series_log.json"}}
+    assert contracts._forecast_in_logs(goal, named)["ok"] is False
 
 
 def test_level_price_forecast_passes_and_other_domains_are_left_alone(tmp_path, monkeypatch):

@@ -150,9 +150,14 @@ def _nested_shift_message(name: str, raw: dict) -> str:
             "beside it." + hint)
 
 
+_PROB_NEAR = re.compile(r"chance|probabilit|odds|likel|priced at|implied", re.I)
+
+
 def _check_shift_scale(name: str, s: dict, val: float, absolute: bool, median: list[float] | None) -> None:
     text = f"{s.get('why') or ''} {s.get('reason') or ''} {name}"
-    stated = [float(x) for x in _PCT_IN_TEXT.findall(text) if 1 <= float(x) <= 100]
+    # A per cent that is a probability ("a 90% chance", "probability of 30%") is not the move (code review 2026-12-09).
+    stated = [float(m.group(1)) for m in _PCT_IN_TEXT.finditer(text) if 1 <= float(m.group(1)) <= 100
+              and not _PROB_NEAR.search(text[max(0, m.start() - 20):m.end() + 25])]
     if absolute and median:
         level = float(np.nanmean(np.abs(np.asarray(median, dtype=float))))
         if np.isfinite(level) and level > 0 and abs(val) < MIN_LEVEL_SHARE * level:
@@ -309,6 +314,14 @@ def within_caps(out: list[dict], fit: bool = False) -> list[dict]:
                          f"hold at most {1 - BASE_FLOOR:.2f}")
     if all(abs(f - s["probability"]) < 1e-9 for f, s in zip(fitted, out)):
         return out
+    if not fit and any(f <= 0 for f, s in zip(fitted, out) if _judged(s)):
+        # Audit 2026-12-09 (code review): priced scenarios at exactly the floor left no judgement room, and the refusal asked
+        # for probabilities of 0, which validate() refuses.
+        priced = sum(s["probability"] for s in out if not _judged(s))
+        names = ", ".join(repr(s["name"]) for s in out if _judged(s))
+        raise ValueError(f"the market and model scenarios hold {priced:.2f}, which leaves the base case at its floor of "
+                         f"{BASE_FLOOR:.2f}, so there is no room for judgement scenarios: drop {names}, or keep fewer priced "
+                         "scenarios (those that bear most on the target)")
     if not fit:
         raise ValueError(
             f"judgement probabilities are a prior with no scored record yet, so they are capped: at most "

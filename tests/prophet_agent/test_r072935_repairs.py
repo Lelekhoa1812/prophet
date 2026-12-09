@@ -217,7 +217,7 @@ def test_a_size_printed_by_the_cited_page_counts_and_one_from_memory_does_not():
 
 def test_the_transmission_check_warns_with_what_is_missing_and_the_table_shows_stored_fields():
     c = dq.check_transmission(_depth_history(), "RBA cash rate, next 5 years")
-    assert c["name"] == "driver_transmission" and c["severity"] == "warn" and not c["ok"]
+    assert c["name"] == "driver_transmission" and c["severity"] == "block" and not c["ok"]
     assert "1 of 3 families have a sized and timed push" in c["detail"]
     table = "\n".join(dq.transmission_table(_depth_history(), "RBA cash rate, next 5 years"))
     assert "+25 to 50 bp per 1 pp" in table and "within 2 to 3 quarters" in table and "unemployment has risen" in table

@@ -2650,6 +2650,38 @@ def _scaled_market_traced(s: dict, history: Any) -> bool:
     return False
 
 
+MARKET_LABEL_STRICT = True     # owner decision 2026-12-09: an unmatched market or model label is refused, not relabelled
+
+
+def stored_market_quotes(history: Any, limit: int = 6) -> list[str]:
+    """The market prices the mission read, one line each (event, outcome, price, thin), newest first, for a refusal to quote."""
+    out: list[str] = []
+    for h in reversed(_flatten(history)):
+        if _ok_result(h, "prediction_markets") is None:
+            continue
+        for r in (h.get("result"), h.get("full")):
+            for e in (r.get("events") if isinstance(r, dict) else None) or []:
+                if not isinstance(e, dict):
+                    continue
+                title = str(e.get("title") or e.get("question") or "")[:80]
+                for m in (e.get("markets") or [])[:3]:
+                    if isinstance(m, str):
+                        line = f"{title}: {m[:60]}"
+                    elif isinstance(m, dict):
+                        name = str(m.get("outcome") or m.get("name") or m.get("question") or "")[:50]
+                        yes = m.get("yes", m.get("price"))
+                        line = f"{title}: {name} {yes}" + (" (thin)" if m.get("thin") else "")
+                    else:
+                        continue
+                    if line not in out:
+                        out.append(line)
+                    if len(out) >= limit:
+                        return out
+            if out:
+                break
+    return out
+
+
 def check_market_probability(history: Any) -> dict | None:
     """Use a matching liquid contract or an event-scoped market statement, not a coincidentally equal figure.
 
@@ -2686,10 +2718,13 @@ def check_market_probability(history: Any) -> dict | None:
     if loose:
         named = "; ".join(f"{str(s.get('name'))[:60]} ({s.get('probability')}, evidence {str(s.get('evidence'))[:90]})"
                            for s in loose[:4])
+        quotes = stored_market_quotes(history)
         parts.append(f"{len(loose)} scenario probabilities labelled 'market' do not cite a fetched result with the same price, "
                      f"event and time horizon: {named}. Fetch the matching contract and take its price, or "
                      "call scenario_forecast again on the same pack with probability_source 'judgement' only when no matching "
-                     "market contract exists")
+                     "market contract exists"
+                     + (". Market prices this mission read: " + "; ".join(quotes) if quotes else
+                        ". No prediction_markets price was read in this mission"))
     if priced_judgement:
         named = "; ".join(f"{str(s.get('name'))[:60]} ({s.get('probability')} judgement; matching YES price "
                            f"{quote['price']}, {quote.get('url') or 'prediction_markets result'})"
@@ -2892,8 +2927,11 @@ def market_source_fix(history: Any) -> dict | None:
             continue
         if any(_result_has_market_probability(call, x) for call in _cited_calls(ev, history)):
             continue
-        # A source citation or coincidentally equal number is not a traded scenario price. Keep a direct web-fetch quote only
-        # when it explicitly states this probability for the same event and scope; otherwise label the probability judgement.
+        # Owner decision 2026-12-09 (audit): a 'market' probability must match a price the mission stored, or the call is
+        # refused with the stored prices (check_market_probability). It is no longer relabelled judgement here: GOLD f41a3d9d
+        # sent "Fed funds above 4.00%" as market 0.25 when the contract read 0.97, and the quiet relabel hid the mismatch.
+        if MARKET_LABEL_STRICT:
+            continue
         x["probability_source"], changed = "judgement", True
         x["evidence"] = _without_unmatched_market_evidence(ev)
         if len(str(x["evidence"]).strip()) < 6:
@@ -2948,6 +2986,8 @@ def model_probability_fix(history: Any) -> dict | None:
         # Round 20261201-203335 (GOLD): "Geopolitical escalation", 0.25 labelled 'model', its evidence a risk-regime event study
         # and a price: no validated probability model produced it. The label it can honestly carry is the default, judgement.
         if not cites and not re.search(r"\brecession\b", str(x.get("name") or ""), re.I):
+            if MARKET_LABEL_STRICT:          # owner decision 2026-12-09: refused by check_model_probability, not relabelled
+                continue
             x["probability_source"], changed = "judgement", True
             continue
         if not usable:

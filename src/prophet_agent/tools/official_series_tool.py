@@ -93,7 +93,11 @@ def _run(args: dict, _key: str, get: Callable[[str], bytes] | None = None,
 
 def _sp500(name: str, fetch: Callable[[str], bytes], save: Callable[..., dict] | None) -> dict[str, Any]:
     built = sp500_long.build(fetch)
-    rows = built["series"]
+    # Audit 2026-12-09 (SPX 895620b4): the month in progress (the mean of 5 closes) was saved, forecast and quoted as "last
+    # value 7,346.21 on 2026-12-01", a full observation. The saved series ends at the last complete month; the partial
+    # month is reported beside it.
+    partial = [r for r in built["series"] if r.get("partial")]
+    rows = [r for r in built["series"] if not r.get("partial")]
     prov = {"origin": "retrieved", "source_name": built["source_label"],
             "sources": [{"id": f"S{i}", "url": u} for i, u in enumerate(built["sources"], start=1)]}
     saver = save or _save
@@ -103,8 +107,11 @@ def _sp500(name: str, fetch: Callable[[str], bytes], save: Callable[..., dict] |
         source = saver(name, [r["date"] for r in rows], [r["value"] for r in rows])
     tail = [{"period": r["date"][:7], "value": r["value"], "source": r["source"], **({"partial": r["partial"]}
              if r.get("partial") else {})} for r in rows]
-    return {"series": name, "label": SERIES[name], "source": source, "grain": "monthly", "first": built["first"],
-            "last": built["last"], "points": built["points"], "gaps": [], "values": tail, "splice": built["splice"],
+    extra = ({"partial_month": {"period": partial[-1]["date"][:7], "value": partial[-1]["value"],
+                                "note": f"{partial[-1]['partial']}; not in the saved series, which ends at the last "
+                                        "complete month; not a monthly observation"}} if partial else {})
+    return {"series": name, "label": SERIES[name], "source": source, "grain": "monthly", "first": rows[0]["date"],
+            "last": rows[-1]["date"], "points": len(rows), "gaps": [], "values": tail, **extra, "splice": built["splice"],
             "failures": built["failures"], "measure": built["measure"], "provenance": built["source_label"],
             "valuation": built.get("valuation"), "figure_label": "real staging data, as published"}
 
@@ -150,11 +157,12 @@ def _observe(result: dict, vals: list) -> dict:
                 "span": f"{result.get('first')} to {result.get('last')} ({result.get('points')} months)",
                 "latest": [f"{r['period']}: {r['value']}" + (f" ({r['partial']})" if r.get("partial") else "")
                            for r in vals[-6:]],
+                **({"partial_month": result["partial_month"]} if isinstance(result.get("partial_month"), dict) else {}),
                 "splice": result.get("splice"), "measure": result.get("measure"), "provenance": result.get("provenance"),
                 "figure_label": result.get("figure_label"), "failures": result.get("failures", [])[:3],
                 **({"valuation": _valuation_line(result["valuation"])} if isinstance(result.get("valuation"), dict) else {}),
                 "next": ("use this source for backtest_series, calibrate_intervals and forecast_report (monthly, 24 steps "
-                         "for two years from data ending this month): its 1,800-odd months give the backtest and the "
+                         "for two years from the last complete month): its 1,800-odd months give the backtest and the "
                          "interval calibration enough past windows, which FRED's ten years of SP500 do not")}
     tail = [f"{r['period']}: {r['value']}" for r in vals[-8:]]          # oldest first
     return {"series": result.get("label"), "source": result.get("source"), "grain": result.get("grain"),
