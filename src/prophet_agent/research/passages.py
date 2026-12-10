@@ -40,19 +40,29 @@ class Passage:
 
 
 def _windows(text: str, start: int, end: int, size: int, overlap: int) -> list[tuple[int, int]]:
-    """Overlapping windows over one oversized paragraph, each ending at a space where one is near the limit."""
+    """Overlapping windows over one oversized paragraph, each ending at a line break where one is near the limit, else at a
+    space, and each overlap starting at a line's start where one is in it.
+
+    Round 20261211-054157 (SPX): a table of VIX futures prices is one paragraph (no blank lines), and a window cut at a space
+    ended on "| August 2027 |" without its price. The answer then gave the August contract at 22.15, a figure no call
+    printed. Ending a window at a row's end keeps each row with its value."""
     spans = []
     pos = start
     while True:
         stop = min(pos + size, end)
         if stop < end:
-            cut = text.rfind(" ", pos + size // 2, stop)
+            cut = text.rfind("\n", pos + size // 2, stop)
+            if cut <= pos:
+                cut = text.rfind(" ", pos + size // 2, stop)
             if cut > pos:
                 stop = cut
         spans.append((pos, stop))
         if stop >= end:
             break
         nxt = stop - overlap
+        line = text.find("\n", nxt, stop)
+        if line != -1 and line + 1 < stop:
+            nxt = line + 1
         pos = nxt if nxt > pos else stop
     return spans
 

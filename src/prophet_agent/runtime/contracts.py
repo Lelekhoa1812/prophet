@@ -4014,6 +4014,14 @@ def _scores_match(text: str, obs: list) -> list[dict]:
             # the r² as an RPS score. A decimal introduced as an r-squared or a correlation is that statistic.
             if _R_SQUARED.search(unit[max(0, m.start() - 24):m.start()]):
                 continue
+            # Round 20261211-054157 (SPX): "11.4% probability (model, NFCI reading -0.422, Brier skill +0.109)" read the NFCI
+            # reading as a Brier score because "Brier" came later in the sentence. A score follows its name, or is named after
+            # it within the same clause ("scored 0.196 on RPS"); a decimal with its score's name only after a comma, a
+            # semicolon or a bracket belongs to something else.
+            before = unit[:m.start()]
+            after = re.split(r"[;,()]", unit[m.end():], maxsplit=1)[0]
+            if not any(w.search(before) or w.search(after) for w in _SCORE_WORDS.values()):
+                continue
             shown = ", ".join(f"{v:.3f}" for v in sorted(set(round(v, 3) for v in values))[:10])
             return [_check("answer_scores_match", False,
                            f"the answer gives {token} as a {'/'.join(n.upper() if n == 'rps' else n.title() for n in names)} "

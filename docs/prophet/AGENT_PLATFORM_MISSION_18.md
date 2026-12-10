@@ -823,3 +823,18 @@ repair. Reports from this session did not consult AXION SharePoint.
 AURATE (30 minutes), EPL (55), GOLD (48) and SPX (47) all `done_verified` with no reasons. Second consecutive 4 of 4 on a sha
 with every repair: ship-gate count 2 of 3. The next round runs on afabd70 (a log-only commit on top). Reports from this
 session did not consult AXION SharePoint.
+
+## Round 20261211-054157 on afabd70: 3 of 4
+
+AURATE (41 minutes), EPL (31) and GOLD (40) verified. SPX ec71401d `partial_unverified` (`blocked_by_check`,
+`unverified_figures`). The run of 4 of 4 rounds ends at two: ship-gate count back to 0 of 3. Reports from this session did
+not consult AXION SharePoint.
+
+- SPX, false refusal: answer_scores_match read "11.4% probability (model, NFCI reading -0.422, Brier skill +0.109)" as giving
+  0.422 as a Brier score, because "Brier" came later in the sentence. The stored Brier skill 0.109 matched. A score figure
+  now has to follow its score's name, or be named after it within the same clause; the EPL misquote this check was built
+  for (round 20261209-072935) and a misquote named after its figure are still caught. The stored answer passes.
+- SPX, correct refusal and its cause: the driver table gave the August 2027 VIX future at 22.15, which no call printed. The
+  page's VIX futures table is one paragraph (no blank lines), and the passage window was cut at a space after
+  "| August 2027 |", so the agent never saw the price and wrote one. Windows over an oversized paragraph now end at a line
+  break when one is in their second half, and overlaps start at a line's start, so a table row keeps its value.
