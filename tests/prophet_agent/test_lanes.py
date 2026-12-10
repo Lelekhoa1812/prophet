@@ -273,3 +273,28 @@ def test_a_researcher_lane_is_not_asked_to_write_the_series():
         assert "cannot write files" not in str(res)
     except AttributeError:
         pass
+
+
+def test_a_researcher_lane_gets_driver_map_and_is_told_to_record_what_it_finds(store):
+    """Round 20261210-181102 (AURATE f3f4ae03): researcher lanes had no driver_map, so 19 sub-agents fetched 167 pages and
+    recorded 4 findings while the fundamentals check refused the finish for unrecorded driver research."""
+    task = "find the RBA forward guidance"
+    plan = {"action": "lanes", "rationale": "drivers", "lanes": [{"task": task, "agent_type": "researcher"}]}
+    marker = task                                             # the Task line; the record line follows after a blank line
+    lane = {marker: [{"action": "call_tool", "tool": "driver_map",
+                      "args": {"action": "record", "family": "monetary_policy"}, "rationale": "record"},
+                     {"action": "finish", "rationale": "d"}]}
+    brain = LaneBrain([plan, {"action": "finish", "rationale": "d"}], lane)
+    tools = {"web_search": _tool("web_search"), "driver_map": _tool("driver_map")}
+    out = Runtime(store).run(store.create_mission("g", {}), goal_program("g", tools, brain))
+    sub = next(h for h in out["result"]["evidence"] if h.get("kind") == "subagent")
+    assert "driver_map" in sub["tools"] and sub["task"] == task
+    assert "Before you finish, record each driver" in brain.seen[marker][0], "the lane's prompt carries the record line"
+    assert any(e.get("tool") == "driver_map" for e in sub.get("evidence") or [])
+
+
+def test_lanes_without_driver_map_in_the_mission_are_unchanged():
+    spec, lane = {"task": "angle 0", "agent_type": "researcher"}, {"brief": "b"}
+    assert lanes._with_recording(spec, {"web_search": _tool("web_search")}, lane) == (spec, lane)
+    analyst = {"task": "x", "agent_type": "analyst"}
+    assert lanes._with_recording(analyst, {"driver_map": _tool("driver_map")}, lane) == (analyst, lane)

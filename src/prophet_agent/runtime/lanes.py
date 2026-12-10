@@ -273,6 +273,28 @@ def handoff_task(task: str, obs: dict, agent_id: str) -> str:
     return (str(task).strip() + "\n\n" + head + body)[:SUCCESSOR_HANDOFF + 1_800]
 
 
+# Round 20261210-181102 (AURATE f3f4ae03): the fundamentals check refused the finish four times for driver families with no
+# traced research; each time the lead sent five researcher lanes, which fetched 167 pages and recorded 4 findings, because
+# the researcher type has no driver_map and only lanes whose brief happened to list it could record. A researcher lane in a
+# mission with driver_map gets it, and its lane brief ends with this line (the task stays the lead's own words, as the
+# activity panel shows it and the repeat check compares it).
+RECORD_NOTE = (" Before you finish, record each driver of the target you found with driver_map action record: its family, "
+               "the signal, how it acts on the target, and the evidence (the URL or run id of the call where you read it). "
+               "Research you do not record does not count for the forecast.")
+
+
+def _with_recording(spec: dict, tools: dict[str, Tool], lane: dict) -> tuple[dict, dict]:
+    """The spec and lane brief a researcher lane runs with: driver_map among its tools, the record line in its brief."""
+    if spec.get("agent_type") != "researcher" or "driver_map" not in tools:
+        return spec, lane
+    from prophet_agent.runtime import agents
+    named = [t for t in (spec.get("tools") or []) if isinstance(t, str)]
+    base = named or [t for t in agents.get("researcher").tools if t in tools and t not in ("notes", "board")]
+    if "driver_map" not in base:
+        base = [*base, "driver_map"]
+    return {**spec, "tools": base}, {**lane, "brief": lane["brief"] + RECORD_NOTE}
+
+
 def run_lanes(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Any, context: str, history: list[dict],
               one_agent: Callable[..., dict], branch_block: int, workers: int = DEFAULT_WORKERS) -> list[dict]:
     """Runs the plan's lanes and returns their reports followed by one ``lanes`` digest."""
@@ -331,7 +353,8 @@ def run_lanes(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Any
         lane = {"id": ids[k], "roster": [i for i in ids if i != ids[k]], "siblings": siblings,
                 "brief": lane_brief(ids[k])}
         try:
-            obs = one_agent(lane_ctx, brain, lane_specs[k], started + 1 + k, tools, cfg, context, history, lane=lane)
+            spec, lane = _with_recording(lane_specs[k], tools, lane)
+            obs = one_agent(lane_ctx, brain, spec, started + 1 + k, tools, cfg, context, history, lane=lane)
         except (Cancelled, LeaseLost, OutcomeUnknown, Paused) as exc:
             stops[k] = exc
             return
@@ -385,6 +408,7 @@ def run_lanes(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Any
             siblings = [{"id": ids[j], "name": sp.get("name"), "task": sp.get("task")} for j, sp in enumerate(lane_specs) if j != k]
             lane = {"id": sid, "roster": [i for i in ids if i != ids[k]], "siblings": siblings, "brief": lane_brief(sid)}
             try:
+                spec, lane = _with_recording(spec, tools, lane)
                 obs = one_agent(lane_ctx, brain, spec, started + n + 1 + slot, tools, cfg, context, history, lane=lane)
             except (Cancelled, LeaseLost, OutcomeUnknown, Paused) as exc:
                 stops[n + slot] = exc

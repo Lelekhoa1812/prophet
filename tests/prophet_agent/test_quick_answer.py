@@ -180,3 +180,11 @@ def test_the_age_of_a_figure_is_worked_out_in_code_not_by_the_model():
     assert note and "16 October 2026, 55 days before today" in note
     assert age_note("No date here [1].", "2026-12-10") is None
     assert age_note("Expected on 3 February 2027 [1].", "2026-12-10") is None     # a future date is not an age
+
+
+def test_citations_link_to_their_sources():
+    from prophet_agent.api.quick_answer import link_citations
+
+    listed = [{"n": 2, "url": "https://example.org/a"}, {"n": 4, "url": "javascript:alert(1)"}]
+    out = link_citations("Gold is $4,212 [2], silver $45 [4] and copper [7]; see [2](x).", listed)
+    assert out == "Gold is $4,212 [[2]](https://example.org/a), silver $45 [4] and copper [7]; see [2](x)."

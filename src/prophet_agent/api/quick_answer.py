@@ -137,6 +137,17 @@ def age_note(reply: str, today: str) -> str | None:
             "a newer figure may exist.")
 
 
+def link_citations(reply: str, listed: list[dict]) -> str:
+    """Each [n] that names a listed source becomes a link to it, so a figure's source is one click away. "[n](" (already a
+    link) and numbers no source has are left as written."""
+    urls = {s["n"]: s["url"] for s in listed if s.get("url", "").startswith(("http://", "https://"))}
+
+    def sub(m: re.Match) -> str:
+        n = int(m.group(1))
+        return f"[[{n}]]({urls[n]})" if n in urls else m.group(0)
+    return re.sub(r"(?<!\[)\[(\d+)\](?!\()", sub, reply)
+
+
 def compose(question: str, research: dict, ask: Callable[[str], str | None], today: str | None = None) -> dict:
     sources = _sources(research)
     listed = [{"n": s["n"], "title": s["title"], "url": s["url"], "date": s["date"]} for s in sources]
@@ -154,7 +165,7 @@ def compose(question: str, research: dict, ask: Callable[[str], str | None], tod
         return {"status": "not_met", "mode": QUICK_MODE, "sources": [], "unverified": [],
                 "answer": f"{reply}\n\n{NOT_ANSWERED}\n\n_{LABEL}_"}
     listed = [s for s in listed if s["n"] in cited]
-    lines = [reply]
+    lines = [link_citations(reply, listed)]
     if note := age_note(reply, today):
         lines += ["", note]
     lines += ["", "**Sources**", ""]     # the blank line matters: a list starting at 6 cannot interrupt a paragraph
