@@ -2935,7 +2935,7 @@ def _without_unmatched_market_claims(why: Any) -> str:
     return "; ".join(kept) or "No matching market probability was retrieved for this event and horizon; this is a judgement."
 
 
-def market_source_fix(history: Any) -> dict | None:
+def market_source_fix(history: Any, force: bool = False) -> dict | None:
     """Align a scenario with a matching liquid market; keep only event-scoped direct quotes without one.
 
     Round 20261201-024556 (SPX): a Fed-cuts scenario carried 25% labelled 'market' with no page behind it, the check said so, and
@@ -2977,7 +2977,7 @@ def market_source_fix(history: Any) -> dict | None:
         # Owner decision 2026-12-09 (audit): a 'market' probability must match a price the mission stored, or the call is
         # refused with the stored prices (check_market_probability). It is no longer relabelled judgement here: GOLD f41a3d9d
         # sent "Fed funds above 4.00%" as market 0.25 when the contract read 0.97, and the quiet relabel hid the mismatch.
-        if MARKET_LABEL_STRICT:
+        if MARKET_LABEL_STRICT and not force:
             continue
         x["probability_source"], changed = "judgement", True
         x["evidence"] = _without_unmatched_market_evidence(ev)
@@ -2994,6 +2994,30 @@ def market_source_fix(history: Any) -> dict | None:
            if h.get("kind") == "tool" and h.get("tool") == "scenario_forecast"):
         return None
     return fixed
+
+
+def market_fix_hint(history: Any) -> str:
+    """The corrected scenario_forecast call, shown to the lead with a refused market label; empty when no label is refused.
+
+    Round 20261210-112931 (GOLD 767aa4e2, SPX affbc20d): the lead labelled "Fed pauses/cuts" 'market' at 0.15 from a Kalshi
+    contract about a different event, was refused five times in words ("relabel it judgement at 0.10 or fetch the contract"),
+    and answered finish every time without sending a call. Owner decision 2026-12-10: the refusal stays (the harness does not
+    relabel), and it carries the call that fits, so the lead copies it rather than composing it. The text only describes the
+    call; the lead still sends it."""
+    if MARKET_LABEL_STRICT is not True or check_market_probability(history) is None:
+        return ""
+    fixed = market_source_fix(history, force=True)
+    if not isinstance(fixed, dict):
+        return ""
+    args = {k: v for k, v in fixed.items() if not str(k).startswith("_")}
+    text = json.dumps(args, separators=(",", ":"), ensure_ascii=False, default=str)
+    if len(text) > 2400:
+        scen = [{k: x.get(k) for k in ("name", "probability", "probability_source") if k in x}
+                for x in args.get("scenarios") or [] if isinstance(x, dict)]
+        text = json.dumps({"pack": args.get("pack"), "scenarios": scen, "note": "the other fields stay as in your last call"},
+                          separators=(",", ":"), ensure_ascii=False, default=str)
+    return ("A scenario_forecast call that fits the check (a 'market' scenario no stored price matches is sent as 'judgement', "
+            "its probability inside the caps; send it, or fetch the contract that prices the event): " + text)
 
 
 def _fitted(args: dict, history: Any) -> dict:

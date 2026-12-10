@@ -4890,13 +4890,13 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 history.append({"kind": "evaluation", "verdict": "not_met", "contract": [c["name"] for c in blocked],
                                 "missing": "A required check failed on the evidence: " + contracts.summarise(blocked)
                                 + f". Fix the cause with a tool call before finishing. A repair allowance of {REPAIR_CALLS} "
-                                "tool calls was granted for this fix only."})
+                                "tool calls was granted for this fix only." + _market_hint(history)})
                 continue
             if blocked and _may_block_again(history, blocked) and not last and not out_of_calls and not cfg.finish_now:
                 contract_blocks += 1
                 history.append({"kind": "evaluation", "verdict": "not_met", "contract": [c["name"] for c in blocked],
                                 "missing": "A required check failed on the evidence: " + contracts.summarise(blocked)
-                                + ". Fix the cause with a tool call before finishing."})
+                                + ". Fix the cause with a tool call before finishing." + _market_hint(history)})
                 continue
             if blocked:
                 return {"status": "partial", "iterations": i + 1, "answer": answer, "evidence": history,
@@ -5081,13 +5081,22 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             history.append({"kind": "evaluation", "verdict": "not_met", "missing": verdict["reason"]
                             + (f" The step still to try: {nxt['tool']}: {nxt['what']}." if nxt else "")
                             + " Your last finish was refused. Call a tool that closes this gap; if no tool can, finish again and "
-                              "say plainly what is established and what is not."})
+                              "say plainly what is established and what is not." + _market_hint(history)})
         else:
             rejected_finishes = 0
-            history.append({"kind": "evaluation", "verdict": "not_met", "missing": verdict["reason"]})
+            history.append({"kind": "evaluation", "verdict": "not_met", "missing": verdict["reason"] + _market_hint(history)})
     # Unreachable: the last step of the part always returns above. Kept so a future edit cannot fall through silently.
     return {"status": "checkpoint", "iterations": cfg.end, "segment": cfg.segment,
             "reason": "this part of the work is spent", "evidence": history, "memory": memo.text}
+
+
+def _market_hint(history: list) -> str:
+    """The corrected scenario_forecast call, as text, when a 'market' label is refused; empty otherwise. Advice only."""
+    try:
+        hint = prediction_quality.market_fix_hint(history)
+    except Exception:                                       # the hint is advice; the refusal stands without it
+        return ""
+    return " " + hint if hint else ""
 
 
 def _misdated_rejection(verdict: dict, history: list) -> list[str]:

@@ -596,3 +596,24 @@ and the file budget of 77f537c, not the same-page guard of fbc635e.
   use them. Not changed: the owner rule is that an unmatched label is refused, not relabelled.
 - Open: the lead's evaluator accepts a claimed fix that no tool call made. A check that the newest scenario_forecast call is the
   successful one the evaluation relies on is the candidate.
+
+## Round 20261210-112931 on fbc635e: 1 of 4
+
+AURATE verified. EPL `not_settled`, GOLD `not_settled`, SPX `blocked_by_check`. Ship-gate count: 0 of 3. This round had the
+same-page guard (fbc635e) and not the EPL repair of 12bcd4f. Reports from this session did not consult AXION SharePoint.
+
+- GOLD 767aa4e2: the scenario call labelled "Fed pauses/cuts" (0.15) and "Fed hikes more than priced" (0.2) 'market', citing a
+  Kalshi Jan 2027 FOMC contract "Above 4.25%: 69.5%", a different event. The evaluator said so five times in words ("relabel it
+  judgement at 0.10, or fetch the contract"). The planner answered `finish` with the same rationale six times in a row and
+  sent no scenario_forecast after step 110; the mission ended at the rejected-finish limit. Iterations 24 to 34 were this loop.
+- SPX affbc20d: the same label ("Fed policy tighter than priced", 0.15) from the same contract. The lead sent a call that the
+  caps refused (step 134), then finished. The refusals were right; the lead did not send a call that fits.
+- EPL b156eac4: the management driver family had no traced research. The researchers' searches for injury and manager news
+  returned unrelated pages ("university bomb hoax", transfer talk); a21 made eight searches and no fetch. Not a check fault and
+  not repaired: the search tool's relevance for club news is the cause. Open.
+- Owner decision 2026-12-10 (asked): keep refusing, and put the ready-to-send corrected call in the refusal. The harness still
+  does not relabel (decision of 2026-12-09 holds). `prediction_quality.market_fix_hint` builds the call (the unmatched
+  'market' scenarios as judgement, probabilities fitted to the caps, via `market_source_fix(force=True)`); `goal._market_hint`
+  appends it to the contract refusal and to the evaluator's not-met note. Replayed on both stored missions: it yields a call
+  with the pack, the scenarios and the fitted probabilities (GOLD 0.049, 0.049, 0.017 judgement plus the 0.114 model scenario).
+  Whether the lead sends it is measured in the next rounds.

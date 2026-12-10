@@ -514,3 +514,25 @@ def test_a_draw_share_in_a_driver_row_is_not_a_team_probability():
     row = "| chance quality | economic | none | Chelsea 1.83 average margin, 30% draws (4th highest in the league) |"
     assert contracts._team_probabilities(row, [sim]) == []
     assert contracts._team_probabilities("Chelsea top four chance 30%.", [sim])
+
+
+def test_a_refused_market_label_carries_the_call_that_fits_and_changes_nothing():
+    """Round 20261210-112931 (GOLD, SPX): five refusals in words, no corrected call. The refusal now carries the call; the
+    harness still does not relabel (owner rule 2026-12-09): the stored scenario_forecast is untouched and no call is made."""
+    from prophet_agent.runtime import goal, prediction_quality as pq
+    market = {'kind': 'tool', 'tool': 'prediction_markets', 'step': 1, 'args': {}, 'result': {'source': 'Kalshi', 'events': [
+        {'title': 'Fed funds rate after Jan 2027 meeting', 'markets': [
+            {'label': 'Above 3.25%', 'question': 'Above 3.25%', 'yes': .97, 'thin': False}]}]}}
+    call = {'kind': 'tool', 'tool': 'scenario_forecast', 'step': 2, 'result': {'forecast': {}}, 'args': {'pack': 'p1', 'scenarios': [{
+        'name': 'Fed cuts faster than priced', 'probability': .25, 'probability_source': 'market',
+        'evidence': 'prediction_markets step 1 (Kalshi fed funds)', 'shift_pct': 8}]}}
+    history = [market, call]
+    assert not pq.check_market_probability(history)['ok']
+    hint = pq.market_fix_hint(history)
+    assert 'scenario_forecast call that fits' in hint and '"probability_source":"judgement"' in hint
+    assert '"name":"Fed cuts faster than priced"' in hint and '"pack":"p1"' in hint
+    assert call['args']['scenarios'][0]['probability_source'] == 'market'          # nothing was rewritten
+    assert pq.market_source_fix(history) is None                                    # the strict rule still holds the harness back
+    assert goal._market_hint(history).startswith(' A scenario_forecast call')
+    # no refused label, no hint
+    assert pq.market_fix_hint([market]) == '' and goal._market_hint([market]) == ''
