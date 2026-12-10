@@ -61,3 +61,16 @@ export function formatNumber(v: number): string {
 export function readableStep(item: string): string {
   return item.replace(/\s*\([^()]*\)\s*$/, "").trim();
 }
+
+// The answer as plain text for a field that takes no formatting: no Markdown marks, a citation as "[1]", a link as its text
+// followed by its address.
+export function plainAnswer(md: string): string {
+  return md
+    .replace(/\[\[(\d{1,3})\]\]\([^)\s]+\)/g, "[$1]")
+    .replace(/\[([^\]\n]+)\]\((https?:[^)\s]+)\)/g, "$1 ($2)")
+    .replace(/(\*\*|__)(.+?)\1/g, "$2")
+    .replace(/(^|[^*\w])[*_]([^*_\n]+)[*_](?=[^*\w]|$)/g, "$1$2")
+    .replace(/`([^`\n]+)`/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/\\\$/g, "$");
+}

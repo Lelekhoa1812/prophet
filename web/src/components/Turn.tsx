@@ -1,7 +1,7 @@
 import { AlertTriangle, Check, CheckCheck, ChevronRight, Copy, Download, FileText, Play, RotateCcw, SkipForward } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { api, datasetFileUrl, reproBundleUrl, sessionDataUrl, type AnsweredQuestion, type ArtifactRun, type DatasetRef, type Mission, type RunUsage as RunUsageT, type ToolInfo } from "../lib/api";
-import { errorMessage, formatDuration, truncate } from "../lib/format";
+import { errorMessage, formatDuration, plainAnswer, truncate } from "../lib/format";
 import { plainGoal } from "../lib/mentions";
 import { buildSteps, currentActivity, type StepView } from "../lib/steps";
 import { cn, formatBytes, isCheckpoint, isWorking } from "../lib/utils";
@@ -180,11 +180,24 @@ function compactTokens(n: number): string {
   return String(n);
 }
 
-function AnswerActions({ text, seconds, missionId }: { text: string; seconds: number; missionId?: string }) {
+function AnswerActions({ text, seconds, missionId, html }: { text: string; seconds: number; missionId?: string; html?: () => string }) {
   const [copied, setCopied] = useState(false);
+  // Both forms go on the clipboard: formatted HTML for an email, a document or a chat that takes it, plain text for a field
+  // that does not. Raw Markdown pasted "**" and "[[1]](https://...)" into mail and Teams; it stays in the Markdown download.
   async function copy() {
     try {
-      await navigator.clipboard.writeText(text);
+      const plain = plainAnswer(text);
+      const rich = html?.();
+      if (rich && typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            "text/html": new Blob([rich], { type: "text/html" }),
+            "text/plain": new Blob([plain], { type: "text/plain" }),
+          }),
+        ]);
+      } else {
+        await navigator.clipboard.writeText(plain);
+      }
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -445,6 +458,20 @@ function CheckpointCard({ mission, onChanged, models }: { mission: Mission; onCh
   );
 }
 
+// The rendered answer as HTML for the clipboard: the citation cards, copy buttons and other controls are left out, and
+// links keep their addresses.
+function answerHtml(box: HTMLElement | null): string {
+  if (!box) return "";
+  const copy = box.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll('[role="tooltip"], button, figcaption, .sr-only').forEach((el) => el.remove());
+  copy.querySelectorAll("*").forEach((el) => {
+    el.removeAttribute("class");
+    el.removeAttribute("style");
+    el.removeAttribute("aria-describedby");
+  });
+  return copy.innerHTML;
+}
+
 // Notes a reader adds after the run (a rating, a flagged passage) are events too; the run's time ends at its own last event.
 const READER_EVENTS = new Set(["feedback", "flag", "flag.removed"]);
 function runEndedAt(events: Mission["events"], startedAt: number): number {
@@ -498,6 +525,7 @@ export function Turn({
 }) {
   const working = isWorking(mission.status);
   const [flagKey, setFlagKey] = useState(0);
+  const answerBox = useRef<HTMLDivElement>(null);
   const askAbout = onQuote ?? (onFollowUp ? (q: string) => onFollowUp(`About this passage of the answer: “${q}”\n\n`) : undefined);
   const steps = buildSteps(mission, tools);
   const datasets = mission.datasets ?? [];
@@ -683,7 +711,9 @@ export function Turn({
                   }
             }
           >
-            <Markdown text={text} className="text-lead leading-[1.7]" />
+            <div ref={answerBox}>
+              <Markdown text={text} className="text-lead leading-[1.7]" />
+            </div>
           </SelectionActions>
         )}
 
@@ -713,7 +743,14 @@ export function Turn({
           </p>
         )}
 
-        {text && <AnswerActions text={text} missionId={mission.id} seconds={Math.max(0, runEndedAt(mission.events, startedAt) - startedAt)} />}
+        {text && (
+          <AnswerActions
+            text={text}
+            missionId={mission.id}
+            seconds={Math.max(0, runEndedAt(mission.events, startedAt) - startedAt)}
+            html={() => answerHtml(answerBox.current)}
+          />
+        )}
 
         {text && !working && (
           <AnswerFeedback
