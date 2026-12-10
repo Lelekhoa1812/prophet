@@ -745,3 +745,15 @@ every repair made so far; ship-gate count 0 of 3. Reports from this session did 
   - Repairs: scenario_forecast reads the run_id of that carry object, since it names the pack exactly. A scenario with no
     shift now gets an error that names the field it gave and did not read (`impact_pct`), and says how to give a range as one
     shift_pct.
+
+## Round 20261210-204545 on 801ca67: 4 of 4
+
+AURATE (33 minutes), EPL (22), GOLD (93) and SPX (52) all `done_verified`. The sha predates 70b8fef (the probability-cap and
+scenario_forecast repairs from round 194700), so it does not count: ship-gate count 0 of 3. The round on 70b8fef is the next
+that counts. Reports from this session did not consult AXION SharePoint.
+
+- GOLD was verified but used four time budgets (three automatic continues) and 1,112 steps: 102 web_fetch and 41 web_research
+  calls, five sub-agents of which two stopped on repeats (21 pivots, 5 research calls with no source). scenario_forecast passed
+  at its third call, after an unknown argument (`weights`) and the base-case floor. Time went to research, not to a check.
+  Not changed; watch whether GOLD's run time stays near the four-budget ceiling.
+- AURATE verified in 33 minutes again (32.6 here, 33.3 in round 194700), against 96 before the lane recording repair.
