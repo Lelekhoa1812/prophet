@@ -33,3 +33,13 @@ def test_an_indicator_reading_before_a_brier_skill_is_not_a_brier_score():
     # a misquoted score is still caught, whether it follows its name or is named after it in the same clause
     assert C._scores_match("Recession model (Brier skill 0.31).", obs)
     assert C._scores_match("The model scored 0.31 on Brier skill.", obs)
+
+
+def test_a_probability_cap_written_as_a_decimal_is_not_a_withheld_total():
+    """Round 20261211-062238 (GOLD bdb21dbe): "capped judgements (max 0.10 each, 0.25 total)" read as the gold price's total."""
+    from prophet_agent.runtime import grounding
+    line = ("- The scenario probabilities are capped judgements (max 0.10 each, 0.25 total) because no market contracts "
+            "price the exact events;")
+    assert grounding.claimed_totals(line) == []
+    assert grounding.claimed_totals("The 24-month total is 4,812 dollars.")              # a real total is still found
+    assert grounding.claimed_totals("Over the year the total comes to 0.25 million ounces.")  # no probability in the line

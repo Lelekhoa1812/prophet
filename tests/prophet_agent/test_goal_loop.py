@@ -1075,3 +1075,31 @@ def test_a_delegated_sub_agent_cannot_ask_the_person_even_with_a_high_risk_ratio
                            GoalConfig(depth=1, tag="d1.a1", max_iterations=4))
     mid, out = run(store, program)
     assert out["status"] != "waiting_user" and not store.open_questions(mid), out
+
+
+def test_a_season_simulation_finish_is_written_before_it_is_judged(store, monkeypatch):
+    """Round 20261211-062238 (EPL): with no health verdict, a season finish was judged on its 400-character rationale, cut
+    mid-sentence, and refused five times for something the written answer said."""
+    monkeypatch.setattr("prophet_agent.runtime.contracts.blocking", lambda checks: [])
+    written = "Arsenal lead with an 80% title probability. **xG was not used**: the results file has no xG columns."
+
+    class Writer(ScriptedBrain):
+        def __init__(self):
+            super().__init__(plans=[call("simulate_season"), finish()],
+                             evals=[{"verdict": "met", "reason": "enough", "answer": "schema bound one line"}])
+            self.seen = []
+
+        def decide(self, messages, schema, name):
+            if name == "eval":
+                self.seen.append(messages[-1]["content"])
+            return super().decide(messages, schema, name)
+
+        def write(self, messages):
+            return written
+
+    teams = [{"team": f"Club {i}", "current": 30 - i, "expected_final": 70.0 - i, "title": 0.05} for i in range(12)]
+    brain = Writer()
+    tool = _tool("simulate_season", lambda args, key: {"teams": teams, "settings": {"n_sims": 100}})
+    _, out = run(store, goal_program("Who wins the league this season?", {"simulate_season": tool}, brain))
+    assert out["result"]["status"] == "met"
+    assert brain.seen and "Written answer to judge:\n" + written in brain.seen[0]

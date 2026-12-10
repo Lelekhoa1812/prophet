@@ -4818,8 +4818,17 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         # finish then came out as the lead's forecast (SPX a5, AUUNEMP a14 in round 20261201-122033: "The forecast for the
         # S&P 500 index over the next 24 months...") and was judged against the research brief. A sub-agent is judged on its
         # own evidence.
-        if plan["action"] == "finish" and cfg.depth == 0 and _stored_health_verdict(history):
-            draft = _answer_channel(history).split(": ", 1)[-1].strip()
+        # Round 20261211-062238 (EPL effca471): a season simulation stores no health verdict, so its finish was judged on the
+        # 400-character rationale. The rationale was cut at "xG weight was set to 1 but the 2025/26 results file contains ",
+        # and five evaluations refused it for not saying xG was unused, while the written answer said so in bold. A stored
+        # season simulation is written before it is judged too; the rationale is only the writer's draft.
+        season = False
+        if plan["action"] == "finish" and cfg.depth == 0 and not _stored_health_verdict(history):
+            from prophet_agent.runtime import league_table
+            season = bool(league_table.table_markdown(history))
+        if plan["action"] == "finish" and cfg.depth == 0 and (_stored_health_verdict(history) or season):
+            draft = (_answer_channel(history).split(": ", 1)[-1].strip() if not season
+                     else str(plan.get("rationale") or "").strip() or "The season simulation is complete.")
             prewritten = _compose(ctx, brain, f"precompose:{tag}:{i}", goal, history, memo, context, draft)
             if prewritten and prewritten.strip():
                 judge_context = ((context + "\n\n") if context else "") + "Written answer to judge:\n" + prewritten.strip()

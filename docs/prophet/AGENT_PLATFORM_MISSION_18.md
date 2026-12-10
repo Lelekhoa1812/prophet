@@ -838,3 +838,20 @@ not consult AXION SharePoint.
   page's VIX futures table is one paragraph (no blank lines), and the passage window was cut at a space after
   "| August 2027 |", so the agent never saw the price and wrote one. Windows over an oversized paragraph now end at a line
   break when one is in their second half, and overlaps start at a line's start, so a table row keeps its value.
+
+## Round 20261211-062238 on 0d5c1b4: 2 of 4
+
+AURATE (35 minutes) and SPX (34) verified. EPL effca471 `partial_unverified` (`not_settled`) and GOLD bdb21dbe
+`partial_unverified` (`blocked_by_check`, `unverified_figures`). The sha predates the SPX repairs in 1c8df78; ship-gate count
+0 of 3. Reports from this session did not consult AXION SharePoint.
+
+- EPL, false refusal: a season simulation stores no health verdict, so the finish was judged on its 400-character rationale,
+  which the schema cut at "xG weight was set to 1 but the 2025/26 results file contains ". Five evaluations refused it for not
+  saying xG was unused (one said it was "cut off mid-sentence"); the planner sent the same finish each time and the run left
+  not settled. The written answer said "**xG was not used** ... 0 xG pairs". A stored season simulation is now written before
+  it is judged, as a stored forecast pack already was; the rationale is only the writer's draft.
+- GOLD, false refusal: answer_total_withheld read "capped judgements (max 0.10 each, 0.25 total)" as the price's total. The
+  probability-cap reading covered "25% total" but not a decimal share; a decimal below 1 in a line about probability is read
+  the same way now. The stored answer passes; a real total is still caught.
+- GOLD, correct refusal: "WGC Q3 2026: 2024 H1 record 483 t" was credited to sub-agent a6, whose report gives 321.2 t in Q3
+  2026 and 675 t for January to September; no call printed 483. The lead wrote it from memory.

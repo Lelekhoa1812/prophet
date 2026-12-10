@@ -1355,10 +1355,12 @@ _PROB_WORDS = re.compile(r"\b(?:probabilit|scenario|weights?\b|mass\b|likelihood
 # Round 20261209-192833 (SPX, GOLD): "total <=25%" and "10% total" in a sentence about the scenario caps were read as the
 # forecast's withheld total. A per cent bound on probability mass, written either way round, is not a summed level.
 # Round 20261210-155746 (GOLD e873d2db): "capped at 6.8% each (total judgement budget 25%)": the word between "total" and the figure.
+# Round 20261211-062238 (GOLD bdb21dbe): "capped judgements (max 0.10 each, 0.25 total)": the same bound written as a decimal
+# share. A decimal below 1 is read the same way, only in a line about probability (the caller checks that).
+_SHARE = r"(?:\d[\d.,]*\s*(?:%|per ?cent|percent)|(?<![\d.,])0?\.\d+(?![\d.,]))"
 _PCT_TOTAL = re.compile(r"\btotal\s*(?:(?:judgement|judgment|probability|scenario|prior)\s+(?:budget|cap|mass|weights?)\s*"
                         r"(?:of\s*|at\s*|is\s*|[\u2264<\u2265>=]+\s*)?|of\s*|at most\s*|up to\s*|of at most\s*|[\u2264<\u2265>=]+\s*)?"
-                        r"\d[\d.,]*\s*"
-                        r"(?:%|per ?cent|percent)|\d[\d.,]*\s*(?:%|per ?cent|percent)\s*(?:in total|total|together)\b", re.I)
+                        + _SHARE + r"|" + _SHARE + r"\s*(?:in total|total|together)\b", re.I)
 
 
 def claimed_totals(answer: str) -> list[str]:
