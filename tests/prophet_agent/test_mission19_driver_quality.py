@@ -260,3 +260,17 @@ def test_driver_map_keeps_the_optional_validity_fields():
     assert got[0]["lag"] == "2 quarters" and got[0]["trigger"].startswith("ABS CPI")
     plain = ft._findings([{"family": "inflation", "signal": "s", "kind": "researched", "evidence": "https://www.rba.gov.au/x"}], "policy_rate")
     assert set(plain[0]) == {"family", "signal", "kind", "direction", "effect", "evidence"}
+
+
+def test_a_series_reading_traced_to_a_file_or_an_explained_difference_is_not_a_wrong_release_figure():
+    """Round 20261211-015003 (AURATE): the series' last monthly value 4.83% was refused against the 4.85% decision."""
+    h = hist("aurate_368e2665")
+    series = ("- 436 monthly observations of the RBA cash rate target (FIRMMCRT) from August 1990 to November 2026, latest "
+              "4.83% on 2026-11-30 [`out/series.json > series > value`].")
+    assert dq.check_release_figures(series, h)["ok"] and dq.fix_release_figures(series, h) == series
+    plain = "The RBA cash rate was 4.83% in November 2026."
+    assert not dq.check_release_figures(plain, h)["ok"]                         # untraced and unexplained: still refused
+    note = ("Series grain is monthly; the RBA decision on 2026-11-03 raised the target to 4.85% (calendar), while the "
+            "FIRMMCRT series shows 4.83% on 2026-11-30.")
+    assert dq.check_release_figures(plain + "\n" + note, h)["ok"]
+    assert not dq.check_release_figures(plain + "\nThe cash rate was 4.85% in November 2026.", h)["ok"]   # no explanation

@@ -374,17 +374,36 @@ def _dated_line(line: str, fact: dict) -> bool:
     return fact["year"] in low and bool(re.search(rf"\b(?:{fact['month']}|{abbr})\b", low))
 
 
+# Round 20261211-015003 (AURATE): "436 monthly observations of the RBA cash rate target (FIRMMCRT) from August 1990 to November
+# 2026, latest 4.83% on 2026-11-30 [`out/series.json > series > value`]" was refused against the 4.85% decision, and the fixer
+# would have written 4.85 into a line about the series' last value. A figure traced to a file the run read is a reading of that
+# data (the figure check covers it), and the answer had also said, on its own line, that the series and the calendar differ.
+_DATA_TRACE = re.compile(r"`(?:out|in)/[^`]+`")
+_EXPLAINS = re.compile(r"calendar|disagree|discrepanc|differ|whereas|\bwhile\b|instead|versus|\bvs\b|monthly average", re.I)
+
+
+def _explained(lines: list[str], f: dict, figs: list[float]) -> bool:
+    """Another line names both the calendar's figure and the one given, and says they differ: what the check asks for."""
+    for line in lines:
+        nums = [float(x) for x in _PERCENT.findall(line)]
+        if (_EXPLAINS.search(line) and any(abs(x - f["value"]) <= f["tol"] for x in nums)
+                and any(abs(x - y) < 1e-9 for x in nums for y in figs)):
+            return True
+    return False
+
+
 def _release_findings(answer: str, history: Any) -> list[tuple[str, dict, list[float]]]:
     out = []
     facts = _release_facts(history)
-    for line in prose(answer).splitlines():
-        if _NOT_A_RELEASE.search(line):
+    lines = prose(answer).splitlines()
+    for line in lines:
+        if _NOT_A_RELEASE.search(line) or _DATA_TRACE.search(line):
             continue
         for f in facts:
             if f["topic"] not in line.lower() or not _dated_line(line, f):
                 continue
             figs = [float(x) for x in _PERCENT.findall(line)]
-            if figs and not any(abs(x - f["value"]) <= f["tol"] for x in figs):
+            if figs and not any(abs(x - f["value"]) <= f["tol"] for x in figs) and not _explained(lines, f, figs):
                 out.append((line, f, figs))
     return out
 
