@@ -930,6 +930,14 @@ def create_app(service: MissionService) -> FastAPI:
         """Median and 90th percentile run time over runs that ended in this database (measured, not a promise)."""
         return chat.run_time_stats(service.store)
 
+    @app.get("/api/stats/overview")
+    def stats_overview(days: int = 30) -> dict:
+        """How Prophet has been used here: runs by outcome and kind, per day, run times, ratings, the commonest failure
+        reasons and tokens per model, over the last ``days`` (1 to 365)."""
+        days = max(1, min(int(days), 365))
+        tokens = ledger_for(service.settings.data_root).totals_since(time.time() - days * 86_400)
+        return chat.overview(service.store, days, tokens)
+
     @app.get("/api/needs-you")
     def needs_you() -> dict:
         """Runs waiting for the person's answer, quick forecasts and notebook questions alike."""

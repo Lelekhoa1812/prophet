@@ -319,12 +319,19 @@ MIN_RUNS = 3
 _ENDED = ("completed", "failed", "cancelled", "outcome_unknown")
 
 
-def run_time_stats(store: Any, limit: int = 200) -> dict:
+_QUICK_SQL = "COALESCE(json_extract(m.budget_json, '$.mode'), '') = 'quick'"
+
+
+def run_time_stats(store: Any, limit: int = 200, quick: bool = False, since: float | None = None) -> dict:
+    """Median and 90th percentile of run time over ended runs of one kind: full runs (the default, shown under a working
+    run) or quick answers. They are kept apart: quick answers take seconds and would pull a full run's median down."""
+    kind = _QUICK_SQL if quick else f"NOT ({_QUICK_SQL})"
     with store.lock:
         rows = store.conn.execute(
             "SELECT m.created AS created, (SELECT MAX(e.ts) FROM events e WHERE e.mission_id = m.id) AS last "
-            f"FROM missions m WHERE m.status IN ({','.join('?' * len(_ENDED))}) ORDER BY m.updated DESC LIMIT ?",
-            (*_ENDED, int(limit))).fetchall()
+            f"FROM missions m WHERE m.status IN ({','.join('?' * len(_ENDED))}) AND {kind} AND m.created >= ? "
+            "ORDER BY m.updated DESC LIMIT ?",
+            (*_ENDED, float(since or 0), int(limit))).fetchall()
     secs = sorted(float(r["last"]) - float(r["created"]) for r in rows
                   if r["last"] is not None and r["created"] is not None and float(r["last"]) >= float(r["created"]))
     if len(secs) < MIN_RUNS:
@@ -336,6 +343,61 @@ def run_time_stats(store: Any, limit: int = 200) -> dict:
         return round(secs[lo] + (secs[hi] - secs[lo]) * (k - lo), 1)
 
     return {"runs": len(secs), "median_s": q(0.5), "p90_s": q(0.9)}
+
+
+# The overview in Settings: how Prophet has been used here over a window, from this database and the usage ledger.
+_STATUS_GROUP = {"completed": "answered", "partial": "partial", "failed": "failed", "outcome_unknown": "failed",
+                 "interrupted": "failed", "cancelled": "stopped", "waiting_user": "waiting", "checkpoint": "waiting",
+                 "budget_exhausted": "waiting", "iteration_budget": "waiting", "running": "working", "created": "working",
+                 "queued": "working"}
+
+
+def _failure_reason(answer: Any) -> str | None:
+    if not isinstance(answer, dict):
+        return None
+    reason = answer.get("reason")
+    if not reason and isinstance(answer.get("outcome"), dict):
+        reason = answer["outcome"].get("summary")
+    return " ".join(str(reason).split())[:140] if reason else None
+
+
+def overview(store: Any, days: int = 30, tokens: list[dict] | None = None) -> dict:
+    """Runs in the last ``days`` by outcome and kind, per day, their run times, the ratings, the commonest failure reasons
+    and (given) the tokens per model. Side requests (/btw) count with the run they belong to, so they are left out."""
+    since = time.time() - days * DAY_S
+    with store.lock:
+        rows = store.conn.execute(
+            f"SELECT m.status, {_QUICK_SQL} AS quick, m.created, m.answer_json FROM missions m "
+            "WHERE m.created >= ? AND m.id NOT IN (SELECT side_mission_id FROM side_missions)", (since,)).fetchall()
+    outcome: dict[str, int] = {}
+    kinds = {"quick": 0, "full": 0}
+    per_day: dict[str, int] = {}
+    failures: dict[str, int] = {}
+    for r in rows:
+        group = _STATUS_GROUP.get(r["status"], "other")
+        outcome[group] = outcome.get(group, 0) + 1
+        kinds["quick" if r["quick"] else "full"] += 1
+        day = time.strftime("%Y-%m-%d", time.localtime(float(r["created"])))
+        per_day[day] = per_day.get(day, 0) + 1
+        if group == "failed":
+            try:
+                reason = _failure_reason(json.loads(r["answer_json"] or "null"))
+            except ValueError:
+                reason = None
+            failures[reason or "no reason recorded"] = failures.get(reason or "no reason recorded", 0) + 1
+    ended = sum(outcome.get(g, 0) for g in ("answered", "partial", "failed", "stopped"))
+    return {
+        "days": days, "runs": len(rows), "outcome": outcome, "kinds": kinds,
+        "answered_share": round(outcome.get("answered", 0) / ended, 3) if ended else None,
+        "per_day": [{"day": d, "runs": per_day[d]} for d in sorted(per_day)],
+        "run_time": {"full": run_time_stats(store, since=since), "quick": run_time_stats(store, quick=True, since=since)},
+        "feedback": feedback_summary(store),
+        "failures": [{"reason": k, "runs": v} for k, v in sorted(failures.items(), key=lambda kv: -kv[1])[:5]],
+        "tokens": tokens or [],
+    }
+
+
+DAY_S = 86_400
 
 
 def needs_you(store: Any) -> list[dict]:

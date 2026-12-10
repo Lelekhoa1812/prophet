@@ -219,3 +219,27 @@ def test_a_quick_answer_gets_lookup_follow_ups_not_back_tests():
     assert got == list(chat.QUICK_RULES) and not any("Back-test" in x for x in got)
     full = s.get({**m, "id": "f1", "budget": {}})["suggestions"]
     assert any("Back-test" in x for x in full)
+
+
+def test_quick_answers_do_not_pull_the_full_run_time_down_and_the_overview_counts_runs(tmp_path):
+    from prophet_agent.api import chat_features as chat
+    from prophet_agent.runtime.store import Store
+
+    store = Store(str(tmp_path / "o.sqlite"))
+    for k in range(3):
+        full = store.create_mission(f"Forecast {k}", {})
+        store.append_event(full, "mission.progress", {})
+        store.set_status(full, "completed")
+        quick = store.create_mission(f"Price {k}", {"mode": "quick"})
+        store.set_answer(quick, {"status": "not_met", "reason": "The model service did not answer."})
+        store.set_status(quick, "failed")
+    with store.lock, store.conn:
+        store.conn.execute("UPDATE missions SET created = created - 600 WHERE json_extract(budget_json, '$.mode') IS NULL")
+    full_stats, quick_stats = chat.run_time_stats(store), chat.run_time_stats(store, quick=True)
+    assert full_stats["runs"] == 3 and full_stats["median_s"] >= 600
+    assert quick_stats["runs"] == 3 and quick_stats["median_s"] < 60
+    o = chat.overview(store, 30, [{"provider": "fr", "model": "fr-auto", "calls": 2, "tokens": 900}])
+    assert o["runs"] == 6 and o["kinds"] == {"quick": 3, "full": 3}
+    assert o["outcome"] == {"answered": 3, "failed": 3} and o["answered_share"] == 0.5
+    assert o["failures"] == [{"reason": "The model service did not answer.", "runs": 3}]
+    assert o["tokens"][0]["model"] == "fr-auto" and sum(d["runs"] for d in o["per_day"]) == 6

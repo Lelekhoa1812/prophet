@@ -108,6 +108,13 @@ class UsageLedger:
                        (ts, iso(ts), provider, model, _count(usage.get("prompt_tokens")),
                         _count(usage.get("completion_tokens")), run))
 
+    def totals_since(self, since: float) -> list[dict]:
+        """Calls and tokens per model since a time, most tokens first (all runs and calls outside runs)."""
+        with self._db() as db:
+            rows = db.execute("SELECT provider, model, COUNT(*), COALESCE(SUM(prompt_tokens + completion_tokens), 0) "
+                              "FROM calls WHERE ts >= ? GROUP BY provider, model ORDER BY 4 DESC", (since,)).fetchall()
+        return [{"provider": r[0], "model": r[1], "calls": r[2], "tokens": r[3]} for r in rows]
+
     def for_run(self, mission_id: str) -> dict:
         """Model calls and tokens of one run (its sub-agents included), per model and in total. Counts are as the provider
         reported them; a provider that reports none counts 0 tokens for that call."""

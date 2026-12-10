@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { ActivitySection } from "./ActivitySection";
 import { api, type KeyProbe, type KeyStatus, type LlmBudget, type ModelStatus, type SettingsSection, type SettingsView } from "../lib/api";
 import { errorMessage } from "../lib/format";
 import { WINDOWS } from "../lib/usage";
@@ -184,6 +185,12 @@ export function SettingsModal({ open, onClose, onDataChanged }: { open: boolean;
               </ErrorBoundary>
               <ErrorBoundary label="Sandbox">
                 <SandboxSection view={view} />
+              </ErrorBoundary>
+              <ErrorBoundary label="Activity">
+                <CollapsibleSection id="settings-activity" title="Activity in the last 30 days"
+                  description="Counted from this computer's runs and the providers' token reports.">
+                  <ActivitySection />
+                </CollapsibleSection>
               </ErrorBoundary>
               <ErrorBoundary label="Data">
                 <DataSection view={view} onCleared={() => { void load(); onDataChanged(); }} />

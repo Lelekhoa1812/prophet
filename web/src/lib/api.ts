@@ -246,6 +246,18 @@ export type NeedsYouItem = { id: string; notebook_id: string | null; title: stri
 export type RunTimeStats = { runs: number; median_s: number | null; p90_s: number | null };
 export type SameQuestionRun = { id: string; status: string; created: number; model: string | null; answer: string };
 export type SavedPrompt = { id: string; title: string; body: string; placeholders: string[]; created: number; updated: number; uses: number; last_used: number | null };
+export type Overview = {
+  days: number;
+  runs: number;
+  outcome: Record<string, number>;
+  kinds: { quick: number; full: number };
+  answered_share: number | null;
+  per_day: { day: string; runs: number }[];
+  run_time: { full: RunTimeStats; quick: RunTimeStats };
+  feedback: { up: number; down: number; down_reasons: Record<string, number> };
+  failures: { reason: string; runs: number }[];
+  tokens: { provider: string; model: string; calls: number; tokens: number }[];
+};
 export type RunUsage = {
   calls: number;
   prompt_tokens: number;
@@ -269,6 +281,7 @@ export const api = {
   runNotes: (missionId: string) => req<{ notes: RunNote[] }>(`/api/missions/${missionId}/notes`),
   addRunNote: (missionId: string, text: string) =>
     req<RunNote>(`/api/missions/${missionId}/notes`, { method: "POST", body: JSON.stringify({ text }) }),
+  overview: (days = 30) => req<Overview>(`/api/stats/overview?days=${days}`),
   runUsage: (missionId: string) => req<RunUsage>(`/api/missions/${missionId}/usage`),
   prompts: () => req<{ prompts: SavedPrompt[] }>("/api/prompts"),
   savePrompt: (title: string, body: string) => req<SavedPrompt>("/api/prompts", { method: "POST", body: JSON.stringify({ title, body }) }),
