@@ -110,3 +110,37 @@ def test_only_cited_sources_are_listed():
     assert [s["n"] for s in out["sources"]] == [1] and "Other bank" not in out["answer"]
     uncited = qa.compose("gold today?", research, lambda p: "The sources do not say.", "2026-12-10")
     assert [s["n"] for s in uncited["sources"]] == [1, 2]
+
+
+def _notebook_client(tmp_path):
+    service = MissionService(tmp_path / "q.sqlite", lambda model=None: None, default_tools())
+    service.quick_ask = lambda model: (lambda prompt: "Gold settled at $4,212.40 an ounce [1].")
+    service.quick_research = lambda q, key: RESEARCH
+    client = TestClient(create_app(service), base_url="http://127.0.0.1:8000")
+    nid = client.post("/api/notebooks", json={"title": "Prices"}).json()["id"]
+    return service, client, nid
+
+
+def _wait(service, mid, status="completed"):
+    for _ in range(100):
+        if service.store.mission(mid)["status"] == status:
+            return service.store.mission(mid)
+        time.sleep(0.05)
+    return service.store.mission(mid)
+
+
+def test_a_notebook_quick_answer_is_the_next_turn(tmp_path):
+    service, client, nid = _notebook_client(tmp_path)
+    res = client.post(f"/api/notebooks/{nid}/quick-answers", json={"goal": "What is the gold price today?"})
+    assert res.status_code == 201 and res.json()["seq"] == 1
+    m = _wait(service, res.json()["id"])
+    assert m["status"] == "completed" and m["notebook_id"] == nid and m["budget"]["mode"] == "quick"
+    assert [t["id"] for t in client.get(f"/api/notebooks/{nid}/turns").json()] == [res.json()["id"]]
+
+
+def test_a_notebook_with_web_research_off_refuses_a_quick_answer_before_any_row(tmp_path):
+    service, client, nid = _notebook_client(tmp_path)
+    assert client.put(f"/api/notebooks/{nid}/sharing", json={"web_research": False}).status_code == 200
+    res = client.post(f"/api/notebooks/{nid}/quick-answers", json={"goal": "What is the gold price today?"})
+    assert res.status_code == 409 and "web research turned off" in res.json()["detail"]
+    assert client.get(f"/api/notebooks/{nid}/turns").json() == []

@@ -720,6 +720,21 @@ def create_app(service: MissionService) -> FastAPI:
         service.notebooks.touch(nid)
         return {"id": mission_id, "seq": service.store.mission(mission_id)["seq"]}
 
+    @app.post("/api/notebooks/{nid}/quick-answers", status_code=201)
+    def create_notebook_quick_answer(nid: str, body: TurnIn) -> dict:
+        """A quick answer as the notebook's next turn, under the notebook's web research and provider rules."""
+        _model_gate(body.model)
+        _planner_gate(body.model)
+        try:
+            mission_id = service.create_quick(_checked_goal(body.goal), model=body.model, notebook_id=nid)
+        except KeyError:
+            raise HTTPException(404, "no such notebook")
+        except (NotebookBusy, PolicyRefused) as exc:
+            raise HTTPException(409, str(exc))
+        _start_new(mission_id)
+        service.notebooks.touch(nid)
+        return {"id": mission_id, "seq": service.store.mission(mission_id)["seq"]}
+
     @app.get("/api/notebooks/{nid}/turns")
     def list_turns(nid: str) -> list[dict]:
         _nb(service.notebooks.get, nid)

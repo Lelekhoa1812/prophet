@@ -572,19 +572,45 @@ class MissionService:
 
     # -- quick answers -------------------------------------------------------------------------------------------
 
-    def create_quick(self, goal: str, model: str | None = None) -> str:
-        """A quick answer: one web search and one model reply, stored as a run with mode "quick" (see quick_answer.py)."""
+    def create_quick(self, goal: str, model: str | None = None, notebook_id: str | None = None) -> str:
+        """A quick answer: one web search and one model reply, stored as a run with mode "quick" (see quick_answer.py).
+        In a notebook it is the next turn, under the notebook's rules: no search when web research is off, and only a model
+        the notebook lets receive its data. The notebook's files are not read. Raises KeyError, NotebookBusy, PolicyRefused."""
         from prophet_agent.api.quick_answer import QUICK_MODE
-        budget = {"mode": QUICK_MODE}
+        budget: dict = {"mode": QUICK_MODE}
+        last = None
+        if notebook_id is not None:
+            self.notebooks.get(notebook_id)
+            sharing = self.get_sharing(notebook_id)
+            self._quick_allowed(sharing)
+            model = self._allowed_model(sharing, model)
+            with self.store.lock:
+                last = self.store.conn.execute(
+                    "SELECT id FROM missions WHERE notebook_id=? AND dropped_by IS NULL ORDER BY seq DESC LIMIT 1",
+                    (notebook_id,)).fetchone()
         if model is not None:
             budget["model"] = model
-        mission_id = self.store.create_mission(goal, budget)
-        self._name(mission_id, mentions.plain(goal))
+        if notebook_id is None:
+            mission_id = self.store.create_mission(goal, budget)
+            self._name(mission_id, mentions.plain(goal))
+        else:
+            mission_id = self.store.create_mission(goal, budget, notebook_id=notebook_id,
+                                                   parent_turn_id=last["id"] if last else None)
+            if last is None:
+                self._name_notebook(notebook_id, mentions.plain(goal))
         return mission_id
+
+    @staticmethod
+    def _quick_allowed(sharing: dict) -> None:
+        if not sharing.get("web_research", True):
+            raise PolicyRefused("This notebook has web research turned off, so a quick answer cannot search. Send it as a "
+                                "full run, or turn web research on in the notebook's sharing settings.")
 
     def _start_quick(self, mission_id: str, mission: dict) -> None:
         """Called with self._lock held. The thread is registered like a mission's, so the orphan sweep leaves it alone."""
         from prophet_agent.api import quick_answer
+        if mission.get("notebook_id"):
+            self._quick_allowed(self.get_sharing(mission["notebook_id"]))    # sharing may have changed since it was asked
         model = (mission.get("budget") or {}).get("model")
         ask = self.quick_ask(model) if self.quick_ask else quick_answer.model_asker(model)
         research = self.quick_research or quick_answer.default_research

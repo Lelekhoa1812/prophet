@@ -248,6 +248,11 @@ export const api = {
     req<Feedback>(`/api/missions/${missionId}/feedback`, { method: "POST", body: JSON.stringify({ rating, reason, note }) }),
   createQuickAnswer: (goal: string, model?: string) =>
     req<{ id: string }>("/api/quick-answers", { method: "POST", body: JSON.stringify({ goal, ...(model ? { model } : {}) }) }),
+  createNotebookQuickAnswer: (notebookId: string, goal: string, model?: string) =>
+    req<{ id: string; seq: number }>(`/api/notebooks/${notebookId}/quick-answers`, {
+      method: "POST",
+      body: JSON.stringify({ goal, ...(model ? { model } : {}) }),
+    }),
   sameQuestion: (missionId: string) => req<{ runs: SameQuestionRun[] }>(`/api/missions/${missionId}/same-question`),
   needsYou: () => req<{ items: NeedsYouItem[] }>("/api/needs-you"),
   runTime: () => req<RunTimeStats>("/api/stats/run-time"),

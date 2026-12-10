@@ -3,7 +3,18 @@ import { cn } from "../lib/utils";
 
 // Switches the quick-forecast box between a full run (minutes, forecasts and checks) and a quick answer (one web search
 // and one cited reply, usually under a minute). Files need a full run, so the switch is off while any are attached.
-export function QuickAnswerToggle({ on, onChange, disabled }: { on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
+export function QuickAnswerToggle({
+  on,
+  onChange,
+  disabled,
+  filesNote,
+}: {
+  on: boolean;
+  onChange: (on: boolean) => void;
+  disabled?: boolean;
+  // In a notebook: say that a quick answer does not read the notebook's files.
+  filesNote?: boolean;
+}) {
   return (
     <button
       type="button"
@@ -15,7 +26,7 @@ export function QuickAnswerToggle({ on, onChange, disabled }: { on: boolean; onC
         disabled
           ? "Files need a full run"
           : on
-            ? "Quick answer: one web search and a cited reply, usually under a minute. Press for a full run."
+            ? `Quick answer: one web search and a cited reply, usually under a minute${filesNote ? "; your files are not read" : ""}. Press for a full run.`
             : "Full run: forecasts and checks, several minutes. Press for a quick answer."
       }
       onClick={() => onChange(!on)}

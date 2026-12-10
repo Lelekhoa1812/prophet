@@ -19,6 +19,19 @@ import { readableStep } from "../lib/format";
 import { recordedModelOf, type SelectableModel } from "../lib/useModels";
 import { runTimeSentence, useRunTime } from "../lib/useRunTime";
 
+// The provider's own words for a model-service stop, in plain English where the pattern is known. The raw text stays
+// under "Technical detail" for whoever diagnoses it.
+function providerHint(detail: string): string | null {
+  const d = detail.toLowerCase();
+  const hints: string[] = [];
+  if (d.includes("exhausted") || d.includes("429") || d.includes("rate limit") || d.includes("quota"))
+    hints.push("Every model Prophet tried was busy or out of quota.");
+  if (d.includes("budget spent") || d.includes("timed out") || d.includes("timeout")) hints.push("A reply took longer than allowed.");
+  if (d.includes("401") || d.includes("403") || d.includes("unauthor") || d.includes("invalid key"))
+    hints.push("A model key was refused; check it in Settings.");
+  return hints.length ? `${hints.join(" ")} Continuing later, or choosing another model, usually works.` : null;
+}
+
 // The range measured on the panel runs (API.md), shown until this server has finished three runs of its own.
 const MEASURED_RUN_TIME = "Measured runs took a median of about 9 minutes, and up to about 29 minutes.";
 import { Button, Card, Spinner, buttonVariants } from "./ui";
@@ -326,7 +339,13 @@ function CheckpointCard({ mission, onChanged }: { mission: Mission; onChanged: (
         {cause} Every step so far is kept. Continue to let Prophet keep going, or answer now with what it has found.
       </p>
       {reason?.detail && (
-        <p className="font-mono text-meta text-sand-1 [overflow-wrap:anywhere]">Provider said: {reason.detail}</p>
+        <>
+          {providerHint(reason.detail) && <p className="text-caption text-sand-1">{providerHint(reason.detail)}</p>}
+          <details className="text-meta text-sand-2">
+            <summary className="cursor-pointer hover:text-sand-0">Technical detail</summary>
+            <p className="mt-1 font-mono text-sand-1 [overflow-wrap:anywhere]">Provider said: {reason.detail}</p>
+          </details>
+        </>
       )}
       {error && (
         <p role="alert" className="text-caption text-bad">

@@ -26,7 +26,7 @@ export function NotebookTurn({
   onFollowUp?: (text: string) => void;
   showFollowUps?: boolean;
   models?: SelectableModel[];
-  onRerun?: (modelId: string) => void;
+  onRerun?: (modelId: string, quick: boolean) => void;
 }) {
   const { mission, error, refresh } = useMission(missionId);
   const [runs, setRuns] = useState<ArtifactRun[]>([]);
@@ -52,5 +52,5 @@ export function NotebookTurn({
   }
   return <Turn mission={mission} tools={tools} runs={runs} onAnswered={refresh} onRetry={onRetry} onEdit={onEdit} checkpoint={checkpoint}
     onFollowUp={onFollowUp} showFollowUps={showFollowUps}
-    models={models} onRerun={onRerun} />;
+    models={models} onRerun={onRerun ? (id) => onRerun(id, mission.budget?.mode === "quick") : undefined} />;
 }

@@ -12,6 +12,7 @@ import { cn, isWorking } from "../lib/utils";
 import { Composer } from "./Composer";
 import { ComposerControls } from "./ComposerControls";
 import { NotebookTurn } from "./NotebookTurn";
+import { QuickAnswerToggle } from "./QuickAnswerToggle";
 import { plainGoal } from "../lib/mentions";
 import { askNotifyPermission } from "../lib/notify";
 import { ImagePreview, isImagePath } from "./Results";
@@ -120,6 +121,13 @@ export function NotebookView({
 
   // One question queued while Prophet works. It is sent when the run answers; if the run stops short, asks a question or
   // fails, it waits here with Send now and Remove, so nothing goes out on top of a run that went wrong.
+  // Quick answer (one web search and a cited reply; the notebook's files are not read). Shared with the quick-forecast box.
+  const [quickAnswer, setQuickAnswerState] = useState(() => localStorage.getItem("prophet.quickAnswer") === "1");
+  const setQuickAnswer = (on: boolean) => {
+    setQuickAnswerState(on);
+    localStorage.setItem("prophet.quickAnswer", on ? "1" : "0");
+  };
+
   // Kept in the browser per notebook, so a reload or a switch to another notebook does not lose it.
   const queueKey = `prophet.queued.${notebookId}`;
   const [queued, setQueuedState] = useState<string | null>(() => localStorage.getItem(queueKey));
@@ -165,7 +173,7 @@ export function NotebookView({
 
   // The composer keeps the draft until the send succeeds; a failure stays visible in the composer (thrown) and the
   // retry path from a question card reports through the notice slot.
-  async function send(goal: string, modelId?: string) {
+  async function send(goal: string, modelId?: string, quick: boolean = quickAnswer) {
     askNotifyPermission();
     const aside = sideTask(goal) !== null;
     setSending(true);
@@ -178,7 +186,8 @@ export function NotebookView({
         sideRequest.current = null;
         setSideNonce((n) => n + 1);
       } else {
-        await api.createTurn(notebookId, goal, modelId ?? model?.id);
+        if (quick) await api.createNotebookQuickAnswer(notebookId, goal, modelId ?? model?.id);
+        else await api.createTurn(notebookId, goal, modelId ?? model?.id);
       }
     } catch (err) {
       throw new Error(errorMessage(err, "Couldn't send that. Try again."));
@@ -437,7 +446,9 @@ export function NotebookView({
                     tools={tools}
                     onFollowUp={setDraft}
                     models={models}
-                    onRerun={(modelId) => void send(t.goal, modelId).catch((err) => onError(errorMessage(err, "Couldn't send that. Try again.")))}
+                    onRerun={(modelId, quick) =>
+                      void send(t.goal, modelId, quick).catch((err) => onError(errorMessage(err, "Couldn't send that. Try again.")))
+                    }
                     showFollowUps={i === notebook.turns.length - 1}
                     onRetry={(goal) => void send(goal).catch((err) => onError(errorMessage(err, "Couldn't send that. Try again.")))}
                     onEdit={setDraft}
@@ -528,6 +539,8 @@ export function NotebookView({
               onOpenFolder: () => folderInput.current?.click(),
             }}
             footer={
+              <>
+              <QuickAnswerToggle on={quickAnswer} onChange={setQuickAnswer} filesNote />
               <ComposerControls
                 models={models}
                 catalogStatus={catalogStatus}
@@ -535,8 +548,15 @@ export function NotebookView({
                 onSelect={onSelectModel}
                 onOpenSettings={onOpenSettings}
               />
+              </>
             }
-            placeholder={notebook.turns.length === 0 ? "Ask a question about your files" : "Ask a follow-up question"}
+            placeholder={
+              quickAnswer
+                ? "Ask for a current figure or fact (your files are not read)"
+                : notebook.turns.length === 0
+                  ? "Ask a question about your files"
+                  : "Ask a follow-up question"
+            }
           />
         </div>
       </div>
