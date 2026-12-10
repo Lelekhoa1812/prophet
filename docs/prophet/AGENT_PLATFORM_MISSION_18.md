@@ -705,3 +705,20 @@ made so far; ship-gate count 0 of 3. Reports from this session did not consult A
 - Repair: a carried file is also mounted at the path its carry item names, `in/carried/out/<file name>`, so the cell runs as
   written. A second file of the same name keeps only its run-prefixed name, so the carry path never switches to another run's file.
   The runner accepts `carried/out/<name>` and nothing deeper.
+
+## Round 20261210-181102 on 0059fa0: 4 of 4
+
+AURATE, EPL, GOLD and SPX all `done_verified` (96 minutes). The sha predates the carry-path repair (1860ed5), so it does not
+count: ship-gate count 0 of 3. The round on 93d558e (every repair so far, including the one below) is the next that counts.
+Reports from this session did not consult AXION SharePoint.
+
+- AURATE f3f4ae03 was verified, but only after 96 minutes, 21 lead plans and 19 sub-agents. The fundamentals check refused the
+  lead's finish four times for driver families with no traced research (commodities and energy, monetary and fiscal policy,
+  market pricing, geopolitical). Each time the lead sent five researcher lanes. Together they fetched 167 pages and recorded 4
+  driver_map findings.
+- Cause: the researcher agent type has no driver_map. A lane could record only when the lead's brief happened to list it
+  (a3, a4 and a7 did, and those are the three lanes that recorded). The research the check asked for was done and then thrown
+  away, so the check could not be met by the lanes it kept sending.
+- Repair (93d558e): a researcher lane in a mission with driver_map gets driver_map among its tools, and its lane brief ends
+  with a line to record each driver found, with family, signal, channel and evidence. The task stays the lead's own words,
+  as the activity panel shows it and the repeat-brief check compares it. Successor lanes get the same.
