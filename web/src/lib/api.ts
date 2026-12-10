@@ -236,6 +236,8 @@ export type SearchHit = {
   archived: boolean;
 };
 export type Feedback = { rating: "up" | "down"; reason: string; note: string; at: number };
+export type NeedsYouItem = { id: string; notebook_id: string | null; title: string; notebook_title: string | null; updated: number };
+export type RunTimeStats = { runs: number; median_s: number | null; p90_s: number | null };
 export type Suggestions = { suggestions: string[]; source: "rules" | "model" | "none"; pending: boolean };
 
 export const api = {
@@ -243,6 +245,8 @@ export const api = {
   feedback: (missionId: string) => req<{ feedback: Feedback | null; reasons: string[] }>(`/api/missions/${missionId}/feedback`),
   sendFeedback: (missionId: string, rating: "up" | "down" | "clear", reason = "", note = "") =>
     req<Feedback>(`/api/missions/${missionId}/feedback`, { method: "POST", body: JSON.stringify({ rating, reason, note }) }),
+  needsYou: () => req<{ items: NeedsYouItem[] }>("/api/needs-you"),
+  runTime: () => req<RunTimeStats>("/api/stats/run-time"),
   suggestions: (missionId: string) => req<Suggestions>(`/api/missions/${missionId}/suggestions`),
   health: () => req<{ ok: boolean; nim_keys_configured: boolean }>("/api/health"),
   tools: () => req<ToolInfo[]>("/api/tools"),

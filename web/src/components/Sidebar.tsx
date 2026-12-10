@@ -4,6 +4,7 @@ import type { MissionRow, NotebookRow } from "../lib/api";
 import { relativeTime, truncate } from "../lib/format";
 import { plainGoal } from "../lib/mentions";
 import { cn, isWorking, statusInfo } from "../lib/utils";
+import { NeedsYou } from "./NeedsYou";
 import { ActionMenu, type MenuItem } from "./ActionMenu";
 import { Button, IconButton, StatusBadge } from "./ui";
 
@@ -131,6 +132,8 @@ export function Sidebar({
         <Plus aria-hidden="true" className="size-4" />
         Notebook
       </Button>
+
+      <NeedsYou onOpenMission={onSelectMission} onOpenNotebook={onSelectNotebook} />
 
       <div className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto">
         {hasPinned && (

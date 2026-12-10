@@ -21,6 +21,7 @@ import { ActivityPanel } from "./components/ActivityPanel";
 import { ResizeHandle } from "./components/ResizeHandle";
 import { useResizable } from "./lib/useResizable";
 import { CommandPalette } from "./components/CommandPalette";
+import { ShortcutSheet } from "./components/ShortcutSheet";
 import { plainGoal } from "./lib/mentions";
 import { askNotifyPermission } from "./lib/notify";
 
@@ -767,6 +768,8 @@ export default function App() {
         onNewForecast={newForecast}
         onOpenSettings={() => setSettingsOpen(true)}
       />
+
+      <ShortcutSheet />
 
       <SettingsModal
         open={settingsOpen}

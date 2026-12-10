@@ -294,3 +294,40 @@ class Suggestions:
             if found:
                 hit.update(suggestions=found, source="model")
             hit["pending"] = False
+
+
+# How long runs take here, measured from this database: created to the last event, over runs that ended (answered,
+# could not finish, or stopped). Shown under a working run so people know whether to wait. Fewer than MIN_RUNS gives no
+# figure, because a median of one or two runs says little.
+MIN_RUNS = 3
+_ENDED = ("completed", "failed", "cancelled", "outcome_unknown")
+
+
+def run_time_stats(store: Any, limit: int = 200) -> dict:
+    with store.lock:
+        rows = store.conn.execute(
+            "SELECT m.created AS created, (SELECT MAX(e.ts) FROM events e WHERE e.mission_id = m.id) AS last "
+            f"FROM missions m WHERE m.status IN ({','.join('?' * len(_ENDED))}) ORDER BY m.updated DESC LIMIT ?",
+            (*_ENDED, int(limit))).fetchall()
+    secs = sorted(float(r["last"]) - float(r["created"]) for r in rows
+                  if r["last"] is not None and r["created"] is not None and float(r["last"]) >= float(r["created"]))
+    if len(secs) < MIN_RUNS:
+        return {"runs": len(secs), "median_s": None, "p90_s": None}
+
+    def q(p: float) -> float:
+        k = (len(secs) - 1) * p
+        lo, hi = int(k), min(int(k) + 1, len(secs) - 1)
+        return round(secs[lo] + (secs[hi] - secs[lo]) * (k - lo), 1)
+
+    return {"runs": len(secs), "median_s": q(0.5), "p90_s": q(0.9)}
+
+
+def needs_you(store: Any) -> list[dict]:
+    """Runs waiting for the person's answer, newest first: quick forecasts and notebook questions alike."""
+    with store.lock:
+        rows = store.conn.execute(
+            "SELECT m.id, m.notebook_id, COALESCE(m.title, m.goal) AS title, m.updated, n.title AS notebook_title "
+            "FROM missions m LEFT JOIN notebooks n ON n.id = m.notebook_id "
+            "WHERE m.status = 'waiting_user' AND COALESCE(m.archived, 0) = 0 ORDER BY m.updated DESC LIMIT 50").fetchall()
+    return [{"id": r["id"], "notebook_id": r["notebook_id"], "title": r["title"], "notebook_title": r["notebook_title"],
+             "updated": r["updated"]} for r in rows]

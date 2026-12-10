@@ -1,8 +1,9 @@
-import { BookOpen, LineChart, MessageSquare, Moon, Plus, Search, Settings } from "lucide-react";
+import { BookOpen, Keyboard, LineChart, MessageSquare, Moon, Plus, Search, Settings } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, type SearchHit } from "../lib/api";
 import { toggleTheme } from "../lib/theme";
 import { cn } from "../lib/utils";
+import { OPEN_SHORTCUTS_EVENT } from "./ShortcutSheet";
 
 type Action = { id: string; label: string; hint: string; icon: ReactNode; run: () => void };
 
@@ -83,6 +84,13 @@ export function CommandPalette({
       { id: "new-forecast", label: "New quick forecast", hint: "Start", icon: <Plus aria-hidden="true" className="size-4" />, run: onNewForecast },
       { id: "new-notebook", label: "New notebook", hint: "Start", icon: <BookOpen aria-hidden="true" className="size-4" />, run: onNewNotebook },
       { id: "settings", label: "Open settings", hint: "Settings", icon: <Settings aria-hidden="true" className="size-4" />, run: onOpenSettings },
+      {
+        id: "shortcuts",
+        label: "Keyboard shortcuts",
+        hint: "Help",
+        icon: <Keyboard aria-hidden="true" className="size-4" />,
+        run: () => window.dispatchEvent(new Event(OPEN_SHORTCUTS_EVENT)),
+      },
       { id: "theme", label: "Switch light or dark theme", hint: "View", icon: <Moon aria-hidden="true" className="size-4" />, run: () => void toggleTheme() },
     ],
     [onNewForecast, onNewNotebook, onOpenSettings],
@@ -192,7 +200,7 @@ export function CommandPalette({
           )}
         </ul>
         <p className="border-t border-sand-2/20 px-3 py-2 text-micro text-sand-2">
-          {q.trim().length >= 2 && !loading ? `${hits.length} found · ` : ""}↑ ↓ to move · Enter to open · Ctrl K to close
+          {q.trim().length >= 2 && !loading ? `${hits.length} found · ` : ""}↑ ↓ to move · Enter to open · Ctrl / for shortcuts
         </p>
       </div>
     </div>

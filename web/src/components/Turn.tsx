@@ -14,6 +14,10 @@ import { ImagePreview, Results, isImagePath } from "./Results";
 import { AnswerFeedback } from "./AnswerFeedback";
 import { FollowUps } from "./FollowUps";
 import { notifyDone } from "../lib/notify";
+import { runTimeSentence, useRunTime } from "../lib/useRunTime";
+
+// The range measured on the panel runs (API.md), shown until this server has finished three runs of its own.
+const MEASURED_RUN_TIME = "Measured runs took a median of about 9 minutes, and up to about 29 minutes.";
 import { Button, Card, Spinner, buttonVariants } from "./ui";
 
 function StepIcon({ state }: { state: StepView["state"] }) {
@@ -388,6 +392,7 @@ export function Turn({
   // One quiet announcer for the two moments a screen reader user needs to hear: a question for them, or a finished answer.
   // The first render is skipped, so opening an old question does not announce it again.
   const [announce, setAnnounce] = useState("");
+  const runTime = useRunTime();
   const seen = useRef<{ status: string; answered: boolean; writing: boolean } | null>(null);
   useEffect(() => {
     const prev = seen.current;
@@ -399,6 +404,10 @@ export function Turn({
     }
     else if (isCheckpoint(mission.status) && !isCheckpoint(prev.status)) setAnnounce("Paused at a checkpoint. Continue or answer now.");
     else if (draft !== "" && !prev.writing) setAnnounce("Writing the answer.");
+    else if ((mission.status === "failed" || mission.status === "outcome_unknown") && prev.status !== mission.status) {
+      setAnnounce("Prophet couldn't finish.");
+      notifyDone("Prophet couldn't finish", plainGoal(mission.goal));
+    }
     else if (text !== "" && !prev.answered) {
       setAnnounce("Answer ready.");
       notifyDone("Answer ready", plainGoal(mission.goal));
@@ -466,7 +475,7 @@ export function Turn({
                 {mission.progress.next ? `. Next: ${mission.progress.next}` : ""}.{" "}
               </>
             )}
-            Measured runs took a median of about 9 minutes, and up to about 29 minutes.
+            {runTimeSentence(runTime, MEASURED_RUN_TIME)}
           </p>
         )}
 

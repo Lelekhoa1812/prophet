@@ -892,6 +892,16 @@ def create_app(service: MissionService) -> FastAPI:
         except PermissionError as exc:
             raise HTTPException(409, str(exc))
 
+    @app.get("/api/stats/run-time")
+    def run_time() -> dict:
+        """Median and 90th percentile run time over runs that ended in this database (measured, not a promise)."""
+        return chat.run_time_stats(service.store)
+
+    @app.get("/api/needs-you")
+    def needs_you() -> dict:
+        """Runs waiting for the person's answer, quick forecasts and notebook questions alike."""
+        return {"items": chat.needs_you(service.store)}
+
     @app.get("/api/feedback/summary")
     def feedback_summary() -> dict:
         return chat.feedback_summary(service.store)

@@ -94,3 +94,41 @@ def test_clean_suggestions_refuses_malformed_replies():
     assert chat.clean_suggestions("not json", "x") is None
     assert chat.clean_suggestions('{"suggestions": [42, ""]}', "x") is None
     assert chat.clean_suggestions('```json\n["Why?"]\n```', "x") == ["Why?"]
+
+
+def test_run_time_stats_needs_three_ended_runs_and_reports_measured_quantiles(tmp_path):
+    from prophet_agent.api import chat_features as chat
+    from prophet_agent.runtime.store import Store
+
+    store = Store(str(tmp_path / "t.sqlite"))
+    ids = []
+    for n, minutes in enumerate((2, 4, 10)):
+        mid = store.create_mission(f"q{n}", {})
+        ids.append(mid)
+        with store.lock:
+            created = store.conn.execute("SELECT created FROM missions WHERE id = ?", (mid,)).fetchone()[0]
+        store.append_event(mid, "note", {})
+        with store.lock, store.conn:
+            store.conn.execute("UPDATE events SET ts = ? WHERE mission_id = ?", (created + minutes * 60, mid))
+        if n < 2:
+            store.set_status(mid, "completed")
+    assert chat.run_time_stats(store) == {"runs": 2, "median_s": None, "p90_s": None}
+    store.set_status(ids[2], "failed")
+    out = chat.run_time_stats(store)
+    assert out["runs"] == 3 and out["median_s"] == 240.0 and out["p90_s"] == 528.0
+
+
+def test_needs_you_lists_only_waiting_runs_that_are_not_hidden(tmp_path):
+    from prophet_agent.api import chat_features as chat
+    from prophet_agent.runtime.store import Store
+
+    store = Store(str(tmp_path / "t.sqlite"))
+    waiting = store.create_mission("which horizon?", {})
+    store.set_status(waiting, "waiting_user")
+    hidden = store.create_mission("hidden one", {})
+    store.set_status(hidden, "waiting_user")
+    with store.lock, store.conn:
+        store.conn.execute("UPDATE missions SET archived = 1 WHERE id = ?", (hidden,))
+    done = store.create_mission("done", {})
+    store.set_status(done, "completed")
+    assert [r["id"] for r in chat.needs_you(store)] == [waiting]
