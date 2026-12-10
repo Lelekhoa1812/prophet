@@ -5041,7 +5041,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                             "limits": ("left out because no call printed them: " + ", ".join(taken[:8]))[:400]}
             if bad:
                 return {"status": "partial", "iterations": i + 1, "answer": answer,
-                        "reason": "Some figures in this answer could not be matched to the analysis output.",
+                        "reason": UNVERIFIED_REASON,
                         "unverified": bad, "evidence": history}
             out = {"status": "met", "iterations": i + 1, "answer": answer, "evidence": history}
             if cfg.depth:
@@ -5576,6 +5576,9 @@ def _report_document(ctx: Ctx, goal: str, result: dict, history: list[dict], cfg
     return got if isinstance(got, dict) else None
 
 
+UNVERIFIED_REASON = "Some figures in this answer could not be matched to the analysis output."
+
+
 def _ground_result(result: dict, history: list[dict], goal: str, today: str | None = None) -> dict:
     """Every exit path is checked, not only the "met" one: a stalled, budget-capped or impossible answer carries
     figures too. Figures that the evidence does not support are listed on the result. A "met" result that fails the
@@ -5598,11 +5601,19 @@ def _ground_result(result: dict, history: list[dict], goal: str, today: str | No
             if token not in bad:
                 bad.append(token)
     if not bad:
+        if (out.get("status") == "partial" and out.get("unverified") and out.get("reason") == UNVERIFIED_REASON
+                and not out.get("contract_failures") and not out.get("pending_tools") and (out.get("answer") or "").strip()):
+            # Round 20261211-081915 (GOLD): the loop held the answer back for one figure, "$5,500" in an outside-context line;
+            # the outside check after the loop then removed that line (the page said $5,598). Nothing in the delivered answer
+            # was unsupported, but the stale list kept it partial. The loop returns this status only for figures, after the
+            # evaluator said met, so with no figure left unsupported the answer is the one the loop would have passed.
+            out = {k: v for k, v in out.items() if k not in ("unverified", "reason")}
+            out["status"] = "met"
         return out
     out = {**out, "unverified": bad}
     if out.get("status") == "met":
         out["status"] = "partial"
-        out["reason"] = "Some figures in this answer could not be matched to the analysis output."
+        out["reason"] = UNVERIFIED_REASON
     return out
 
 

@@ -869,3 +869,18 @@ AXION SharePoint.
   `inspect_data` on a file that was not there, and the run stopped as stalled with a finished forecast. The item now reads
   the same evidence as data_inspected: an inspection by anyone in the mission, including a sub-agent, or a forecast on a series
   file a sandbox run saved. A sub-agent's failed cell still does not count.
+
+## Round 20261211-081915 on e90166e: 2 of 4
+
+AURATE (31 minutes) and EPL (14) verified. GOLD 947d758b `partial_unverified` (`unverified_figures`) and SPX bf1a80fe
+`partial_unverified` (`blocked_by_check`). The sha predates the SPX stall repair in 915c324; ship-gate count 0 of 3. Reports
+from this session did not consult AXION SharePoint.
+
+- SPX, false refusal: answer_shift_count_matches read "**four level shifts** (...) and one variance regime change" as one
+  level shift against the scan's four, because an adjective may sit between the count and the noun. A change in variance or
+  volatility is a different scan finding; those words no longer pass as the adjective. "Two unexplained regime shifts" and
+  dated shifts are still read as before.
+- GOLD, false refusal: the evaluator said met, and the loop held the answer back for one figure, "$5,500", in an
+  outside-context line. The outside check after the loop removed that line (the page said $5,598), so the delivered answer
+  had no unsupported figure, but the stale list kept it partial. When the final grounding finds nothing unsupported and the
+  answer was held back only for figures, the list is cleared and the answer passes; any other partial reason stands.
