@@ -120,8 +120,15 @@ export function NotebookView({
 
   // One question queued while Prophet works. It is sent when the run answers; if the run stops short, asks a question or
   // fails, it waits here with Send now and Remove, so nothing goes out on top of a run that went wrong.
-  const [queued, setQueued] = useState<string | null>(null);
-  useEffect(() => setQueued(null), [notebookId]);
+  // Kept in the browser per notebook, so a reload or a switch to another notebook does not lose it.
+  const queueKey = `prophet.queued.${notebookId}`;
+  const [queued, setQueuedState] = useState<string | null>(() => localStorage.getItem(queueKey));
+  const setQueued = (text: string | null) => {
+    setQueuedState(text);
+    if (text === null) localStorage.removeItem(queueKey);
+    else localStorage.setItem(queueKey, text);
+  };
+  useEffect(() => setQueuedState(localStorage.getItem(`prophet.queued.${notebookId}`)), [notebookId]);
   const lastStatus = notebook?.turns[notebook.turns.length - 1]?.status ?? null;
   useEffect(() => {
     if (queued === null || lastStatus !== "completed" || sending) return;

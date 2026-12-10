@@ -1,0 +1,112 @@
+"""Quick answers: one search, one cited reply, every figure checked against the passages it came from."""
+from __future__ import annotations
+
+import time
+
+from fastapi.testclient import TestClient
+
+from prophet_agent.api import quick_answer as qa
+from prophet_agent.api.app import create_app
+from prophet_agent.api.service import MissionService
+from prophet_agent.tools import default_tools
+
+RESEARCH = {"sources": [
+    {"url": "https://example.org/gold", "title": "Gold closes higher", "date": "2026-12-09",
+     "passages": [{"text": "Spot gold settled at $4,212.40 an ounce on Tuesday, up 0.8% on the day."}]},
+    {"url": "https://example.org/empty", "title": "No passages", "date": None, "passages": []},
+]}
+
+
+def test_the_prompt_numbers_sources_and_forbids_new_figures():
+    prompt = qa.build_prompt("What is the gold price today?", qa._sources(RESEARCH), "2026-12-10")
+    assert "[1] Gold closes higher (https://example.org/gold), dated 2026-12-09" in prompt
+    assert "No passages" not in prompt                       # a source with no passage is not offered
+    assert "Do not calculate, estimate or forecast" in prompt
+
+
+def test_figures_are_checked_against_the_passages():
+    srcs = qa._sources(RESEARCH)
+    assert qa.figures_not_in_sources("Gold was $4,212.40 [1], up 0.8% on 9 December 2026.", srcs) == []
+    assert qa.figures_not_in_sources("Gold was $4,250 [1] and may reach 4,600.", srcs) == ["4,250", "4,600"]
+    # Live FreeRouter answer: a source dated 2026-09-09 and a 4:19 p.m. time were read as the figure "09".
+    assert qa.figures_not_in_sources("Kitco (dated 2026-09-09, at 4:19 p.m.): $4,212.40 [1], 9/12/2026.", srcs) == []
+
+
+def test_compose_labels_the_answer_and_lists_unverified_figures():
+    out = qa.compose("gold today?", RESEARCH, lambda p: "Gold settled at $4,212.40 [1]; analysts see 4,600.", "2026-12-10")
+    assert out["mode"] == "quick" and out["status"] == "partial" and out["unverified"] == ["4,600"]
+    assert "**Sources**" in out["answer"] and "1. [Gold closes higher](https://example.org/gold), 2026-12-09" in out["answer"]
+    assert out["answer"].rstrip().endswith(f"_{qa.LABEL}_")
+    clean = qa.compose("gold today?", RESEARCH, lambda p: "Gold settled at $4,212.40 an ounce [1].", "2026-12-10")
+    assert clean["status"] == "met" and "not verified" not in clean["answer"]
+    nothing = qa.compose("gold today?", {"sources": []}, lambda p: "unused")
+    assert nothing["status"] == "not_met" and nothing["answer"] == qa.NOTHING_FOUND
+
+
+def test_the_route_runs_the_quick_lane_and_never_the_goal_loop(tmp_path):
+    def no_brain(model=None):
+        raise AssertionError("a quick answer must not start the goal loop")
+
+    service = MissionService(tmp_path / "q.sqlite", no_brain, default_tools())
+    asked: list[str | None] = []
+    service.quick_ask = lambda model: (asked.append(model) or (lambda prompt: "Gold settled at $4,212.40 an ounce [1]."))
+    service.quick_research = lambda q, key: RESEARCH
+    client = TestClient(create_app(service), base_url="http://127.0.0.1:8000")
+    mid = client.post("/api/quick-answers", json={"goal": "What is the gold price today?"}).json()["id"]
+    for _ in range(100):
+        m = service.store.mission(mid)
+        if m["status"] in ("completed", "failed"):
+            break
+        time.sleep(0.05)
+    assert m["status"] == "completed", m
+    assert m["budget"]["mode"] == "quick" and asked == [None]
+    assert m["answer"]["sources"][0]["url"] == "https://example.org/gold"
+    kinds = [e["kind"] for e in service.store.events(mid)]
+    assert "tool.started" in kinds and "tool.done" in kinds
+
+
+def test_a_failed_search_ends_the_run_with_a_plain_reason(tmp_path):
+    service = MissionService(tmp_path / "q.sqlite", lambda model=None: None, default_tools())
+    service.quick_ask = lambda model: (lambda prompt: "unused")
+
+    def broken(q, key):
+        raise TimeoutError("search timed out")
+
+    service.quick_research = broken
+    mid = service.create_quick("What is the gold price today?")
+    service.start(mid)
+    for _ in range(100):
+        if service.store.mission(mid)["status"] == "failed":
+            break
+        time.sleep(0.05)
+    m = service.store.mission(mid)
+    assert m["status"] == "failed" and "TimeoutError" in m["answer"]["reason"]
+
+
+def test_stop_during_the_search_ends_the_run_as_stopped_without_an_answer(tmp_path):
+    service = MissionService(tmp_path / "q.sqlite", lambda model=None: None, default_tools())
+    service.quick_ask = lambda model: (lambda prompt: "Gold settled at $4,212.40 an ounce [1].")
+    mid = service.create_quick("What is the gold price today?")
+
+    def slow(q, key):
+        assert service.cancel(mid) == "cancelling"
+        return RESEARCH
+
+    service.quick_research = slow
+    service.start(mid)
+    for _ in range(100):
+        if service.store.mission(mid)["status"] == "cancelled":
+            break
+        time.sleep(0.05)
+    m = service.store.mission(mid)
+    assert m["status"] == "cancelled" and not m["answer"]
+
+
+def test_only_cited_sources_are_listed():
+    research = {"sources": [*RESEARCH["sources"][:1],
+                            {"url": "https://example.org/other", "title": "Other bank", "date": "2026-11-05",
+                             "passages": [{"text": "Bank Rate held at 3.75%."}]}]}
+    out = qa.compose("gold today?", research, lambda p: "Gold settled at $4,212.40 an ounce [1].", "2026-12-10")
+    assert [s["n"] for s in out["sources"]] == [1] and "Other bank" not in out["answer"]
+    uncited = qa.compose("gold today?", research, lambda p: "The sources do not say.", "2026-12-10")
+    assert [s["n"] for s in uncited["sources"]] == [1, 2]

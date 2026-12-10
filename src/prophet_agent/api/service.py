@@ -570,6 +570,33 @@ class MissionService:
                 cfg = replace(cfg, orchestrate=True)
         return goal_program(goal, tools, brain, cfg, context)
 
+    # -- quick answers -------------------------------------------------------------------------------------------
+
+    def create_quick(self, goal: str, model: str | None = None) -> str:
+        """A quick answer: one web search and one model reply, stored as a run with mode "quick" (see quick_answer.py)."""
+        from prophet_agent.api.quick_answer import QUICK_MODE
+        budget = {"mode": QUICK_MODE}
+        if model is not None:
+            budget["model"] = model
+        mission_id = self.store.create_mission(goal, budget)
+        self._name(mission_id, mentions.plain(goal))
+        return mission_id
+
+    def _start_quick(self, mission_id: str, mission: dict) -> None:
+        """Called with self._lock held. The thread is registered like a mission's, so the orphan sweep leaves it alone."""
+        from prophet_agent.api import quick_answer
+        model = (mission.get("budget") or {}).get("model")
+        ask = self.quick_ask(model) if self.quick_ask else quick_answer.model_asker(model)
+        research = self.quick_research or quick_answer.default_research
+        t = threading.Thread(target=quick_answer.run,
+                             args=(self.store, mission_id, mentions.plain(mission["goal"]), ask, research),
+                             daemon=True, name=f"quick-{mission_id[:8]}")
+        self._threads[mission_id] = t
+        t.start()
+
+    quick_ask: Callable[[str | None], Callable[[str], str | None]] | None = None    # tests replace the model call
+    quick_research: Callable[[str, str], dict] | None = None                        # and the web search
+
     def start(self, mission_id: str) -> None:
         """Run (or resume) the mission on a background thread. Raises LeaseHeld if it is already running."""
         with self._lock:
@@ -578,6 +605,9 @@ class MissionService:
             mission = self.store.mission(mission_id)
             if mission.get("dropped_by"):
                 raise ValueError("this question was removed by a rewind; undo the rewind to use it again")
+            if (mission.get("budget") or {}).get("mode") == "quick":
+                self._start_quick(mission_id, mission)
+                return
             program = self._resume_program(mission)
             self._exiting.discard(mission_id)
             # A unique owner per start: two runtimes that share an owner string would each pass the lease check.

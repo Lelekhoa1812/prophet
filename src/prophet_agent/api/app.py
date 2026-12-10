@@ -368,6 +368,15 @@ def create_app(service: MissionService) -> FastAPI:
         _start_new(mission_id)
         return {"id": mission_id}
 
+    @app.post("/api/quick-answers", status_code=201)
+    def create_quick_answer(body: TurnIn) -> dict:
+        """One web search and one cited model reply, for a question that needs a current fact rather than a forecast."""
+        _model_gate(body.model)
+        _planner_gate(body.model)
+        mission_id = service.create_quick(_checked_goal(body.goal), model=body.model)
+        _start_new(mission_id)
+        return {"id": mission_id}
+
     @app.get("/api/missions/{mission_id}")
     def get_mission(mission_id: str, after: int = 0, after_step: int | None = None) -> dict:
         try:

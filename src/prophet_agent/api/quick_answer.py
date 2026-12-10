@@ -1,0 +1,174 @@
+"""Quick answers: one web search and one model reply, for a question that needs a fact rather than a forecast.
+
+Motivation (console run 2026-12-10, FreeRouter): "What is the gold price today?" in a notebook went through the full goal
+loop, started four sub-agents and was still working after 30 minutes. A person asking for a current figure wants it in
+under a minute, with its source and date. The full run stays one click away for anything that needs a forecast.
+
+The reply is held to what the search returned: the model sees numbered passages, must cite each figure as [n], and every
+number in its reply is checked against the passages. A number found in none of them is listed under the answer as not
+found in the sources, so nothing reads as verified when it is not. The answer is stored as an ordinary run (mode "quick"),
+so search, feedback, export and the activity log treat it like any other.
+"""
+from __future__ import annotations
+
+import logging
+import re
+import time
+from typing import Any, Callable
+
+QUICK_MODE = "quick"
+MAX_SOURCES = 6
+PASSAGES_PER_SOURCE = 3
+PASSAGE_CHARS = 700
+ANSWER_TOKENS = 700
+ANSWER_BUDGET_S = 60.0
+LABEL = ("Figures are as published by the sources listed, on the dates shown (researched, not measured by Prophet). "
+         "This is a quick answer, not a forecast.")
+NOTHING_FOUND = ("The search returned no readable sources for this question, so there is no sourced answer. Try other "
+                 "words, or send it as a full run, which searches more widely.")
+
+# A number not glued to a word, a date or a time ("2026-09-09" and "4:19" are not figures; dates are removed first).
+_NUMBER = re.compile(r"(?<![\w.\-/:])[-+]?\d+(?:,\d{3})*(?:\.\d+)?")
+_DATE_OR_TIME = re.compile(r"\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}/\d{1,2}/\d{2,4}\b|\b\d{1,2}:\d{2}(?::\d{2})?\b")
+
+
+def _sources(research: dict) -> list[dict]:
+    out = []
+    for s in research.get("sources") or []:
+        passages = [str(p.get("text") or "")[:PASSAGE_CHARS] for p in (s.get("passages") or [])][:PASSAGES_PER_SOURCE]
+        passages = [p for p in passages if p.strip()]
+        if not passages:
+            continue
+        out.append({"n": len(out) + 1, "title": str(s.get("title") or s.get("final_url") or s.get("url") or "")[:200],
+                    "url": str(s.get("final_url") or s.get("url") or ""), "date": s.get("date"), "passages": passages})
+        if len(out) >= MAX_SOURCES:
+            break
+    return out
+
+
+def build_prompt(question: str, sources: list[dict], today: str) -> str:
+    blocks = []
+    for s in sources:
+        body = "\n".join(f"  > {p}" for p in s["passages"])
+        blocks.append(f"[{s['n']}] {s['title']} ({s['url']}), dated {s['date'] or 'undated'}\n{body}")
+    return (
+        f"Today is {today}. Answer the question below from the numbered sources only.\n"
+        "Rules:\n"
+        "- At most 150 words, plain English, the direct answer first.\n"
+        "- Every figure must come from a source passage, copied as written, with its date and a citation such as [2].\n"
+        "- Do not calculate, estimate or forecast new figures. If sources disagree, give both with their citations.\n"
+        "- Use only sources about the place and body the question names (another country's central bank or agency is "
+        "not a source for this one).\n"
+        "- For the latest or current value, report the most recently dated figure, say its date, and if that date is more "
+        "than a month before today say that a newer figure may exist.\n"
+        "- If the sources do not answer the question, say so in one sentence.\n"
+        "- If the question asks for a forecast or an analysis, give what the sources say and end with the sentence: "
+        "\"For a forecast, send this as a full run.\"\n\n"
+        f"Question: {question}\n\nSources:\n" + "\n\n".join(blocks)
+    )
+
+
+def _digits(token: str) -> str:
+    return token.replace(",", "").lstrip("+")
+
+
+def figures_not_in_sources(answer: str, sources: list[dict]) -> list[str]:
+    """Numbers in the answer that no passage contains (citation markers, years and small counts are skipped)."""
+    hay = " ".join(" ".join(s["passages"]) for s in sources)
+    hay_numbers = {_digits(m.group()) for m in _NUMBER.finditer(hay)}
+    hay_numbers |= {n.rstrip("0").rstrip(".") for n in hay_numbers if "." in n}
+    text = _DATE_OR_TIME.sub(" ", re.sub(r"\[\d+\]", " ", answer))
+    missing: list[str] = []
+    for m in _NUMBER.finditer(text):
+        raw = m.group()
+        num = _digits(raw)
+        plain = num.lstrip("-")
+        if len(plain.replace(".", "")) <= 1:
+            continue                                  # "1 of 3", single digits: not a figure worth checking
+        if re.fullmatch(r"(19|20)\d\d", plain):
+            continue                                  # a year
+        if num in hay_numbers or plain in hay_numbers or (("." in plain) and plain.rstrip("0").rstrip(".") in hay_numbers):
+            continue
+        if raw not in missing:
+            missing.append(raw)
+    return missing
+
+
+def compose(question: str, research: dict, ask: Callable[[str], str | None], today: str | None = None) -> dict:
+    sources = _sources(research)
+    listed = [{"n": s["n"], "title": s["title"], "url": s["url"], "date": s["date"]} for s in sources]
+    if not sources:
+        return {"status": "not_met", "mode": QUICK_MODE, "answer": NOTHING_FOUND, "sources": [], "unverified": []}
+    reply = (ask(build_prompt(question, sources, today or time.strftime("%Y-%m-%d"))) or "").strip()
+    if not reply:
+        raise RuntimeError("the model returned no answer")
+    missing = figures_not_in_sources(reply, sources)
+    # Only the sources the reply cites are listed (the search also returns pages it did not use); none cited lists all.
+    cited = {int(n) for n in re.findall(r"\[(\d+)\]", reply)}
+    if cited & {s["n"] for s in listed}:
+        listed = [s for s in listed if s["n"] in cited]
+    lines = [reply, "", "**Sources**"]
+    lines += [f"{s['n']}. [{s['title'] or s['url']}]({s['url']}){', ' + str(s['date']) if s['date'] else ''}" for s in listed]
+    if missing:
+        lines += ["", "Not found in the sources above, so not verified: " + ", ".join(missing) + "."]
+    lines += ["", f"_{LABEL}_"]
+    return {"status": "met" if not missing else "partial", "mode": QUICK_MODE, "answer": "\n".join(lines),
+            "sources": listed, "unverified": missing}
+
+
+def model_asker(model: str | None) -> Callable[[str], str | None]:
+    """A one-shot call to the chosen catalogue model, or to the planner's default chain when none was chosen."""
+    def ask(prompt: str) -> str | None:
+        from prophet_agent.nim.transport import shared_client
+        if model:
+            from prophet_agent.nim.providers import MODELS
+            info = MODELS[model]
+            provider, models = info.provider, [model]
+        else:
+            from prophet_agent.settings import Settings
+            provider, models = Settings().planner_choice()
+        reply = shared_client(provider).complete(list(models), [{"role": "user", "content": prompt}],
+                                                 max_tokens=ANSWER_TOKENS, budget_s=ANSWER_BUDGET_S)
+        return reply.text
+    return ask
+
+
+def default_research(question: str, key: str) -> dict:
+    from prophet_agent.tools.research_tools import web_research_tool
+    return web_research_tool({"queries": [question[:200]], "fetch_top": 4, "passages_per_page": PASSAGES_PER_SOURCE}, key)
+
+
+def _stop_asked(store: Any, mission_id: str) -> bool:
+    """Stop was pressed: the run ends as stopped and keeps no answer (the search alone answers nothing)."""
+    if not store.mission(mission_id).get("cancel_requested"):
+        return False
+    store.set_status(mission_id, "cancelled")
+    return True
+
+
+def run(store: Any, mission_id: str, question: str, ask: Callable[[str], str | None],
+        research: Callable[[str, str], dict] = default_research) -> None:
+    """Search, answer and store; on any failure the run ends as failed with the reason in plain words."""
+    log = logging.getLogger(__name__)
+    try:
+        store.set_status(mission_id, "running")
+        store.append_event(mission_id, "tool.started", {"key": f"quick:{mission_id}", "tool": "web_research"})
+        found = research(question, f"quick-{mission_id}")
+        store.append_event(mission_id, "tool.done", {"key": f"quick:{mission_id}", "tool": "web_research",
+                                                     "sources": len(found.get("sources") or [])})
+        if _stop_asked(store, mission_id):
+            return
+        answer = compose(question, found, ask)
+        if _stop_asked(store, mission_id):
+            return
+        store.set_answer(mission_id, answer)
+        store.set_status(mission_id, "completed")
+    except Exception as exc:                                       # the person sees a reason, never a stack trace
+        log.warning("quick answer failed: %s", type(exc).__name__)
+        try:
+            store.set_answer(mission_id, {"status": "not_met", "mode": QUICK_MODE, "answer": "",
+                                          "reason": f"The quick answer could not be completed ({type(exc).__name__}). "
+                                                    "Try again, or send it as a full run."})
+            store.set_status(mission_id, "failed")
+        except Exception:
+            log.warning("quick answer could not record its failure")

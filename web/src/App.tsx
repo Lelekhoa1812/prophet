@@ -22,6 +22,7 @@ import { ResizeHandle } from "./components/ResizeHandle";
 import { useResizable } from "./lib/useResizable";
 import { CommandPalette } from "./components/CommandPalette";
 import { ShortcutSheet } from "./components/ShortcutSheet";
+import { QuickAnswerToggle } from "./components/QuickAnswerToggle";
 import { plainGoal } from "./lib/mentions";
 import { askNotifyPermission } from "./lib/notify";
 
@@ -371,6 +372,30 @@ export default function App() {
     }
   };
 
+  // Quick answer: one web search and one cited reply, for a current figure or fact. Remembered across visits.
+  const [quickAnswer, setQuickAnswerState] = useState(() => localStorage.getItem("prophet.quickAnswer") === "1");
+  const setQuickAnswer = (on: boolean) => {
+    setQuickAnswerState(on);
+    localStorage.setItem("prophet.quickAnswer", on ? "1" : "0");
+  };
+  const startQuick = async (goal: string, modelId?: string) => {
+    askNotifyPermission();
+    setSending(true);
+    try {
+      const { id } = await api.createQuickAnswer(goal, modelId ?? model?.id);
+      stick.current = true;
+      setSelectedNotebookId(null);
+      setSelectedId(id);
+      setDraft(undefined);
+      setNavOpen(false);
+      refreshList();
+    } catch (err) {
+      throw new Error(errorMessage(err, "Couldn't start the quick answer. Try again."));
+    } finally {
+      setSending(false);
+    }
+  };
+
   const newForecast = () => {
     setSelectedNotebookId(null);
     setSelectedId(null);
@@ -666,7 +691,11 @@ export default function App() {
                   }}
                   models={catalog.selectable}
                   onRerun={(modelId) =>
-                    void start(current.goal, (current.datasets ?? []).map((d) => d.id), modelId).catch((err) =>
+                    void (
+                      current.budget?.mode === "quick"
+                        ? startQuick(current.goal, modelId)
+                        : start(current.goal, (current.datasets ?? []).map((d) => d.id), modelId)
+                    ).catch((err) =>
                       showError(errorMessage(err, "Couldn't start the forecast. Try again.")),
                     )
                   }
@@ -693,7 +722,7 @@ export default function App() {
           <div className={cn("border-t border-sand-2/15 bg-night-0 px-4 pt-3 pb-3 sm:px-6")}>
             <div className="mx-auto w-full max-w-3xl">
               <Composer
-                onSend={(text) => start(text, readyDatasetIds())}
+                onSend={(text) => (quickAnswer && readyDatasetIds().length === 0 ? startQuick(text) : start(text, readyDatasetIds()))}
                 quick={{
                   attachments,
                   tools: Object.values(tools),
@@ -709,16 +738,25 @@ export default function App() {
                 onStop={() => void stopForecast()}
                 stopping={stopping}
                 footer={
-                  <ComposerControls
-                    models={catalog.selectable}
-                    catalogStatus={catalog.status}
-                    selected={model}
-                    onSelect={chooseModel}
-                    onOpenSettings={() => setSettingsOpen(true)}
-                  />
+                  <>
+                    <QuickAnswerToggle on={quickAnswer} onChange={setQuickAnswer} disabled={attachments.length > 0} />
+                    <ComposerControls
+                      models={catalog.selectable}
+                      catalogStatus={catalog.status}
+                      selected={model}
+                      onSelect={chooseModel}
+                      onOpenSettings={() => setSettingsOpen(true)}
+                    />
+                  </>
                 }
                 initial={draft}
-                placeholder={selectedId === null ? "Describe a quick forecast" : "Describe another forecast"}
+                placeholder={
+                  quickAnswer && attachments.length === 0
+                    ? "Ask for a current figure or fact"
+                    : selectedId === null
+                      ? "Describe a quick forecast"
+                      : "Describe another forecast"
+                }
               />
             </div>
           </div>

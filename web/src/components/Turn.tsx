@@ -483,7 +483,9 @@ export function Turn({
                 {mission.progress.next ? `. Next: ${readableStep(mission.progress.next)}` : ""}.{" "}
               </>
             )}
-            {runTimeSentence(runTime, MEASURED_RUN_TIME)}
+            {mission.budget?.mode === "quick"
+              ? "Quick answer: one web search and a short cited reply, usually under a minute."
+              : runTimeSentence(runTime, MEASURED_RUN_TIME)}
           </p>
         )}
 

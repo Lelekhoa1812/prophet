@@ -246,6 +246,8 @@ export const api = {
   feedback: (missionId: string) => req<{ feedback: Feedback | null; reasons: string[] }>(`/api/missions/${missionId}/feedback`),
   sendFeedback: (missionId: string, rating: "up" | "down" | "clear", reason = "", note = "") =>
     req<Feedback>(`/api/missions/${missionId}/feedback`, { method: "POST", body: JSON.stringify({ rating, reason, note }) }),
+  createQuickAnswer: (goal: string, model?: string) =>
+    req<{ id: string }>("/api/quick-answers", { method: "POST", body: JSON.stringify({ goal, ...(model ? { model } : {}) }) }),
   sameQuestion: (missionId: string) => req<{ runs: SameQuestionRun[] }>(`/api/missions/${missionId}/same-question`),
   needsYou: () => req<{ items: NeedsYouItem[] }>("/api/needs-you"),
   runTime: () => req<RunTimeStats>("/api/stats/run-time"),
