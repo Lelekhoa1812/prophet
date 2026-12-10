@@ -493,3 +493,24 @@ def test_a_page_that_came_back_unchanged_three_times_is_not_fetched_again():
         run({"url": "b"}, "k")
         pages["b"] = {"ok": True, "sha256": str(len(calls)).rjust(64, "0"), "chars": 950}
     assert calls.count("b") == 5
+
+
+def test_a_capped_rule_percentage_and_its_parenthetical_are_not_team_probabilities():
+    """Round 20261210-103719 (EPL 5147b305): 'squad costs capped at 85% of revenue (70% for Champions League clubs)'."""
+    from prophet_agent.runtime import contracts
+    sim = {"kind": "tool", "tool": "simulate_season", "args": {}, "result": {"ok": True},
+           "full": {"teams": [{"team": "Man City", "title": 0.228, "top4": 0.943, "relegation": 0.0}]}}
+    rule = ("- **Regulation & finance**: SCR replaces PSR from 2026/27, Man City squad costs capped at 85% of revenue "
+            "(70% for Champions League clubs).")
+    assert contracts._team_probabilities(rule, [sim]) == []
+    assert contracts._team_probabilities("Man City title probability 85%.", [sim])
+    assert contracts._team_probabilities("Man City squad costs are high and the simulated chance of the title is 85%.", [sim])
+
+
+def test_a_draw_share_in_a_driver_row_is_not_a_team_probability():
+    from prophet_agent.runtime import contracts
+    sim = {"kind": "tool", "tool": "simulate_season", "args": {}, "result": {"ok": True},
+           "full": {"teams": [{"team": "Chelsea", "title": 0.01, "top4": 0.4, "relegation": 0.0}]}}
+    row = "| chance quality | economic | none | Chelsea 1.83 average margin, 30% draws (4th highest in the league) |"
+    assert contracts._team_probabilities(row, [sim]) == []
+    assert contracts._team_probabilities("Chelsea top four chance 30%.", [sim])

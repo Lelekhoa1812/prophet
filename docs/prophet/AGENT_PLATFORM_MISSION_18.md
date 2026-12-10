@@ -576,3 +576,23 @@ still 0 of 3.
 - Found in the same mission: a delegated researcher fetched one Internet Archive copy of the ASX rate tracker eight times, each time
   the same 2,015 characters of introduction. A page that has returned the same text three times in a row is no longer fetched again
   in the mission (`SAME_PAGE_FETCHES`); a page that changes between fetches still is.
+
+## Round 20261210-103719 on 77f537c: 1 of 4
+
+AURATE verified. EPL, GOLD and SPX partial, each `blocked_by_check`. Ship-gate count: 0 of 3. The round carried the repairs of 617c750
+and the file budget of 77f537c, not the same-page guard of fbc635e.
+
+- EPL 5147b305, `answer_team_probability`: false positive again. "squad costs capped at 85% of revenue (70% for Champions League clubs)"
+  was read as 85% for Man City. The limit rule missed "capped" and the parenthetical figure. A rule cue (capped, limit, squad costs,
+  SCR, PSR) in the clause before a figure, with no probability word there, now makes it the rule's number. Behind it sat a second
+  false positive, "1.83 average margin, 30% draws" in a driver-map row read as 30% for Chelsea; a percentage that is a share of
+  matches (draws, possession) is skipped. The stored answer fails on the committed code and passes now.
+- GOLD 6f2f33e5 and SPX 00190c39, `market_probability_traced`: not false positives. GOLD labelled "Fed easing cycle accelerates"
+  'market' at 0.0695 citing Kalshi "Above 4.25%: 69.5%" (a different event, and 0.0695 is that price divided by ten). SPX labelled
+  "Fed pivot to rate cuts in H1 2027" 'market' at 0.35 citing the same contract (the complement is 0.315). The checks were right.
+  The leads did not recover: GOLD's last evaluation said the label was "changed to judgement" though no scenario_forecast call
+  followed, and SPX's relabel to judgement at 0.35 was refused for the 0.10 cap and it finished anyway. SPX also reached the
+  `max_seconds` checkpoint and had a short second part. The cap refusal already names the compliant probabilities; the lead did not
+  use them. Not changed: the owner rule is that an unmatched label is refused, not relabelled.
+- Open: the lead's evaluator accepts a claimed fix that no tool call made. A check that the newest scenario_forecast call is the
+  successful one the evaluation relies on is the candidate.
