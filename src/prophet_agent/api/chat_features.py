@@ -181,9 +181,19 @@ def _filename(title: str) -> str:
 _FIGURE = re.compile(r"\d[\d,.]*\s*%?")
 
 
-def rule_suggestions(goal: str, answer: Any, status: str) -> list[str]:
+QUICK_RULES = (
+    "Forecast this for the next 3 months with a range.",
+    "How has this changed over the past year?",
+    "What is driving the latest move?",
+)
+
+
+def rule_suggestions(goal: str, answer: Any, status: str, quick: bool = False) -> list[str]:
     """Follow-ups that read the answer's own outcome. They name only what the agent can do (back-test, drivers, scenarios,
-    a longer or shorter horizon, a chart), so a suggestion is never a promise the product cannot keep."""
+    a longer or shorter horizon, a chart), so a suggestion is never a promise the product cannot keep. A quick answer
+    looked a figure up and made no forecast, so its follow-ups are a forecast, the history and the drivers."""
+    if quick:
+        return list(QUICK_RULES)
     text = _answer_text(answer).lower()
     goal_l = (goal or "").lower()
     out: list[str] = []
@@ -237,11 +247,15 @@ def clean_suggestions(raw: str, answer_text: str) -> list[str] | None:
     return kept[:MAX_SUGGESTIONS] or None
 
 
-def propose_suggestions(goal: str, answer_text: str, ask_model: Callable[[str], str | None]) -> list[str] | None:
+def propose_suggestions(goal: str, answer_text: str, ask_model: Callable[[str], str | None],
+                        quick: bool = False) -> list[str] | None:
+    kind = ("This answer looked up a current figure from the web and made no forecast; suggest a forecast, the history or "
+            "the drivers of that figure. " if quick else "")
     try:
         reply = ask_model(
             "You suggest the next questions an analyst would ask a forecasting assistant after its answer. Give exactly three "
             "short follow-up questions (under 15 words each) that build on this answer: test it, explain it, or act on it. "
+            + kind +
             "Use only figures that appear in the answer. Reply with JSON only: {\"suggestions\": [\"...\", \"...\", \"...\"]}"
             f"\n\nQuestion: {goal[:500]}\n\nAnswer:\n{answer_text[:3000]}")
     except Exception:  # a model outage must never break the answer view
@@ -277,7 +291,8 @@ class Suggestions:
         with self._lock:
             hit = self._cache.get(key)
             if hit is None:
-                hit = {"suggestions": rule_suggestions(mission.get("goal") or "", mission.get("answer"), status),
+                quick = (mission.get("budget") or {}).get("mode") == "quick"
+                hit = {"suggestions": rule_suggestions(mission.get("goal") or "", mission.get("answer"), status, quick),
                        "source": "rules", "pending": self.use_model and bool(_answer_text(mission.get("answer")))}
                 self._cache[key] = hit
                 if hit["pending"]:
@@ -286,7 +301,8 @@ class Suggestions:
 
     def _propose(self, key: tuple[str, float], mission: dict) -> None:
         text = _answer_text(mission.get("answer"))
-        found = propose_suggestions(mission.get("goal") or "", text, self.ask_model)
+        found = propose_suggestions(mission.get("goal") or "", text, self.ask_model,
+                                    (mission.get("budget") or {}).get("mode") == "quick")
         with self._lock:
             hit = self._cache.get(key)
             if hit is None:
@@ -416,3 +432,95 @@ def same_question(store: Any, mission_id: str, limit: int = 10) -> list[dict]:
         if len(out) >= limit:
             break
     return out
+
+
+# Saved prompts: questions a person wants to ask again, with {{placeholders}} filled in when used (for example "Forecast
+# {{measure}} for {{place}} over the next {{horizon}}"). Kept in this database beside the runs, so they travel with it.
+PROMPT_TITLE_MAX = 80
+PROMPT_BODY_MAX = 2000
+PROMPTS_MAX = 200
+_PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z][\w ]{0,30}?)\s*\}\}")
+
+
+def _ensure_prompts(store: Any) -> None:
+    with store.lock, store.conn:
+        store.conn.execute(
+            "CREATE TABLE IF NOT EXISTS saved_prompts (id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL, "
+            "created REAL NOT NULL, updated REAL NOT NULL, uses INTEGER NOT NULL DEFAULT 0, last_used REAL)")
+
+
+def placeholders(body: str) -> list[str]:
+    seen: list[str] = []
+    for m in _PLACEHOLDER.finditer(body or ""):
+        name = " ".join(m.group(1).split())
+        if name not in seen:
+            seen.append(name)
+    return seen
+
+
+def _prompt_row(r: Any) -> dict:
+    return {"id": r["id"], "title": r["title"], "body": r["body"], "placeholders": placeholders(r["body"]),
+            "created": r["created"], "updated": r["updated"], "uses": r["uses"], "last_used": r["last_used"]}
+
+
+def _clean_prompt(title: Any, body: Any) -> tuple[str, str]:
+    title = " ".join(str(title or "").split())[:PROMPT_TITLE_MAX]
+    body = str(body or "").strip()
+    if len(body) < 3:
+        raise ValueError("a prompt needs at least 3 characters")
+    if len(body) > PROMPT_BODY_MAX:
+        raise ValueError(f"a prompt is at most {PROMPT_BODY_MAX} characters")
+    return (title or " ".join(body.split())[:60]), body
+
+
+def list_prompts(store: Any) -> list[dict]:
+    _ensure_prompts(store)
+    with store.lock:
+        rows = store.conn.execute("SELECT * FROM saved_prompts ORDER BY COALESCE(last_used, updated) DESC").fetchall()
+    return [_prompt_row(r) for r in rows]
+
+
+def save_prompt(store: Any, title: Any, body: Any) -> dict:
+    import uuid
+    _ensure_prompts(store)
+    title, body = _clean_prompt(title, body)
+    now = time.time()
+    with store.lock, store.conn:
+        if store.conn.execute("SELECT COUNT(*) FROM saved_prompts").fetchone()[0] >= PROMPTS_MAX:
+            raise ValueError(f"at most {PROMPTS_MAX} saved prompts; delete one first")
+        pid = uuid.uuid4().hex
+        store.conn.execute("INSERT INTO saved_prompts (id, title, body, created, updated) VALUES (?,?,?,?,?)",
+                           (pid, title, body, now, now))
+        row = store.conn.execute("SELECT * FROM saved_prompts WHERE id=?", (pid,)).fetchone()
+    return _prompt_row(row)
+
+
+def update_prompt(store: Any, pid: str, title: Any = None, body: Any = None, used: bool = False) -> dict:
+    _ensure_prompts(store)
+    with store.lock, store.conn:
+        row = store.conn.execute("SELECT * FROM saved_prompts WHERE id=?", (pid,)).fetchone()
+        if row is None:
+            raise KeyError(pid)
+        if used:
+            store.conn.execute("UPDATE saved_prompts SET uses=uses+1, last_used=? WHERE id=?", (time.time(), pid))
+        if title is not None or body is not None:
+            t, b = _clean_prompt(row["title"] if title is None else title, row["body"] if body is None else body)
+            store.conn.execute("UPDATE saved_prompts SET title=?, body=?, updated=? WHERE id=?", (t, b, time.time(), pid))
+        row = store.conn.execute("SELECT * FROM saved_prompts WHERE id=?", (pid,)).fetchone()
+    return _prompt_row(row)
+
+
+def delete_prompt(store: Any, pid: str) -> None:
+    _ensure_prompts(store)
+    with store.lock, store.conn:
+        if store.conn.execute("DELETE FROM saved_prompts WHERE id=?", (pid,)).rowcount != 1:
+            raise KeyError(pid)
+
+
+def fill_prompt(body: str, values: dict[str, str]) -> str:
+    """The prompt with each {{placeholder}} replaced by its value; one with no value is left as written."""
+    def sub(m: re.Match) -> str:
+        name = " ".join(m.group(1).split())
+        value = str(values.get(name, "")).strip()
+        return value if value else m.group(0)
+    return _PLACEHOLDER.sub(sub, body)

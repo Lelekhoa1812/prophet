@@ -1,5 +1,6 @@
-import { Check, Copy, GitFork, Undo2 } from "lucide-react";
+import { Bookmark, BookmarkCheck, Check, Copy, GitFork, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { api } from "../lib/api";
 import { copyText } from "../lib/checkpoint";
 import { IconButton } from "./ui";
 
@@ -13,10 +14,11 @@ export type Checkpoint = {
   rewindBlocked?: string | null;
 };
 
-// Three icon buttons under a sent message, in this order: Fork, Rewind, Copy. They show on hover and keyboard focus, and
+// Icon buttons under a sent message, in this order: Fork, Rewind, Copy, Save as a prompt. They show on hover and keyboard focus, and
 // always on touch screens, which have no hover.
 export function MessageActions({ text, checkpoint }: { text: string; checkpoint?: Checkpoint }) {
   const [copied, setCopied] = useState(false);
+  const [saved, setSaved] = useState<"no" | "yes" | "failed">("no");
   const [busy, setBusy] = useState<"fork" | "rewind" | null>(null);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -72,8 +74,21 @@ export function MessageActions({ text, checkpoint }: { text: string; checkpoint?
         icon={copied ? <Check aria-hidden="true" className="size-4 text-ok" /> : <Copy aria-hidden="true" className="size-4" />}
         onClick={() => void copy()}
       />
+      <IconButton
+        label={saved === "yes" ? "Saved as a prompt (find it with Ctrl K)" : saved === "failed" ? "Couldn't save. Try again." : "Save as a prompt"}
+        aria-description="Keep this message to ask again later. Write {{name}} in it for a part to fill in each time."
+        className="size-9"
+        disabled={saved === "yes"}
+        icon={saved === "yes" ? <BookmarkCheck aria-hidden="true" className="size-4 text-ok" /> : <Bookmark aria-hidden="true" className="size-4" />}
+        onClick={() =>
+          void api
+            .savePrompt("", text)
+            .then(() => setSaved("yes"))
+            .catch(() => setSaved("failed"))
+        }
+      />
       <span role="status" className="sr-only">
-        {copied ? "Copied to the clipboard" : ""}
+        {copied ? "Copied to the clipboard" : saved === "yes" ? "Saved as a prompt" : ""}
       </span>
     </div>
   );

@@ -25,6 +25,7 @@ import { ShortcutSheet } from "./components/ShortcutSheet";
 import { QuickAnswerToggle } from "./components/QuickAnswerToggle";
 import { plainGoal } from "./lib/mentions";
 import { askNotifyPermission } from "./lib/notify";
+import { onInsert } from "./lib/insert";
 
 // One notice slot above the main column. Errors are never swallowed: they land here until dismissed.
 type Notice = { id: number; message: string; tone: "error" | "info"; action?: { label: string; run: () => void }; ttlMs?: number };
@@ -371,6 +372,9 @@ export default function App() {
       setSending(false);
     }
   };
+
+  // A saved prompt chosen in the palette lands in the quick-forecast box when no notebook is open (the notebook takes it then).
+  useEffect(() => (selectedNotebookId === null ? onInsert((text) => setDraft(text)) : undefined), [selectedNotebookId]);
 
   // Quick answer: one web search and one cited reply, for a current figure or fact. Remembered across visits.
   const [quickAnswer, setQuickAnswerState] = useState(() => localStorage.getItem("prophet.quickAnswer") === "1");

@@ -183,3 +183,39 @@ def test_same_question_matches_words_in_the_same_place_only(tmp_path):
     assert [(r["id"], r["model"], r["answer"]) for r in runs] == [(again, "fr-auto", "Synthetic test answer.")]
     assert [r["id"] for r in chat.same_question(store, again)] == [first]
 
+
+
+def test_saved_prompts_store_placeholders_fill_and_order_by_use(tmp_path):
+    import pytest
+
+    from prophet_agent.api import chat_features as chat
+    from prophet_agent.runtime.store import Store
+
+    store = Store(str(tmp_path / "t.sqlite"))
+    a = chat.save_prompt(store, "", "Forecast {{measure}} for {{ place }} over the next {{horizon}}; {{place}} only.")
+    assert a["title"].startswith("Forecast") and a["placeholders"] == ["measure", "place", "horizon"]
+    b = chat.save_prompt(store, "Gold check", "What is the gold price today?")
+    assert [p["id"] for p in chat.list_prompts(store)][0] == b["id"]
+    chat.update_prompt(store, a["id"], used=True)
+    listed = chat.list_prompts(store)
+    assert listed[0]["id"] == a["id"] and listed[0]["uses"] == 1
+    filled = chat.fill_prompt(a["body"], {"measure": "unemployment", "place": "Australia"})
+    assert filled == "Forecast unemployment for Australia over the next {{horizon}}; Australia only."
+    assert chat.update_prompt(store, b["id"], title="Gold today")["title"] == "Gold today"
+    with pytest.raises(ValueError):
+        chat.save_prompt(store, "x", "hi")
+    chat.delete_prompt(store, b["id"])
+    with pytest.raises(KeyError):
+        chat.delete_prompt(store, b["id"])
+
+
+def test_a_quick_answer_gets_lookup_follow_ups_not_back_tests():
+    from prophet_agent.api import chat_features as chat
+
+    s = chat.Suggestions(use_model=False)
+    m = {"id": "q1", "updated": 1.0, "status": "completed", "goal": "Gold price today?", "budget": {"mode": "quick"},
+         "answer": {"text": "Gold is $4,212 [1]."}}
+    got = s.get(m)["suggestions"]
+    assert got == list(chat.QUICK_RULES) and not any("Back-test" in x for x in got)
+    full = s.get({**m, "id": "f1", "budget": {}})["suggestions"]
+    assert any("Back-test" in x for x in full)

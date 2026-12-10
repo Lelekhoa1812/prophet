@@ -949,6 +949,35 @@ def create_app(service: MissionService) -> FastAPI:
         except KeyError:
             raise HTTPException(404, "no such run")
 
+    @app.get("/api/prompts")
+    def list_prompts() -> dict:
+        """Saved prompts, most recently used first, each with the {{placeholders}} it asks for."""
+        return {"prompts": chat.list_prompts(service.store)}
+
+    @app.post("/api/prompts", status_code=201)
+    def save_prompt(body: dict = Body(...)) -> dict:
+        try:
+            return chat.save_prompt(service.store, body.get("title"), body.get("body"))
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+
+    @app.patch("/api/prompts/{pid}")
+    def patch_prompt(pid: str, body: dict = Body(...)) -> dict:
+        try:
+            return chat.update_prompt(service.store, pid, body.get("title"), body.get("body"), bool(body.get("used")))
+        except KeyError:
+            raise HTTPException(404, "no such prompt")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+
+    @app.delete("/api/prompts/{pid}", status_code=204)
+    def delete_prompt(pid: str) -> Response:
+        try:
+            chat.delete_prompt(service.store, pid)
+        except KeyError:
+            raise HTTPException(404, "no such prompt")
+        return Response(status_code=204)
+
     @app.get("/api/feedback/summary")
     def feedback_summary() -> dict:
         return chat.feedback_summary(service.store)

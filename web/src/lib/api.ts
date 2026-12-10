@@ -217,6 +217,7 @@ async function send<T>(path: string, init: RequestInit): Promise<T> {
     }
     throw new ApiError(detail, res.status);
   }
+  if (res.status === 204) return null as T;    // No Content: a delete
   return (await res.json()) as T;
 }
 
@@ -239,6 +240,7 @@ export type Feedback = { rating: "up" | "down"; reason: string; note: string; at
 export type NeedsYouItem = { id: string; notebook_id: string | null; title: string; notebook_title: string | null; updated: number };
 export type RunTimeStats = { runs: number; median_s: number | null; p90_s: number | null };
 export type SameQuestionRun = { id: string; status: string; created: number; model: string | null; answer: string };
+export type SavedPrompt = { id: string; title: string; body: string; placeholders: string[]; created: number; updated: number; uses: number; last_used: number | null };
 export type Suggestions = { suggestions: string[]; source: "rules" | "model" | "none"; pending: boolean };
 
 export const api = {
@@ -253,6 +255,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ goal, ...(model ? { model } : {}) }),
     }),
+  prompts: () => req<{ prompts: SavedPrompt[] }>("/api/prompts"),
+  savePrompt: (title: string, body: string) => req<SavedPrompt>("/api/prompts", { method: "POST", body: JSON.stringify({ title, body }) }),
+  patchPrompt: (id: string, patch: { title?: string; body?: string; used?: boolean }) =>
+    req<SavedPrompt>(`/api/prompts/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  deletePrompt: (id: string) => send<null>(`/api/prompts/${id}`, { method: "DELETE" }),
   sameQuestion: (missionId: string) => req<{ runs: SameQuestionRun[] }>(`/api/missions/${missionId}/same-question`),
   needsYou: () => req<{ items: NeedsYouItem[] }>("/api/needs-you"),
   runTime: () => req<RunTimeStats>("/api/stats/run-time"),

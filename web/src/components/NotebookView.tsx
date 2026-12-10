@@ -15,6 +15,7 @@ import { NotebookTurn } from "./NotebookTurn";
 import { QuickAnswerToggle } from "./QuickAnswerToggle";
 import { plainGoal } from "../lib/mentions";
 import { askNotifyPermission } from "../lib/notify";
+import { onInsert } from "../lib/insert";
 import { ImagePreview, isImagePath } from "./Results";
 import { SharingPanel } from "./SharingPanel";
 import { SourcesPanel } from "./SourcesPanel";
@@ -127,6 +128,9 @@ export function NotebookView({
     setQuickAnswerState(on);
     localStorage.setItem("prophet.quickAnswer", on ? "1" : "0");
   };
+
+  // A saved prompt chosen in the palette goes into this notebook's box.
+  useEffect(() => onInsert((text) => setDraft(text)), []);
 
   // Kept in the browser per notebook, so a reload or a switch to another notebook does not lose it.
   const queueKey = `prophet.queued.${notebookId}`;
