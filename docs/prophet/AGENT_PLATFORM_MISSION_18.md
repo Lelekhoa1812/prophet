@@ -659,3 +659,14 @@ on 8640089, before the no-finish plan of 6f9f5f5. Reports from this session did 
 - GOLD: the lead answered finish at least five times in a row after refusals naming the scan findings without ledger decisions
   (the call at step 35 errored and no later call succeeded) and an unmatched 'market' scenario ("Fed cuts accelerate").
   The refusal even carried the cell to run. Same planner loop as the two rounds before; 6f9f5f5 is the repair, unmeasured.
+
+## Round 20261210-151735 on 6f9f5f5: 4 of 4
+
+AURATE, EPL, GOLD and SPX all `done_verified` (40 minutes). Ship-gate count: 0 of 3 under the strict rule (loop 3 counts rounds on
+a sha at or after a8db428, which adds the r-squared repair; 6f9f5f5 lacks it). Reports from this session did not consult AXION
+SharePoint.
+
+- The round had no refused finish in any lead evaluation (no `not_met` between a plan and the next), so the no-finish plan of
+  6f9f5f5 was not exercised. The 4 of 4 shows the earlier repairs hold on a clean run; it is not evidence that the planner loop is
+  fixed. The loop is measured only by a round that has a refusal.
+- Next: rounds on a8db428 (r-squared repair included). Two more 4 of 4 after one on that sha are needed.
