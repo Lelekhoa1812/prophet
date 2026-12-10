@@ -176,6 +176,57 @@ def feedback(store: Any, mission_id: str) -> dict | None:
     return None if last.get("rating") == "clear" else {k: last.get(k) for k in ("rating", "reason", "note", "at")}
 
 
+MAX_FLAG_QUOTE = 400
+MAX_FLAGS = 50
+
+
+def _words(text: str) -> str:
+    """Letters and digits only, lower case, one space apart: text selected on the rendered page loses Markdown marks, table
+    pipes and line breaks, so a passage is matched on what it says, not on how it was laid out."""
+    return " " + " ".join(re.findall(r"\w+", (text or "").lower())) + " "
+def add_flag(store: Any, mission_id: str, quote: str, note: str = "") -> dict:
+    """Mark a passage of a finished answer as wrong, as a ``flag`` event holding the passage. Separate from the rating: an answer
+    can be helpful and still have a wrong line, and a person can flag several. The passage must be in the answer, so a flag
+    always points at text the reader saw."""
+    quote = " ".join((quote or "").split()).rstrip("…").strip()
+    if len(quote) < 2:
+        raise ValueError("select the passage to flag")
+    quote = quote[:MAX_FLAG_QUOTE]
+    note = " ".join((note or "").split())[:MAX_REASON_CHARS]
+    mission = store.mission(mission_id)                      # KeyError for an unknown id
+    if mission.get("status") in ("running", "queued", "created"):
+        raise PermissionError("the answer is still being written; flag a passage when it has finished")
+    if _words(quote).strip() not in _words(_plain(_answer_text(mission.get("answer")))):
+        raise ValueError("that passage is not in this answer")
+    if len(flags(store, mission_id)) >= MAX_FLAGS:
+        raise ValueError(f"an answer holds at most {MAX_FLAGS} flags; remove one first")
+    payload = {"quote": quote, "note": note, "at": time.time()}
+    with store._tx() as c:                                   # a person's note, not a run step: no lease fence
+        seq = store._emit(c, mission_id, "flag", payload)
+    return {"id": seq, **payload}
+
+
+def remove_flag(store: Any, mission_id: str, flag_id: int) -> dict:
+    """Withdraw a flag. The flag event stays in the log; a ``flag.removed`` event names it."""
+    if flag_id not in {f["id"] for f in flags(store, mission_id)}:
+        raise KeyError(flag_id)
+    with store._tx() as c:
+        store._emit(c, mission_id, "flag.removed", {"id": flag_id, "at": time.time()})
+    return {"removed": flag_id}
+
+
+def flags(store: Any, mission_id: str) -> list[dict]:
+    """The passages of an answer flagged as wrong and not withdrawn, oldest first."""
+    out: dict[int, dict] = {}
+    for e in store.events(mission_id):
+        p = e.get("payload") or {}
+        if e.get("kind") == "flag":
+            out[int(e["seq"])] = {"id": int(e["seq"]), "quote": p.get("quote", ""), "note": p.get("note", ""), "at": p.get("at")}
+        elif e.get("kind") == "flag.removed":
+            out.pop(int(p.get("id", -1)), None)
+    return list(out.values())
+
+
 def feedback_summary(store: Any) -> dict:
     """Counts of current ratings across all answers, with the reasons given for a thumbs down."""
     with store.lock:
@@ -191,7 +242,19 @@ def feedback_summary(store: Any) -> dict:
     reasons: dict[str, int] = {}
     for p in down:
         reasons[p.get("reason") or "none given"] = reasons.get(p.get("reason") or "none given", 0) + 1
-    return {"up": up, "down": len(down), "down_reasons": reasons}
+    with store.lock:
+        marks = store.conn.execute("SELECT seq, kind, payload_json FROM events WHERE kind IN ('flag', 'flag.removed') "
+                                   "ORDER BY seq").fetchall()
+    open_flags: set[int] = set()
+    for r in marks:
+        if r["kind"] == "flag":
+            open_flags.add(int(r["seq"]))
+        else:
+            try:
+                open_flags.discard(int(json.loads(r["payload_json"]).get("id", -1)))
+            except (ValueError, TypeError, AttributeError):
+                continue
+    return {"up": up, "down": len(down), "down_reasons": reasons, "flags": len(open_flags)}
 
 
 def _when(ts: Any) -> str:
@@ -207,7 +270,17 @@ def mission_markdown(store: Any, mission_id: str) -> tuple[str, str]:
     title = m.get("title") or m.get("goal") or "Forecast"
     lines = [f"# {title}", "", f"_Asked {_when(m.get('created'))}; status: {m.get('status')}._", "",
              "## Question", "", m.get("goal") or "", "", "## Answer", "", _answer_text(m.get("answer")) or "_No answer yet._"]
+    lines += _flag_lines(store, mission_id)
     return _filename(title), "\n".join(lines).rstrip() + "\n"
+
+
+def _flag_lines(store: Any, mission_id: str) -> list[str]:
+    """Passages a reader flagged as wrong, so a copy taken away carries them with the answer."""
+    marked = flags(store, mission_id)
+    if not marked:
+        return []
+    return ["", "## Flagged as wrong", ""] + [f"- “{f['quote']}”" + (f" ({f['note']})" if f.get("note") else "")
+                                              for f in marked]
 
 
 def notebook_markdown(store: Any, notebooks: Any, notebook_id: str) -> tuple[str, str]:
@@ -224,6 +297,8 @@ def notebook_markdown(store: Any, notebooks: Any, notebook_id: str) -> tuple[str
     for n, t in enumerate(nb.get("turns") or [], 1):
         lines += [f"## {n}. {t.get('goal') or ''}".rstrip(), "", f"_Asked {_when(t.get('created'))}; status: {t.get('status')}._",
                   "", _answer_text(t.get("answer")) or "_No answer yet._", ""]
+        if t.get("id") and (marked := _flag_lines(store, t["id"])):
+            lines += marked[1:] + [""]
     return _filename(title), "\n".join(lines).rstrip() + "\n"
 
 

@@ -43,7 +43,8 @@ def test_feedback_is_stored_cleared_and_summarised_and_refused_while_running(tmp
                                                                 "note": "the range is off"}).status_code == 201
     got = client.get(f"/api/missions/{mid}/feedback").json()
     assert got["feedback"]["rating"] == "down" and got["feedback"]["reason"] == "wrong figure"
-    assert client.get("/api/feedback/summary").json() == {"up": 0, "down": 1, "down_reasons": {"wrong figure": 1}}
+    assert client.get("/api/feedback/summary").json() == {"up": 0, "down": 1, "down_reasons": {"wrong figure": 1},
+                                                          "flags": 0}
     client.post(f"/api/missions/{mid}/feedback", json={"rating": "clear"})
     assert client.get(f"/api/missions/{mid}/feedback").json()["feedback"] is None
     assert client.post(f"/api/missions/{mid}/feedback", json={"rating": "meh"}).status_code == 422
@@ -51,6 +52,33 @@ def test_feedback_is_stored_cleared_and_summarised_and_refused_while_running(tmp
     running = service.store.create_mission("still going", {})
     service.store.set_status(running, "running")
     assert client.post(f"/api/missions/{running}/feedback", json={"rating": "up"}).status_code == 409
+
+
+def test_a_passage_is_flagged_as_wrong_listed_withdrawn_and_counted(tmp_path):
+    client, service = _client(tmp_path)
+    answer = ("| Group | Driver | Reading |\n|---|---|---|\n| Social | Consumer confidence | ANZ–Roy Morgan index **84.5** "
+              "(Nov 2026) |\n\nThe cash rate holds at [3.85%](https://example.org/rba) through June.")
+    mid = _finished(service, "Forecast the RBA cash rate", answer)
+    # Text selected across rendered table cells: no pipes or bold marks, tabs between cells, a partial first word.
+    r = client.post(f"/api/missions/{mid}/flags", json={"quote": "onsumer confidence\tANZ–Roy Morgan index 84.5", "note": "it is 67"})
+    assert r.status_code == 201 and r.json()["quote"].startswith("onsumer confidence ANZ")
+    second = client.post(f"/api/missions/{mid}/flags", json={"quote": "holds at 3.85% through June"}).json()
+    got = client.get(f"/api/missions/{mid}/feedback").json()
+    assert [f["quote"] for f in got["flags"]] == ["onsumer confidence ANZ–Roy Morgan index 84.5", "holds at 3.85% through June"]
+    assert got["flags"][0]["note"] == "it is 67" and got["feedback"] is None          # a flag is not a rating
+    assert client.get("/api/feedback/summary").json()["flags"] == 2
+    assert client.delete(f"/api/missions/{mid}/flags/{second['id']}").json() == {"removed": second["id"]}
+    assert len(client.get(f"/api/missions/{mid}/feedback").json()["flags"]) == 1
+    assert client.get("/api/feedback/summary").json()["flags"] == 1
+    assert client.delete(f"/api/missions/{mid}/flags/{second['id']}").status_code == 404     # already withdrawn
+    assert client.post(f"/api/missions/{mid}/flags", json={"quote": "the index is 99.9"}).status_code == 422   # not in the answer
+    assert client.post(f"/api/missions/{mid}/flags", json={"quote": " "}).status_code == 422
+    assert client.post("/api/missions/nope/flags", json={"quote": "anything"}).status_code == 404
+    running = service.store.create_mission("still going", {})
+    service.store.set_status(running, "running")
+    assert client.post(f"/api/missions/{running}/flags", json={"quote": "still"}).status_code == 409
+    md = client.get(f"/api/missions/{mid}/export.md").text
+    assert "## Flagged as wrong" in md and "- “onsumer confidence ANZ–Roy Morgan index 84.5” (it is 67)" in md
 
 
 def test_markdown_export_carries_the_question_and_answer(tmp_path):

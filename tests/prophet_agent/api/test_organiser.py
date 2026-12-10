@@ -30,6 +30,13 @@ def test_fallback_title_is_at_most_four_words():
     assert title and "please" not in title.lower().split()
 
 
+def test_fallback_title_skips_the_lead_in_of_a_quoted_passage():
+    goal = ("About this passage of your answer to my earlier question (What is the price of copper today per tonne?): "
+            "“$12,223.50 per tonne”\n\nCopper in Australian dollars?")
+    assert fallback_title(goal) == "Copper Australian dollars"
+    assert fallback_title("About this passage of the answer: “cash rate 3.85%”\n\n") == "passage answer cash rate"
+
+
 def test_fallback_title_never_empty():
     assert fallback_title("   ") == "Untitled"
 

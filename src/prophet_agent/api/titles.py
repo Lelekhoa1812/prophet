@@ -21,9 +21,15 @@ _FILLER = {"a", "an", "the", "please", "can", "could", "would", "you", "i", "me"
            "of", "on", "in", "about", "and", "or", "is", "are", "be", "it", "this", "that", "with", "from"}
 
 
+# "Ask about this" on a selected passage puts a lead-in and the quoted passage before the person's own question. The lead-in
+# names nothing; the question after it does.
+_QUOTE_LEAD = re.compile(r"^\s*About this passage[^“\"]*[“\"][^”\"]*[”\"]\s*", re.I)
+
+
 def fallback_title(text: str) -> str:
     """The first meaningful words of the question. Used until (or unless) a model names it."""
-    words = _WORD.findall(text or "")
+    rest = _QUOTE_LEAD.sub("", text or "", count=1)
+    words = _WORD.findall(rest if rest.strip() else (text or ""))
     kept = [w for w in words if w.lower() not in _FILLER] or words
     title = " ".join(kept[:MAX_WORDS])
     return title[:MAX_CHARS] or "Untitled"

@@ -204,3 +204,36 @@ def test_a_streamed_reply_is_shown_as_it_is_written(monkeypatch):
     shown: list[str] = []
     assert qa.model_asker("fr-auto", on_text=shown.append)("prompt") == "Gold is $4,212 [1]."
     assert shown == ["Gold ", "Gold is ", "Gold is $4,212 [1]."]
+
+
+def test_a_question_about_an_earlier_answer_is_searched_by_a_written_query(tmp_path):
+    """Live: "About this passage ... “$12,223.50 per tonne” What is that in Australian dollars?" searched copper prices."""
+    goal = ("About this passage of your answer to my earlier question (What is the price of copper today per tonne?): "
+            "“$12,223.50 per tonne”\n\nWhat is that in Australian dollars?")
+    assert qa.search_query("What is the gold price today?", lambda p: "never asked") == "What is the gold price today?"
+    assert qa.search_query(goal, lambda p: '"AUD USD exchange rate 10 December 2026"\n') == "AUD USD exchange rate 10 December 2026"
+    assert qa.search_query(goal, lambda p: None) == goal                       # no reply: the question as asked
+    def broken(p):
+        raise RuntimeError("gateway busy")
+    assert qa.search_query(goal, broken) == goal
+    service = MissionService(tmp_path / "q.sqlite", lambda model=None: None, default_tools())
+    prompts: list[str] = []
+    searched: list[str] = []
+    service.quick_ask = lambda model: (lambda p: prompts.append(p) or ("AUD USD exchange rate today" if "search query" in p
+                                                                        else "One US dollar buys 1.52 Australian dollars [1]."))
+    service.quick_research = lambda q, key: searched.append(q) or RESEARCH
+    client = TestClient(create_app(service), base_url="http://127.0.0.1:8000")
+    mid = client.post("/api/quick-answers", json={"goal": goal}).json()["id"]
+    for _ in range(100):
+        if service.store.mission(mid)["status"] in ("completed", "failed"):
+            break
+        time.sleep(0.05)
+    assert searched == ["AUD USD exchange rate today"]
+    assert any(e["kind"] == "tool.started" and e["payload"].get("query") == "AUD USD exchange rate today"
+               for e in service.store.events(mid))
+    assert any("What is that in Australian dollars?" in p for p in prompts if "search query" not in p)  # answered in full
+
+
+def test_the_prompt_asks_for_the_sourced_inputs_of_a_calculation_not_the_result():
+    prompt = qa.build_prompt("What is $12,223.50 in Australian dollars?", [], "2026-12-11")
+    assert "Do not calculate" in prompt and "give the sourced inputs it needs" in prompt

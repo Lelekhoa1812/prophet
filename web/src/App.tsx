@@ -712,6 +712,7 @@ export default function App() {
                     )
                   }
                   onFollowUp={(t) => setDraft(`${t}\n\nThis follows my earlier question: ${plainGoal(current.goal)}`)}
+                  onQuote={(q) => setDraft(`About this passage of your answer to my earlier question (${plainGoal(current.goal)}): “${q}”\n\n`)}
                   onEdit={(g, ds) => {
                     setDraft(g);
                     // The files come back as attachments, so the person can see them and send them again.

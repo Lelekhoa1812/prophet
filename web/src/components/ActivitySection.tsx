@@ -35,6 +35,9 @@ export function ActivitySection() {
                   .join(", ")})`
               : "") +
             "."}
+        {data.feedback.flags
+          ? ` ${data.feedback.flags === 1 ? "1 passage" : `${data.feedback.flags} passages`} flagged as wrong.`
+          : ""}
       </p>
       {data.failures.length > 0 && (
         <div className="grid gap-1.5">

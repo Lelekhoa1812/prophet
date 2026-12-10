@@ -60,6 +60,8 @@ def build_prompt(question: str, sources: list[dict], today: str) -> str:
         "- At most 150 words, plain English, the direct answer first.\n"
         "- Every figure must come from a source passage, copied as written, with its date and a citation such as [2].\n"
         "- Do not calculate, estimate or forecast new figures. If sources disagree, give both with their citations.\n"
+        "- If answering needs a calculation (a conversion, a sum, a change), give the sourced inputs it needs, such as "
+        "the exchange rate, with their dates and citations, and say the calculation is not done in a quick answer.\n"
         "- Use only sources about the place and body the question names (another country's central bank or agency is "
         "not a source for this one).\n"
         "- For the latest or current value, report the most recently dated figure and write its date as 9 December 2026. "
@@ -253,6 +255,33 @@ def keyword_query(question: str) -> str:
     return f"{words} latest".strip() if words else question
 
 
+# A question that leans on an earlier answer: a selected passage asked about, or a suggested follow-up. Searched as written it
+# finds the earlier subject, not what is asked: live, "About this passage ... “$12,223.50 per tonne” What is that in Australian
+# dollars?" searched copper prices and found no exchange rate.
+_REFERS_BACK = re.compile(r"^\s*About this passage\b|\bThis follows my earlier question\b", re.I)
+
+
+def refers_back(question: str) -> bool:
+    return bool(_REFERS_BACK.search(question or ""))
+
+
+def search_query(question: str, ask: Callable[[str], str | None] | None) -> str:
+    """The text to search for. A self-contained question is searched as asked; one that refers back to an earlier answer is
+    first turned into one search query by the model, naming what "that" or "it" refers to. Any failure keeps the question."""
+    if ask is None or not refers_back(question):
+        return question
+    try:
+        reply = ask("Write one web search query, at most 12 words, that finds the facts needed to answer the person's last "
+                    "question below. It refers back to an earlier answer, so name what it refers to (for example the "
+                    "currency pair or the figure's subject). Search for the underlying fact, such as an exchange rate or "
+                    "the latest reading, not for a calculation: a converter page does not print its result. Reply with "
+                    "the query only.\n\n" + question[:1500])
+    except Exception:                                              # the search still runs on the question as asked
+        return question
+    line = next((ln.strip().strip("\"'`“”").strip() for ln in (reply or "").splitlines() if ln.strip()), "")
+    return line if 3 <= len(line) <= 200 and "\n" not in line else question
+
+
 def default_research(question: str, key: str) -> dict:
     from prophet_agent.tools.research_tools import web_research_tool
     queries = [question[:200]]
@@ -270,13 +299,16 @@ def _stop_asked(store: Any, mission_id: str) -> bool:
 
 
 def run(store: Any, mission_id: str, question: str, ask: Callable[[str], str | None],
-        research: Callable[[str, str], dict] = default_research) -> None:
+        research: Callable[[str, str], dict] = default_research,
+        rewrite: Callable[[str], str | None] | None = None) -> None:
     """Search, answer and store; on any failure the run ends as failed with the reason in plain words."""
     log = logging.getLogger(__name__)
     try:
         store.set_status(mission_id, "running")
-        store.append_event(mission_id, "tool.started", {"key": f"quick:{mission_id}", "tool": "web_research"})
-        found = research(question, f"quick-{mission_id}")
+        query = search_query(question, rewrite)
+        store.append_event(mission_id, "tool.started", {"key": f"quick:{mission_id}", "tool": "web_research",
+                                                        **({"query": query} if query != question else {})})
+        found = research(query, f"quick-{mission_id}")
         store.append_event(mission_id, "tool.done", {"key": f"quick:{mission_id}", "tool": "web_research",
                                                      "sources": len(found.get("sources") or [])})
         if _stop_asked(store, mission_id):

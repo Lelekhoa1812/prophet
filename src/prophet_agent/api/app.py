@@ -915,7 +915,26 @@ def create_app(service: MissionService) -> FastAPI:
             service.store.mission(mission_id)
         except KeyError:
             raise HTTPException(404, "no such answer")
-        return {"feedback": chat.feedback(service.store, mission_id), "reasons": list(chat.FEEDBACK_REASONS)}
+        return {"feedback": chat.feedback(service.store, mission_id), "reasons": list(chat.FEEDBACK_REASONS),
+                "flags": chat.flags(service.store, mission_id)}
+
+    @app.post("/api/missions/{mission_id}/flags", status_code=201)
+    def post_flag(mission_id: str, body: dict = Body(...)) -> dict:
+        try:
+            return chat.add_flag(service.store, mission_id, str(body.get("quote") or ""), str(body.get("note") or ""))
+        except KeyError:
+            raise HTTPException(404, "no such answer")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+        except PermissionError as exc:
+            raise HTTPException(409, str(exc))
+
+    @app.delete("/api/missions/{mission_id}/flags/{flag_id}")
+    def delete_flag(mission_id: str, flag_id: int) -> dict:
+        try:
+            return chat.remove_flag(service.store, mission_id, flag_id)
+        except KeyError:
+            raise HTTPException(404, "no such flag")
 
     @app.post("/api/missions/{mission_id}/feedback", status_code=201)
     def post_feedback(mission_id: str, body: dict = Body(...)) -> dict:

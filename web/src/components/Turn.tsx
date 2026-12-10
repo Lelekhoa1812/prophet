@@ -6,6 +6,7 @@ import { plainGoal } from "../lib/mentions";
 import { buildSteps, currentActivity, type StepView } from "../lib/steps";
 import { cn, formatBytes, isCheckpoint, isWorking } from "../lib/utils";
 import { Markdown } from "./Markdown";
+import { SelectionActions } from "./SelectionActions";
 import { MentionText } from "./MentionChip";
 import { MessageActions, type Checkpoint } from "./MessageActions";
 import { QuestionCard, SKIPPED } from "./QuestionCard";
@@ -433,6 +434,7 @@ export function Turn({
   onEdit,
   checkpoint,
   onFollowUp,
+  onQuote,
   showFollowUps = true,
   models,
   onRerun,
@@ -448,6 +450,9 @@ export function Turn({
   checkpoint?: Checkpoint;
   // A suggested follow-up was chosen: put it in the box to edit and send. Without it no suggestions are shown.
   onFollowUp?: (text: string) => void;
+  // A passage of the answer was selected and "Ask about this" pressed: put it, quoted, in the box. Without it the passage goes
+  // through onFollowUp.
+  onQuote?: (quote: string) => void;
   // Only the newest answer in a conversation shows suggestions.
   showFollowUps?: boolean;
   // Ask the same question again on another model, as a new run, to check how much the answer depends on the model.
@@ -455,6 +460,8 @@ export function Turn({
   onRerun?: (modelId: string) => void;
 }) {
   const working = isWorking(mission.status);
+  const [flagKey, setFlagKey] = useState(0);
+  const askAbout = onQuote ?? (onFollowUp ? (q: string) => onFollowUp(`About this passage of the answer: “${q}”\n\n`) : undefined);
   const steps = buildSteps(mission, tools);
   const datasets = mission.datasets ?? [];
   const startedAt = mission.events[0]?.ts ?? Date.now() / 1000;
@@ -468,7 +475,12 @@ export function Turn({
 
   const elapsed = now - startedAt;
   const answer = mission.answer && typeof mission.answer === "object" ? (mission.answer as Record<string, any>) : null;
-  const text = (answer?.status === "met" || answer?.status === "partial") && typeof answer.answer === "string" ? answer.answer : "";
+  // A quick answer that found nothing still says so in words, with what to try next: show it (it rendered blank before).
+  const text =
+    typeof answer?.answer === "string" &&
+    (answer.status === "met" || answer.status === "partial" || (answer.mode === "quick" && mission.status === "completed"))
+      ? answer.answer
+      : "";
   const draft = working && !text && typeof mission.draft === "string" ? mission.draft : "";
   // The named reasons come from the API (outcome). The planner's own text is never shown as a reason.
   const reasons = mission.outcome?.reasons ?? [];
@@ -622,7 +634,21 @@ export function Turn({
           </div>
         )}
 
-        {text && <Markdown text={text} className="text-lead leading-[1.7]" />}
+        {text && (
+          <SelectionActions
+            onAsk={askAbout}
+            onFlag={
+              working
+                ? undefined
+                : async (quote) => {
+                    await api.addFlag(mission.id, quote);
+                    setFlagKey((k) => k + 1);
+                  }
+            }
+          >
+            <Markdown text={text} className="text-lead leading-[1.7]" />
+          </SelectionActions>
+        )}
 
         {datasets.some((d) => isImagePath(d.name)) && (
           <div className="grid gap-4">
@@ -655,6 +681,7 @@ export function Turn({
         {text && !working && (
           <AnswerFeedback
             missionId={mission.id}
+            refreshKey={flagKey}
             rerun={models && onRerun ? { models, current: recordedModelOf(mission.budget), onRun: onRerun } : undefined}
           />
         )}

@@ -1,6 +1,6 @@
-import { FileDown, Repeat, ThumbsDown, ThumbsUp } from "lucide-react";
+import { FileDown, Flag, Repeat, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { api, missionMarkdownUrl, type Feedback } from "../lib/api";
+import { api, missionMarkdownUrl, type AnswerFlag, type Feedback } from "../lib/api";
 import { cn } from "../lib/utils";
 import type { SelectableModel } from "../lib/useModels";
 import { IconButton } from "./ui";
@@ -11,24 +11,45 @@ const DOWN_REASONS = ["wrong figure", "missed the question", "too long", "too va
 // against the answer, so the usage view can show what people found wrong. Pressing the same thumb again clears it.
 export function AnswerFeedback({
   missionId,
+  refreshKey = 0,
   rerun,
 }: {
   missionId: string;
+  // Bumped when a passage is flagged in the answer above, so the list of flagged passages is read again.
+  refreshKey?: number;
   // Run the same question again on another model, as a new run beside this one.
   rerun?: { models: SelectableModel[]; current: string | null; onRun: (modelId: string) => void };
 }) {
   const [current, setCurrent] = useState<Feedback | null>(null);
+  const [flags, setFlags] = useState<AnswerFlag[]>([]);
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState("");
   const [saved, setSaved] = useState("");
 
   useEffect(() => {
     let live = true;
-    api.feedback(missionId).then((r) => live && setCurrent(r.feedback)).catch(() => undefined);
+    api
+      .feedback(missionId)
+      .then((r) => {
+        if (!live) return;
+        setCurrent(r.feedback);
+        setFlags(r.flags ?? []);
+      })
+      .catch(() => undefined);
     return () => {
       live = false;
     };
-  }, [missionId]);
+  }, [missionId, refreshKey]);
+
+  async function unflag(id: number) {
+    try {
+      await api.removeFlag(missionId, id);
+      setFlags((fs) => fs.filter((f) => f.id !== id));
+      setSaved("Flag removed");
+    } catch {
+      setSaved("Couldn't remove the flag. Try again.");
+    }
+  }
 
   async function rate(rating: "up" | "down" | "clear", reason = "") {
     try {
@@ -122,6 +143,30 @@ export function AnswerFeedback({
             />
           </label>
         </fieldset>
+      )}
+      {flags.length > 0 && (
+        <section aria-label="Passages flagged as wrong" className="grid gap-1.5">
+          <h3 className="flex items-center gap-1.5 text-caption text-sand-1">
+            <Flag aria-hidden="true" className="size-3.5 text-bad" />
+            {flags.length === 1 ? "1 passage flagged as wrong" : `${flags.length} passages flagged as wrong`}
+          </h3>
+          <ul className="grid gap-1">
+            {flags.map((f) => (
+              <li key={f.id} className="flex items-start gap-2 rounded-md border border-bad/30 bg-night-1 px-2.5 py-1.5">
+                <q className="min-w-0 flex-1 text-caption text-sand-0 [overflow-wrap:anywhere]">{f.quote}</q>
+                <button
+                  type="button"
+                  aria-label={`Remove the flag on “${f.quote.slice(0, 60)}”`}
+                  title="Remove flag"
+                  onClick={() => void unflag(f.id)}
+                  className="grid size-6 shrink-0 place-items-center rounded text-sand-2 hover:bg-night-2 hover:text-sand-0"
+                >
+                  <X aria-hidden="true" className="size-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </div>
   );

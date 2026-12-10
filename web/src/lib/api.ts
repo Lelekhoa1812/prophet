@@ -242,6 +242,8 @@ export type SearchHit = {
   archived: boolean;
 };
 export type Feedback = { rating: "up" | "down"; reason: string; note: string; at: number };
+// A passage of an answer someone marked as wrong. Separate from the rating: an answer can be helpful and still have a wrong line.
+export type AnswerFlag = { id: number; quote: string; note: string; at: number };
 export type NeedsYouItem = { id: string; notebook_id: string | null; title: string; notebook_title: string | null; updated: number };
 export type RunTimeStats = { runs: number; median_s: number | null; p90_s: number | null };
 export type SameQuestionRun = { id: string; status: string; created: number; model: string | null; answer: string };
@@ -254,7 +256,7 @@ export type Overview = {
   answered_share: number | null;
   per_day: { day: string; runs: number }[];
   run_time: { full: RunTimeStats; quick: RunTimeStats };
-  feedback: { up: number; down: number; down_reasons: Record<string, number> };
+  feedback: { up: number; down: number; down_reasons: Record<string, number>; flags?: number };
   failures: { reason: string; runs: number }[];
   tokens: { provider: string; model: string; calls: number; tokens: number }[];
 };
@@ -268,7 +270,12 @@ export type Suggestions = { suggestions: string[]; source: "rules" | "model" | "
 
 export const api = {
   search: (q: string) => req<{ q: string; terms?: string[]; results: SearchHit[] }>(`/api/search?q=${encodeURIComponent(q)}`),
-  feedback: (missionId: string) => req<{ feedback: Feedback | null; reasons: string[] }>(`/api/missions/${missionId}/feedback`),
+  feedback: (missionId: string) =>
+    req<{ feedback: Feedback | null; reasons: string[]; flags: AnswerFlag[] }>(`/api/missions/${missionId}/feedback`),
+  addFlag: (missionId: string, quote: string, note = "") =>
+    req<AnswerFlag>(`/api/missions/${missionId}/flags`, { method: "POST", body: JSON.stringify({ quote, note }) }),
+  removeFlag: (missionId: string, flagId: number) =>
+    req<{ removed: number }>(`/api/missions/${missionId}/flags/${flagId}`, { method: "DELETE" }),
   sendFeedback: (missionId: string, rating: "up" | "down" | "clear", reason = "", note = "") =>
     req<Feedback>(`/api/missions/${missionId}/feedback`, { method: "POST", body: JSON.stringify({ rating, reason, note }) }),
   createQuickAnswer: (goal: string, model?: string, temporary = false) =>
