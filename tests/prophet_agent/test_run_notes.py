@@ -57,3 +57,30 @@ def test_notes_are_refused_for_ended_and_quick_runs_and_listed_for_working_ones(
         assert client.post(f"/api/missions/{quick}/notes", json={"text": "hi there"}).status_code == 409
     finally:
         notes.attach(None)
+
+
+def test_a_checkpointed_run_continues_on_another_model_under_the_notebook_rule(tmp_path):
+    import pytest
+
+    from prophet_agent.api.sharing import PolicyRefused
+
+    service = MissionService(tmp_path / "c.sqlite", lambda model=None: None, default_tools())
+    started: list[str] = []
+    service.start = lambda mid: started.append(mid)
+    try:
+        mid = service.store.create_mission("Forecast gold", {"model": "fr-code"})
+        service.store.set_status(mid, "checkpoint")
+        service.continue_mission(mid, model="nvidia/nemotron-3-ultra-550b-a55b")
+        m = service.store.mission(mid)
+        assert m["budget"]["model"] == "nvidia/nemotron-3-ultra-550b-a55b" and m["budget"]["segment"] == 1
+        assert started == [mid]
+
+        nid = service.notebooks.create("Gold")["id"]
+        service.set_sharing(nid, {"providers": ["nim"]})
+        turn = service.store.create_mission("Forecast gold", {"model": "nvidia/nemotron-3-ultra-550b-a55b"}, notebook_id=nid)
+        service.store.set_status(turn, "checkpoint")
+        with pytest.raises(PolicyRefused):
+            service.continue_mission(turn, model="fr-auto")         # FreeRouter may not receive this notebook's data
+        assert service.store.mission(turn)["budget"]["model"] == "nvidia/nemotron-3-ultra-550b-a55b"
+    finally:
+        notes.attach(None)

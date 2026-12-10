@@ -836,13 +836,20 @@ class MissionService:
             pass
         return mission_id
 
-    def continue_mission(self, mission_id: str) -> None:
+    def continue_mission(self, mission_id: str, model: str | None = None) -> None:
         """Carry a checkpointed mission into its next part. The stored steps replay. The lead has no tool-call cap.
-        Raises ValueError unless the mission is at a checkpoint, and LeaseHeld if it is already running."""
+        With a model, the next part plans on that model (for example when the chosen one's service keeps failing); the
+        steps already done are kept and replay as stored. The notebook's provider rule applies to the new model.
+        Raises ValueError unless the mission is at a checkpoint, LeaseHeld if it is already running, PolicyRefused."""
         mission = self.store.mission(mission_id)
         if mission["status"] not in RESUMABLE_AT_CHECKPOINT:
             raise ValueError("only a mission paused at a checkpoint can continue")
         self._refuse_if_running(mission_id)
+        if model is not None:
+            nb = self._side_policy_notebook(mission)
+            if nb:
+                self._allowed_model(self.get_sharing(nb), model)
+            mission = {**mission, "budget": {**mission["budget"], "model": model}}
         budget = self._sharing_budget(mission)
         budget["segment"] = int(budget.get("segment", 0)) + 1
         self._top_up(mission_id, budget)

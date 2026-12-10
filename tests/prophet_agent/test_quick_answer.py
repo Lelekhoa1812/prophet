@@ -80,7 +80,8 @@ def test_a_failed_search_ends_the_run_with_a_plain_reason(tmp_path):
             break
         time.sleep(0.05)
     m = service.store.mission(mid)
-    assert m["status"] == "failed" and "TimeoutError" in m["answer"]["reason"]
+    reason = m["answer"]["reason"]
+    assert m["status"] == "failed" and "TimeoutError" not in reason and "Try again" in reason
 
 
 def test_stop_during_the_search_ends_the_run_as_stopped_without_an_answer(tmp_path):
@@ -109,7 +110,30 @@ def test_only_cited_sources_are_listed():
     out = qa.compose("gold today?", research, lambda p: "Gold settled at $4,212.40 an ounce [1].", "2026-12-10")
     assert [s["n"] for s in out["sources"]] == [1] and "Other bank" not in out["answer"]
     uncited = qa.compose("gold today?", research, lambda p: "The sources do not say.", "2026-12-10")
-    assert [s["n"] for s in uncited["sources"]] == [1, 2]
+    assert uncited["sources"] == [] and uncited["status"] == "not_met" and qa.NOT_ANSWERED in uncited["answer"]
+    assert "Other bank" not in uncited["answer"]          # pages that answered nothing are not presented as sources
+
+
+def test_the_search_adds_a_keyword_query_and_a_busy_service_gets_one_more_try(monkeypatch):
+    from prophet_agent.api import quick_answer as qa
+    from prophet_agent.nim.errors import Exhausted
+
+    assert qa.keyword_query("What is Vietnam's latest unemployment rate?") == "Vietnam unemployment rate latest"
+    assert qa.keyword_query("Who is top of the English Premier League table right now?") == (
+        "top English Premier League table latest")
+    calls = []
+
+    class Client:
+        def complete(self, models, msgs, max_tokens, budget_s):
+            calls.append(models)
+            if len(calls) == 1:
+                raise Exhausted("fr-auto: HTTP 503")
+            return type("R", (), {"text": "ok [1]"})()
+
+    monkeypatch.setattr("prophet_agent.nim.transport.shared_client", lambda provider: Client())
+    monkeypatch.setattr(qa, "RETRY_PAUSE_S", 0.0)
+    assert qa.model_asker("fr-auto")("prompt") == "ok [1]" and calls == [["fr-auto"], ["fr-auto"]]
+    assert "even after a second try" in qa.failure_reason(Exhausted("x"))
 
 
 def _notebook_client(tmp_path):

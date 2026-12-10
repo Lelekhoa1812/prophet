@@ -811,7 +811,7 @@ def create_app(service: MissionService) -> FastAPI:
             action(mission_id)
         except KeyError:
             raise HTTPException(404, "no such mission")
-        except ValueError as exc:
+        except (ValueError, PolicyRefused) as exc:
             raise HTTPException(409, str(exc))
         except LeaseHeld:
             raise HTTPException(409, "this mission is already running")
@@ -820,9 +820,14 @@ def create_app(service: MissionService) -> FastAPI:
         return {"id": mission_id, "status": "running"}
 
     @app.post("/api/missions/{mission_id}/continue", status_code=202)
-    def continue_mission(mission_id: str) -> dict:
-        """Start the next part of a checkpointed mission with a fresh tool allowance. Completed steps replay from the ledger."""
-        return _checkpoint_action(mission_id, service.continue_mission)
+    def continue_mission(mission_id: str, body: dict | None = Body(None)) -> dict:
+        """Start the next part of a checkpointed mission with a fresh tool allowance. Completed steps replay from the ledger.
+        An optional {"model": id} plans the next part on that catalogue model instead."""
+        model = (body or {}).get("model") or None
+        if model is not None:
+            _model_gate(model)
+            _planner_gate(model)
+        return _checkpoint_action(mission_id, lambda mid: service.continue_mission(mid, model=model))
 
     @app.post("/api/missions/{mission_id}/answer-now", status_code=202)
     def answer_now(mission_id: str) -> dict:

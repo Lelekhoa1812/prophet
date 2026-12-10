@@ -336,11 +336,12 @@ function InterruptedCard({ mission, onChanged }: { mission: Mission; onChanged: 
   );
 }
 
-function CheckpointCard({ mission, onChanged }: { mission: Mission; onChanged: () => void }) {
+function CheckpointCard({ mission, onChanged, models }: { mission: Mission; onChanged: () => void; models?: SelectableModel[] }) {
   const [busy, setBusy] = useState<"continue" | "answer" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const which = [...mission.events].reverse().find((e) => e.kind === "mission.checkpoint")?.payload.which;
   const reason = mission.outcome?.reasons.find((r) => r.which === which);
+  const current = recordedModelOf(mission.budget);
   // Every cause has its own words. "model_service" used to read as the tool-call allowance, hiding a provider failure.
   const cause =
     which === "max_seconds"
@@ -351,11 +352,11 @@ function CheckpointCard({ mission, onChanged }: { mission: Mission; onChanged: (
           ? "The language model service failed several times in a row."
           : (reason?.user_reason ?? "This part of the work stopped at its allowance.");
 
-  async function run(kind: "continue" | "answer") {
+  async function run(kind: "continue" | "answer", model?: string) {
     setBusy(kind);
     setError(null);
     try {
-      if (kind === "continue") await api.continueMission(mission.id);
+      if (kind === "continue") await api.continueMission(mission.id, model);
       else await api.answerNow(mission.id);
       onChanged();
     } catch (err) {
@@ -394,6 +395,30 @@ function CheckpointCard({ mission, onChanged }: { mission: Mission; onChanged: (
           {busy === "answer" ? <Spinner /> : <CheckCheck aria-hidden="true" className="size-4" />}
           Answer now
         </Button>
+        {which === "model_service" && models && models.some((m) => m.id !== current) && (
+          <label className="inline-flex items-center gap-1.5 text-caption text-sand-1">
+            <span className="sr-only">Continue on another model; every step so far is kept</span>
+            <select
+              value=""
+              disabled={busy !== null}
+              onChange={(e) => e.target.value && void run("continue", e.target.value)}
+              className="max-w-56 rounded-md border border-sand-2/30 bg-night-1 px-2 py-1.5 text-caption text-sand-0"
+            >
+              <option value="">Continue with another model…</option>
+              {[...new Set(models.map((m) => m.providerLabel))].map((provider) => (
+                <optgroup key={provider} label={provider}>
+                  {models
+                    .filter((m) => m.providerLabel === provider && m.id !== current)
+                    .map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.label}
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
     </Card>
   );
@@ -525,7 +550,7 @@ export function Turn({
       <div className="grid gap-4">
         {mission.status === "interrupted" && <InterruptedCard mission={mission} onChanged={onAnswered} />}
 
-        {isCheckpoint(mission.status) && <CheckpointCard mission={mission} onChanged={onAnswered} />}
+        {isCheckpoint(mission.status) && <CheckpointCard mission={mission} onChanged={onAnswered} models={models} />}
 
         <StepsPanel steps={steps} working={working} startOpen={working || mission.status === "interrupted"} />
 

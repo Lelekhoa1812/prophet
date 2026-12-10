@@ -316,7 +316,11 @@ export const api = {
   artifacts: (id: string) => req<ArtifactRun[]>(`/api/missions/${id}/artifacts`),
   cancel: (missionId: string) => req<{ status: string }>(`/api/missions/${missionId}/cancel`, { method: "POST" }),
   // A checkpoint is a pause, not a failure: continue gives the work another part, answer-now writes what is established.
-  continueMission: (missionId: string) => req<{ id: string; status: string }>(`/api/missions/${missionId}/continue`, { method: "POST" }),
+  continueMission: (missionId: string, model?: string) =>
+    req<{ id: string; status: string }>(`/api/missions/${missionId}/continue`, {
+      method: "POST",
+      ...(model ? { body: JSON.stringify({ model }) } : {}),
+    }),
   // An interrupted mission keeps its finished steps. Resume reads them back and continues; it does not repeat them.
   resumeMission: (missionId: string) => req<{ id: string; status: string }>(`/api/missions/${missionId}/resume`, { method: "POST" }),
   answerNow: (missionId: string) => req<{ id: string; status: string }>(`/api/missions/${missionId}/answer-now`, { method: "POST" }),

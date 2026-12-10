@@ -25,6 +25,8 @@ ANSWER_TOKENS = 700
 ANSWER_BUDGET_S = 60.0
 LABEL = ("Figures are as published by the sources listed, on the dates shown (researched, not measured by Prophet). "
          "This is a quick answer, not a forecast.")
+NOT_ANSWERED = ("None of the pages found answered this, so there is no sourced answer. Try other words, or send it as a full "
+                "run, which searches official statistics and more pages.")
 NOTHING_FOUND = ("The search returned no readable sources for this question, so there is no sourced answer. Try other "
                  "words, or send it as a full run, which searches more widely.")
 
@@ -147,8 +149,11 @@ def compose(question: str, research: dict, ask: Callable[[str], str | None], tod
     missing = figures_not_in_sources(reply, sources)
     # Only the sources the reply cites are listed (the search also returns pages it did not use); none cited lists all.
     cited = {int(n) for n in re.findall(r"\[(\d+)\]", reply)}
-    if cited & {s["n"] for s in listed}:
-        listed = [s for s in listed if s["n"] in cited]
+    if not cited & {s["n"] for s in listed}:
+        # Nothing cited: the sources did not answer (a live Vietnam question listed two travel pages under its "not found").
+        return {"status": "not_met", "mode": QUICK_MODE, "sources": [], "unverified": [],
+                "answer": f"{reply}\n\n{NOT_ANSWERED}\n\n_{LABEL}_"}
+    listed = [s for s in listed if s["n"] in cited]
     lines = [reply]
     if note := age_note(reply, today):
         lines += ["", note]
@@ -172,15 +177,54 @@ def model_asker(model: str | None) -> Callable[[str], str | None]:
         else:
             from prophet_agent.settings import Settings
             provider, models = Settings().planner_choice()
-        reply = shared_client(provider).complete(list(models), [{"role": "user", "content": prompt}],
-                                                 max_tokens=ANSWER_TOKENS, budget_s=ANSWER_BUDGET_S)
-        return reply.text
+        from prophet_agent.nim.errors import Exhausted
+        msgs = [{"role": "user", "content": prompt}]
+        try:
+            return shared_client(provider).complete(list(models), msgs, max_tokens=ANSWER_TOKENS,
+                                                    budget_s=ANSWER_BUDGET_S).text
+        except Exhausted:
+            # One more try after a pause: a live fr-auto answer failed on a single gateway 503 that cleared seconds later.
+            time.sleep(RETRY_PAUSE_S)
+            return shared_client(provider).complete(list(models), msgs, max_tokens=ANSWER_TOKENS,
+                                                    budget_s=ANSWER_BUDGET_S).text
     return ask
+
+
+RETRY_PAUSE_S = 4.0
+
+
+def failure_reason(exc: BaseException) -> str:
+    """What went wrong, in plain words, for the person (no exception names, no provider internals)."""
+    from prophet_agent.nim.errors import Exhausted, NotConfigured
+    if isinstance(exc, NotConfigured):
+        return "No model is set up to answer. Add a key in Settings, or choose another model."
+    if isinstance(exc, Exhausted):
+        return ("The model service did not answer (it was busy or out of quota), even after a second try. Try again in a "
+                "minute, or choose another model.")
+    if isinstance(exc, RuntimeError) and "no answer" in str(exc):
+        return "The model returned an empty reply. Try again, or choose another model."
+    return "The quick answer could not be completed. Try again, or send it as a full run."
+
+
+_FILLER = re.compile(r"\b(what|whats|what's|who|whom|which|when|where|how|much|many|is|are|was|were|did|does|do|the|a|an|"
+                     r"of|in|on|at|for|to|its|it's|their|right|now|please|tell|me|today|currently|current|latest|last)\b",
+                     re.I)
+
+
+def keyword_query(question: str) -> str:
+    """The question as search keywords with "latest" added: "What is Vietnam's latest unemployment rate?" becomes
+    "Vietnam unemployment rate latest". A live run searched the question as written and got travel pages for Vietnam."""
+    words = _FILLER.sub(" ", re.sub(r"'s\b", "", question.replace("?", " ")))
+    words = " ".join(words.split())
+    return f"{words} latest".strip() if words else question
 
 
 def default_research(question: str, key: str) -> dict:
     from prophet_agent.tools.research_tools import web_research_tool
-    return web_research_tool({"queries": [question[:200]], "fetch_top": 4, "passages_per_page": PASSAGES_PER_SOURCE}, key)
+    queries = [question[:200]]
+    if (kw := keyword_query(question)[:200]) and kw.lower() != question.lower():
+        queries.append(kw)
+    return web_research_tool({"queries": queries, "fetch_top": 4, "passages_per_page": PASSAGES_PER_SOURCE}, key)
 
 
 def _stop_asked(store: Any, mission_id: str) -> bool:
@@ -212,8 +256,7 @@ def run(store: Any, mission_id: str, question: str, ask: Callable[[str], str | N
         log.warning("quick answer failed: %s", type(exc).__name__)
         try:
             store.set_answer(mission_id, {"status": "not_met", "mode": QUICK_MODE, "answer": "",
-                                          "reason": f"The quick answer could not be completed ({type(exc).__name__}). "
-                                                    "Try again, or send it as a full run."})
+                                          "reason": failure_reason(exc)})
             store.set_status(mission_id, "failed")
         except Exception:
             log.warning("quick answer could not record its failure")
