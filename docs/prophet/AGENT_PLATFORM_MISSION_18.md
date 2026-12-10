@@ -686,3 +686,9 @@ AURATE, EPL and SPX verified. GOLD e873d2db `blocked_by_check` (`answer_total_wi
 - Fourth check in a row where a probability-budget number was read as a quantity (limit percentages, draw shares, r-squared,
   this). The wording about caps lives in the answer's own scenario paragraphs; a check that masks the scenario section of the
   answer before the total and score checks read it is the candidate.
+
+## Round 20261210-164248 on f058e89: 4 of 4
+
+AURATE, EPL, GOLD and SPX all `done_verified` (46 minutes). The sha contains a8db428 but not 483bc0b (the judgement-budget total
+skip made after round 155746), so under the strict rule (a sha with every repair made so far) it does not count: ship-gate count
+0 of 3. The round on 483bc0b is the first that counts. Reports from this session did not consult AXION SharePoint.
