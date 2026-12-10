@@ -453,13 +453,18 @@ _ENDED = ("completed", "failed", "cancelled", "outcome_unknown")
 _QUICK_SQL = "COALESCE(json_extract(m.budget_json, '$.mode'), '') = 'quick'"
 
 
+READER_EVENTS = ("feedback", "flag", "flag.removed")      # notes a reader adds after the run, not part of it
+
+
 def run_time_stats(store: Any, limit: int = 200, quick: bool = False, since: float | None = None) -> dict:
     """Median and 90th percentile of run time over ended runs of one kind: full runs (the default, shown under a working
     run) or quick answers. They are kept apart: quick answers take seconds and would pull a full run's median down."""
     kind = _QUICK_SQL if quick else f"NOT ({_QUICK_SQL})"
     with store.lock:
         rows = store.conn.execute(
-            "SELECT m.created AS created, (SELECT MAX(e.ts) FROM events e WHERE e.mission_id = m.id) AS last "
+            # A rating or a flagged passage added later is an event too; the run ends at its own last event.
+            "SELECT m.created AS created, (SELECT MAX(e.ts) FROM events e WHERE e.mission_id = m.id AND e.kind NOT IN "
+            f"({','.join(repr(k) for k in READER_EVENTS)})) AS last "
             f"FROM missions m WHERE m.status IN ({','.join('?' * len(_ENDED))}) AND {kind} AND m.created >= ? "
             "ORDER BY m.updated DESC LIMIT ?",
             (*_ENDED, float(since or 0), int(limit))).fetchall()

@@ -144,6 +144,11 @@ def test_run_time_stats_needs_three_ended_runs_and_reports_measured_quantiles(tm
     store.set_status(ids[2], "failed")
     out = chat.run_time_stats(store)
     assert out["runs"] == 3 and out["median_s"] == 240.0 and out["p90_s"] == 528.0
+    # A rating given a day later is not run time (a live answer read "Took 383m 33s" after a flag was added).
+    store.append_event(ids[0], "feedback", {"rating": "up"})
+    with store.lock, store.conn:
+        store.conn.execute("UPDATE events SET ts = ts + 86400 WHERE mission_id = ? AND kind = 'feedback'", (ids[0],))
+    assert chat.run_time_stats(store) == out
 
 
 def test_needs_you_lists_only_waiting_runs_that_are_not_hidden(tmp_path):

@@ -213,6 +213,9 @@ def test_a_question_about_an_earlier_answer_is_searched_by_a_written_query(tmp_p
     assert qa.search_query("What is the gold price today?", lambda p: "never asked") == "What is the gold price today?"
     assert qa.search_query(goal, lambda p: '"AUD USD exchange rate 10 December 2026"\n') == "AUD USD exchange rate 10 December 2026"
     assert qa.search_query(goal, lambda p: None) == goal                       # no reply: the question as asked
+    seen: list[str] = []
+    qa.search_query(goal, lambda p: seen.append(p) or "q")
+    assert seen[0].startswith("Today is ") and time.strftime("%Y") in seen[0]   # the model is told the date
     def broken(p):
         raise RuntimeError("gateway busy")
     assert qa.search_query(goal, broken) == goal

@@ -280,7 +280,9 @@ def search_query(question: str, ask: Callable[[str], str | None] | None) -> str:
     if ask is None or not refers_back(question):
         return question
     try:
-        reply = ask("Write one web search query, at most 12 words, that finds the facts needed to answer the person's last "
+        # Without the date the model filled in its own year: live, "copper price per tonne 9 December 2024" in December 2026.
+        reply = ask(f"Today is {time.strftime('%d %B %Y')}. "
+                    "Write one web search query, at most 12 words, that finds the facts needed to answer the person's last "
                     "question below. It refers back to an earlier answer, so name what it refers to (for example the "
                     "currency pair or the figure's subject). Search for the underlying fact, such as an exchange rate or "
                     "the latest reading, not for a calculation: a converter page does not print its result. Reply with "

@@ -425,6 +425,23 @@ function CheckpointCard({ mission, onChanged, models }: { mission: Mission; onCh
   );
 }
 
+// Notes a reader adds after the run (a rating, a flagged passage) are events too; the run's time ends at its own last event.
+const READER_EVENTS = new Set(["feedback", "flag", "flag.removed"]);
+function runEndedAt(events: Mission["events"], startedAt: number): number {
+  for (let i = events.length - 1; i >= 0; i--) if (!READER_EVENTS.has(events[i].kind)) return events[i].ts;
+  return startedAt;
+}
+
+// The follow-up drafted from flagged passages: each quoted, with what to do about them. The person edits it before sending.
+function recheckRequest(quotes: string[]): string {
+  const one = quotes.length === 1;
+  return (
+    `I flagged ${one ? "this passage" : "these passages"} of your answer as wrong. Check ${one ? "it" : "each"} against ` +
+    `the sources, say what the sources actually show, and correct ${one ? "it" : "them"}:\n` +
+    quotes.map((q) => `- “${q}”`).join("\n")
+  );
+}
+
 export function Turn({
   mission,
   tools,
@@ -676,12 +693,13 @@ export function Turn({
           </p>
         )}
 
-        {text && <AnswerActions text={text} missionId={mission.id} seconds={Math.max(0, (mission.events[mission.events.length - 1]?.ts ?? startedAt) - startedAt)} />}
+        {text && <AnswerActions text={text} missionId={mission.id} seconds={Math.max(0, runEndedAt(mission.events, startedAt) - startedAt)} />}
 
         {text && !working && (
           <AnswerFeedback
             missionId={mission.id}
             refreshKey={flagKey}
+            onRecheck={onFollowUp ? (quotes) => onFollowUp(recheckRequest(quotes)) : undefined}
             rerun={models && onRerun ? { models, current: recordedModelOf(mission.budget), onRun: onRerun } : undefined}
           />
         )}

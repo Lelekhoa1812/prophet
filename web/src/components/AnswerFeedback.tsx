@@ -1,4 +1,4 @@
-import { FileDown, Flag, Repeat, ThumbsDown, ThumbsUp, X } from "lucide-react";
+import { FileDown, Flag, Repeat, SearchCheck, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, missionMarkdownUrl, type AnswerFlag, type Feedback } from "../lib/api";
 import { cn } from "../lib/utils";
@@ -12,11 +12,14 @@ const DOWN_REASONS = ["wrong figure", "missed the question", "too long", "too va
 export function AnswerFeedback({
   missionId,
   refreshKey = 0,
+  onRecheck,
   rerun,
 }: {
   missionId: string;
   // Bumped when a passage is flagged in the answer above, so the list of flagged passages is read again.
   refreshKey?: number;
+  // Draft a follow-up asking for the flagged passages to be checked against the sources and corrected.
+  onRecheck?: (quotes: string[]) => void;
   // Run the same question again on another model, as a new run beside this one.
   rerun?: { models: SelectableModel[]; current: string | null; onRun: (modelId: string) => void };
 }) {
@@ -166,6 +169,18 @@ export function AnswerFeedback({
               </li>
             ))}
           </ul>
+          {onRecheck && (
+            <div>
+              <button
+                type="button"
+                onClick={() => onRecheck(flags.map((f) => f.quote))}
+                className="inline-flex items-center gap-1.5 rounded-md border border-sand-2/40 px-2.5 py-1 text-caption text-sand-0 transition-colors hover:border-ember hover:text-ember"
+              >
+                <SearchCheck aria-hidden="true" className="size-3.5" />
+                {flags.length === 1 ? "Ask to recheck this passage" : "Ask to recheck these passages"}
+              </button>
+            </div>
+          )}
         </section>
       )}
     </div>
