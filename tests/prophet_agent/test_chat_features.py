@@ -243,3 +243,7 @@ def test_quick_answers_do_not_pull_the_full_run_time_down_and_the_overview_count
     assert o["outcome"] == {"answered": 3, "failed": 3} and o["answered_share"] == 0.5
     assert o["failures"] == [{"reason": "The model service did not answer.", "runs": 3}]
     assert o["tokens"][0]["model"] == "fr-auto" and sum(d["runs"] for d in o["per_day"]) == 6
+    stopped = store.create_mission("Forecast stopped", {})
+    store.append_event(stopped, "mission.status", {"status": "interrupted", "reason": "the runtime stopped"})
+    store.set_status(stopped, "interrupted")
+    assert {"reason": "the runtime stopped", "runs": 1} in chat.overview(store, 30)["failures"]

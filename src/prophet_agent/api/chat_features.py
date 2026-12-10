@@ -367,7 +367,10 @@ def overview(store: Any, days: int = 30, tokens: list[dict] | None = None) -> di
     since = time.time() - days * DAY_S
     with store.lock:
         rows = store.conn.execute(
-            f"SELECT m.status, {_QUICK_SQL} AS quick, m.created, m.answer_json FROM missions m "
+            f"SELECT m.status, {_QUICK_SQL} AS quick, m.created, m.answer_json, "
+            "(SELECT json_extract(e.payload_json, '$.reason') FROM events e WHERE e.mission_id = m.id "
+            " AND e.kind = 'mission.status' AND json_extract(e.payload_json, '$.reason') IS NOT NULL "
+            " ORDER BY e.seq DESC LIMIT 1) AS status_reason FROM missions m "
             "WHERE m.created >= ? AND m.id NOT IN (SELECT side_mission_id FROM side_missions)", (since,)).fetchall()
     outcome: dict[str, int] = {}
     kinds = {"quick": 0, "full": 0}
@@ -384,6 +387,8 @@ def overview(store: Any, days: int = 30, tokens: list[dict] | None = None) -> di
                 reason = _failure_reason(json.loads(r["answer_json"] or "null"))
             except ValueError:
                 reason = None
+            # An interrupted run has no answer; its reason is on its last status event.
+            reason = reason or (" ".join(str(r["status_reason"]).split())[:140] if r["status_reason"] else None)
             failures[reason or "no reason recorded"] = failures.get(reason or "no reason recorded", 0) + 1
     ended = sum(outcome.get(g, 0) for g in ("answered", "partial", "failed", "stopped"))
     return {
