@@ -791,3 +791,22 @@ round does not count; ship-gate count 0 of 3. Reports from this session did not 
   not in the text of 'https://www.rba.gov.au/publications/smp/2026/nov/'". The lead made no further driver_map call in its
   three remaining evaluation rounds. Repair: a magnitude with no figure is named as unsized, quoting what was written, and the
   message says to size it from a page that prints one or to size another family.
+
+## Round 20261211-015003 on 3005ff3: 2 of 4
+
+EPL (84 minutes) and SPX (64) verified. AURATE ed5fd14c (`blocked_by_check`) and GOLD bc5c562a (`blocked_by_check`,
+`unverified_figures`) `partial_unverified`. First round on a sha with every repair before it; ship-gate count 0 of 3. Reports
+from this session did not consult AXION SharePoint.
+
+- AURATE, false refusal, repaired in 2d595c1: release_figures_match_calendar refused "436 monthly observations of the RBA cash
+  rate target (FIRMMCRT) from August 1990 to November 2026, latest 4.83% on 2026-11-30 [`out/series.json > series > value`]"
+  against the 4.85% decision of 3 November. 4.83 is the series' last monthly value (sandbox and inspect_data printed it; two
+  days at 4.60 and 28 at 4.85 average 4.83), and the answer said on its own line that the series and the calendar differ,
+  which is what the check asks for. The check now skips a line whose figure is traced to a file the run read and a difference
+  another line explains with both figures; the fixer no longer writes the calendar's figure into such a line. The stored
+  answer passes.
+- GOLD, correct refusals: "672 monthly points from January 1971 to November 2026" (no call printed 672; the span is 671
+  months), and "Fed pivot / rate cuts" at 0.255 labelled market, which is one minus Kalshi's 'Above 4.25%: 74.5%' after the
+  January 2027 meeting. The check accepts that complement only for a scenario named as its side of the contract; this is the
+  third round GOLD re-finished with the same label. Repair in b09380a: the message names the event the complement prices and
+  a name that passes; renamed so in the stored history, the check passes.
