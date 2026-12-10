@@ -76,10 +76,14 @@ export function Composer({
   footer,
   onQueue,
   draftKey,
+  suggestQuick,
 }: {
   // Where an unsent message is kept in this browser (per notebook, or one for quick forecasts), so switching away or
   // reloading does not lose it. Sending or queueing clears it.
   draftKey?: string;
+  // Given when the Quick answer switch is off and a quick answer is possible: a lookup-shaped question gets an offer to
+  // switch, under the box. Never switched for the person.
+  suggestQuick?: () => void;
   onSend: (text: string) => Promise<void> | void;
   // While Prophet works, Enter hands the message here to send when the run ends, instead of refusing it.
   onQueue?: (text: string) => void;
@@ -401,7 +405,19 @@ export function Composer({
       </div>
       <div className="flex min-h-5 flex-wrap items-baseline justify-between gap-x-4 px-4 text-caption text-sand-2">
         <p className="min-w-0" role={error ? "alert" : undefined}>
-          {error ? <span className="text-bad">{error}</span> : note}
+          {error ? (
+            <span className="text-bad">{error}</span>
+          ) : note ? (
+            note
+          ) : suggestQuick && !working && looksLikeLookup(shown) ? (
+            <>
+              This looks like a lookup.{" "}
+              <button type="button" onClick={suggestQuick} className="font-semibold text-sand-0 underline underline-offset-2 hover:text-ember">
+                Use a quick answer
+              </button>{" "}
+              (one search, a cited reply, usually under a minute).
+            </>
+          ) : null}
         </p>
         {near && (
           <p className={cn("tabular-nums", full && "text-ember")}>
@@ -412,6 +428,16 @@ export function Composer({
       </div>
     </form>
   );
+}
+
+// A question for a current figure or fact, not a forecast: "What is the gold price today?" yes; "Forecast gold for the
+// next quarter" or "What will the RBA do next?" no. Only an offer rides on it, so a miss costs nothing.
+const LOOKUP = /\b(today|currently|current|latest|right now|this morning|last (close|meeting|trading day|reading|release)|who is|what is|what was|what's|how much is)\b/i;
+const NOT_LOOKUP = /\b(forecast|predict|projection|project|outlook|scenario|will|next (week|month|quarter|year|\d+)|expect|trend|backtest|back-test|why|explain|compare|analy[sz]e|driv(e|es|ing|er|ers)|cause[sd]?|impact|affect)\b/i;
+
+export function looksLikeLookup(text: string): boolean {
+  const t = text.trim();
+  return t.length >= 8 && t.length <= 200 && LOOKUP.test(t) && !NOT_LOOKUP.test(t);
 }
 
 function PickIcon({ icon }: { icon: PickOption["icon"] }) {

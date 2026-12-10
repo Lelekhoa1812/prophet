@@ -727,6 +727,7 @@ export default function App() {
             <div className="mx-auto w-full max-w-3xl">
               <Composer
                 draftKey="quick"
+                suggestQuick={!quickAnswer && readyDatasetIds().length === 0 ? () => setQuickAnswer(true) : undefined}
                 onSend={(text) => (quickAnswer && readyDatasetIds().length === 0 ? startQuick(text) : start(text, readyDatasetIds()))}
                 quick={{
                   attachments,

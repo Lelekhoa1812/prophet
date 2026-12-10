@@ -545,6 +545,7 @@ export function NotebookView({
           )}
           <Composer
             draftKey={`nb.${notebookId}`}
+            suggestQuick={quickAnswer ? undefined : () => setQuickAnswer(true)}
             onSend={send}
             onQueue={queued === null ? setQueued : undefined}
             busy={sending}

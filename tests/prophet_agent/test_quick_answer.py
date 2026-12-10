@@ -188,3 +188,19 @@ def test_citations_link_to_their_sources():
     listed = [{"n": 2, "url": "https://example.org/a"}, {"n": 4, "url": "javascript:alert(1)"}]
     out = link_citations("Gold is $4,212 [2], silver $45 [4] and copper [7]; see [2](x).", listed)
     assert out == "Gold is $4,212 [[2]](https://example.org/a), silver $45 [4] and copper [7]; see [2](x)."
+
+
+def test_a_streamed_reply_is_shown_as_it_is_written(monkeypatch):
+    from prophet_agent.api import quick_answer as qa
+
+    class Client:
+        def stream(self, models, msgs, max_tokens, budget_s):
+            for piece in ("Gold ", "is ", "$4,212 [1]."):
+                yield "delta", piece
+            yield "done", type("R", (), {"text": "Gold is $4,212 [1]."})()
+
+    monkeypatch.setattr("prophet_agent.nim.transport.shared_client", lambda provider: Client())
+    monkeypatch.setattr(qa, "DRAFT_EVERY_S", 0.0)
+    shown: list[str] = []
+    assert qa.model_asker("fr-auto", on_text=shown.append)("prompt") == "Gold is $4,212 [1]."
+    assert shown == ["Gold ", "Gold is ", "Gold is $4,212 [1]."]

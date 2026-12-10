@@ -615,7 +615,9 @@ class MissionService:
         if mission.get("notebook_id"):
             self._quick_allowed(self.get_sharing(mission["notebook_id"]))    # sharing may have changed since it was asked
         model = (mission.get("budget") or {}).get("model")
-        ask = self.quick_ask(model) if self.quick_ask else quick_answer.model_asker(model)
+        store = self.store
+        ask = self.quick_ask(model) if self.quick_ask else quick_answer.model_asker(
+            model, on_text=lambda text: store.set_draft(mission_id, text))     # the reply shows as it is written
         research = self.quick_research or quick_answer.default_research
         t = threading.Thread(target=in_run(mission_id, quick_answer.run),
                              args=(self.store, mission_id, mentions.plain(mission["goal"]), ask, research),

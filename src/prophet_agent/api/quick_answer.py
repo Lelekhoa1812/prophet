@@ -177,27 +177,50 @@ def compose(question: str, research: dict, ask: Callable[[str], str | None], tod
             "sources": listed, "unverified": missing}
 
 
-def model_asker(model: str | None) -> Callable[[str], str | None]:
-    """A one-shot call to the chosen catalogue model, or to the planner's default chain when none was chosen."""
-    def ask(prompt: str) -> str | None:
-        from prophet_agent.nim.transport import shared_client
+DRAFT_EVERY_S = 0.25
+
+
+def model_asker(model: str | None, on_text: Callable[[str], None] | None = None) -> Callable[[str], str | None]:
+    """A one-shot call to the chosen catalogue model, or to the planner's default chain when none was chosen. With on_text,
+    the reply is streamed and its visible text handed over as it grows (at most every DRAFT_EVERY_S), so the person reads
+    it as it is written instead of waiting on a spinner."""
+    def once(prompt: str) -> str | None:
+        from prophet_agent.nim.errors import NimError
+        from prophet_agent.nim.transport import preview_text, shared_client
         if model:
             from prophet_agent.nim.providers import MODELS
-            info = MODELS[model]
-            provider, models = info.provider, [model]
+            provider, models = MODELS[model].provider, [model]
         else:
             from prophet_agent.settings import Settings
             provider, models = Settings().planner_choice()
-        from prophet_agent.nim.errors import Exhausted
+        client = shared_client(provider)
         msgs = [{"role": "user", "content": prompt}]
+        if on_text is None:
+            return client.complete(list(models), msgs, max_tokens=ANSWER_TOKENS, budget_s=ANSWER_BUDGET_S).text
+        parts: list[str] = []
+        last, reply = 0.0, None
+        for kind, value in client.stream(list(models), msgs, max_tokens=ANSWER_TOKENS, budget_s=ANSWER_BUDGET_S):
+            if kind == "delta":
+                parts.append(value)
+                if time.monotonic() - last >= DRAFT_EVERY_S:
+                    on_text(preview_text("".join(parts)))
+                    last = time.monotonic()
+            elif kind == "done":
+                reply = value
+        if reply is None:
+            raise NimError("stream ended without an answer")
+        return reply.text
+
+    def ask(prompt: str) -> str | None:
+        from prophet_agent.nim.errors import Exhausted
         try:
-            return shared_client(provider).complete(list(models), msgs, max_tokens=ANSWER_TOKENS,
-                                                    budget_s=ANSWER_BUDGET_S).text
+            return once(prompt)
         except Exhausted:
             # One more try after a pause: a live fr-auto answer failed on a single gateway 503 that cleared seconds later.
+            if on_text is not None:
+                on_text("")
             time.sleep(RETRY_PAUSE_S)
-            return shared_client(provider).complete(list(models), msgs, max_tokens=ANSWER_TOKENS,
-                                                    budget_s=ANSWER_BUDGET_S).text
+            return once(prompt)
     return ask
 
 
