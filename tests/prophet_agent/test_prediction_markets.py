@@ -525,3 +525,15 @@ def test_a_probability_bound_written_as_total_is_not_a_total_of_the_measure():
     line = "The geopolitical escalation scenario (30%) was dropped to keep total ≤ 1."
     assert grounding.claimed_totals(line) == []
     assert grounding.claimed_totals("The total over the next 24 months is 118.2 points.") != []
+
+
+def test_a_refused_market_label_that_is_a_complement_names_the_event_it_prices():
+    """Rounds 194700, 221837 and 20261211-015003 (GOLD): "Fed pivot / rate cuts" at 0.255 was one minus 'Above 4.25%: 74.5%'."""
+    from prophet_agent.runtime import prediction_quality as pq
+    quotes = ["Recession in 2027?: Recession in 2027?: 28.5%", "Fed funds rate after Jan 2027 meeting?: Above 4.25%: 74.5%",
+              "Fed funds rate after Mar 2027 meeting?: Above 4.50%: 46.0% (thin)"]
+    hint = pq._complement_hint({"name": "Fed pivot / rate cuts", "probability": 0.255}, quotes)
+    assert "one minus 'Above 4.25%: 74.5%'" in hint
+    assert "Name the scenario 'Fed funds rate at or below 4.25% after the Jan 2027 meeting'" in hint
+    assert pq._complement_hint({"name": "x", "probability": 0.54}, quotes) == ""        # a thin quote is not offered
+    assert pq._complement_hint({"name": "x", "probability": 0.40}, quotes) == ""        # no stored price it complements

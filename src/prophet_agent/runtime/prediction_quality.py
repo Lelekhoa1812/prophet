@@ -2729,6 +2729,32 @@ def stored_market_quotes(history: Any, limit: int = 6) -> list[str]:
     return out
 
 
+_QUOTE_ABOVE = re.compile(r"^(?P<title>.*?):\s*(?P<label>(?:above|over|more than)\s+\$?(?P<x>\d[\d,]*(?:\.\d+)?)\s*(?:%|bp)?)\s*:\s*"
+                          r"(?P<pct>\d{1,3}(?:\.\d+)?)%(?!\s*\(thin\))", re.I)
+
+
+def _complement_hint(scenario: dict, quotes: list[str]) -> str:
+    """When a refused 'market' probability is one minus a stored 'Above X' price, say which event that complement prices and how
+    to name it. Rounds 20261210-194700, 221837 and 20261211-015003 (GOLD): "Fed pivot / rate cuts" at 0.255 was one minus Kalshi's
+    'Above 4.25%: 74.5%' after the January 2027 meeting; the check accepts that complement only for a scenario named as its side
+    of the contract, and the message never said so, so the lead re-finished with the same label."""
+    p = scenario.get("probability")
+    if not isinstance(p, (int, float)) or isinstance(p, bool):
+        return ""
+    for q in quotes:
+        m = _QUOTE_ABOVE.match(q.strip())
+        if m and abs((1 - float(m.group("pct")) / 100) - float(p)) <= 0.002:
+            title = re.sub(r"\?\s*$", "", m.group("title").split(":")[0]).strip()
+            label = m.group("label")
+            unit = "%" if "%" in label else (" bp" if "bp" in label.lower() else "")
+            subject, _, when = title.partition(" after ")
+            side = f"{subject} at or below {m.group('x')}{unit}" + (f" after the {when}" if when else "")
+            return (f". '{str(scenario.get('name'))[:60]}' at {p} is one minus '{label}: {m.group('pct')}%' ({title}); that "
+                    f"price is for the event '{side}', not for a broader one. Name the scenario '{side}' to keep the market "
+                    "label, or label it judgement")
+    return ""
+
+
 def check_market_probability(history: Any) -> dict | None:
     """Use a matching liquid contract or an event-scoped market statement, not a coincidentally equal figure.
 
@@ -2771,7 +2797,8 @@ def check_market_probability(history: Any) -> dict | None:
                      "call scenario_forecast again on the same pack with probability_source 'judgement' only when no matching "
                      "market contract exists"
                      + (". Market prices this mission read: " + "; ".join(quotes) if quotes else
-                        ". No prediction_markets price was read in this mission"))
+                        ". No prediction_markets price was read in this mission")
+                     + "".join(_complement_hint(s, quotes) for s in loose[:4]))
     if priced_judgement:
         named = "; ".join(f"{str(s.get('name'))[:60]} ({s.get('probability')} judgement; matching YES price "
                            f"{quote['price']}, {quote.get('url') or 'prediction_markets result'})"
