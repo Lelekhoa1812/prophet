@@ -2373,8 +2373,38 @@ def _decide_plan(brain: Any, goal: str, tools: dict[str, Tool], history: list[di
     if out_of_calls:
         # No tool call is left, so planning another would only end the run with nothing to show.
         return {"action": "finish", "rationale": "tool budget used"}
+    if not nested and _finish_refused_now(history):
+        # Round 20261210-134749 (GOLD 7146650a, AURATE db274956) and the two rounds before it: after a refused finish the lead
+        # planner answered finish again with the same rationale, three to six times, whatever the refusal said or carried
+        # (GOLD sent no scenario_forecast after the refusals named the call). The plan that follows a refusal is asked without
+        # finish on offer, one plan per refusal and at most FORCED_AFTER_REFUSAL of them; the plan after that call may finish.
+        return brain.decide(_plan_messages(goal, tools, history, memo, context,
+                                           (note + " " if note else "") + FINISH_REFUSED_NOTE),
+                            _without_finish(PLAN_SCHEMA), "plan")
     return brain.decide(_plan_messages(goal, tools, history, memo, context, note),
                         PLAN_SCHEMA_NESTED if nested else PLAN_SCHEMA, "plan")
+
+
+FINISH_REFUSED_NOTE = ("Your last finish was refused and the reason is in the evidence above. Finish is not offered this step: "
+                       "send the tool call that closes the reason (the evidence may carry the call), or read the result the "
+                       "reason points at. You may finish again after that call.")
+FORCED_AFTER_REFUSAL = 2
+
+
+def _finish_refused_now(history: list[dict]) -> bool:
+    """The newest evidence is a refused finish and fewer than FORCED_AFTER_REFUSAL refusals came before it."""
+    last = history[-1] if history else None
+    if not (isinstance(last, dict) and last.get("kind") == "evaluation" and last.get("verdict") == "not_met"):
+        return False
+    refused = sum(1 for h in history if isinstance(h, dict) and h.get("kind") == "evaluation" and h.get("verdict") == "not_met")
+    return refused <= FORCED_AFTER_REFUSAL
+
+
+def _without_finish(schema: dict) -> dict:
+    import copy
+    out = copy.deepcopy(schema)
+    out["properties"]["action"]["enum"] = [a for a in out["properties"]["action"]["enum"] if a != "finish"]
+    return out
 
 
 def _compact_messages(goal: str, previous: str, chunk: list[dict]) -> list[dict]:

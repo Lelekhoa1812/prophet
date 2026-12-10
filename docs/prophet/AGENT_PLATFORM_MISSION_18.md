@@ -629,3 +629,19 @@ repair: the first EPL answer to pass since the rule-percentage false positives.
   price matches; the refusal is right. This is the same mislabel as the two earlier rounds, from the same Kalshi contract. The
   next round, on b05175b, is the first with the corrected call in the refusal.
 - Open: the unverified figures 4.35%, 107.2 and 150 were not traced in this round.
+
+## Round 20261210-134749 on b05175b: 2 of 4
+
+EPL and SPX verified. AURATE db274956 `not_settled`, GOLD 7146650a `blocked_by_check`. Ship-gate count: 0 of 3. Reports from this
+session did not consult AXION SharePoint.
+
+- GOLD: the same Fed mislabel a fourth time ("Fed cuts sooner than priced" 0.15 'market' from Kalshi "Above 4.25%"), now with
+  the corrected call in the refusal (b05175b). The lead finished three more times and sent no scenario_forecast; the first
+  scenario call came at iteration 23 after a max_seconds checkpoint, so the part ended on the contract.
+- AURATE: the planner answered finish with an identical rationale five times after the evaluator refused it (the last
+  observation stated 4.83% where the event calendar records 4.85%; geopolitics and sentiment pushes untraced).
+- Cause shared by both: after a refused finish the lead planner answers finish again, whatever the refusal says or carries
+  (also GOLD 767aa4e2 six times). Words and the ready call did not change it.
+- Repair: the plan that follows a refusal is asked without finish on offer (`goal._finish_refused_now`, `_without_finish`),
+  one plan per refusal and at most two refusals; the plan after that call may finish. The harness sends no call and relabels
+  nothing; the lead still composes the call. A sub-agent is unchanged. Measured in the next rounds.
