@@ -1033,15 +1033,17 @@ def create_app(service: MissionService) -> FastAPI:
 
     @app.post("/api/missions/{mission_id}/notes", status_code=201)
     def add_note(mission_id: str, body: dict = Body(...)) -> dict:
-        """A note for a full run that is working; the planner reads it at its next step. A quick answer has no next step,
-        and a run that ended has none either (409): ask a follow-up instead."""
+        """A note for a full run that is working, or paused at a checkpoint; the planner reads it at its next step (for a
+        paused run, the first step after Continue). A quick answer has no next step, and a run that ended has none either
+        (409): ask a follow-up instead."""
         try:
             mission = service.store.mission(mission_id)
         except KeyError:
             raise HTTPException(404, "no such answer")
         if (mission.get("budget") or {}).get("mode") == "quick":
             raise HTTPException(409, "A quick answer makes one reply and reads no notes. Ask a follow-up instead.")
-        if mission["status"] not in ("running", "queued", "created"):
+        from prophet_agent.api.service import RESUMABLE_AT_CHECKPOINT
+        if mission["status"] not in ("running", "queued", "created", *RESUMABLE_AT_CHECKPOINT):
             raise HTTPException(409, "This run is not working any more, so it would not read the note. Ask a follow-up instead.")
         from prophet_agent.runtime import notes
         try:

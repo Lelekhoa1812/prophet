@@ -1,5 +1,5 @@
 import { AlertTriangle, Check, CheckCheck, ChevronRight, Copy, Download, FileText, Play, RotateCcw, SkipForward } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { api, datasetFileUrl, reproBundleUrl, sessionDataUrl, type AnsweredQuestion, type ArtifactRun, type DatasetRef, type Mission, type RunUsage as RunUsageT, type ToolInfo } from "../lib/api";
 import { errorMessage, formatDuration, truncate } from "../lib/format";
 import { plainGoal } from "../lib/mentions";
@@ -340,6 +340,10 @@ function InterruptedCard({ mission, onChanged }: { mission: Mission; onChanged: 
 function CheckpointCard({ mission, onChanged, models }: { mission: Mission; onChanged: () => void; models?: SelectableModel[] }) {
   const [busy, setBusy] = useState<"continue" | "answer" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A note for the next part: sent before Continue, read at the first planning step after it (the same channel as a note
+  // sent while the run works). Pausing is when a person reviews the work, so it is when they most want to redirect it.
+  const [note, setNote] = useState("");
+  const noteId = useId();
   const which = [...mission.events].reverse().find((e) => e.kind === "mission.checkpoint")?.payload.which;
   const reason = mission.outcome?.reasons.find((r) => r.which === which);
   const current = recordedModelOf(mission.budget);
@@ -357,8 +361,11 @@ function CheckpointCard({ mission, onChanged, models }: { mission: Mission; onCh
     setBusy(kind);
     setError(null);
     try {
-      if (kind === "continue") await api.continueMission(mission.id, model);
-      else await api.answerNow(mission.id);
+      if (kind === "continue") {
+        if (note.trim()) await api.addRunNote(mission.id, note.trim());
+        await api.continueMission(mission.id, model);
+        setNote("");
+      } else await api.answerNow(mission.id);
       onChanged();
     } catch (err) {
       setError(errorMessage(err, "Couldn't continue. Try again."));
@@ -382,6 +389,19 @@ function CheckpointCard({ mission, onChanged, models }: { mission: Mission; onCh
           </details>
         </>
       )}
+      <label htmlFor={noteId} className="grid gap-1 text-caption text-sand-1">
+        Note for the next part (optional): what to change, focus on or skip
+        <textarea
+          id={noteId}
+          value={note}
+          maxLength={1000}
+          rows={2}
+          disabled={busy !== null}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="For example: use the seasonally adjusted series, and skip the market scenarios"
+          className="resize-y rounded-md border border-sand-2/30 bg-night-2 px-2 py-1.5 text-base text-sand-0 placeholder:text-sand-2"
+        />
+      </label>
       {error && (
         <p role="alert" className="text-caption text-bad">
           {error}
@@ -390,7 +410,7 @@ function CheckpointCard({ mission, onChanged, models }: { mission: Mission; onCh
       <div className="flex flex-wrap items-center gap-2 pt-1">
         <Button onClick={() => void run("continue")} disabled={busy !== null}>
           {busy === "continue" ? <Spinner /> : <Play aria-hidden="true" className="size-4" />}
-          Continue
+          {note.trim() ? "Continue with this note" : "Continue"}
         </Button>
         <Button variant="secondary" onClick={() => void run("answer")} disabled={busy !== null}>
           {busy === "answer" ? <Spinner /> : <CheckCheck aria-hidden="true" className="size-4" />}

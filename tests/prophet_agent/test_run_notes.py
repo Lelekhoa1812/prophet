@@ -55,6 +55,10 @@ def test_notes_are_refused_for_ended_and_quick_runs_and_listed_for_working_ones(
         quick = service.store.create_mission("Gold today", {"mode": "quick"})
         service.store.set_status(quick, "running")
         assert client.post(f"/api/missions/{quick}/notes", json={"text": "hi there"}).status_code == 409
+        paused = service.store.create_mission("Forecast paused", {})
+        service.store.set_status(paused, "checkpoint")
+        res = client.post(f"/api/missions/{paused}/notes", json={"text": "Skip the sub-agents; use the ABS series only"})
+        assert res.status_code == 201                    # read at the first plan step after Continue
     finally:
         notes.attach(None)
 
