@@ -1149,7 +1149,13 @@ def progress(history, *, run_root=None, wants_files: bool = False, external: boo
     Logic: items are ordered as an analyst would do them. ``status`` is "done" or "todo"; ``next`` marks the first todo."""
     obs = [h for h in history if isinstance(h, dict)] if isinstance(history, list) else []
     forecasts = [(i, r) for i, h in enumerate(obs) if (r := _forecast_record(h)) is not None]
-    inspected = any(_ok_result(h, t) is not None for h in obs for t in INSPECTION_TOOLS)
+    # Round 20261211-065938 (SPX): an analyst inspected, scanned and prepared the series, the lead forecast from the analyst's
+    # saved series_prepared.json, and data_inspected passed; this item still read "todo" because the analyst's runs are not in
+    # the lead's own history. The finish was refused for it, the lead's own inspection cells failed, and the run stalled with a
+    # finished forecast. The item now reads the same evidence as data_inspected: an inspection by anyone in the mission, or a
+    # forecast on a series file a sandbox run saved.
+    inspected = (any(_ok_result(h, t) is not None for h in with_delegated(obs) for t in INSPECTION_TOOLS)
+                 or any(_source_from_saved_run(h.get("args"), run_root) for h in obs if _forecast_record(h) is not None))
     # A panel backtest compares each entity with its own simple rules too (live electricity rep5: with only panel_backtest
     # run, this item stayed todo and the same panel_backtest was sent twice more until the run stalled).
     backtested = any(isinstance(_ok_result(h, t), dict) for h in obs for t in ("backtest_series", "panel_backtest"))

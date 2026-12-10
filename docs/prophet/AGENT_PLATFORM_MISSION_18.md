@@ -855,3 +855,17 @@ AURATE (35 minutes) and SPX (34) verified. EPL effca471 `partial_unverified` (`n
   the same way now. The stored answer passes; a real total is still caught.
 - GOLD, correct refusal: "WGC Q3 2026: 2024 H1 record 483 t" was credited to sub-agent a6, whose report gives 321.2 t in Q3
   2026 and 675 t for January to September; no call printed 483. The lead wrote it from memory.
+
+## Round 20261211-065938 on 1c8df78: 3 of 4
+
+AURATE (42 minutes), EPL (41) and GOLD (44) verified. SPX 92cbcfcb `partial_unverified` (`stalled`, 80 minutes). The sha has
+the SPX repairs but not the EPL and GOLD repairs in e90166e; ship-gate count 0 of 3. Reports from this session did not consult
+AXION SharePoint.
+
+- SPX, false stall: an analyst inspected, scanned and prepared the series, and the lead forecast from the analyst's saved
+  `series_prepared.json` (health ok, data_inspected passed). The checklist item "inspect the data" still read todo, because it
+  counted only the lead's own inspection calls, and all of those had failed (`scan.json` holds `findings` as a list, which the
+  cells read as a dict). The lead's finish was refused for that item, it retried the same failing cell, then sent
+  `inspect_data` on a file that was not there, and the run stopped as stalled with a finished forecast. The item now reads
+  the same evidence as data_inspected: an inspection by anyone in the mission, including a sub-agent, or a forecast on a series
+  file a sandbox run saved. A sub-agent's failed cell still does not count.

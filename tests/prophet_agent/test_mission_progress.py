@@ -389,3 +389,30 @@ def test_a_complete_checklist_with_calls_still_going_says_finish():
     done = [{"item": "scan", "status": "done"}, {"item": "pack", "status": "done"}]
     assert _idle_note(3, done) == "" and "Finish now" in _idle_note(4, done)
     assert _idle_note(10, []) == ""
+
+
+def _inspect_item(history, run_root):
+    return next(it for it in contracts.progress(history, run_root=run_root) if it["item"].startswith("inspect the data"))
+
+
+def test_an_inspection_a_sub_agent_did_ticks_the_inspect_item(tmp_path):
+    """Round 20261211-065938 (SPX): an analyst inspected and prepared the series, every one of the lead's own inspection cells
+    failed, and the checklist kept "inspect the data" open. The finish was refused for it and the run stalled with a finished
+    forecast."""
+    failed = {"kind": "tool", "tool": "sandbox_python", "args": {}, "result": {"ok": False, "run_id": "l1", "outputs": []}}
+    analyst = {"kind": "subagent", "evidence": [_sandbox_ok("an1", ("out/scan.json", "out/series_prepared.json"))]}
+    assert _inspect_item([failed], tmp_path)["status"] == "todo"
+    assert _inspect_item([analyst, failed], tmp_path)["status"] == "done"
+    bad_analyst = {"kind": "subagent", "evidence": [failed]}
+    assert _inspect_item([bad_analyst, failed], tmp_path)["status"] == "todo", "a sub-agent's failed cell is no inspection"
+
+
+def test_a_forecast_on_a_saved_series_file_ticks_the_inspect_item(tmp_path):
+    """The same evidence data_inspected reads: a forecast on a series file a sandbox run saved, which exists on disk."""
+    (tmp_path / "an1" / "out").mkdir(parents=True)
+    (tmp_path / "an1" / "out" / "series_prepared.json").write_text("[1, 2, 3]")
+    fc = {"kind": "tool", "tool": "timesfm_forecast", "args": {"source": {"run_id": "an1", "file": "out/series_prepared.json"}},
+          "result": {"point": [1.0], "health": {"verdict": "ok"}}}
+    assert _inspect_item([fc], tmp_path)["status"] == "done"
+    missing = dict(fc, args={"source": {"run_id": "an1", "file": "out/nope.json"}})
+    assert _inspect_item([missing], tmp_path)["status"] == "todo"
