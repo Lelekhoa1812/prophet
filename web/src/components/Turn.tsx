@@ -534,6 +534,9 @@ export function Turn({
             <MentionText text={mission.goal} />
           </div>
           <MessageActions text={plainGoal(mission.goal)} checkpoint={checkpoint} />
+          {mission.budget?.temporary === true && (
+            <span className="text-micro text-sand-2">Temporary chat · not in your history; deleted 24 hours after it ends</span>
+          )}
         </div>
         {(mission.notes ?? []).map((n) => (
           <div key={n.id} className="grid max-w-[88%] justify-items-end gap-0.5 sm:max-w-[80%]">

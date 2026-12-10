@@ -267,3 +267,27 @@ def test_a_search_snippet_reads_as_plain_text():
     text = "The yield is **5.01%** [[5]](https://fred.stlouisfed.org/series/dgs10).\n\n**Sources**\n\n5. [FRED](https://fred.org)"
     snip = chat._snippet(text, ["yield"])
     assert snip.startswith("The yield is 5.01% [5].") and "http" not in snip and "**" not in snip
+
+
+def test_a_temporary_chat_is_out_of_the_history_and_search_and_swept_a_day_after_it_ends(tmp_path, monkeypatch):
+    from prophet_agent.api import service as svc
+    client, service = _client(tmp_path)
+    monkeypatch.setattr(service, "start", lambda *a, **k: None, raising=False)
+    kept = _finished(service, "Forecast gold for 2027", "Gold centres on $4,500.")
+    temp = service.create("Forecast gold quietly", temporary=True)
+    service.store.set_answer(temp, {"answer": "Gold centres on $4,480.", "status": "completed"})
+    service.store.set_status(temp, "completed")
+    waiting = service.create_quick("What is gold today?", temporary=True)
+    service.store.set_status(waiting, "waiting_user")
+    assert service.store.mission(temp)["budget"]["temporary"] is True
+    assert [m["id"] for m in client.get("/api/missions").json()] == [kept]
+    assert [h["id"] for h in client.get("/api/search", params={"q": "gold"}).json()["results"]] == [kept]
+    assert client.get(f"/api/missions/{temp}").status_code == 200              # still open by its link
+    assert service.sweep_temporary() == []                                     # ended just now
+    later = time.time() + svc.TEMPORARY_HOURS * 3600 + 60
+    assert service.sweep_temporary(now=later) == [temp]                        # the waiting one is kept
+    assert client.get(f"/api/missions/{temp}").status_code == 404
+    assert client.get(f"/api/missions/{waiting}").status_code == 200 and client.get(f"/api/missions/{kept}").status_code == 200
+    nb = client.post("/api/notebooks", json={"title": "Desk"}).json()["id"]
+    turn = service.create_quick("What is gold today?", notebook_id=nb, temporary=True)
+    assert "temporary" not in service.store.mission(turn)["budget"]            # a notebook turn is part of the notebook

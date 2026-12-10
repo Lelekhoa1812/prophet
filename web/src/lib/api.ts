@@ -271,8 +271,11 @@ export const api = {
   feedback: (missionId: string) => req<{ feedback: Feedback | null; reasons: string[] }>(`/api/missions/${missionId}/feedback`),
   sendFeedback: (missionId: string, rating: "up" | "down" | "clear", reason = "", note = "") =>
     req<Feedback>(`/api/missions/${missionId}/feedback`, { method: "POST", body: JSON.stringify({ rating, reason, note }) }),
-  createQuickAnswer: (goal: string, model?: string) =>
-    req<{ id: string }>("/api/quick-answers", { method: "POST", body: JSON.stringify({ goal, ...(model ? { model } : {}) }) }),
+  createQuickAnswer: (goal: string, model?: string, temporary = false) =>
+    req<{ id: string }>("/api/quick-answers", {
+      method: "POST",
+      body: JSON.stringify({ goal, ...(model ? { model } : {}), ...(temporary ? { temporary } : {}) }),
+    }),
   createNotebookQuickAnswer: (notebookId: string, goal: string, model?: string) =>
     req<{ id: string; seq: number }>(`/api/notebooks/${notebookId}/quick-answers`, {
       method: "POST",
@@ -306,10 +309,10 @@ export const api = {
       `/api/missions/${id}/panels/${step}/entities?page=${q.page}&page_size=${q.pageSize}&sort=${encodeURIComponent(q.sort)}&order=${q.order}`,
     ),
   // The model id is sent only when one is selected, so the server default applies otherwise.
-  createMission: (goal: string, datasetIds: string[] = [], model?: string) =>
+  createMission: (goal: string, datasetIds: string[] = [], model?: string, temporary = false) =>
     req<{ id: string }>("/api/missions", {
       method: "POST",
-      body: JSON.stringify({ goal, dataset_ids: datasetIds, ...(model ? { model } : {}) }),
+      body: JSON.stringify({ goal, dataset_ids: datasetIds, ...(model ? { model } : {}), ...(temporary ? { temporary } : {}) }),
     }),
   renameMission: (id: string, title: string) => req<{ id: string }>(`/api/missions/${id}`, { method: "PATCH", body: JSON.stringify({ title }) }),
   pinMission: (id: string, pinned: boolean) => req<{ id: string }>(`/api/missions/${id}`, { method: "PATCH", body: JSON.stringify({ pinned }) }),

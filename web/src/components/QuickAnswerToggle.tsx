@@ -31,7 +31,7 @@ export function QuickAnswerToggle({
       }
       onClick={() => onChange(!on)}
       className={cn(
-        "mr-auto inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-caption transition-colors disabled:cursor-not-allowed disabled:opacity-45",
+        "mr-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-caption transition-colors disabled:cursor-not-allowed disabled:opacity-45",
         on && !disabled ? "border-ember bg-ember/15 text-ember" : "border-sand-2/30 text-sand-1 hover:text-sand-0",
       )}
     >

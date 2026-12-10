@@ -36,6 +36,12 @@ from prophet_agent.usage import in_run
 from prophet_agent.nim.providers import CATALOG, MODELS, PROVIDERS
 from prophet_agent.nim.errors import NotConfigured
 
+# Temporary chats (a quick forecast started with "temporary"): not listed in the history or found by search, and deleted
+# this long after they end. Like a private window: nothing to tidy afterwards.
+TEMPORARY_HOURS = 24
+TEMPORARY_SQL = "COALESCE(json_extract(budget_json, '$.temporary'), 0) = 1"
+TEMPORARY_ENDED = ("completed", "partial", "failed", "cancelled", "outcome_unknown", "interrupted")
+
 BrainFactory = Callable[[], Any]
 ToolsFactory = Callable[..., dict[str, Tool]]
 DEFAULT_BUDGET = {"max_seconds": 1800}
@@ -173,7 +179,7 @@ class MissionService:
         return self.settings.default_budget() if self._use_settings else dict(DEFAULT_BUDGET)
 
     def create(self, goal: str, budget: dict | None = None, dataset_ids: list[str] | None = None,
-               model: str | None = None) -> str:
+               model: str | None = None, temporary: bool = False) -> str:
         from prophet_agent.runtime.capabilities import expand_selections
         goal = expand_selections(goal, self.tools)
         from prophet_agent.runtime.commands import parse_command, mission_brief
@@ -190,6 +196,8 @@ class MissionService:
             budget["dataset_ids"] = list(dataset_ids)
         if model is not None:
             budget["model"] = model             # the catalog id the planner uses; absent means the default chain
+        if temporary:
+            budget["temporary"] = True          # out of the history and search; deleted TEMPORARY_HOURS after it ends
         from prophet_agent.runtime.capabilities import selected_capabilities
         if any(p.kind in ("skill", "tool") for p in mentions.parse(goal)):
             budget["capability_selections"] = selected_capabilities(goal, self.tools)
@@ -575,7 +583,8 @@ class MissionService:
 
     # -- quick answers -------------------------------------------------------------------------------------------
 
-    def create_quick(self, goal: str, model: str | None = None, notebook_id: str | None = None) -> str:
+    def create_quick(self, goal: str, model: str | None = None, notebook_id: str | None = None,
+                     temporary: bool = False) -> str:
         """A quick answer: one web search and one model reply, stored as a run with mode "quick" (see quick_answer.py).
         In a notebook it is the next turn, under the notebook's rules: no search when web research is off, and only a model
         the notebook lets receive its data. The notebook's files are not read. Raises KeyError, NotebookBusy, PolicyRefused."""
@@ -593,6 +602,8 @@ class MissionService:
                     (notebook_id,)).fetchone()
         if model is not None:
             budget["model"] = model
+        if temporary and notebook_id is None:
+            budget["temporary"] = True
         if notebook_id is None:
             mission_id = self.store.create_mission(goal, budget)
             self._name(mission_id, mentions.plain(goal))
@@ -940,5 +951,23 @@ class MissionService:
         with self.store.lock:
             rows = self.store.conn.execute(
                 "SELECT id, goal, COALESCE(title, goal) AS title, status, created, updated, pinned FROM missions "
-                "WHERE notebook_id IS NULL AND archived=0 ORDER BY pinned DESC, created DESC LIMIT ?", (int(limit),)).fetchall()
+                f"WHERE notebook_id IS NULL AND archived=0 AND NOT {TEMPORARY_SQL} "
+                "ORDER BY pinned DESC, created DESC LIMIT ?", (int(limit),)).fetchall()
         return [{**dict(r), "pinned": bool(r["pinned"])} for r in rows]
+
+    def sweep_temporary(self, now: float | None = None) -> list[str]:
+        """Delete temporary chats that ended more than TEMPORARY_HOURS ago (by their last update), as the person's own
+        delete would. A running or paused one is kept: it may still be waiting for the person. Returns the ids deleted."""
+        cutoff = (now if now is not None else time.time()) - TEMPORARY_HOURS * 3600
+        with self.store.lock:
+            ids = [r["id"] for r in self.store.conn.execute(
+                f"SELECT id FROM missions WHERE notebook_id IS NULL AND {TEMPORARY_SQL} AND updated < ? AND status IN "
+                f"({','.join('?' * len(TEMPORARY_ENDED))})", (cutoff, *TEMPORARY_ENDED)).fetchall()]
+        gone = []
+        for mid in ids:
+            try:
+                self.delete(mid)
+                gone.append(mid)
+            except (KeyError, ValueError):
+                continue                       # deleted meanwhile, or picked up again by a runtime
+        return gone

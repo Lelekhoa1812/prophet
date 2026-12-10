@@ -1,4 +1,4 @@
-import { BarChart3, BookOpen, Menu, PanelLeft, PanelLeftClose, PanelRight, Plus, ScanSearch, Settings as SettingsIcon, Undo2, Upload, X } from "lucide-react";
+import { BarChart3, BookOpen, EyeOff, Menu, PanelLeft, PanelLeftClose, PanelRight, Plus, ScanSearch, Settings as SettingsIcon, Undo2, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import logo from "./public/logo.png";
 import { Composer, type Attachment } from "./components/Composer";
@@ -23,6 +23,7 @@ import { useResizable } from "./lib/useResizable";
 import { CommandPalette } from "./components/CommandPalette";
 import { ShortcutSheet } from "./components/ShortcutSheet";
 import { QuickAnswerToggle } from "./components/QuickAnswerToggle";
+import { TemporaryToggle } from "./components/TemporaryToggle";
 import { plainGoal } from "./lib/mentions";
 import { askNotifyPermission } from "./lib/notify";
 import { onInsert } from "./lib/insert";
@@ -354,11 +355,18 @@ export default function App() {
     }
   };
 
+  // Temporary chat: the next quick forecast is not kept in the history or search. Lasts for this browser session.
+  const [temporary, setTemporaryState] = useState(() => sessionStorage.getItem("prophet.temporary") === "1");
+  const setTemporary = (on: boolean) => {
+    setTemporaryState(on);
+    sessionStorage.setItem("prophet.temporary", on ? "1" : "0");
+  };
+
   const start = async (goal: string, datasetIds: string[] = [], modelId?: string) => {
     askNotifyPermission();
     setSending(true);
     try {
-      const { id } = await api.createMission(goal, datasetIds, modelId ?? model?.id);
+      const { id } = await api.createMission(goal, datasetIds, modelId ?? model?.id, temporary);
       stick.current = true;
       setSelectedNotebookId(null);
       setSelectedId(id);
@@ -386,7 +394,7 @@ export default function App() {
     askNotifyPermission();
     setSending(true);
     try {
-      const { id } = await api.createQuickAnswer(goal, modelId ?? model?.id);
+      const { id } = await api.createQuickAnswer(goal, modelId ?? model?.id, temporary);
       stick.current = true;
       setSelectedNotebookId(null);
       setSelectedId(id);
@@ -725,6 +733,12 @@ export default function App() {
         {!inNotebook && (
           <div className={cn("border-t border-sand-2/15 bg-night-0 px-4 pt-3 pb-3 sm:px-6")}>
             <div className="mx-auto w-full max-w-3xl">
+              {temporary && (
+                <p className="mb-2 flex items-center gap-1.5 px-1 text-caption text-sand-1">
+                  <EyeOff aria-hidden="true" className="size-3.5 shrink-0" />
+                  Temporary chat: not kept in your history or search, and deleted 24 hours after it ends.
+                </p>
+              )}
               <Composer
                 draftKey="quick"
                 suggestQuick={!quickAnswer && readyDatasetIds().length === 0 ? () => setQuickAnswer(true) : undefined}
@@ -745,6 +759,7 @@ export default function App() {
                 stopping={stopping}
                 footer={
                   <>
+                    <TemporaryToggle on={temporary} onChange={setTemporary} />
                     <QuickAnswerToggle on={quickAnswer} onChange={setQuickAnswer} disabled={attachments.length > 0} />
                     <ComposerControls
                       models={catalog.selectable}

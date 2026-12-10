@@ -146,6 +146,7 @@ class MissionIn(BaseModel):
     goal: str = Field(min_length=3, max_length=GOAL_STORED_MAX)
     dataset_ids: list[str] = Field(default_factory=list, max_length=10)
     model: str | None = Field(default=None, max_length=120)     # a catalog model id; omitted means the default chain
+    temporary: bool = False      # kept out of the history and search, deleted TEMPORARY_HOURS after it ends
 
 
 class MissionPatch(BaseModel):
@@ -181,6 +182,7 @@ class ForkIn(BaseModel):
 class TurnIn(BaseModel):
     goal: str = Field(min_length=3, max_length=GOAL_STORED_MAX)
     model: str | None = Field(default=None, max_length=120)     # a catalog model id; omitted means the default chain
+    temporary: bool = False      # quick forecasts only (a notebook turn is part of the notebook); see MissionIn
 
 
 class SideIn(BaseModel):
@@ -287,6 +289,7 @@ def create_app(service: MissionService) -> FastAPI:
 
     @app.get("/api/missions")
     def list_missions() -> list[dict]:
+        service.sweep_temporary()            # temporary chats past their time go before the list is read
         return service.list()
 
     @app.patch("/api/missions/{mission_id}")
@@ -360,7 +363,8 @@ def create_app(service: MissionService) -> FastAPI:
         _model_gate(body.model)
         _planner_gate(body.model)     # refused before a mission row exists, so no orphan "created" mission is left behind
         try:
-            mission_id = service.create(_checked_goal(body.goal), dataset_ids=body.dataset_ids, model=body.model)
+            mission_id = service.create(_checked_goal(body.goal), dataset_ids=body.dataset_ids, model=body.model,
+                                        temporary=body.temporary)
         except KeyError:
             raise HTTPException(422, "one of the uploaded files no longer exists; upload it again")
         except ValueError as exc:
@@ -373,7 +377,7 @@ def create_app(service: MissionService) -> FastAPI:
         """One web search and one cited model reply, for a question that needs a current fact rather than a forecast."""
         _model_gate(body.model)
         _planner_gate(body.model)
-        mission_id = service.create_quick(_checked_goal(body.goal), model=body.model)
+        mission_id = service.create_quick(_checked_goal(body.goal), model=body.model, temporary=body.temporary)
         _start_new(mission_id)
         return {"id": mission_id}
 

@@ -107,7 +107,8 @@ def search(store: Any, q: str, limit: int = SEARCH_LIMIT) -> list[dict]:
     with store.lock:
         missions = store.conn.execute(
             "SELECT id, notebook_id, goal, COALESCE(title, goal) AS title, answer_json, status, updated, archived "
-            f"FROM missions WHERE {where} ORDER BY updated DESC LIMIT ?", (*likes, int(limit) * 5)).fetchall()
+            f"FROM missions WHERE {where} AND COALESCE(json_extract(budget_json, '$.temporary'), 0) = 0 "
+            "ORDER BY updated DESC LIMIT ?", (*likes, int(limit) * 5)).fetchall()
         notebooks = store.conn.execute(
             f"SELECT id, title, instructions, updated, archived FROM notebooks WHERE {nb_where} ORDER BY updated DESC LIMIT ?",
             (*likes, int(limit))).fetchall()
