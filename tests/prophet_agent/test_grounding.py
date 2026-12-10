@@ -27,3 +27,15 @@ def test_a_probability_cap_after_a_semicolon_is_not_a_total_of_the_measure():
     assert claimed_totals(line) == []
     # A real total of the level on another line is still caught.
     assert claimed_totals(line + "\nThe total over the two years is 116,000 points.")
+
+
+def test_an_end_value_column_is_judged_against_the_members_path():
+    # Round 20261210-221837 (GOLD dd9c7d04): drift's end 4431.0104 was stored in its path; the "End value" column was read
+    # against the member's backtest scores only and held as unverified.
+    from prophet_agent.runtime.grounding import entity_row_mismatches
+    history = [{"kind": "tool", "tool": "forecast_report", "args": {},
+                "result": {"backtest": [{"name": "drift", "mase": 4.69, "wins": 3}],
+                           "members": {"drift": [3868.4547, 4114.7164, 4431.0104]}}}]
+    table = "| Member | End value (USD/oz) | Basis |\n|---|---|---|\n| drift | {v} | Simple rule |"
+    assert entity_row_mismatches(table.format(v="4,431"), history) == []
+    assert entity_row_mismatches(table.format(v="4,510"), history) == ["4,510"]

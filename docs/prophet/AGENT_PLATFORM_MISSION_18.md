@@ -757,3 +757,22 @@ that counts. Reports from this session did not consult AXION SharePoint.
   at its third call, after an unknown argument (`weights`) and the base-case floor. Time went to research, not to a check.
   Not changed; watch whether GOLD's run time stays near the four-budget ceiling.
 - AURATE verified in 33 minutes again (32.6 here, 33.3 in round 194700), against 96 before the lane recording repair.
+
+## Round 20261210-221837 on 70b8fef: 2 of 4
+
+EPL and SPX verified. AURATE e972c3ea and GOLD dd9c7d04 `partial_unverified` (`unverified_figures`). First round on a sha with
+every repair made so far; ship-gate count 0 of 3. Reports from this session did not consult AXION SharePoint.
+
+- GOLD: the unverified figures were 4,431, 3,821 and 3,430, the same three as in round 194700. They are the drift, naive and
+  TimesFM rows of the answer's "| Member | End value (USD/oz) | Basis |" table, and each is the last value of that member's
+  stored path (4431.0104, 3821.0, 3430.1477). The row check reads a member's path only under a header about a path ("step",
+  "month", "round"); "End value" is not one, so the rows were judged against the members' backtest scores. market_forward's
+  3,988 passed only because the same figure is among its other fields. Repair: a header naming an end, final or last value is
+  about the path too. The stored GOLD answer passes the figure check with the repair.
+- GOLD also had a correct refusal, unchanged: two scenario probabilities were labelled as market prices from Kalshi contracts
+  that do not match the events named (a fed funds level above 4.25% on 27 January 2027 used for a rate cut; "recession this
+  year" used for early 2027). Owner decision 2026-12-10: refused, not relabelled.
+- AURATE: correct refusal, unchanged. The answer gave "the RBA Index of Commodity Prices ... 124.5 (Nov 2026, SDR basis)". The
+  only printed 124.5... is 124.589, the last value of the US dollar broad trade-weighted index (DTWEXBGS) in driver_scan, which
+  is not the RBA index and rounds to 124.6. The lead finished three more times with the figure, and the run ended at the
+  rejected-finish limit, partial as designed; the refusal also named a "40%" quote that is not a cash rate figure.

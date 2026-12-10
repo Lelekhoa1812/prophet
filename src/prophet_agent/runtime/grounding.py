@@ -1495,7 +1495,11 @@ def _scalars_in(obj, out: list[float]) -> None:
 # bag-of-numbers check. Printed lines and keyed lists add to an entity's records but never make one on their own.
 _NAME_FIELDS = frozenset({"team", "name", "entity", "club", "country", "region", "ticker", "symbol", "player", "series",
                           "home", "away", "company", "state", "city", "station", "site"})
-_PATH_HEADER = re.compile(r"\b(?:after|game|games|round|rounds|week|weeks|matchday|md|gw|path|step|month)\b", re.I)
+# Round 20261210-221837 (GOLD dd9c7d04): "| Member | End value (USD/oz) |" gave each combination member's last path value
+# (drift 4,431 printed as 4431.0104), and the rows were judged against the members' backtest scores only. A column of a path's
+# end, final or last value is about the path too.
+_PATH_HEADER = re.compile(r"\b(?:after|game|games|round|rounds|week|weeks|matchday|md|gw|path|step|month|end|final|last)\b",
+                          re.I)
 
 
 def _norm_name(text: str) -> str:
