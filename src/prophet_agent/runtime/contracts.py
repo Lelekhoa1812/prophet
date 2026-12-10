@@ -3977,6 +3977,7 @@ def _stored_scores(obs: list) -> dict[str, list[float]]:
     return found
 
 
+_R_SQUARED = re.compile(r"(?:\br\s?\u00b2|\br\s?\^\s?2|\br2\b|\br-squared|\bcorrelation|\bcorr\.?)\s*(?:of\s+|=\s*|:\s*)?$", re.I)
 _PROB_CLAUSE = re.compile(r"\b(?:probabilit\w*|chance|odds|weight\w*|likelihood|share)\b", re.I)
 
 
@@ -4008,6 +4009,10 @@ def _scores_match(text: str, obs: list) -> list[dict]:
             # whose own clause says probability, chance, weight or odds, and names no score, is not a score.
             clause = re.split(r"[;,()]|\band\b", unit[:m.start()])[-1]
             if _PROB_CLAUSE.search(clause) and not any(w.search(clause) for w in _SCORE_WORDS.values()):
+                continue
+            # Round 20261210-141958 (EPL bae7aab4): a driver-map row "r² 0.62 at 10 matches predicting final 28 ... RPS" read
+            # the r² as an RPS score. A decimal introduced as an r-squared or a correlation is that statistic.
+            if _R_SQUARED.search(unit[max(0, m.start() - 24):m.start()]):
                 continue
             shown = ", ".join(f"{v:.3f}" for v in sorted(set(round(v, 3) for v in values))[:10])
             return [_check("answer_scores_match", False,

@@ -564,3 +564,13 @@ def test_the_plan_after_a_refused_finish_is_asked_without_finish_on_offer():
     assert "finish" in asked([tool, refused, tool])                       # a call since the refusal
     assert "finish" in asked([refused, tool, refused, tool, refused])    # the third refusal: finish is offered again
     assert "finish" in asked([tool, refused], nested=True)                # a sub-agent is not changed
+
+
+def test_an_r_squared_in_a_driver_row_is_not_an_rps_score():
+    """Round 20261210-141958 (EPL bae7aab4): "r² 0.62 at 10 matches predicting final 28" was read as an RPS score."""
+    from prophet_agent.runtime import contracts
+    stored = [{"kind": "tool", "tool": "league_backtest", "args": {}, "result": {"rps": [0.216, 0.231]}}]
+    row = "| Economic | Chance quality | r² 0.62 at 10 matches predicting final 28 (ESPN) | Validates the xG weight in the RPS test |"
+    assert contracts._scores_match(row, stored) == []
+    assert contracts._scores_match("The model scores 0.62 on RPS at 10 matches.", stored)      # a real misquote still fails
+    assert contracts._scores_match("The model's RPS is 0.216.", stored) == []

@@ -645,3 +645,17 @@ session did not consult AXION SharePoint.
 - Repair: the plan that follows a refusal is asked without finish on offer (`goal._finish_refused_now`, `_without_finish`),
   one plan per refusal and at most two refusals; the plan after that call may finish. The harness sends no call and relabels
   nothing; the lead still composes the call. A sub-agent is unchanged. Measured in the next rounds.
+
+## Round 20261210-141958 on 8640089: 2 of 4
+
+AURATE and SPX verified. EPL bae7aab4 `blocked_by_check`, GOLD 252a58b5 `not_settled`. Ship-gate count: 0 of 3. The round ran
+on 8640089, before the no-finish plan of 6f9f5f5. Reports from this session did not consult AXION SharePoint.
+
+- EPL: `answer_scores_match` read "r² 0.62 at 10 matches predicting final 28" in a driver-map row as an RPS score (the stored
+  RPS scores were 0.216 to 0.231). A decimal introduced as an r-squared or a correlation is that statistic and is skipped;
+  "scores 0.62 on RPS" still fails. This is the third check in a row (limit percentages, draw shares, r-squared) that read a
+  driver-table number as the quantity the check guards; a check that reads table rows of the driver map by their column is the
+  candidate.
+- GOLD: the lead answered finish at least five times in a row after refusals naming the scan findings without ledger decisions
+  (the call at step 35 errored and no later call succeeded) and an unmatched 'market' scenario ("Fed cuts accelerate").
+  The refusal even carried the cell to run. Same planner loop as the two rounds before; 6f9f5f5 is the repair, unmeasured.
