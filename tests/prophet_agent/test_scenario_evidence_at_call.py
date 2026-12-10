@@ -62,3 +62,38 @@ def test_a_finding_citing_a_returned_page_is_accepted():
     findings = [{"family": "inflation", "signal": "cpi", "kind": "researched", "direction": "up", "effect": "x",
                  "evidence": "https://www.rba.gov.au/statistics/cpi.html"}]
     assert pq.driver_evidence_refusal(findings, history) is None
+
+
+def _finding(family, evidence):
+    return {"family": family, "signal": f"{family} signal", "kind": "researched", "direction": "up", "effect": "x",
+            "evidence": evidence}
+
+
+def test_a_finding_citing_a_sub_agent_or_a_step_is_accepted_as_a_scenario_is():
+    """Round 20261211-090251 (AURATE 6f74807d): eleven driver_map records cited "sub-agent a1, step 5" and every one was
+    refused, while scenario_forecast took the same citation. The run stalled with an answer the evaluator had passed."""
+    report = {"kind": "subagent", "agent_id": "a1", "step": 2,
+              "evidence": [_web("Cash rate held at 4.85%. https://www.rba.gov.au/x", "https://www.rba.gov.au/x")]}
+    history = [_web("CPI rose. https://www.rba.gov.au/statistics/cpi.html", "https://www.rba.gov.au/statistics/cpi.html"),
+               report]
+    cited = [_finding("monetary_policy", "sub-agent a1, step 2"), _finding("inflation", "web_fetch step 1")]
+    assert pq.driver_evidence_refusal(cited, history) is None
+    # A page no call fetched is still refused beside them, and a sub-agent this mission never ran cites nothing.
+    msg = pq.driver_evidence_refusal(cited + [_finding("commodities_energy", "https://fred.stlouisfed.org/series/DCOILBRENTEU"),
+                                              _finding("sentiment", "sub-agent a9")], history)
+    assert msg is not None and msg.startswith("2 findings") and "DCOILBRENTEU" in msg and "a9" in msg
+
+
+def test_driver_state_counts_a_finding_the_call_accepted():
+    """The refusal and driver_state share the predicate: a recorded finding citing a sub-agent covers its family."""
+    report = {"kind": "subagent", "agent_id": "a1",
+              "evidence": [_web("Cash rate held at 4.85%. https://www.rba.gov.au/x", "https://www.rba.gov.au/x")]}
+    rec = {"kind": "tool", "tool": "driver_map", "result": {"ok": True},
+           "args": {"action": "record", "domain": "policy_rate",
+                    "findings": [{"family": "monetary_policy", "signal": "cash rate held", "kind": "researched",
+                                  "direction": "flat", "effect": "the board held the rate at 4.85%",
+                                  "evidence": "sub-agent a1, RBA statement"}]}}
+    state = pq.driver_state([report, rec], "forecast the RBA cash rate", "policy_rate")
+    assert [f["family"] for f in state["good"]] == ["monetary_policy"] and state["untraced"] == []
+    alone = pq.driver_state([rec], "forecast the RBA cash rate", "policy_rate")
+    assert alone["good"] == [] and len(alone["untraced"]) == 1, "with no such sub-agent the finding traces to nothing"

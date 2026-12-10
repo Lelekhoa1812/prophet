@@ -884,3 +884,17 @@ from this session did not consult AXION SharePoint.
   outside-context line. The outside check after the loop removed that line (the page said $5,598), so the delivered answer
   had no unsupported figure, but the stale list kept it partial. When the final grounding finds nothing unsupported and the
   answer was held back only for figures, the list is cleared and the answer passes; any other partial reason stands.
+
+## Round 20261211-090251 on 915c324: 3 of 4
+
+EPL (20 minutes), GOLD (37) and SPX (41) verified, so the SPX stall repair held and its mission passed. AURATE 6f74807d
+`partial_unverified` (`stalled`, 59 minutes). The sha predates the repairs in a1f60f9; ship-gate count 0 of 3. Reports from
+this session did not consult AXION SharePoint.
+
+- AURATE, false stall: the evaluator passed the answer twice, but the fundamentals check still held the finish for families the
+  driver map had not recorded. The lead then sent eleven driver_map records citing its researchers ("sub-agent a1, step 5",
+  "web_fetch step 71, source S2"), and every one was refused before it ran. The driver-evidence trace read only text, while the
+  scenario_forecast trace already took a cited step, sub-agent or source id. The lead re-fetched pages that had answered 403 or
+  repeated, and the run stopped as stalled. Driver findings now trace by the same three tests as scenarios, in one predicate
+  that serves both the refusal and driver_state. A page no call fetched, and a sub-agent the mission never ran, are still
+  refused; replayed on the stored history, the last four records pass and the records citing unfetched pages are still refused.

@@ -1119,6 +1119,18 @@ def _scenario_skeleton(flat: list[dict]) -> str:
             "probabilities together at most 0.5, judgement ones at most 0.10 each and 0.25 together)")
 
 
+def _finding_traced(evidence: str, texts: list[str], history: Any) -> bool:
+    """A driver finding's evidence traces to this mission: its text is in a call's output, it cites a step or sub-agent whose
+    successful calls are in the history ("sub-agent a1, step 5", "web_fetch step 71"), or it names a source id a call read (S2).
+
+    Round 20261211-090251 (AURATE 6f74807d): the lead cited its researchers as "sub-agent a1, step 5" in eleven driver_map
+    records and every one was refused, because this trace read only text while scenario_forecast already took a cited step or
+    sub-agent. The lead re-fetched pages that answered 403, the run stalled, and an answer the evaluator had passed stayed
+    partial. One predicate serves the refusal and driver_state, so a finding the call accepts is one the check counts."""
+    return (_traced(evidence, texts) or bool(_cited_calls(evidence, history if isinstance(history, list) else []))
+            or _cites_read_source(evidence, texts))
+
+
 def driver_state(history: Any, goal: str = "", domain: str | None = None) -> dict:
     """What a mission has traced to its driver families: the driver_map findings whose evidence a successful call of this
     mission printed, the scans and data readings, and the families researched and tested. Shared by the fundamentals check
@@ -1150,10 +1162,12 @@ def driver_state(history: Any, goal: str = "", domain: str | None = None) -> dic
                 benches[b["source"].lower()] = b
         except ValueError:
             continue
-    untraced = [f"{f['family']}: {f['evidence'][:60]}" for f in findings.values() if not _traced(f["evidence"], texts)]
+    untraced = [f"{f['family']}: {f['evidence'][:60]}" for f in findings.values()
+                if not _finding_traced(f["evidence"], texts, history)]
     # Mission 19 (AURATE 368e2665: five of fourteen "researched" families were recorded as not retrieved): a record whose signal
     # says it was not retrieved, blocked or unavailable is a gap the answer names, not research.
-    good = [f for f in findings.values() if _traced(f["evidence"], texts) and not driver_quality.is_empty_finding(f)]
+    good = [f for f in findings.values()
+            if _finding_traced(f["evidence"], texts, history) and not driver_quality.is_empty_finding(f)]
     # driver_scan rows are tested by construction (each one is a control-lab run of the driver against the target), and a
     # market_benchmark result is a market-implied benchmark read from its source (owner decision 2026-11-28: the harness runs
     # both, so their results count without a hand-written driver_map record).
@@ -3185,7 +3199,7 @@ def driver_evidence_refusal(findings: Any, history: Any) -> str | None:
     Round 20261207-141948 (AURATE 2ef96a03, GOLD 80b56279): the dimension researchers recorded findings citing rba.gov.au and
     fred.stlouisfed.org pages they had not fetched. driver_state dropped those findings after the call, so the dimension stayed
     uncovered and both missions ended partial. The predicate is the one driver_state uses (_traced), so a refused finding is
-    exactly one that would have been dropped."""
+    exactly one that would have been dropped (both use _finding_traced)."""
     flat = _flatten(history)
     calls = [h for h in flat if h.get("kind") == "tool" and h.get("tool") not in _SELF
              and _ok_result(h, str(h.get("tool"))) is not None]
@@ -3193,7 +3207,7 @@ def driver_evidence_refusal(findings: Any, history: Any) -> str | None:
     if not isinstance(findings, list):
         return None
     loose = [f for f in findings if isinstance(f, dict) and str(f.get("evidence") or "").strip()
-             and not _traced(str(f.get("evidence")), texts)]
+             and not _finding_traced(str(f.get("evidence")), texts, history)]
     if not loose:
         return None
     return (f"{len(loose)} finding{'s' if len(loose) > 1 else ''} cite{'' if len(loose) > 1 else 's'} evidence no call of this "
