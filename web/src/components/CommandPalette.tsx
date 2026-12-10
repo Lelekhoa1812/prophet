@@ -1,0 +1,200 @@
+import { BookOpen, LineChart, MessageSquare, Moon, Plus, Search, Settings } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { api, type SearchHit } from "../lib/api";
+import { toggleTheme } from "../lib/theme";
+import { cn } from "../lib/utils";
+
+type Action = { id: string; label: string; hint: string; icon: ReactNode; run: () => void };
+
+// Ctrl+K (or Cmd+K): one box to find any notebook, question or answer by its words, and to start, open settings or switch
+// the theme. Arrow keys move, Enter opens, Escape closes. Search runs on the server over titles, questions and answers, so a
+// figure quoted in an answer finds it again.
+export function CommandPalette({
+  onOpenForecast,
+  onOpenNotebook,
+  onNewNotebook,
+  onNewForecast,
+  onOpenSettings,
+}: {
+  onOpenForecast: (id: string) => void;
+  onOpenNotebook: (id: string) => void;
+  onNewNotebook: () => void;
+  onNewForecast: () => void;
+  onOpenSettings: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<SearchHit[]>([]);
+  const [active, setActive] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const returnTo = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setOpen((v) => {
+          if (!v) returnTo.current = document.activeElement as HTMLElement | null;
+          return !v;
+        });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      setQ("");
+      setHits([]);
+      setActive(0);
+      window.setTimeout(() => input.current?.focus(), 0);
+    } else {
+      returnTo.current?.focus?.();
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const text = q.trim();
+    if (text.length < 2) {
+      setHits([]);
+      return;
+    }
+    let live = true;
+    setLoading(true);
+    const t = window.setTimeout(() => {
+      api
+        .search(text)
+        .then((r) => live && setHits(r.results))
+        .catch(() => live && setHits([]))
+        .finally(() => live && setLoading(false));
+    }, 180);
+    return () => {
+      live = false;
+      window.clearTimeout(t);
+    };
+  }, [q, open]);
+
+  const close = () => setOpen(false);
+  const actions: Action[] = useMemo(
+    () => [
+      { id: "new-forecast", label: "New quick forecast", hint: "Start", icon: <Plus aria-hidden="true" className="size-4" />, run: onNewForecast },
+      { id: "new-notebook", label: "New notebook", hint: "Start", icon: <BookOpen aria-hidden="true" className="size-4" />, run: onNewNotebook },
+      { id: "settings", label: "Open settings", hint: "Settings", icon: <Settings aria-hidden="true" className="size-4" />, run: onOpenSettings },
+      { id: "theme", label: "Switch light or dark theme", hint: "View", icon: <Moon aria-hidden="true" className="size-4" />, run: () => void toggleTheme() },
+    ],
+    [onNewForecast, onNewNotebook, onOpenSettings],
+  );
+  const shownActions = q.trim() ? actions.filter((a) => a.label.toLowerCase().includes(q.trim().toLowerCase())) : actions;
+  const rows: { key: string; run: () => void; node: ReactNode }[] = [
+    ...hits.map((h) => ({
+      key: `${h.kind}-${h.id}`,
+      run: () => (h.kind === "forecast" ? onOpenForecast(h.id) : onOpenNotebook(h.notebook_id ?? h.id)),
+      node: (
+        <>
+          {h.kind === "forecast" ? (
+            <LineChart aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-sand-2" />
+          ) : h.kind === "notebook" ? (
+            <BookOpen aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-sand-2" />
+          ) : (
+            <MessageSquare aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-sand-2" />
+          )}
+          <span className="grid min-w-0 gap-0.5">
+            <span className="truncate text-base text-sand-0">
+              {h.title}
+              {h.turn ? <span className="text-sand-2"> · {h.turn}</span> : null}
+              {h.archived ? <span className="text-sand-2"> · hidden</span> : null}
+            </span>
+            <span className="line-clamp-2 text-caption text-sand-1">{h.snippet}</span>
+          </span>
+        </>
+      ),
+    })),
+    ...shownActions.map((a) => ({
+      key: a.id,
+      run: a.run,
+      node: (
+        <>
+          <span className="mt-0.5 shrink-0 text-sand-2">{a.icon}</span>
+          <span className="flex-1 text-base text-sand-0">{a.label}</span>
+          <span className="text-caption text-sand-2">{a.hint}</span>
+        </>
+      ),
+    })),
+  ];
+
+  if (!open) return null;
+  const choose = (i: number) => {
+    const row = rows[i];
+    if (!row) return;
+    close();
+    row.run();
+  };
+  return (
+    <div className="fixed inset-0 z-[60] grid place-items-start justify-center bg-night-0/70 px-4 pt-[12vh]" onMouseDown={close}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Search and commands"
+        className="w-full max-w-xl overflow-hidden rounded-xl border border-sand-2/30 bg-night-1 shadow-2xl"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center gap-2 border-b border-sand-2/20 px-3">
+          <Search aria-hidden="true" className="size-4 text-sand-2" />
+          <input
+            ref={input}
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setActive(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") close();
+              else if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setActive((i) => Math.min(rows.length - 1, i + 1));
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setActive((i) => Math.max(0, i - 1));
+              } else if (e.key === "Enter") {
+                e.preventDefault();
+                choose(active);
+              }
+            }}
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="palette-list"
+            aria-activedescendant={rows[active] ? `palette-${rows[active].key}` : undefined}
+            aria-label="Search notebooks, questions and answers, or type a command"
+            placeholder="Search notebooks, questions and answers…"
+            className="h-12 flex-1 bg-transparent text-base text-sand-0 placeholder:text-sand-2 focus:outline-none"
+          />
+          <kbd className="rounded border border-sand-2/30 px-1.5 text-micro text-sand-2">Esc</kbd>
+        </div>
+        <ul id="palette-list" role="listbox" aria-label="Results" className="max-h-[50vh] overflow-y-auto p-1.5">
+          {rows.map((r, i) => (
+            <li
+              key={r.key}
+              id={`palette-${r.key}`}
+              role="option"
+              aria-selected={i === active}
+              onMouseEnter={() => setActive(i)}
+              onClick={() => choose(i)}
+              className={cn("flex cursor-pointer items-start gap-2.5 rounded-lg px-2.5 py-2", i === active && "bg-night-2")}
+            >
+              {r.node}
+            </li>
+          ))}
+          {rows.length === 0 && (
+            <li className="px-3 py-6 text-center text-caption text-sand-2">{loading ? "Searching…" : "Nothing matches."}</li>
+          )}
+        </ul>
+        <p className="border-t border-sand-2/20 px-3 py-2 text-micro text-sand-2">
+          {q.trim().length >= 2 && !loading ? `${hits.length} found · ` : ""}↑ ↓ to move · Enter to open · Ctrl K to close
+        </p>
+      </div>
+    </div>
+  );
+}

@@ -11,6 +11,9 @@ import { MessageActions, type Checkpoint } from "./MessageActions";
 import { QuestionCard, SKIPPED } from "./QuestionCard";
 import { PanelTable } from "./PanelTable";
 import { ImagePreview, Results, isImagePath } from "./Results";
+import { AnswerFeedback } from "./AnswerFeedback";
+import { FollowUps } from "./FollowUps";
+import { notifyDone } from "../lib/notify";
 import { Button, Card, Spinner, buttonVariants } from "./ui";
 
 function StepIcon({ state }: { state: StepView["state"] }) {
@@ -45,8 +48,9 @@ function StepRow({ step }: { step: StepView }) {
           <div className="mt-2 grid gap-3">
             {step.facts.length > 0 && (
               <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-caption">
-                {step.facts.map(([k, v]) => (
-                  <div key={k} className="contents">
+                {step.facts.map(([k, v], n) => (
+                  // A search step lists one Query and one Source fact per source, so the label alone repeats.
+                  <div key={`${k}-${n}`} className="contents">
                     <dt className="text-sand-2">{k}</dt>
                     <dd className="text-sand-0 [overflow-wrap:anywhere]">{v}</dd>
                   </div>
@@ -344,6 +348,8 @@ export function Turn({
   onRetry,
   onEdit,
   checkpoint,
+  onFollowUp,
+  showFollowUps = true,
 }: {
   mission: Mission;
   tools: Record<string, ToolInfo>;
@@ -354,6 +360,10 @@ export function Turn({
   onEdit: (goal: string, datasets: DatasetRef[]) => void;
   // Fork and Rewind under the sent message. Without it only Copy is shown.
   checkpoint?: Checkpoint;
+  // A suggested follow-up was chosen: put it in the box to edit and send. Without it no suggestions are shown.
+  onFollowUp?: (text: string) => void;
+  // Only the newest answer in a conversation shows suggestions.
+  showFollowUps?: boolean;
 }) {
   const working = isWorking(mission.status);
   const steps = buildSteps(mission, tools);
@@ -383,10 +393,16 @@ export function Turn({
     const prev = seen.current;
     seen.current = { status: mission.status, answered: text !== "", writing: draft !== "" };
     if (!prev) return;
-    if (mission.status === "waiting_user" && prev.status !== "waiting_user") setAnnounce("Prophet needs your answer.");
+    if (mission.status === "waiting_user" && prev.status !== "waiting_user") {
+      setAnnounce("Prophet needs your answer.");
+      notifyDone("Prophet needs your answer", plainGoal(mission.goal));
+    }
     else if (isCheckpoint(mission.status) && !isCheckpoint(prev.status)) setAnnounce("Paused at a checkpoint. Continue or answer now.");
     else if (draft !== "" && !prev.writing) setAnnounce("Writing the answer.");
-    else if (text !== "" && !prev.answered) setAnnounce("Answer ready.");
+    else if (text !== "" && !prev.answered) {
+      setAnnounce("Answer ready.");
+      notifyDone("Answer ready", plainGoal(mission.goal));
+    }
   }, [mission.status, text, draft]);
 
   return (
@@ -526,6 +542,10 @@ export function Turn({
         )}
 
         {text && <AnswerActions text={text} seconds={Math.max(0, (mission.events[mission.events.length - 1]?.ts ?? startedAt) - startedAt)} />}
+
+        {text && !working && <AnswerFeedback missionId={mission.id} />}
+
+        {text && !working && onFollowUp && showFollowUps && <FollowUps missionId={mission.id} onPick={onFollowUp} />}
 
         {problem && (
           <Card role="alert" className={cn("grid gap-2 border-bad/40 p-4")}>

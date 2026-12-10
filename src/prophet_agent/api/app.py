@@ -864,6 +864,69 @@ def create_app(service: MissionService) -> FastAPI:
     from .local_routes import register as register_local
     register_local(app)
 
+    from . import chat_features as chat
+    suggestions = getattr(service, "suggestions", None) or chat.Suggestions()
+
+    @app.get("/api/search")
+    def search_everything(q: str = "", limit: int = chat.SEARCH_LIMIT) -> dict:
+        """Quick forecasts, notebooks and notebook questions whose title, question, answer or instructions contain q."""
+        return {"q": q, "results": chat.search(service.store, q, max(1, min(int(limit), 100)))}
+
+    @app.get("/api/missions/{mission_id}/feedback")
+    def get_feedback(mission_id: str) -> dict:
+        try:
+            service.store.mission(mission_id)
+        except KeyError:
+            raise HTTPException(404, "no such answer")
+        return {"feedback": chat.feedback(service.store, mission_id), "reasons": list(chat.FEEDBACK_REASONS)}
+
+    @app.post("/api/missions/{mission_id}/feedback", status_code=201)
+    def post_feedback(mission_id: str, body: dict = Body(...)) -> dict:
+        try:
+            return chat.record_feedback(service.store, mission_id, str(body.get("rating", "")), str(body.get("reason") or ""),
+                                        str(body.get("note") or ""))
+        except KeyError:
+            raise HTTPException(404, "no such answer")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+        except PermissionError as exc:
+            raise HTTPException(409, str(exc))
+
+    @app.get("/api/feedback/summary")
+    def feedback_summary() -> dict:
+        return chat.feedback_summary(service.store)
+
+    @app.get("/api/missions/{mission_id}/suggestions")
+    def mission_suggestions(mission_id: str) -> dict:
+        try:
+            mission = service.store.mission(mission_id)
+        except KeyError:
+            raise HTTPException(404, "no such answer")
+        return suggestions.get(mission)
+
+    def _markdown(name: str, text: str) -> Response:
+        return Response(text, media_type="text/markdown; charset=utf-8",
+                        headers={"content-disposition": f'attachment; filename="{name}"'})
+
+    @app.get("/api/missions/{mission_id}/export.md")
+    def export_mission_markdown(mission_id: str) -> Response:
+        try:
+            return _markdown(*chat.mission_markdown(service.store, mission_id))
+        except KeyError:
+            raise HTTPException(404, "no such answer")
+
+    @app.get("/api/notebooks/{nid}/export.md")
+    def export_notebook_markdown(nid: str) -> Response:
+        try:
+            nb = service.notebooks.get(nid)
+        except KeyError:
+            raise HTTPException(404, "no such notebook")
+
+        class _View:
+            def get(self, _nid):
+                return {**nb, "sources": service.notebooks.sources(nid), "turns": service.notebooks.turns(nid)}
+        return _markdown(*chat.notebook_markdown(service.store, _View(), nid))
+
     @app.get("/api/usage")
     def get_usage() -> dict:
         """Tokens used per model over the last 1, 7 and 30 days, with the ceilings set in Settings and when each window

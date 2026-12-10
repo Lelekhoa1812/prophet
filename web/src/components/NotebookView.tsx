@@ -1,6 +1,6 @@
-import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, SlidersHorizontal, Upload, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, FileText, SlidersHorizontal, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { api, datasetFileUrl, notebookDataUrl, type RewindResult, type Source, type ToolInfo } from "../lib/api";
+import { api, datasetFileUrl, notebookDataUrl, notebookMarkdownUrl, type RewindResult, type Source, type ToolInfo } from "../lib/api";
 import { clearDraft, offerDraft, peekDraft } from "../lib/checkpoint";
 import { sideTask } from "../lib/commands";
 import { errorMessage } from "../lib/format";
@@ -12,6 +12,7 @@ import { cn, isWorking } from "../lib/utils";
 import { Composer } from "./Composer";
 import { ComposerControls } from "./ComposerControls";
 import { NotebookTurn } from "./NotebookTurn";
+import { askNotifyPermission } from "../lib/notify";
 import { ImagePreview, isImagePath } from "./Results";
 import { SharingPanel } from "./SharingPanel";
 import { SourcesPanel } from "./SourcesPanel";
@@ -140,6 +141,7 @@ export function NotebookView({
   // The composer keeps the draft until the send succeeds; a failure stays visible in the composer (thrown) and the
   // retry path from a question card reports through the notice slot.
   async function send(goal: string) {
+    askNotifyPermission();
     const aside = sideTask(goal) !== null;
     setSending(true);
     try {
@@ -272,10 +274,16 @@ export function NotebookView({
           <header className="grid gap-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <h1 className="min-w-0 flex-1 text-2xl leading-tight font-bold [overflow-wrap:anywhere] sm:text-3xl">{notebook.title}</h1>
-              <a className={buttonVariants({ variant: "secondary", size: "sm" })} href={notebookDataUrl(notebookId)} download>
-                <Download aria-hidden="true" className="size-4" />
-                Download all files
-              </a>
+              <div className="flex flex-wrap gap-2">
+                <a className={buttonVariants({ variant: "secondary", size: "sm" })} href={notebookMarkdownUrl(notebookId)} download>
+                  <FileText aria-hidden="true" className="size-4" />
+                  Export as Markdown
+                </a>
+                <a className={buttonVariants({ variant: "secondary", size: "sm" })} href={notebookDataUrl(notebookId)} download>
+                  <Download aria-hidden="true" className="size-4" />
+                  Download all files
+                </a>
+              </div>
             </div>
 
             {hasFiles && (
@@ -397,11 +405,13 @@ export function NotebookView({
 
           {notebook.turns.length > 0 && (
             <ol aria-label="Questions" className="grid gap-10">
-              {notebook.turns.map((t) => (
+              {notebook.turns.map((t, i) => (
                 <li key={t.id}>
                   <NotebookTurn
                     missionId={t.id}
                     tools={tools}
+                    onFollowUp={setDraft}
+                    showFollowUps={i === notebook.turns.length - 1}
                     onRetry={(goal) => void send(goal).catch((err) => onError(errorMessage(err, "Couldn't send that. Try again.")))}
                     onEdit={setDraft}
                     checkpoint={{

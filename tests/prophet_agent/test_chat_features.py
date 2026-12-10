@@ -1,0 +1,96 @@
+"""Chat features: search across conversations, answer feedback, Markdown export and follow-up suggestions."""
+from __future__ import annotations
+
+import time
+
+from fastapi.testclient import TestClient
+
+from prophet_agent.api import chat_features as chat
+from prophet_agent.api.app import create_app
+from prophet_agent.api.service import MissionService
+from prophet_agent.tools import default_tools
+
+
+def _client(tmp_path, ask=None):
+    service = MissionService(tmp_path / "api.sqlite", lambda: None, default_tools())
+    service.suggestions = chat.Suggestions(ask_model=ask or (lambda _t: None), use_model=ask is not None)
+    return TestClient(create_app(service), base_url="http://127.0.0.1:8000"), service
+
+
+def _finished(service, goal, answer, status="completed", notebook_id=None):
+    mid = service.store.create_mission(goal, {}, notebook_id=notebook_id) if notebook_id else service.store.create_mission(goal, {})
+    service.store.set_answer(mid, {"answer": answer, "status": status})
+    service.store.set_status(mid, status)
+    return mid
+
+
+def test_search_finds_a_figure_inside_an_answer_and_a_notebook_by_title(tmp_path):
+    client, service = _client(tmp_path)
+    mid = _finished(service, "Forecast the RBA cash rate", "The cash rate is forecast at **3.85%** by June 2027.")
+    nb = client.post("/api/notebooks", json={"title": "Retail demand review"}).json()
+    hits = client.get("/api/search", params={"q": "3.85%"}).json()["results"]
+    assert [h["id"] for h in hits] == [mid] and "3.85%" in hits[0]["snippet"] and hits[0]["kind"] == "forecast"
+    hits = client.get("/api/search", params={"q": "retail"}).json()["results"]
+    assert hits[0]["kind"] == "notebook" and hits[0]["id"] == nb["id"]
+    assert client.get("/api/search", params={"q": "x"}).json()["results"] == []           # too short to search
+    assert client.get("/api/search", params={"q": "100%_"}).json()["results"] == []       # LIKE wildcards are literal
+
+
+def test_feedback_is_stored_cleared_and_summarised_and_refused_while_running(tmp_path):
+    client, service = _client(tmp_path)
+    mid = _finished(service, "Forecast gold", "Gold centres on $4,469.")
+    assert client.post(f"/api/missions/{mid}/feedback", json={"rating": "down", "reason": "wrong figure",
+                                                                "note": "the range is off"}).status_code == 201
+    got = client.get(f"/api/missions/{mid}/feedback").json()
+    assert got["feedback"]["rating"] == "down" and got["feedback"]["reason"] == "wrong figure"
+    assert client.get("/api/feedback/summary").json() == {"up": 0, "down": 1, "down_reasons": {"wrong figure": 1}}
+    client.post(f"/api/missions/{mid}/feedback", json={"rating": "clear"})
+    assert client.get(f"/api/missions/{mid}/feedback").json()["feedback"] is None
+    assert client.post(f"/api/missions/{mid}/feedback", json={"rating": "meh"}).status_code == 422
+    assert client.post("/api/missions/nope/feedback", json={"rating": "up"}).status_code == 404
+    running = service.store.create_mission("still going", {})
+    service.store.set_status(running, "running")
+    assert client.post(f"/api/missions/{running}/feedback", json={"rating": "up"}).status_code == 409
+
+
+def test_markdown_export_carries_the_question_and_answer(tmp_path):
+    client, service = _client(tmp_path)
+    mid = _finished(service, "Forecast the S&P 500", "The index centres on **9,740**.")
+    r = client.get(f"/api/missions/{mid}/export.md")
+    assert r.status_code == 200 and "attachment" in r.headers["content-disposition"]
+    assert "## Question" in r.text and "9,740" in r.text
+    nb = client.post("/api/notebooks", json={"title": "Q4 review"}).json()
+    r = client.get(f"/api/notebooks/{nb['id']}/export.md")
+    assert r.status_code == 200 and r.text.startswith("# Q4 review")
+    assert client.get("/api/notebooks/nope/export.md").status_code == 404
+
+
+def test_rule_suggestions_name_only_what_the_agent_can_do_and_none_while_running(tmp_path):
+    client, service = _client(tmp_path)
+    mid = _finished(service, "Forecast monthly sales", "Sales centre on 120 units.", status="partial")
+    got = client.get(f"/api/missions/{mid}/suggestions").json()
+    assert got["source"] == "rules" and len(got["suggestions"]) == 3
+    assert got["suggestions"][0].startswith("What would you need")              # a partial answer asks what is missing
+    running = service.store.create_mission("still going", {})
+    service.store.set_status(running, "running")
+    assert client.get(f"/api/missions/{running}/suggestions").json()["suggestions"] == []
+
+
+def test_model_suggestions_replace_the_rules_only_when_they_invent_no_figure(tmp_path):
+    replies = iter(['{"suggestions": ["Why is the centre 4,469?", "What if gold falls to 3,000?", "Back-test this method?"]}'])
+    client, service = _client(tmp_path, ask=lambda _t: next(replies))
+    mid = _finished(service, "Forecast gold", "Gold centres on $4,469 with a range of $3,608 to $5,608.")
+    client.get(f"/api/missions/{mid}/suggestions")
+    for _ in range(50):
+        got = client.get(f"/api/missions/{mid}/suggestions").json()
+        if not got["pending"]:
+            break
+        time.sleep(0.02)
+    assert got["source"] == "model"
+    assert got["suggestions"] == ["Why is the centre 4,469?", "Back-test this method?"]   # 3,000 is not in the answer
+
+
+def test_clean_suggestions_refuses_malformed_replies():
+    assert chat.clean_suggestions("not json", "x") is None
+    assert chat.clean_suggestions('{"suggestions": [42, ""]}', "x") is None
+    assert chat.clean_suggestions('```json\n["Why?"]\n```', "x") == ["Why?"]

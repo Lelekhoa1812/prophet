@@ -1,0 +1,296 @@
+"""Chat features around a finished answer: search across conversations, feedback, a Markdown transcript and follow-ups.
+
+Motivation vs Logic
+Motivation: the console's sidebar search matched quick-forecast titles only, so a notebook question or a figure in an answer
+could not be found again; an answer could be copied but not rated or exported; and after an answer the person had to think
+of the next question alone. Leading chat products offer all four (search over chats, thumbs with a reason, export, suggested
+follow-ups), and an analyst who returns to a forecast days later needs them most.
+Logic: everything here reads the mission store and writes only ``feedback`` events. Search is a plain LIKE over titles, goals,
+answers and notebook instructions (the store is local and small; no index to keep in step). Follow-ups start from rules that
+read the answer's own outcome, so they appear at once and never invent a capability; a model may then propose better ones
+in the background, and a proposal is kept only when it passes the same limits (short, a question, no figures the answer
+does not contain). Figures are never generated here.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+import threading
+import time
+from typing import Any, Callable
+
+log = logging.getLogger(__name__)
+
+SEARCH_LIMIT = 30
+SNIPPET_CHARS = 160
+FEEDBACK_REASONS = ("wrong figure", "missed the question", "too long", "too vague", "slow", "great answer", "other")
+MAX_REASON_CHARS = 500
+MAX_SUGGESTIONS = 3
+MAX_SUGGESTION_CHARS = 120
+
+
+def _answer_text(answer: Any) -> str:
+    if isinstance(answer, dict):
+        text = answer.get("answer")
+        return text if isinstance(text, str) else ""
+    return answer if isinstance(answer, str) else ""
+
+
+def _snippet(text: str, q: str) -> str:
+    flat = " ".join((text or "").split())
+    at = flat.lower().find(q.lower())
+    if at < 0:
+        return flat[:SNIPPET_CHARS]
+    start = max(0, at - SNIPPET_CHARS // 3)
+    out = flat[start:start + SNIPPET_CHARS]
+    return ("…" if start else "") + out + ("…" if start + SNIPPET_CHARS < len(flat) else "")
+
+
+def search(store: Any, q: str, limit: int = SEARCH_LIMIT) -> list[dict]:
+    """Quick forecasts and notebooks whose title, question, answer or instructions contain ``q`` (case ignored), newest
+    first. A notebook question leads to its notebook. Archived items are listed and marked, so nothing is lost to search."""
+    q = " ".join((q or "").split())[:200]
+    if len(q) < 2:
+        return []
+    like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    out: list[dict] = []
+    seen_notebooks: set[str] = set()
+    with store.lock:
+        missions = store.conn.execute(
+            "SELECT id, notebook_id, goal, COALESCE(title, goal) AS title, answer_json, status, updated, archived "
+            "FROM missions WHERE (goal LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\' OR answer_json LIKE ? ESCAPE '\\') "
+            "ORDER BY updated DESC LIMIT ?", (like, like, like, int(limit) * 3)).fetchall()
+        notebooks = store.conn.execute(
+            "SELECT id, title, instructions, updated, archived FROM notebooks "
+            "WHERE title LIKE ? ESCAPE '\\' OR instructions LIKE ? ESCAPE '\\' ORDER BY updated DESC LIMIT ?",
+            (like, like, int(limit))).fetchall()
+        titles = {r["id"]: r["title"] for r in store.conn.execute("SELECT id, title FROM notebooks")}
+    for r in notebooks:
+        seen_notebooks.add(r["id"])
+        where = r["title"] if q.lower() in (r["title"] or "").lower() else r["instructions"]
+        out.append({"kind": "notebook", "id": r["id"], "notebook_id": r["id"], "title": r["title"],
+                    "snippet": _snippet(where or "", q), "updated": r["updated"], "archived": bool(r["archived"])})
+    for r in missions:
+        try:
+            answer = json.loads(r["answer_json"] or "null")
+        except ValueError:
+            answer = None
+        text = _answer_text(answer)
+        # The answer's own words show best why it matched; a title match shows the question, not the title again.
+        hay = text if q.lower() in (text or "").lower() else r["goal"]
+        if r["notebook_id"]:
+            if r["notebook_id"] in seen_notebooks and q.lower() not in (text or "").lower():
+                continue
+            out.append({"kind": "notebook_turn", "id": r["id"], "notebook_id": r["notebook_id"],
+                        "title": titles.get(r["notebook_id"]) or "Notebook", "turn": r["title"],
+                        "snippet": _snippet(hay or "", q), "updated": r["updated"], "status": r["status"],
+                        "archived": bool(r["archived"])})
+        else:
+            out.append({"kind": "forecast", "id": r["id"], "notebook_id": None, "title": r["title"],
+                        "snippet": _snippet(hay or "", q), "updated": r["updated"], "status": r["status"],
+                        "archived": bool(r["archived"])})
+    out.sort(key=lambda x: x["updated"], reverse=True)
+    return out[:limit]
+
+
+def record_feedback(store: Any, mission_id: str, rating: str, reason: str = "", note: str = "") -> dict:
+    """Store a person's rating of an answer as a ``feedback`` event. The newest one is the rating; earlier ones stay as the
+    record. Only a finished answer can be rated (a running one is still changing)."""
+    if rating not in ("up", "down", "clear"):
+        raise ValueError("rating must be up, down or clear")
+    reason = reason if reason in FEEDBACK_REASONS else ("" if not reason else "other")
+    note = " ".join((note or "").split())[:MAX_REASON_CHARS]
+    mission = store.mission(mission_id)                      # KeyError for an unknown id
+    if mission.get("status") in ("running", "queued", "created"):
+        raise PermissionError("the answer is still being written; rate it when it has finished")
+    payload = {"rating": rating, "reason": reason, "note": note, "at": time.time()}
+    with store._tx() as c:                                   # a person's note, not a run step: no lease fence
+        seq = store._emit(c, mission_id, "feedback", payload)
+    return {"seq": seq, **payload}
+
+
+def feedback(store: Any, mission_id: str) -> dict | None:
+    """The newest rating of an answer, or None (also None after the person cleared it)."""
+    rows = [e for e in store.events(mission_id) if e.get("kind") == "feedback"]
+    if not rows:
+        return None
+    last = rows[-1].get("payload") or {}
+    return None if last.get("rating") == "clear" else {k: last.get(k) for k in ("rating", "reason", "note", "at")}
+
+
+def feedback_summary(store: Any) -> dict:
+    """Counts of current ratings across all answers, with the reasons given for a thumbs down."""
+    with store.lock:
+        rows = store.conn.execute("SELECT mission_id, payload_json FROM events WHERE kind='feedback' ORDER BY seq").fetchall()
+    latest: dict[str, dict] = {}
+    for r in rows:
+        try:
+            latest[r["mission_id"]] = json.loads(r["payload_json"])
+        except ValueError:
+            continue
+    up = sum(1 for p in latest.values() if p.get("rating") == "up")
+    down = [p for p in latest.values() if p.get("rating") == "down"]
+    reasons: dict[str, int] = {}
+    for p in down:
+        reasons[p.get("reason") or "none given"] = reasons.get(p.get("reason") or "none given", 0) + 1
+    return {"up": up, "down": len(down), "down_reasons": reasons}
+
+
+def _when(ts: Any) -> str:
+    try:
+        return time.strftime("%Y-%m-%d %H:%M", time.localtime(float(ts)))
+    except (TypeError, ValueError):
+        return ""
+
+
+def mission_markdown(store: Any, mission_id: str) -> tuple[str, str]:
+    """A quick forecast as Markdown: the question, the answer and the files, with their sha256. Returns (filename, text)."""
+    m = store.mission(mission_id)
+    title = m.get("title") or m.get("goal") or "Forecast"
+    lines = [f"# {title}", "", f"_Asked {_when(m.get('created'))}; status: {m.get('status')}._", "",
+             "## Question", "", m.get("goal") or "", "", "## Answer", "", _answer_text(m.get("answer")) or "_No answer yet._"]
+    return _filename(title), "\n".join(lines).rstrip() + "\n"
+
+
+def notebook_markdown(store: Any, notebooks: Any, notebook_id: str) -> tuple[str, str]:
+    """A notebook as Markdown: its instructions, sources, and every question with its answer, oldest first."""
+    nb = notebooks.get(notebook_id)
+    title = nb.get("title") or "Notebook"
+    lines = [f"# {title}", ""]
+    if (nb.get("instructions") or "").strip():
+        lines += ["## Instructions", "", nb["instructions"].strip(), ""]
+    sources = [s for s in nb.get("sources") or [] if not s.get("removed")]
+    if sources:
+        lines += ["## Sources", ""] + [f"- {s.get('name')} ({s.get('bytes', 0)} bytes, sha256 {str(s.get('sha256', ''))[:12]}…)"
+                                         for s in sources] + [""]
+    for n, t in enumerate(nb.get("turns") or [], 1):
+        lines += [f"## {n}. {t.get('goal') or ''}".rstrip(), "", f"_Asked {_when(t.get('created'))}; status: {t.get('status')}._",
+                  "", _answer_text(t.get("answer")) or "_No answer yet._", ""]
+    return _filename(title), "\n".join(lines).rstrip() + "\n"
+
+
+def _filename(title: str) -> str:
+    stem = re.sub(r"[^A-Za-z0-9]+", "-", title).strip("-").lower()[:60] or "prophet"
+    return f"{stem}.md"
+
+
+# Follow-ups ---------------------------------------------------------------------------------------------------------------
+
+_FIGURE = re.compile(r"\d[\d,.]*\s*%?")
+
+
+def rule_suggestions(goal: str, answer: Any, status: str) -> list[str]:
+    """Follow-ups that read the answer's own outcome. They name only what the agent can do (back-test, drivers, scenarios,
+    a longer or shorter horizon, a chart), so a suggestion is never a promise the product cannot keep."""
+    text = _answer_text(answer).lower()
+    goal_l = (goal or "").lower()
+    out: list[str] = []
+    if status in ("partial", "stalled", "failed", "impossible"):
+        out.append("What would you need from me to close the gaps in this answer?")
+    if "backtest" not in text and "back-test" not in text and "mase" not in text:
+        out.append("How accurate has this method been on past data? Back-test it.")
+    if "driver" not in text and "scenario" not in text:
+        out.append("What are the main drivers, and how would a downside scenario change the forecast?")
+    elif "scenario" in text:
+        out.append("Which scenario matters most, and what would make it more likely?")
+    if "month" in goal_l or "monthly" in text:
+        out.append("Show the forecast by quarter instead, with the range for each quarter.")
+    elif "week" in goal_l:
+        out.append("Extend the forecast to the next 26 weeks with the range.")
+    else:
+        out.append("Extend the horizon and show how the range widens.")
+    out.append("Summarise this for an executive in three sentences.")
+    seen: list[str] = []
+    for s in out:
+        if s not in seen:
+            seen.append(s)
+    return seen[:MAX_SUGGESTIONS]
+
+
+def clean_suggestions(raw: str, answer_text: str) -> list[str] | None:
+    """Accept a model's follow-ups only when each is a short question and every figure in it appears in the answer."""
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        m = re.search(r"\[.*\]", raw or "", re.S)
+        if not m:
+            return None
+        try:
+            data = json.loads(m.group(0))
+        except ValueError:
+            return None
+    items = data.get("suggestions") if isinstance(data, dict) else data
+    if not isinstance(items, list):
+        return None
+    kept: list[str] = []
+    for s in items:
+        if not isinstance(s, str):
+            continue
+        s = " ".join(s.split()).strip("-• ").strip()
+        if not s or len(s) > MAX_SUGGESTION_CHARS or not s.endswith("?") and not s.endswith("."):
+            continue
+        if any(f.strip() not in answer_text for f in _FIGURE.findall(s) if f.strip()):
+            continue                                        # a figure the answer does not contain is an invention
+        kept.append(s)
+    return kept[:MAX_SUGGESTIONS] or None
+
+
+def propose_suggestions(goal: str, answer_text: str, ask_model: Callable[[str], str | None]) -> list[str] | None:
+    try:
+        reply = ask_model(
+            "You suggest the next questions an analyst would ask a forecasting assistant after its answer. Give exactly three "
+            "short follow-up questions (under 15 words each) that build on this answer: test it, explain it, or act on it. "
+            "Use only figures that appear in the answer. Reply with JSON only: {\"suggestions\": [\"...\", \"...\", \"...\"]}"
+            f"\n\nQuestion: {goal[:500]}\n\nAnswer:\n{answer_text[:3000]}")
+    except Exception:  # a model outage must never break the answer view
+        log.info("suggestion model unavailable; keeping the rule follow-ups", exc_info=True)
+        return None
+    return clean_suggestions(reply or "", answer_text)
+
+
+def nim_ask_suggestions(text: str) -> str | None:
+    from prophet_agent.nim.transport import shared_client
+    from prophet_agent.settings import Settings
+
+    provider, models = Settings().planner_choice()
+    reply = shared_client(provider).complete(list(models), [{"role": "user", "content": text}], max_tokens=200,
+                                             budget_s=25.0)
+    return reply.text
+
+
+class Suggestions:
+    """Follow-ups per finished answer: rules at once, a model's proposal once it arrives (cached per answer version)."""
+
+    def __init__(self, ask_model: Callable[[str], str | None] = nim_ask_suggestions, use_model: bool = True):
+        self.ask_model = ask_model
+        self.use_model = use_model
+        self._cache: dict[tuple[str, float], dict] = {}
+        self._lock = threading.Lock()
+
+    def get(self, mission: dict) -> dict:
+        key = (mission["id"], float(mission.get("updated") or 0))
+        status = str(mission.get("status") or "")
+        if status in ("running", "queued", "created", "waiting"):
+            return {"suggestions": [], "source": "none", "pending": False}
+        with self._lock:
+            hit = self._cache.get(key)
+            if hit is None:
+                hit = {"suggestions": rule_suggestions(mission.get("goal") or "", mission.get("answer"), status),
+                       "source": "rules", "pending": self.use_model and bool(_answer_text(mission.get("answer")))}
+                self._cache[key] = hit
+                if hit["pending"]:
+                    threading.Thread(target=self._propose, args=(key, mission), name="suggest", daemon=True).start()
+            return dict(hit)
+
+    def _propose(self, key: tuple[str, float], mission: dict) -> None:
+        text = _answer_text(mission.get("answer"))
+        found = propose_suggestions(mission.get("goal") or "", text, self.ask_model)
+        with self._lock:
+            hit = self._cache.get(key)
+            if hit is None:
+                return
+            if found:
+                hit.update(suggestions=found, source="model")
+            hit["pending"] = False

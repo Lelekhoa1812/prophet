@@ -12,12 +12,16 @@ export function NotebookTurn({
   onRetry,
   onEdit,
   checkpoint,
+  onFollowUp,
+  showFollowUps = true,
 }: {
   missionId: string;
   tools: Record<string, ToolInfo>;
   onRetry: (goal: string) => void;
   onEdit: (goal: string) => void;
   checkpoint?: Checkpoint;
+  onFollowUp?: (text: string) => void;
+  showFollowUps?: boolean;
 }) {
   const { mission, error, refresh } = useMission(missionId);
   const [runs, setRuns] = useState<ArtifactRun[]>([]);
@@ -41,5 +45,6 @@ export function NotebookTurn({
       </p>
     );
   }
-  return <Turn mission={mission} tools={tools} runs={runs} onAnswered={refresh} onRetry={onRetry} onEdit={onEdit} checkpoint={checkpoint} />;
+  return <Turn mission={mission} tools={tools} runs={runs} onAnswered={refresh} onRetry={onRetry} onEdit={onEdit} checkpoint={checkpoint}
+    onFollowUp={onFollowUp} showFollowUps={showFollowUps} />;
 }

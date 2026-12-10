@@ -224,7 +224,26 @@ function req<T>(path: string, init?: RequestInit): Promise<T> {
   return send<T>(path, { ...init, headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) } });
 }
 
+export type SearchHit = {
+  kind: "forecast" | "notebook" | "notebook_turn";
+  id: string;
+  notebook_id: string | null;
+  title: string;
+  turn?: string;
+  snippet: string;
+  updated: number;
+  status?: string;
+  archived: boolean;
+};
+export type Feedback = { rating: "up" | "down"; reason: string; note: string; at: number };
+export type Suggestions = { suggestions: string[]; source: "rules" | "model" | "none"; pending: boolean };
+
 export const api = {
+  search: (q: string) => req<{ q: string; results: SearchHit[] }>(`/api/search?q=${encodeURIComponent(q)}`),
+  feedback: (missionId: string) => req<{ feedback: Feedback | null; reasons: string[] }>(`/api/missions/${missionId}/feedback`),
+  sendFeedback: (missionId: string, rating: "up" | "down" | "clear", reason = "", note = "") =>
+    req<Feedback>(`/api/missions/${missionId}/feedback`, { method: "POST", body: JSON.stringify({ rating, reason, note }) }),
+  suggestions: (missionId: string) => req<Suggestions>(`/api/missions/${missionId}/suggestions`),
   health: () => req<{ ok: boolean; nim_keys_configured: boolean }>("/api/health"),
   tools: () => req<ToolInfo[]>("/api/tools"),
   skills: () => req<SkillInfo[]>("/api/skills"),
@@ -522,6 +541,14 @@ function readCatalog(raw: unknown): ModelCatalog {
 }
 
 // Each path segment is encoded on its own, so a space, "#", "?" or "%" in a file name reaches the file as written.
+export function missionMarkdownUrl(missionId: string): string {
+  return `/api/missions/${missionId}/export.md`;
+}
+
+export function notebookMarkdownUrl(notebookId: string): string {
+  return `/api/notebooks/${notebookId}/export.md`;
+}
+
 export function artifactUrl(runId: string, path: string): string {
   const file = path.replace(/^out\//, "").split("/").map((segment) => encodeURIComponent(segment)).join("/");
   return `/api/artifacts/${encodeURIComponent(runId)}/${file}`;

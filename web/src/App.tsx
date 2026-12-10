@@ -20,6 +20,9 @@ import { cn, isWorking } from "./lib/utils";
 import { ActivityPanel } from "./components/ActivityPanel";
 import { ResizeHandle } from "./components/ResizeHandle";
 import { useResizable } from "./lib/useResizable";
+import { CommandPalette } from "./components/CommandPalette";
+import { plainGoal } from "./lib/mentions";
+import { askNotifyPermission } from "./lib/notify";
 
 // One notice slot above the main column. Errors are never swallowed: they land here until dismissed.
 type Notice = { id: number; message: string; tone: "error" | "info"; action?: { label: string; run: () => void }; ttlMs?: number };
@@ -349,6 +352,7 @@ export default function App() {
   };
 
   const start = async (goal: string, datasetIds: string[] = []) => {
+    askNotifyPermission();
     setSending(true);
     try {
       const { id } = await api.createMission(goal, datasetIds, model?.id);
@@ -659,6 +663,7 @@ export default function App() {
                     onRewind: () => rewindForecast(current),
                     rewindBlocked: isWorking(current.status) || current.status === "waiting_user" ? "Rewind is off while Prophet is working. Press Stop first." : null,
                   }}
+                  onFollowUp={(t) => setDraft(`${t}\n\nThis follows my earlier question: ${plainGoal(current.goal)}`)}
                   onEdit={(g, ds) => {
                     setDraft(g);
                     // The files come back as attachments, so the person can see them and send them again.
@@ -753,6 +758,14 @@ export default function App() {
           addAttachments(Array.from(e.target.files ?? []));
           e.target.value = "";
         }}
+      />
+
+      <CommandPalette
+        onOpenForecast={openMission}
+        onOpenNotebook={openNotebook}
+        onNewNotebook={() => void newNotebook()}
+        onNewForecast={newForecast}
+        onOpenSettings={() => setSettingsOpen(true)}
       />
 
       <SettingsModal
