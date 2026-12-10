@@ -617,3 +617,15 @@ same-page guard (fbc635e) and not the EPL repair of 12bcd4f. Reports from this s
   appends it to the contract refusal and to the evaluator's not-met note. Replayed on both stored missions: it yields a call
   with the pack, the scenarios and the fitted probabilities (GOLD 0.049, 0.049, 0.017 judgement plus the 0.114 model scenario).
   Whether the lead sends it is measured in the next rounds.
+
+## Round 20261210-125521 on 12bcd4f: 3 of 4
+
+AURATE, EPL and SPX verified. GOLD 1e5af1f4 partial (`market_probability_traced`, three unverified figures: 4.35%, 107.2, 150).
+Ship-gate count: 0 of 3 (the round lacked the b05175b fixed-call hint). EPL verified live with the 12bcd4f team-probability
+repair: the first EPL answer to pass since the rule-percentage false positives.
+
+- GOLD: "Fed cuts earlier than priced" 0.3 labelled 'market', citing "69% probability Fed funds rate stays above 4.25% at Jan 27".
+  The complement of that contract is 0.31, but the scenario is "earlier than priced", not "at or below 4.25%", so no stored
+  price matches; the refusal is right. This is the same mislabel as the two earlier rounds, from the same Kalshi contract. The
+  next round, on b05175b, is the first with the corrected call in the refusal.
+- Open: the unverified figures 4.35%, 107.2 and 150 were not traced in this round.
