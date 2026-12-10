@@ -1,4 +1,4 @@
-import { isValidElement, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactElement, type ReactNode } from "react";
+import { createContext, isValidElement, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactElement, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -45,6 +45,79 @@ export function escapeCurrency(text: string): string {
 }
 
 const SAFE_URL = /^(https?:|mailto:|#|\/)/i;
+
+// A citation is a link whose text is a number ("[[2]](https://...)" renders as "[2]"). Its source's title and date are in the
+// answer's own Sources list ("2. [Title](https://...), 2026-12-09"), so a hover or focus card can show them without a fetch.
+type SourceInfo = { title: string; date: string | null };
+const SourcesContext = createContext<Map<string, SourceInfo>>(new Map());
+const CITATION_TEXT = /^\[?\d{1,3}\]?$/;
+
+export function sourceTitles(text: string): Map<string, SourceInfo> {
+  const out = new Map<string, SourceInfo>();
+  for (const m of text.matchAll(/\[([^\]\n]+)\]\((https?:[^)\s]+)\)(?:,\s*(\d{4}-\d{2}-\d{2}))?/g)) {
+    const title = m[1].trim();
+    if (CITATION_TEXT.test(title) || out.has(m[2])) continue;
+    out.set(m[2], { title, date: m[3] ?? null });
+  }
+  return out;
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+function Citation({ url, children }: { url: string; children: ReactNode }) {
+  const info = useContext(SourcesContext).get(url);
+  const tip = useId();
+  const n = textOf(children).replace(/[[\]]/g, "");
+  const host = hostOf(url);
+  const card = useRef<HTMLSpanElement>(null);
+  const [shift, setShift] = useState(0);
+  // Keep the card inside the answer column: a citation near either edge would otherwise push half of it out of view.
+  const place = () =>
+    window.requestAnimationFrame(() => {
+      const el = card.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const b = (el.closest("main") ?? document.documentElement).getBoundingClientRect();
+      const delta = r.left < b.left + 8 ? b.left + 8 - r.left : r.right > b.right - 8 ? b.right - 8 - r.right : 0;
+      if (delta) setShift((s) => s + delta);
+    });
+  return (
+    <span className="group/cite relative inline-block" onMouseEnter={place} onFocus={place}>
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-describedby={tip}
+        className="rounded px-0.5 text-[0.85em] font-semibold text-ember-strong no-underline hover:bg-ember/15 focus-visible:outline-2 focus-visible:outline-ember"
+      >
+        [{n}]
+      </a>
+      <span
+        id={tip}
+        ref={card}
+        role="tooltip"
+        style={{ transform: `translateX(calc(-50% + ${shift}px))` }}
+        className={
+          "pointer-events-none invisible absolute bottom-full left-1/2 z-30 mb-1.5 grid w-72 max-w-[80vw] gap-0.5 " +
+          "rounded-md border border-sand-2/30 bg-night-2 p-2.5 text-left text-caption leading-snug opacity-0 shadow-lg transition-opacity " +
+          "group-hover/cite:visible group-hover/cite:opacity-100 group-focus-within/cite:visible group-focus-within/cite:opacity-100"
+        }
+      >
+        <span className="font-semibold text-sand-0 [overflow-wrap:anywhere]">{info?.title ?? `Source ${n}`}</span>
+        <span className="text-sand-2">
+          {host}
+          {info?.date ? ` · ${info.date}` : ""}
+        </span>
+      </span>
+    </span>
+  );
+}
 
 const TEXT = "[overflow-wrap:anywhere]";
 
@@ -246,6 +319,7 @@ const components: Components = {
     const url = href ?? "";
     if (!SAFE_URL.test(url)) return <span>{children}</span>;
     const external = /^https?:/i.test(url);
+    if (external && CITATION_TEXT.test(textOf(children).trim())) return <Citation url={url}>{children}</Citation>;
     return (
       <a
         href={url}
@@ -313,7 +387,9 @@ const components: Components = {
 
 export function Markdown({ text, className = "" }: { text: string; className?: string }) {
   const source = useMemo(() => escapeCurrency(repairFlat(text)), [text]);
+  const sources = useMemo(() => sourceTitles(source), [source]);
   return (
+    <SourcesContext.Provider value={sources}>
     <div className={`grid gap-3.5 text-sand-0 [&_.katex-display]:overflow-x-auto [&_.katex-display]:py-1 ${className}`}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
@@ -323,5 +399,6 @@ export function Markdown({ text, className = "" }: { text: string; className?: s
         {source}
       </ReactMarkdown>
     </div>
+    </SourcesContext.Provider>
   );
 }
