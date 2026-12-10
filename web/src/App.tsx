@@ -726,6 +726,7 @@ export default function App() {
           <div className={cn("border-t border-sand-2/15 bg-night-0 px-4 pt-3 pb-3 sm:px-6")}>
             <div className="mx-auto w-full max-w-3xl">
               <Composer
+                draftKey="quick"
                 onSend={(text) => (quickAnswer && readyDatasetIds().length === 0 ? startQuick(text) : start(text, readyDatasetIds()))}
                 quick={{
                   attachments,

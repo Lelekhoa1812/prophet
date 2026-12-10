@@ -120,8 +120,6 @@ export function NotebookView({
     setRewound(null);
   }, [notebookId]);
 
-  // One question queued while Prophet works. It is sent when the run answers; if the run stops short, asks a question or
-  // fails, it waits here with Send now and Remove, so nothing goes out on top of a run that went wrong.
   // Quick answer (one web search and a cited reply; the notebook's files are not read). Shared with the quick-forecast box.
   const [quickAnswer, setQuickAnswerState] = useState(() => localStorage.getItem("prophet.quickAnswer") === "1");
   const setQuickAnswer = (on: boolean) => {
@@ -132,6 +130,9 @@ export function NotebookView({
   // A saved prompt chosen in the palette goes into this notebook's box.
   useEffect(() => onInsert((text) => setDraft(text)), []);
 
+  // One question queued while Prophet works. It is sent when the run answers; if the run stops short, asks a question or
+  // fails, it waits here with Send now and Remove, so nothing goes out on top of a run that went wrong. While a full run
+  // works, "Tell Prophet now" sends it to that run as a note instead, read at the run's next step.
   // Kept in the browser per notebook, so a reload or a switch to another notebook does not lose it.
   const queueKey = `prophet.queued.${notebookId}`;
   const [queued, setQueuedState] = useState<string | null>(() => localStorage.getItem(queueKey));
@@ -166,7 +167,7 @@ export function NotebookView({
   const working = last !== null && isWorking(last.status);
   const waiting = last?.status === "waiting_user";
   const blockedReason = working
-    ? "Prophet is working. Press Enter to queue your next question, or Stop to interrupt."
+    ? "Prophet is working. Press Enter to queue your next question, then send it now as a note to this run if you like, or Stop to interrupt."
     : waiting
       ? "Answer the question above to continue."
       : null;
@@ -492,6 +493,25 @@ export function NotebookView({
                 <span className="text-sand-2">{working ? "Queued next: " : "Not sent yet: "}</span>
                 {plainGoal(queued)}
               </span>
+              {working && last && last.mode !== "quick" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const text = plainGoal(queued);
+                    setQueued(null);
+                    void api
+                      .addRunNote(last.id, text)
+                      .catch((err) => {
+                        setQueued(queued);
+                        onError(errorMessage(err, "Couldn't send the note. Try again."));
+                      });
+                  }}
+                  title="Prophet reads it at its next step and changes course if it needs to"
+                  className="rounded-md px-2 py-1 font-semibold text-sand-0 underline underline-offset-2 hover:bg-night-1"
+                >
+                  Tell Prophet now
+                </button>
+              )}
               {!working && (
                 <button
                   type="button"
@@ -524,6 +544,7 @@ export function NotebookView({
             </div>
           )}
           <Composer
+            draftKey={`nb.${notebookId}`}
             onSend={send}
             onQueue={queued === null ? setQueued : undefined}
             busy={sending}

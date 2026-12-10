@@ -380,9 +380,12 @@ def create_app(service: MissionService) -> FastAPI:
     @app.get("/api/missions/{mission_id}")
     def get_mission(mission_id: str, after: int = 0, after_step: int | None = None) -> dict:
         try:
-            return service.snapshot(mission_id, after, after_step)
+            snap = service.snapshot(mission_id, after, after_step)
         except KeyError:
             raise HTTPException(404, "no such mission")
+        from prophet_agent.runtime import notes
+        snap["notes"] = notes.for_run(service.store, mission_id)     # mid-run notes from the person, oldest first
+        return snap
 
     @app.post("/api/questions/{question_id}/answer", status_code=202)
     def answer_question(question_id: str, body: AnswerIn) -> dict:
@@ -981,6 +984,34 @@ def create_app(service: MissionService) -> FastAPI:
     @app.get("/api/feedback/summary")
     def feedback_summary() -> dict:
         return chat.feedback_summary(service.store)
+
+    @app.get("/api/missions/{mission_id}/notes")
+    def list_notes(mission_id: str) -> dict:
+        """Notes the person sent to this run while it worked, each with when the planner first read it (null: not yet)."""
+        try:
+            service.store.mission(mission_id)
+        except KeyError:
+            raise HTTPException(404, "no such answer")
+        from prophet_agent.runtime import notes
+        return {"notes": notes.for_run(service.store, mission_id)}
+
+    @app.post("/api/missions/{mission_id}/notes", status_code=201)
+    def add_note(mission_id: str, body: dict = Body(...)) -> dict:
+        """A note for a full run that is working; the planner reads it at its next step. A quick answer has no next step,
+        and a run that ended has none either (409): ask a follow-up instead."""
+        try:
+            mission = service.store.mission(mission_id)
+        except KeyError:
+            raise HTTPException(404, "no such answer")
+        if (mission.get("budget") or {}).get("mode") == "quick":
+            raise HTTPException(409, "A quick answer makes one reply and reads no notes. Ask a follow-up instead.")
+        if mission["status"] not in ("running", "queued", "created"):
+            raise HTTPException(409, "This run is not working any more, so it would not read the note. Ask a follow-up instead.")
+        from prophet_agent.runtime import notes
+        try:
+            return notes.add(service.store, mission_id, body.get("text"))
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
 
     @app.get("/api/missions/{mission_id}/usage")
     def mission_usage(mission_id: str) -> dict:

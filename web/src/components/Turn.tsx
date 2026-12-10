@@ -510,6 +510,16 @@ export function Turn({
           </div>
           <MessageActions text={plainGoal(mission.goal)} checkpoint={checkpoint} />
         </div>
+        {(mission.notes ?? []).map((n) => (
+          <div key={n.id} className="grid max-w-[88%] justify-items-end gap-0.5 sm:max-w-[80%]">
+            <div className="max-w-full rounded-3xl border border-sand-2/30 px-4 py-2 text-caption text-sand-0 [overflow-wrap:anywhere] whitespace-pre-wrap">
+              {n.text}
+            </div>
+            <span className="text-micro text-sand-2">
+              {n.delivered ? "Note read by Prophet" : working ? "Note: Prophet reads it at its next step" : "Note: the run ended before reading it"}
+            </span>
+          </div>
+        ))}
       </div>
 
       <div className="grid gap-4">

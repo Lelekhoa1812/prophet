@@ -2038,9 +2038,12 @@ def _plan_messages(goal: str, tools: dict[str, Tool], history: list[dict], memo:
     from prophet_agent.runtime.capabilities import tool_lines
     listing = tool_lines(tools, history) if "load_tools" in tools else _tool_lines(tools)
     live = _live_context(tools)
+    from prophet_agent.runtime.notes import prompt_block
+    steer = prompt_block()      # notes the person sent mid-run; "" for a run without any, so its prompt is unchanged
     user = (f"Goal:\n{goal}\n\n{context + chr(10) + chr(10) if context else ''}Available tools:\n{listing}\n\n"
             + (f"{live}\n\n" if live else "")
-            + f"{_evidence_block(history, memo)}" + (f"\n\n{budget}" if budget else ""))
+            + f"{_evidence_block(history, memo)}" + (f"\n\n{budget}" if budget else "")
+            + (f"\n\n{steer}" if steer else ""))
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
 

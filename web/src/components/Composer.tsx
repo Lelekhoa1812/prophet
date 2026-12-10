@@ -75,7 +75,11 @@ export function Composer({
   quick,
   footer,
   onQueue,
+  draftKey,
 }: {
+  // Where an unsent message is kept in this browser (per notebook, or one for quick forecasts), so switching away or
+  // reloading does not lose it. Sending or queueing clears it.
+  draftKey?: string;
   onSend: (text: string) => Promise<void> | void;
   // While Prophet works, Enter hands the message here to send when the run ends, instead of refusing it.
   onQueue?: (text: string) => void;
@@ -94,7 +98,9 @@ export function Composer({
   const [sug, setSug] = useState<Sug | null>(null);
   const [active, setActive] = useState(0);
   const [dragging, setDragging] = useState(false);
-  const [doc, setDoc] = useState<Parameters<typeof goalFromDoc>[0]>(() => docFromGoal(initial ?? ""));
+  const draftStore = draftKey ? `prophet.draft.${draftKey}` : null;
+  const startText = initial || (draftStore ? localStorage.getItem(draftStore) : null) || "";
+  const [doc, setDoc] = useState<Parameters<typeof goalFromDoc>[0]>(() => docFromGoal(startText));
   const listId = useId();
   const playbooks = usePlaybooks();
 
@@ -156,7 +162,7 @@ export function Composer({
       Placeholder.configure({ placeholder: () => placeholderRef.current }),
       ...mentionExtensions(host),
     ],
-    content: docFromGoal(initial ?? ""),
+    content: docFromGoal(startText),
     editorProps: {
       attributes: {
         id: "composer",
@@ -180,6 +186,16 @@ export function Composer({
       editor.commands.focus("end");
     }
   }, [initial, editor]);
+
+  const draftText = goalFromDoc(doc).trim();
+  useEffect(() => {
+    if (!draftStore) return;
+    const t = window.setTimeout(() => {
+      if (draftText) localStorage.setItem(draftStore, draftText);
+      else localStorage.removeItem(draftStore);
+    }, 250);
+    return () => window.clearTimeout(t);
+  }, [draftText, draftStore]);
 
   const options = sug?.items ?? [];
   const listOpen = sug !== null && options.length > 0;

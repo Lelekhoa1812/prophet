@@ -98,6 +98,8 @@ class MissionService:
         # Missions a previous process left running would otherwise block their notebook forever.
         self.interrupted_at_start = self.store.interrupt_orphans()
         self._stop = threading.Event()
+        from prophet_agent.runtime import notes
+        notes.attach(self.store)    # the planner reads mid-run notes from this store
         self._sweeper = threading.Thread(target=self._sweep_loop, daemon=True, name="orphan-sweeper")
         self._sweeper.start()
         self._resume_interrupted_sides(self.interrupted_at_start)

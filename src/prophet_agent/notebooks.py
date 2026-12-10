@@ -408,7 +408,8 @@ class Notebooks:
         # The model a question was sent with is kept in its budget; None means the default chain was used.
         return [{"id": r["id"], "seq": r["seq"], "goal": r["goal"], "status": r["status"], "created": r["created"],
                  "updated": r["updated"], "answer": json.loads(r["answer_json"] or "null"),
-                 "model": json.loads(r["budget_json"] or "{}").get("model")} for r in rows]
+                 "model": json.loads(r["budget_json"] or "{}").get("model"),
+                 "mode": json.loads(r["budget_json"] or "{}").get("mode")} for r in rows]
 
     def _turn_agents(self, mission_id: str, seq: int, limit: int = 8) -> str:
         """The sub-agents of an earlier turn with a finished report, by the id a later turn resumes them with (t<seq>.aN)."""

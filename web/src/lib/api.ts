@@ -40,6 +40,8 @@ export type MissionOutcome = {
 
 export type Mission = {
   id: string;
+  // Notes the person sent while the run worked, oldest first (see /api/missions/{id}/notes).
+  notes?: RunNote[];
   // Set when the question was asked inside a notebook; null for a quick forecast.
   notebook_id?: string | null;
   goal: string;
@@ -165,7 +167,10 @@ export type TurnRow = {
   answer: any;
   // The catalog model this question was sent with; null when it used the default chain.
   model?: string | null;
+  // "quick" for a quick answer (one search and one reply); absent for a full run.
+  mode?: string | null;
 };
+export type RunNote = { id: number; ts: number; text: string; delivered: number | null };
 
 export type Notebook = {
   id: string;
@@ -261,6 +266,9 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ goal, ...(model ? { model } : {}) }),
     }),
+  runNotes: (missionId: string) => req<{ notes: RunNote[] }>(`/api/missions/${missionId}/notes`),
+  addRunNote: (missionId: string, text: string) =>
+    req<RunNote>(`/api/missions/${missionId}/notes`, { method: "POST", body: JSON.stringify({ text }) }),
   runUsage: (missionId: string) => req<RunUsage>(`/api/missions/${missionId}/usage`),
   prompts: () => req<{ prompts: SavedPrompt[] }>("/api/prompts"),
   savePrompt: (title: string, body: string) => req<SavedPrompt>("/api/prompts", { method: "POST", body: JSON.stringify({ title, body }) }),
