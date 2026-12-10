@@ -27,6 +27,7 @@ export function CommandPalette({
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
+  const [terms, setTerms] = useState<string[]>([]);
   const [active, setActive] = useState(0);
   const [loading, setLoading] = useState(false);
   const [prompts, setPrompts] = useState<SavedPrompt[]>([]);
@@ -74,7 +75,11 @@ export function CommandPalette({
     const t = window.setTimeout(() => {
       api
         .search(text)
-        .then((r) => live && setHits(r.results))
+        .then((r) => {
+          if (!live) return;
+          setHits(r.results);
+          setTerms(r.terms ?? []);
+        })
         .catch(() => live && setHits([]))
         .finally(() => live && setLoading(false));
     }, 180);
@@ -157,7 +162,9 @@ export function CommandPalette({
               {h.turn ? <span className="text-sand-2"> · {h.turn}</span> : null}
               {h.archived ? <span className="text-sand-2"> · hidden</span> : null}
             </span>
-            <span className="line-clamp-2 text-caption text-sand-1">{h.snippet}</span>
+            <span className="line-clamp-2 text-caption text-sand-1">
+              <Highlighted text={h.snippet} terms={terms} />
+            </span>
           </span>
         </>
       ),
@@ -292,5 +299,26 @@ export function CommandPalette({
         )}
       </div>
     </div>
+  );
+}
+
+// The search words in a result's snippet, marked so the eye finds why it matched.
+function Highlighted({ text, terms }: { text: string; terms: string[] }) {
+  const words = terms.filter((t) => t.length >= 2);
+  if (!words.length) return <>{text}</>;
+  const escaped = words.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const parts = text.split(new RegExp(`(${escaped.join("|")})`, "gi"));
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 === 1 ? (
+          <mark key={i} className="rounded-sm bg-ember/20 px-0.5 text-sand-0">
+            {part}
+          </mark>
+        ) : (
+          part
+        ),
+      )}
+    </>
   );
 }

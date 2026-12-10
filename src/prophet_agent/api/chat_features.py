@@ -38,9 +38,24 @@ def _answer_text(answer: Any) -> str:
     return answer if isinstance(answer, str) else ""
 
 
-def _snippet(text: str, q: str) -> str:
-    flat = " ".join((text or "").split())
-    at = flat.lower().find(q.lower())
+_MD_LINK = re.compile(r"\[((?:[^\[\]]|\[[^\]]*\])*)\]\([^)\s]*\)")
+
+
+def _plain(text: str) -> str:
+    """Markdown as it reads: a link's text without its address ("[[5]](https://...)" is "[5]"), no emphasis, heading or
+    table markers. A snippet is read in a one-line list, where the marks are noise."""
+    text = _MD_LINK.sub(r"\1", text or "")
+    text = re.sub(r"(\*\*|__|`)", "", text)
+    text = re.sub(r"(?m)^\s{0,3}(#{1,6}\s+|[-*]\s+|\|)", "", text)
+    return text.replace(" | ", " · ").replace("|", " ")
+
+
+def _snippet(text: str, q: str | list[str]) -> str:
+    """A window of the text around the first search term it holds (the start of the text when it holds none)."""
+    flat = " ".join(_plain(text).split())
+    terms = [q] if isinstance(q, str) else q
+    hits = [i for i in (flat.lower().find(t.lower()) for t in terms if t) if i >= 0]
+    at = min(hits) if hits else -1
     if at < 0:
         return flat[:SNIPPET_CHARS]
     start = max(0, at - SNIPPET_CHARS // 3)
@@ -48,50 +63,90 @@ def _snippet(text: str, q: str) -> str:
     return ("…" if start else "") + out + ("…" if start + SNIPPET_CHARS < len(flat) else "")
 
 
+_PHRASE = re.compile(r'"([^"]+)"|(\S+)')
+
+
+def search_terms(q: str) -> list[str]:
+    """The words and "quoted phrases" of a search, each at least two characters, at most eight, duplicates dropped."""
+    terms: list[str] = []
+    for m in _PHRASE.finditer(" ".join((q or "").split())[:200]):
+        t = (m.group(1) or m.group(2) or "").strip()
+        if len(t) >= 2 and t.lower() not in (x.lower() for x in terms):
+            terms.append(t)
+    return terms[:8]
+
+
+def _like(term: str) -> str:
+    return "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+def _score(terms: list[str], fields: list[tuple[str, int]]) -> int:
+    """0 unless every term is in some field; otherwise the summed weight of the best field each term is in."""
+    total = 0
+    for t in terms:
+        best = max((w for text, w in fields if t.lower() in (text or "").lower()), default=0)
+        if not best:
+            return 0
+        total += best
+    return total
+
+
 def search(store: Any, q: str, limit: int = SEARCH_LIMIT) -> list[dict]:
-    """Quick forecasts and notebooks whose title, question, answer or instructions contain ``q`` (case ignored), newest
-    first. A notebook question leads to its notebook. Archived items are listed and marked, so nothing is lost to search."""
-    q = " ".join((q or "").split())[:200]
-    if len(q) < 2:
+    """Quick forecasts and notebooks where every word and "quoted phrase" of ``q`` appears (any order, case ignored) in the
+    title, question, answer or notebook instructions. A match in the title ranks above one in the question, and that above
+    one in the answer; newest first among equals. The answer's stored evidence (tool outputs, pages read) is not searched:
+    a word such as "fetch" would match every run. A notebook question leads to its notebook. Archived items are listed and
+    marked, so nothing is lost to search."""
+    terms = search_terms(q)
+    if not terms:
         return []
-    like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-    out: list[dict] = []
-    seen_notebooks: set[str] = set()
+    likes = [_like(t) for t in terms]
+    where = " AND ".join("(COALESCE(goal,'') || ' ' || COALESCE(title,'') || ' ' || COALESCE(answer_json,'')) LIKE ? ESCAPE '\\'"
+                         for _ in terms)
+    nb_where = " AND ".join("(COALESCE(title,'') || ' ' || COALESCE(instructions,'')) LIKE ? ESCAPE '\\'" for _ in terms)
     with store.lock:
         missions = store.conn.execute(
             "SELECT id, notebook_id, goal, COALESCE(title, goal) AS title, answer_json, status, updated, archived "
-            "FROM missions WHERE (goal LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\' OR answer_json LIKE ? ESCAPE '\\') "
-            "ORDER BY updated DESC LIMIT ?", (like, like, like, int(limit) * 3)).fetchall()
+            f"FROM missions WHERE {where} ORDER BY updated DESC LIMIT ?", (*likes, int(limit) * 5)).fetchall()
         notebooks = store.conn.execute(
-            "SELECT id, title, instructions, updated, archived FROM notebooks "
-            "WHERE title LIKE ? ESCAPE '\\' OR instructions LIKE ? ESCAPE '\\' ORDER BY updated DESC LIMIT ?",
-            (like, like, int(limit))).fetchall()
+            f"SELECT id, title, instructions, updated, archived FROM notebooks WHERE {nb_where} ORDER BY updated DESC LIMIT ?",
+            (*likes, int(limit))).fetchall()
         titles = {r["id"]: r["title"] for r in store.conn.execute("SELECT id, title FROM notebooks")}
+    out: list[dict] = []
+    seen_notebooks: set[str] = set()
     for r in notebooks:
+        score = _score(terms, [(r["title"], 3), (r["instructions"], 1)])
+        if not score:
+            continue
         seen_notebooks.add(r["id"])
-        where = r["title"] if q.lower() in (r["title"] or "").lower() else r["instructions"]
+        title_hit = all(t.lower() in (r["title"] or "").lower() for t in terms)
         out.append({"kind": "notebook", "id": r["id"], "notebook_id": r["id"], "title": r["title"],
-                    "snippet": _snippet(where or "", q), "updated": r["updated"], "archived": bool(r["archived"])})
+                    "snippet": _snippet((r["title"] if title_hit else r["instructions"]) or "", terms),
+                    "updated": r["updated"], "archived": bool(r["archived"]), "score": score})
     for r in missions:
         try:
             answer = json.loads(r["answer_json"] or "null")
         except ValueError:
             answer = None
-        text = _answer_text(answer)
-        # The answer's own words show best why it matched; a title match shows the question, not the title again.
-        hay = text if q.lower() in (text or "").lower() else r["goal"]
+        text = _answer_text(answer) or ""
+        score = _score(terms, [(r["title"], 3), (r["goal"], 2), (text, 1)])
+        if not score:
+            continue                 # the terms were only in the stored evidence
+        # The answer's own words show best why it matched; a question match shows the question, not the title again.
+        in_answer = any(t.lower() in text.lower() for t in terms)
+        hay = text if in_answer else r["goal"]
         if r["notebook_id"]:
-            if r["notebook_id"] in seen_notebooks and q.lower() not in (text or "").lower():
+            if r["notebook_id"] in seen_notebooks and not in_answer:
                 continue
             out.append({"kind": "notebook_turn", "id": r["id"], "notebook_id": r["notebook_id"],
                         "title": titles.get(r["notebook_id"]) or "Notebook", "turn": r["title"],
-                        "snippet": _snippet(hay or "", q), "updated": r["updated"], "status": r["status"],
-                        "archived": bool(r["archived"])})
+                        "snippet": _snippet(hay or "", terms), "updated": r["updated"], "status": r["status"],
+                        "archived": bool(r["archived"]), "score": score})
         else:
             out.append({"kind": "forecast", "id": r["id"], "notebook_id": None, "title": r["title"],
-                        "snippet": _snippet(hay or "", q), "updated": r["updated"], "status": r["status"],
-                        "archived": bool(r["archived"])})
-    out.sort(key=lambda x: x["updated"], reverse=True)
+                        "snippet": _snippet(hay or "", terms), "updated": r["updated"], "status": r["status"],
+                        "archived": bool(r["archived"]), "score": score})
+    out.sort(key=lambda x: (x["score"], x["updated"]), reverse=True)
     return out[:limit]
 
 

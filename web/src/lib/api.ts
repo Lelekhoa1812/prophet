@@ -267,7 +267,7 @@ export type RunUsage = {
 export type Suggestions = { suggestions: string[]; source: "rules" | "model" | "none"; pending: boolean };
 
 export const api = {
-  search: (q: string) => req<{ q: string; results: SearchHit[] }>(`/api/search?q=${encodeURIComponent(q)}`),
+  search: (q: string) => req<{ q: string; terms?: string[]; results: SearchHit[] }>(`/api/search?q=${encodeURIComponent(q)}`),
   feedback: (missionId: string) => req<{ feedback: Feedback | null; reasons: string[] }>(`/api/missions/${missionId}/feedback`),
   sendFeedback: (missionId: string, rating: "up" | "down" | "clear", reason = "", note = "") =>
     req<Feedback>(`/api/missions/${missionId}/feedback`, { method: "POST", body: JSON.stringify({ rating, reason, note }) }),

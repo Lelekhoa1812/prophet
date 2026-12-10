@@ -903,7 +903,7 @@ def create_app(service: MissionService) -> FastAPI:
     @app.get("/api/search")
     def search_everything(q: str = "", limit: int = chat.SEARCH_LIMIT) -> dict:
         """Quick forecasts, notebooks and notebook questions whose title, question, answer or instructions contain q."""
-        return {"q": q, "results": chat.search(service.store, q, max(1, min(int(limit), 100)))}
+        return {"q": q, "terms": chat.search_terms(q), "results": chat.search(service.store, q, max(1, min(int(limit), 100)))}
 
     @app.get("/api/missions/{mission_id}/feedback")
     def get_feedback(mission_id: str) -> dict:

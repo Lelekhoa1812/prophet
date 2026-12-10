@@ -247,3 +247,23 @@ def test_quick_answers_do_not_pull_the_full_run_time_down_and_the_overview_count
     store.append_event(stopped, "mission.status", {"status": "interrupted", "reason": "the runtime stopped"})
     store.set_status(stopped, "interrupted")
     assert {"reason": "the runtime stopped", "runs": 1} in chat.overview(store, 30)["failures"]
+
+
+def test_search_matches_every_word_in_any_order_ranks_the_title_first_and_skips_the_evidence(tmp_path):
+    client, service = _client(tmp_path)
+    in_answer = _finished(service, "What moves bullion?", "A forecast for gold centres on $4,469 next quarter.")
+    in_title = _finished(service, "Gold forecast for 2027", "It centres on $4,500.")
+    evidence_only = service.store.create_mission("Forecast copper", {})
+    service.store.set_answer(evidence_only, {"answer": "Copper centres on $11,200.", "status": "completed",
+                                             "evidence": [{"tool": "web_fetch", "result": "gold prices today"}]})
+    body = client.get("/api/search", params={"q": "gold forecast"}).json()
+    assert body["terms"] == ["gold", "forecast"]
+    assert [h["id"] for h in body["results"]] == [in_title, in_answer]           # evidence is not searched
+    assert client.get("/api/search", params={"q": '"forecast for gold"'}).json()["results"][0]["id"] == in_answer
+    assert client.get("/api/search", params={"q": '"gold forecast" bullion'}).json()["results"] == []
+
+
+def test_a_search_snippet_reads_as_plain_text():
+    text = "The yield is **5.01%** [[5]](https://fred.stlouisfed.org/series/dgs10).\n\n**Sources**\n\n5. [FRED](https://fred.org)"
+    snip = chat._snippet(text, ["yield"])
+    assert snip.startswith("The yield is 5.01% [5].") and "http" not in snip and "**" not in snip
