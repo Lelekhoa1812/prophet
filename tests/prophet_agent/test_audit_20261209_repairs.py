@@ -392,6 +392,17 @@ def test_driver_transmission_names_the_numbers_and_evidence_it_could_not_trace()
     assert dq._untraced_text({"untraced_sizes": ["a", "b"]}) == "a, b"       # records without detail keep the old wording
 
 
+
+def test_a_magnitude_with_no_figure_is_named_as_unsized_not_untraced():
+    """Round 20261210-234611 (AURATE): "Not quantified in source" read back as "no figure is not in the text of ..."."""
+    from prophet_agent.runtime import driver_quality as dq
+    t = {"untraced_sizes": ["commodities_energy"],
+         "untraced_detail": [{"family": "commodities_energy", "numbers": [], "size": "Not quantified in source",
+                              "evidence": "https://www.rba.gov.au/publications/smp/2026/nov/"}]}
+    text = dq._untraced_text(t)
+    assert "no figure is not in the text" not in text
+    assert "magnitude 'Not quantified in source' gives no figure" in text and "size another family" in text
+
 def test_the_end_of_horizon_range_is_replaced_not_the_first_step_range(monkeypatch):
     from prophet_agent.runtime import prediction_quality as pq
     monkeypatch.setattr(pq, "_delivered_band", lambda h: (1.747, 7.569))

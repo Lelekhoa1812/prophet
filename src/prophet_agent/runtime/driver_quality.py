@@ -520,7 +520,7 @@ def transmission(history: Any, goal: str = "") -> dict | None:
             "families_countered": sorted({f["family"] for f in counter_ok}),
             "untraced_sizes": [f["family"] for f in good if _size_text(f) and not sized(f, st["texts"])],
             "untraced_detail": [{"family": f["family"], "numbers": _size_numbers(f)[:4],
-                                 "evidence": str(f.get("evidence") or "")[:90]}
+                                 "evidence": str(f.get("evidence") or "")[:90], "size": _size_text(f)[:80]}
                                 for f in good if _size_text(f) and not sized(f, st["texts"])]}
 
 
@@ -533,7 +533,13 @@ def _untraced_text(t: dict) -> str:
         if d["family"] in seen:
             continue
         seen.add(d["family"])
-        nums = ", ".join(d["numbers"]) or "no figure"
+        if not d["numbers"]:
+            # Round 20261210-234611 (AURATE): the record said "Not quantified in source", the check read it as "no figure is not
+            # in the text of ...", and the lead never sized a third family in three more rounds.
+            out.append(f"{d['family']} (its magnitude '{d.get('size') or ''}' gives no figure, so it is not a size; record a size "
+                       "the cited page prints, or size another family from a page that prints one)")
+            continue
+        nums = ", ".join(d["numbers"])
         out.append(f"{d['family']} ({nums} is not in the text of '{d['evidence'] or 'no evidence'}'; give the URL or step of the "
                    "page that prints the size, and a size that page prints)")
     return "; ".join(out) or ", ".join(dict.fromkeys(t["untraced_sizes"]))

@@ -776,3 +776,18 @@ every repair made so far; ship-gate count 0 of 3. Reports from this session did 
   only printed 124.5... is 124.589, the last value of the US dollar broad trade-weighted index (DTWEXBGS) in driver_scan, which
   is not the RBA index and rounds to 124.6. The lead finished three more times with the figure, and the run ended at the
   rejected-finish limit, partial as designed; the refusal also named a "40%" quote that is not a cash rate figure.
+
+## Round 20261210-234611 on 8803ced: 3 of 4
+
+EPL, GOLD and SPX verified (GOLD in 46 minutes, against 87 to 93 in the two rounds before). AURATE 3179e29d
+`partial_unverified` (`blocked_by_check`, `unverified_figures`). The sha predates the GOLD end-value repair (5c5fc38), so the
+round does not count; ship-gate count 0 of 3. Reports from this session did not consult AXION SharePoint.
+
+- AURATE, correct refusal, unchanged: the answer's drivers table gave "ANZ–Roy Morgan index 84.5 (Nov 2026)". No call printed
+  84.5; the tools printed 67.0 (week to 9 December) and 66.7 (week to 23 November), and the lead's own driver_map record said
+  67.0. The figure was written at composition.
+- AURATE, correct block with a misleading message: driver_transmission found 2 of 3 families sized (geopolitics, sentiment). The
+  third record, commodities_energy, gave the magnitude "Not quantified in source", and the check read it back as "no figure is
+  not in the text of 'https://www.rba.gov.au/publications/smp/2026/nov/'". The lead made no further driver_map call in its
+  three remaining evaluation rounds. Repair: a magnitude with no figure is named as unsized, quoting what was written, and the
+  message says to size it from a page that prints one or to size another family.
