@@ -237,3 +237,42 @@ def test_a_question_about_an_earlier_answer_is_searched_by_a_written_query(tmp_p
 def test_the_prompt_asks_for_the_sourced_inputs_of_a_calculation_not_the_result():
     prompt = qa.build_prompt("What is $12,223.50 in Australian dollars?", [], "2026-12-11")
     assert "Do not calculate" in prompt and "give the sourced inputs it needs" in prompt
+
+
+def test_a_stream_cut_before_its_final_message_is_tried_once_more_and_explained(monkeypatch):
+    from prophet_agent.nim import transport
+    from prophet_agent.nim.errors import NimError
+    calls = []
+
+    class Cut:
+        def stream(self, models, msgs, **kw):
+            calls.append(1)
+            yield ("delta", "Gold settled")
+            if len(calls) == 2:
+                yield ("done", type("R", (), {"text": "Gold settled at $4,212.40 [1]."})())
+
+    monkeypatch.setattr(transport, "shared_client", lambda provider: Cut())
+    monkeypatch.setattr(qa, "RETRY_PAUSE_S", 0.0)
+    drafts = []
+    ask = qa.model_asker(None, on_text=drafts.append)
+    assert ask("q") == "Gold settled at $4,212.40 [1]." and len(calls) == 2 and "" in drafts
+    calls.clear(); calls.append(1)                      # every try cut: the second failure is raised and explained
+    class AlwaysCut(Cut):
+        def stream(self, models, msgs, **kw):
+            yield ("delta", "x")
+    monkeypatch.setattr(transport, "shared_client", lambda provider: AlwaysCut())
+    try:
+        qa.model_asker(None, on_text=drafts.append)("q")
+        raise AssertionError("expected a NimError")
+    except NimError as exc:
+        assert "stopped before finishing" in qa.failure_reason(exc)
+
+
+def test_a_figure_from_the_question_is_not_listed_as_unverified():
+    q = "About this passage of the answer: “$12,223.50 per tonne”\n\nWhat is that in Australian dollars?"
+    research = {"sources": [{"url": "https://example.org/fx", "title": "USD to AUD", "date": "2026-12-10",
+                             "passages": [{"text": "1 USD = 1.5266 AUD at 14:58 UTC on 10 December 2026."}]}]}
+    out = qa.compose(q, research, lambda p: "Converting $12,223.50 needs the rate: 1 USD = 1.5266 AUD [1].", "2026-12-11")
+    assert out["status"] == "met" and out["unverified"] == []
+    out = qa.compose(q, research, lambda p: "That is about 18,660 AUD at 1.5266 [1].", "2026-12-11")
+    assert out["unverified"] == ["18,660"]                       # a computed figure is still caught

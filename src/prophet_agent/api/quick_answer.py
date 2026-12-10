@@ -159,7 +159,8 @@ def compose(question: str, research: dict, ask: Callable[[str], str | None], tod
     reply = (ask(build_prompt(question, sources, today)) or "").strip()
     if not reply:
         raise RuntimeError("the model returned no answer")
-    missing = figures_not_in_sources(reply, sources)
+    # A figure the person gave in the question (a quoted passage's "$12,223.50") is theirs, not one the reply made up.
+    missing = figures_not_in_sources(reply, sources + [{"passages": [question]}])
     # Only the sources the reply cites are listed (the search also returns pages it did not use); none cited lists all.
     cited = {int(n) for n in re.findall(r"\[(\d+)\]", reply)}
     if not cited & {s["n"] for s in listed}:
@@ -210,14 +211,18 @@ def model_asker(model: str | None, on_text: Callable[[str], None] | None = None)
             elif kind == "done":
                 reply = value
         if reply is None:
-            raise NimError("stream ended without an answer")
+            raise NimError(STREAM_CUT)
         return reply.text
 
     def ask(prompt: str) -> str | None:
-        from prophet_agent.nim.errors import Exhausted
+        from prophet_agent.nim.errors import Exhausted, NimError
         try:
             return once(prompt)
-        except Exhausted:
+        except NimError as exc:
+            # Live on fr-auto (2026-12-11), two replies in a row ended mid-stream with no final message: treated like a busy
+            # gateway, one more try after a pause.
+            if not isinstance(exc, Exhausted) and str(exc) != STREAM_CUT:
+                raise
             # One more try after a pause: a live fr-auto answer failed on a single gateway 503 that cleared seconds later.
             if on_text is not None:
                 on_text("")
@@ -227,6 +232,7 @@ def model_asker(model: str | None, on_text: Callable[[str], None] | None = None)
 
 
 RETRY_PAUSE_S = 4.0
+STREAM_CUT = "stream ended without an answer"
 
 
 def failure_reason(exc: BaseException) -> str:
@@ -237,6 +243,9 @@ def failure_reason(exc: BaseException) -> str:
     if isinstance(exc, Exhausted):
         return ("The model service did not answer (it was busy or out of quota), even after a second try. Try again in a "
                 "minute, or choose another model.")
+    if str(exc) == STREAM_CUT:
+        return ("The model service stopped before finishing its reply, even after a second try. Try again in a minute, or "
+                "choose another model.")
     if isinstance(exc, RuntimeError) and "no answer" in str(exc):
         return "The model returned an empty reply. Try again, or choose another model."
     return "The quick answer could not be completed. Try again, or send it as a full run."
@@ -319,7 +328,7 @@ def run(store: Any, mission_id: str, question: str, ask: Callable[[str], str | N
         store.set_answer(mission_id, answer)
         store.set_status(mission_id, "completed")
     except Exception as exc:                                       # the person sees a reason, never a stack trace
-        log.warning("quick answer failed: %s", type(exc).__name__)
+        log.warning("quick answer failed: %s: %s", type(exc).__name__, str(exc)[:200])   # transport errors are redacted
         try:
             store.set_answer(mission_id, {"status": "not_met", "mode": QUICK_MODE, "answer": "",
                                           "reason": failure_reason(exc)})
