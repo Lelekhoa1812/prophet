@@ -692,3 +692,16 @@ AURATE, EPL and SPX verified. GOLD e873d2db `blocked_by_check` (`answer_total_wi
 AURATE, EPL, GOLD and SPX all `done_verified` (46 minutes). The sha contains a8db428 but not 483bc0b (the judgement-budget total
 skip made after round 155746), so under the strict rule (a sha with every repair made so far) it does not count: ship-gate count
 0 of 3. The round on 483bc0b is the first that counts. Reports from this session did not consult AXION SharePoint.
+
+## Round 20261210-172853 on 483bc0b: 3 of 4
+
+AURATE, EPL and GOLD verified. SPX 51cd3078 `partial_unverified` (`stalled`, 25 minutes). First round on a sha with every repair
+made so far; ship-gate count 0 of 3. Reports from this session did not consult AXION SharePoint.
+
+- SPX: `official_series` saved `out/series_official.json` (run 39d4bf91). The lead carried it as `out/series_official.json` and
+  opened `in/carried/out/series_official.json` in ten cells (steps 85 to 122). The sandbox mounts a carried file at
+  `in/carried/<file name>`; each cell printed a listing with `in/carried/series_official.json` and the next cell kept the old
+  path, so the stall rule stopped the mission with the series sourced, scanned and never forecast.
+- Repair: a carried file is also mounted at the path its carry item names, `in/carried/out/<file name>`, so the cell runs as
+  written. A second file of the same name keeps only its run-prefixed name, so the carry path never switches to another run's file.
+  The runner accepts `carried/out/<name>` and nothing deeper.

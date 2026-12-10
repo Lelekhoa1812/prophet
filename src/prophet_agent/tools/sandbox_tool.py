@@ -115,6 +115,11 @@ def carried_inputs(carry, inputs: dict[str, Path] | None = None) -> dict[str, Pa
             # "carry one" refusal while the lead tried to read the four analysts' scans together.
             key = f"carried/{item['run_id'][:8]}_{target.name}"
         mounted[key] = target
+        # Round 20261210-172853 (SPX): the lead carried out/series_official.json and opened in/carried/out/series_official.json
+        # in ten cells; each printed a listing with in/carried/series_official.json and the next cell repeated the path, so the
+        # mission stopped as a stall. The carried file is also mounted at the path the carry item names.
+        if rel.startswith(f"{OUT_DIR}/") and rel.count("/") == 1:
+            mounted.setdefault(f"carried/{rel}", target)
     return mounted
 
 
@@ -173,7 +178,8 @@ def make_run(datasets: dict[str, Path] | None = None):
                "outputs": d["outputs"], "memory_limit_enforced": d["memory_limit_enforced"]}
         if not d["ok"] and "FileNotFoundError" in (d["stderr"] or ""):
             out["mounted_from"] = _mounted_sources(inputs)
-        renamed = {f"in/{k}": f"{v.parent.parent.name}/out/{v.name}" for k, v in carried.items() if k != f"carried/{v.name}"}
+        renamed = {f"in/{k}": f"{v.parent.parent.name}/out/{v.name}" for k, v in carried.items()
+                   if k not in (f"carried/{v.name}", f"carried/{OUT_DIR}/{v.name}")}
         if renamed:
             out["carried_as"] = renamed
         return out

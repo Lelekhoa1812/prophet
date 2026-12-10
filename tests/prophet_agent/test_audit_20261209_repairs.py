@@ -582,3 +582,21 @@ def test_a_judgement_budget_percentage_is_not_a_claimed_total():
     line = "- Judgement probabilities are **capped at 6.8% each** (total judgement budget 25%) because no scored record exists."
     assert grounding.claimed_totals(line) == []
     assert grounding.claimed_totals("The total gold sold over the year is 4,200 tonnes.")      # a real total claim still counts
+
+
+def test_a_carried_file_opens_at_the_carry_path_as_well_as_by_its_name():
+    """Round 20261210-172853 (SPX): ten cells opened in/carried/out/series_official.json after carrying out/series_official.json."""
+    import uuid
+
+    from prophet_agent.tools.sandbox_tool import sandbox_python_tool
+
+    tool = sandbox_python_tool()
+    first = tool.fn({"code": "import json\njson.dump({'ok': 1}, open('out/series_official.json', 'w'))\n"}, uuid.uuid4().hex)
+    assert first["ok"], first["stderr"]
+    carry = [{"run_id": first["run_id"], "file": "out/series_official.json"}]
+    code = ("import json\nprint(json.load(open('in/carried/out/series_official.json'))['ok'], "
+            "json.load(open('in/carried/series_official.json'))['ok'])\n")
+    second = tool.fn({"code": code, "carry": carry}, uuid.uuid4().hex)
+    assert second["ok"], second["stderr"]
+    assert second["stdout"].strip() == "1 1"
+    assert "carried_as" not in second

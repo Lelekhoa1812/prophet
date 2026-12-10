@@ -45,9 +45,13 @@ def test_two_carried_files_with_one_name_are_both_mounted_and_neither_overwrites
         (tmp_path / run / "out" / "series.json").write_text("{}")
     monkeypatch.setattr(st, "SANDBOX_ROOT", tmp_path)
     both = st.carried_inputs([{"run_id": run_a, "file": "out/series.json"}, {"run_id": run_b, "file": "out/series.json"}])
+    # The first file is also at its carry path, carried/out/series.json (round 20261210-172853, SPX); the second keeps
+    # only its prefixed name, so the carry path never switches to another run's file.
     assert both == {"carried/series.json": tmp_path / run_a / "out" / "series.json",
+                    "carried/out/series.json": tmp_path / run_a / "out" / "series.json",
                     "carried/bbbbbbbb_series.json": tmp_path / run_b / "out" / "series.json"}
-    assert list(st.carried_inputs([{"run_id": run_a, "file": "out/series.json"}])) == ["carried/series.json"]
+    assert list(st.carried_inputs([{"run_id": run_a, "file": "out/series.json"}])) == ["carried/series.json",
+                                                                                        "carried/out/series.json"]
 
 
 def test_the_scan_reads_day_first_dates_as_day_first_and_flags_the_ambiguous():

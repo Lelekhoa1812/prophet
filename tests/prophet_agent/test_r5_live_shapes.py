@@ -44,4 +44,6 @@ def runs(tmp_path, monkeypatch):
 
 def test_two_files_with_the_same_name_are_both_mounted(runs):
     m = sandbox_tool.carried_inputs([{"run_id": r, "file": "out/scan.json"} for r in runs])
-    assert set(m) == {"carried/scan.json", "carried/22222222_scan.json"}
+    # carried/out/scan.json is the first file's carry path (round 20261210-172853, SPX), not a third file.
+    assert set(m) == {"carried/scan.json", "carried/out/scan.json", "carried/22222222_scan.json"}
+    assert m["carried/out/scan.json"] == m["carried/scan.json"]

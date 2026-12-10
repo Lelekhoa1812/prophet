@@ -617,8 +617,10 @@ def run_python(code: str, *, timeout_s: int = 20, mem_mb: int = 1024, file_mb: i
                                                 "globals().update({k: v for k, v in vars(_m).items() if not k.startswith('__')})\n")
     for name, src in (inputs or {}).items():
         parts = name.split("/")
-        if name.startswith(".") or len(parts) > 2 or (len(parts) == 2 and parts[0] not in ("derived", "carried")) or not parts[-1]:
-            raise ValueError("input names are plain file names, or derived/<name> or carried/<name> for earlier results")
+        nested_ok = (len(parts) == 2 and parts[0] in ("derived", "carried")) or (len(parts) == 3 and parts[:2] == ["carried", "out"])
+        if name.startswith(".") or (len(parts) > 1 and not nested_ok) or not parts[-1]:
+            raise ValueError("input names are plain file names, or derived/<name>, carried/<name> or carried/out/<name> for "
+                             "earlier results")
         (wd / IN_DIR / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, wd / IN_DIR / name)
     for name, data in (files or {}).items():
