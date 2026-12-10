@@ -55,3 +55,9 @@ export function formatNumber(v: number): string {
   if (a >= 1) return v.toFixed(2);
   return v.toPrecision(3);
 }
+
+// A checklist item as the person reads it. The runtime's items end with the tool hint the planner needs, such as
+// "(sandbox_python or inspect_data)"; that hint is for the model, so the console leaves it off.
+export function readableStep(item: string): string {
+  return item.replace(/\s*\([^()]*\)\s*$/, "").trim();
+}

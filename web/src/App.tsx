@@ -352,11 +352,11 @@ export default function App() {
     }
   };
 
-  const start = async (goal: string, datasetIds: string[] = []) => {
+  const start = async (goal: string, datasetIds: string[] = [], modelId?: string) => {
     askNotifyPermission();
     setSending(true);
     try {
-      const { id } = await api.createMission(goal, datasetIds, model?.id);
+      const { id } = await api.createMission(goal, datasetIds, modelId ?? model?.id);
       stick.current = true;
       setSelectedNotebookId(null);
       setSelectedId(id);
@@ -664,6 +664,12 @@ export default function App() {
                     onRewind: () => rewindForecast(current),
                     rewindBlocked: isWorking(current.status) || current.status === "waiting_user" ? "Rewind is off while Prophet is working. Press Stop first." : null,
                   }}
+                  models={catalog.selectable}
+                  onRerun={(modelId) =>
+                    void start(current.goal, (current.datasets ?? []).map((d) => d.id), modelId).catch((err) =>
+                      showError(errorMessage(err, "Couldn't start the forecast. Try again.")),
+                    )
+                  }
                   onFollowUp={(t) => setDraft(`${t}\n\nThis follows my earlier question: ${plainGoal(current.goal)}`)}
                   onEdit={(g, ds) => {
                     setDraft(g);

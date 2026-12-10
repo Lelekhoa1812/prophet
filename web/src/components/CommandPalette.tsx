@@ -1,6 +1,6 @@
-import { BookOpen, Keyboard, LineChart, MessageSquare, Moon, Plus, Search, Settings } from "lucide-react";
+import { BookOpen, Keyboard, LineChart, ScrollText, MessageSquare, Moon, Plus, Search, Settings } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, type SearchHit } from "../lib/api";
+import { api, auditUrl, type SearchHit } from "../lib/api";
 import { toggleTheme } from "../lib/theme";
 import { cn } from "../lib/utils";
 import { OPEN_SHORTCUTS_EVENT } from "./ShortcutSheet";
@@ -90,6 +90,13 @@ export function CommandPalette({
         hint: "Help",
         icon: <Keyboard aria-hidden="true" className="size-4" />,
         run: () => window.dispatchEvent(new Event(OPEN_SHORTCUTS_EVENT)),
+      },
+      {
+        id: "audit",
+        label: "Download the audit log (last 30 days, CSV)",
+        hint: "Export",
+        icon: <ScrollText aria-hidden="true" className="size-4" />,
+        run: () => window.open(auditUrl(Date.now() / 1000 - 30 * 86400), "_blank", "noopener"),
       },
       { id: "theme", label: "Switch light or dark theme", hint: "View", icon: <Moon aria-hidden="true" className="size-4" />, run: () => void toggleTheme() },
     ],

@@ -152,6 +152,15 @@ DIRECT: tuple[tuple[re.Pattern[str], dict], ...] = (
      {"source": "market_benchmark", "frequency": "D",
       "what": "RBA F1: the cash rate target by day, its decisions, and the path the bank bill curve implies",
       "call": {"tool": "market_benchmark", "args": {"kind": "au_cash_rate"}}}),
+    # Console run 2026-12-10 (FreeRouter): "Australian unemployment rate" ranked CSO EB014 first, an Irish census table of
+    # Australian nationals living in Ireland that ends in 2016; the planner downloaded it as the Australian series.
+    (re.compile(r"\b(?:australia\w*|aus)\b.*\b(?:unemploy\w*|jobless\w*|labour force|labor force)|"
+                r"\b(?:unemploy\w*|jobless\w*)\b.*\baustralia\w*", re.I),
+     {"source": "abs_sdmx", "frequency": "M",
+      "what": "ABS Labour Force: Australia's monthly unemployment rate, per cent, seasonally adjusted, February 1978 to the "
+              "latest release",
+      "call": {"tool": "download_open_data", "args": {"source": "abs_sdmx", "params": {"flow": "ABS,LF,1.0.0",
+                                                                                         "key": "M13.3.1599.20.AUS.M"}}}}),
     (re.compile(r"\b(top[- ]?(?:5|10|ten|five) weight|index concentration|concentration of the s&p|s&p 500 (?:top|largest|weights?|constituents|holdings)|"
                 r"magnificent seven weight|mega[- ]cap weight)", re.I),
      {"source": "spy_holdings", "frequency": "D",

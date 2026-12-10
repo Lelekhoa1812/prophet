@@ -13,7 +13,10 @@ import { PanelTable } from "./PanelTable";
 import { ImagePreview, Results, isImagePath } from "./Results";
 import { AnswerFeedback } from "./AnswerFeedback";
 import { FollowUps } from "./FollowUps";
+import { CompareRuns } from "./CompareRuns";
 import { notifyDone } from "../lib/notify";
+import { readableStep } from "../lib/format";
+import { recordedModelOf, type SelectableModel } from "../lib/useModels";
 import { runTimeSentence, useRunTime } from "../lib/useRunTime";
 
 // The range measured on the panel runs (API.md), shown until this server has finished three runs of its own.
@@ -354,6 +357,8 @@ export function Turn({
   checkpoint,
   onFollowUp,
   showFollowUps = true,
+  models,
+  onRerun,
 }: {
   mission: Mission;
   tools: Record<string, ToolInfo>;
@@ -368,6 +373,9 @@ export function Turn({
   onFollowUp?: (text: string) => void;
   // Only the newest answer in a conversation shows suggestions.
   showFollowUps?: boolean;
+  // Ask the same question again on another model, as a new run, to check how much the answer depends on the model.
+  models?: SelectableModel[];
+  onRerun?: (modelId: string) => void;
 }) {
   const working = isWorking(mission.status);
   const steps = buildSteps(mission, tools);
@@ -472,7 +480,7 @@ export function Turn({
             {mission.progress && mission.progress.checklist_total > 0 && (
               <>
                 {mission.progress.checklist_done} of {mission.progress.checklist_total} checks done
-                {mission.progress.next ? `. Next: ${mission.progress.next}` : ""}.{" "}
+                {mission.progress.next ? `. Next: ${readableStep(mission.progress.next)}` : ""}.{" "}
               </>
             )}
             {runTimeSentence(runTime, MEASURED_RUN_TIME)}
@@ -552,7 +560,16 @@ export function Turn({
 
         {text && <AnswerActions text={text} seconds={Math.max(0, (mission.events[mission.events.length - 1]?.ts ?? startedAt) - startedAt)} />}
 
-        {text && !working && <AnswerFeedback missionId={mission.id} />}
+        {text && !working && (
+          <AnswerFeedback
+            missionId={mission.id}
+            rerun={models && onRerun ? { models, current: recordedModelOf(mission.budget), onRun: onRerun } : undefined}
+          />
+        )}
+
+        {text && !working && models && (
+          <CompareRuns missionId={mission.id} answer={text} model={recordedModelOf(mission.budget)} models={models} refreshKey={mission.status} />
+        )}
 
         {text && !working && onFollowUp && showFollowUps && <FollowUps missionId={mission.id} onPick={onFollowUp} />}
 

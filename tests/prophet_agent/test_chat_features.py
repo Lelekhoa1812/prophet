@@ -132,3 +132,54 @@ def test_needs_you_lists_only_waiting_runs_that_are_not_hidden(tmp_path):
     done = store.create_mission("done", {})
     store.set_status(done, "completed")
     assert [r["id"] for r in chat.needs_you(store)] == [waiting]
+
+
+def test_audit_export_filters_by_time_mission_and_kind_and_writes_csv(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from prophet_agent.api import chat_features as chat
+    from prophet_agent.runtime.store import Store
+
+    store = Store(str(tmp_path / "t.sqlite"))
+    a = store.create_mission("first", {})
+    b = store.create_mission("second", {})
+    store.append_event(a, "note", {"text": "a, with a comma"})
+    store.append_event(b, "note", {"text": "b"})
+    rows = chat.audit_events(store, mission_id=a, kinds=["note"])
+    assert [r["payload"] for r in rows] == [{"text": "a, with a comma"}] and rows[0]["at"].endswith("Z")
+    assert chat.audit_events(store, since=10**12) == []
+    csv_text = chat.audit_csv(rows)
+    assert csv_text.splitlines()[0] == "at,ts,mission_id,notebook_id,seq,kind,payload"
+    assert '"{""text"":""a, with a comma""}"' in csv_text
+
+    from prophet_agent.api.app import create_app
+    from prophet_agent.api.service import MissionService
+    from prophet_agent.tools import default_tools
+
+    # No mission runs here, so the brain factory is never called.
+    service = MissionService(tmp_path / "api.sqlite", lambda model=None: None, default_tools())
+    a = service.store.create_mission("first", {})
+    b = service.store.create_mission("second", {})
+    service.store.append_event(a, "note", {"text": "a"})
+    service.store.append_event(b, "note", {"text": "b"})
+    client = TestClient(create_app(service), base_url="http://127.0.0.1:8000")
+    res = client.get("/api/audit/events", params={"mission_id": b, "format": "csv"})
+    assert res.status_code == 200 and "attachment" in res.headers["content-disposition"] and res.text.count("\n") >= 2
+    assert client.get("/api/audit/events", params={"format": "xml"}).status_code == 422
+    body = client.get("/api/audit/events", params=[("kind", "note"), ("mission_id", a)]).json()
+    assert body["count"] == 1
+
+
+def test_same_question_matches_words_in_the_same_place_only(tmp_path):
+    from prophet_agent.api import chat_features as chat
+    from prophet_agent.runtime.store import Store
+
+    store = Store(str(tmp_path / "t.sqlite"))
+    first = store.create_mission("Forecast gold  for next year", {"model": "fr-fast"})
+    again = store.create_mission("forecast gold for next year", {"model": "fr-auto"})
+    store.set_answer(again, {"status": "met", "answer": "Synthetic test answer."})
+    store.create_mission("Forecast silver for next year", {})
+    runs = chat.same_question(store, first)
+    assert [(r["id"], r["model"], r["answer"]) for r in runs] == [(again, "fr-auto", "Synthetic test answer.")]
+    assert [r["id"] for r in chat.same_question(store, again)] == [first]
+

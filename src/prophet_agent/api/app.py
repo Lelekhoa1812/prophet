@@ -11,11 +11,12 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from contextlib import asynccontextmanager
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
-from fastapi import Body, FastAPI, HTTPException, Request
+from fastapi import Body, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -901,6 +902,28 @@ def create_app(service: MissionService) -> FastAPI:
     def needs_you() -> dict:
         """Runs waiting for the person's answer, quick forecasts and notebook questions alike."""
         return {"items": chat.needs_you(service.store)}
+
+    @app.get("/api/audit/events")
+    def audit_export(since: float | None = None, until: float | None = None, mission_id: str | None = None,
+                     kind: list[str] | None = Query(default=None), format: str = "json", limit: int = chat.AUDIT_MAX_ROWS):
+        """The event log between two Unix times (since inclusive, until exclusive), as a JSON or CSV download."""
+        if format not in ("json", "csv"):
+            raise HTTPException(422, "format must be json or csv")
+        rows = chat.audit_events(service.store, since, until, mission_id, kind, limit)
+        stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
+        if format == "csv":
+            return Response(chat.audit_csv(rows), media_type="text/csv; charset=utf-8",
+                            headers={"Content-Disposition": f'attachment; filename="prophet-audit-{stamp}.csv"'})
+        return Response(json.dumps({"count": len(rows), "events": rows}, ensure_ascii=False), media_type="application/json",
+                        headers={"Content-Disposition": f'attachment; filename="prophet-audit-{stamp}.json"'})
+
+    @app.get("/api/missions/{mission_id}/same-question")
+    def same_question(mission_id: str) -> dict:
+        """Other runs of the same question in the same place, newest first, with their model and answer text."""
+        try:
+            return {"runs": chat.same_question(service.store, mission_id)}
+        except KeyError:
+            raise HTTPException(404, "no such run")
 
     @app.get("/api/feedback/summary")
     def feedback_summary() -> dict:

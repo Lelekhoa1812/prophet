@@ -1,14 +1,22 @@
-import { FileDown, ThumbsDown, ThumbsUp } from "lucide-react";
+import { FileDown, Repeat, ThumbsDown, ThumbsUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, missionMarkdownUrl, type Feedback } from "../lib/api";
 import { cn } from "../lib/utils";
+import type { SelectableModel } from "../lib/useModels";
 import { IconButton } from "./ui";
 
 const DOWN_REASONS = ["wrong figure", "missed the question", "too long", "too vague", "slow", "other"];
 
 // Rate a finished answer (thumbs up or down, with a reason for down) and take it away as Markdown. The rating is stored
 // against the answer, so the usage view can show what people found wrong. Pressing the same thumb again clears it.
-export function AnswerFeedback({ missionId }: { missionId: string }) {
+export function AnswerFeedback({
+  missionId,
+  rerun,
+}: {
+  missionId: string;
+  // Run the same question again on another model, as a new run beside this one.
+  rerun?: { models: SelectableModel[]; current: string | null; onRun: (modelId: string) => void };
+}) {
   const [current, setCurrent] = useState<Feedback | null>(null);
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState("");
@@ -61,6 +69,30 @@ export function AnswerFeedback({ missionId }: { missionId: string }) {
         >
           <FileDown aria-hidden="true" className="size-4" />
         </a>
+        {rerun && rerun.models.some((m) => m.id !== rerun.current) && (
+          <label className="ml-1 inline-flex items-center gap-1.5 text-caption text-sand-1">
+            <Repeat aria-hidden="true" className="size-4" />
+            <span className="sr-only">Run this question again on another model</span>
+            <select
+              value=""
+              onChange={(e) => e.target.value && rerun.onRun(e.target.value)}
+              className="max-w-48 rounded-md border border-sand-2/30 bg-night-1 px-2 py-1 text-caption text-sand-0"
+            >
+              <option value="">Run again with…</option>
+              {[...new Set(rerun.models.map((m) => m.providerLabel))].map((provider) => (
+                <optgroup key={provider} label={provider}>
+                  {rerun.models
+                    .filter((m) => m.providerLabel === provider && m.id !== rerun.current)
+                    .map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.label}
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+        )}
         <span role="status" className="ml-1 text-caption text-sand-2">
           {saved}
         </span>

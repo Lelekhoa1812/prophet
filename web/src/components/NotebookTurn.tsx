@@ -3,6 +3,7 @@ import { api, type ArtifactRun, type ToolInfo } from "../lib/api";
 import { useMission } from "../lib/useMission";
 import type { Checkpoint } from "./MessageActions";
 import { Turn } from "./Turn";
+import type { SelectableModel } from "../lib/useModels";
 import { Spinner } from "./ui";
 
 // One question in a notebook. It is a mission: the same live view as a one-off forecast, loaded by its id.
@@ -14,6 +15,8 @@ export function NotebookTurn({
   checkpoint,
   onFollowUp,
   showFollowUps = true,
+  models,
+  onRerun,
 }: {
   missionId: string;
   tools: Record<string, ToolInfo>;
@@ -22,6 +25,8 @@ export function NotebookTurn({
   checkpoint?: Checkpoint;
   onFollowUp?: (text: string) => void;
   showFollowUps?: boolean;
+  models?: SelectableModel[];
+  onRerun?: (modelId: string) => void;
 }) {
   const { mission, error, refresh } = useMission(missionId);
   const [runs, setRuns] = useState<ArtifactRun[]>([]);
@@ -46,5 +51,6 @@ export function NotebookTurn({
     );
   }
   return <Turn mission={mission} tools={tools} runs={runs} onAnswered={refresh} onRetry={onRetry} onEdit={onEdit} checkpoint={checkpoint}
-    onFollowUp={onFollowUp} showFollowUps={showFollowUps} />;
+    onFollowUp={onFollowUp} showFollowUps={showFollowUps}
+    models={models} onRerun={onRerun} />;
 }

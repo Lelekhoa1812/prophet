@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { isRunning, useActivity, type ActivityTarget, type AgentRow, type CodeRun, type FileGroup, type OutputFile } from "../lib/activity";
-import { formatDuration, humanise } from "../lib/format";
+import { formatDuration, humanise, readableStep } from "../lib/format";
 import { cn, formatBytes } from "../lib/utils";
 import { AgentSessionView } from "./AgentSession";
 import { IconButton, Spinner } from "./ui";
@@ -242,7 +242,7 @@ export function ActivityPanel({ target, onClose }: { target: ActivityTarget | nu
                       {main.tool_calls != null && ` · ${main.tool_calls} tool calls`}
                       {main.elapsed_s != null && ` · ${formatDuration(main.elapsed_s)}`}
                     </p>
-                    {isRunning(main.status) && main.next && <p className="mt-0.5 text-micro text-sand-1">Next: {main.next}</p>}
+                    {isRunning(main.status) && main.next && <p className="mt-0.5 text-micro text-sand-1">Next: {readableStep(main.next)}</p>}
                   </div>
                 </div>
               ) : (

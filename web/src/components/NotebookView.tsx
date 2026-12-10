@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, FileText, SlidersHorizontal, Upload, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, FileText, ListPlus, SlidersHorizontal, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { api, datasetFileUrl, notebookDataUrl, notebookMarkdownUrl, type RewindResult, type Source, type ToolInfo } from "../lib/api";
 import { clearDraft, offerDraft, peekDraft } from "../lib/checkpoint";
@@ -12,6 +12,7 @@ import { cn, isWorking } from "../lib/utils";
 import { Composer } from "./Composer";
 import { ComposerControls } from "./ComposerControls";
 import { NotebookTurn } from "./NotebookTurn";
+import { plainGoal } from "../lib/mentions";
 import { askNotifyPermission } from "../lib/notify";
 import { ImagePreview, isImagePath } from "./Results";
 import { SharingPanel } from "./SharingPanel";
@@ -117,6 +118,23 @@ export function NotebookView({
     setRewound(null);
   }, [notebookId]);
 
+  // One question queued while Prophet works. It is sent when the run answers; if the run stops short, asks a question or
+  // fails, it waits here with Send now and Remove, so nothing goes out on top of a run that went wrong.
+  const [queued, setQueued] = useState<string | null>(null);
+  useEffect(() => setQueued(null), [notebookId]);
+  const lastStatus = notebook?.turns[notebook.turns.length - 1]?.status ?? null;
+  useEffect(() => {
+    if (queued === null || lastStatus !== "completed" || sending) return;
+    const text = queued;
+    setQueued(null);
+    void send(text).catch((err) => {
+      setQueued(text);
+      onError(errorMessage(err, "Couldn't send your queued question. Try again."));
+    });
+    // send is recreated each render; the status change is what should trigger this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queued, lastStatus, sending]);
+
   if (!notebook) {
     return (
       <p role="status" className="flex items-center gap-2 px-6 py-8 text-base text-sand-1">
@@ -129,7 +147,7 @@ export function NotebookView({
   const working = last !== null && isWorking(last.status);
   const waiting = last?.status === "waiting_user";
   const blockedReason = working
-    ? "Prophet is working. Press Stop to interrupt it."
+    ? "Prophet is working. Press Enter to queue your next question, or Stop to interrupt."
     : waiting
       ? "Answer the question above to continue."
       : null;
@@ -140,7 +158,7 @@ export function NotebookView({
 
   // The composer keeps the draft until the send succeeds; a failure stays visible in the composer (thrown) and the
   // retry path from a question card reports through the notice slot.
-  async function send(goal: string) {
+  async function send(goal: string, modelId?: string) {
     askNotifyPermission();
     const aside = sideTask(goal) !== null;
     setSending(true);
@@ -153,7 +171,7 @@ export function NotebookView({
         sideRequest.current = null;
         setSideNonce((n) => n + 1);
       } else {
-        await api.createTurn(notebookId, goal, model?.id);
+        await api.createTurn(notebookId, goal, modelId ?? model?.id);
       }
     } catch (err) {
       throw new Error(errorMessage(err, "Couldn't send that. Try again."));
@@ -411,6 +429,8 @@ export function NotebookView({
                     missionId={t.id}
                     tools={tools}
                     onFollowUp={setDraft}
+                    models={models}
+                    onRerun={(modelId) => void send(t.goal, modelId).catch((err) => onError(errorMessage(err, "Couldn't send that. Try again.")))}
                     showFollowUps={i === notebook.turns.length - 1}
                     onRetry={(goal) => void send(goal).catch((err) => onError(errorMessage(err, "Couldn't send that. Try again.")))}
                     onEdit={setDraft}
@@ -443,8 +463,47 @@ export function NotebookView({
               </button>
             </p>
           )}
+          {queued !== null && (
+            <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-sand-2/30 bg-night-2 px-3 py-2 text-caption">
+              <ListPlus aria-hidden="true" className="size-4 shrink-0 text-sand-2" />
+              <span className="min-w-0 flex-1 truncate text-sand-0">
+                <span className="text-sand-2">{working ? "Queued next: " : "Not sent yet: "}</span>
+                {plainGoal(queued)}
+              </span>
+              {!working && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const text = queued;
+                    setQueued(null);
+                    void send(text).catch((err) => {
+                      setQueued(text);
+                      onError(errorMessage(err, "Couldn't send that. Try again."));
+                    });
+                  }}
+                  className="rounded-md px-2 py-1 font-semibold text-sand-0 underline underline-offset-2 hover:bg-night-1"
+                >
+                  Send now
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setDraft(queued);
+                  setQueued(null);
+                }}
+                className="rounded-md px-2 py-1 text-sand-1 underline underline-offset-2 hover:bg-night-1"
+              >
+                Edit
+              </button>
+              <button type="button" onClick={() => setQueued(null)} className="rounded-md px-2 py-1 text-sand-1 underline underline-offset-2 hover:bg-night-1">
+                Remove
+              </button>
+            </div>
+          )}
           <Composer
             onSend={send}
+            onQueue={queued === null ? setQueued : undefined}
             busy={sending}
             blockedReason={blockedReason}
             initial={draft}

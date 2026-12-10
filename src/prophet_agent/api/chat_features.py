@@ -331,3 +331,88 @@ def needs_you(store: Any) -> list[dict]:
             "WHERE m.status = 'waiting_user' AND COALESCE(m.archived, 0) = 0 ORDER BY m.updated DESC LIMIT 50").fetchall()
     return [{"id": r["id"], "notebook_id": r["notebook_id"], "title": r["title"], "notebook_title": r["notebook_title"],
              "updated": r["updated"]} for r in rows]
+
+
+# Audit export: the event log between two times, as JSON lines or CSV, for review outside the console. Every event the
+# runtime wrote is included with its mission and kind; payloads are the stored ones (keys are never written to the log).
+AUDIT_MAX_ROWS = 50_000
+
+
+def audit_events(store: Any, since: float | None = None, until: float | None = None, mission_id: str | None = None,
+                 kinds: list[str] | None = None, limit: int = AUDIT_MAX_ROWS) -> list[dict]:
+    where, args = [], []
+    if since is not None:
+        where.append("e.ts >= ?"); args.append(float(since))
+    if until is not None:
+        where.append("e.ts < ?"); args.append(float(until))
+    if mission_id:
+        where.append("e.mission_id = ?"); args.append(mission_id)
+    if kinds:
+        where.append(f"e.kind IN ({','.join('?' * len(kinds))})"); args.extend(kinds)
+    sql = ("SELECT e.seq, e.mission_id, m.notebook_id, e.kind, e.ts, e.payload_json FROM events e "
+           "LEFT JOIN missions m ON m.id = e.mission_id" + (" WHERE " + " AND ".join(where) if where else "")
+           + " ORDER BY e.ts, e.mission_id, e.seq LIMIT ?")
+    with store.lock:
+        rows = store.conn.execute(sql, (*args, max(1, min(int(limit), AUDIT_MAX_ROWS)))).fetchall()
+    out = []
+    for r in rows:
+        try:
+            payload = json.loads(r["payload_json"] or "null")
+        except ValueError:
+            payload = r["payload_json"]
+        out.append({"ts": r["ts"], "at": _iso(r["ts"]), "mission_id": r["mission_id"], "notebook_id": r["notebook_id"],
+                    "seq": r["seq"], "kind": r["kind"], "payload": payload})
+    return out
+
+
+def _iso(ts: Any) -> str:
+    try:
+        return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(ts)))
+    except (TypeError, ValueError, OverflowError):
+        return ""
+
+
+def audit_csv(rows: list[dict]) -> str:
+    import csv
+    import io
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["at", "ts", "mission_id", "notebook_id", "seq", "kind", "payload"])
+    for r in rows:
+        w.writerow([r["at"], r["ts"], r["mission_id"], r["notebook_id"] or "", r["seq"], r["kind"],
+                    json.dumps(r["payload"], ensure_ascii=False, separators=(",", ":"))])
+    return buf.getvalue()
+
+
+# Runs of the same question: the same words (case and spacing ignored) in the same place (both quick forecasts, or the
+# same notebook). "Run again with another model" makes these, and the console offers them side by side.
+def _norm_goal(goal: str) -> str:
+    return " ".join((goal or "").lower().split())
+
+
+def same_question(store: Any, mission_id: str, limit: int = 10) -> list[dict]:
+    m = store.mission(mission_id)
+    key = _norm_goal(m.get("goal", ""))
+    nb = m.get("notebook_id")
+    with store.lock:
+        rows = store.conn.execute(
+            "SELECT id, goal, status, created, budget_json, answer_json FROM missions WHERE id != ? AND archived = 0 AND "
+            + ("notebook_id = ?" if nb else "notebook_id IS NULL") + " ORDER BY created DESC LIMIT 500",
+            (mission_id, nb) if nb else (mission_id,)).fetchall()
+    out = []
+    for r in rows:
+        if _norm_goal(r["goal"]) != key:
+            continue
+        try:
+            budget = json.loads(r["budget_json"] or "{}")
+        except ValueError:
+            budget = {}
+        try:
+            answer = json.loads(r["answer_json"] or "null")
+        except ValueError:
+            answer = None
+        out.append({"id": r["id"], "status": r["status"], "created": r["created"],
+                    "model": budget.get("model") if isinstance(budget, dict) else None, "answer": _answer_text(answer)})
+        if len(out) >= limit:
+            break
+    return out

@@ -74,8 +74,11 @@ export function Composer({
   stopping = false,
   quick,
   footer,
+  onQueue,
 }: {
   onSend: (text: string) => Promise<void> | void;
+  // While Prophet works, Enter hands the message here to send when the run ends, instead of refusing it.
+  onQueue?: (text: string) => void;
   busy: boolean;
   blockedReason: string | null;
   initial?: string;
@@ -187,6 +190,7 @@ export function Composer({
   const textLength = plainFromDoc(doc).length;
   const { side, canSend } = composerSubmission(shown, busy, !!blockedReason, working, !!quick.allowSide);
   const showStop = working && onStop !== undefined;
+  const queueing = working && !side && onQueue !== undefined && shown.length >= 3 && shown.length <= 2000;
   const near = textLength >= NEAR_LIMIT;
   const full = textLength >= MAX;
   const activeId = listOpen ? `${listId}-${active}` : undefined;
@@ -204,6 +208,13 @@ export function Composer({
   const submit = useCallback(
     async (e?: FormEvent) => {
       e?.preventDefault();
+      if (queueing && onQueue) {
+        onQueue(goal);
+        editor?.commands.clearContent(true);
+        setDoc(editor?.getJSON() ?? docFromGoal(""));
+        setSug(null);
+        return;
+      }
       if ((showStop && !side) || !canSend) return;
       setError(null);
       try {
@@ -215,7 +226,7 @@ export function Composer({
         setError(err instanceof Error && err.message ? err.message : "Couldn't send that. Try again.");
       }
     },
-    [showStop, side, canSend, onSend, goal, editor],
+    [showStop, side, canSend, onSend, goal, editor, queueing, onQueue],
   );
   live.current.submit = () => void submit();
 
