@@ -1349,7 +1349,10 @@ def _claim_units(answer: str) -> list[str]:
 _PROB_WORDS = re.compile(r"\b(?:probabilit|scenario|weights?\b|mass\b|likelihood)", re.I)
 # Round 20261209-192833 (SPX, GOLD): "total <=25%" and "10% total" in a sentence about the scenario caps were read as the
 # forecast's withheld total. A per cent bound on probability mass, written either way round, is not a summed level.
-_PCT_TOTAL = re.compile(r"\btotal\s*(?:of\s*|at most\s*|up to\s*|of at most\s*|[\u2264<\u2265>=]+\s*)?\d[\d.,]*\s*"
+# Round 20261210-155746 (GOLD e873d2db): "capped at 6.8% each (total judgement budget 25%)": the word between "total" and the figure.
+_PCT_TOTAL = re.compile(r"\btotal\s*(?:(?:judgement|judgment|probability|scenario|prior)\s+(?:budget|cap|mass|weights?)\s*"
+                        r"(?:of\s*|at\s*|is\s*|[\u2264<\u2265>=]+\s*)?|of\s*|at most\s*|up to\s*|of at most\s*|[\u2264<\u2265>=]+\s*)?"
+                        r"\d[\d.,]*\s*"
                         r"(?:%|per ?cent|percent)|\d[\d.,]*\s*(?:%|per ?cent|percent)\s*(?:in total|total|together)\b", re.I)
 
 

@@ -574,3 +574,11 @@ def test_an_r_squared_in_a_driver_row_is_not_an_rps_score():
     assert contracts._scores_match(row, stored) == []
     assert contracts._scores_match("The model scores 0.62 on RPS at 10 matches.", stored)      # a real misquote still fails
     assert contracts._scores_match("The model's RPS is 0.216.", stored) == []
+
+
+def test_a_judgement_budget_percentage_is_not_a_claimed_total():
+    """Round 20261210-155746 (GOLD e873d2db): "(total judgement budget 25%)" was read as the withheld total of a level."""
+    from prophet_agent.runtime import grounding
+    line = "- Judgement probabilities are **capped at 6.8% each** (total judgement budget 25%) because no scored record exists."
+    assert grounding.claimed_totals(line) == []
+    assert grounding.claimed_totals("The total gold sold over the year is 4,200 tonnes.")      # a real total claim still counts

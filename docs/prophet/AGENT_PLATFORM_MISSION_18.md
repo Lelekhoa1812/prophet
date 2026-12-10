@@ -670,3 +670,19 @@ SharePoint.
   6f9f5f5 was not exercised. The 4 of 4 shows the earlier repairs hold on a clean run; it is not evidence that the planner loop is
   fixed. The loop is measured only by a round that has a refusal.
 - Next: rounds on a8db428 (r-squared repair included). Two more 4 of 4 after one on that sha are needed.
+
+## Round 20261210-155746 on a8db428: 3 of 4
+
+AURATE, EPL and SPX verified. GOLD e873d2db `blocked_by_check` (`answer_total_withheld`). First round on a sha with every repair
+(a8db428): the strict ship-gate count stays 0 of 3. Reports from this session did not consult AXION SharePoint.
+
+- GOLD: "Judgement probabilities ... capped at 6.8% each (total judgement budget 25%)" was read as a total of the price level
+  over the horizon. `_PCT_TOTAL` skipped "total 2.6%" and "total <=25%" but not a word between "total" and the figure. It now
+  skips "total judgement|probability|scenario|prior budget|cap|mass|weights N%". A real total claim still counts.
+- The lead's scenario_forecast calls in this mission: five failed or rejected calls (unknown argument 'mix', a pack id that was not
+  a run id, probabilities summing to 1.31, the caps) before one passed at step 221, with finish and a met verdict between.
+  The no-finish plan (6f9f5f5) was on this sha; the planner sent scenario_forecast after every evaluator verdict here. The loop
+  of the earlier rounds did not recur, which is consistent with the repair but is one mission, not a measurement.
+- Fourth check in a row where a probability-budget number was read as a quantity (limit percentages, draw shares, r-squared,
+  this). The wording about caps lives in the answer's own scenario paragraphs; a check that masks the scenario section of the
+  answer before the total and score checks read it is the candidate.
