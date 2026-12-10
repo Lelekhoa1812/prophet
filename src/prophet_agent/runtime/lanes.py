@@ -35,6 +35,7 @@ from typing import Any, Callable
 
 from prophet_agent.runtime.runner import BudgetExceeded, Cancelled, Ctx, OutcomeUnknown, Paused, Tool
 from prophet_agent.runtime import names
+from prophet_agent.usage import carry_run
 from prophet_agent.runtime.store import LeaseLost
 
 MAX_LANES = 50              # lanes one plan may start
@@ -353,7 +354,7 @@ def run_lanes(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Any
         results[k] = ctx.branch(end_idx).step(f"lane:{ids[k]}:end", lambda _c: obs)
 
     with ThreadPoolExecutor(max_workers=max(1, min(workers, len(lane_specs)))) as pool:
-        list(pool.map(work, range(len(lane_specs))))
+        list(pool.map(carry_run(work), range(len(lane_specs))))
     for kind in (Cancelled, LeaseLost, OutcomeUnknown, Paused, BudgetExceeded):
         for exc in stops:
             if isinstance(exc, kind):
@@ -404,7 +405,7 @@ def run_lanes(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Any
             results[n + slot] = ctx.branch(end_idx).step(f"lane:{sid}:end", lambda _c: obs)
 
         with ThreadPoolExecutor(max_workers=max(1, min(workers, len(succ)))) as pool:
-            list(pool.map(work2, enumerate(succ)))
+            list(pool.map(carry_run(work2), enumerate(succ)))
         for slot, (k, _at, sid) in enumerate(succ):
             done = results[n + slot]
             if isinstance(done, dict) and done.get("status") == "met":

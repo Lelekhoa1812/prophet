@@ -32,6 +32,7 @@ from prophet_agent.tools.notebook_tools import NotebookBinding
 from prophet_agent.tools.opendata_tools import OpenDataContext
 from prophet_agent.api.outcome import outcome_for
 from prophet_agent.api.sharing import DEFAULT_SHARING, PolicyRefused, tools_allowed
+from prophet_agent.usage import in_run
 from prophet_agent.nim.providers import CATALOG, MODELS, PROVIDERS
 from prophet_agent.nim.errors import NotConfigured
 
@@ -614,7 +615,7 @@ class MissionService:
         model = (mission.get("budget") or {}).get("model")
         ask = self.quick_ask(model) if self.quick_ask else quick_answer.model_asker(model)
         research = self.quick_research or quick_answer.default_research
-        t = threading.Thread(target=quick_answer.run,
+        t = threading.Thread(target=in_run(mission_id, quick_answer.run),
                              args=(self.store, mission_id, mentions.plain(mission["goal"]), ask, research),
                              daemon=True, name=f"quick-{mission_id[:8]}")
         self._threads[mission_id] = t
@@ -638,7 +639,7 @@ class MissionService:
             self._exiting.discard(mission_id)
             # A unique owner per start: two runtimes that share an owner string would each pass the lease check.
             runtime = Runtime(self.store, owner=f"api-{uuid.uuid4().hex}")
-            t = threading.Thread(target=self._run, args=(runtime, mission_id, program), daemon=True)
+            t = threading.Thread(target=in_run(mission_id, self._run), args=(runtime, mission_id, program), daemon=True)
             self._threads[mission_id] = t
             t.start()
 

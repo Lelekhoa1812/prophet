@@ -241,6 +241,12 @@ export type NeedsYouItem = { id: string; notebook_id: string | null; title: stri
 export type RunTimeStats = { runs: number; median_s: number | null; p90_s: number | null };
 export type SameQuestionRun = { id: string; status: string; created: number; model: string | null; answer: string };
 export type SavedPrompt = { id: string; title: string; body: string; placeholders: string[]; created: number; updated: number; uses: number; last_used: number | null };
+export type RunUsage = {
+  calls: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  by_model: { provider: string; model: string; calls: number; prompt_tokens: number; completion_tokens: number }[];
+};
 export type Suggestions = { suggestions: string[]; source: "rules" | "model" | "none"; pending: boolean };
 
 export const api = {
@@ -255,6 +261,7 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ goal, ...(model ? { model } : {}) }),
     }),
+  runUsage: (missionId: string) => req<RunUsage>(`/api/missions/${missionId}/usage`),
   prompts: () => req<{ prompts: SavedPrompt[] }>("/api/prompts"),
   savePrompt: (title: string, body: string) => req<SavedPrompt>("/api/prompts", { method: "POST", body: JSON.stringify({ title, body }) }),
   patchPrompt: (id: string, patch: { title?: string; body?: string; used?: boolean }) =>

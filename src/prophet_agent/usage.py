@@ -12,6 +12,7 @@ it is now plus the window. The clock is injected so the window maths can be test
 """
 from __future__ import annotations
 
+import contextvars
 import sqlite3
 import threading
 import time
@@ -26,6 +27,35 @@ from .nim.providers import ModelInfo
 DAY = 86_400
 WINDOWS: dict[str, int] = {"1d": DAY, "7d": 7 * DAY, "30d": 30 * DAY}
 USAGE_FILE = "usage.sqlite"
+
+# The run a model call belongs to. Set on a run's own thread (run_scope); a worker pool copies it with carry_run, so a
+# sub-agent's calls count for the run that started it. Calls outside any run (titles, follow-ups) have none.
+CURRENT_RUN: contextvars.ContextVar[str | None] = contextvars.ContextVar("prophet_current_run", default=None)
+
+
+@contextmanager
+def run_scope(mission_id: str) -> Iterator[None]:
+    token = CURRENT_RUN.set(mission_id)
+    try:
+        yield
+    finally:
+        CURRENT_RUN.reset(token)
+
+
+def in_run(mission_id: str, fn: Callable[..., Any]) -> Callable[..., Any]:
+    """fn wrapped to run inside run_scope(mission_id): the target of a run's thread."""
+    def wrapped(*args: Any, **kwargs: Any) -> Any:
+        with run_scope(mission_id):
+            return fn(*args, **kwargs)
+    return wrapped
+
+
+def carry_run(fn: Callable[..., Any]) -> Callable[..., Any]:
+    """fn wrapped to run with the calling thread's run, for a ThreadPoolExecutor (which does not copy context)."""
+    run = CURRENT_RUN.get()
+    if run is None:
+        return fn
+    return in_run(run, fn)
 
 
 def iso(ts: float) -> str:
@@ -52,6 +82,9 @@ class UsageLedger:
                        "provider TEXT NOT NULL, model TEXT NOT NULL, "
                        "prompt_tokens INTEGER NOT NULL, completion_tokens INTEGER NOT NULL)")
             db.execute("CREATE INDEX IF NOT EXISTS calls_model_ts ON calls(model, ts)")
+            if "mission_id" not in {r[1] for r in db.execute("PRAGMA table_info(calls)")}:
+                db.execute("ALTER TABLE calls ADD COLUMN mission_id TEXT")      # rows before this have no run
+            db.execute("CREATE INDEX IF NOT EXISTS calls_mission ON calls(mission_id)")
 
     @contextmanager
     def _db(self) -> Iterator[sqlite3.Connection]:
@@ -64,14 +97,30 @@ class UsageLedger:
             finally:
                 conn.close()
 
-    def record(self, provider: str, model: str, usage: Mapping[str, Any] | None, *, at: float | None = None) -> None:
+    def record(self, provider: str, model: str, usage: Mapping[str, Any] | None, *, at: float | None = None,
+               mission_id: str | None = None) -> None:
         ts = self.clock() if at is None else at
         usage = usage or {}
+        run = mission_id if mission_id is not None else CURRENT_RUN.get()
         with self._db() as db:
-            db.execute("INSERT INTO calls (ts, at, provider, model, prompt_tokens, completion_tokens) "
-                       "VALUES (?, ?, ?, ?, ?, ?)",
+            db.execute("INSERT INTO calls (ts, at, provider, model, prompt_tokens, completion_tokens, mission_id) "
+                       "VALUES (?, ?, ?, ?, ?, ?, ?)",
                        (ts, iso(ts), provider, model, _count(usage.get("prompt_tokens")),
-                        _count(usage.get("completion_tokens"))))
+                        _count(usage.get("completion_tokens")), run))
+
+    def for_run(self, mission_id: str) -> dict:
+        """Model calls and tokens of one run (its sub-agents included), per model and in total. Counts are as the provider
+        reported them; a provider that reports none counts 0 tokens for that call."""
+        with self._db() as db:
+            rows = db.execute("SELECT provider, model, COUNT(*), COALESCE(SUM(prompt_tokens),0), "
+                              "COALESCE(SUM(completion_tokens),0) FROM calls WHERE mission_id = ? "
+                              "GROUP BY provider, model ORDER BY 3 DESC", (mission_id,)).fetchall()
+        by_model = [{"provider": r[0], "model": r[1], "calls": r[2], "prompt_tokens": r[3], "completion_tokens": r[4]}
+                    for r in rows]
+        return {"calls": sum(m["calls"] for m in by_model),
+                "prompt_tokens": sum(m["prompt_tokens"] for m in by_model),
+                "completion_tokens": sum(m["completion_tokens"] for m in by_model),
+                "by_model": by_model}
 
     def used(self, model: str, window: str, now: float | None = None) -> int:
         now = self.clock() if now is None else now
@@ -117,4 +166,4 @@ def ledger_for(data_root: Path) -> UsageLedger:
         return _LEDGERS[key]
 
 
-__all__ = ["DAY", "UsageLedger", "WINDOWS", "iso", "ledger_for"]
+__all__ = ["CURRENT_RUN", "DAY", "UsageLedger", "WINDOWS", "carry_run", "in_run", "iso", "ledger_for", "run_scope"]

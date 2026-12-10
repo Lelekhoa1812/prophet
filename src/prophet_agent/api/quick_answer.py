@@ -11,6 +11,7 @@ so search, feedback, export and the activity log treat it like any other.
 """
 from __future__ import annotations
 
+import datetime as _dt
 import logging
 import re
 import time
@@ -59,8 +60,8 @@ def build_prompt(question: str, sources: list[dict], today: str) -> str:
         "- Do not calculate, estimate or forecast new figures. If sources disagree, give both with their citations.\n"
         "- Use only sources about the place and body the question names (another country's central bank or agency is "
         "not a source for this one).\n"
-        "- For the latest or current value, report the most recently dated figure, say its date, and if that date is more "
-        "than a month before today say that a newer figure may exist.\n"
+        "- For the latest or current value, report the most recently dated figure and write its date as 9 December 2026. "
+        "Do not comment on how old it is; that is added after your answer.\n"
         "- If the sources do not answer the question, say so in one sentence.\n"
         "- If the question asks for a forecast or an analysis, give what the sources say and end with the sentence: "
         "\"For a forecast, send this as a full run.\"\n\n"
@@ -94,12 +95,53 @@ def figures_not_in_sources(answer: str, sources: list[dict]) -> list[str]:
     return missing
 
 
+STALE_DAYS = 31
+_MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
+_MONTH = r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?"
+_DMY = re.compile(r"\b(\d{1,2})\s+" + _MONTH + r",?\s+((?:19|20)\d\d)\b", re.I)
+_MDY = re.compile(r"\b" + _MONTH + r"\s+(\d{1,2}),?\s+((?:19|20)\d\d)\b", re.I)
+_ISO = re.compile(r"\b((?:19|20)\d\d)-(\d{1,2})-(\d{1,2})\b")
+
+
+def dates_in(text: str) -> list[_dt.date]:
+    """Calendar dates written in the text (9 December 2026, Dec 9, 2026, 2026-12-09). Impossible dates are skipped."""
+    found: list[_dt.date] = []
+    for d, mon, y in _DMY.findall(text):
+        found.append((int(y), _MONTHS[mon[:3].lower()], int(d)))
+    for mon, d, y in _MDY.findall(text):
+        found.append((int(y), _MONTHS[mon[:3].lower()], int(d)))
+    for y, mo, d in _ISO.findall(text):
+        found.append((int(y), int(mo), int(d)))
+    out = []
+    for y, mo, d in found:
+        try:
+            out.append(_dt.date(y, mo, d))
+        except ValueError:
+            continue
+    return out
+
+
+def age_note(reply: str, today: str) -> str | None:
+    """A line under the answer when the newest date it gives is over STALE_DAYS old, worked out here, not by the model
+    (which said a figure from yesterday was "about one month" old). None when it is recent or gives no date."""
+    dates = [d for d in dates_in(reply) if d <= _dt.date.fromisoformat(today)]
+    if not dates:
+        return None
+    newest = max(dates)
+    days = (_dt.date.fromisoformat(today) - newest).days
+    if days <= STALE_DAYS:
+        return None
+    return (f"The newest date in this answer is {newest.day} {newest.strftime('%B %Y')}, {days} days before today; "
+            "a newer figure may exist.")
+
+
 def compose(question: str, research: dict, ask: Callable[[str], str | None], today: str | None = None) -> dict:
     sources = _sources(research)
     listed = [{"n": s["n"], "title": s["title"], "url": s["url"], "date": s["date"]} for s in sources]
     if not sources:
         return {"status": "not_met", "mode": QUICK_MODE, "answer": NOTHING_FOUND, "sources": [], "unverified": []}
-    reply = (ask(build_prompt(question, sources, today or time.strftime("%Y-%m-%d"))) or "").strip()
+    today = today or time.strftime("%Y-%m-%d")
+    reply = (ask(build_prompt(question, sources, today)) or "").strip()
     if not reply:
         raise RuntimeError("the model returned no answer")
     missing = figures_not_in_sources(reply, sources)
@@ -107,7 +149,10 @@ def compose(question: str, research: dict, ask: Callable[[str], str | None], tod
     cited = {int(n) for n in re.findall(r"\[(\d+)\]", reply)}
     if cited & {s["n"] for s in listed}:
         listed = [s for s in listed if s["n"] in cited]
-    lines = [reply, "", "**Sources**"]
+    lines = [reply]
+    if note := age_note(reply, today):
+        lines += ["", note]
+    lines += ["", "**Sources**", ""]     # the blank line matters: a list starting at 6 cannot interrupt a paragraph
     lines += [f"{s['n']}. [{s['title'] or s['url']}]({s['url']}){', ' + str(s['date']) if s['date'] else ''}" for s in listed]
     if missing:
         lines += ["", "Not found in the sources above, so not verified: " + ", ".join(missing) + "."]

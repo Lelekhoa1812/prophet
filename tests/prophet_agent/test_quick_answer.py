@@ -35,7 +35,7 @@ def test_figures_are_checked_against_the_passages():
 def test_compose_labels_the_answer_and_lists_unverified_figures():
     out = qa.compose("gold today?", RESEARCH, lambda p: "Gold settled at $4,212.40 [1]; analysts see 4,600.", "2026-12-10")
     assert out["mode"] == "quick" and out["status"] == "partial" and out["unverified"] == ["4,600"]
-    assert "**Sources**" in out["answer"] and "1. [Gold closes higher](https://example.org/gold), 2026-12-09" in out["answer"]
+    assert "**Sources**\n\n" in out["answer"] and "1. [Gold closes higher](https://example.org/gold), 2026-12-09" in out["answer"]
     assert out["answer"].rstrip().endswith(f"_{qa.LABEL}_")
     clean = qa.compose("gold today?", RESEARCH, lambda p: "Gold settled at $4,212.40 an ounce [1].", "2026-12-10")
     assert clean["status"] == "met" and "not verified" not in clean["answer"]
@@ -144,3 +144,15 @@ def test_a_notebook_with_web_research_off_refuses_a_quick_answer_before_any_row(
     res = client.post(f"/api/notebooks/{nid}/quick-answers", json={"goal": "What is the gold price today?"})
     assert res.status_code == 409 and "web research turned off" in res.json()["detail"]
     assert client.get(f"/api/notebooks/{nid}/turns").json() == []
+
+
+def test_the_age_of_a_figure_is_worked_out_in_code_not_by_the_model():
+    from prophet_agent.api.quick_answer import age_note, dates_in
+
+    assert [d.isoformat() for d in dates_in("on 9 December 2026, Dec 1, 2026 and 2026-11-02; not 31 Feb 2026")] == [
+        "2026-12-09", "2026-12-01", "2026-11-02"]
+    assert age_note("The cash rate is 4.85%, effective 9 December 2026 [1].", "2026-12-10") is None
+    note = age_note("Unemployment was 4.3% in September; released 16 October 2026 [2].", "2026-12-10")
+    assert note and "16 October 2026, 55 days before today" in note
+    assert age_note("No date here [1].", "2026-12-10") is None
+    assert age_note("Expected on 3 February 2027 [1].", "2026-12-10") is None     # a future date is not an age

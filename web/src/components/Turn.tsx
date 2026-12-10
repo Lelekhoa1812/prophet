@@ -1,6 +1,6 @@
 import { AlertTriangle, Check, CheckCheck, ChevronRight, Copy, Download, FileText, Play, RotateCcw, SkipForward } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { api, datasetFileUrl, reproBundleUrl, sessionDataUrl, type AnsweredQuestion, type ArtifactRun, type DatasetRef, type Mission, type ToolInfo } from "../lib/api";
+import { api, datasetFileUrl, reproBundleUrl, sessionDataUrl, type AnsweredQuestion, type ArtifactRun, type DatasetRef, type Mission, type RunUsage as RunUsageT, type ToolInfo } from "../lib/api";
 import { errorMessage, formatDuration, truncate } from "../lib/format";
 import { plainGoal } from "../lib/mentions";
 import { buildSteps, currentActivity, type StepView } from "../lib/steps";
@@ -147,7 +147,39 @@ function StepsPanel({ steps, working, startOpen }: { steps: StepView[]; working:
 }
 
 // What went wrong, why, and what to do next, in that order. Never a bare status code.
-function AnswerActions({ text, seconds }: { text: string; seconds: number }) {
+// Model calls and tokens this run used (sub-agents included), as the providers reported them. Fetched once per answer.
+function RunUsage({ missionId }: { missionId: string }) {
+  const [usage, setUsage] = useState<RunUsageT | null>(null);
+  useEffect(() => {
+    let live = true;
+    api
+      .runUsage(missionId)
+      .then((u) => live && setUsage(u))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [missionId]);
+  if (!usage || usage.calls === 0) return null;
+  const tokens = usage.prompt_tokens + usage.completion_tokens;
+  const detail = usage.by_model
+    .map((m) => `${m.model}: ${m.calls} call${m.calls === 1 ? "" : "s"}, ${(m.prompt_tokens + m.completion_tokens).toLocaleString()} tokens`)
+    .join("\n");
+  return (
+    <span className="tabular-nums" title={`Tokens as each provider reported them (read ${usage.prompt_tokens.toLocaleString()}, written ${usage.completion_tokens.toLocaleString()})\n${detail}`}>
+      · {usage.calls} model call{usage.calls === 1 ? "" : "s"}, {compactTokens(tokens)} tokens
+    </span>
+  );
+}
+
+function compactTokens(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 10_000) return `${Math.round(n / 1000)}k`;
+  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
+  return String(n);
+}
+
+function AnswerActions({ text, seconds, missionId }: { text: string; seconds: number; missionId?: string }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
     try {
@@ -170,6 +202,7 @@ function AnswerActions({ text, seconds }: { text: string; seconds: number }) {
         {copied ? <Check aria-hidden="true" className="size-4 text-ok" /> : <Copy aria-hidden="true" className="size-4" />}
       </button>
       {seconds >= 1 && <span className="tabular-nums">Took {seconds < 60 ? `${Math.round(seconds)}s` : `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s`}</span>}
+      {missionId && <RunUsage missionId={missionId} />}
     </div>
   );
 }
@@ -579,7 +612,7 @@ export function Turn({
           </p>
         )}
 
-        {text && <AnswerActions text={text} seconds={Math.max(0, (mission.events[mission.events.length - 1]?.ts ?? startedAt) - startedAt)} />}
+        {text && <AnswerActions text={text} missionId={mission.id} seconds={Math.max(0, (mission.events[mission.events.length - 1]?.ts ?? startedAt) - startedAt)} />}
 
         {text && !working && (
           <AnswerFeedback

@@ -3847,6 +3847,8 @@ def _delegate(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Goa
         return [_one_agent(ctx, brain, specs[0], started + 1, tools, cfg, context, history)]
 
     from concurrent.futures import ThreadPoolExecutor
+
+    from prophet_agent.usage import carry_run
     base = (ctx.step_idx + 2) * BRANCH_BLOCK
     results: list[Any] = [None] * len(specs)
     failures: list[BaseException | None] = [None] * len(specs)
@@ -3859,7 +3861,7 @@ def _delegate(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Goa
             failures[k] = exc
 
     with ThreadPoolExecutor(max_workers=len(specs)) as pool:
-        list(pool.map(work, range(len(specs))))
+        list(pool.map(carry_run(work), range(len(specs))))
     # A question for the person, a cancel or a spent budget in any branch stops the whole step, the way it would inline.
     for kind in (Paused, Cancelled, OutcomeUnknown, BudgetExceeded):
         for exc in failures:

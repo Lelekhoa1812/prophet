@@ -982,6 +982,16 @@ def create_app(service: MissionService) -> FastAPI:
     def feedback_summary() -> dict:
         return chat.feedback_summary(service.store)
 
+    @app.get("/api/missions/{mission_id}/usage")
+    def mission_usage(mission_id: str) -> dict:
+        """Model calls and tokens this run used, its sub-agents included, as the providers reported them. Runs from before
+        calls were tagged with their run show none."""
+        try:
+            service.store.mission(mission_id)
+        except KeyError:
+            raise HTTPException(404, "no such answer")
+        return ledger_for(service.settings.data_root).for_run(mission_id)
+
     @app.get("/api/missions/{mission_id}/suggestions")
     def mission_suggestions(mission_id: str) -> dict:
         try:
