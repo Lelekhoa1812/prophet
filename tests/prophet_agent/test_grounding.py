@@ -17,3 +17,13 @@ def test_a_volatility_regime_change_is_not_a_level_shift_date():
     years = [y for y, _s, _d in grounding.claimed_shift_dates(line)]
     assert 2008 not in years and 1996 in years
     assert [y for y, _s, _d in grounding.claimed_shift_dates("A regime change at 2008-10 moved the level.")] == [2008]
+
+
+def test_a_probability_cap_after_a_semicolon_is_not_a_total_of_the_measure():
+    # Round 20261210-194700 (SPX c90e03c1): the semicolon cut the probability words off the half with "25% total".
+    from prophet_agent.runtime.grounding import claimed_totals
+    line = ("- Judgement probabilities are priors, not measured frequencies; they are capped (base ≥50%, "
+            "judgement ≤25% total, ≤10% each).")
+    assert claimed_totals(line) == []
+    # A real total of the level on another line is still caught.
+    assert claimed_totals(line + "\nThe total over the two years is 116,000 points.")

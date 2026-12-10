@@ -301,3 +301,30 @@ def test_a_dated_reading_of_the_geopolitical_risk_index_covers_the_geopolitics_f
     assert pq._read_families([epu_only], "sports_league") == set()
     undated = {**call, "result": {"indices": [{**row, "month": ""}]}}
     assert pq._read_families([undated], "precious_metal") == set()
+
+
+def test_scenario_forecast_reads_the_run_id_of_the_carry_object_forecast_report_returned(monkeypatch):
+    """Round 20261210-194700 (GOLD 65f61dbd): pack was {"file": "out/forecast.json", "run_id": ...}, and was refused."""
+    from prophet_agent.tools import fundamentals_tool as ft
+
+    seen = []
+
+    class Reached(Exception):
+        pass
+
+    def stop(run_id):
+        seen.append(run_id)
+        raise Reached
+
+    monkeypatch.setattr(ft, "_pack_input", stop)
+    run = "a4dc54b7e67d4cabaf011798cb0283a5"
+    with pytest.raises(Reached):
+        ft._scenario_forecast({"pack": {"file": "out/forecast.json", "run_id": run}, "scenarios": []}, "k")
+    assert seen == [run]
+
+
+def test_a_scenario_with_impact_pct_is_told_what_is_not_read_and_how_to_give_a_range():
+    from prophet_agent.forecast import scenarios as sc
+    s = [{"name": "Trade war", "probability": 0.2, "impact_pct": {"low": 8, "high": 15}}]
+    with pytest.raises(ValueError, match=r"impact_pct is not read: give the move as shift_pct, one number"):
+        sc.validate(s, 3, None, [100.0, 100.0, 100.0])

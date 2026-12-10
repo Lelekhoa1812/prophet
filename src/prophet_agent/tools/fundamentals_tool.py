@@ -348,6 +348,14 @@ def _observe_map(result: dict) -> dict:
         "files": [f["path"] for f in result.get("files", [])]}
 
 
+def _pack_ref(value: Any) -> Any:
+    """The pack's run id. Round 20261210-194700 (GOLD 65f61dbd): the lead passed the carry object forecast_report returned,
+    {"file": "out/forecast.json", "run_id": ...}; its run_id names the pack exactly, so it is read, not refused."""
+    if isinstance(value, dict) and isinstance(value.get("run_id"), str):
+        return value["run_id"]
+    return value
+
+
 def _pack_input(run_id: Any) -> dict:
     if not isinstance(run_id, str) or not RUN_ID.match(run_id):
         raise ValueError("pack must be the 32-character run_id of a forecast_report pack (one series)")
@@ -405,6 +413,8 @@ def _scenario_forecast(args: dict, _key: str) -> dict[str, Any]:
     extra = sorted(set(args) - {"pack", "scenarios", "floor", "title", "unit", "seed"})
     if extra:
         raise ValueError(f"unknown arguments {extra}; allowed: pack, scenarios, floor, title, unit, seed")
+    if "pack" in args:
+        args["pack"] = _pack_ref(args["pack"])
     d = _pack_input(args.get("pack"))
     h = len(d["point"])
     dates = d.get("future_dates") if isinstance(d.get("future_dates"), list) and len(d["future_dates"]) == h else None
@@ -469,10 +479,10 @@ def fit_scenario_args(args: dict, tested: set[str] | None = None) -> dict:
     if not isinstance(raw, list) or not all(isinstance(s, dict) for s in raw):
         return args
     try:
-        d = _pack_input(args.get("pack"))
+        d = _pack_input(_pack_ref(args.get("pack")))
         h = len(d["point"])
         dates = d.get("future_dates") if isinstance(d.get("future_dates"), list) and len(d["future_dates"]) == h else None
-        scen = sc.within_caps(sc.validate(_member_paths(raw, args.get("pack"), d), h, dates,
+        scen = sc.within_caps(sc.validate(_member_paths(raw, _pack_ref(args.get("pack")), d), h, dates,
                                           [float(v) for v in d["point"]]), fit=True)
         knots = {0.1: d["q10"], 0.5: d["point"], 0.9: d["q90"]}
         scen, _ = sc.within_budget(knots, scen, tested, fit=True)

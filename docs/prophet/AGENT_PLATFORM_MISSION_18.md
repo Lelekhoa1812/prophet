@@ -722,3 +722,26 @@ Reports from this session did not consult AXION SharePoint.
 - Repair (93d558e): a researcher lane in a mission with driver_map gets driver_map among its tools, and its lane brief ends
   with a line to record each driver found, with family, signal, channel and evidence. The task stays the lead's own words,
   as the activity panel shows it and the repeat-brief check compares it. Successor lanes get the same.
+
+## Round 20261210-194700 on 93d558e: 2 of 4
+
+AURATE and EPL verified. GOLD 65f61dbd and SPX c90e03c1 `partial_unverified` (`blocked_by_check`). First round on a sha with
+every repair made so far; ship-gate count 0 of 3. Reports from this session did not consult AXION SharePoint.
+
+- AURATE: verified in 33 minutes, against 96 in the round before. That round needed 19 sub-agents to get past the fundamentals
+  check; here the researcher lanes could record their findings (93d558e). One mission, consistent with the repair, not a measurement.
+- SPX: "Judgement probabilities are priors, not measured frequencies; they are capped (base >=50%, judgement <=25% total,
+  <=10% each)" was read as a total of the index level (`answer_total_withheld`). The cap skip needs a probability word, and the
+  semicolon cut "Judgement probabilities" off the half with "25% total". Sixth round in which a probability-budget figure was
+  read as a quantity. Repair: what a per cent is a share of is read from the whole line or bullet; the total itself is still
+  read per sentence. The stored SPX answer passes the check with the repair.
+- GOLD: two checks.
+  - `answer_shift_dates_match` was right. The answer reported "a changepoint in 2019" and the saved scan has no 2019 break;
+    the lead fixed the level-shift list and kept that clause. Not changed.
+  - The fundamentals gap: the lead's three scenario_forecast calls came at the end of the second time budget and all failed.
+    The first had an unknown argument (`method`). The second passed `pack` as the carry object forecast_report returned,
+    `{"file": "out/forecast.json", "run_id": ...}`. The third gave every scenario `impact_pct: {low, high}`. One report call
+    later the budget ran out.
+  - Repairs: scenario_forecast reads the run_id of that carry object, since it names the pack exactly. A scenario with no
+    shift now gets an error that names the field it gave and did not read (`impact_pct`), and says how to give a range as one
+    shift_pct.

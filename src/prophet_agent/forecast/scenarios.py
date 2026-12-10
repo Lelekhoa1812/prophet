@@ -192,9 +192,15 @@ def validate(scenarios: Any, h: int, dates: list[str] | None, median: list[float
         has_abs, has_pct = s.get("shift") is not None, s.get("shift_pct") is not None
         path = s.get("shift_path")
         if (has_abs + has_pct + (path is not None)) != 1:
+            # Round 20261210-194700 (GOLD 65f61dbd): every scenario gave impact_pct {low, high}; the lead had no call left to
+            # find out what to send instead. Name what was given and is not read, and how a range becomes one figure.
+            unread = sorted(k for k in s if re.search(r"impact|effect|move|change|pct|percent", str(k), re.I)
+                            and k not in ("shift", "shift_pct", "shift_path", "path_of"))
+            hint = (f" ({', '.join(unread)} is not read: give the move as shift_pct, one number; for a range such as "
+                    "8 to 15, use one value, such as its middle, and give the range in why)") if unread else ""
             raise ValueError(f"scenario {name!r}: give exactly one of shift (in the series' units, for example 0.25 for "
                              "a quarter-point rate rise), shift_pct (per cent of the base median, for example -8) or "
-                             "path_of (a candidate of the combination)")
+                             "path_of (a candidate of the combination)" + hint)
         if path is not None:
             if (not isinstance(path, list) or len(path) != h
                     or not all(isinstance(v, (int, float)) and not isinstance(v, bool) and np.isfinite(v) for v in path)):

@@ -1324,11 +1324,16 @@ def _claim_units(answer: str) -> list[str]:
     """sentences(), except that a full stop, ellipsis or semicolon inside a quoted source is not a sentence end. Round
     20261204-215931 (GOLD): "central banks bought 321 tonnes ... Total purchases reached 675 tonnes" was cut at the ellipsis,
     and the second half, with no opening quote, was read as the answer's own total and blocked the round."""
-    units: list[str] = []
+    return [unit for unit, _ in _claim_units_in_lines(answer)]
+
+
+def _claim_units_in_lines(answer: str) -> list[tuple[str, str]]:
+    """_claim_units, each with the line (bullet or paragraph) it came from."""
+    units: list[tuple[str, str]] = []
     for line in (answer or "").split("\n"):
         if line.lstrip().startswith("|"):
             if line.strip():
-                units.append(line)
+                units.append((line, line))
             continue
         spans = [m.span() for m in _QUOTED_SOURCE.finditer(line)]
         start = 0
@@ -1336,10 +1341,10 @@ def _claim_units(answer: str) -> list[str]:
             if any(a < m.start() < b for a, b in spans):
                 continue
             if line[start:m.start()].strip():
-                units.append(line[start:m.start()])
+                units.append((line[start:m.start()], line))
             start = m.end()
         if line[start:].strip():
-            units.append(line[start:])
+            units.append((line[start:], line))
     return units
 
 
@@ -1359,9 +1364,12 @@ _PCT_TOTAL = re.compile(r"\btotal\s*(?:(?:judgement|judgment|probability|scenari
 def claimed_totals(answer: str) -> list[str]:
     """Sentences that state a total with a figure and do not explain why a total is withheld (quoted sources aside)."""
     out = []
-    for u in _claim_units(answer):
+    for u, line in _claim_units_in_lines(answer):
         own = _QUOTED_SOURCE.sub(" ", u)
-        if _PROB_WORDS.search(own):
+        # Round 20261210-194700 (SPX c90e03c1): "Judgement probabilities are priors ...; they are capped (base >=50%,
+        # judgement <=25% total, <=10% each)" was cut at the semicolon, so the half with "25% total" had no probability
+        # word. What the per cent is a share of is read from the whole line; the total itself is still read per sentence.
+        if _PROB_WORDS.search(_QUOTED_SOURCE.sub(" ", line)):
             own = _PCT_TOTAL.sub(" ", own)
         if _TOTAL_WORD.search(_TOTAL_LABEL.sub(" ", own)) and figures(own) and not _WITHHELD_WORD.search(u):
             out.append(u)
