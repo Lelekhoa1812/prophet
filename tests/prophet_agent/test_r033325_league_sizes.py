@@ -57,3 +57,30 @@ def test_a_full_file_budget_names_the_files_held_and_another_route(tmp_path):
     with pytest.raises(ValueError) as e:
         od._room(live)
     assert "in/E0_0.csv" in str(e.value) and "web_fetch" in str(e.value) and "Do not ask for a download again" in str(e.value)
+
+
+def test_a_decade_beside_the_scan_dates_spans_its_ten_years(tmp_path, monkeypatch):
+    # Round 20261212-071515 (AURATE bda1b3b1): "the 1990s" beside the scan's 1992 break was read as a shift in 1990.
+    import json
+    from prophet_agent.runtime import contracts
+    run = tmp_path / "r1" / "out"
+    run.mkdir(parents=True)
+    breaks = [{"at": d} for d in ("1992-04-30", "2008-12-31", "2013-08-31", "2023-02-28")]
+    (run / "scan.json").write_text(json.dumps({"findings": [{"id": "changepoints.level_shift", "severity": "minor",
+                                                             "evidence": {"breaks": breaks}}]}))
+    obs = [{"kind": "tool", "tool": "sandbox_python", "result": {"run_id": "r1", "outputs": ["out/scan.json"]}}]
+    ok = "- A level shift in the 1990s (easing cycle) and one in 2008 were detected by the scan."
+    assert not [c for c in contracts._scan_contradictions(ok, obs, tmp_path) if c["name"] == "answer_shift_dates_match"]
+    bad = "- A level shift in the 1970s was detected by the scan."
+    assert [c for c in contracts._scan_contradictions(bad, obs, tmp_path) if c["name"] == "answer_shift_dates_match"]
+
+
+def test_a_stated_zero_count_of_xg_is_not_a_claim_of_use():
+    # Round 20261212-071515 (EPL 29cb3542).
+    from prophet_agent.runtime import prediction_quality as pq
+    sim = {"kind": "tool", "tool": "simulate_season",
+           "result": {"ok": True, "sport": "football", "settings": {"signals": {"history_matches": 994, "xg": 0, "market": 994}}}}
+    ok = "- History: three prior seasons (994 matches with goals and bookmaker prices; 0 xG pairs) from football-data.co.uk."
+    assert pq.check_league_claims(ok, [sim]) is None
+    bad = "- The ratings were fitted with expected goals and bookmaker prices."
+    assert pq.check_league_claims(bad, [sim])["ok"] is False

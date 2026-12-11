@@ -904,7 +904,10 @@ _SIGNAL_WORDS = {"xg": re.compile(r"\bx ?g\b|expected[- ]goals?", re.I),
                                       re.I)}
 _USED = re.compile(r"\b(?:us(?:e|es|ed|ing)|weight(?:s|ed|ing)?|fit(?:s|ted)?|blend(?:s|ed)?|combin(?:es|ed)|based on|"
                    r"draws? on|includ(?:es|ed|ing)|incorporat(?:es|ed|ing)|with)\b", re.I)
-_NOT = re.compile(r"\b(?:no|not|without|unavailable|missing|lack(?:s|ed)?|absent|could not|couldn't|none)\b", re.I)
+# Round 20261212-071515 (EPL 29cb3542): "994 matches with goals and bookmaker prices; 0 xG pairs" states the simulation's own count
+# of none; a count of zero (or "zero") before the signal negates it as "no" does.
+_NOT = re.compile(r"\b(?:no|not|without|unavailable|missing|lack(?:s|ed)?|absent|could not|couldn't|none|zero)\b|"
+                  r"(?<![\d.,])0\s+(?:x ?g|expected|priced|bookmaker|betting|closing|market)", re.I)
 _NEG_HEADING = re.compile(r"\b(?:not|unavailable|missing|gaps?|absent|lacking|open questions?)\b", re.I)
 
 

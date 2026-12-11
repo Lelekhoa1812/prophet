@@ -1122,3 +1122,15 @@ AURATE, GOLD and SPX verified. EPL 3e4ba108 (44 minutes) ended stalled: the lead
 (football-data.co.uk 2526/E0.csv) when the mission already held its ten files. The refusal named no file held and no other
 route. It now lists the files held, says not to ask again, and names web_fetch for a table that is not among them. Reports from
 this session did not consult AXION SharePoint.
+
+## Round 20261212-071515 on 22b4672: 2 of 4
+
+GOLD and SPX verified. Both partials were check defects, not agent errors:
+
+- AURATE bda1b3b1 (40 minutes) listed the scan's four dates exactly; "(easing cycles in the 1990s rec...)" beside them was
+  read as a level shift in 1990. A decade now spans its ten years (1990 to 1999 holds the 1992 break); "post-1970s" is still
+  read and still blocks when no break lies in that decade.
+- EPL 29cb3542 (30 minutes) wrote "994 matches with goals and bookmaker prices; 0 xG pairs", the simulation's own count, and
+  `league_claims_match_fit` read it as a claim that xG was used. A stated zero count ("0 xG", "zero") now negates as "no" does.
+
+Both stored answers pass the repaired checks. Reports from this session did not consult AXION SharePoint.

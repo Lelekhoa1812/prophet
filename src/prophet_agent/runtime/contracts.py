@@ -2482,15 +2482,18 @@ def _scan_contradictions(text: str, obs: list, run_root) -> list[dict]:
     if stamps:
         # A year names the calendar year, give or take SHIFT_DATE_DAYS at either end (a break in late December of the year
         # before still reads as "early 2013"); a date names that day, give or take the same.
-        def near(y: int, claimed: date | None) -> bool:
+        def near(y: int, claimed: date | None, sentence: str = "") -> bool:
             if claimed is not None:
                 return any(abs((s - claimed).days) <= SHIFT_DATE_DAYS for s in stamps)
-            lo, hi = date(y, 1, 1) - timedelta(days=SHIFT_DATE_DAYS), date(y, 12, 31) + timedelta(days=SHIFT_DATE_DAYS)
+            # Round 20261212-071515 (AURATE bda1b3b1): "(easing cycles in the 1990s rec...)" beside the scan's dates was read as a
+            # shift in 1990, where the scan's break was 1992-04-30. A decade ("1990s", "1990's") spans its ten years.
+            last = y + 9 if y % 10 == 0 and re.search(rf"(?<!\d){y}'?s\b", sentence) else y
+            lo, hi = date(y, 1, 1) - timedelta(days=SHIFT_DATE_DAYS), date(last, 12, 31) + timedelta(days=SHIFT_DATE_DAYS)
             return any(lo <= s <= hi for s in stamps)
         # A shift dated after today is a path the forecast may take, never a break the scan could have found in the history.
         today = date.today()
         wrong = [(y, s) for y, s, d in grounding.claimed_shift_dates(text)
-                 if not near(y, d) and not (d is not None and d > today) and not (d is None and y > today.year)]
+                 if not near(y, d, s) and not (d is not None and d > today) and not (d is None and y > today.year)]
         if wrong:
             y, s = wrong[0]
             checks.append(_check("answer_shift_dates_match", False,
