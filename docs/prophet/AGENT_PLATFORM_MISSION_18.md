@@ -916,3 +916,10 @@ Reports from this session did not consult AXION SharePoint.
 - GOLD, false refusal: the page printed "475,000 to 525,000 ounces" and the answer wrote "475-525 koz"; 525 was the one
   unverified figure. A scale-prefixed unit (koz, Moz, kt, kb/d) now scales its number, and both ends of a range, in the
   answer and the evidence alike. The stored answer grounds; a wrong end of the range still fails.
+
+## Round 20261211-104246 on 55a2c57: 4 of 4
+
+AURATE (33 minutes), EPL (25), GOLD (71) and SPX (33) verified; AURATE's driver-trace repair held. The repairs in 1016081
+(from round 20261211-100140) are not in this sha, so it does not count toward the ship gate, which needs three consecutive 4
+of 4 rounds on a sha holding every repair: count 0 of 3, and the round on 1016081 is the first that can count. Reports from
+this session did not consult AXION SharePoint.
