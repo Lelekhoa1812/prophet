@@ -35,3 +35,15 @@ def test_the_league_remedy_names_the_simulation_output_not_a_policy_rule():
     c = dq.check_transmission(_history(), GOAL)
     assert not c["ok"] and "simulate_season" in c["detail"] and "availability adjustment" in c["detail"]
     assert "policy rule" not in c["detail"]
+
+
+def test_a_band_only_scenario_is_refused_with_what_to_do_instead():
+    # Round 20261212-054142 (SPX 1be29e39): shift_pct 0 with band_scale 1.3 was re-sent unchanged and the run ended stalled.
+    import pytest
+    from prophet_agent.forecast import scenarios
+    epu = {"name": "Elevated policy uncertainty", "probability": 0.3, "shift_pct": 0, "band_scale": 1.3,
+           "evidence": "risk_regime step 32"}
+    with pytest.raises(ValueError, match="Leave this scenario out and send the others"):
+        scenarios.validate([epu], 24, None, [100.0] * 24)
+    with pytest.raises(ValueError, match="a shift of 0 moves nothing"):
+        scenarios.validate([dict(epu, band_scale=1)], 24, None, [100.0] * 24)

@@ -1106,3 +1106,12 @@ its own season simulation prints. Reports from this session did not consult AXIO
 All four verified (AURATE 57 minutes, EPL 23, GOLD 48, SPX 51). AURATE ran the scan-date prompt of 174ef66 again and passed. Of
 the last seven rounds, five passed 4 of 4 and each of the other two had one partial, both repaired (174ef66, b4dc6e5). Reports
 from this session did not consult AXION SharePoint.
+
+## Round 20261212-054142 on b4dc6e5: 3 of 4
+
+AURATE, EPL (26 minutes, the first with b4dc6e5's league sizes) and GOLD verified. SPX 1be29e39 (45 minutes) ended stalled on
+scenario_forecast: "Elevated policy uncertainty (EPU high regime)" carried shift_pct 0 and band_scale 1.3, the refusal said only
+that a shift of 0 is the base case, and the lead re-sent the same call. A scenario must still move the median (M10-6, unchanged);
+the refusal now says a band alone is not a scenario and to leave it out and name the wider range in the answer. The stall answer
+also quoted the last-step 90% as 11,970 where the pack printed 11,969.0; the figure check refused it correctly and the one
+rewrite kept it. Reports from this session did not consult AXION SharePoint.

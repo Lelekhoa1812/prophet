@@ -217,6 +217,14 @@ def validate(scenarios: Any, h: int, dates: list[str] | None, median: list[float
             _check_shift_scale(name, s, val, has_abs, median)
         # M10-6: a scenario moves the forecast, and the move comes from somewhere a reader can check.
         if path is None and val == 0:
+            # Round 20261212-054142 (SPX 1be29e39): "Elevated policy uncertainty" came with shift_pct 0 and band_scale 1.3; the
+            # refusal did not say a band alone is not a scenario, the lead re-sent the same call and the run ended stalled.
+            band = s.get("band_scale")
+            if isinstance(band, (int, float)) and not isinstance(band, bool) and band != 1:
+                raise ValueError(f"scenario {name!r}: band_scale with a shift of 0 widens the band without moving the median, "
+                                 "and a scenario must move the median. Leave this scenario out and send the others; say in "
+                                 "the answer that this reading argues for a wider range, or give the shift the event "
+                                 "implies, read from a tool output")
             raise ValueError(f"scenario {name!r}: a shift of 0 moves nothing; that is the base case. Give the shift the "
                              "event implies, read from a tool output, or hold_at (the value the series holds at, for "
                              "example the current rate for a hold)")
