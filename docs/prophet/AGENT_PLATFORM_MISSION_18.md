@@ -1149,3 +1149,15 @@ The harness sent researchers for uncovered dimensions but none for sizes. It now
 every dimension is covered and fewer families are sized than the check asks: the unsized families' size searches (SIZE_QUERIES),
 a driver_map record with the page that prints the size, and "not sized" for a family no page sizes. Reports from this session
 did not consult AXION SharePoint.
+
+## Round 20261212-092437 on c3b4a63: 4 of 4
+
+All four verified (AURATE 41 minutes, GOLD 47, SPX 47, EPL 70). SPX passed `driver_transmission` without the sizing researcher,
+which first runs in the next round. EPL was the slowest: 20 sub-agents, 349 tool calls. Most re-sends were sound (a successor for
+a stalled lane, a squad-value retry by club pages after the league page gave only totals). One was not: the lead sent a researcher
+lane to "use" football-data's E0.csv and return xG, shots and goals per match for each club. A researcher has no sandbox: a1
+repeated a fetch until it stalled, and its successor a5 reported "no computation tool", 45 calls on a table one sandbox cell
+computes from a file the mission held. A lane brief that tells a researcher to use, read or load a data file (csv, xlsx, parquet)
+and asks for computed figures (per match, averages, totals, group by) is now refused with "send it as agent_type analyst, or
+compute it yourself with sandbox_python". A brief that only names where a series lives is not refused; none of the 98 harness
+briefs is. Reports from this session did not consult AXION SharePoint.

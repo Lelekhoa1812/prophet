@@ -134,6 +134,18 @@ def specs(plan: dict) -> list[dict]:
 
 
 _WANTS_FILE = re.compile(r"\bout/[\w./-]+|\bseries\.json\b|\bwrites?\s+(?:the\s+)?(?:series|file|csv|json)\b|\bsave[sd]?\s+(?:the\s+)?(?:series|file|csv|json)\b", re.I)
+# A brief that tells the lane to use a raw data file and asks for figures computed from its rows needs a sandbox, not a reader.
+# A brief that only names the file where a series lives ("Data: results (football-data.co.uk/.../E0.csv)") is not one.
+_DATA_FILE = re.compile(r"(?:(?:^|[.;:]\s+|\band\s+)(?:use|read|load|parse|open)\b|\busing\b)(?:(?!\.\s).){0,120}?"
+                        r"\.(?:csv|xlsx?|parquet)\b", re.I)
+_COMPUTES = re.compile(r"\bper\s+(?:match|game|fixture|club|team|entity|month|quarter|year|day|week)\b|\baggregat\w*|\baverages?\b"
+                       r"|\bmeans?\s+(?:of|per|for)\b|\bmedians?\b|\bcomput\w*|\bcalculat\w*|\bgroup(?:ed)?\s+by\b"
+                       r"|\b(?:sum|total)s?\s+(?:of|per|for|by)\b", re.I)
+
+
+def _computes_from_file(spec: dict) -> bool:
+    text = _brief_text(spec)
+    return bool(_DATA_FILE.search(text) and _COMPUTES.search(text))
 
 
 def _brief_text(spec: dict) -> str:
@@ -320,6 +332,18 @@ def run_lanes(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Any
                  "(print its columns, then the target column's first and last rows), and save it with "
                  "pl.save_series(series, 'out/series.json'). Use lanes for outside reading, or agent_type analyst for a slice of "
                  "the data."}]
+    no_compute = [sp for sp in lane_specs if agents.get(sp.get("agent_type") or "researcher") is not None
+                  and "sandbox_python" not in agents.get(sp.get("agent_type") or "researcher").tools
+                  and "*" not in agents.get(sp.get("agent_type") or "researcher").tools and _computes_from_file(sp)]
+    if no_compute:
+        # EPL round 20261212-092437: the lead sent a researcher lane to read football-data's E0.csv and return xG, shots and goals
+        # per match for each club. A researcher has no sandbox: lane a1 repeated a fetch until it stalled, its successor a5 reported
+        # "no computation tool", and the two spent 45 calls on a table one sandbox cell computes from a file the mission held.
+        names_ = "; ".join(str(sp.get("name") or sp.get("task"))[:60] for sp in no_compute[:3])
+        return [{"kind": "lanes", "error": f"a {no_compute[0].get('agent_type') or 'researcher'} lane cannot compute figures from a "
+                 f"data file (it has no sandbox): {names_}. Send it as agent_type analyst, which reads the mission's files with "
+                 "sandbox_python, or compute it yourself with sandbox_python; download the file first if the mission does not "
+                 "hold it. Keep researcher lanes for pages to read."}]
     started = sum(1 for h in history if h.get("kind") == "subagent")
     if started + len(lane_specs) > MAX_LANE_AGENTS:
         return [{"kind": "lanes", "error": f"this mission already started {started} sub-agents; at most {MAX_LANE_AGENTS}. "
