@@ -1056,3 +1056,17 @@ All four verified (AURATE 47 minutes, EPL 78, GOLD 72, SPX 44): the first round 
 citation tool-name match and the simulation file-list line). The repairs of the evening (pre-written answers rewritten
 without refused figures, fb8b536; thin market range prices taken out, 35e75a4) reach the panel from the next round. Reports
 from this session did not consult AXION SharePoint.
+
+## Round 20261211-222220 on 35e75a4: 3 of 4
+
+AURATE, EPL and SPX verified. GOLD ddd83c1e (52 minutes) ended partial on unverified figures. Three were a check defect: the
+level shifts 2009-11-01, 2020-04-01 and 2025-02-01 are in the saved out/scan.json, but the call's printed output was cut after
+the first, so the figure check could not see them. Two were the agent's: "106.2" (dollar index) and "694" (tonnes of
+central-bank buying), taken out of the pre-written answers by fb8b536 and put back by the write-up composed afresh after the
+refused-finish limit. Both repaired in f15fb9b.
+
+## Round 20261211-231624 on edb3a47: 4 of 4
+
+All four verified (AURATE 39 minutes, EPL 33, GOLD 65, SPX 87). This round carried fb8b536 (pre-written answers rewritten
+without refused figures) and 35e75a4 (thin market range prices taken out). The next round runs on befb92b, which adds f15fb9b
+and the quick-answer date fix. Reports from this session did not consult AXION SharePoint.
