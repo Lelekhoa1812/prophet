@@ -47,3 +47,13 @@ def test_a_band_only_scenario_is_refused_with_what_to_do_instead():
         scenarios.validate([epu], 24, None, [100.0] * 24)
     with pytest.raises(ValueError, match="a shift of 0 moves nothing"):
         scenarios.validate([dict(epu, band_scale=1)], 24, None, [100.0] * 24)
+
+
+def test_a_full_file_budget_names_the_files_held_and_another_route(tmp_path):
+    # Round 20261212-062633 (EPL 3e4ba108): four refused downloads of the same file and the run ended stalled.
+    import pytest
+    from prophet_agent.tools import opendata_tools as od
+    live = od.LiveMounts({f"E0_{i}.csv": tmp_path / f"{i}.csv" for i in range(od.MAX_MISSION_FILES)})
+    with pytest.raises(ValueError) as e:
+        od._room(live)
+    assert "in/E0_0.csv" in str(e.value) and "web_fetch" in str(e.value) and "Do not ask for a download again" in str(e.value)

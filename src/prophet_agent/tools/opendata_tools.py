@@ -103,9 +103,15 @@ def _store(ctx: OpenDataContext) -> DatasetStore:
 
 
 def _room(live: LiveMounts) -> None:
+    """Refuse a new file when the mission holds MAX_MISSION_FILES, naming the files held and what to do for one that is not.
+
+    Round 20261212-062633 (EPL 3e4ba108): the lead asked four times for a results file the mission did not hold; the refusal
+    named no file and no other route, and the run ended stalled."""
     if len(live) >= MAX_MISSION_FILES:
-        raise ValueError(f"this mission already holds {MAX_MISSION_FILES} files; sandbox_python can read them, "
-                         "but no more can be added")
+        held = ", ".join(f"in/{name}" for name in sorted(live.mounts()))
+        raise ValueError(f"this mission already holds {MAX_MISSION_FILES} files ({held}); sandbox_python can read them, "
+                         "but no more can be added. Do not ask for a download again: work with the files held, or read "
+                         "the table you need with web_fetch (it returns the text) and use the figures it prints")
 
 
 def _mount(ctx: OpenDataContext, live: LiveMounts, meta: dict) -> str:

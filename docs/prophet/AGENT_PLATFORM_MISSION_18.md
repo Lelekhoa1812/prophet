@@ -1115,3 +1115,10 @@ that a shift of 0 is the base case, and the lead re-sent the same call. A scenar
 the refusal now says a band alone is not a scenario and to leave it out and name the wider range in the answer. The stall answer
 also quoted the last-step 90% as 11,970 where the pack printed 11,969.0; the figure check refused it correctly and the one
 rewrite kept it. Reports from this session did not consult AXION SharePoint.
+
+## Round 20261212-062633 on e6f1d39: 3 of 4
+
+AURATE, GOLD and SPX verified. EPL 3e4ba108 (44 minutes) ended stalled: the lead asked four times for the 2025/26 results file
+(football-data.co.uk 2526/E0.csv) when the mission already held its ten files. The refusal named no file held and no other
+route. It now lists the files held, says not to ask again, and names web_fetch for a table that is not among them. Reports from
+this session did not consult AXION SharePoint.
