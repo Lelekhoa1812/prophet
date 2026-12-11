@@ -976,3 +976,9 @@ FreeRouter use for the day after this round (data/freerouter/budget.json, which 
 the background cap (40 less the reserve of 15), so later mission fallbacks get none until tomorrow while chat questions keep
 15; 115 page reads of 200; 6 reranks. At this rate a second round in a day spends the background reads (160) too; the free
 paths then answer alone, as before the integration. Reports from this session did not consult AXION SharePoint.
+
+## Round 20261211-140936 on 9580b98: 4 of 4
+
+AURATE (37 minutes), EPL (18), GOLD (40) and SPX (41) verified; four consecutive 4 of 4 rounds. The page reader reached its
+background cap (160 of 200 reads) during this round, as forecast, and searches stayed at the cap of 25, so the round's
+later research ran on the free paths. Reports from this session did not consult AXION SharePoint.
