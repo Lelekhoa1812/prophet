@@ -449,7 +449,9 @@ class Suggestions:
         key = (mission["id"], hashlib.sha256(_answer_text(mission.get("answer")).encode("utf-8")).hexdigest()[:16])
         status = str(mission.get("status") or "")
         # The status of a run waiting on the person is "waiting_user"; "waiting" alone never matched (D3).
-        if status in ("running", "queued", "created", "waiting", "waiting_user"):
+        answer = mission.get("answer") if isinstance(mission.get("answer"), dict) else {}
+        # A stopped run's kept draft is unchecked: no follow-ups are built on it.
+        if status in ("running", "queued", "created", "waiting", "waiting_user") or answer.get("kept") == "draft":
             return {"suggestions": [], "source": "none", "pending": False}
         with self._lock:
             hit = self._cache.get(key)

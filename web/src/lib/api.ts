@@ -607,8 +607,11 @@ export function missionMarkdownUrl(missionId: string): string {
   return `/api/missions/${missionId}/export.md`;
 }
 
-export function auditUrl(sinceUnix: number, format: "csv" | "json" = "csv"): string {
-  return `/api/audit/events?since=${Math.floor(sinceUnix)}&format=${format}`;
+export function auditUrl(sinceUnix: number | null, format: "csv" | "json" = "csv", missionId?: string): string {
+  const q = new URLSearchParams({ format });
+  if (sinceUnix !== null) q.set("since", String(Math.floor(sinceUnix)));
+  if (missionId) q.set("mission_id", missionId);
+  return `/api/audit/events?${q.toString()}`;
 }
 
 export function notebookMarkdownUrl(notebookId: string): string {

@@ -64,12 +64,14 @@ unemployment met with no false flag; US CPI and last week's gold close met, each
 4 built (command palette and shortcut sheet; elapsed and typical time; re-run on another model and compare; temporary
 chats), 13 partial, 8 missing. The partial items with the most user value, in the roadmap's order:
 
-- Stop keeps partial results: a stop keeps the steps but writes no answer labelled "stopped, partial".
+- Stop keeps partial results: built 2026-12-11. A stopped run keeps the draft it was writing, labelled unchecked, with no
+  follow-up suggestions built on it; a quick answer finished as Stop was pressed is kept, labelled as complete and checked.
+  A run stopped before it wrote anything keeps only its steps, as before.
 - Notifications: only for the run on screen, and not for "could not start", stopped or interrupted.
 - Usage: no threshold warnings, and a spent token budget fails the call instead of pausing to ask.
 - Citations are URL-level; tools return no row ranges or passages to anchor.
 - Steering: one queued question in the browser only; notes cannot be edited or withdrawn.
-- Audit export: the endpoint takes a date range and JSON; the interface offers only 30 days of CSV.
+- Audit export: built 2026-12-11. The palette (Ctrl+K, "audit") downloads the last 24 hours, 7, 30 or 90 days, or the open question's events alone, as CSV. JSON stays an API option.
 - Notebook instructions: stored and used by the planner, with no screen to edit them.
 
 Missing: source as-of and refresh, editable plan as an approval gate, per-tool approval policy, artifact side panel,

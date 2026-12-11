@@ -406,7 +406,10 @@ def run(store: Any, mission_id: str, question: str, ask: Callable[[str], str | N
         if _stop_asked(store, mission_id):
             return
         answer = compose(question, found, ask)
-        if _stop_asked(store, mission_id):
+        if store.mission(mission_id).get("cancel_requested"):
+            # Stop pressed while the answer was being written: it is finished and checked, so it is kept, labelled.
+            store.set_answer(mission_id, {**answer, "stopped": True, "kept": "finished"})
+            store.set_status(mission_id, "cancelled")
             return
         store.set_answer(mission_id, answer)
         store.set_status(mission_id, "completed")

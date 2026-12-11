@@ -266,7 +266,9 @@ function problemFor(mission: Mission): Problem | null {
     case "cancelled":
       return {
         what: "You stopped this question.",
-        why: "Nothing more was done after you stopped it. The steps above show what had finished.",
+        why: answer.stopped
+          ? "Nothing more was done after you stopped it. What it had is kept above, labelled."
+          : "Nothing more was done after you stopped it. The steps above show what had finished.",
         next: "Ask it again when you are ready, or change the question.",
         action: "edit",
       };
@@ -559,9 +561,12 @@ export function Turn({
   const elapsed = now - startedAt;
   const answer = mission.answer && typeof mission.answer === "object" ? (mission.answer as Record<string, any>) : null;
   // A quick answer that found nothing still says so in words, with what to try next: show it (it rendered blank before).
+  // A stopped run keeps what it had: the draft it was writing (unchecked) or a quick answer that finished as Stop was
+  // pressed (checked). Gap analysis 2026-12-11: a stop used to throw both away.
+  const stopped = mission.status === "cancelled" && answer?.stopped === true && typeof answer?.answer === "string" && answer.answer.trim() !== "";
   const text =
     typeof answer?.answer === "string" &&
-    (answer.status === "met" || answer.status === "partial" || (answer.mode === "quick" && mission.status === "completed"))
+    (answer.status === "met" || answer.status === "partial" || (answer.mode === "quick" && mission.status === "completed") || stopped)
       ? answer.answer
       : "";
   const draft = working && !text && typeof mission.draft === "string" ? mission.draft : "";
@@ -715,6 +720,14 @@ export function Turn({
             <Markdown text={draft} className="text-lead leading-[1.7]" />
             <span className="stream-caret" aria-hidden="true" />
           </div>
+        )}
+
+        {stopped && (
+          <p role="note" className="rounded-md border border-ember/40 bg-ember/10 px-3 py-2 text-caption text-sand-0">
+            {answer?.kept === "draft"
+              ? "You stopped this before it finished. Below is what it had written so far; it was not checked and may be incomplete."
+              : "You stopped this as it finished. The answer below was complete and checked before the stop."}
+          </p>
         )}
 
         {text && (

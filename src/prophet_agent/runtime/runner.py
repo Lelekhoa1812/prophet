@@ -258,6 +258,19 @@ class Runtime:
         self.budget: dict = {}
         self.lease_s: float = 300.0
 
+    def _keep_stopped_draft(self, mission_id: str) -> None:
+        """A stop keeps the answer the run was writing, labelled as an unchecked draft (gap analysis 2026-12-11: a stop
+        discarded it). Only when no answer is stored and the draft has text; written while this runtime still holds the
+        lease. Never raises: the stop itself must land."""
+        try:
+            mission = self.store.mission(mission_id)
+            draft = (mission.get("draft_text") or "").strip()
+            if draft and not mission.get("answer"):
+                self.store.set_answer(mission_id, {"status": "cancelled", "stopped": True, "kept": "draft",
+                                                   "answer": draft})
+        except Exception:  # noqa: BLE001
+            pass
+
     def run(self, mission_id: str, program: Callable[[Ctx], Any], *, lease_s: float = 300.0) -> dict:
         # A takeover can be detected by any write, including the ones after the program (the answer, the final status) and
         # the handlers below. Each of those would escape run() unless it is caught here, so a lost lease always ends as
@@ -296,6 +309,7 @@ class Runtime:
                 return {"status": "waiting_user", "question": p.question_id}
             except Cancelled:
                 self.store.close_open_questions(mission_id)
+                self._keep_stopped_draft(mission_id)
                 self.store.set_status(mission_id, "cancelled")
                 self.store.release_lease(mission_id, self.owner)
                 return {"status": "cancelled"}

@@ -8,6 +8,19 @@ import { OPEN_SHORTCUTS_EVENT } from "./ShortcutSheet";
 
 type Action = { id: string; label: string; hint: string; icon: ReactNode; run: () => void };
 
+const AUDIT_RANGES: [number, string][] = [
+  [1, "last 24 hours"],
+  [7, "last 7 days"],
+  [30, "last 30 days"],
+  [90, "last 90 days"],
+];
+
+// The question open on screen, from the address (/c/<id>), or null.
+function openRunId(): string | null {
+  const m = window.location.pathname.match(/^\/c\/([0-9a-f]{32})$/);
+  return m ? m[1] : null;
+}
+
 // Ctrl+K (or Cmd+K): one box to find any notebook, question or answer by its words, and to start, open settings or switch
 // the theme. Arrow keys move, Enter opens, Escape closes. Search runs on the server over titles, questions and answers, so a
 // figure quoted in an answer finds it again.
@@ -102,16 +115,30 @@ export function CommandPalette({
         icon: <Keyboard aria-hidden="true" className="size-4" />,
         run: () => window.dispatchEvent(new Event(OPEN_SHORTCUTS_EVENT)),
       },
-      {
-        id: "audit",
-        label: "Download the audit log (last 30 days, CSV)",
+      // The audit log for a chosen period, or for the run on screen (gap analysis 2026-12-11: only the last 30 days could
+      // be downloaded from the interface, though the API takes any range and one run).
+      ...AUDIT_RANGES.map(([days, words]) => ({
+        id: `audit-${days}`,
+        label: `Download the audit log (${words}, CSV)`,
         hint: "Export",
         icon: <ScrollText aria-hidden="true" className="size-4" />,
-        run: () => window.open(auditUrl(Date.now() / 1000 - 30 * 86400), "_blank", "noopener"),
-      },
+        run: () => window.open(auditUrl(Date.now() / 1000 - days * 86400), "_blank", "noopener"),
+      })),
+      ...(openRunId()
+        ? [
+            {
+              id: "audit-run",
+              label: "Download the audit log of the open question (CSV)",
+              hint: "Export",
+              icon: <ScrollText aria-hidden="true" className="size-4" />,
+              run: () => window.open(auditUrl(null, "csv", openRunId() ?? undefined), "_blank", "noopener"),
+            },
+          ]
+        : []),
       { id: "theme", label: "Switch light or dark theme", hint: "View", icon: <Moon aria-hidden="true" className="size-4" />, run: () => void toggleTheme() },
     ],
-    [onNewForecast, onNewNotebook, onOpenSettings],
+    // open: the run on screen is read each time the palette opens.
+    [onNewForecast, onNewNotebook, onOpenSettings, open],
   );
   const shownActions = q.trim() ? actions.filter((a) => a.label.toLowerCase().includes(q.trim().toLowerCase())) : actions;
   const needle = q.trim().toLowerCase();
