@@ -43,7 +43,21 @@ the needs-you list (paused runs now listed with their reason; long titles clippe
 Found in a live quick answer (mission 708a249b, 2026-12-11, "What did the RBA decide at its December 2026 meeting?"): the
 answer was right and cited the RBA's release first, but "The decision was unanimous" cited a preview page dated 2026-11-30,
 before the 8 December decision; the ABC report it also listed (2026-12-08) carries the fact. A source dated before an event
-cannot report its outcome. D13, open: check each outcome claim's citations against the event date.
+cannot report its outcome. D13, fixed: `early_citations` notes a citation dated before the event its sentence reports (the
+sentence's own date, or the one before it; sentences about what comes next or came before are skipped), the answer is then
+partial, and the prompt says a source dated before an event cannot report it.
+
+Live checks of the fix (six questions, 2026-12-11) found three more, all fixed:
+
+| # | Found | Fix |
+|---|---|---|
+| D14 | The first wording of the date rule made the model refuse the Fed's December decision: it guessed the meeting came after a page dated on the decision day | The rule now says a source on the event day or later can report it, and not to assume a date the sources do not give |
+| D15 | A reply that said "the sources do not contain the decision" while citing the pages it read was marked met | A reply opening that way is not_met, and gets no date note |
+| D16 | The page headlined "Fed raises rates" was not used: its passages were the live blog's dot-plot commentary (the opt-in reranker picked the same passages) | Each source's headline is quoted as evidence in the prompt and counted for the figure check; the re-run answered from it |
+| D17 | "released 19 November 2026" reported 19 as an unverified figure | A written date equal to a source's own date is not checked as a figure |
+
+After the fixes: RBA December decision met, no unanimous claim; Fed December decision met from the headline; ABS
+unemployment met with no false flag; US CPI and last week's gold close met, each cited to dated pages.
 
 ## 3. Chat assistant: roadmap coverage
 

@@ -52,7 +52,10 @@ def _sources(research: dict) -> list[dict]:
 def build_prompt(question: str, sources: list[dict], today: str) -> str:
     blocks = []
     for s in sources:
-        body = "\n".join(f"  > {p}" for p in s["passages"])
+        # The headline is quoted as evidence: live, a page headlined "Fed raises rates" was read as not reporting the
+        # decision because its passages were the live blog's dot-plot commentary.
+        lines = ([f"Headline: {s['title']}"] if s["title"] and not s["title"].startswith("http") else []) + s["passages"]
+        body = "\n".join(f"  > {p}" for p in lines)
         blocks.append(f"[{s['n']}] {s['title']} ({s['url']}), dated {s['date'] or 'undated'}\n{body}")
     return (
         f"Today is {today}. Answer the question below from the numbered sources only.\n"
@@ -66,6 +69,9 @@ def build_prompt(question: str, sources: list[dict], today: str) -> str:
         "not a source for this one).\n"
         "- For the latest or current value, report the most recently dated figure and write its date as 9 December 2026. "
         "Do not comment on how old it is; that is added after your answer.\n"
+        "- A source dated before an event (a decision, a result, a release) cannot report its outcome; one dated on the "
+        "event day or later can. Do not assume an event date the sources do not give.\n"
+        "- A source's title is part of it: a headline that states a result may be cited for that result.\n"
         "- If the sources do not answer the question, say so in one sentence.\n"
         "- If the question asks for a forecast or an analysis, give what the sources say and end with the sentence: "
         "\"For a forecast, send this as a full run.\"\n\n"
@@ -83,6 +89,13 @@ def figures_not_in_sources(answer: str, sources: list[dict]) -> list[str]:
     hay_numbers = {_digits(m.group()) for m in _NUMBER.finditer(hay)}
     hay_numbers |= {n.rstrip("0").rstrip(".") for n in hay_numbers if "." in n}
     text = _DATE_OR_TIME.sub(" ", re.sub(r"\[\d+\]", " ", answer))
+    # A written date that is a listed source's own date ("released 19 November 2026", from the page's date) is not a figure
+    # the passages must hold; live, the 19 of it was reported as unverified.
+    own = {str(s.get("date") or "")[:10] for s in sources if s.get("date")}
+
+    def _own_date(m: re.Match) -> str:
+        return " " if any(d.isoformat() in own for d in dates_in(m.group())) else m.group()
+    text = _DMY.sub(_own_date, _MDY.sub(_own_date, text))
     missing: list[str] = []
     for m in _NUMBER.finditer(text):
         raw = m.group()
@@ -139,6 +152,60 @@ def age_note(reply: str, today: str) -> str | None:
             "a newer figure may exist.")
 
 
+_DM = re.compile(r"\b(\d{1,2})\s+" + _MONTH + r"(?:,?\s+((?:19|20)\d\d))?\b", re.I)
+_MD = re.compile(r"\b" + _MONTH + r"\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+((?:19|20)\d\d))?\b", re.I)
+_YEAR = re.compile(r"\b((?:19|20)\d\d)\b")
+_SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z*_])")
+# A sentence about what comes next, or about the time before the event, is not a report of the event's outcome.
+_NOT_OUTCOME = re.compile(r"\b(next|will|scheduled|expected|expects?|forecasts?|likely|would|could|may|might|ahead|"
+                          r"upcoming|before|previous|previously|prior|earlier|had been|preview)\b", re.I)
+
+
+def _event_dates(sentence: str, today: _dt.date) -> list[_dt.date]:
+    """Dates a sentence names, with a day: "8 December" takes the year written in the sentence ("its December 2026 meeting
+    on 8 December"), else the latest year that keeps it on or before today."""
+    years = [int(y) for y in _YEAR.findall(sentence)]
+    out = []
+    for m in [*(_m.groups() for _m in _DM.finditer(sentence)), *((g[1], g[0], g[2]) for g in (_m.groups() for _m in _MD.finditer(sentence)))]:
+        day, mon, year = m
+        month = _MONTHS[mon[:3].lower()]
+        for y in ([int(year)] if year else (years[-1:] or [today.year, today.year - 1])):
+            try:
+                d = _dt.date(y, month, int(day))
+            except ValueError:
+                break
+            if year or years or d <= today:
+                out.append(d)
+                break
+    return out + [d for d in dates_in(sentence) if d not in out]
+
+
+def early_citations(reply: str, listed: list[dict], today: str) -> list[tuple[int, _dt.date, _dt.date]]:
+    """Citations dated before the event the sentence reports (gap analysis 2026-12-11, D13). A live answer cited a preview
+    published on 30 November for "The decision was unanimous" about the 8 December meeting: a page from before an event
+    cannot report how it went. A sentence's event is the latest past date it names, or failing that the one named by the
+    sentence before it. Sentences about what comes next or what came before are not checked."""
+    now = _dt.date.fromisoformat(today)
+    dated = {}
+    for s in listed:
+        try:
+            dated[s["n"]] = _dt.date.fromisoformat(str(s.get("date") or "")[:10])
+        except ValueError:
+            continue
+    flagged: dict[int, tuple[int, _dt.date, _dt.date]] = {}
+    event = None
+    for sentence in _SENTENCE.split(reply):
+        past = [d for d in _event_dates(sentence, now) if d <= now]
+        if past:
+            event = max(past)
+        if event is None or _NOT_OUTCOME.search(sentence) or any(d > now for d in _event_dates(sentence, now)):
+            continue
+        for n in map(int, re.findall(r"\[(\d+)\]", sentence)):
+            if n in dated and dated[n] < event and n not in flagged:
+                flagged[n] = (n, dated[n], event)
+    return list(flagged.values())
+
+
 def link_citations(reply: str, listed: list[dict]) -> str:
     """Each [n] that names a listed source becomes a link to it, so a figure's source is one click away. "[n](" (already a
     link) and numbers no source has are left as written."""
@@ -148,6 +215,11 @@ def link_citations(reply: str, listed: list[dict]) -> str:
         n = int(m.group(1))
         return f"[[{n}]]({urls[n]})" if n in urls else m.group(0)
     return re.sub(r"(?<!\[)\[(\d+)\](?!\()", sub, reply)
+
+
+_UNANSWERED = re.compile(r"\W*(?:(?:the|these) (?:numbered )?sources? (?:provided |listed |above )?(?:do|does|did) not "
+                         r"(?:contain|say|give|report|include|answer|mention|state|show|provide)|none of the (?:numbered )?"
+                         r"sources|no (?:numbered )?source (?:gives|says|reports|contains|provides|answers))", re.I)
 
 
 def compose(question: str, research: dict, ask: Callable[[str], str | None], today: str | None = None) -> dict:
@@ -160,7 +232,7 @@ def compose(question: str, research: dict, ask: Callable[[str], str | None], tod
     if not reply:
         raise RuntimeError("the model returned no answer")
     # A figure the person gave in the question (a quoted passage's "$12,223.50") is theirs, not one the reply made up.
-    missing = figures_not_in_sources(reply, sources + [{"passages": [question]}])
+    missing = figures_not_in_sources(reply, sources + [{"passages": [question]}, {"passages": [s["title"] for s in sources]}])
     # Only the sources the reply cites are listed (the search also returns pages it did not use); none cited lists all.
     cited = {int(n) for n in re.findall(r"\[(\d+)\]", reply)}
     if not cited & {s["n"] for s in listed}:
@@ -168,15 +240,23 @@ def compose(question: str, research: dict, ask: Callable[[str], str | None], tod
         return {"status": "not_met", "mode": QUICK_MODE, "sources": [], "unverified": [],
                 "answer": f"{reply}\n\n{NOT_ANSWERED}\n\n_{LABEL}_"}
     listed = [s for s in listed if s["n"] in cited]
+    # A reply that says the sources do not answer, while citing the pages it looked at, was marked met (live: the Fed's
+    # December decision). It is not answered, whatever it cites.
+    unanswered = bool(_UNANSWERED.match(reply))
     lines = [link_citations(reply, listed)]
     if note := age_note(reply, today):
         lines += ["", note]
+    early = [] if unanswered else early_citations(reply, listed, today)
+    for n, published, event in early:
+        lines += ["", f"Source [{n}] is dated {published.day} {published.strftime('%B %Y')}, before the {event.day} "
+                      f"{event.strftime('%B %Y')} event it is cited for, so it cannot confirm what happened then."]
     lines += ["", "**Sources**", ""]     # the blank line matters: a list starting at 6 cannot interrupt a paragraph
     lines += [f"{s['n']}. [{s['title'] or s['url']}]({s['url']}){', ' + str(s['date']) if s['date'] else ''}" for s in listed]
     if missing:
         lines += ["", "Not found in the sources above, so not verified: " + ", ".join(missing) + "."]
     lines += ["", f"_{LABEL}_"]
-    return {"status": "met" if not missing else "partial", "mode": QUICK_MODE, "answer": "\n".join(lines),
+    status = "not_met" if unanswered else "met" if not missing and not early else "partial"
+    return {"status": status, "mode": QUICK_MODE, "answer": "\n".join(lines),
             "sources": listed, "unverified": missing}
 
 

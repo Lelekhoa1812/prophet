@@ -279,3 +279,41 @@ def test_a_figure_from_the_question_is_not_listed_as_unverified():
     assert out["status"] == "met" and out["unverified"] == []
     out = qa.compose(q, research, lambda p: "That is about 18,660 AUD at 1.5266 [1].", "2026-12-11")
     assert out["unverified"] == ["18,660"]                       # a computed figure is still caught
+
+
+def test_a_source_dated_before_the_event_it_is_cited_for_is_noted():
+    """Gap analysis 2026-12-11, D13: live, "The decision was unanimous" about the 8 December meeting cited a preview dated
+    30 November. Forward-looking sentences and well-dated citations are left alone."""
+    from prophet_agent.api.quick_answer import compose, early_citations
+    listed = [{"n": 1, "date": "2026-12-08"}, {"n": 2, "date": "2026-11-30"}, {"n": 4, "date": "2026-12-08"}]
+    reply = ("At its December 2026 meeting on 8 December, the RBA left the cash rate at 4.85 per cent [1]. "
+             "The decision was unanimous [2]. The next decision is scheduled for Tuesday 9 February 2027 [2][4].")
+    assert [(n, str(p), str(e)) for n, p, e in early_citations(reply, listed, "2026-12-11")] == [
+        (2, "2026-11-30", "2026-12-08")]
+    assert early_citations("The decision was unanimous [4].", listed, "2026-12-11") == []          # no event date named
+    assert early_citations("On 8 December the rate was held [1]. Markets had expected a hold [2].", listed,
+                           "2026-12-11") == []                                                      # expectation, not outcome
+    research = {"sources": [{"title": "RBA", "url": "https://rba.gov.au/a", "date": "2026-12-08",
+                             "passages": [{"text": "held at 4.85 per cent"}]},
+                            {"title": "Preview", "url": "https://x.example/p", "date": "2026-11-30",
+                             "passages": [{"text": "a unanimous hold is expected, 4.85"}]}]}
+    out = compose("What did the RBA decide on 8 December 2026?", research,
+                  lambda _p: "On 8 December 2026 the RBA held the rate at 4.85 per cent [1]. It was unanimous [2].",
+                  today="2026-12-11")
+    assert out["status"] == "partial" and "Source [2] is dated 30 November 2026, before the 8 December 2026 event" in out["answer"]
+
+
+def test_a_reply_saying_the_sources_do_not_answer_is_not_met_even_when_it_cites_them():
+    from prophet_agent.api.quick_answer import compose
+    research = {"sources": [{"title": "Fed live", "url": "https://x.example/f", "date": "2026-12-09",
+                             "passages": [{"text": "the dot plot shows two hikes"}]}]}
+    out = compose("What did the Fed decide?", research,
+                  lambda _p: "The sources do not contain the decision. Source [1] discusses the dot plot.", today="2026-12-11")
+    assert out["status"] == "not_met"
+
+
+def test_a_written_date_that_is_a_sources_own_date_is_not_an_unverified_figure():
+    from prophet_agent.api.quick_answer import figures_not_in_sources
+    sources = [{"date": "2026-11-19", "passages": ["Unemployment rate rises to 4.9%"]}]
+    assert figures_not_in_sources("4.9% for October, released 19 November 2026 [1].", sources) == []
+    assert figures_not_in_sources("4.9%, released 21 November 2026 [1].", sources) == ["21"]

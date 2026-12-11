@@ -988,3 +988,21 @@ later research ran on the free paths. Reports from this session did not consult 
 AURATE (44 minutes), EPL (29), GOLD (32) and SPX (44) verified; five consecutive 4 of 4 rounds. FreeRouter's background
 search and page-read caps were spent before the round started, so it ran on the free paths. Reports from this session did
 not consult AXION SharePoint.
+
+## Round 20261211-153424 on f875670: 3 of 4
+
+AURATE (27 minutes), EPL (30) and SPX (47) verified. GOLD ended partial at 47 minutes, the streak of five ending, with three
+checks refusing, each correctly:
+
+- `market_probability_traced`: a scenario "Fed cuts faster than priced" carried 0.15 labelled market, citing Kalshi's
+  "Above 4.25%: 72.0%" for January 2027. 0.15 is no price that contract prints; it was derived. The owner's rule of
+  2026-12-09 is that a market label must match a stored price, so the refusal stands and the probability is not relabelled
+  automatically (that would change a delivered number).
+- `driver_transmission`: two of the three required families (investment flows, supply) had a size traced to their cited
+  page; real rates, the dollar, policy and inflation said "magnitude not established".
+- `unverified_figures`: "debt/GDP 122%" in the fiscal driver came from a sub-agent's findings. None of the mission's 20 tool
+  results containing 122 prints it as a percentage (checked read-only in the panel database), so it came from model memory
+  and the grounding check was right.
+
+No code change: the checks held, and the misses are the agent's within its time. Reports from this session did not consult
+AXION SharePoint.
