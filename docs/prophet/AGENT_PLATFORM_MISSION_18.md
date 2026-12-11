@@ -1028,3 +1028,18 @@ Three were the agent's errors, refused correctly:
 - SPX (`driver_transmission`): two of three required families sized, as GOLD in round 153424.
 
 Reports from this session did not consult AXION SharePoint.
+
+## Round 20261211-180115 on cc25867: 1 of 4
+
+GOLD (61 minutes) verified. The three partials were refused correctly; no check defect found:
+
+- AURATE (`unverified_figures`, 53 minutes): "112.3" and "118.5", commodity price figures that no tool output printed; the
+  sandbox call meant to compute them failed on a JSON path and the lead finished without them.
+- EPL (55 minutes): `unverified_figures` "0.6539" as the model's Brier score, which no stored result holds (simulate_season
+  stores 0.6388 to 0.6452 for the model, 0.6667 and 0.6638 for the baselines, both quoted correctly); `driver_transmission`
+  cited sizes 1.68 and 1.50 to the football-data CSV and Transfermarkt pages, while 1.68 is printed by a different download.
+- SPX (`answer_market_price`, 49 minutes): "2027 year-end at 8,400-8,599.99 (12.0%)" quoted a thin row (volume 1,299) of a
+  Kalshi event whose prices do not sum coherently; thin rows are not quoted as market prices.
+
+This round ran before 08dc5b1 (the citation and file-list repairs); the round on 08dc5b1 started at 19:02. Reports from
+this session did not consult AXION SharePoint.
