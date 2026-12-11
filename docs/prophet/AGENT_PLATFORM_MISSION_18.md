@@ -1134,3 +1134,8 @@ GOLD and SPX verified. Both partials were check defects, not agent errors:
   `league_claims_match_fit` read it as a claim that xG was used. A stated zero count ("0 xG", "zero") now negates as "no" does.
 
 Both stored answers pass the repaired checks. Reports from this session did not consult AXION SharePoint.
+
+## Round 20261212-080021 on fe1cc8c: 4 of 4
+
+All four verified, the fastest round today (AURATE 34 minutes, EPL 18, GOLD 34, SPX 40). It ran the band-only refusal (22b4672)
+and the file-budget refusal (fe1cc8c). Reports from this session did not consult AXION SharePoint.
