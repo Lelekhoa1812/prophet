@@ -1222,6 +1222,8 @@ def _harness_plan(goal: str, history: list[dict], tools: dict[str, Tool],
         return step
     if (step := _dimension_step(goal, history, tools, kinds)) is not None:
         return step
+    if (step := _sizing_step(goal, history, tools)) is not None:
+        return step
     panel = _panel_hint(history, full)
     forecast_done = any(contracts._forecast_record(h) for h in history)
     if "panel" not in kinds and panel and not forecast_done and "sandbox_python" in tools:
@@ -1260,6 +1262,42 @@ def _lane_recorded(lane: dict) -> bool:
     return any(isinstance(e, dict) and e.get("kind") == "tool" and e.get("tool") == "driver_map"
                and isinstance(e.get("args"), dict) and e["args"].get("action") == "record" and not e.get("error")
                and not e.get("rejected") for e in (lane.get("evidence") or []))
+
+
+SIZING_FAMILIES = 3   # families one sizing researcher is sent after
+
+
+def _sizing_step(goal: str, history: list[dict], tools: dict[str, Tool]) -> dict | None:
+    """Once per mission, when every driver dimension is covered but fewer families carry a traced size than driver_transmission
+    asks for, a researcher is sent after published sizes of the unsized families that have a size search.
+
+    Round 20261212-084019 (SPX 2c365f82): two families were sized, three were recorded "not quantified", the lead tried to finish
+    five times and the run ended partial on driver_transmission. Decided from the stored history only, so a replay sends the
+    same researcher."""
+    if "driver_map" not in tools or not any(t in tools for t in ("web_research", "web_search")):
+        return None
+    if any(h.get("kind") == "subagent" and h.get("auto") == "sizing" for h in history):
+        return None
+    if sum(1 for h in history if h.get("kind") == "tool" and not h.get("error") and not h.get("seeded")) < DIMENSION_AFTER_CALLS:
+        return None
+    from prophet_agent.research import driver_families as dfam
+    from prophet_agent.runtime import driver_quality as dq
+    from prophet_agent.runtime import prediction_quality as pq
+    domain = dfam.detect(goal or "")
+    researched = pq.driver_state(history, goal, domain)["researched"]
+    if dfam.dimension_gaps(domain, researched):
+        return None
+    t = dq.transmission(history, goal)
+    if t is None or len(t["families_sized"]) >= t["need"]["sized"]:
+        return None
+    unsized = [f for f in dict.fromkeys(researched) if f not in t["families_sized"] and f in dfam.SIZE_QUERIES]
+    brief = dfam.size_brief(goal, domain, unsized[:SIZING_FAMILIES])
+    if brief is None:
+        return None
+    allowed = [x for x in dfam.DIMENSION_TOOLS if x in tools]
+    return {"action": "delegate", "auto": "sizing", "agent_type": "researcher", "tools": allowed,
+            "rationale": f"{len(t['families_sized'])} of {t['need']['sized']} driver families carry a size traced to a page; a "
+                         f"researcher looks for published sizes of {', '.join(unsized[:SIZING_FAMILIES])}", **brief}
 
 
 def _dimension_step(goal: str, history: list[dict], tools: dict[str, Tool], kinds: set) -> dict | None:

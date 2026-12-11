@@ -1139,3 +1139,13 @@ Both stored answers pass the repaired checks. Reports from this session did not 
 
 All four verified, the fastest round today (AURATE 34 minutes, EPL 18, GOLD 34, SPX 40). It ran the band-only refusal (22b4672)
 and the file-budget refusal (fe1cc8c). Reports from this session did not consult AXION SharePoint.
+
+## Round 20261212-084019 on 8540144: 3 of 4
+
+AURATE, EPL and GOLD verified (the decade and zero-count repairs of 8540144 blocked nothing they should not). SPX 2c365f82
+(44 minutes) was refused correctly on `driver_transmission`: 2 of 3 families sized (concentration_themes, volatility); earnings,
+geopolitics and fiscal policy were recorded "not quantified". The lead tried to finish five times and never went after a size.
+The harness sent researchers for uncovered dimensions but none for sizes. It now sends one sizing researcher per mission when
+every dimension is covered and fewer families are sized than the check asks: the unsized families' size searches (SIZE_QUERIES),
+a driver_map record with the page that prints the size, and "not sized" for a family no page sizes. Reports from this session
+did not consult AXION SharePoint.

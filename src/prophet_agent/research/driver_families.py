@@ -321,6 +321,32 @@ def dimension_brief(goal: str, domain: str, dim: str) -> dict | None:
                            "when each family has two dated findings or its sources are exhausted. " + FILE_BUDGET}
 
 
+
+def size_brief(goal: str, domain: str, families: list[str]) -> dict | None:
+    """The task of a researcher that finds a published size of each named family's push on the target: the size search for the
+    family (SIZE_QUERIES), the page that prints it, and the driver_map record with magnitude, lag, counter and the page's URL.
+    None when no named family has a size search.
+
+    Round 20261212-084019 (SPX 2c365f82): coverage was complete and two families were sized; earnings, geopolitics and fiscal
+    policy were recorded as "not quantified", the lead tried to finish five times, and the run ended partial on
+    driver_transmission. No researcher was ever sent after a size."""
+    place, target = place_of(goal), re.sub(r"\s+", " ", (goal or "").strip())[:80] or "the target"
+    import datetime as dt
+    fams = [f for f in families if f in SIZE_QUERIES]
+    if not fams:
+        return None
+    each = " ".join(f"{f}: search {SIZE_QUERIES[f].format(place=place, target=target, year=dt.date.today().year)!r}." for f in fams)
+    return {"task": (f"Driver sizes for {target}. For each of these families, find a page that prints the size of its push on "
+                     f"the target (an estimate, an elasticity, a regression, or the move in a past episode): {each} Read the "
+                     "page, then call driver_map with action record, domain "
+                     f"'{domain}', the target, and one finding per family you sized: family, signal (what the page measured), "
+                     "kind 'researched', direction, effect, evidence (the URL of the page that prints the size), and "
+                     f"{DEPTH_FIELDS}. The magnitude must be a figure that page prints, with its unit."),
+            "deliverable": "for each family: the size, its unit and timing, the URL that prints it, and the driver_map record's "
+                           "run id; and the families no page sized, with what you searched",
+            "constraints": "Do not forecast and do not analyse data files. Record only a size a fetched passage prints; a family "
+                           "no page sizes is reported as not sized, never given a figure from memory. " + FILE_BUDGET}
+
 # Mission 20: a search that surfaces a published size of each family's push on the target, per family. The phrasings are those
 # that surfaced sourced sizes in the research note research_notes/driver_magnitudes_2026-12-09.md (for example RBA RDP 2026-06 on
 # the perceived policy rule, PIMCO on gold and real yields, the WGC on gold and the GPR index, Understat on xG and points). They are
