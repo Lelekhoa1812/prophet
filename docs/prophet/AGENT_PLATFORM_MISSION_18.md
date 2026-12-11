@@ -1070,3 +1070,9 @@ refused-finish limit. Both repaired in f15fb9b.
 All four verified (AURATE 39 minutes, EPL 33, GOLD 65, SPX 87). This round carried fb8b536 (pre-written answers rewritten
 without refused figures) and 35e75a4 (thin market range prices taken out). The next round runs on befb92b, which adds f15fb9b
 and the quick-answer date fix. Reports from this session did not consult AXION SharePoint.
+
+## Round 20261212-004346 on befb92b: 4 of 4
+
+All four verified (AURATE 50 minutes, EPL 45, GOLD 34, SPX 36), the first round with every repair of 11 December
+(fb8b536, 35e75a4, f15fb9b, befb92b). Three rounds in a row now pass 4 of 4 or have their one failure repaired. Reports from this
+session did not consult AXION SharePoint.
