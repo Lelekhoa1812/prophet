@@ -513,7 +513,7 @@ def depth_gaps(domain: str, quantified: set[str], researched: list[str]) -> list
 # counter-evidence. A driver that names a direction and a channel but no size, no timing and nothing against it cannot be weighed
 # against the others, and the reader cannot tell a strong push from a footnote.
 _UNIT = re.compile(r"\bbp\b|basis points?|\bpp\b|percentage points?|%|per ?cent|\$|\bUSD\b|elasticit\w*|coefficient|\bbeta\b|"
-                   r"points?\b|tonnes?|\bt\b|\bx\b|times\b|sigma|standard deviations?", re.I)
+                   r"points?\b|tonnes?|\bt\b|\bx\b|times\b|sigma|standard deviations?|goals?\b|\bxg\b|per match\b", re.I)
 _TIMING = re.compile(r"\b(?:within|after|over|lag\w*|lead\w*|months?|quarters?|years?|weeks?|days?|immediate\w*|"
                      r"by (?:19|20)\d\d|next \w+|meetings?|seasons?|matchdays?)\b", re.I)
 _YEAR = re.compile(r"^(?:19|20)\d\d$")
@@ -525,15 +525,20 @@ def _size_text(f: dict) -> str:
     return str(f.get("magnitude") or "")
 
 
-def sized(f: dict, texts: list[str]) -> bool:
+def sized(f: dict, texts: list[str], history: Any = None) -> bool:
     """A finding whose push is sized and timed: a figure with its unit or basis, a lag or timing, and a figure of the size that
-    the call holding its evidence printed (so a size from memory does not count)."""
-    from prophet_agent.runtime.prediction_quality import _traced
+    the call holding its evidence printed (so a size from memory does not count). A call the evidence cites by step
+    ("simulate_season step 7") holds it too, as the finding trace already reads it.
+
+    Round 20261212-033325 (EPL ca923a4c): the lead cited "simulate_season step 7" for every tested family; this read text only,
+    so a size printed by that step could not count, and the run ended partial on driver_transmission."""
+    from prophet_agent.runtime.prediction_quality import _call_text, _cited_calls, _traced
     size = _size_text(f)
     nums = [n for n in re.findall(r"\d+(?:\.\d+)?", size) if not _YEAR.match(n) and n not in ("0", "1")]
     if not nums or not _UNIT.search(size) or not (f.get("lag") or _TIMING.search(size)):
         return False
-    held = [t for t in texts if _traced(str(f.get("evidence") or ""), [t])]
+    evidence = str(f.get("evidence") or "")
+    held = [t for t in texts if _traced(evidence, [t])] + [_call_text(c) for c in _cited_calls(evidence, history)]
     return any(re.search(rf"(?<![\d.]){re.escape(n)}(?![\d])", t) for n in nums for t in held)
 
 
@@ -555,15 +560,15 @@ def transmission(history: Any, goal: str = "") -> dict | None:
         return None
     domain = st["domain"]
     need = dfam.TRANSMISSION_MINIMUM.get(domain, dfam.TRANSMISSION_MINIMUM["general"])
-    size_ok = [f for f in good if sized(f, st["texts"])]
+    size_ok = [f for f in good if sized(f, st["texts"], history)]
     counter_ok = [f for f in good if countered(f)]
     return {"domain": domain, "need": need, "findings": len(good), "sized": size_ok, "countered": counter_ok,
             "families_sized": sorted({f["family"] for f in size_ok}),
             "families_countered": sorted({f["family"] for f in counter_ok}),
-            "untraced_sizes": [f["family"] for f in good if _size_text(f) and not sized(f, st["texts"])],
+            "untraced_sizes": [f["family"] for f in good if _size_text(f) and not sized(f, st["texts"], history)],
             "untraced_detail": [{"family": f["family"], "numbers": _size_numbers(f)[:4],
                                  "evidence": str(f.get("evidence") or "")[:90], "size": _size_text(f)[:80]}
-                                for f in good if _size_text(f) and not sized(f, st["texts"])]}
+                                for f in good if _size_text(f) and not sized(f, st["texts"], history)]}
 
 
 def _untraced_text(t: dict) -> str:
@@ -612,9 +617,23 @@ def check_transmission(history: Any, goal: str = "") -> dict | None:
                       "with counter-evidence", TRANSMISSION_SEVERITY)
     return _check("driver_transmission", False,
                   "the drivers name directions and channels without enough size, timing or evidence against them: "
-                  + "; ".join(gaps) + ". Read the size of each main driver's push from a source (an elasticity, a policy rule, a "
-                  "past episode), with when it lands, and the strongest reading that argues the other way; record them in "
-                  "driver_map as magnitude, lag and counter", TRANSMISSION_SEVERITY)
+                  + "; ".join(gaps) + ". " + _SIZE_HINT.get(t["domain"], _SIZE_HINT["general"]), TRANSMISSION_SEVERITY)
+
+
+# Round 20261212-033325 (EPL ca923a4c): the remedy named an elasticity and a policy rule; the lead re-recorded eight league families
+# twice without one magnitude and the run ended partial. A league's sizes are mostly in its own season simulation's output.
+_SIZE_HINT = {
+    "general": ("Read the size of each main driver's push from a source (an elasticity, a policy rule, a past episode), with "
+                "when it lands, and the strongest reading that argues the other way; record them in driver_map as magnitude, lag "
+                "and counter"),
+    "sports_league": ("For a league, a size can be read from the season simulation's own output: a club's availability "
+                      "adjustment (log goals per match) and the matchdays it covers, or a club's points against its expected-goals "
+                      "difference from the finishing list; or from a study of the family's effect (points per match after a "
+                      "manager change). Record it in driver_map as magnitude (the figure that output or page prints, with its "
+                      "unit), lag (when it lands, for example 'next six matchdays'), evidence citing the call ('simulate_season "
+                      "step 7') or the page, and counter (the strongest reading the other way, for example a market price that "
+                      "disagrees)"),
+}
 
 
 def _cell(text: Any, n: int) -> str:

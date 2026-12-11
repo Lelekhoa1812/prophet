@@ -1090,3 +1090,13 @@ found by the scan. Reports from this session did not consult AXION SharePoint.
 All four verified (AURATE 39 minutes, EPL 35, GOLD 50, SPX 65). Of the last five rounds, four passed 4 of 4 and the fifth's one
 partial (AURATE's 2020 shift) is addressed in 174ef66, which the next round runs on. Reports from this session did not consult
 AXION SharePoint.
+
+## Round 20261212-033325 on 174ef66: 3 of 4
+
+AURATE (43 minutes, the first round with the scan-date prompt of 174ef66), GOLD and SPX verified. EPL ca923a4c (71 minutes) was
+refused correctly on `driver_transmission`: 0 of 2 league families sized, 0 of 1 countered. The lead re-recorded eight families
+twice after the check named the gap, with no magnitude, lag or counter. Two defects made it harder than it should have been:
+`sized` read only text, so a size printed by the step a finding cites ("simulate_season step 7", as every tested league family
+did) could not count, although the finding trace already reads cited steps; and the unit list had no goals or per-match, so
+"-0.08 log goals per match" was not a size. The remedy also named elasticities and policy rules; a league now gets the sizes
+its own season simulation prints. Reports from this session did not consult AXION SharePoint.
