@@ -1084,3 +1084,9 @@ in 2008 and a regime change in 2020 were detected by the scan", where the saved 
 2013-08-31 and 2023-02-28 and nothing in it is dated 2020. The same invention as round 162152 ("a level shift in 2020"). The
 composer was never told the saved scan's dates; it is now, with the instruction that a change at any other date was not
 found by the scan. Reports from this session did not consult AXION SharePoint.
+
+## Round 20261212-022758 on a237415: 4 of 4
+
+All four verified (AURATE 39 minutes, EPL 35, GOLD 50, SPX 65). Of the last five rounds, four passed 4 of 4 and the fifth's one
+partial (AURATE's 2020 shift) is addressed in 174ef66, which the next round runs on. Reports from this session did not consult
+AXION SharePoint.
