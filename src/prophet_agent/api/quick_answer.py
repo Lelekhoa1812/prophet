@@ -35,7 +35,19 @@ _NUMBER = re.compile(r"(?<![\w.\-/:])[-+]?\d+(?:,\d{3})*(?:\.\d+)?")
 _DATE_OR_TIME = re.compile(r"\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}/\d{1,2}/\d{2,4}\b|\b\d{1,2}:\d{2}(?::\d{2})?\b")
 
 
-def _sources(research: dict) -> list[dict]:
+def _page_date(raw: Any, today: str | None) -> Any:
+    """A source's date, or None when it falls after today: a live BLS page carried 2027-01-13 on 11 December 2026 (its next
+    release), which the reply would read as when the figure was published. A day's grace allows for time zones."""
+    if not today or not isinstance(raw, str):
+        return raw
+    try:
+        when, now = _dt.date.fromisoformat(raw[:10]), _dt.date.fromisoformat(today[:10])
+    except ValueError:
+        return raw
+    return None if when > now + _dt.timedelta(days=1) else raw
+
+
+def _sources(research: dict, today: str | None = None) -> list[dict]:
     out = []
     for s in research.get("sources") or []:
         passages = [str(p.get("text") or "")[:PASSAGE_CHARS] for p in (s.get("passages") or [])][:PASSAGES_PER_SOURCE]
@@ -43,7 +55,8 @@ def _sources(research: dict) -> list[dict]:
         if not passages:
             continue
         out.append({"n": len(out) + 1, "title": str(s.get("title") or s.get("final_url") or s.get("url") or "")[:200],
-                    "url": str(s.get("final_url") or s.get("url") or ""), "date": s.get("date"), "passages": passages})
+                    "url": str(s.get("final_url") or s.get("url") or ""), "date": _page_date(s.get("date"), today),
+                    "passages": passages})
         if len(out) >= MAX_SOURCES:
             break
     return out
@@ -236,11 +249,11 @@ _UNANSWERED = re.compile(r"\W*(?:(?:the|these) (?:numbered )?sources? (?:provide
 
 
 def compose(question: str, research: dict, ask: Callable[[str], str | None], today: str | None = None) -> dict:
-    sources = _sources(research)
+    today = today or time.strftime("%Y-%m-%d")
+    sources = _sources(research, today)
     listed = [{"n": s["n"], "title": s["title"], "url": s["url"], "date": s["date"]} for s in sources]
     if not sources:
         return {"status": "not_met", "mode": QUICK_MODE, "answer": NOTHING_FOUND, "sources": [], "unverified": []}
-    today = today or time.strftime("%Y-%m-%d")
     reply = (ask(build_prompt(question, sources, today)) or "").strip()
     if not reply:
         raise RuntimeError("the model returned no answer")

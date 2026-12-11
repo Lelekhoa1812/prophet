@@ -340,3 +340,17 @@ def test_a_partial_quick_answer_is_explained_in_terms_of_its_sources():
     assert "sources" in r["user_reason"] and "files" not in r["next_step"] and "analysis results" not in r["user_reason"]
     full = outcome.outcome_for("completed", {"status": "partial", "unverified": ["4.25"]}, {}, [])["reasons"][0]
     assert "figures_label" not in full and "analysis results" in full["user_reason"]
+
+
+def test_a_source_dated_after_today_carries_no_date():
+    # Live 2026-12-11: a BLS page carried 2027-01-13, its next release, and was listed as that day's source.
+    research = {"sources": [{"title": "CPI", "url": "https://www.bls.gov/cpi/", "date": "2027-01-13",
+                             "passages": [{"text": "The CPI rose 3.7 percent over the last 12 months."}]},
+                            {"title": "TE", "url": "https://example.org/te", "date": "2026-12-11",
+                             "passages": [{"text": "Annual inflation 3.7% in November."}]}]}
+    out = qa.compose("What is US CPI?", research, lambda p: "US CPI is 3.7% [1][2].", today="2026-12-11")
+    assert [s["date"] for s in out["sources"]] == [None, "2026-12-11"]
+    assert "2027-01-13" not in out["answer"]
+    seen = []
+    qa.compose("What is US CPI?", research, lambda p: seen.append(p) or "US CPI is 3.7% [1].", today="2026-12-11")
+    assert "2027-01-13" not in seen[0]
