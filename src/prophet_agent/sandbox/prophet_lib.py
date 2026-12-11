@@ -867,6 +867,17 @@ def profile(path: str | Path, sheet: str | int | None = None, block: int | None 
         out["columns"] = out["columns"][:MAX_PROFILE_COLUMNS]
     tail = df.tail(PROFILE_LAST_ROWS).iloc[:, :MAX_PROFILE_COLUMNS]
     out["last_rows"] = [{str(c): str(v)[:30] for c, v in row.items()} for _, row in tail.iterrows()]
+    if len(times) == 1 and nums and not id_cols:
+        # Round 20261211-100140 (AURATE): last_rows began at July (4.35) and the answer gave 4.35 as November's value, which was
+        # 4.83; the whole answer then said the series missed the November decision. The newest dated row is named on its own.
+        tname, ts = next(iter(times.items()))
+        valid = ts.dropna()
+        if len(valid):
+            i = valid.idxmax()
+            vals = {c: float(v.loc[i]) for c, v in list(nums.items())[:MAX_PROFILE_COLUMNS] if pd.notna(v.loc[i])}
+            if vals:
+                out["latest"] = {"date": str(valid.loc[i].date()) if hasattr(valid.loc[i], "date") else str(valid.loc[i]),
+                                 "values": vals, "note": "the newest dated row: the latest value and the data end to state"}
     if rep.get("problems"):
         out["issues"].append("some rows could not be read as part of the table (see read.problems)")
     if time_cols and len(numeric_cols) > 2 and not id_cols:

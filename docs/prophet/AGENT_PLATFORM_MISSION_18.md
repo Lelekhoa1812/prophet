@@ -898,3 +898,21 @@ this session did not consult AXION SharePoint.
   repeated, and the run stopped as stalled. Driver findings now trace by the same three tests as scenarios, in one predicate
   that serves both the refusal and driver_state. A page no call fetched, and a sub-agent the mission never ran, are still
   refused; replayed on the stored history, the last four records pass and the records citing unfetched pages are still refused.
+
+## Round 20261211-100140 on a1f60f9: 2 of 4
+
+EPL (38 minutes) and SPX (39) verified. AURATE ecc1a447 `partial_unverified` (`blocked_by_check`) and GOLD 9e392559
+`partial_unverified` (`unverified_figures`). The sha predates the driver-trace repair in 55a2c57; ship-gate count 0 of 3.
+Reports from this session did not consult AXION SharePoint.
+
+- AURATE, correct refusal and its cause: the answer gave 4.35% as November 2026's cash rate, which was 4.83 (4.35 is July's),
+  and then built a "series misses the November decision" story on it. answer_latest_value was right. inspect_data listed the
+  last five rows from July with no single newest value; the profile now names the newest dated row (date and values) as the
+  latest value and the data end to state. A long table, with a grouping column, gets none.
+- AURATE, false refusal beside it: release_figures_match_calendar read "| Trimmed-mean inflation (y/y) | 3.5% (RBA SMP Nov
+  2026) | Higher inflation -> higher cash rate |" as a cash-rate figure against the 4.85% decision, because the row named
+  the cash rate as the effect. A figure is now the release's only when the release's name comes before it (within 80
+  characters, no other percentage between) or right after it ("4.60% cash rate").
+- GOLD, false refusal: the page printed "475,000 to 525,000 ounces" and the answer wrote "475-525 koz"; 525 was the one
+  unverified figure. A scale-prefixed unit (koz, Moz, kt, kb/d) now scales its number, and both ends of a range, in the
+  answer and the evidence alike. The stored answer grounds; a wrong end of the range still fails.

@@ -392,6 +392,29 @@ def _explained(lines: list[str], f: dict, figs: list[float]) -> bool:
     return False
 
 
+TOPIC_BEFORE = 80   # characters a release's name may come before its figure ("cash rate target was raised to 4.85%")
+TOPIC_AFTER = 15    # and after it ("4.60% cash rate")
+
+
+def _topic_figures(line: str, topic: str) -> list[float]:
+    """The percentages in a line that are figures of the topic: its name comes up to TOPIC_BEFORE characters before the figure,
+    with no other percentage between them, or right after it.
+
+    Round 20261211-100140 (AURATE): "| Economic | Trimmed-mean inflation (y/y) | 3.5% (RBA SMP Nov 2026) | Higher inflation ->
+    higher cash rate |" was refused against the 4.85% cash-rate decision: the row named the cash rate as the effect of inflation,
+    and the check read every percentage in a line that named the topic anywhere."""
+    low = line.lower()
+    out = []
+    for m in _PERCENT.finditer(line):
+        before = low[max(0, m.start() - TOPIC_BEFORE):m.start()]
+        at = before.rfind(topic)
+        near_before = at != -1 and not _PERCENT.search(before[at:])
+        near_after = topic in low[m.end():m.end() + TOPIC_AFTER + len(topic)]
+        if near_before or near_after:
+            out.append(float(m.group(1)))
+    return out
+
+
 def _release_findings(answer: str, history: Any) -> list[tuple[str, dict, list[float]]]:
     out = []
     facts = _release_facts(history)
@@ -402,7 +425,7 @@ def _release_findings(answer: str, history: Any) -> list[tuple[str, dict, list[f
         for f in facts:
             if f["topic"] not in line.lower() or not _dated_line(line, f):
                 continue
-            figs = [float(x) for x in _PERCENT.findall(line)]
+            figs = _topic_figures(line, f["topic"])
             if figs and not any(abs(x - f["value"]) <= f["tol"] for x in figs) and not _explained(lines, f, figs):
                 out.append((line, f, figs))
     return out

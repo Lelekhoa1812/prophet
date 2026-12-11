@@ -205,10 +205,24 @@ def _european_numbers(text: str) -> str:
     return _EURO_SCALE.sub(lambda m: m.group(1) + ("m" if m.group(2) == "Mio" else "bn"), text)
 
 
+# A unit with a scale prefix: "475-525 koz" is 475,000 to 525,000 ounces, "1.2 Moz" 1.2 million, "120 kt" 120,000 tonnes, "300
+# kb/d" 300,000 barrels a day. Round 20261211-100140 (GOLD): the page printed "475,000 to 525,000 ounces" and the answer's
+# "475-525 koz" left 525 unverified, the one figure that kept the mission partial. The prefix scales both ends of a range.
+_PREFIXED_UNIT = re.compile(r"(?<![\d.,])(\d[\d,]*(?:\.\d+)?)(?:\s*-\s*(\d[\d,]*(?:\.\d+)?))?\s*(koz|Moz|moz|kt|kb/d|kbd)\b")
+_UNIT_PREFIX = {"koz": ("k", "oz"), "moz": ("m", "oz"), "kt": ("k", "t"), "kb/d": ("k", "b/d"), "kbd": ("k", "b/d")}
+
+
+def _prefixed_units(text: str) -> str:
+    def scaled(m: re.Match) -> str:
+        scale, unit = _UNIT_PREFIX[m.group(3).lower()]
+        return m.group(1) + scale + (f"-{m.group(2)}{scale}" if m.group(2) else "") + " " + unit
+    return _PREFIXED_UNIT.sub(scaled, text)
+
+
 def _cleaned(text: str, references: bool = True) -> str:
     """The text with dates and labels blanked. ``references`` drops the reference labels of written answers (seasons,
     HTTP statuses, citation lists); evidence keeps them, since a JSON list such as [360, 365] holds real figures."""
-    text = _drop_row_indexes(_european_numbers(text or "").translate(_DASHES))
+    text = _drop_row_indexes(_prefixed_units(_european_numbers(text or "").translate(_DASHES)))
     if references:
         text = _drop_reference_labels(text)
     # Dates are read before labels are blanked: "Week 2026-01-05" must not leave "-01" and "05" behind as figures.
