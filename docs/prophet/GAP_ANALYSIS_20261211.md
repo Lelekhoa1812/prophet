@@ -133,3 +133,18 @@ Ranked by how much each costs the person or the panel. Evidence is a stored miss
 Still open from earlier: D8 (whole-notebook polling), G2 (repeated judgement runs with a median), C3 (scenario sign check),
 the forecast-side meeting table, notifications for runs not on screen, usage threshold warnings, passage-level citations,
 editable notebook instructions. SharePoint was not consulted for this pass.
+
+## 6. Third pass, late evening: the research loop held against the agentic-researcher commitments
+
+| Commitment | Prophet today | Gap and status |
+|---|---|---|
+| State lives in files | Missions, steps, tool calls and answers are in the SQLite ledger; a resumed run replays stored decisions | The panel loop itself lived in a session: it stopped at 19:02 with the session (P6). Restarted detached at 21:04, it survived the next disruption at about 23:20. A launchd agent would survive a reboot too; that is persistent system configuration, so it waits for the owner |
+| The instrument is frozen | The answer checks are code the agent cannot edit; the 15 % bar is fixed | None found |
+| Numbers come from logs | Every figure in an answer is matched against printed tool output (`grounding.unverified`) | A saved file the printed output cut short was not read: GOLD ddd83c1e's correct scan dates 2009-11-01, 2020-04-01 and 2025-02-01 were held unverified. Fixed for the saved scan's break dates (written by the scan library, not typed by the agent). Other saved files stay out: the agent's own code can type numbers into them |
+| Claims graded by evidence | Figures are labelled measured, researched or synthetic; drivers "tested" or "read, not tested" | Driver sizes must be traced to the page cited (owner rule, 2026-12-09). EPL 1029a587 cited the wrong page for a size another stored download prints. Re-pointing a citation automatically would loosen that rule; left for the owner |
+| Stagnation changes the strategy | Refused finishes pivot after a set count; repeated calls are stall-detected | Repeated finishes re-wrote the same invented figures: AURATE e699818c (fixed in fb8b536) and, after the refused-finish limit, GOLD ddd83c1e's write-up composed afresh (fixed: `_without_unverified` on that path too) |
+| Fan-out | Research lanes and sub-agents with their own budgets; lanes drop unprinted lines (owner rule, 2026-12-07) | None new |
+| Budget-aware degradation | Search falls back from FreeRouter through Bing, Yahoo, Google, DuckDuckGo, Brave and Mojeek with cooldowns | Works; quality drops when FreeRouter is spent (P9). The honest "not found" holds |
+
+Round 20261211-222220 on 35e75a4: 3 of 4; GOLD's partial is the two rows above (scan dates, write-up figures).
+SharePoint was not consulted for this pass.

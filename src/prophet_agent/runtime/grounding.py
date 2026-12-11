@@ -448,6 +448,19 @@ def _computed(history: list):
         return
     if rng:
         yield " ".join(f"{rng[k]:,.0f} {rng[k]:.2f}" for k in ("q10", "q90", "centre", "mean", "mean_q10", "mean_q90"))
+    # Round 20261211-222220 (GOLD ddd83c1e): the scan saved its level shifts at 1979-05-01, 2009-11-01, 2020-04-01 and 2025-02-01
+    # to out/scan.json, while the call's printed output was cut after the first ("shift..."). An answer that gave all four was
+    # held unverified on the three the cut hid. The saved scan's break dates are the scan's own output, as the shift-date check
+    # reads them.
+    try:
+        from prophet_agent.sandbox.runner import SANDBOX_ROOT
+        findings = contracts._saved_scan_findings(history, SANDBOX_ROOT) or []
+    except Exception:                                    # noqa: BLE001 - grounding stands without it
+        findings = []
+    stamps = [str(b.get("at", ""))[:10] for f in findings for b in ((f.get("evidence") or {}).get("breaks") or [])
+              if isinstance(b, dict)]
+    if stamps:
+        yield " ".join(stamps)
 
 
 def _base_case_probabilities(history: Any) -> list[float]:

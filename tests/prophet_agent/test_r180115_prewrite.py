@@ -86,3 +86,32 @@ def test_a_range_price_no_liquid_row_carries_is_taken_out_not_replaced():
     assert "12.0%" not in fixed and "8,400-8,599.99 (thinly traded; no price quoted)" in fixed
     assert "7,200-7,399.99 (22.5%)" in fixed and "6,800-6,999.99 (19.0%)" in fixed
     assert [c for c in contracts.check_answer(fixed, history) if c["name"] == "answer_market_price" and not c["ok"]] == []
+
+
+def test_the_write_up_after_refused_finishes_is_rewritten_without_unprinted_figures():
+    # Round 20261211-222220 (GOLD ddd83c1e): the write-up composed afresh put back "106.2" and "694".
+    ctx = _Ctx()
+    brain = _Brain(["The cash rate stands at 3.85.  Dollar index 106.2."])
+    out = goal._without_unverified(ctx, brain, "composeloopfix:d0:9", GOAL, HISTORY, goal.Memo(), "",
+                                   "The cash rate stands at 3.85. Dollar index 106.2; buying 694t.", "2026-12-11")
+    assert ctx.steps == ["composeloopfix:d0:9"] and "694" in brain.seen[0][-1]["content"]
+    assert out == "The cash rate stands at 3.85.  Dollar index 106.2."    # one rewrite; what it still holds is the check's
+
+
+def test_saved_scan_break_dates_ground_an_answer_whose_printed_output_was_cut(tmp_path, monkeypatch):
+    # Round 20261211-222220 (GOLD ddd83c1e): out/scan.json held four breaks; the printed output was cut after the first.
+    import json
+    from prophet_agent.runtime import grounding
+    from prophet_agent.sandbox import runner
+    run = tmp_path / "r1" / "out"
+    run.mkdir(parents=True)
+    breaks = [{"at": f"{d} 00:00:00"} for d in ("1979-05-01", "2009-11-01", "2020-04-01", "2025-02-01")]
+    (run / "scan.json").write_text(json.dumps({"findings": [{"id": "changepoints.level_shift", "severity": "minor",
+                                                             "evidence": {"breaks": breaks}}]}))
+    monkeypatch.setattr(runner, "SANDBOX_ROOT", tmp_path)
+    hist = [{"kind": "tool", "tool": "sandbox_python",
+             "result": {"run_id": "r1", "outputs": ["out/scan.json"], "stdout": 'level shifts: {"breaks": [{"at": "1979-05-01 00:00:00", "shift...'}}]
+    text = "The scan flagged level shifts at 1979-05-01, 2009-11-01, 2020-04-01 and 2025-02-01."
+    assert grounding.unverified(text, hist, "Forecast gold.", "2026-12-11") == []
+    other = "The scan flagged level shifts at 1979-05-01, 2009-11-01 and 2011-03-01."
+    assert grounding.unverified(other, hist, "Forecast gold.", "2026-12-11") == ["2011-03-01"]

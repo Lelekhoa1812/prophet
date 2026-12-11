@@ -2545,12 +2545,22 @@ def _prewrite(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, history: list[d
     from the same draft knowing nothing of the refusal, so the mission stalled partial. A pre-written answer whose figures no call
     printed is rewritten once, told which figures to remove, before it is judged."""
     prewritten = _compose(ctx, brain, f"precompose:{tag}:{i}", goal, history, memo, context, draft)
-    bad = unverified(prewritten, history, goal, today) if prewritten and prewritten.strip() else []
+    return _without_unverified(ctx, brain, f"precomposefix:{tag}:{i}", goal, history, memo, context, prewritten, today)
+
+
+def _without_unverified(ctx: Ctx, brain: Any, step: str, goal: str, history: list[dict], memo: Memo, context: str,
+                        text: str | None, today: str | None) -> str | None:
+    """``text`` rewritten once without the figures no call printed, told which they are; ``text`` itself when none or the
+    rewrite comes back empty.
+
+    Round 20261211-222220 (GOLD ddd83c1e): the pre-written answers had "106.2" and "694" taken out, then the write-up after the
+    refused finishes was composed afresh from the evaluator's draft and put both back."""
+    bad = unverified(text, history, goal, today) if text and text.strip() else []
     if bad:
-        fixed = _compose(ctx, brain, f"precomposefix:{tag}:{i}", goal, history, memo, context, prewritten, bad=bad)
+        fixed = _compose(ctx, brain, step, goal, history, memo, context, text, bad=bad)
         if fixed and fixed.strip():
             return fixed
-    return prewritten
+    return text
 
 
 VOLATILE_KEYS = ("run_id", "outputs", "manifest", "files")   # differ on every run of the same call, so a repeat is still a repeat
@@ -5129,6 +5139,9 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 draft = _gap_draft(verdict)
                 written = _compose(ctx, brain, f"composeloop:{tag}:{i}", goal, history, memo, context, draft)
                 text = written if written is not None and written.strip() else verdict.get("answer", "")
+                if text.strip() and cfg.depth == 0:
+                    text = _without_unverified(ctx, brain, f"composeloopfix:{tag}:{i}", goal, history, memo, context, text,
+                                               run_today) or text
                 if text.strip():
                     out = {"status": "partial", "iterations": i + 1, "answer": text, "evidence": history,
                            "reason": "The analysis could not close this gap: " + verdict["reason"]}
