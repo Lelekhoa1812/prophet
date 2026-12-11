@@ -28,6 +28,7 @@ export type OutcomeReason = {
   next_step: string;
   checks?: { name: string; plain: string }[];
   figures?: string[];
+  figures_label?: string;
   which?: string | null;
   // What the provider said when the language model service failed (redacted by the server).
   detail?: string;

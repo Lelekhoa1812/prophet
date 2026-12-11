@@ -705,7 +705,7 @@ export function Turn({
                   )}
                   {r.figures && r.figures.length > 0 && (
                     <p className="text-caption text-sand-1 [overflow-wrap:anywhere]">
-                      Could not be traced to the results: {r.figures.join(", ")}
+                      {r.figures_label ?? "Could not be traced to the results"}: {r.figures.join(", ")}
                     </p>
                   )}
                   <p className="text-caption text-sand-0">Next: {r.next_step}</p>

@@ -206,6 +206,19 @@ def early_citations(reply: str, listed: list[dict], today: str) -> list[tuple[in
     return list(flagged.values())
 
 
+_CITE_RANGE = re.compile(r"\[(\d+)\]\s*(?:[-\u2013\u2014]|to)\s*\[(\d+)\]")
+
+
+def cited_numbers(reply: str) -> set[int]:
+    """Every source number the reply cites. "[1]\u2013[5]" cites 1 to 5, not only 1 and 5 (live, 2026-12-11)."""
+    out = {int(n) for n in re.findall(r"\[(\d+)\]", reply)}
+    for a, b in _CITE_RANGE.findall(reply):
+        lo, hi = sorted((int(a), int(b)))
+        if hi - lo <= 20:
+            out.update(range(lo, hi + 1))
+    return out
+
+
 def link_citations(reply: str, listed: list[dict]) -> str:
     """Each [n] that names a listed source becomes a link to it, so a figure's source is one click away. "[n](" (already a
     link) and numbers no source has are left as written."""
@@ -234,7 +247,7 @@ def compose(question: str, research: dict, ask: Callable[[str], str | None], tod
     # A figure the person gave in the question (a quoted passage's "$12,223.50") is theirs, not one the reply made up.
     missing = figures_not_in_sources(reply, sources + [{"passages": [question]}, {"passages": [s["title"] for s in sources]}])
     # Only the sources the reply cites are listed (the search also returns pages it did not use); none cited lists all.
-    cited = {int(n) for n in re.findall(r"\[(\d+)\]", reply)}
+    cited = cited_numbers(reply)
     if not cited & {s["n"] for s in listed}:
         # Nothing cited: the sources did not answer (a live Vietnam question listed two travel pages under its "not found").
         return {"status": "not_met", "mode": QUICK_MODE, "sources": [], "unverified": [],
@@ -250,8 +263,11 @@ def compose(question: str, research: dict, ask: Callable[[str], str | None], tod
     for n, published, event in early:
         lines += ["", f"Source [{n}] is dated {published.day} {published.strftime('%B %Y')}, before the {event.day} "
                       f"{event.strftime('%B %Y')} event it is cited for, so it cannot confirm what happened then."]
-    lines += ["", "**Sources**", ""]     # the blank line matters: a list starting at 6 cannot interrupt a paragraph
-    lines += [f"{s['n']}. [{s['title'] or s['url']}]({s['url']}){', ' + str(s['date']) if s['date'] else ''}" for s in listed]
+    # Live (2026-12-11): sources 1, 5 and 6 were written as an ordered list, which Markdown numbers from its first item, so
+    # the RBA page the reply cited as [6] showed as item 3. Each source is a bullet that carries its own number.
+    lines += ["", "**Sources**", ""]
+    lines += [f"- **[{s['n']}]** [{s['title'] or s['url']}]({s['url']}){', ' + str(s['date']) if s['date'] else ''}"
+              for s in listed]
     if missing:
         lines += ["", "Not found in the sources above, so not verified: " + ", ".join(missing) + "."]
     lines += ["", f"_{LABEL}_"]

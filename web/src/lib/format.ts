@@ -36,7 +36,15 @@ export function isGone(err: unknown): boolean {
   return status === 404 || status === 410;
 }
 
+// A fetch that never reached the server rejects with the browser's own words ("Failed to fetch", "Load failed",
+// "NetworkError when attempting to fetch resource."), which say nothing about what to do. Those, and any failure while the
+// browser reports itself offline, read as a connection problem. A failed send keeps the draft (NotebookView.send).
+const NETWORK_FAILURE = /^(?:failed to fetch|load failed|networkerror when attempting to fetch resource\.?|network request failed)$/i;
+export const CONNECTION_LOST = "Can't reach Prophet. Check your connection and try again.";
+
 export function errorMessage(err: unknown, fallback: string): string {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return CONNECTION_LOST;
+  if (err instanceof TypeError && NETWORK_FAILURE.test(err.message.trim())) return CONNECTION_LOST;
   return err instanceof Error && err.message ? err.message : fallback;
 }
 

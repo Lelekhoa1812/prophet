@@ -35,7 +35,7 @@ def test_figures_are_checked_against_the_passages():
 def test_compose_labels_the_answer_and_lists_unverified_figures():
     out = qa.compose("gold today?", RESEARCH, lambda p: "Gold settled at $4,212.40 [1]; analysts see 4,600.", "2026-12-10")
     assert out["mode"] == "quick" and out["status"] == "partial" and out["unverified"] == ["4,600"]
-    assert "**Sources**\n\n" in out["answer"] and "1. [Gold closes higher](https://example.org/gold), 2026-12-09" in out["answer"]
+    assert "**Sources**\n\n" in out["answer"] and "- **[1]** [Gold closes higher](https://example.org/gold), 2026-12-09" in out["answer"]
     assert out["answer"].rstrip().endswith(f"_{qa.LABEL}_")
     clean = qa.compose("gold today?", RESEARCH, lambda p: "Gold settled at $4,212.40 an ounce [1].", "2026-12-10")
     assert clean["status"] == "met" and "not verified" not in clean["answer"]
@@ -317,3 +317,26 @@ def test_a_written_date_that_is_a_sources_own_date_is_not_an_unverified_figure()
     sources = [{"date": "2026-11-19", "passages": ["Unemployment rate rises to 4.9%"]}]
     assert figures_not_in_sources("4.9% for October, released 19 November 2026 [1].", sources) == []
     assert figures_not_in_sources("4.9%, released 21 November 2026 [1].", sources) == ["21"]
+
+
+def test_sources_keep_their_numbers_and_a_cited_range_lists_every_source_in_it():
+    # Live 2026-12-11: sources 1, 5 and 6 were an ordered list, which Markdown renumbers 1, 2, 3, and "[1]\u2013[5]" listed
+    # only 1 and 5.
+    research = {"sources": [{"title": f"Page {i}", "url": f"https://example.org/{i}", "date": "2026-12-10",
+                             "passages": [{"text": "The cash rate is 4.85%."}]} for i in range(1, 7)]}
+    reply = "The cash rate is 4.85% [6]. Sources [1]\u2013[3] cover other banks."
+    out = qa.compose("What is the cash rate?", research, lambda _p: reply, today="2026-12-11")
+    assert [s["n"] for s in out["sources"]] == [1, 2, 3, 6]
+    assert "- **[6]** [Page 6](https://example.org/6)" in out["answer"]
+    assert "\n6. " not in out["answer"] and "\n1. " not in out["answer"]
+    assert qa.cited_numbers("see [2] to [4] and [9]") == {2, 3, 4, 9}
+
+
+def test_a_partial_quick_answer_is_explained_in_terms_of_its_sources():
+    from prophet_agent.api import outcome
+    quick = outcome.outcome_for("completed", {"status": "partial", "mode": "quick", "unverified": ["4.25"]}, {}, [])
+    r = quick["reasons"][0]
+    assert r["code"] == "unverified_figures" and r["figures"] == ["4.25"] and r["figures_label"] == "Not found in the sources"
+    assert "sources" in r["user_reason"] and "files" not in r["next_step"] and "analysis results" not in r["user_reason"]
+    full = outcome.outcome_for("completed", {"status": "partial", "unverified": ["4.25"]}, {}, [])["reasons"][0]
+    assert "figures_label" not in full and "analysis results" in full["user_reason"]

@@ -2536,6 +2536,23 @@ def _compose(ctx: Ctx, brain: Any, step: str, goal: str, history: list[dict], me
     return ctx.step(step, run)
 
 
+def _prewrite(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, history: list[dict], memo: Memo, context: str, draft: str,
+              today: str | None) -> str | None:
+    """The answer written before the evaluator judges a finish.
+
+    Round 20261211-180115 (AURATE e699818c): five pre-written answers in a row held "Energy index 112.3, Metals 118.5", which no
+    call printed, once with the two swapped. The evaluator refused each, the planner finished again, and each pre-write started
+    from the same draft knowing nothing of the refusal, so the mission stalled partial. A pre-written answer whose figures no call
+    printed is rewritten once, told which figures to remove, before it is judged."""
+    prewritten = _compose(ctx, brain, f"precompose:{tag}:{i}", goal, history, memo, context, draft)
+    bad = unverified(prewritten, history, goal, today) if prewritten and prewritten.strip() else []
+    if bad:
+        fixed = _compose(ctx, brain, f"precomposefix:{tag}:{i}", goal, history, memo, context, prewritten, bad=bad)
+        if fixed and fixed.strip():
+            return fixed
+    return prewritten
+
+
 VOLATILE_KEYS = ("run_id", "outputs", "manifest", "files")   # differ on every run of the same call, so a repeat is still a repeat
 
 
@@ -4832,7 +4849,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         if plan["action"] == "finish" and cfg.depth == 0 and (_stored_health_verdict(history) or season):
             draft = (_answer_channel(history).split(": ", 1)[-1].strip() if not season
                      else str(plan.get("rationale") or "").strip() or "The season simulation is complete.")
-            prewritten = _compose(ctx, brain, f"precompose:{tag}:{i}", goal, history, memo, context, draft)
+            prewritten = _prewrite(ctx, brain, tag, i, goal, history, memo, context, draft, run_today)
             if prewritten and prewritten.strip():
                 judge_context = ((context + "\n\n") if context else "") + "Written answer to judge:\n" + prewritten.strip()
         eval_schema = sub_eval_schema(cfg) if cfg.depth else EVAL_SCHEMA

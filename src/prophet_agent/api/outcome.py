@@ -78,7 +78,7 @@ STALL_MARK = "kept repeating the same step"
 
 
 def _reason(code: str, **extra: Any) -> dict:
-    return {"code": code, "user_reason": USER_REASON[code], "next_step": NEXT_STEP[code], **extra}
+    return {"code": code, "user_reason": USER_REASON[code], "next_step": NEXT_STEP[code], **extra}   # extra may override both
 
 
 def _partial_reasons(answer: dict, budget: dict) -> list[dict]:
@@ -88,7 +88,13 @@ def _partial_reasons(answer: dict, budget: dict) -> list[dict]:
         checks = [{"name": n, "plain": CHECK_PLAIN.get(n, GENERIC_CHECK)} for n in failed]
         out.append(_reason("blocked_by_check", checks=checks))
     figures = [str(f) for f in answer.get("unverified") or [] if f not in (None, "")]
-    if figures:
+    if figures and answer.get("mode") == "quick":
+        # Live 2026-12-11: a quick answer's figure missing from its sources was explained as "could not be traced to the
+        # analysis results ... worked out from the files". A quick answer has sources, not analysis results or files.
+        out.append(_reason("unverified_figures", figures=figures, figures_label="Not found in the sources",
+                           user_reason="Some figures in the answer were not found in the sources it cites. They are listed below.",
+                           next_step="Open the cited sources to check them, or ask for a full run to work them out."))
+    elif figures:
         out.append(_reason("unverified_figures", figures=figures))
     reason_text = answer.get("reason") if isinstance(answer.get("reason"), str) else ""
     if STALL_MARK in reason_text:

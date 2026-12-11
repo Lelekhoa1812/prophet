@@ -113,3 +113,23 @@ Gaps for Prophet that follow:
    budgets (with D4); audit export range in the interface.
 4. Larger items, each its own batch with a decision where it changes delivered numbers: G1 forecast ledger and scoring, G2
    repeated judgement runs, C3 scenario sign check, the forecast-side meeting table.
+
+## 5. Second pass, evening of 11 December 2026
+
+Ranked by how much each costs the person or the panel. Evidence is a stored mission, a live answer in the browser, or a scan.
+
+| # | Gap | Evidence | Status |
+|---|---|---|---|
+| P1 | The lead's pre-written answer is written from scratch each time the planner finishes, without the figures the evaluator refused, so an invented figure comes back every time and the mission stalls partial | AURATE e699818c (round 180115): "Energy index 112.3, Metals 118.5" in five pre-written answers, once swapped; EPL 1029a587's Brier "0.6539" is the same pattern | Fixed: a pre-written answer whose figures no call printed is rewritten once, told which figures to remove, before it is judged (`goal._prewrite`, `test_r180115_prewrite.py`). Lines are not dropped from the lead's answer: the owner's 7 December rule covers lanes only |
+| P2 | Quick-answer sources are an ordered Markdown list, which renumbers from its first item, so a reply citing [6] pointed at item 3 on screen; "[1]–[5]" counted only 1 and 5 as cited | Live RBA question, 21:10 | Fixed: each source is a bullet with its own number; ranges are expanded (`cited_numbers`) |
+| P3 | A partial quick answer was explained as figures "not traced to the analysis results … worked out from the files" | Live Fed question, 21:20 | Fixed: quick answers say the figure was not found in the cited sources and point to the sources or a full run |
+| P4 | A dropped connection showed the browser's own text ("Failed to fetch", "Load failed") | Simulated in the browser | Fixed: shown as "Can't reach Prophet. Check your connection and try again."; the question stays in the box (checked) |
+| P5 | The render-safety scan flagged the Mermaid diagram's `dangerouslySetInnerHTML` | `render_safety_scan.py`: 1 high | Reviewed: Mermaid builds the SVG in strict mode (labels escaped, click handlers dropped, DOMPurify over the output); marked with its reason, the scan is clean |
+| P6 | The panel loop and its API stopped with the session at 19:02; the four missions of round 20261211-190227 stay "running" in the database | `loop.log`, `missions` table | Loop restarted at 21:04 on 6971b2c. The API marks orphaned running missions interrupted on start and does not resume them |
+| P7 | A thin, incoherent prediction-market row was quoted as a market price (SPX 84f395fb, "8,400–8,599.99 (12.0%)", volume 1,299) | Round 180115 | Refused correctly. Open: the composer is not told which rows are thin |
+| P8 | Driver sizes cited to a page that does not print them (EPL 1029a587) | Round 180115 | Refused correctly. Open: same family as driver_transmission failures when FreeRouter search is spent |
+| P9 | Quick answers depend on search quality: with the FreeRouter search budget spent, the RBA December decision was "not in the sources" where the same question was answered correctly at midday | Live, 21:10 vs 13:00 | Open; the honest "not found" is the right outcome when the sources lack it |
+
+Still open from earlier: D8 (whole-notebook polling), G2 (repeated judgement runs with a median), C3 (scenario sign check),
+the forecast-side meeting table, notifications for runs not on screen, usage threshold warnings, passage-level citations,
+editable notebook instructions. SharePoint was not consulted for this pass.

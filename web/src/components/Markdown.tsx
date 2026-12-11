@@ -275,6 +275,7 @@ function Diagram({ code }: { code: string }) {
     );
   return (
     <figure className="m-0 overflow-x-auto rounded-xl border border-sand-2/20 bg-night-1 p-4" aria-label="Diagram">
+      {/* render-safety: ignore Mermaid builds this SVG itself in securityLevel strict, which escapes labels, drops click handlers and runs DOMPurify over the result */}
       <div className="mx-auto w-fit [&_svg]:h-auto [&_svg]:max-w-full" dangerouslySetInnerHTML={{ __html: svg }} />
     </figure>
   );
