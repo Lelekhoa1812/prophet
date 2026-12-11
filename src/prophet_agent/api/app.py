@@ -204,6 +204,9 @@ def _history(args: dict) -> list[float]:
     return [float(v) for v in arr[-400:]]
 
 
+LIST_MAX = 200              # most quick forecasts one /api/missions page returns
+
+
 def create_app(service: MissionService) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -288,9 +291,10 @@ def create_app(service: MissionService) -> FastAPI:
         return FileResponse(path, filename=path.name)
 
     @app.get("/api/missions")
-    def list_missions() -> list[dict]:
+    def list_missions(limit: int = 50, offset: int = 0) -> list[dict]:
         service.sweep_temporary()            # temporary chats past their time go before the list is read
-        return service.list()
+        # D11: the list was fixed at the newest 20, so older quick forecasts vanished from the sidebar; it now pages.
+        return service.list(limit=max(1, min(int(limit), LIST_MAX)), offset=max(0, int(offset)))
 
     @app.patch("/api/missions/{mission_id}")
     def patch_mission(mission_id: str, body: MissionPatch) -> dict:
@@ -512,9 +516,16 @@ def create_app(service: MissionService) -> FastAPI:
 
     @app.get("/api/missions/{mission_id}/artifacts")
     def list_artifacts(mission_id: str) -> list[dict]:
-        rows = service.store.conn.execute(
-            "SELECT tool, result_json, args_json FROM tool_calls "
-            "WHERE mission_id=? AND tool IN ('forecast_report','sandbox_python') AND status='done' ORDER BY step_idx", (mission_id,)).fetchall()
+        # Gap analysis 2026-12-11, D1: this read the shared connection without the store's lock (a running mission's write could
+        # make it fail with a 500, as create_turn once did), and an unknown mission returned [] rather than 404.
+        try:
+            service.store.mission(mission_id)
+        except KeyError:
+            raise HTTPException(404, "no such mission")
+        with service.store.lock:
+            rows = service.store.conn.execute(
+                "SELECT tool, result_json, args_json FROM tool_calls WHERE mission_id=? AND tool IN "
+                "('forecast_report','sandbox_python') AND status='done' ORDER BY step_idx", (mission_id,)).fetchall()
         out = []
         for r in rows:
             res = json.loads(r["result_json"] or "null") or {}

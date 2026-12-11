@@ -1,6 +1,6 @@
 import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, FileText, ListPlus, SlidersHorizontal, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { api, datasetFileUrl, notebookDataUrl, notebookMarkdownUrl, type RewindResult, type Source, type ToolInfo } from "../lib/api";
+import { api, ApiError, datasetFileUrl, notebookDataUrl, notebookMarkdownUrl, type RewindResult, type Source, type ToolInfo } from "../lib/api";
 import { clearDraft, offerDraft, peekDraft } from "../lib/checkpoint";
 import { sideTask } from "../lib/commands";
 import { errorMessage } from "../lib/format";
@@ -142,12 +142,31 @@ export function NotebookView({
     else localStorage.setItem(queueKey, text);
   };
   useEffect(() => setQueuedState(localStorage.getItem(`prophet.queued.${notebookId}`)), [notebookId]);
+  // Another tab with this notebook open shares the queue: its change shows here, so both tabs agree on what is queued.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === queueKey) setQueuedState(e.newValue);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [queueKey]);
   const lastStatus = notebook?.turns[notebook.turns.length - 1]?.status ?? null;
   useEffect(() => {
     if (queued === null || lastStatus !== "completed" || sending) return;
     const text = queued;
+    // Gap analysis 2026-12-11, D7: every open tab sent the queued question, making duplicate turns. The tab that still finds
+    // it in storage takes it; a tab that finds it gone or changed sends nothing.
+    if (localStorage.getItem(queueKey) !== text) {
+      setQueuedState(localStorage.getItem(queueKey));
+      return;
+    }
     setQueued(null);
     void send(text).catch((err) => {
+      // A 409 means a turn is already running (another tab sent one): the question is not put back to be sent twice.
+      if (err instanceof ApiError && err.status === 409) {
+        onError("Another question started first, so your queued question was not sent. Ask it again when that run answers.");
+        return;
+      }
       setQueued(text);
       onError(errorMessage(err, "Couldn't send your queued question. Try again."));
     });

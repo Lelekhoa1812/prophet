@@ -1,5 +1,6 @@
 import { Flag, MessageSquareQuote } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { errorMessage } from "../lib/format";
 import { cn } from "../lib/utils";
 
 const MAX_QUOTE = 400;
@@ -21,6 +22,7 @@ export function SelectionActions({
   const box = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [status, setStatus] = useState("");
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const update = () => {
@@ -95,9 +97,13 @@ export function SelectionActions({
                 clear();
                 try {
                   await onFlag(quote);
+                  setFailed(false);
                   setStatus("Passage flagged as wrong");
-                } catch {
-                  setStatus("Couldn't flag the passage. Try again.");
+                } catch (err) {
+                  // Shown on screen, with the server's reason (for example a selection that crosses a citation), not only to
+                  // screen readers (gap analysis 2026-12-11, D6).
+                  setFailed(true);
+                  setStatus(errorMessage(err, "Couldn't flag the passage. Try again."));
                 }
               }}
             >
@@ -107,7 +113,7 @@ export function SelectionActions({
           )}
         </div>
       )}
-      <p role="status" aria-live="polite" className="sr-only">
+      <p role="status" aria-live="polite" className={failed && status ? "mt-1 text-caption text-bad" : "sr-only"}>
         {status}
       </p>
     </div>

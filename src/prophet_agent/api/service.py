@@ -951,12 +951,12 @@ class MissionService:
                 raise ValueError("this forecast is still running; stop it first")
             c.execute("UPDATE missions SET archived=? WHERE id=?", (1 if archived else 0, mission_id))
 
-    def list(self, limit: int = 20) -> list[dict]:
+    def list(self, limit: int = 20, offset: int = 0) -> list[dict]:
         with self.store.lock:
             rows = self.store.conn.execute(
                 "SELECT id, goal, COALESCE(title, goal) AS title, status, created, updated, pinned FROM missions "
                 f"WHERE notebook_id IS NULL AND archived=0 AND NOT {TEMPORARY_SQL} "
-                "ORDER BY pinned DESC, created DESC LIMIT ?", (int(limit),)).fetchall()
+                "ORDER BY pinned DESC, created DESC, id LIMIT ? OFFSET ?", (int(limit), int(offset))).fetchall()
         return [{**dict(r), "pinned": bool(r["pinned"])} for r in rows]
 
     def sweep_temporary(self, now: float | None = None) -> list[str]:

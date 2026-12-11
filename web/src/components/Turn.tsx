@@ -182,6 +182,7 @@ function compactTokens(n: number): string {
 
 function AnswerActions({ text, seconds, missionId, html }: { text: string; seconds: number; missionId?: string; html?: () => string }) {
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   // Both forms go on the clipboard: formatted HTML for an email, a document or a chat that takes it, plain text for a field
   // that does not. Raw Markdown pasted "**" and "[[1]](https://...)" into mail and Teams; it stays in the Markdown download.
   async function copy() {
@@ -199,9 +200,13 @@ function AnswerActions({ text, seconds, missionId, html }: { text: string; secon
         await navigator.clipboard.writeText(plain);
       }
       setCopied(true);
+      setCopyFailed(false);
       setTimeout(() => setCopied(false), 1800);
     } catch {
+      // A browser that refuses the clipboard (no permission, an insecure page) said nothing before (gap analysis D10).
       setCopied(false);
+      setCopyFailed(true);
+      setTimeout(() => setCopyFailed(false), 4000);
     }
   }
   return (
@@ -215,6 +220,11 @@ function AnswerActions({ text, seconds, missionId, html }: { text: string; secon
       >
         {copied ? <Check aria-hidden="true" className="size-4 text-ok" /> : <Copy aria-hidden="true" className="size-4" />}
       </button>
+      {copyFailed && (
+        <span role="status" className="text-bad">
+          Couldn't copy. Select the text and copy it instead.
+        </span>
+      )}
       {seconds >= 1 && <span className="tabular-nums">Took {seconds < 60 ? `${Math.round(seconds)}s` : `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s`}</span>}
       {missionId && <RunUsage missionId={missionId} />}
     </div>
@@ -525,6 +535,14 @@ export function Turn({
 }) {
   const working = isWorking(mission.status);
   const [flagKey, setFlagKey] = useState(0);
+  // Gap analysis 2026-12-11, D9: "Also asked on" refreshed on this answer's status, which never changes once it is finished, so
+  // a re-run never appeared. A re-run refreshes it at once and again after the new run has been created.
+  const [reruns, setReruns] = useState(0);
+  const rerunAndRefresh = (modelId: string) => {
+    onRerun?.(modelId);
+    setReruns((n) => n + 1);
+    window.setTimeout(() => setReruns((n) => n + 1), 3000);
+  };
   const answerBox = useRef<HTMLDivElement>(null);
   const askAbout = onQuote ?? (onFollowUp ? (q: string) => onFollowUp(`About this passage of the answer: “${q}”\n\n`) : undefined);
   const steps = buildSteps(mission, tools);
@@ -757,12 +775,12 @@ export function Turn({
             missionId={mission.id}
             refreshKey={flagKey}
             onRecheck={onFollowUp ? (quotes) => onFollowUp(recheckRequest(quotes)) : undefined}
-            rerun={models && onRerun ? { models, current: recordedModelOf(mission.budget), onRun: onRerun } : undefined}
+            rerun={models && onRerun ? { models, current: recordedModelOf(mission.budget), onRun: rerunAndRefresh } : undefined}
           />
         )}
 
         {text && !working && models && (
-          <CompareRuns missionId={mission.id} answer={text} model={recordedModelOf(mission.budget)} models={models} refreshKey={mission.status} />
+          <CompareRuns missionId={mission.id} answer={text} model={recordedModelOf(mission.budget)} models={models} refreshKey={`${mission.status}:${reruns}`} />
         )}
 
         {text && !working && onFollowUp && showFollowUps && <FollowUps missionId={mission.id} onPick={onFollowUp} />}

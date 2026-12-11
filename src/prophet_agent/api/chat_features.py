@@ -14,11 +14,13 @@ does not contain). Figures are never generated here.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
 import threading
 import time
+from collections import OrderedDict
 from typing import Any, Callable
 
 log = logging.getLogger(__name__)
@@ -270,8 +272,32 @@ def mission_markdown(store: Any, mission_id: str) -> tuple[str, str]:
     title = m.get("title") or m.get("goal") or "Forecast"
     lines = [f"# {title}", "", f"_Asked {_when(m.get('created'))}; status: {m.get('status')}._", "",
              "## Question", "", m.get("goal") or "", "", "## Answer", "", _answer_text(m.get("answer")) or "_No answer yet._"]
+    lines += _file_lines(store, mission_id)
     lines += _flag_lines(store, mission_id)
     return _filename(title), "\n".join(lines).rstrip() + "\n"
+
+
+def _file_lines(store: Any, mission_id: str) -> list[str]:
+    """The files the mission's analysis and report runs wrote, with the sha256 their manifests recorded (gap analysis
+    2026-12-11, D12: the docstring promised them and none were written). A file recorded without a digest says so."""
+    with store.lock:
+        rows = store.conn.execute(
+            "SELECT result_json FROM tool_calls WHERE mission_id=? AND tool IN ('forecast_report','sandbox_python') "
+            "AND status='done' ORDER BY step_idx", (mission_id,)).fetchall()
+    seen: dict[str, str] = {}
+    for r in rows:
+        try:
+            res = json.loads(r["result_json"] or "null") or {}
+        except ValueError:
+            continue
+        run_id = res.get("run_id") if isinstance(res, dict) else None
+        for item in (res.get("outputs") or []) + (res.get("files") or []) if isinstance(res, dict) else []:
+            if isinstance(item, dict) and isinstance(item.get("path"), str) and isinstance(run_id, str):
+                seen[f"{run_id}/{item['path']}"] = str(item.get("sha256") or "")
+    if not seen:
+        return []
+    return ["", "## Files", ""] + [f"- {path} (sha256 {digest})" if digest else f"- {path} (no digest recorded)"
+                                   for path, digest in seen.items()]
 
 
 def _flag_lines(store: Any, mission_id: str) -> list[str]:
@@ -405,23 +431,33 @@ def nim_ask_suggestions(text: str) -> str | None:
     return reply.text
 
 
+SUGGESTION_CACHE_MAX = 256
+
+
 class Suggestions:
     """Follow-ups per finished answer: rules at once, a model's proposal once it arrives (cached per answer version)."""
 
     def __init__(self, ask_model: Callable[[str], str | None] = nim_ask_suggestions, use_model: bool = True):
         self.ask_model = ask_model
         self.use_model = use_model
-        self._cache: dict[tuple[str, float], dict] = {}
+        # Keyed by the answer's text, not the row's updated time: a rename or a pin changes updated and made a new model call.
+        # The cache is bounded: a long-running server showed every answer once and kept them all (gap analysis 2026-12-11, D2).
+        self._cache: OrderedDict[tuple[str, str], dict] = OrderedDict()
         self._lock = threading.Lock()
 
     def get(self, mission: dict) -> dict:
-        key = (mission["id"], float(mission.get("updated") or 0))
+        key = (mission["id"], hashlib.sha256(_answer_text(mission.get("answer")).encode("utf-8")).hexdigest()[:16])
         status = str(mission.get("status") or "")
-        if status in ("running", "queued", "created", "waiting"):
+        # The status of a run waiting on the person is "waiting_user"; "waiting" alone never matched (D3).
+        if status in ("running", "queued", "created", "waiting", "waiting_user"):
             return {"suggestions": [], "source": "none", "pending": False}
         with self._lock:
             hit = self._cache.get(key)
-            if hit is None:
+            if hit is not None:
+                self._cache.move_to_end(key)
+            else:
+                while len(self._cache) >= SUGGESTION_CACHE_MAX:
+                    self._cache.popitem(last=False)
                 quick = (mission.get("budget") or {}).get("mode") == "quick"
                 hit = {"suggestions": rule_suggestions(mission.get("goal") or "", mission.get("answer"), status, quick),
                        "source": "rules", "pending": self.use_model and bool(_answer_text(mission.get("answer")))}
@@ -430,7 +466,7 @@ class Suggestions:
                     threading.Thread(target=self._propose, args=(key, mission), name="suggest", daemon=True).start()
             return dict(hit)
 
-    def _propose(self, key: tuple[str, float], mission: dict) -> None:
+    def _propose(self, key: tuple[str, str], mission: dict) -> None:
         text = _answer_text(mission.get("answer"))
         found = propose_suggestions(mission.get("goal") or "", text, self.ask_model,
                                     (mission.get("budget") or {}).get("mode") == "quick")
@@ -541,15 +577,23 @@ def overview(store: Any, days: int = 30, tokens: list[dict] | None = None) -> di
 DAY_S = 86_400
 
 
+NEEDS_YOU_REASONS = {"waiting_user": "question", "checkpoint": "paused", "budget_exhausted": "budget",
+                     "iteration_budget": "budget"}
+
+
 def needs_you(store: Any) -> list[dict]:
-    """Runs waiting for the person's answer, newest first: quick forecasts and notebook questions alike."""
+    """Runs that need the person, newest first: quick forecasts and notebook questions alike. A run waiting on a question, and a
+    run paused at a checkpoint or a spent budget (it needs Continue or Answer now; gap analysis 2026-12-11, D4). ``reason`` says
+    which: question, paused or budget."""
+    marks = ",".join("?" for _ in NEEDS_YOU_REASONS)
     with store.lock:
         rows = store.conn.execute(
-            "SELECT m.id, m.notebook_id, COALESCE(m.title, m.goal) AS title, m.updated, n.title AS notebook_title "
+            "SELECT m.id, m.notebook_id, COALESCE(m.title, m.goal) AS title, m.updated, m.status, n.title AS notebook_title "
             "FROM missions m LEFT JOIN notebooks n ON n.id = m.notebook_id "
-            "WHERE m.status = 'waiting_user' AND COALESCE(m.archived, 0) = 0 ORDER BY m.updated DESC LIMIT 50").fetchall()
+            f"WHERE m.status IN ({marks}) AND COALESCE(m.archived, 0) = 0 ORDER BY m.updated DESC LIMIT 50",
+            tuple(NEEDS_YOU_REASONS)).fetchall()
     return [{"id": r["id"], "notebook_id": r["notebook_id"], "title": r["title"], "notebook_title": r["notebook_title"],
-             "updated": r["updated"]} for r in rows]
+             "updated": r["updated"], "reason": NEEDS_YOU_REASONS[r["status"]]} for r in rows]
 
 
 # Audit export: the event log between two times, as JSON lines or CSV, for review outside the console. Every event the

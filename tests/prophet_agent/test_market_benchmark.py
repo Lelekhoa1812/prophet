@@ -98,3 +98,29 @@ def test_the_answer_states_the_market_forecast_it_read():
     assert said["ok"]
     assert pq.check_market_stated("VIX is 26.6, implying a wide range.", [_vix()])["ok"]
     assert pq.check_market_stated("anything", []) is None
+
+
+def test_each_meeting_the_curve_reaches_gets_its_implied_move_and_noise_is_not_read_as_a_move():
+    """Audit 2026-12-09 B4 stage 2: the market-implied move by each scheduled RBA decision, from the bank bill forwards. A move
+    inside the bank bill spread's own error gets no direction (live 2026-12-11: -11 bp then +20 bp, both inside it)."""
+    from prophet_agent.opendata.market_benchmark import meeting_moves
+    spreads = {"1m": {"p10": -0.03, "p90": 0.27}, "3m": {"p10": -0.01, "p90": 0.41}, "6m": {"p10": 0.04, "p90": 0.56}}
+    path = {"as_of": "2026-12-10", "target": {"date": "2026-12-09", "value": 4.85}, "spread_to_ois": spreads,
+            "implied_forwards": [{"months": "0-1", "rate": 4.85}, {"months": "1-3", "rate": 4.7425},
+                                 {"months": "3-6", "rate": 5.05}]}
+    rows = meeting_moves(path, ["2026-12-08", "2027-02-09", "2027-03-23", "2027-05-04", "2027-06-22", "2027-08-10"])
+    assert [r["meeting"] for r in rows] == ["2027-02-09", "2027-03-23", "2027-05-04"]   # past and beyond six months dropped
+    feb, mar, _ = rows
+    assert feb["error_bp"] == 39.0 and feb["direction"] == "unclear" and "implied_probability_of_a_move" not in feb
+    assert mar["error_bp"] == 73.0 and mar["direction"] == "unclear"
+    priced = meeting_moves({**path, "implied_forwards": [{"months": "0-1", "rate": 4.85}, {"months": "1-3", "rate": 4.30},
+                                                          {"months": "3-6", "rate": 4.30}]}, ["2027-02-09"])
+    assert priced[0]["direction"] == "cut" and priced[0]["implied_25bp_moves"] == 2.2
+    bare = meeting_moves({k: v for k, v in path.items() if k != "spread_to_ois"}, ["2027-02-09"])
+    assert bare[0]["direction"] == "cut" and bare[0]["implied_probability_of_a_move"] == 0.43   # no spread record: as computed
+
+
+def test_the_calendar_supplies_the_official_rba_decisions_after_the_curve_date():
+    from prophet_agent.opendata.market_benchmark import _cash_rate_meetings
+    days = _cash_rate_meetings("2026-12-10")
+    assert days[:2] == ["2027-02-09", "2027-03-23"] and all(d > "2026-12-10" for d in days)

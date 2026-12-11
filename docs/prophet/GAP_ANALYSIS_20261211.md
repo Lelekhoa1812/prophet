@@ -1,0 +1,92 @@
+# Gap and defect analysis, 11 December 2026
+
+Scope: the forecasting agent (panel missions, grounding and contracts), the chat assistant (API in `src/prophet_agent/api/`,
+web app in `web/src/`), and the research integrations. Sources: the open items in `AUDIT_20261209.md`; a code audit of the
+25-item roadmap in `reports/Enterprise chat assistant features.md` (read-only, code and tests, the app not run); and two new
+research notes in `research_notes/Forecasting assistant products 2026/`. `console/` is no longer used (no tracked files since
+2026-11-20); `web/` is the current front end. AXION SharePoint was not consulted.
+
+State at the start: five consecutive 4 of 4 panel rounds (115334 to 145029), ship gate met on 9ad398c.
+
+## 1. Forecasting agent: open audit items
+
+| Item | Gap | Status after this pass |
+|---|---|---|
+| E7 | `_team_probabilities` skipped a whole line saying "any other side", so a wrong figure for the club named on it passed; the shift-date check skipped any sentence with "would", "should" or "assuming", even a reported finding; `misdated_figures` read "4,350 on 2026-11-30" as 350 (the thousands group was dropped), which could refuse a correct answer; `_tool_saved_series` kept a re-saved file in its first position, so it could fall outside the newest six | Fixed with tests (`test_e7_repairs.py`) |
+| B4 | No meeting-by-meeting view of the cash rate. The stage-1 blocker (no 2027 schedule) is gone: the RBA page lists 2027 and 2028, and the calendar already held the 2027 dates, matching it | Stage 2, market side: `market_benchmark` au_cash_rate lists each scheduled decision within six months with its implied move and an error margin. Measured live on F1 to 2026-12-10: the bank bill to OIS spread moves 30 to 52 bp between its 10th and 90th percentiles, and the month-0-1 forward sat 14 bp under the target with no meeting in that month, so February's -11 bp and March's +20 bp are inside the error (39 and 73 bp) and are marked unclear rather than read as a 43 % cut and an 80 % hike. The bank bill curve cannot price single meetings; a per-meeting market (prediction markets) can. The forecast-side meeting table is not built |
+| C3 | A scenario's sign and size are not checked against the evidence it cites | Open |
+| C4 | Model and market recession probabilities are not reconciled | Triaged on 2026-12-09: the market block shows both; no change |
+| C5, A6 | A measured dimension left out; a method described but not run | Not reproduced in round 174751; watch |
+| D5 | Analysis starts late (first backtest at minutes 52 to 82) | Owner decision: it changes the approved research order |
+| B2 | The centre adds little over the best simple rule | Measured and reported in each answer's accuracy paragraph; the 15 % bar is not met and is not moved |
+
+## 2. Chat assistant: defects found in code
+
+Fixed in this pass: D1 to D7 and D9 to D12, with tests for the API side (`test_gap_20261211_chat.py`) and a browser check of
+the needs-you list (paused runs now listed with their reason; long titles clipped). D8 (whole-notebook polling) is open.
+
+| # | Where | Failure | Severity |
+|---|---|---|---|
+| D1 | `api/app.py` `list_artifacts` | reads the shared SQLite connection without `store.lock`; overlapping a mission's write can raise and return 500; an unknown mission returns `[]`, not 404 | High |
+| D2 | `api/chat_features.py` `Suggestions._cache` | never trimmed; every new (mission, updated) key starts a model call, so memory grows and a rename or pin costs a call | Medium |
+| D3 | `api/chat_features.py` suggestions guard | checks `"waiting"`, the status is `"waiting_user"`: suggestions are made for an unfinished answer | Medium |
+| D4 | `api/chat_features.py` `needs_you` | lists `waiting_user` only; runs paused at `checkpoint` or `budget_exhausted` also need the person | Medium |
+| D5 | `web/src/components/NeedsYou.tsx` | errors swallowed; stale items stay with no message | Low |
+| D6 | `web/src/components/SelectionActions.tsx` | a failed "Flag as wrong" is announced to screen readers only; the server's reason is dropped | Medium |
+| D7 | `web/src/components/NotebookView.tsx` | the queued question lives in localStorage and is sent by every open tab: duplicate turns | Medium |
+| D8 | `web/src/lib/useNotebook.ts` | re-fetches the whole notebook every 2 s while a turn runs, with no cursor | Medium |
+| D9 | `web/src/components/Turn.tsx` `CompareRuns` | refreshes on status, which never changes for a finished answer: a re-run never appears | Low |
+| D10 | `web/src/components/Turn.tsx` copy | a failed copy shows nothing | Low |
+| D11 | `api/service.py` `list` | fixed `LIMIT 20`, no paging: older quick forecasts vanish from the sidebar | Medium |
+| D12 | `api/chat_features.py` `mission_markdown` | the export promises the files with their sha256 and writes none | Low |
+
+Found in a live quick answer (mission 708a249b, 2026-12-11, "What did the RBA decide at its December 2026 meeting?"): the
+answer was right and cited the RBA's release first, but "The decision was unanimous" cited a preview page dated 2026-11-30,
+before the 8 December decision; the ABC report it also listed (2026-12-08) carries the fact. A source dated before an event
+cannot report its outcome. D13, open: check each outcome claim's citations against the event date.
+
+## 3. Chat assistant: roadmap coverage
+
+4 built (command palette and shortcut sheet; elapsed and typical time; re-run on another model and compare; temporary
+chats), 13 partial, 8 missing. The partial items with the most user value, in the roadmap's order:
+
+- Stop keeps partial results: a stop keeps the steps but writes no answer labelled "stopped, partial".
+- Notifications: only for the run on screen, and not for "could not start", stopped or interrupted.
+- Usage: no threshold warnings, and a spent token budget fails the call instead of pausing to ask.
+- Citations are URL-level; tools return no row ranges or passages to anchor.
+- Steering: one queued question in the browser only; notes cannot be edited or withdrawn.
+- Audit export: the endpoint takes a date range and JSON; the interface offers only 30 days of CSV.
+- Notebook instructions: stored and used by the planner, with no screen to edit them.
+
+Missing: source as-of and refresh, editable plan as an approval gate, per-tool approval policy, artifact side panel,
+in-thread branches, reviewable memory, roles and SSO, resumable streams (not needed while polling works).
+
+## 4. Gaps against leading products (research, 11 December 2026)
+
+Enterprise planning assistants (Pigment, Anaplan, Workday Adaptive, o9, Kinaxis, SAP, Oracle, Microsoft, Snowflake, Databricks,
+QuickSight, Nixtla; vendor-stated, mostly from snippets): natural-language entry, driver explanations and scenario runs are table
+stakes, and Prophet has them. Prediction intervals with a documented width control are rare (Snowflake), and an override log
+with a reason was documented by none: both are places Prophet can lead.
+
+AI forecasting systems (Metaculus FutureEval, ForecastBench, FutureSearch, Halawi et al., AIA Forecaster): the measured recipe is
+a frontier model with search scaffolding, several independent runs aggregated by median or trimmed mean, and light Platt-style
+calibration; Metaculus reports 86 % of Fall 2025 winners aggregated several forecasts. Market anchoring and decomposition are
+not shown to help live. Platforms show a probability with its resolution criterion and date, its history, and a track record
+(calibration and Brier over resolved questions, with the count behind it).
+
+Gaps for Prophet that follow:
+
+- G1 Track record: Prophet forecasts are not stored against a resolution date and scored when the outcome arrives, so no answer
+  can show a record, and judgement weights cannot be earned (the 2026-12-09 decision says "learned if earned").
+- G2 One judgement run: scenario probabilities come from one planner pass; no repeated runs with a median.
+- G3 Override log: a person cannot adjust a forecast with a reason that is kept and shown.
+- G4 Width control: the band is fixed at 10-90 %.
+
+## 5. Repair order for this pass
+
+1. Integrity and correctness first: E7 (done), the chat defects D1 to D4, D6, D7, D11, D12.
+2. B4 stage 2 market side (done), with a live check against the RBA's F1 table.
+3. Roadmap items with high value and small cost: stop keeps a partial answer labelled; needs-you covers checkpoints and
+   budgets (with D4); audit export range in the interface.
+4. Larger items, each its own batch with a decision where it changes delivered numbers: G1 forecast ledger and scoring, G2
+   repeated judgement runs, C3 scenario sign check, the forecast-side meeting table.

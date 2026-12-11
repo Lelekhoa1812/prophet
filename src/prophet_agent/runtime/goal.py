@@ -1796,6 +1796,9 @@ def _tool_saved_series(history: list[dict]) -> list[str]:
             continue
         span = res.get("span") or (f"{res.get('points')} points" if isinstance(res.get("points"), int) else "")
         label = str(args.get("series") or src.get("name") or h.get("tool"))
+        # Audit 2026-12-09 E7: a dict keeps a key where it was first set, so a file saved again later kept its early place and
+        # could fall outside the newest six. It moves to the end when saved again.
+        out.pop(f"{src['run_id']}:{src['file']}", None)
         out[f"{src['run_id']}:{src['file']}"] = (f"{h.get('tool')} {label} = {{run_id: {src['run_id']}, file: {src['file']}}}"
                                                  + (f" ({span})" if span else ""))
     return list(out.values())[-6:]

@@ -244,7 +244,7 @@ export type SearchHit = {
 export type Feedback = { rating: "up" | "down"; reason: string; note: string; at: number };
 // A passage of an answer someone marked as wrong. Separate from the rating: an answer can be helpful and still have a wrong line.
 export type AnswerFlag = { id: number; quote: string; note: string; at: number };
-export type NeedsYouItem = { id: string; notebook_id: string | null; title: string; notebook_title: string | null; updated: number };
+export type NeedsYouItem = { id: string; notebook_id: string | null; title: string; notebook_title: string | null; updated: number; reason?: "question" | "paused" | "budget" };
 export type RunTimeStats = { runs: number; median_s: number | null; p90_s: number | null };
 export type SameQuestionRun = { id: string; status: string; created: number; model: string | null; answer: string };
 export type SavedPrompt = { id: string; title: string; body: string; placeholders: string[]; created: number; updated: number; uses: number; last_used: number | null };
@@ -306,7 +306,7 @@ export const api = {
   tools: () => req<ToolInfo[]>("/api/tools"),
   skills: () => req<SkillInfo[]>("/api/skills"),
   skill: (name: string) => req<SkillDetail>(`/api/skills/${encodeURIComponent(name)}`),
-  missions: () => req<MissionRow[]>("/api/missions"),
+  missions: (limit = 200) => req<MissionRow[]>(`/api/missions?limit=${limit}`),
   archiveMission: (id: string) => req<{ id: string }>(`/api/missions/${id}`, { method: "PATCH", body: JSON.stringify({ archived: true }) }),
   unarchiveMission: (id: string) => req<{ id: string }>(`/api/missions/${id}`, { method: "PATCH", body: JSON.stringify({ archived: false }) }),
   mission: (id: string, after = 0) => req<Mission>(`/api/missions/${id}?after=${after}`),

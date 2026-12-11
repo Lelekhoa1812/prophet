@@ -168,6 +168,87 @@ def implied_range(level: float, vol_pct: float, months: list[int], vol_long_pct:
     return rows
 
 
+STEP_BP = 25.0               # the RBA moves the cash rate target in 25 basis point steps
+WINDOW_END_MONTHS = {"0-1": 1.0, "1-3": 3.0, "3-6": 6.0}
+
+
+def _months_between(start: str, end: str) -> float:
+    a, b = date.fromisoformat(start[:10]), date.fromisoformat(end[:10])
+    return (b - a).days / (365.25 / 12)
+
+
+def meeting_moves(path: dict[str, Any], meetings: list[str]) -> list[dict[str, Any]]:
+    """The market-implied move by each scheduled meeting the bank bill curve reaches (audit 2026-12-09, B4 stage 2).
+
+    Motivation: AURATE forecast the cash rate as a continuous level with no meeting-by-meeting view, while the market prices the
+    next meetings and the RBA publishes its schedule. Logic: the rate implied after a meeting is the forward of the curve's
+    window that holds the half month after the decision (months 0-1, 1-3 or 3-6 from the curve's date); its distance from
+    today's target, in 25 bp steps, is the expected number of moves by then, read as the chance of one move when under one
+    step (the ASX rate tracker's arithmetic). A window's forward is an average over its months, so a decision inside it is
+    smoothed: an estimate, labelled so. Meetings beyond six months are not reached by the curve and are not listed.
+
+    Measured on 2026-12-11 (F1 to 2026-12-10): the bank bill to OIS spread moved between its 10th and 90th percentiles over
+    30 to 52 bp per tenor, more than one 25 bp step, and the month-0-1 forward sat 14 bp under the target with no meeting in
+    that month. A move inside the window's spread error says nothing about a decision, so it gets no direction and no
+    probability; only a move beyond the error does. ``error_bp`` is half the spread's 10-90 range carried through the forward
+    arithmetic (errors added, not offset: a wide, cautious margin)."""
+    as_of, target = path["as_of"], float(path["target"]["value"])
+    windows = [(w["months"], WINDOW_END_MONTHS[w["months"]], float(w["rate"])) for w in path.get("implied_forwards", [])
+               if w.get("months") in WINDOW_END_MONTHS]
+    errors = _window_errors_bp(path.get("spread_to_ois") or {})
+    out = []
+    for day in sorted(meetings):
+        after = _months_between(as_of, day) + 0.5
+        if after <= 0.5 or not windows or after > windows[-1][1]:
+            continue
+        name, _, rate = next(w for w in windows if after <= w[1])
+        move_bp = round(100 * (rate - target), 1)
+        steps = move_bp / STEP_BP
+        error = errors.get(name)
+        row = {"meeting": day, "window_months": name, "implied_rate": round(rate, 4), "implied_move_bp": move_bp}
+        if error is not None:
+            row["error_bp"] = error
+        if error is not None and abs(move_bp) <= error:
+            row["direction"] = "unclear"
+            row["reading"] = f"the implied move ({move_bp:+g} bp) is inside the estimate's error (+-{error:g} bp): no signal"
+        else:
+            row["direction"] = "cut" if steps < 0 else "hike" if steps > 0 else "hold"
+            row["implied_25bp_moves"] = round(abs(steps), 2)
+            if abs(steps) <= 1:
+                row["implied_probability_of_a_move"] = round(abs(steps), 2)
+        out.append(row)
+    return out
+
+
+def _window_errors_bp(spreads: dict) -> dict[str, float]:
+    """Half the 10-90 range of each tenor's spread, in bp, carried through the forward formulas: months 0-1 is the 1-month
+    tenor; 1-3 is (3 x 3m - 1m) / 2; 3-6 is (6 x 6m - 3 x 3m) / 3."""
+    half = {}
+    for tenor in ("1m", "3m", "6m"):
+        band = spreads.get(tenor) or {}
+        if isinstance(band.get("p10"), (int, float)) and isinstance(band.get("p90"), (int, float)):
+            half[tenor] = 100 * (band["p90"] - band["p10"]) / 2
+    out = {}
+    if "1m" in half:
+        out["0-1"] = round(half["1m"], 1)
+    if "1m" in half and "3m" in half:
+        out["1-3"] = round((3 * half["3m"] + half["1m"]) / 2, 1)
+    if "3m" in half and "6m" in half:
+        out["3-6"] = round((6 * half["6m"] + 3 * half["3m"]) / 3, 1)
+    return out
+
+
+def _cash_rate_meetings(as_of: str) -> list[str]:
+    """The RBA decision days after ``as_of`` from the versioned event calendar (official dates only)."""
+    from prophet_agent import events
+    try:
+        doc = events.load()
+    except (OSError, ValueError):
+        return []
+    return [e["start"] for e in doc.get("events", []) if e.get("kind") == "monetary_decision"
+            and "AURATE" in (e.get("targets") or []) and e.get("date_confidence") == "official" and e["start"] > as_of]
+
+
 def benchmark(kind: str, level: float | None = None, months: list[int] | None = None,
               get: Callable[[str], bytes] | None = None) -> dict[str, Any]:
     """One benchmark. ``get`` returns the body of a URL (tests pass a stub); the default goes through market._get."""
@@ -181,6 +262,15 @@ def benchmark(kind: str, level: float | None = None, months: list[int] | None = 
         raise ValueError(f"{url} did not answer: {exc}") from None
     if kind == "au_cash_rate":
         out = cash_rate_path(parse_f1(body))
+        meetings = meeting_moves(out, _cash_rate_meetings(out["as_of"]))
+        if meetings:
+            out["meetings"] = meetings
+            out["meetings_note"] = ("the market-implied move by each scheduled RBA decision the curve reaches (six months): the "
+                                    "forward of the window after the decision less today's target. error_bp is how far the "
+                                    "bank bill spread alone moves that forward; a move inside it is marked unclear and says "
+                                    "nothing about the decision. A move beyond it is read in 25 bp steps, a share of one step "
+                                    "being the implied chance of a move by then. For the odds of one meeting, use a market "
+                                    "priced on that meeting (prediction_markets)")
         return {"kind": kind, "label": "market-implied", "source_url": url, **out}
     rows = parse_close(body, kind)
     day, vol = rows[-1]

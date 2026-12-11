@@ -1022,6 +1022,10 @@ _CONDITIONAL_SHIFT = re.compile(r"\b(?:if|unless|scenarios?|would|should\s+(?:a|
                           r"in case|stress(?:ed)?\s+(?:test|case|path)|in the event)\b", re.I)
 
 
+_FOUND_SHIFT = re.compile(r"\b(?:found|detected|identified|flagged|located|occurred|observed)\b|\b(?:the )?scan\b|"
+                          r"\bin the (?:history|data|series)\b", re.I)
+
+
 def claimed_shift_dates(answer: str) -> list[tuple[int, str, "date | None"]]:
     """(year, sentence, date or None) for each date the answer places a level shift, break or regime change on: "one level
     shift (2020-03-23)" gives the day, "a break in early 2012" the year only (date None). Only dates within a few words after
@@ -1036,7 +1040,9 @@ def claimed_shift_dates(answer: str) -> list[tuple[int, str, "date | None"]]:
             continue
         # Round 20261209-072935 (SPX 4f531250): "Scenario: -25% level shift if recession starts Jan 2027." is a branch the forecast
         # may take, not a break the scan found in the history. A conditional or scenario sentence places no shift on the past.
-        if _CONDITIONAL_SHIFT.search(unit):
+        # Audit 2026-12-09 E7: "would", "should" or "assuming" anywhere also skipped a past break ("the scan found a level shift in
+        # 2020-03, which would explain the jump"). A sentence that reports a finding in the history is checked even with such a word.
+        if _CONDITIONAL_SHIFT.search(unit) and not _FOUND_SHIFT.search(unit):
             continue
         # Round 12 (GISTEMP): "Level shifts detected (e.g., post-1970s acceleration)": the dots of "e.g." ended the tail.
         unit = re.sub(r"\b(e\.g|i\.e)\.", lambda m: m.group(1).replace(".", ""), unit)
@@ -1746,8 +1752,11 @@ def entity_row_mismatches(answer: str, history: list) -> list[str]:
 # 2026-11-30"; the stored series has 4.83 on that date, and 4.35 only on its July and August rows. A plain figure check passes 4.35
 # (it is in the data), so the false refusal counted toward the mission's limit like a true one. A figure the evaluator ties to a
 # date is checked against the delivered series at that date.
-_VALUE_ON_DATE = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?)\s*%?\s*(?:on|at|as of|for|in|\()\s*(\d{4}-\d{2}(?:-\d{2})?)\b")
-_DATE_THEN_VALUE = re.compile(r"\b(\d{4}-\d{2}(?:-\d{2})?)\)?\s*(?::|=|was|is|of|at|reads?)\s*(\d+(?:\.\d+)?)\s*%?(?![\d.])")
+# Audit 2026-12-09 E7: the figure was read without its thousands groups, so "4,350 on 2026-11-30" was checked as 350 and
+# "2026-11-30: 4,350" as 4. A grouped number is read whole.
+_FIGURE = r"(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
+_VALUE_ON_DATE = re.compile(r"(?<![\d.,])" + _FIGURE + r"\s*%?\s*(?:on|at|as of|for|in|\()\s*(\d{4}-\d{2}(?:-\d{2})?)\b")
+_DATE_THEN_VALUE = re.compile(r"\b(\d{4}-\d{2}(?:-\d{2})?)\)?\s*(?::|=|was|is|of|at|reads?)\s*" + _FIGURE + r"\s*%?(?![\d.]|,\d)")
 
 
 def _close(a: float, b: float) -> bool:
@@ -1770,7 +1779,7 @@ def misdated_figures(text: str, dates: list, values: list) -> list[str]:
     pairs += [(m.group(2), m.group(1)) for m in _DATE_THEN_VALUE.finditer(text or "")]
     out, seen = [], set()
     for token, day in pairs:
-        value = float(token)
+        value = float(token.replace(",", ""))
         at = [n for s, n in zip(stamps, nums) if s.startswith(day) and n == n]
         if not at or any(_close(value, n) for n in at) or (token, day) in seen:
             continue

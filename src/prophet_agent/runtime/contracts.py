@@ -2816,8 +2816,15 @@ def _team_probabilities(text: str, obs: list) -> list[dict]:
         elif line.lstrip().startswith("|"):
             team = None                  # a table row names its own team ("Manchester City" when the file says "Man City")
         if team is None or not (_PROB_WORDS.search(line) or section_prob) or _NOT_PROB.search(line) \
-                or _SCENARIO_LINE.search(line) or others.search(line):
+                or _SCENARIO_LINE.search(line):
             continue
+        # Audit 2026-12-09 E7: "Arsenal 61% to win the title, more than any other side" skipped the whole line, so a wrong 61% passed.
+        # A line about other or any club is skipped only when it names no club itself; when it does, the figures before the
+        # phrase are that club's and are checked, and those after it are about the others.
+        if (other := others.search(line)):
+            if not found:
+                continue
+            line = line[:other.start()]
         # Round 20261203-230138 (EPL): "- **statsultra.com (28 Dec 2025):** \u201cPremier League 2026/27: Arsenal 67% to win the league\u201d
         # earlier simulation, lower" is an outside page's figure in its own bullet, quoted; it is checked against that page, not
         # against this simulation. A bullet led by a site's name, and a figure inside quotation marks, are another source's.
