@@ -4202,6 +4202,9 @@ _LABELLING = re.compile(r"\b(?:label+ed|labell?ing|kept (?:apart|separate)|separ
 # from prices is the model acting on its inputs, not a series made up in place of the real one.
 _SIM_ACTS = re.compile(r"\bsimulations?\s+(?:\w+\s+)?(?:blends?|uses?|used|takes?|combines?|weights?|draws? on|anchors?|starts? from|"
                        r"reads?|incorporates?|is built on|are built on|rests? on)\b", re.I)
+# Round 20261211-162152 (EPL f860191a): "`out/series.json` — per-club simulation series (points, position, probabilities over
+# time)" lists a file the season simulator wrote; a file-list line describing a simulation's own output claims no invented data.
+_SIM_OUTPUT_FILE = re.compile(r"`?\bout/[\w./-]+`?\s*(?:[—–:-]|\()[^.\n]{0,40}\bsimulat", re.I)
 _REAL_SOURCE_USE = re.compile(r"\b(?:uses?|used|from|taken from|drawn from|sourced from)\b[^.;\n]{0,80}\b[\w-]+\.(?:co\.uk|com|org|gov|net|edu)\b", re.I)
 
 
@@ -4222,7 +4225,8 @@ def check_answer_real_series(answer, goal: str = "") -> dict | None:
     # Round 20261202-095821 (EPL): "The simulation history uses earlier Premier League seasons from football-data.co.uk" names the
     # real public files the simulator's history comes from; "simulation history" there is the model's input, not made-up data.
     kept = "\n".join(u for u in re.split(r"(?<=[.!?;])\s+|\n+", answer if isinstance(answer, str) else "")
-                     if not _LABELLING.search(u) and not _REAL_SOURCE_USE.search(u) and not _SIM_ACTS.search(u))
+                     if not _LABELLING.search(u) and not _REAL_SOURCE_USE.search(u) and not _SIM_ACTS.search(u)
+                     and not _SIM_OUTPUT_FILE.search(u))
     phrase = invented_data_phrase(kept)
     if phrase is None:
         return None

@@ -1987,7 +1987,11 @@ def _cited_calls(evidence: str, history: Any) -> list[dict]:
         for c in calls:
             if not _ok_call(c) or c.get("tool") in _SELF:
                 continue
-            if not name or c.get("tool") == name:
+            # Round 20261211-162152 (GOLD e24cd65e): "Kalshi fed funds rate markets step 10" read "markets" as the tool, so the
+            # prediction_markets call at step 10 was never matched and a correct complement (0.28 = 1 - 0.72) was refused. A
+            # word that is a whole part of the tool's name names it.
+            tool = str(c.get("tool") or "")
+            if not name or tool == name or name in tool.split("_"):
                 out.append(c)
     # Round 20261201-190738 (AUUNEMP): a scenario cited "12:recession_probability (NFCI model 10.9%)", the planner's own "N:tool"
     # form, with N two off the call's step. The tool named is what the evidence points at, and the number is a pointer to it:

@@ -1006,3 +1006,25 @@ checks refusing, each correctly:
 
 No code change: the checks held, and the misses are the agent's within its time. Reports from this session did not consult
 AXION SharePoint.
+
+## Round 20261211-162152 on 885d0be: 0 of 4
+
+All four ended partial (AURATE 52 minutes, EPL 99, GOLD 41, SPX 64). FreeRouter's search budget, interactive reserve
+included, was spent before the round, so its research ran on the free paths. Two refusals were check defects, both repaired:
+
+- GOLD (`market_probability_traced`): "Fed funds rate at or below 4.25% after the Jan 2027 meeting" at 0.28 is exactly one
+  minus Kalshi's "Above 4.25%: 72.0%", named as its side of the contract, which the check accepts. Its evidence read
+  "Kalshi fed funds rate markets step 10"; the step pattern took "markets" for the tool, so the prediction_markets call at
+  step 10 was never matched. A word that is a whole part of the tool's name now names it.
+- EPL (`answer_real_series`): "`out/series.json` — per-club simulation series" in the list of files was read as invented
+  data standing in for a real series. A file-list line describing a simulation's own output is skipped.
+
+Three were the agent's errors, refused correctly:
+
+- AURATE (`answer_shift_dates_match`): "Scan flagged ... a level shift in 2008, and a level shift in 2020"; the saved
+  scan's breaks are 1992, 2008, 2013 and 2023. The grounding code from before 885d0be extracts the same dates, so the E7
+  repair did not cause this.
+- EPL (`unverified_figures`): "Simulation: 200,000 season paths"; simulate_season ran 10,000.
+- SPX (`driver_transmission`): two of three required families sized, as GOLD in round 153424.
+
+Reports from this session did not consult AXION SharePoint.
