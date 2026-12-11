@@ -351,6 +351,7 @@ export const api = {
   settings: () => req<SettingsView>("/api/settings"),
   // Token usage per model for the composer's meter. Counts are prompt plus completion tokens summed.
   usage: () => req<UsageView>("/api/usage"),
+  trackRecord: () => req<TrackRecord>("/api/track-record"),
   // The models a person may choose from. Read from /api/settings and normalised, so a malformed entry is dropped.
   modelCatalog: async () => readCatalog(await req<unknown>("/api/settings")),
   saveLimits: (patch: Partial<Record<SettingsSection, Record<string, number>>>) =>
@@ -606,6 +607,17 @@ function readCatalog(raw: unknown): ModelCatalog {
 export function missionMarkdownUrl(missionId: string): string {
   return `/api/missions/${missionId}/export.md`;
 }
+
+export type TrackBucket = { n: number; coverage: number; mae: number; interval_score: number; base_n: number; base_mae: number | null };
+export type TrackRecord = {
+  recorded: Record<string, number>;
+  recorded_since: string | null;
+  scores: Record<string, Record<string, TrackBucket | number>>;
+  observed_to: Record<string, string>;
+  unscored_sources: Record<string, string>;
+  scored_at: string | null;
+  scored: boolean;
+};
 
 export function auditUrl(sinceUnix: number | null, format: "csv" | "json" = "csv", missionId?: string): string {
   const q = new URLSearchParams({ format });

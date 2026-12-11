@@ -92,8 +92,15 @@ not shown to help live. Platforms show a probability with its resolution criteri
 
 Gaps for Prophet that follow:
 
-- G1 Track record: Prophet forecasts are not stored against a resolution date and scored when the outcome arrives, so no answer
-  can show a record, and judgement weights cannot be earned (the 2026-12-09 decision says "learned if earned").
+- G1 Track record: corrected 2026-12-11. The record already existed (Mission 11: `runtime/track_record.py`, 687 forecasts
+  since 2026-11-30, and `scripts/score_track_record.py`), but nothing showed it and its scores were wrong: all nine scored
+  steps were AUUNEMP months already published when the forecast was made (a pack whose data ended in February). Fixed: a
+  step for a month before the one the forecast was made in is not scored and is counted instead; the newest forecast made
+  before a month counts for it; GOLD is scored against the Pink Sheet column its missions forecast; `GET /api/track-record`
+  and a Track record section in Settings show it. Measured on 2026-12-11: one step scored (GOLD November, made on
+  30 November: outside its 10-90 range, error 369 against 304 for the unadjusted pack). Too few to earn or lose judgement
+  weight; the first monthly steps for the cash rate, the S&P 500 and gold resolve at the end of December, AUUNEMP's
+  November figure on 18 December. Scoring runs by hand: `PYTHONPATH=src .venv/bin/python scripts/score_track_record.py`.
 - G2 One judgement run: scenario probabilities come from one planner pass; no repeated runs with a median.
 - G3 Override log: a person cannot adjust a forecast with a reason that is kept and shown.
 - G4 Width control: the band is fixed at 10-90 %.

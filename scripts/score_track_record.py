@@ -2,7 +2,7 @@
 """Score the live track record (data/track_record/forecasts.jsonl) against what has since been published.
 
 Reads each target's observed series keyless (the S&P 500 monthly splice, the RBA tables for the cash rate and Australian
-unemployment, the Vietnam statistics office's quarterly rate), skips a target whose source fails, and prints and saves per-target
+unemployment, the Vietnam statistics office's quarterly rate, the World Bank Pink Sheet's monthly gold average), skips a target whose source fails, and prints and saves per-target
 coverage of the 10-90 range, mean absolute error of the centre (and of the unadjusted centre where a scenario changed it) and the
 interval score, by months ahead. Run: PYTHONPATH=src .venv/bin/python scripts/score_track_record.py
 """
@@ -48,7 +48,18 @@ def observed() -> tuple[dict[str, dict[str, float]], dict[str, str]]:
         from prophet_agent.opendata import vn_labour
         return {r["date"][:7]: float(r["value"]) for r in vn_labour.quarterly_unemployment(_get)["series"]}
 
+    def gold() -> dict[str, float]:
+        # GOLD missions forecast the World Bank Pink Sheet's monthly average (download_open_data world_bank_pink_sheet,
+        # column Gold); the record is scored against the same column, read the same way.
+        import csv
+        import io
+        from prophet_agent.opendata import containers, sources
+        body = _get(sources.build_url("world_bank_pink_sheet", {"column": "Gold"}))
+        table = containers.select_column(containers.to_csv(body, "xlsx"), "Gold")
+        return {r[0][:7]: float(r[1]) for r in list(csv.reader(io.StringIO(table.decode("utf-8"))))[1:] if r[1]}
+
     attempt("AURATE", lambda: rba("f1.1", "FIRMMCRT"))
+    attempt("GOLD", gold)
     attempt("AUUNEMP", lambda: rba("h5", "GLFSURSA"))
     attempt("SPX", spx)
     attempt("VNUNEMP", vn)
@@ -58,8 +69,9 @@ def observed() -> tuple[dict[str, dict[str, float]], dict[str, str]]:
 def main() -> int:
     obs, failed = observed()
     result = {"scores": track_record.score(obs), "unscored_sources": failed,
+              "scored_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
               "observed_to": {k: max(v) for k, v in obs.items() if v}}
-    out = DATA / "track_record" / "scores.json"
+    out = track_record.SCORES
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=1, sort_keys=True), encoding="utf-8")
     print(json.dumps(result, indent=1, sort_keys=True))

@@ -977,6 +977,13 @@ def create_app(service: MissionService) -> FastAPI:
         """Runs waiting for the person's answer, quick forecasts and notebook questions alike."""
         return {"items": chat.needs_you(service.store)}
 
+    @app.get("/api/track-record")
+    def track_record_summary() -> dict:
+        """Delivered forecasts recorded per target and their latest scores against what was since published (coverage of the
+        10-90 range, error of the centre, by months ahead). Measured, from files; scoring runs in scripts/score_track_record.py."""
+        from prophet_agent.runtime import track_record
+        return track_record.summary()
+
     @app.get("/api/audit/events")
     def audit_export(since: float | None = None, until: float | None = None, mission_id: str | None = None,
                      kind: list[str] | None = Query(default=None), format: str = "json", limit: int = chat.AUDIT_MAX_ROWS):
