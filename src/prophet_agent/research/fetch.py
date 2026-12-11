@@ -335,6 +335,61 @@ def fetch_page(url: str, *, max_bytes: int = 2_000_000, timeout: float = 15.0, u
     ``render`` asks for the page to be drawn in headless Chromium before extraction. A JavaScript shell is rendered
     even without it. ``renderer`` replaces the render (tests only); the default is render.render_page.
     """
+    page = _fetch_direct(url, max_bytes=max_bytes, timeout=timeout, use_cache=use_cache, cache_dir=cache_dir, client=client,
+                         resolver=resolver, robots=robots, throttle=throttle, total_seconds=total_seconds, render=render,
+                         renderer=renderer)
+    if not page.ok and isinstance(url, str) and reader_worthy(page.note):
+        read = reader_page(url.strip(), page, use_cache=use_cache, cache_dir=cache_dir)
+        if read is not None:
+            return read
+    return page
+
+
+# Notes of a fetch that reached the site and was turned away or could not read what it got: an access refusal, a wall, a PDF, a
+# script shell. A robots.txt rule, a bad address, a timeout and a 404 are not: the reader would meet the same answer, or must not ask.
+_READER_WORTHY = re.compile(r"^(?:HTTP (?:401|403|406|429|451)\b|interstitial (?:bot_check|captcha|consent_wall|login_wall)\b|"
+                            r"PDF files are not read|no readable text found)")
+
+
+def reader_worthy(note: str) -> bool:
+    return bool(_READER_WORTHY.match(note or ""))      # a remembered failure keeps its first note at the start
+
+
+def reader_page(url: str, failed: Page, *, use_cache: bool = True, cache_dir=None) -> Page | None:
+    """The page read through FreeRouter's reader (research/freerouter.py), labelled as such, or None.
+
+    Panel rounds of 2026-12-11 (AURATE): nab.com.au answered 403 and westpaciq.com.au a login wall to the panel machine, and the
+    RBA's and the Treasury's PDFs were refused as PDFs, so researchers cited figures no call had printed and the driver map was
+    refused for them. The reader fetches from its own address and returns Markdown, PDFs included. Its read is stored like a
+    fetched page; a read under the gateway's 200-character floor, a wall, or no key leaves the original failure standing."""
+    from prophet_agent.research import freerouter
+    if not freerouter.configured():
+        return None
+    path = (cache_dir or cache_root()) / "reader" / f"{cache_key('reader', url)}.json"
+    if use_cache:
+        cached = read_cache(path, CACHE_TTL_S)
+        if cached and cached.get("ok"):
+            return Page(**{**{k: v for k, v in cached.items() if k in PAGE_FIELDS}, "cached": True})
+    try:
+        got = freerouter.extract(url)
+    except freerouter.FreeRouterError:
+        return None
+    text = got["content"].strip()
+    title = got["title"].strip()
+    if classify_page(title, text, 200).blocked:
+        return None
+    day = str(got.get("published_time") or "")[:10]
+    page = Page(url=url, final_url=got["final_url"] or url, title=title, date=day if re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) else None,
+                date_source="reader" if day else "none", text=text, sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(),
+                fetched_at=_now(), status=200, ok=True, media="text/markdown",
+                note=f"read through FreeRouter's page reader after the direct fetch failed ({failed.note[:80]})")
+    if use_cache:
+        write_cache(path, asdict(page))
+    return page
+
+
+def _fetch_direct(url, *, max_bytes, timeout, use_cache, cache_dir, client, resolver, robots, throttle, total_seconds, render,
+                  renderer) -> Page:
     neg = _failure_path(url, cache_dir) if use_cache and isinstance(url, str) and url.strip() else None
     if neg is not None and not render:
         hit = read_cache(neg, max(FAILURE_TTL_S.values()))

@@ -37,3 +37,10 @@ def no_native_search_network(monkeypatch):
         raise ConnectionError("tests run offline")
 
     monkeypatch.setattr(search, "_http_get", offline)
+
+
+@pytest.fixture(autouse=True)
+def no_freerouter_research(monkeypatch):
+    """FreeRouter's search, reader and rerank (research/freerouter.py) read the real key from .env. No test reaches them: the
+    tools are switched off unless a test switches them on with a fake transport."""
+    monkeypatch.setenv("PROPHET_FREEROUTER_TOOLS", "0")

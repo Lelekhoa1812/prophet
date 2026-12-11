@@ -928,3 +928,30 @@ this session did not consult AXION SharePoint.
 
 AURATE (40 minutes), EPL (42), GOLD (38) and SPX (34) verified. The sha holds every repair to date; ship gate 1 of 3. Reports
 from this session did not consult AXION SharePoint.
+
+## FreeRouter research services (owner request, 2026-12-11)
+
+The FreeRouter gateway now serves web search (Exa, Tavily, Firecrawl), a page reader (Jina Reader) and passage reranking
+beside its chat models. `research/freerouter.py` is the client: the key comes from `FREEROUTE_API_KEY` in the environment
+or `.env` and never enters a log, a ledger row or an error. Each service has a daily budget kept in
+`data/freerouter/budget.json` (search 40, reader 200, rerank 300, overridable with `PROPHET_FR_<SERVICE>_PER_DAY`), and a
+background caller stops short of it by a reserve (15, 40, 50) kept for interactive questions. A 429 rests the model for its
+Retry-After (an exhausted provider quota, a 402 or a 403 for an hour), and the next search model is tried.
+
+- Search: `freerouter` is a search backend. A mission asks it last, after the free engines found nothing; a quick answer
+  in the chat asks it first (`web_research` with the code-only `_premium_search` flag). `PROPHET_FR_SEARCH=first|off`
+  overrides the order.
+- Reader: when a direct fetch is refused (401, 403, 406, 429, 451), meets a bot, consent or login wall, finds a PDF, or
+  reads no text, `fetch_page` reads the page through the reader and labels the page as read that way. A 404, a robots
+  rule, a refused address and a timeout are not sent to it.
+- Measured on 2026-12-11 (live): an Exa search for the December RBA decision returned the RBA media release first, dated
+  2026-12-08, in 4 s. The RBA's November SMP PDF, refused directly as a PDF, came back through the reader as 263,796
+  characters. The NAB survey page answered 403 to both. One chat question with FreeRouter first spent 12 searches,
+  because the follow-up searches fell through the free engines to FreeRouter; the reserve now keeps such fallbacks from
+  spending the searches held for questions.
+- Rerank is in the client but not yet wired into passage ranking. Tavily and Firecrawl answered 429 to this key during the
+  probe, and so did rerank (all provider accounts busy).
+
+Missions now reach FreeRouter only as the last search backend and as the fetch fallback above. The next panel rounds run on
+this behaviour; a round's partial missions will say whether it helped or hurt. Reports from this session did not consult
+AXION SharePoint.

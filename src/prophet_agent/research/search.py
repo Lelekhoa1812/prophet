@@ -48,7 +48,11 @@ from prophet_agent.research.queryplan import MAX_VARIANTS, plan_query
 # probe, and 68 to 78 % of a round's queries failed everywhere; Bing's web search as RSS answered 10 real pages in 0.3 s, with the
 # page's own address, so it goes first and is native, like the news feed.
 DEFAULT_BACKENDS = ("bingweb", "yahoo", "bingnews", "bing", "google", "auto", "brave", "mojeek")
-NATIVE_BACKENDS = ("bingweb", "bingnews")   # answered by this module over HTTP, not by ddgs
+NATIVE_BACKENDS = ("bingweb", "bingnews", "freerouter")   # answered by this module over HTTP, not by ddgs
+# FreeRouter's search (Exa, Tavily, Firecrawl through the gateway, research/freerouter.py) has real indexes but a small shared daily
+# quota, so by default it is asked only after the free backends found nothing. PROPHET_FR_SEARCH=first asks it first (an
+# interactive question), off never; a caller can also ask for it first with prefer_freerouter=True.
+FREEROUTER_BACKEND = "freerouter"
 BING_NEWS_RSS = "https://www.bing.com/news/search"
 BING_WEB_RSS = "https://www.bing.com/search"
 NATIVE_TIMEOUT_S = 15.0
@@ -140,10 +144,27 @@ def normalise_url(url: str) -> str:
     return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), path, urlencode(query), ""))
 
 
-def configured_backends() -> tuple[str, ...]:
+def configured_backends(prefer_freerouter: bool = False) -> tuple[str, ...]:
     raw = os.environ.get("PROPHET_SEARCH_BACKENDS", "")
     names = tuple(b.strip() for b in raw.split(",") if b.strip())
-    return names or DEFAULT_BACKENDS
+    if names:
+        return names
+    from prophet_agent.research import freerouter
+    mode = os.environ.get("PROPHET_FR_SEARCH", "fallback").strip().lower()
+    if mode == "off" or not freerouter.configured():
+        return DEFAULT_BACKENDS
+    if prefer_freerouter or mode == "first":
+        return (FREEROUTER_BACKEND,) + DEFAULT_BACKENDS
+    return DEFAULT_BACKENDS + (FREEROUTER_BACKEND,)
+
+
+def _freerouter_rows(query: str, *, timelimit: str | None, max_results: int) -> list[dict]:
+    """Rows from FreeRouter's search, in the shape ddgs returns. A time limit becomes a start date."""
+    from prophet_agent.research import freerouter
+    start = freerouter.since(TIMELIMIT_DAYS[timelimit]) if timelimit in TIMELIMIT_DAYS else None
+    found = freerouter.search(query, num_results=max_results, start_date=start)
+    return [{"title": r["title"], "href": r["url"], "body": r["snippet"], "date": r.get("date"),
+             "source": found["model"].split("/")[0]} for r in found["results"]]
 
 
 def cache_root() -> Path:
@@ -350,6 +371,8 @@ def _on_topic(rows: list[dict], query: str) -> list[dict]:
 
 def _native_rows(kind: str, query: str, backend: str, *, timelimit: str | None, region: str, max_results: int):
     """Rows from a backend this module answers itself (NATIVE_BACKENDS), in the shape ddgs returns."""
+    if backend == FREEROUTER_BACKEND:
+        return _freerouter_rows(query, timelimit=timelimit, max_results=max_results)
     if backend == "bingnews":
         return _bing_news(query, timelimit=timelimit, region=region, max_results=max_results)
     if backend == "bingweb":
@@ -430,7 +453,7 @@ _SITE = re.compile(r"\bsite:([^\s]+)", re.I)
 
 def web_search(query: str, *, kind: str = "text", max_results: int = 8, timelimit: str | None = None,
                region: str = "wt-wt", backends: tuple[str, ...] | list[str] | None = None,
-               backoff_s: float = 0.5, use_cache: bool = True) -> SearchResult:
+               backoff_s: float = 0.5, use_cache: bool = True, prefer_freerouter: bool = False) -> SearchResult:
     """Search the web with one wording. Never raises: failures are listed in ``result.diagnostics`` and the result is empty.
 
     Motivation (round 20261204-164153, four missions' sub-agents): 494 queries carried a site: operator and 230 of them (47 %) failed on
@@ -438,6 +461,12 @@ def web_search(query: str, *, kind: str = "text", max_results: int = 8, timelimi
     Logic: a site: query that found nothing is asked once more with the host as a plain word (the same words, the operator
     dropped). Rows from that host come first, other rows follow; the diagnostics say the operator was dropped, so a page from another
     host is never read as the host's own."""
+    if prefer_freerouter:
+        from prophet_agent.research import freerouter
+        with freerouter.interactive_scope():
+            return web_search(query, kind=kind, max_results=max_results, timelimit=timelimit, region=region,
+                              backends=backends or configured_backends(prefer_freerouter=True), backoff_s=backoff_s,
+                              use_cache=use_cache)
     found = _web_search(query, kind=kind, max_results=max_results, timelimit=timelimit, region=region, backends=backends,
                         backoff_s=backoff_s, use_cache=use_cache)
     m = _SITE.search(query) if isinstance(query, str) else None

@@ -298,7 +298,8 @@ def default_research(question: str, key: str) -> dict:
     queries = [question[:200]]
     if (kw := keyword_query(question)[:200]) and kw.lower() != question.lower():
         queries.append(kw)
-    return web_research_tool({"queries": queries, "fetch_top": 4, "passages_per_page": PASSAGES_PER_SOURCE}, key)
+    return web_research_tool({"queries": queries, "fetch_top": 4, "passages_per_page": PASSAGES_PER_SOURCE,
+                              "_premium_search": True}, key)
 
 
 def _stop_asked(store: Any, mission_id: str) -> bool:

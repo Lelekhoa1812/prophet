@@ -513,6 +513,11 @@ def mark_older_than_data(sources: list[dict], data_end: str | None) -> list[dict
 
 
 def web_research_tool(args: Any, _key: str) -> dict:
+    # An interactive question (api/quick_answer.py) asks FreeRouter's search first; a mission keeps it as the last backend, because
+    # its daily quota is small and shared. The flag is set by code, never by the model: _allow refuses unknown arguments.
+    premium = isinstance(args, dict) and args.get("_premium_search") is True
+    if isinstance(args, dict):
+        args = {k: v for k, v in args.items() if k != "_premium_search"}
     args = _allow(args, RESEARCH_ARGS)
     queries, repeated = _dedupe_queries(_queries(args.get("queries"), low=1, high=MAX_QUERIES))
     kind = _kind(args)
@@ -543,7 +548,8 @@ def web_research_tool(args: Any, _key: str) -> dict:
 
     # round 1: searches for the queries, then the top new pages
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        results = list(pool.map(lambda q: web_search(q, kind=kind, max_results=10, timelimit=timelimit), scoped))
+        results = list(pool.map(lambda q: web_search(q, kind=kind, max_results=10, timelimit=timelimit,
+                                                     prefer_freerouter=premium), scoped))
     stalled = [i for i, r in enumerate(results) if _transient_only(r)]
     retried = 0
     registry_ok = any(getattr(page, "ok", False) for page in registry_read)
