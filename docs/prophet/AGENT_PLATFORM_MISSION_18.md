@@ -1043,3 +1043,16 @@ GOLD (61 minutes) verified. The three partials were refused correctly; no check 
 
 This round ran before 08dc5b1 (the citation and file-list repairs); the round on 08dc5b1 started at 19:02. Reports from
 this session did not consult AXION SharePoint.
+
+## Round 20261211-190227 on 08dc5b1: interrupted
+
+The session that ran the panel loop ended at 19:02, a minute into this round, and took the loop and its API with it. No
+mission wrote a record; the four stayed "running" in the database until the API next started and marked them interrupted.
+The loop was restarted at 21:04 on 6971b2c.
+
+## Round 20261211-210430 on 6971b2c: 4 of 4
+
+All four verified (AURATE 47 minutes, EPL 78, GOLD 72, SPX 44): the first round with both repairs from round 162152 (the
+citation tool-name match and the simulation file-list line). The repairs of the evening (pre-written answers rewritten
+without refused figures, fb8b536; thin market range prices taken out, 35e75a4) reach the panel from the next round. Reports
+from this session did not consult AXION SharePoint.
