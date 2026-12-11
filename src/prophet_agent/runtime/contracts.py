@@ -3350,19 +3350,45 @@ def _fix_market_range_quotes(text: str, obs: list) -> str:
                 continue
             candidates: set[float] = set()
             relevant = False
+            thin_match = False
             for _, event in events:
-                if event.get("coherent") is False or not _market_range_context_matches(unit, event):
+                if not _market_range_context_matches(unit, event):
                     continue
                 rows = event.get("markets") or []
+                if event.get("coherent") is False:
+                    thin_match = thin_match or any(
+                        isinstance(row, dict) and _market_range_key(str(row.get("label") or row.get("question") or "")) == key
+                        for row in rows)
+                    continue
                 if any(_market_range_key(str(row.get("label") or row.get("question") or "")) is not None
                        for row in rows if isinstance(row, dict)):
                     relevant = True
                 for row in rows:
-                    if (not isinstance(row, dict) or row.get("thin")
-                            or not isinstance(row.get("yes"), (int, float)) or isinstance(row.get("yes"), bool)):
+                    if (not isinstance(row, dict) or not isinstance(row.get("yes"), (int, float))
+                            or isinstance(row.get("yes"), bool)):
                         continue
-                    if _market_range_key(str(row.get("label") or row.get("question") or "")) == key:
-                        candidates.add(round(100 * float(row["yes"]), 6))
+                    if _market_range_key(str(row.get("label") or row.get("question") or "")) != key:
+                        continue
+                    if row.get("thin"):
+                        thin_match = True
+                        continue
+                    candidates.add(round(100 * float(row["yes"]), 6))
+            if relevant and not candidates and not thin_match:
+                # The sentence's year can differ from the bin's ("year-end 2026 ... and 2027 year-end at 8,400-8,599.99"): the
+                # note only says why there is no price, so any event of the same asset that lists the bin thin or incoherent counts.
+                thin_match = any(
+                    isinstance(row, dict) and (row.get("thin") or event.get("coherent") is False)
+                    and _market_range_key(str(row.get("label") or row.get("question") or "")) == key
+                    for _, event in events if _market_range_words(unit) & _market_range_words(str(event.get("title") or ""))
+                    for row in event.get("markets") or [])
+            if relevant and not candidates:
+                # Round 20261211-180115 (SPX 84f395fb): "2027 year-end at 8,400-8,599.99 (12.0%)" quoted a thin row (volume
+                # 1,299) of an event whose prices do not add up. No liquid row prices that bin, so there is no price to put in
+                # its place: the figure is taken out, and said to be thinly traded when that is why.
+                a = claim.end("hi")
+                b = claim.end(0)
+                replacements.append((start + a, start + b, " (thinly traded; no price quoted)" if thin_match else ""))
+                continue
             if not relevant or len(candidates) != 1:
                 continue
             old = claim.group("pct") or claim.group("pct_alt")

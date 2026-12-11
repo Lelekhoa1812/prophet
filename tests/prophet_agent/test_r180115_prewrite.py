@@ -64,3 +64,25 @@ def test_an_empty_rewrite_keeps_the_first_answer_for_the_evaluator():
     brain = _Brain(["Energy index 112.3.", "  "])
     out = goal._prewrite(ctx, brain, "d0", 2, GOAL, HISTORY, goal.Memo(), "", "draft text", "2026-12-11")
     assert out == "Energy index 112.3."
+
+
+def test_a_range_price_no_liquid_row_carries_is_taken_out_not_replaced():
+    # Round 20261211-180115 (SPX 84f395fb): the 2027 bin's 12.0% is a thin row of an event whose prices do not add up.
+    from prophet_agent.runtime import contracts
+    y26 = {"title": "S&P close price end of 2026?", "url": "https://kalshi.com/markets/kxinxy#KXINXY-26DEC31H1600",
+           "coherent": True, "markets": [{"label": "7,200 to 7,399.99", "yes": 0.225, "thin": False},
+                                         {"label": "6,800 to 6,999.99", "yes": 0.19, "thin": False},
+                                         {"label": "8,000 to 8,199.99", "yes": 0.015, "thin": False}]}
+    y27 = {"title": "S&P 2027 year end price range", "url": "https://kalshi.com/markets/kxinxy#KXINXY-27DEC31H1600",
+           "coherent": False, "markets": [{"label": "8,400 to 8,599.99", "yes": 0.12, "thin": True},
+                                          {"label": "7,800 to 7,999.99", "yes": 0.115, "thin": False}]}
+    history = [{"kind": "tool", "tool": "prediction_markets", "result": {"events": [y26, y27]},
+                "full": {"as_of": "2026-12-11", "events": [y26, y27]}}]
+    text = ("**Markets view**: The Kalshi market prices S&P 500 year-end 2026 in bands (e.g., 7,200-7,399.99 (22.5%), "
+            "6,800-6,999.99 (19.0%)) and 2027 year-end at 8,400-8,599.99 (12.0%); directions broadly agree over 2027.")
+    before = [c for c in contracts.check_answer(text, history) if c["name"] == "answer_market_price"]
+    assert before and not before[0]["ok"]
+    fixed = contracts.fix_market_quotes(text, history)
+    assert "12.0%" not in fixed and "8,400-8,599.99 (thinly traded; no price quoted)" in fixed
+    assert "7,200-7,399.99 (22.5%)" in fixed and "6,800-6,999.99 (19.0%)" in fixed
+    assert [c for c in contracts.check_answer(fixed, history) if c["name"] == "answer_market_price" and not c["ok"]] == []
