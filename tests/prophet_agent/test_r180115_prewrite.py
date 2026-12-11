@@ -115,3 +115,21 @@ def test_saved_scan_break_dates_ground_an_answer_whose_printed_output_was_cut(tm
     assert grounding.unverified(text, hist, "Forecast gold.", "2026-12-11") == []
     other = "The scan flagged level shifts at 1979-05-01, 2009-11-01 and 2011-03-01."
     assert grounding.unverified(other, hist, "Forecast gold.", "2026-12-11") == ["2011-03-01"]
+
+
+def test_the_composer_is_given_the_saved_scan_break_dates(tmp_path, monkeypatch):
+    # Rounds 20261211-162152 and 20261212-013330 (AURATE): "a regime change in 2020 were detected by the scan" where the scan's
+    # breaks were 1992, 2008, 2013 and 2023.
+    import json
+    run = tmp_path / "r1" / "out"
+    run.mkdir(parents=True)
+    breaks = [{"at": f"{d} 00:00:00"} for d in ("2023-02-28", "1992-04-30", "2008-12-31", "2013-08-31")]
+    (run / "scan.json").write_text(json.dumps({"findings": [{"id": "changepoints.level_shift", "severity": "minor",
+                                                             "evidence": {"breaks": breaks}}]}))
+    monkeypatch.setattr(goal, "SANDBOX_ROOT", tmp_path)
+    hist = [{"kind": "tool", "tool": "sandbox_python", "result": {"run_id": "r1", "outputs": ["out/scan.json"]}}]
+    assert goal._scan_break_dates(hist) == ["1992-04-30", "2008-12-31", "2013-08-31", "2023-02-28"]
+    msgs = goal._compose_messages(GOAL, hist, goal.Memo(), "", "draft", ctx=_Ctx())
+    text = " ".join(m["content"] for m in msgs)
+    assert "1992-04-30, 2008-12-31, 2013-08-31, 2023-02-28" in text and "do not attribute it to the scan" in text
+    assert goal._scan_break_dates([]) == []

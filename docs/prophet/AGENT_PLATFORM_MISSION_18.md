@@ -1076,3 +1076,11 @@ and the quick-answer date fix. Reports from this session did not consult AXION S
 All four verified (AURATE 50 minutes, EPL 45, GOLD 34, SPX 36), the first round with every repair of 11 December
 (fb8b536, 35e75a4, f15fb9b, befb92b). Three rounds in a row now pass 4 of 4 or have their one failure repaired. Reports from this
 session did not consult AXION SharePoint.
+
+## Round 20261212-013330 on 18c7c0b: 3 of 4
+
+EPL, GOLD and SPX verified. AURATE 71634eb6 (54 minutes) was refused correctly on `answer_shift_dates_match`: "A level shift
+in 2008 and a regime change in 2020 were detected by the scan", where the saved scan's breaks are 1992-04-30, 2008-12-31,
+2013-08-31 and 2023-02-28 and nothing in it is dated 2020. The same invention as round 162152 ("a level shift in 2020"). The
+composer was never told the saved scan's dates; it is now, with the instruction that a change at any other date was not
+found by the scan. Reports from this session did not consult AXION SharePoint.

@@ -2284,6 +2284,17 @@ def _gap_draft(verdict: dict) -> str:
             "not fully met."))
 
 
+def _scan_break_dates(history: list[dict]) -> list[str]:
+    """The level-shift dates of the newest saved data scan (YYYY-MM-DD), in order; empty when none is saved or readable."""
+    try:
+        findings = contracts._saved_scan_findings(history, SANDBOX_ROOT) or []
+    except Exception:                                    # noqa: BLE001 - the composer writes without it
+        return []
+    out = [str(b.get("at", ""))[:10] for f in findings if f.get("id") == "changepoints.level_shift"
+           for b in ((f.get("evidence") or {}).get("breaks") or []) if isinstance(b, dict) and b.get("at")]
+    return sorted(dict.fromkeys(out))
+
+
 def _compose_messages(goal: str, history: list[dict], memo: Memo, context: str, draft: str,
                       bad: list[str] | None = None, ctx: Ctx | None = None, fixes: str | None = None) -> list[dict]:
     system = prompts.current("composer").text
@@ -2302,6 +2313,14 @@ def _compose_messages(goal: str, history: list[dict], memo: Memo, context: str, 
                    "simulation (points now, expected final points, 10-90 range, expected position and probabilities). Do "
                    "not write your own table of standings, expected points or probabilities; name the leading teams and "
                    "their figures only as those tables give them, and refer to them for the rest."
+                   + ("\n\n" + outside if outside else ""))
+    breaks = _scan_break_dates(history)
+    if breaks:
+        # Rounds 20261211-162152 and 20261212-013330 (AURATE): "a level shift in 2020" and "a regime change in 2020 were detected by
+        # the scan", where the saved scan's breaks were 1992, 2008, 2013 and 2023. The check refused both; the rewrite kept 2020.
+        outside = (f"The saved data scan found level shifts at exactly these dates: {', '.join(breaks)}. When you say what the "
+                   "scan found, name only these dates. A change at any other date (a crisis, a policy move) was not found by the "
+                   "scan: do not attribute it to the scan or call it a detected shift or regime change."
                    + ("\n\n" + outside if outside else ""))
     from prophet_agent.runtime import scan_table as _st
     if _st.table_markdown(history):
