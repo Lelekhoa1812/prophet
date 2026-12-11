@@ -299,10 +299,19 @@ def has_date(text: str) -> bool:
     return bool(DATE_EXPR.search(text or ""))
 
 
-def select_passages(page, queries: list[str], k: int = 4, *, size: int = 700, overlap: int = 100) -> list[dict]:
+RERANK_POOL = 40          # word-matched passages sent to a reranker, best word score first
+RERANK_MIN_PASSAGES = 8   # a page shorter than this many passages is ranked by words alone
+
+
+def select_passages(page, queries: list[str], k: int = 4, *, size: int = 700, overlap: int = 100,
+                    rerank=None) -> list[dict]:
     """The passages to quote from a page (A3-07). Query matches come first, best score first. Then passages that carry
     a calendar date (reason "date"), even with no query word. When nothing is chosen, the opening of the page is given
-    (reason "head") so a title-only or unmatched page is still visible. Each item has text, score, start and reason."""
+    (reason "head") so a title-only or unmatched page is still visible. Each item has text, score, start and reason.
+
+    ``rerank`` (query, documents) -> [(index, relevance)] reorders the word-matched passages of a long page by meaning
+    (FreeRouter's reranker for a chat question): on a 260,000-character PDF the words of the question match hundreds of
+    passages, and the best word score is often a table of contents. A reranker that fails leaves the word order."""
     text = page if isinstance(page, str) else getattr(page, "text", "") or ""
     if not text or k < 1:
         return []
@@ -310,6 +319,19 @@ def select_passages(page, queries: list[str], k: int = 4, *, size: int = 700, ov
     scores = score_passages(passages, queries) if queries else [0.0] * len(passages)
     candidates = [(-score, passage.start, "query", score, passage) for passage, score in zip(passages, scores)
                   if score > 0]
+    if rerank is not None and queries and len(passages) >= RERANK_MIN_PASSAGES and len(candidates) > k:
+        pool = sorted(candidates, key=lambda c: (c[0], c[1]))[:RERANK_POOL]
+        try:
+            order = rerank(queries[0], [c[4].text for c in pool])
+        except Exception:      # a reranker is an improvement, never a dependency
+            order = []
+        if order:
+            ranked = [pool[i] for i, _ in order if 0 <= i < len(pool)]
+            seen = {id(c) for c in ranked}
+            rest = [c for c in candidates if id(c) not in seen]
+            # reranked first, then the other word matches by word score, then the dated passages (key 0.0) as before
+            candidates = [(-1e9 + rank, c[1], "query", c[3], c[4]) for rank, c in enumerate(ranked)]
+            candidates += [(-1e6 + c[0] if c[2] == "query" else c[0], c[1], c[2], c[3], c[4]) for c in rest]
     candidates += [(0.0, passage.start, "date", DATE_SCORE, passage) for passage, score in zip(passages, scores)
                    if score <= 0 and has_date(passage.text)]
     candidates.sort(key=lambda c: (c[0], c[1]))

@@ -180,3 +180,36 @@ def test_background_calls_leave_the_reserve_for_interactive_questions(fr, monkey
     found = search.web_search("asked through search", backends=("freerouter",), use_cache=False, backoff_s=0,
                               prefer_freerouter=True)
     assert found.answered == ["freerouter"] and len(calls) == 4
+
+
+def test_a_reranker_reorders_the_word_matches_of_a_long_page_and_a_failing_one_changes_nothing():
+    from prophet_agent.research.passages import select_passages
+    filler = [f"Section {i}. The cash rate decision and the cash rate path are discussed in general terms in part {i}, "
+              f"chapter {i + 1}. " * 6 for i in range(12)]
+    answer = ("Members agreed to leave the target unchanged at 4.85 per cent. The rate stays where it was. "
+              "Inflation remains above the band. " * 3)
+    page = "\n\n".join(filler[:9] + [answer] + filler[9:])
+    plain = select_passages(page, ["cash rate decision"], k=2)
+    asked = []
+
+    def rerank(query, docs):
+        asked.append(len(docs))
+        best = next(i for i, d in enumerate(docs) if "4.85" in d)
+        return [(best, 0.99)] + [(i, 0.1) for i in range(len(docs)) if i != best]
+    smart = select_passages(page, ["cash rate decision"], k=2, rerank=rerank)
+    assert asked and "4.85" in smart[0]["text"] and smart[0]["reason"] == "query"
+    assert "4.85" not in plain[0]["text"]
+
+    def broken(query, docs):
+        raise RuntimeError("busy")
+    assert select_passages(page, ["cash rate decision"], k=2, rerank=broken) == plain
+    short = "The cash rate is 4.85 per cent."
+    assert select_passages(short, ["cash rate"], k=2, rerank=broken) == select_passages(short, ["cash rate"], k=2)
+
+
+def test_the_chat_reranker_is_off_unless_asked_for(fr, monkeypatch):
+    from prophet_agent.tools import research_tools
+    monkeypatch.delenv("PROPHET_FR_RERANK", raising=False)
+    assert research_tools._reranker() is None
+    monkeypatch.setenv("PROPHET_FR_RERANK", "1")
+    assert callable(research_tools._reranker())

@@ -30,7 +30,8 @@ from prophet_agent.config import DATA, load_dotenv_values
 DEFAULT_BASE_URL = "https://free-router-olive.vercel.app/v1"
 SEARCH_MODELS = ("exa/search", "tavily/search", "firecrawl/search")
 READER_MODEL = "jina/reader"
-RERANK_MODEL = "nvidia/nvidia/nemotron-3.5-rerank-1b"
+# The 1b model scored a passage that answers the question 0.034 against 0.022 for an unrelated one; the 8b model 0.20 against 0.03.
+RERANK_MODEL = "nvidia/nvidia/nemotron-3.5-rerank-8b"
 # Daily budgets per service, overridable with PROPHET_FR_<SERVICE>_PER_DAY. Search sits under the gateway's shared daily quota
 # so interactive questions keep working while missions run; the reader has no daily quota upstream (about 20 pages a minute).
 DEFAULT_BUDGETS = {"search": 40, "extract": 200, "rerank": 300}

@@ -512,6 +512,19 @@ def mark_older_than_data(sources: list[dict], data_end: str | None) -> list[dict
     return sorted(sources, key=lambda src: bool(src.get("older_than_data")))
 
 
+def _reranker():
+    """FreeRouter's passage reranker for an interactive question, or None. Off unless PROPHET_FR_RERANK=1: measured on
+    2026-12-11 against the RBA's November SMP (263,796 characters), word scores and the reranker chose the same passage for
+    the trimmed-mean question, the 8b reranker put a page header first for the unemployment question, and each call added 3
+    to 17 seconds to a chat answer."""
+    import os
+
+    from prophet_agent.research import freerouter
+    if os.environ.get("PROPHET_FR_RERANK", "0").strip() != "1" or not freerouter.configured():
+        return None
+    return lambda query, docs: freerouter.rerank(query, docs, interactive=True)
+
+
 def web_research_tool(args: Any, _key: str) -> dict:
     # An interactive question (api/quick_answer.py) asks FreeRouter's search first; a mission keeps it as the last backend, because
     # its daily quota is small and shared. The flag is set by code, never by the model: _allow refuses unknown arguments.
@@ -593,7 +606,7 @@ def web_research_tool(args: Any, _key: str) -> dict:
             sources.append(source)
             data_files.append(url)
             continue
-        passages = select_passages(page, scoped, k=per_page)
+        passages = select_passages(page, scoped, k=per_page, rerank=_reranker() if premium else None)
         date, date_source = _date_of(page, hit)
         source = {"origin": origin, "url": url, "final_url": page.final_url,
                   "title": page.title or (hit.title if hit else name), "date": date, "date_source": date_source,

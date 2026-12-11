@@ -949,9 +949,19 @@ Retry-After (an exhausted provider quota, a 402 or a 403 for an hour), and the n
   characters. The NAB survey page answered 403 to both. One chat question with FreeRouter first spent 12 searches,
   because the follow-up searches fell through the free engines to FreeRouter; the reserve now keeps such fallbacks from
   spending the searches held for questions.
-- Rerank is in the client but not yet wired into passage ranking. Tavily and Firecrawl answered 429 to this key during the
-  probe, and so did rerank (all provider accounts busy).
+- Rerank: `select_passages` takes a reranker for the word-matched passages of a long page, and a chat answer uses
+  FreeRouter's only with `PROPHET_FR_RERANK=1`. Measured on the November SMP: for "trimmed mean inflation by end 2027" word
+  scores and the 8b reranker chose the same passage, which holds the answer; for "unemployment rate forecast 2027" the 8b
+  reranker put a page header first. Calls took 3 s (1b) and 14 to 17 s (8b), and the 1b model barely separated a relevant
+  passage from an unrelated one (0.034 against 0.022). Not on by default until it shows a gain. Tavily and Firecrawl
+  answered 429 to this key during the first probe.
 
 Missions now reach FreeRouter only as the last search backend and as the fetch fallback above. The next panel rounds run on
 this behaviour; a round's partial missions will say whether it helped or hurt. Reports from this session did not consult
 AXION SharePoint.
+
+## Round 20261211-123523 on b70f7b6: 4 of 4
+
+AURATE (49 minutes), EPL (27), GOLD (35) and SPX (44) verified. b70f7b6 holds every repair to date (it is 1016081 with a log
+entry); ship gate 2 of 3. The next round runs on 9ad398c, the first with FreeRouter's search and page reader. Reports from
+this session did not consult AXION SharePoint.
