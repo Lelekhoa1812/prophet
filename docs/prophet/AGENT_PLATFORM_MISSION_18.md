@@ -965,3 +965,14 @@ AXION SharePoint.
 AURATE (49 minutes), EPL (27), GOLD (35) and SPX (44) verified. b70f7b6 holds every repair to date (it is 1016081 with a log
 entry); ship gate 2 of 3. The next round runs on 9ad398c, the first with FreeRouter's search and page reader. Reports from
 this session did not consult AXION SharePoint.
+
+## Round 20261211-132427 on 9ad398c: 4 of 4, ship gate met
+
+AURATE (40 minutes), EPL (19), GOLD (45) and SPX (40) verified, on the first sha with FreeRouter's search and page reader.
+9ad398c holds every repair to date. With rounds 115334 (1016081) and 123523 (b70f7b6) this is the third consecutive 4 of 4
+round on a sha holding every repair: ship gate 3 of 3.
+
+FreeRouter use for the day after this round (data/freerouter/budget.json, which also counts the live probes): 25 searches,
+the background cap (40 less the reserve of 15), so later mission fallbacks get none until tomorrow while chat questions keep
+15; 115 page reads of 200; 6 reranks. At this rate a second round in a day spends the background reads (160) too; the free
+paths then answer alone, as before the integration. Reports from this session did not consult AXION SharePoint.
