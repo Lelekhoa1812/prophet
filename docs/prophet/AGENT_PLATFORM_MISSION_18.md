@@ -1232,3 +1232,16 @@ part goes on; a "met" verdict that a check then blocks ended partial, so the fix
 lead, a check that blocks the last step (or a spent tool budget) is now a checkpoint with the check's reason, under the same
 MAX_CONTRACT_BLOCKS bound; the next part replays to that step and the block goes to the planner as work to do. A person who
 asked to finish now still gets the partial answer. Reports from this session did not consult AXION SharePoint.
+
+## Round 20261212-160928 on ca5bf7d: 3 of 4
+
+AURATE, EPL and SPX verified (EPL 26 minutes, AURATE 33, SPX 40). GOLD (40 minutes) stalled on scenario_forecast. Kalshi priced
+"Fed funds rate above 4.25% by Jan 27 2027" at 0.745; with the recession model's 0.114 and a 0.1 judgement branch the
+scenarios held 0.96, above the 0.95 cap. The refusal said "a scenario that holds nearly all the weight is the base case ...
+drop it, or lower the weights". The lead lowered the market probability to 0.25, the evaluator rightly refused a market label
+that no longer matched the stored price, the lead put 0.745 back, and the two refusals alternated until the repeat rule
+stopped the mission. Both rules are right; the advice was not specific. The refusal now names the scenario: one holding at
+least the base floor (0.50) by itself is the outcome expected, so it is dropped from the scenarios and stated in the answer as
+support for the base case, and a market or model probability is never to be lowered ("it must match its source"). When only
+judgement pushes the total over, the refusal gives the room left for it. The caps themselves are unchanged. Reports from this
+session did not consult AXION SharePoint.

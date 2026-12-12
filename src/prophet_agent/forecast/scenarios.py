@@ -282,12 +282,34 @@ def validate(scenarios: Any, h: int, dates: list[str] | None, median: list[float
     if total > MAX_SCENARIO_TOTAL + 1e-9:
         raise ValueError(f"the scenario probabilities add to {total:.2f}, which leaves no base case; they may hold at most "
                          f"{MAX_SCENARIO_TOTAL:.2f} together, and judgement scenarios are then fitted so the base case keeps at "
-                         f"least {BASE_FLOOR:.2f}. A scenario that holds nearly all the weight is the base case the base "
-                         "forecast already carries: drop it, or lower the weights so the departures from the base add to less")
+                         f"least {BASE_FLOOR:.2f}. " + _no_base_hint(out))
     names = [s["name"].lower() for s in out]
     if len(set(names)) != len(names):
         raise ValueError("each scenario needs its own name")
     return out
+
+
+def _no_base_hint(out: list[dict]) -> str:
+    """What to change when the scenarios leave no base case, naming the scenario at fault.
+
+    Panel round 20261212-160928 (GOLD): Kalshi priced "Fed funds rate above 4.25% by Jan 27 2027" at 0.745; with the recession
+    model's 0.114 and a 0.1 judgement branch the total was 0.96. The refusal said "drop it, or lower the weights"; the lead
+    lowered the market probability to 0.25, the evaluator refused a market label that no longer matched the price, the lead put
+    0.745 back, and the mission stalled between the two. A market or model probability must match its source, so the advice
+    names the scenario that is the base case, or the room left for judgement."""
+    big = max(out, key=lambda s: s["probability"])
+    fixed = sum(s["probability"] for s in out if not _judged(s))
+    if big["probability"] >= BASE_FLOOR:
+        tail = ("" if _judged(big) else f"; it is a {big['probability_source']} probability and must match its source, so do "
+                                        "not lower it")
+        return (f"'{big['name']}' holds {big['probability']:.3f} by itself: the outcome expected is the base case the base "
+                f"forecast already carries. Drop it from the scenarios and state it in the answer as support for the base "
+                f"case{tail}")
+    if fixed <= MAX_SCENARIO_TOTAL + 1e-9:
+        return (f"the market and model scenarios hold {fixed:.3f}, which must match their sources; lower the judgement "
+                f"probabilities to {max(0.0, MAX_SCENARIO_TOTAL - fixed):.3f} together at most, or drop one")
+    return ("the market and model scenarios alone hold more than the cap and must match their sources: drop the one that "
+            "describes the outcome expected, and keep the departures from it")
 
 
 def _judged(s: dict) -> bool:
