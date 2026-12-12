@@ -5017,6 +5017,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 if wording:
                     answer = _mechanical_fixes(answer, history, wording)
                 horizon = horizon + prediction_quality.prediction_checks(history, goal, answer)
+                _record_check_errors(ctx, horizon)
             blocked = contracts.blocking(contracts.check_evidence(_gated_history(history, cfg.depth), run_root=SANDBOX_ROOT) + horizon)
             if (blocked and out_of_calls and not repair_granted and cfg.depth == 0 and cfg.tool_budget is not None
                     and _may_block_again(history, blocked) and not last and not cfg.finish_now):
@@ -5388,6 +5389,20 @@ DATE_TEXT = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}\s+(?:Jan|Feb|Mar|Apr|Ma
 OUTSIDE_HEAD = re.compile(r"^[ \t]*(?:#{1,6}[ \t]*)?(?:\*\*)?[ \t]*outside context[ \t]*(?:\*\*)?[ \t]*:?[ \t]*$", re.I | re.M)
 BULLET = re.compile(r"^[ \t]*[-*\u2022][ \t]+\S")
 SECTION_END = re.compile(r"^(?:#{1,6}[ \t]+\S|\*\*[^*\n]+\*\*[ \t]*:?[ \t]*$)", re.M)
+
+
+def _record_check_errors(ctx: Ctx | None, checks: list[dict]) -> None:
+    """Write each check that raised as one check.error event per check and message (a replay writes nothing new). Never
+    raises: the record is a side effect, and the finish goes on without it."""
+    if ctx is None:
+        return
+    for c in checks:
+        if isinstance(c, dict) and c.get("name") == "check_error":
+            try:
+                ctx.store.append_event_once(ctx.mission_id, "check.error",
+                                            {"check": c.get("check"), "detail": c.get("detail")}, key="detail")
+            except Exception:              # noqa: BLE001 - the record is a side effect, never a reason to lose a finish
+                pass
 
 
 def _web_evidence(ctx: Ctx) -> list[dict]:

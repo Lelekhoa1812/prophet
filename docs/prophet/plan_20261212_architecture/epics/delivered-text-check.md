@@ -11,5 +11,5 @@ Status: built
 Verify: the same stored answer passes both, and a test feeds one stored market record to both and compares their figures.
 
 ## Story S-delivered-3: Record check_error instead of failing open
-Status: draft
+Status: built
 Verify: make one check raise in a test; the gate records check_error with the exception class and the answer is not marked met.

@@ -3668,8 +3668,20 @@ def check_series_column(history: Any, goal: str = "") -> dict | None:
     return None
 
 
+def check_error(fn: Any, exc: BaseException) -> dict:
+    """A check that raised, as a finding of its own (severity warn): the check's name, the exception class and its message.
+
+    The architecture review of 2026-12-12: a check that crashed returned "no finding", so a broken check passed every answer
+    and nothing recorded it. A crash is now a named warn finding the loop writes as a check.error event and the corpus check
+    keeps in its verdict. It does not block: whether a given check's crash blocks a finish is a policy decided per check."""
+    names = getattr(getattr(fn, "__code__", None), "co_names", ()) or ()
+    name = next((n for n in reversed(names) if n.startswith("check_")), getattr(fn, "__name__", "check"))
+    return {"name": "check_error", "ok": False, "severity": "warn", "check": name,
+            "detail": f"{name} raised {type(exc).__name__}: {str(exc)[:200]}"}
+
+
 def prediction_checks(history: Any, goal: str = "", answer: str = "") -> list[dict]:
-    """The checks above that apply, in order. Never raises: a malformed observation skips its check."""
+    """The checks above that apply, in order. Never raises: a check that raises is reported as a check_error (warn)."""
     out: list[dict] = []
     calls = (lambda: check_prediction_chart(history), lambda: check_flat_centre(history),
              lambda: check_grain(goal, history), lambda: check_answer_band(answer, history),
@@ -3697,8 +3709,8 @@ def prediction_checks(history: Any, goal: str = "", answer: str = "") -> list[di
     for fn in calls:
         try:
             c = fn()
-        except Exception:                      # noqa: BLE001 - a quality gate must not break a finish
-            c = None
+        except Exception as exc:               # noqa: BLE001 - a quality gate must not break a finish; the crash is reported
+            c = check_error(fn, exc)
         if c is not None:
             out.append(c)
     return out

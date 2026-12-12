@@ -132,8 +132,10 @@ def verdict(entry: dict) -> dict:
         with tempfile.TemporaryDirectory(prefix="corpus-") as tmp:
             run_root = panel_corpus.materialise(entry, Path(tmp))
             # The model's text gets every check, as the goal loop ran them before it appended its own blocks.
+            predictions = prediction_quality.prediction_checks(evidence, goal, model_text)
+            crashed = sorted({str(c.get("check")) for c in predictions if c.get("name") == "check_error"})
             found = (contracts.blocking(contracts.check_answer(model_text, evidence, run_root=run_root, goal=goal))
-                     + contracts.blocking(prediction_quality.prediction_checks(evidence, goal, model_text))
+                     + contracts.blocking(predictions)
                      + contracts.blocking(goal_mod.horizon_checks(goal, evidence, today))
                      + contracts.blocking(contracts.check_evidence(evidence, run_root=run_root)))
             unsupported = grounding.unverified(model_text, evidence + pages, goal, today)
@@ -151,7 +153,8 @@ def verdict(entry: dict) -> dict:
     finally:
         signal.alarm(0)
     return {"stored": answer.get("status"), "blocking": sorted({str(c.get("name")) for c in found}),
-            "unsupported": sorted({str(u) for u in unsupported}), "delivered": sorted(delivered)}
+            "unsupported": sorted({str(u) for u in unsupported}), "delivered": sorted(delivered),
+            **({"check_errors": crashed} if crashed else {})}
 
 
 def _verdict_of(path: str) -> tuple[str, dict]:
@@ -180,6 +183,9 @@ def compare(expected: dict[str, dict], actual: dict[str, dict]) -> list[str]:
         fb, fa = set(was.get("unsupported") or []), set(now.get("unsupported") or [])
         if fb != fa:
             lines.append(f"{mid}: unsupported figures +{sorted(fa - fb)[:8]} -{sorted(fb - fa)[:8]}")
+        eb, ea = set(was.get("check_errors") or []), set(now.get("check_errors") or [])
+        lines += [f"{mid}: {name} now raises" for name in sorted(ea - eb)]
+        lines += [f"{mid}: {name} no longer raises" for name in sorted(eb - ea)]
         db, da = set(was.get("delivered") or []), set(now.get("delivered") or [])
         lines += [f"{mid}: code-written {item} now fails" for item in sorted(da - db)]
         lines += [f"{mid}: code-written {item} no longer fails" for item in sorted(db - da)]

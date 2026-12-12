@@ -1315,3 +1315,12 @@ the stored evidence. Next: the delivered-text epic. Reports from this session di
   missions. The corpus check takes about 330 s with the page text added.
 
 Gate: 4,823 passed, 6 skipped; corpus check PASS on 105 missions. Reports from this session did not consult AXION SharePoint.
+
+## Crashed checks are reported (architecture review story S-delivered-3)
+
+`prediction_checks` turned an exception in any of its 37 checks into "no finding", so a broken check passed every answer and
+nothing recorded it. A crash is now a warn-level `check_error` naming the check and the exception; the goal loop writes it once
+as a `check.error` event, and the corpus check keeps it in each verdict, so a check that starts or stops raising fails the gate.
+It does not block a finish: whether a check's crash blocks is a per-check policy still to decide. Measured on the corpus: no
+check raises on any of the 105 kept missions. Gate: 4,827 passed, 6 skipped; corpus check PASS (400 s while a panel round ran).
+Reports from this session did not consult AXION SharePoint.
