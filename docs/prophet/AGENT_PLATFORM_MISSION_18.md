@@ -1444,3 +1444,15 @@ file. One delivered answer is flagged for follow-up: 045056 SPX (met) has an uns
 view block that fails `answer_market_range_matches_benchmark`.
 
 Gate: 4,845 passed, 6 skipped; corpus check PASS. Reports from this session did not consult AXION SharePoint.
+
+## 045056 SPX: a bracket price in the driver view
+
+The code-written driver view row "$6,500-$7,000: 46.5% (thin market)" is a Kalshi bracket quoted with its price (the lead
+put it in a driver record's size). `answer_market_range_matches_benchmark` read it as a range given as the market's and
+compared it with the 24-month implied range (5,276 to 10,350). A value pair followed by its own percentage (":", "=", "at"
+or "(" then p%) is a bracket price, not a market range. A range the answer gives as the market's still blocks. The same
+answer's "2027-05-05" FOMC date stays unsupported: the event calendar the mission stored holds the 27 January and 17 March
+2027 meetings, not 5 May. It is a figure the live finish let through, left in the expectations as found.
+
+Gate: 4,847 passed, 6 skipped; corpus check on 157 missions, one intended change accepted. Reports from this session did
+not consult AXION SharePoint.

@@ -667,6 +667,9 @@ def _market_range_endpoint_matches(token: str, value: float) -> bool:
     return round(value, decimals) == round(stated, decimals)
 
 
+_BRACKET_PRICE = re.compile(r"\s*(?::|=|\bat\b|\()\s*\d{1,3}(?:\.\d+)?\s*%")
+
+
 def _market_findings(answer: str, history: Any) -> list[dict]:
     """Ranges the answer gives as the market's (options, implied, GVZ, VIX) that no implied range row of the benchmark holds,
     each with the row for the span it names (a 12-month range, the two-year range), or the pack's horizon when it names none.
@@ -698,6 +701,11 @@ def _market_findings(answer: str, history: Any) -> list[dict]:
             except ValueError:
                 continue
             if not (a < b and 0.5 * lo <= a <= 2 * hi and 0.5 * lo <= b <= 2 * hi):
+                continue
+            # Round 20261213-045056 (SPX): the driver view row "$6,500-$7,000: 46.5% (thin market)" is a bracket contract
+            # quoted with its price, not a range the answer gives as the market's. A pair followed by its own percentage is
+            # a bracket price; the bracket labels are checked against the stored prices elsewhere.
+            if _BRACKET_PRICE.match(sent[pm.end():]):
                 continue
             if any(_market_range_endpoint_matches(pm.group(1), r["q10"])
                    and _market_range_endpoint_matches(pm.group(2), r["q90"]) for r in rows):

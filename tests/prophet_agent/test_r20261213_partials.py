@@ -71,3 +71,24 @@ def test_a_shift_count_with_an_adjective_is_still_read():
 def test_an_unknown_keyword_still_raises_with_the_column_hint(tmp_path):
     with pytest.raises(TypeError, match="value='<value column>'"):
         pl.save_series(FRAME, path=str(tmp_path / "s.json"), val="FIRMMCRT")
+
+
+# ---- Round 20261213-045056 (SPX): the driver view row "$6,500-$7,000: 46.5% (thin market)" (a Kalshi bracket quoted with its
+# price) failed answer_market_range_matches_benchmark against the 24-month implied range.
+
+def _benchmark():
+    from prophet_agent.runtime import prediction_quality as pq   # noqa: F401
+    return [{"kind": "tool", "tool": "market_benchmark",
+             "result": {"implied_range": [{"months": 24, "q10": 5276.0, "q90": 10350.0}]}}]
+
+
+def test_a_bracket_quoted_with_its_price_is_not_a_market_range():
+    from prophet_agent.runtime import prediction_quality as pq
+    text = "| geopolitics | none | market bracket $6,500-$7,000: 46.5% (thin market) | end of 2026 |"
+    assert pq.check_market_ranges(text, _benchmark()) is None
+
+
+def test_a_range_given_as_the_markets_still_blocks():
+    from prophet_agent.runtime import prediction_quality as pq
+    got = pq.check_market_ranges("The options market implies a 24-month range of $6,500-$7,000.", _benchmark())
+    assert got and not got["ok"]

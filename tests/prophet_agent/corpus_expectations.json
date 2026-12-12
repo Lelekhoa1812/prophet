@@ -1,5 +1,5 @@
 {
- "check_set": "cd14f601f9c5",
+ "check_set": "f032d5fe16e1",
  "missions": {
   "20261205-150339/AURATE": {
    "stored": "partial",
@@ -1356,9 +1356,7 @@
    "unsupported": [
     "2027-05-05"
    ],
-   "delivered": [
-    "view: answer_market_range_matches_benchmark"
-   ]
+   "delivered": []
   },
   "20261213-053248/AURATE": {
    "stored": "met",
