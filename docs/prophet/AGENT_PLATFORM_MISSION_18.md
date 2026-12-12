@@ -1289,3 +1289,12 @@ while the panel loop deleted the answers that would show the effect. The owner c
   is the next epic (check the delivered text).
 
 Gate: 4,816 passed, 6 skipped; corpus check PASS on 101 missions. Reports from this session did not consult AXION SharePoint.
+
+## Round 20261212-183947 on 49c654d: 4 of 4
+
+All four verified (EPL 30 minutes, GOLD 39, SPX 42, AURATE 48). The round started before the corpus hook, so it was kept by
+`panel_corpus seed` before the loop could clean it (corpus: 105 missions) and its verdicts were added to the expectations after
+review. The corpus check flags SPX again on code-written blocks: the market block's range (7,176; 6,661 to 7,544) fails
+answer_market_range_matches_benchmark and the figure check, and a truncated driver-table cell fails answer_causes_cited. EPL's
+"2027-02-01" (transfer window close, in the model's "what would change the view") is not supported by the figure check run on
+the stored evidence. Next: the delivered-text epic. Reports from this session did not consult AXION SharePoint.

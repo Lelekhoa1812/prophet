@@ -1040,6 +1040,33 @@
     "7,181",
     "7,557"
    ]
+  },
+  "20261212-183947/AURATE": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": []
+  },
+  "20261212-183947/EPL": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [
+    "2027-02-01"
+   ]
+  },
+  "20261212-183947/GOLD": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": []
+  },
+  "20261212-183947/SPX": {
+   "stored": "met",
+   "blocking": [
+    "answer_causes_cited",
+    "answer_market_range_matches_benchmark"
+   ],
+   "unsupported": [
+    "7,544"
+   ]
   }
  }
 }
