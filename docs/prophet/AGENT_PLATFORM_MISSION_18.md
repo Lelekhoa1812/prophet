@@ -1400,3 +1400,23 @@ this session did not consult AXION SharePoint.
   failed once at 02:05, then answered.
 
 Gate: 4,844 passed, 6 skipped; corpus check PASS on 121 missions. Reports from this session did not consult AXION SharePoint.
+
+## v17 replay result; the four prose overrides retired (S-eval-3)
+
+- v16 against v17 over all 59 finishes kept on 2026-12-12: both versions refused 28. v17 typed its gaps in 22 refusals and none
+  named a settled check, so `drop_settled_gaps` changed no verdict. The 6 disagreements split 3 each way, which reads as model
+  noise. In two of v17's refusals the evaluator disputed figures the settled list says matched (202316 GOLD/23, 174739
+  SPX/26), but filed the gap as "answer" or "result" rather than naming "figures", so the drop rule could not apply. Owner
+  decision (2026-12-13): keep v16 current; v17 stays on file.
+- Caveat on the replay: in the replay both versions refused about half the finishes, while the live loop refused 8 of 69 lead
+  evaluations in the same rounds. The rebuilt input (history cut at the step, files restored from the corpus) is harsher than
+  the live one, so the replay compares versions with each other; its refusal rate is not a live refusal rate.
+- The four prose overrides (`level_demand_misapplied`, `fundamentals_demand_misapplied`, `monthly_demand_misapplied`,
+  `refusal_quotes_absent`) were applied to every one of the 54 lead refusals in the 121 kept missions. None of them changed a
+  verdict. The fundamentals wording appeared in 7 refusals and quotes in 44, but each override's own condition failed every
+  time, and the level and monthly wording never appeared. Owner decision (2026-12-13): retire all four. The functions, their
+  patterns, call sites and the 9 tests that pinned them are removed. The two loop tests asserting that a level-sentence
+  refusal still stands stay.
+- First rounds on v16 (021555 to 074406, 8 rounds): 28 of 32 verified. The four partials are diagnosed in the next entry.
+
+Gate: 4,835 passed, 6 skipped; corpus check PASS on 121 missions. Reports from this session did not consult AXION SharePoint.

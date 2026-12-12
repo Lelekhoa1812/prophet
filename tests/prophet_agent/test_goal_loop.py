@@ -772,17 +772,6 @@ def test_a_level_sentence_refusal_that_also_names_a_missing_total_stays_unmet(st
     assert brain.calls["eval"] == 3
 
 
-def test_a_check_verdict_is_not_refused_for_the_flat_expected_level_sentence(store, monkeypatch):
-    monkeypatch.setattr("prophet_agent.runtime.contracts.blocking", lambda checks: [])
-    refusal = {"verdict": "not_met", "reason": SCIRES_LEVEL_REFUSAL}
-    brain = ScriptedBrain(plans=[call("forecast_report"), finish()], evals=[refusal])
-    program = goal_program("g", {"forecast_report": _forecast_tool("check")}, brain)
-    _, out = run(store, program)
-    assert out["result"]["status"] == "met"
-    assert "health verdict is check" in out["result"]["answer"]
-    assert brain.calls == {"plan": 2, "eval": 1}
-
-
 @pytest.mark.usefixtures("old_stop_gate")
 def test_a_flat_expected_verdict_still_rejects_a_missing_level_sentence(store):
     refusal = {"verdict": "not_met", "reason": SCIRES_LEVEL_REFUSAL, "answer": "The level stands."}

@@ -244,10 +244,6 @@ MAX_STANDING_REFUSALS = 4   # finishes refused while the fundamentals check, alr
 MAX_PREMATURE_FINISHES = 2  # round 3, A5-04: finishes refused for checklist items still to do, per run, before the evaluator judges
 MAX_REJECTED_FINISHES = 5  # finishes the evaluator may reject in a row before the work is written up as it stands
 PIVOT_AFTER_REJECTIONS = 3  # rejections in a row that first turn into a change of strategy
-_LEVEL_SENTENCE = re.compile(r"centre line is a level|center line is a level", re.I)
-_RATIONALE_JUDGED = re.compile(r"finish rationale|required language", re.I)
-# A refusal that also names a missing result is not only the level sentence. Do not turn that into met.
-_OTHER_GAP = re.compile(r"\b(total|workbook|backtest|chart|rows|table)\b", re.I)
 # Decision R1 (the person, 2026-11-22): no fixed number of questions. A question reaches the person only when the planner
 # declares it high-risk and says how a wrong guess changes the numbers; anything else the agent decides and states as an
 # assumption. Replaces MAX_ASKS = 8, which was set after a mission asked 109 low-value questions (mission 0c7432c7).
@@ -4277,98 +4273,6 @@ def _stored_health_verdict(history: list[dict]) -> str | None:
     return contracts.delivered_verdict(history)
 
 
-def level_demand_misapplied(reason: str, history: list[dict]) -> bool:
-    """True when the evaluator demands the flat_expected level sentence for another verdict.
-
-    SciRes-20261124-124543 stored health verdict check. The evaluator refused the finish three times
-    because the 400-character rationale did not say the centre line is a level. That sentence is
-    required only when the stored verdict is flat_expected.
-    """
-    text = reason or ""
-    if _OTHER_GAP.search(text):
-        return False
-    if _LEVEL_SENTENCE.search(text) is None or _RATIONALE_JUDGED.search(text) is None:
-        return False
-    verdict = _stored_health_verdict(history)
-    return verdict is not None and verdict != "flat_expected"
-
-
-_QUOTED = re.compile(r"(?<![A-Za-z])[\'\u2018\"\u201c]([^\'\"\u2018\u2019\u201c\u201d\n]{0,160}?(?:[\'\u2019][a-z][^\'\"\u2019\n]{0,80})*)[\'\u2019\"\u201d](?![A-Za-z])")
-
-
-def _plain(text: str) -> str:
-    return re.sub(r"[\s*_`]+", " ", (text or "").lower().replace("\u2019", "'")).strip()
-
-
-_CLAIMING = re.compile(r"\b(?:says?|states?|stated|describes?|described|calls?|claims?|writes?|wrote|reads?|repeats?)\b", re.I)
-_DEMANDING = re.compile(r"\b(?:not|never|requires?|required|must|missing|should|needs?|lacks?|without|omits?|fails?)\b", re.I)
-
-
-def refusal_quotes_absent(reason: str, answer: str) -> bool:
-    """True when the refusal quotes what the answer says (12 characters or more) and none of those quotes is in the answer it
-    judged. A quote that names a required sentence ("must state '...'") is a demand and never counts."""
-    claimed = []
-    for m in _QUOTED.finditer(reason or ""):
-        if len(m.group(1).strip()) < 12:
-            continue
-        lead = (reason or "")[max(0, m.start() - 60):m.start()]
-        if _CLAIMING.search(lead) and not _DEMANDING.search(lead):
-            claimed.append(_plain(m.group(1)))
-    if not claimed:
-        return False
-    body = _plain(answer)
-    return not any(q in body for q in claimed)
-
-
-_FUNDAMENTALS_DEMAND = re.compile(r"fundamentals_covered|driver map|driver_map|quantified,? tested covariates", re.I)
-# A refusal that also names another missing result is not only the driver map demand.
-_OTHER_RESULT_GAP = re.compile(r"\b(?:horizon|grain|monthly|quarterly|total|workbook|chart|unverified|figure|band|coverage|"
-                               r"benchmark|scenario|backtest)s?\b", re.I)
-
-
-def fundamentals_demand_misapplied(reason: str, history: list[dict], goal: str = "") -> bool:
-    """True when the evaluator's only demand is the driver map and the fundamentals check passes on the stored history."""
-    text = reason or ""
-    if _FUNDAMENTALS_DEMAND.search(text) is None or _OTHER_RESULT_GAP.search(text):
-        return False
-    try:
-        res = prediction_quality.check_fundamentals(history, goal)
-    except Exception:                                   # a check that cannot run never turns a refusal into a pass
-        return False
-    return isinstance(res, dict) and bool(res.get("ok"))
-
-
-_MONTHLY_ABSENT = re.compile(r"\bmonth(?:ly)?\b[^.;]{0,60}\b(?:table|path|values|figures)\b[^.;]{0,120}"
-                             r"\b(?:not present|not in|isn'?t in|is absent|missing|not appear|does not appear|no such)\b", re.I)
-_OTHER_GAP_MONTHLY = re.compile(r"\b(?:backtest|chart|workbook|total|unverified|horizon|coverage)s?\b", re.I)
-
-
-def monthly_demand_misapplied(reason: str, history: list[dict], goal: str = "") -> bool:
-    """True when the evaluator refuses for a monthly table "not present" and code appends that table after the verdict.
-
-    Round 20261202-090056 (VNUNEMP): the quarterly forecast was delivered, the monthly path was written by code after grounding
-    (and the evaluator's facts say so), and three evaluations still refused a draft that lacked it; the answer left partial
-    with the table in it. The table is code-written from the stored pack, so its absence from a draft is not a gap."""
-    text = reason or ""
-    if _MONTHLY_ABSENT.search(text) is None or _OTHER_GAP_MONTHLY.search(text):
-        return False
-    from prophet_agent.runtime import monthly_path
-    try:
-        return bool(monthly_path.derived_markdown(history, goal))
-    except Exception:                                   # a check that cannot run never turns a refusal into a pass
-        return False
-
-
-def _accept_despite_level_demand(history: list[dict]) -> dict:
-    verdict = _stored_health_verdict(history) or "unknown"
-    return {
-        "verdict": "met",
-        "reason": f"the stored health verdict is {verdict}, so the flat_expected level sentence is not required",
-        "answer": (f"The forecast is in the evidence. The health verdict is {verdict}. "
-                   "That verdict is not flat_expected, so the answer does not use the level sentence."),
-    }
-
-
 def _dated_span_check(asked: str, count: int, unit: str, rec: dict, history: list[dict]) -> dict | None:
     """The horizon check by calendar dates, for a request in days, weeks, months, quarters or years when the forecast's window
     names its first and last dates. None when the request is in periods or trading days, or the window has no dates.
@@ -5081,29 +4985,10 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                                                  "detail": str(g.get("detail") or "")[:300]}, key="id")
                 except Exception:          # noqa: BLE001 - the record is a side effect, never a reason to lose a finish
                     pass
-        # SciRes-20261124-124543: the evaluator demanded the flat_expected level sentence for a check verdict,
-        # and it judged the finish rationale. That refusal does not stand. The sentence stays required for flat_expected.
-        if verdict.get("verdict") == "not_met" and level_demand_misapplied(str(verdict.get("reason") or ""), history):
-            verdict = _accept_despite_level_demand(history)
-        # Round 20261201-190738 (SPX): the evaluator refused six finishes for "a completed driver map ... (fundamentals_covered)"
-        # and "step 33 called driver_map record but the evidence does not show it was accepted", while the harness check for
-        # that very name passed on the stored history. The check is the authority on what it measures; a refusal that demands
-        # what it already accepted does not stand, and the answer still meets every contract check below.
-        if verdict.get("verdict") == "not_met" and cfg.depth == 0 and fundamentals_demand_misapplied(
-                str(verdict.get("reason") or ""), history, goal):
-            verdict = {"verdict": "met", "answer": "",
-                       "reason": "the driver map is accepted by the fundamentals check on the stored evidence"}
-        if verdict.get("verdict") == "not_met" and cfg.depth == 0 and monthly_demand_misapplied(
-                str(verdict.get("reason") or ""), history, goal):
-            verdict = {"verdict": "met", "answer": "",
-                       "reason": "the monthly table is written by code from the delivered quarterly pack and appended to the answer"}
-        # Round 20261201-203335 (VNUNEMP): three evaluations in a row quoted "a 'TimesFM + naive combination' ... 'the combination was
-        # not adopted'" from a draft that two rewrites had already replaced; the written answer held neither phrase and stated the
-        # level sentence. A refusal that rests on quoted text the judged answer does not contain describes another draft.
-        if (verdict.get("verdict") == "not_met" and cfg.depth == 0 and prewritten
-                and refusal_quotes_absent(str(verdict.get("reason") or ""), prewritten)):
-            verdict = {"verdict": "met", "answer": "",
-                       "reason": "the quoted text the refusal rests on is not in the written answer"}
+        # The four prose overrides that matched the evaluator's wording to undo a refusal (level sentence, driver map demand,
+        # monthly table, quotes from another draft) were retired on 2026-12-13 (architecture review epic 3, S-eval-3): over the
+        # 54 lead refusals of the 121 kept panel missions none of them changed a verdict, and since evaluator.v16 the checks
+        # that passed are given to the evaluator as settled facts, which is where that authority now lives.
         evidenced = (a2a.outcome(a2a.check_criteria({"done_when": list(cfg.done_when)}, verdict.get("criteria"), history))
                      if cfg.depth > 0 and cfg.done_when else "incomplete")
         if (cfg.depth > 0 and plan.get("action") == "finish" and verdict.get("verdict") == "not_met"

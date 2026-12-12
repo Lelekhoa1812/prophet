@@ -1,4 +1,4 @@
-"""An evaluator refusal that demands what the harness check already accepted does not stand (round 20261201-190738, SPX)."""
+"""Repairs from the evaluator-demand rounds; the prose overrides these files once pinned were retired on 2026-12-13 (S-eval-3)."""
 from __future__ import annotations
 
 from prophet_agent.runtime import goal, prediction_quality
@@ -12,39 +12,6 @@ def _legacy_relabel(monkeypatch):
     """These tests pin the relabel path, kept behind MARKET_LABEL_STRICT (owner decision 2026-12-09 turned it off)."""
     from prophet_agent.runtime import prediction_quality
     monkeypatch.setattr(prediction_quality, "MARKET_LABEL_STRICT", False)
-
-
-SPX_REASON = ("The evaluation requires a completed driver map with quantified, tested covariates for the equity_index domain "
-              "(fundamentals_covered). Step 33 called driver_map record but the evidence does not show the driver map was "
-              "accepted as satisfying this check.")
-
-
-def _check(ok: bool):
-    return lambda history, goal_text="": {"name": "fundamentals_covered", "ok": ok, "severity": "block", "detail": "x"}
-
-
-def test_a_driver_map_demand_the_check_accepts_is_misapplied(monkeypatch):
-    monkeypatch.setattr(prediction_quality, "check_fundamentals", _check(True))
-    assert goal.fundamentals_demand_misapplied(SPX_REASON, [], "forecast the S&P 500")
-
-
-def test_a_driver_map_demand_the_check_rejects_stands(monkeypatch):
-    monkeypatch.setattr(prediction_quality, "check_fundamentals", _check(False))
-    assert not goal.fundamentals_demand_misapplied(SPX_REASON, [], "forecast the S&P 500")
-
-
-def test_a_refusal_that_names_another_gap_stands(monkeypatch):
-    monkeypatch.setattr(prediction_quality, "check_fundamentals", _check(True))
-    reason = SPX_REASON + " The forecast was also not produced at monthly grain."
-    assert not goal.fundamentals_demand_misapplied(reason, [], "forecast the S&P 500")
-    assert not goal.fundamentals_demand_misapplied("the band is wrong", [], "forecast the S&P 500")
-
-
-def test_a_check_that_cannot_run_never_overrides(monkeypatch):
-    def boom(history, goal_text=""):
-        raise RuntimeError("x")
-    monkeypatch.setattr(prediction_quality, "check_fundamentals", boom)
-    assert not goal.fundamentals_demand_misapplied(SPX_REASON, [], "forecast the S&P 500")
 
 
 def test_an_n_colon_tool_citation_names_the_call_even_when_the_number_is_off():
@@ -79,27 +46,6 @@ def test_a_model_label_without_the_recession_model_is_relabelled_judgement():
     assert fixed is not None
     assert [x["probability_source"] for x in fixed["scenarios"]] == ["judgement", "market"]
     assert scen[0]["probability_source"] == "model"          # the stored arguments are not edited in place
-
-
-VN_REASON = ("The written answer still describes the centre line as a 'TimesFM + naive combination' and says 'the combination was "
-             "not adopted; the centre line is the naive rule's level at 2.218%' - these two statements contradict each other.")
-
-
-def test_a_refusal_quoting_text_the_answer_lacks_describes_another_draft():
-    answer = "The centre line is a level at 2.218% because the history shows no repeating pattern."
-    assert goal.refusal_quotes_absent(VN_REASON, answer)
-
-
-def test_a_refusal_quoting_the_answer_stands():
-    answer = "The centre line is the TimesFM + naive combination, and the combination was not adopted; the centre line is " \
-             "the naive rule's level at 2.218%."
-    assert not goal.refusal_quotes_absent(VN_REASON, answer)
-    assert not goal.refusal_quotes_absent("the band is wrong and nothing is quoted", answer)
-
-
-def test_a_quoted_demand_is_not_a_claim_about_the_answer():
-    reason = "The answer must state 'the centre line is a level because the history shows no pattern' and does not."
-    assert not goal.refusal_quotes_absent(reason, "The forecast is 2.2%.")
 
 
 def test_a_figure_written_before_its_label_is_not_the_previous_labels_price():
@@ -213,18 +159,6 @@ def test_another_indexs_value_on_the_last_day_is_not_the_latest_value():
     text = "VIX, the CBOE Volatility Index (30-day implied volatility), was 21.96 on 2026-11-30 [8]."
     assert contracts._latest_and_end(text, fc) == []
     assert contracts._latest_and_end("The index closed at 7,000 on 2026-11-30.", fc)
-
-
-def test_a_monthly_table_the_code_appends_is_not_a_gap(monkeypatch):
-    """Round 20261202-090056 (VNUNEMP): three refusals for a monthly table "not present" in a draft the code later completes."""
-    from prophet_agent.runtime import goal, monthly_path
-    reason = ("The goal asks for a month-by-month forecast. The evidence shows a quarterly forecast, but the monthly table in the "
-              "written answer is not present in any tool output file.")
-    monkeypatch.setattr(monthly_path, "derived_markdown", lambda h, g="": "| Month |")
-    assert goal.monthly_demand_misapplied(reason, [], "month by month")
-    assert not goal.monthly_demand_misapplied(reason + " The backtest is missing.", [], "month by month")
-    monkeypatch.setattr(monthly_path, "derived_markdown", lambda h, g="": "")
-    assert not goal.monthly_demand_misapplied(reason, [], "month by month")
 
 
 def test_a_simulation_history_from_a_named_public_source_is_not_invented_data():
