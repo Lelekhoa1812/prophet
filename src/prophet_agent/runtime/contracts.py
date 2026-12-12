@@ -3877,6 +3877,24 @@ def fix_sports_settings(text: str, obs: list) -> str:
     return text
 
 
+def _pack_floor(obs) -> float | None:
+    """The smallest value the newest pack's table gives a positive level series (the lowest q10 or point), or None.
+
+    Panel round 20261212-140407 (GOLD): the answer listed a data gap, "India Q3 2026 jewellery demand in tonnes (only total
+    India demand 162 t available)", and answer_total_withheld read it as the gold price's total over the horizon. A total over
+    the horizon of a series whose every forecast value is at least F is itself at least F, so a sentence whose figures are all
+    below F (162 against $3,612) states the total of something else."""
+    for h in reversed(obs):
+        res = _ok_result(h, "forecast_report")
+        if not isinstance(res, dict):
+            continue
+        rows = (res.get("table") or {}).get("rows") if isinstance(res.get("table"), dict) else None
+        vals = [r.get(k) for r in rows or [] if isinstance(r, dict) for k in ("q10", "point")]
+        vals = [v for v in vals if isinstance(v, (int, float))]
+        return min(vals) if vals and min(vals) > 0 else None
+    return None
+
+
 def _withheld_totals(obs) -> dict[str, str]:
     """Why the delivered pack (the newest forecast_report) withheld its headline total: {"": reason} for one series,
     {entity: reason} for a panel. Empty when the total stands or no pack was built."""
@@ -4407,6 +4425,8 @@ def check_answer(answer, history, *, run_root=None, goal: str = "") -> list[dict
     if withheld:
         named = [n for n in withheld if n]               # panel entities; a single series is keyed ""
         totals = [s for s in grounding.claimed_totals(text) if not named or any(n.lower() in s.lower() for n in named)]
+        if not named and (floor := _pack_floor(obs)):
+            totals = [s for s in totals if any(abs(v) >= floor for v in grounding._sentence_values(s))]
         why = "; ".join(f"{n}: {r}" if n else r for n, r in list(withheld.items())[:2])
         if totals:
             checks.append(_check("answer_total_withheld", False,

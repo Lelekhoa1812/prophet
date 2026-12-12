@@ -1207,3 +1207,14 @@ data.api.abs.gov.au's labour force table (`?format=csv`), answers `application/v
 structured-syntax suffix (RFC 6839) is now read as CSV or JSON, and a remembered "not text" failure for a type the reader now
 reads (this one, or an octet-stream `.csv`) is fetched again rather than held for its day. Reports from this session did not
 consult AXION SharePoint.
+
+## Round 20261212-140407 on ffe32dd: 3 of 4
+
+AURATE, EPL and SPX verified (AURATE 40 minutes, SPX 49, EPL 61). AURATE still met the remembered ABS `+csv` refusals (18),
+as this round ran before 4513fa4. GOLD (49 minutes) ended partial on `answer_total_withheld`, a false block: the pack withheld
+the total because the gold price is a level, and the answer's data-gaps list said "India Q3 2026 jewellery demand in tonnes
+(only total India demand 162 t available)". The check read "total ... 162" as the price's total over the horizon. A total over
+the horizon of a positive level series is at least its smallest forecast value ($3,612 here), so for a single series whose
+pack table is all positive, a "total" sentence whose figures all fall below that floor is now read as the total of something
+else. A horizon total ($49,200) or a figure at the forecast's scale still blocks; a series that can go negative, or a pack
+without a table, keeps the old reading. Reports from this session did not consult AXION SharePoint.
