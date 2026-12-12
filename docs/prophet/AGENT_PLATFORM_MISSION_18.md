@@ -1245,3 +1245,11 @@ least the base floor (0.50) by itself is the outcome expected, so it is dropped 
 support for the base case, and a market or model probability is never to be lowered ("it must match its source"). When only
 judgement pushes the total over, the refusal gives the room left for it. The caps themselves are unchanged. Reports from this
 session did not consult AXION SharePoint.
+
+## Round 20261212-164932 on e890f7d: 4 of 4
+
+All four verified (EPL 33 minutes, SPX 40, GOLD 54, AURATE 58). Each mission continued once on its part's time allowance
+(`max_seconds`); none reached the new checkpoint for a check blocking the last step, so that path has not yet run live. GOLD
+sent six lanes and all six were met; no page was refused as "not text" and no scenario set left no base case. Nothing to
+repair; the base-case refusal of 04e5509 runs first in the next round. Reports from this session did not consult AXION
+SharePoint.
