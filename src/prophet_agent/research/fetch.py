@@ -49,6 +49,13 @@ CACHE_TTL_S = 24 * 3600
 ALLOWED_MEDIA = ("text/html", "application/xhtml+xml", "text/plain", "text/csv", "application/csv", "application/json")
 HTML_MEDIA = ("text/html", "application/xhtml+xml")
 PLAIN_MEDIA = ("text/plain", "text/csv", "application/csv")   # kept as written, never run through the article extractor
+# A server that labels every file a download (octet-stream) says nothing about whether it is text. Panel round 20261212-112146
+# (AURATE): rba.gov.au serves its statistical tables (statistics/tables/csv/f2-data.csv) as application/octet-stream, so two
+# researcher lanes were refused every table and re-tried the addresses until they stalled. An address whose path names a text
+# file is then read as that file; the binary checks on the body still refuse an Excel or ZIP file behind a .csv name.
+GENERIC_MEDIA = ("application/octet-stream", "binary/octet-stream")
+TEXT_SUFFIX_MEDIA = {".csv": "text/csv", ".json": "application/json", ".txt": "text/plain"}
+BINARY_MAGIC = (b"PK\x03\x04", b"\xd0\xcf\x11\xe0")      # ZIP (xlsx, docx) and OLE (xls, doc) containers
 REDIRECT_CODES = (301, 302, 303, 307, 308)
 HEADERS = {"User-Agent": USER_AGENT,
            "Accept": "text/html,application/xhtml+xml,text/plain;q=0.9,text/csv;q=0.8,application/json;q=0.8",
@@ -107,6 +114,12 @@ def _media_and_charset(content_type: str) -> tuple[str, str | None]:
     media = content_type.split(";", 1)[0].strip().lower()
     match = _CHARSET.search(content_type or "")
     return media, (match.group(1) if match else None)
+
+
+def _media_by_suffix(url: str) -> str | None:
+    """The text media type a URL's path names by its suffix (.csv, .json, .txt), or None."""
+    path = urlsplit(url).path.lower()
+    return next((m for suffix, m in TEXT_SUFFIX_MEDIA.items() if path.endswith(suffix)), None)
 
 
 def _is_wide_text(body: bytes, charset: str | None) -> bool:
@@ -540,10 +553,16 @@ def _read_response(url: str, final_url: str, response: httpx.Response, *, max_by
     if media == "application/pdf":
         return _failed(url, "PDF files are not read; look for the HTML version or a text source",
                        final_url=final_url, status=status)
+    named = _media_by_suffix(final_url) if media in GENERIC_MEDIA else None
+    if named:
+        media = named
     if media and media not in ALLOWED_MEDIA:
         return _failed(url, f"content type {media} is not text; only HTML, plain text, CSV and JSON are read",
                        final_url=final_url, status=status)
     body, stopped = read_capped(response, max_bytes, deadline)
+    if named and body.startswith(BINARY_MAGIC):
+        return _failed(url, "the body is binary, not text; only HTML, plain text and JSON are read",
+                       final_url=final_url, status=status)
     notes = []
     if stopped == "encoding":
         return _failed(url, "the body uses a content encoding this reader does not decode, or is damaged; "

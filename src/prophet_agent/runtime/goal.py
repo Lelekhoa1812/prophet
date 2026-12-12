@@ -3459,6 +3459,17 @@ def _own_progress(part: list[dict]) -> int:
                and not (isinstance(h.get("result"), dict) and h["result"].get("ok") is False))
 
 
+def _delivers(verdict: dict) -> bool:
+    """False when a refused finish hands the lead nothing: every criterion marked not_met, and no figure or finding listed.
+
+    Panel round 20261212-112146 (AURATE): successor lane a18 finished twice with "No monthly financial conditions series ...
+    have been retrieved", every criterion not_met and no figure or finding. The second refusal made it met with limits, and a
+    met successor supersedes its predecessor, so a14's partial report (the pages it read) was marked replaced by a report
+    holding nothing. A finish that delivers nothing is handed back partial, with what the lane read, never met."""
+    marks = {str(c.get("status")) for c in verdict.get("criteria") or [] if isinstance(c, dict)}
+    return not (marks == {"not_met"} and not verdict.get("figures") and not verdict.get("findings"))
+
+
 def _stall_settles(verdict: dict, history: list[dict]) -> str | None:
     """The answer a stalled sub-agent ends met with, or None to end it partial.
 
@@ -4962,7 +4973,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         evidenced = (a2a.outcome(a2a.check_criteria({"done_when": list(cfg.done_when)}, verdict.get("criteria"), history))
                      if cfg.depth > 0 and cfg.done_when else "incomplete")
         if (cfg.depth > 0 and plan.get("action") == "finish" and verdict.get("verdict") == "not_met"
-                and not _untried_step(verdict, history)
+                and not _untried_step(verdict, history) and _delivers(verdict)
                 and (rejected_finishes >= 1 or _step_already_made(verdict, history) or evidenced != "incomplete")):
             # Mission 17: a refusal whose own criteria marks show every done-when item met or unavailable on the agent's own
             # calls names no gap left, so it is accepted at once, with the unavailable items as limits.

@@ -1168,3 +1168,23 @@ All four verified (EPL 18 minutes, GOLD 32, AURATE 37, SPX 46). The sizing resea
 had enough families sized once its dimensions were covered. EPL ran four sub-agents against twenty in the round before. From the
 next round on, the loop runs as the launchd agent `com.prophet.panelloop` (owner's choice, 2026-12-12), handed over in the gap
 between rounds; its log is `~/Library/Logs/prophet-panel-loop.log`. Reports from this session did not consult AXION SharePoint.
+
+## Round 20261212-112146 on 5fd856b: 4 of 4
+
+The first round under launchd. All four verified (SPX 47 minutes, EPL 64, GOLD 64, AURATE 72); the compute-lane refusal of
+5fd856b was not needed (no lane brief asked a researcher to compute from a file). AURATE was the slowest: 18 sub-agents, three
+of whose lanes (RBA decisions, ABS data, financial conditions) stalled and were re-sent. Two causes, both repaired:
+
+- rba.gov.au serves its statistical tables (statistics/tables/csv/f2-data.csv) as `application/octet-stream`. `web_fetch`
+  refused each as "not text", although the files are UTF-8 CSV (the mission already held f2-data.csv as a download), and the
+  lanes tried f02, f1, f1.1, f2, f3 and f4 in turn until they stalled. An octet-stream response at a `.csv`, `.json` or `.txt`
+  address is now read as that text file; a ZIP or OLE body (xlsx, xls) behind the name is still refused as binary, and any
+  other declared type is kept.
+- Successor lane a18 finished twice with "No monthly financial conditions series ... have been retrieved", every criterion
+  not_met and no figure or finding. The second refusal made it "met with limits" (Mission 16 rule), and a met successor
+  supersedes its predecessor, so a14's partial report (the pages it read) was marked as replaced by a report that held
+  nothing. A refused finish whose evaluation marks every criterion not_met and lists no figure or finding is no longer met
+  with limits; after the second refusal the lane hands back its partial report. A refusal with no criteria marks, or with any
+  criterion met or unavailable, or any figure or finding, keeps the Mission 16 rule.
+
+Reports from this session did not consult AXION SharePoint.
