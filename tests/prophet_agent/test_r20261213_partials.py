@@ -92,3 +92,11 @@ def test_a_range_given_as_the_markets_still_blocks():
     from prophet_agent.runtime import prediction_quality as pq
     got = pq.check_market_ranges("The options market implies a 24-month range of $6,500-$7,000.", _benchmark())
     assert got and not got["ok"]
+
+
+# ---- Round 20261213-091703 (SPX): json.load(...)['values'] on a save_series file failed in four cells; no hint named the key.
+
+def test_a_values_key_error_gets_the_series_shape_hint():
+    from prophet_agent.tools.sandbox_tool import SERIES_SHAPE_HINT, _error_hint
+    assert _error_hint({"stderr": "Traceback ...\n    series_data['values']\nKeyError: 'values'\n", "stdout": ""}) == SERIES_SHAPE_HINT
+    assert "no 'values' key" in SERIES_SHAPE_HINT

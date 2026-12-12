@@ -80,9 +80,13 @@ def code_blocks(text: str) -> tuple[str, list[tuple[str, str]]]:
     return text[:hits[0][0]], blocks
 
 
-def web_evidence(mission: dict) -> list[dict]:
-    """The passages of every page the mission read, as the goal loop adds them for its figure check (goal._web_evidence),
-    rebuilt from the stored act steps."""
+def web_evidence(mission: dict, entry: dict | None = None) -> list[dict]:
+    """The passages of every page the mission read, as the goal loop adds them for its figure check (goal._web_evidence):
+    the tool ledger's passages kept with the entry (schema 2), or for an older entry rebuilt from the stored act steps, which
+    hold less (the planner's clipped view)."""
+    if isinstance(entry, dict) and isinstance(entry.get("web_passages"), list):
+        from .runtime.goal import web_sources_item
+        return web_sources_item([str(t) for t in entry["web_passages"]])
     texts: list[str] = []
     for step in mission.get("steps") or []:
         out = step.get("output")
@@ -139,7 +143,7 @@ def verdict(entry: dict, timeout_s: int = MISSION_TIMEOUT_S) -> dict:
     if not text.strip():
         return {"stored": answer.get("status"), "skipped": "no answer text"}
     evidence = answer.get("evidence") or []
-    pages = web_evidence(mission)
+    pages = web_evidence(mission, entry)
     goal = str(mission.get("goal") or "")
     model_text, blocks = code_blocks(text)
     today = _today(mission)

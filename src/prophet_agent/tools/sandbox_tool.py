@@ -329,7 +329,7 @@ def _inputs(run_id: str) -> list[str]:
 SERIES_SHAPE_HINT = (
     "pl.load_series(path) returns a pandas Series indexed by its dates (s.iloc[-1], s.index, s.tolist()), not a dict, so "
     "s['series'] is a lookup of a date. In the JSON file itself 'series' is a flat list of numbers and 'dates' a list of strings "
-    "(json.load(f)['series'][-1]). A file written by save_series or official_series is already valid: do not rewrite it. Pass it "
+    "(json.load(f)['series'][-1]); it has no 'values' key. A file written by save_series or official_series is already valid: do not rewrite it. Pass it "
     "to backtest_series, timesfm_forecast and prophet_scan as source {run_id, file} instead of re-saving it"
 )
 
@@ -350,7 +350,10 @@ def _error_hint(result: dict) -> str | None:
     # Round 20261207-022637 (AURATE, SPX): pl.load_series(...)['series'] on the returned pandas Series (KeyError: 'series', 8 cells
     # over 40 minutes) and json.load(...)['series'] read as a list of dicts ('float' object has no attribute 'get'); the series
     # file was already valid both times and the mission stopped as a stall.
-    if "KeyError: 'series'" in err or ("'float' object has no attribute 'get'" in err and "series" in (result.get("stdout") or "")):
+    # Round 20261213-091703 (SPX): json.load(...)['values'] on a save_series file (KeyError: 'values') in four cells, then the
+    # stall rule ended the mission; the file keeps its numbers under 'series'.
+    if ("KeyError: 'series'" in err or "KeyError: 'values'" in err
+            or ("'float' object has no attribute 'get'" in err and "series" in (result.get("stdout") or ""))):
         return SERIES_SHAPE_HINT
     if "FileNotFoundError" in err and ("in/" in err or "carried" in err or "'/in" in err):
         files = _inputs(str(result.get("run_id", "")))

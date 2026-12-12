@@ -1456,3 +1456,23 @@ answer's "2027-05-05" FOMC date stays unsupported: the event calendar the missio
 
 Gate: 4,847 passed, 6 skipped; corpus check on 157 missions, one intended change accepted. Reports from this session did
 not consult AXION SharePoint.
+
+## The corpus keeps the page text the live check read; round 091703
+
+- Corpus fidelity gap. The live figure check reads every page passage of the mission's web calls from the tool ledger
+  (`goal._web_evidence`). The corpus rebuilt them from the act steps, which keep the planner's clipped view. On round
+  091703 the ledger held 87,000 to 310,000 characters per mission against 10,000 to 49,000 in the act steps. A kept
+  answer was therefore checked against far less text than its live finish, which may explain the unsupported 2027-05-05
+  in 045056 SPX (its store rows were already deleted, so this cannot be confirmed).
+- Repair (corpus schema 2): `panel_corpus.archive` copies the mission's ledger passages into the entry as
+  `web_passages`. The panel loop deletes a round's notebooks only after the next round, so the missions are still in
+  the store when the round's hook keeps them. `corpus_check.web_evidence` (and the evaluator replay) prefer them. The
+  live loop and the corpus share one extraction (`goal.web_passages`). `python -m prophet_agent.panel_corpus backfill`
+  adds the passages to kept entries the store still holds; it filled round 091703's four entries. Older entries keep the
+  act-step rebuild.
+- Round 091703 on c839e83: 3 of 4. SPX stalled: four cells read its save_series file as raw JSON and asked for a
+  `values` key (KeyError: 'values'), while the file keeps its numbers under `series`. The series-shape hint, already
+  given on KeyError 'series', is now given on KeyError 'values' too, and says the file has no 'values' key.
+
+Gate: 4,851 passed, 6 skipped; corpus check PASS, plus round 091703 added (all clean). Reports from this session did not
+consult AXION SharePoint.

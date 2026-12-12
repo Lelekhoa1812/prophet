@@ -5424,19 +5424,32 @@ def _record_check_errors(ctx: Ctx | None, checks: list[dict]) -> None:
                 pass
 
 
+WEB_TOOLS_READ = ("web_research", "web_fetch")
+
+
+def web_passages(results: Any) -> list[str]:
+    """The page passages in stored web_research and web_fetch results (their full ledger results, not the planner's view).
+    Shared by the goal loop and the panel corpus, so a kept mission is checked against the same text as the live finish."""
+    texts: list[str] = []
+    for res in results:
+        if not isinstance(res, dict):
+            continue
+        for src in res.get("sources") or []:
+            if isinstance(src, dict):
+                texts.extend(str(p.get("text", "")) for p in src.get("passages") or [] if isinstance(p, dict))
+        if isinstance(res.get("text"), str):
+            texts.append(res["text"])
+    return texts
+
+
+def web_sources_item(texts: list[str]) -> list[dict]:
+    return [{"kind": "tool", "tool": "web_sources", "args": {}, "result": {"passages": texts}}] if texts else []
+
+
 def _web_evidence(ctx: Ctx) -> list[dict]:
     """The passages of every page the mission read, as one evidence item for grounding (the loop's history holds only the
     planner's clipped view, and compaction may have folded it away)."""
-    texts: list[str] = []
-    for tool in ("web_research", "web_fetch"):
-        for res in ctx.store.tool_results(ctx.mission_id, tool):
-            if not isinstance(res, dict):
-                continue
-            for src in res.get("sources") or []:
-                texts.extend(p.get("text", "") for p in src.get("passages") or [] if isinstance(p, dict))
-            if isinstance(res.get("text"), str):
-                texts.append(res["text"])
-    return [{"kind": "tool", "tool": "web_sources", "args": {}, "result": {"passages": texts}}] if texts else []
+    return web_sources_item(web_passages(r for tool in WEB_TOOLS_READ for r in ctx.store.tool_results(ctx.mission_id, tool)))
 
 
 def _check_outside(ctx: Ctx, answer: str) -> tuple[str, list[str]]:

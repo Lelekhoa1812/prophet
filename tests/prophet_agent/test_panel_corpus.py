@@ -160,3 +160,45 @@ def test_the_checks_read_the_restored_sandbox_and_the_live_one_comes_back(tmp_pa
     with corpus_check._sandbox_at(tmp_path):
         assert runner.SANDBOX_ROOT == tmp_path and goal_mod.SANDBOX_ROOT == tmp_path
     assert (runner.SANDBOX_ROOT, goal_mod.SANDBOX_ROOT) == live
+
+
+def _ledger(tmp_path, mission_id):
+    import json as _json
+    import sqlite3 as _sqlite3
+    db = tmp_path / "store.sqlite"
+    con = _sqlite3.connect(db)
+    con.execute("CREATE TABLE tool_calls (mission_id TEXT, step_idx INT, tool TEXT, status TEXT, result_json TEXT)")
+    con.execute("INSERT INTO tool_calls VALUES (?,?,?,?,?)", (mission_id, 3, "web_fetch", "done",
+                                                              _json.dumps({"text": "FOMC meets May 4-5, 2027"})))
+    con.execute("INSERT INTO tool_calls VALUES (?,?,?,?,?)", (mission_id, 5, "web_research", "done", _json.dumps(
+        {"sources": [{"passages": [{"text": "Kalshi bracket 7,200 to 7,399.99: 25.0%"}]}]})))
+    con.execute("INSERT INTO tool_calls VALUES (?,?,?,?,?)", (mission_id, 6, "sandbox_python", "done", _json.dumps({"text": "x"})))
+    con.commit()
+    con.close()
+    return db
+
+
+def test_the_ledger_passages_are_kept_and_the_corpus_check_reads_them(tmp_path):
+    db = _ledger(tmp_path, "m1")
+    path = panel_corpus.archive({"id": "m1", "goal": "g", "answer": {"answer": "x"}, "steps": []}, run="r1", key="SPX",
+                                dest=tmp_path / "c", sandbox_root=tmp_path, db=db)
+    entry = panel_corpus.load(path)
+    assert entry["schema"] == 2
+    assert entry["web_passages"] == ["FOMC meets May 4-5, 2027", "Kalshi bracket 7,200 to 7,399.99: 25.0%"]
+    pages = corpus_check.web_evidence(entry["mission"], entry)
+    assert pages[0]["result"]["passages"] == entry["web_passages"]
+
+
+def test_backfill_adds_passages_to_an_entry_kept_without_them(tmp_path):
+    db = _ledger(tmp_path, "m2")
+    path = panel_corpus.archive({"id": "m2", "goal": "g", "answer": {"answer": "x"}}, run="r2", key="GOLD",
+                                dest=tmp_path / "c", sandbox_root=tmp_path, db=None)
+    assert "web_passages" not in panel_corpus.load(path)
+    assert panel_corpus.backfill_passages(tmp_path / "c", db) == [path]
+    assert len(panel_corpus.load(path)["web_passages"]) == 2
+    assert panel_corpus.backfill_passages(tmp_path / "c", db) == []          # once only
+
+
+def test_a_mission_the_store_no_longer_holds_keeps_no_passages(tmp_path):
+    assert panel_corpus.ledger_web_passages("gone", _ledger(tmp_path, "m3")) is None
+    assert panel_corpus.ledger_web_passages("m3", tmp_path / "missing.sqlite") is None

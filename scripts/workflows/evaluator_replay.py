@@ -63,7 +63,7 @@ def cases(runs: list[str], limit: int) -> list[dict]:
                 history.append(h)
             out.append({"id": f"{path.parent.name}/{path.name[:-8]}/{i}", "entry": path, "step": i, "draft": draft,
                         "history": history, "goal": str(mission.get("goal") or ""), "today": corpus_check._today(mission),
-                        "pages": corpus_check.web_evidence(mission), "live": live.get("verdict")})
+                        "pages": corpus_check.web_evidence(mission, entry), "live": live.get("verdict")})
             if len(out) >= limit:
                 return out
     return out

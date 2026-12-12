@@ -25,18 +25,19 @@ import json
 import os
 import re
 import sys
+import sqlite3
 import tempfile
 from datetime import datetime
 from pathlib import Path
 
-from .config import DATA
+from .config import DATA, DB_PATH
 
 CORPUS = DATA / "panel_corpus"
 PANELS = DATA / "research_panel"
 AUDITS = DATA / "panel_audits"
 ROUNDS = DATA / "panel_loop" / "rounds.jsonl"           # read only: the panel loop owns it
 SANDBOX = DATA / "sandbox"
-SCHEMA = 1
+SCHEMA = 2       # 2 (2026-12-13): web_passages, the page text the live figure check read, from the mission's tool ledger
 SANDBOX_FILE_LIMIT = 2_000_000                          # bytes; a larger file is listed, not kept
 SKIPPED_SUFFIXES = (".py", ".pyc")
 SECRET = re.compile(r"(nvapi-|sk-fr-)[A-Za-z0-9_\-]{8,}")
@@ -93,27 +94,51 @@ def entry_path(run: str, key: str, dest: Path = CORPUS) -> Path:
     return dest / run / f"{key}.json.gz"
 
 
+def ledger_web_passages(mission_id: str, db: Path = DB_PATH) -> list[str] | None:
+    """The page passages of a mission's web calls in the store's tool ledger, read only; None when the store or the mission
+    is not there.
+
+    Round 20261213-045056 (SPX): the corpus rebuilt the pages from the act steps, which keep the planner's clipped view
+    (no passages), while the live figure check read the full ledger results (16,000 to 286,000 characters per mission). A
+    kept answer was then checked against far less text than its live finish. The panel loop deletes a round's notebooks only
+    after the next round, so the missions are still in the store when the round's hook keeps them."""
+    if not mission_id or not Path(db).is_file():
+        return None
+    from .runtime.goal import WEB_TOOLS_READ, web_passages
+    try:
+        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=10)
+        try:
+            rows = con.execute("SELECT result_json FROM tool_calls WHERE mission_id=? AND status='done' AND tool IN (?, ?) "
+                               "ORDER BY step_idx", (mission_id, *WEB_TOOLS_READ)).fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return None
+    if not rows:
+        return None
+    results = []
+    for (raw,) in rows:
+        try:
+            results.append(json.loads(raw or "null"))
+        except ValueError:
+            continue
+    return web_passages(results)
+
+
 def archive(mission: dict, *, run: str, key: str, record: dict | None = None, sha: str | None = None,
-            dest: Path = CORPUS, sandbox_root: Path = SANDBOX) -> Path | None:
+            dest: Path = CORPUS, sandbox_root: Path = SANDBOX, db: Path | None = DB_PATH) -> Path | None:
     """Keep one mission. Returns the corpus file, or None when it was already kept."""
     out = entry_path(run, key, dest)
     if out.exists():
         return None
     sandbox = {rid: capture_sandbox(rid, sandbox_root) for rid in sandbox_ids(mission)}
+    passages = ledger_web_passages(str(mission.get("id") or ""), db) if db is not None else None
     entry = {"schema": SCHEMA, "run": run, "key": key, "sha": sha, "archived": datetime.now().isoformat(timespec="seconds"),
              "record": record or {}, "mission": mission,
              "sandbox": {rid: snap for rid, snap in sandbox.items() if snap is not None},
-             "sandbox_missing": [rid for rid, snap in sandbox.items() if snap is None]}
-    body = _redact(json.dumps(entry, ensure_ascii=False, default=str)).encode("utf-8")
-    out.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=out.parent, suffix=".tmp")
-    try:
-        with os.fdopen(fd, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", compresslevel=6, mtime=0) as gz:
-            gz.write(body)
-        os.replace(tmp, out)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
+             "sandbox_missing": [rid for rid, snap in sandbox.items() if snap is None],
+             **({"web_passages": passages} if passages is not None else {})}
+    _write(out, entry)
     return out
 
 
@@ -176,6 +201,35 @@ def archive_round(run_dir: Path, sha: str | None = None, dest: Path = CORPUS) ->
     return kept
 
 
+def _write(out: Path, entry: dict) -> None:
+    body = _redact(json.dumps(entry, ensure_ascii=False, default=str)).encode("utf-8")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=out.parent, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", compresslevel=6, mtime=0) as gz:
+            gz.write(body)
+        os.replace(tmp, out)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+def backfill_passages(dest: Path = CORPUS, db: Path = DB_PATH) -> list[Path]:
+    """Add the tool ledger's page passages to kept entries that lack them, for missions the store still holds (a round's
+    missions stay until the panel loop cleans that round, after the next one). Nothing else in an entry changes."""
+    done = []
+    for path in entries(dest):
+        entry = load(path)
+        if isinstance(entry.get("web_passages"), list):
+            continue
+        passages = ledger_web_passages(str((entry.get("mission") or {}).get("id") or ""), db)
+        if passages is None:
+            continue
+        _write(path, {**entry, "schema": SCHEMA, "web_passages": passages})
+        done.append(path)
+    return done
+
+
 def seed(dest: Path = CORPUS) -> list[Path]:
     shas = round_shas()
     kept = []
@@ -191,11 +245,15 @@ def main(argv: list[str]) -> int:
         kept = seed()
         print(f"kept {len(kept)} new missions; corpus holds {len(entries())}")
         return 0
+    if cmd == "backfill":
+        done = backfill_passages()
+        print(f"added the ledger's page passages to {len(done)} kept missions")
+        return 0
     if cmd == "list":
         for path in entries():
             print(path.relative_to(CORPUS).as_posix(), path.stat().st_size)
         return 0
-    print(f"unknown command {cmd!r}; use seed or list", file=sys.stderr)
+    print(f"unknown command {cmd!r}; use seed, backfill or list", file=sys.stderr)
     return 2
 
 
