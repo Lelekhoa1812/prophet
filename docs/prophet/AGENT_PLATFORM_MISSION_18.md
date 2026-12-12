@@ -1161,3 +1161,10 @@ computes from a file the mission held. A lane brief that tells a researcher to u
 and asks for computed figures (per match, averages, totals, group by) is now refused with "send it as agent_type analyst, or
 compute it yourself with sandbox_python". A brief that only names where a series lives is not refused; none of the 98 harness
 briefs is. Reports from this session did not consult AXION SharePoint.
+
+## Round 20261212-103457 on e9648a1: 4 of 4
+
+All four verified (EPL 18 minutes, GOLD 32, AURATE 37, SPX 46). The sizing researcher of e9648a1 was not sent: every mission
+had enough families sized once its dimensions were covered. EPL ran four sub-agents against twenty in the round before. From the
+next round on, the loop runs as the launchd agent `com.prophet.panelloop` (owner's choice, 2026-12-12), handed over in the gap
+between rounds; its log is `~/Library/Logs/prophet-panel-loop.log`. Reports from this session did not consult AXION SharePoint.
