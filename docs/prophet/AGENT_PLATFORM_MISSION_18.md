@@ -1381,3 +1381,22 @@ v15 rounds.
 
 Gate: 4,838 passed, 6 skipped; corpus check PASS on 117 missions, plus 4 added from round 220954, all clean. Reports from
 this session did not consult AXION SharePoint.
+
+## Typed evaluator gaps (S-eval-2), replay in progress; the machine restarted
+
+- `evaluator.v17` is v16 plus "Gaps". With not_met the evaluator returns up to six gaps, each with a kind (check, result,
+  answer, evidence), what it refers to, and a detail. The schema carries them as an optional field (`eval_schema_for`), so a
+  verdict without them stays valid and is judged as prose. `drop_settled_gaps` takes out each gap that refers to a check
+  listed as settled on the written answer and records it as an `eval.gap_dropped` event. When every gap was a settled check,
+  the refusal does not stand. `settled_facts` is now built from `settled_checks`, so the loop knows the settled check names.
+  `prompts.CURRENT` stays v16 until the v16 against v17 replay is reviewed.
+- The replay script now resumes a file a restart cut short (`--resume`), and `--summary` reads the versions from the file
+  and counts typed gaps, dropped gaps and refusals that did not stand.
+- First 22 replay cases (rounds 202316 to 220954): the two versions agree on 21. v17 typed its gaps in 9 of 12 refusals,
+  none of them naming a settled check, so nothing was dropped. One case (202316 GOLD/23) was accepted by v16 and refused by
+  v17 with no gaps.
+- The machine restarted at about 23:31 on 2026-12-12. The round started at 23:02 on 2dc7e80 did not finish, so it is in
+  neither rounds.jsonl nor the corpus (the corpus keeps finished rounds). launchd restarted the loop. Its first-model check
+  failed once at 02:05, then answered.
+
+Gate: 4,844 passed, 6 skipped; corpus check PASS on 121 missions. Reports from this session did not consult AXION SharePoint.

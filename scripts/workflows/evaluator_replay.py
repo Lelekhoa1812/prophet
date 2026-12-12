@@ -82,19 +82,34 @@ def ask(brain, case: dict, version: str, run_root: Path) -> dict:
     saved = prompts.CURRENT["evaluator"]
     prompts.CURRENT["evaluator"] = version
     try:
-        settled = (G.settled_facts(case["draft"], case["history"], case["goal"], case["today"], run_root=run_root,
-                                   pages=case["pages"]) if G.evaluator_reads_settled(version) else "")
+        settled_map = (G.settled_checks(case["draft"], case["history"], case["goal"], case["today"], run_root=run_root,
+                                        pages=case["pages"]) if G.evaluator_reads_settled(version) else {})
+        settled = (G.SETTLED_HEADER + "\n" + "\n".join(f"- {k}: {v}" for k, v in settled_map.items())
+                   if settled_map else "")
         context = (settled + "\n\n" if settled else "") + "Written answer to judge:\n" + case["draft"].strip()
+        schema = G.eval_schema_for(version)
         messages = G._eval_messages(case["goal"], case["history"], G.Memo(), context)
     finally:
         prompts.CURRENT["evaluator"] = saved
     started = time.time()
     try:
-        verdict = brain.decide(messages, G.EVAL_SCHEMA, "eval")
+        verdict = brain.decide(messages, schema, "eval")
     except Exception as exc:  # noqa: BLE001 - a failed call is recorded as such and the replay goes on
         return {"verdict": None, "error": f"{type(exc).__name__}: {str(exc)[:200]}", "seconds": round(time.time() - started)}
-    return {"verdict": verdict.get("verdict"), "reason": str(verdict.get("reason") or "")[:600],
+    raw = verdict.get("verdict")
+    verdict, dropped = G.drop_settled_gaps(verdict, set(settled_map))      # as the goal loop does after the call
+    return {"verdict": verdict.get("verdict"), "raw_verdict": raw, "reason": str(verdict.get("reason") or "")[:600],
+            "gaps": verdict.get("gaps") or [], "dropped": dropped,
             "seconds": round(time.time() - started), "settled_lines": settled.count("\n")}
+
+
+def versions_in(rows: list[dict]) -> tuple[str, str] | None:
+    """The two prompt versions a replay file compares, in the order they were asked, or None for an empty file."""
+    for r in rows:
+        names = [k for k in r if k.startswith("evaluator.v")]
+        if len(names) == 2:
+            return names[0], names[1]
+    return None
 
 
 def summary(rows: list[dict], old: str, new: str) -> str:
@@ -105,6 +120,14 @@ def summary(rows: list[dict], old: str, new: str) -> str:
             got = [r[v]["verdict"] for r in sub if r.get(v)]
             lines.append(f"  {lab:7} {v}: {len(sub)} cases, not_met {got.count('not_met')}, met {got.count('met')}, "
                          f"errors {sum(1 for r in sub if (r.get(v) or {}).get('error'))}")
+    for v in (old, new):
+        refused = [r[v] for r in rows if (r.get(v) or {}).get("raw_verdict", (r.get(v) or {}).get("verdict")) == "not_met"]
+        if any("gaps" in x for x in refused):
+            typed = sum(1 for x in refused if x.get("gaps") or x.get("dropped"))
+            dropped = sum(len(x.get("dropped") or []) for x in refused)
+            turned = sum(1 for x in refused if x.get("verdict") == "met")
+            lines.append(f"  {v}: {len(refused)} refusals, {typed} with typed gaps, {dropped} gaps dropped as settled, "
+                         f"{turned} refusals that did not stand")
     diff = [r for r in rows if r.get(old, {}).get("verdict") != r.get(new, {}).get("verdict")]
     lines.append(f"  disagreements: {len(diff)}")
     for r in diff:
@@ -122,19 +145,25 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--old", default="evaluator.v15")
     parser.add_argument("--new", default="evaluator.v16")
     parser.add_argument("--summary", help="print the summary of a finished replay file and stop")
+    parser.add_argument("--resume", help="append to this replay file, skipping the cases it already holds (a replay cut off "
+                                         "by a restart goes on where it stopped)")
     args = parser.parse_args(argv[1:])
     if args.summary:
         rows = [json.loads(line) for line in Path(args.summary).read_text(encoding="utf-8").splitlines() if line.strip()]
-        print(summary(rows, args.old, args.new))
+        old, new = versions_in(rows) or (args.old, args.new)
+        print(summary(rows, old, new))
         return 0
     prompts.load(args.old), prompts.load(args.new)          # both versions exist and carry their own header
     from prophet_agent.api.app import default_brain_factory
     brain = default_brain_factory()
     todo = cases(args.runs, args.limit)
     OUT.mkdir(parents=True, exist_ok=True)
-    out = OUT / f"{datetime.now():%Y%m%d-%H%M%S}.jsonl"
-    print(f"{len(todo)} cases; writing {out.relative_to(ROOT)}", flush=True)
-    rows = []
+    out = Path(args.resume) if args.resume else OUT / f"{datetime.now():%Y%m%d-%H%M%S}.jsonl"
+    rows = ([json.loads(line) for line in out.read_text(encoding="utf-8").splitlines() if line.strip()]
+            if args.resume and out.exists() else [])
+    done = {r["id"] for r in rows}
+    todo = [c for c in todo if c["id"] not in done]
+    print(f"{len(todo)} cases ({len(done)} already in the file); writing {out}", flush=True)
     for case in todo:
         with tempfile.TemporaryDirectory(prefix="evalreplay-") as tmp:
             run_root = panel_corpus.materialise(panel_corpus.load(case["entry"]), Path(tmp))

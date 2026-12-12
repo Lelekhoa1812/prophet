@@ -143,6 +143,52 @@ SUB_EVAL_SCHEMA: dict[str, Any] = {
     },
 }
 
+TYPED_GAPS_FROM = 17       # the first evaluator prompt version that names its gaps
+GAP_KINDS = ("check", "result", "answer", "evidence")
+GAPS_SCHEMA: dict[str, Any] = {"type": "array", "maxItems": 6, "items": {
+    "type": "object", "additionalProperties": False, "required": ["kind", "refers_to"],
+    "properties": {"kind": {"type": "string", "enum": list(GAP_KINDS)},
+                   "refers_to": {"type": "string", "maxLength": 80},
+                   "detail": {"type": "string", "maxLength": 300}}}}
+
+
+def evaluator_names_gaps(version: str | None = None) -> bool:
+    """Whether the evaluator prompt in use (or ``version``) returns typed gaps."""
+    m = re.search(r"\.v(\d+)$", version or prompts.CURRENT["evaluator"])
+    return bool(m) and int(m.group(1)) >= TYPED_GAPS_FROM
+
+
+def eval_schema_for(version: str | None = None) -> dict[str, Any]:
+    """The lead's judgement schema for an evaluator prompt version: from v17 it carries the optional typed gaps, so a model that
+    leaves them out still gets a valid verdict and its refusal is judged as prose, as before."""
+    if not evaluator_names_gaps(version):
+        return EVAL_SCHEMA
+    return {**EVAL_SCHEMA, "properties": {**EVAL_SCHEMA["properties"], "gaps": GAPS_SCHEMA}}
+
+
+def drop_settled_gaps(verdict: dict, settled: set[str]) -> tuple[dict, list[dict]]:
+    """A not_met verdict with its gaps that refer to a settled check taken out, and the gaps taken out.
+
+    Architecture review of 2026-12-12, epic 3: the evaluator contradicted checks that had passed (round 20261212-174739 AURATE
+    refused a range answer_ranges_match_pack had passed), and four prose overrides matched its wording to undo that. A typed
+    gap names what it refers to, so code can tell a demand a check already settled from one no check owns. When every gap
+    refers to a settled check, the refusal does not stand. A refusal with no gaps is left as it is."""
+    gaps = verdict.get("gaps") if isinstance(verdict, dict) else None
+    if not isinstance(gaps, list) or not gaps or verdict.get("verdict") != "not_met":
+        return verdict, []
+    key = lambda g: str(g.get("refers_to") or "").strip().strip("`'\"").lower() if isinstance(g, dict) else ""
+    names = {n.lower() for n in settled}
+    dropped = [g for g in gaps if key(g) in names]
+    kept = [g for g in gaps if key(g) not in names]
+    if not dropped:
+        return verdict, []
+    if kept:
+        return {**verdict, "gaps": kept}, dropped
+    return ({"verdict": "met", "answer": "", "gaps": [],
+             "reason": ("every gap the evaluator named is a check that passed on the written answer: "
+                        + ", ".join(sorted({key(g) for g in dropped})))[:400]}, dropped)
+
+
 def sub_eval_schema(cfg: "GoalConfig") -> dict[str, Any]:
     """The sub-agent judgement schema. With done-when criteria from the lead, marking them is required: panel round
     20261206-180816, 19 of 19 met agents with lead-set criteria returned none, so every report read incomplete and the lead
@@ -2269,6 +2315,14 @@ def evaluator_reads_settled(version: str | None = None) -> bool:
 
 def settled_facts(draft: str, history: list[dict], goal: str, today: str | None = None, *, run_root: Any = SANDBOX_ROOT,
                   pages: list[dict] | None = None) -> str:
+    """The settled checks as the block the evaluator reads (see ``settled_checks``), or "" when none settled."""
+    lines = [f"- {name}: {detail}" for name, detail in
+             settled_checks(draft, history, goal, today, run_root=run_root, pages=pages).items()]
+    return SETTLED_HEADER + "\n" + "\n".join(lines) if lines else ""
+
+
+def settled_checks(draft: str, history: list[dict], goal: str, today: str | None = None, *, run_root: Any = SANDBOX_ROOT,
+                   pages: list[dict] | None = None) -> dict[str, str]:
     """The checks that passed on a written answer, as one block the evaluator is given as settled, or "" when none did.
 
     The architecture review of 2026-12-12: the evaluator re-judged facts the checks own and contradicted them. Round
@@ -2290,19 +2344,18 @@ def settled_facts(draft: str, history: list[dict], goal: str, today: str | None 
     for c in checks:
         if c.get("ok") and c.get("severity") == "block" and c.get("name") not in failed:
             passed.setdefault(str(c["name"]), " ".join(str(c.get("detail") or "").split())[:220])
-    lines = []
+    out: dict[str, str] = {}
     try:
         if draft.strip() and not unverified(draft, list(history) + list(pages or []), goal, today):
-            lines.append("- figures: every figure in the written answer matches a stored result at the precision the answer "
-                         "writes it (rounding to fewer decimals is correct)")
+            out["figures"] = ("every figure in the written answer matches a stored result at the precision the answer "
+                              "writes it (rounding to fewer decimals is correct)")
     except Exception:                              # noqa: BLE001 - the figure check settles nothing when it raises
         pass
-    lines += [f"- {name}: {detail}" for name, detail in passed.items()]
+    out.update(passed)
     sections = _code_sections(history, goal)
     if sections:
-        lines.append("- written by code after your verdict, from the stored results, so not to be asked for: "
-                     + "; ".join(sections))
-    return SETTLED_HEADER + "\n" + "\n".join(lines) if lines else ""
+        out["written by code after your verdict, from the stored results, so not to be asked for"] = "; ".join(sections)
+    return out
 
 
 def _code_sections(history: list[dict], goal: str) -> list[str]:
@@ -4976,7 +5029,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             continue
         # A finish with a stored forecast is written before it is judged. SciRes-20261124-124543 refused the
         # 400-character rationale. The evaluator now sees the written answer. A resume replays the same step.
-        judge_context = context
+        judge_context, settled_map = context, {}
         prewritten = None
         # A sub-agent starts with the lead's results, so its history holds the lead's forecast verdict too. Its pre-written
         # finish then came out as the lead's forecast (SPX a5, AUUNEMP a14 in round 20261201-122033: "The forecast for the
@@ -4995,11 +5048,13 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                      else str(plan.get("rationale") or "").strip() or "The season simulation is complete.")
             prewritten = _prewrite(ctx, brain, tag, i, goal, history, memo, context, draft, run_today)
             if prewritten and prewritten.strip():
-                settled = (settled_facts(prewritten, history, goal, run_today, pages=_web_evidence(ctx))
-                           if evaluator_reads_settled() else "")
+                settled_map = (settled_checks(prewritten, history, goal, run_today, pages=_web_evidence(ctx))
+                               if evaluator_reads_settled() else {})
+                settled = (SETTLED_HEADER + "\n" + "\n".join(f"- {k}: {v}" for k, v in settled_map.items())
+                           if settled_map else "")
                 judge_context = (((context + "\n\n") if context else "") + (settled + "\n\n" if settled else "")
                                  + "Written answer to judge:\n" + prewritten.strip())
-        eval_schema = sub_eval_schema(cfg) if cfg.depth else EVAL_SCHEMA
+        eval_schema = sub_eval_schema(cfg) if cfg.depth else eval_schema_for()
         verdict = ctx.step(f"eval:{tag}:{i}", lambda c: brain.decide(_eval_messages(goal, history, memo, judge_context, bool(cfg.depth)),
                                                                  eval_schema, "eval"))
         # The evaluator may find that one decision by the person would change the answer. It is asked once per run,
@@ -5016,6 +5071,16 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             history.append({"kind": "evaluator_question", "questions": qs, "answers": answers})
             verdict = ctx.step(f"eval2:{tag}:{i}", lambda c: brain.decide(_eval_messages(goal, history, memo, judge_context, bool(cfg.depth)),
                                                                        eval_schema, "eval"))
+        if cfg.depth == 0 and settled_map:
+            verdict, dropped = drop_settled_gaps(verdict, set(settled_map))
+            for g in dropped:
+                try:
+                    ctx.store.append_event_once(ctx.mission_id, "eval.gap_dropped",
+                                                {"id": f"{tag}:{i}:{g.get('refers_to')}", "step": i,
+                                                 "refers_to": g.get("refers_to"), "kind": g.get("kind"),
+                                                 "detail": str(g.get("detail") or "")[:300]}, key="id")
+                except Exception:          # noqa: BLE001 - the record is a side effect, never a reason to lose a finish
+                    pass
         # SciRes-20261124-124543: the evaluator demanded the flat_expected level sentence for a check verdict,
         # and it judged the finish rationale. That refusal does not stand. The sentence stays required for flat_expected.
         if verdict.get("verdict") == "not_met" and level_demand_misapplied(str(verdict.get("reason") or ""), history):
