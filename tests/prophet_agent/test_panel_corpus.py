@@ -137,3 +137,17 @@ def test_a_code_written_block_that_disagrees_with_the_sources_is_reported():
     actual = {"r/SPX": {"blocking": [], "unsupported": [], "delivered": ["market: answer_market_range_matches_benchmark"]}}
     assert corpus_check.compare(expected, actual) == [
         "r/SPX: code-written market: answer_market_range_matches_benchmark now fails"]
+
+
+def test_a_mission_that_timed_out_is_checked_again_alone(monkeypatch, tmp_path):
+    path = panel_corpus.archive({"goal": "g", "answer": {"answer": "x"}}, run="r1", key="GOLD", dest=tmp_path,
+                                sandbox_root=tmp_path)
+    calls = []
+
+    def fake(entry, timeout_s=corpus_check.MISSION_TIMEOUT_S):
+        calls.append(timeout_s)
+        return {"error": f"timeout after {timeout_s} s"} if len(calls) == 1 else {"blocking": []}
+
+    monkeypatch.setattr(corpus_check, "verdict", fake)
+    assert corpus_check.run([path], workers=1) == {"r1/GOLD": {"blocking": []}}
+    assert calls == [corpus_check.MISSION_TIMEOUT_S, corpus_check.MISSION_TIMEOUT_S * 4]

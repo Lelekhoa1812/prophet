@@ -288,19 +288,21 @@ def _typed_numbers(history: list) -> set[str]:
     3,141 missing days prepare_series printed, written again into a ledger line) is not typed: it was seen first.
     """
     out: set[str] = set()
-    seen: list[str] = []
+    # The numbers seen so far, grown as the run goes. Panel corpus (2026-12-12, GOLD 20261205-150339): rebuilding them from
+    # all earlier output at each code call made this quadratic (95 million keys, two minutes for one answer); each output is
+    # read once. Outputs are joined by a space, so no figure spans two of them, as before.
+    before: set[str] = set()
     for h in _flat(history):
         code = (h.get("args") or {}).get("code") if h.get("tool") == "sandbox_python" else None
         if isinstance(code, str):
-            before = _number_keys(" ".join(seen))
             for text in _string_literals(code):
                 out.update(t for t in _figures_in_text(text)
                            if not _YEAR.fullmatch(t) and _number_key(t) not in before)
         for key in ("result", "full"):
             if key in h:
-                seen.append(_as_text(h[key]))
+                before |= _number_keys(_as_text(h[key]))
         if h.get("kind") in ("ask_user", "evaluator_question") and "answers" in h:
-            seen.append(_as_text(h["answers"]))
+            before |= _number_keys(_as_text(h["answers"]))
     return out
 
 

@@ -1324,3 +1324,31 @@ as a `check.error` event, and the corpus check keeps it in each verdict, so a ch
 It does not block a finish: whether a check's crash blocks is a per-check policy still to decide. Measured on the corpus: no
 check raises on any of the 105 kept missions. Gate: 4,827 passed, 6 skipped; corpus check PASS (400 s while a panel round ran).
 Reports from this session did not consult AXION SharePoint.
+
+## Round 20261212-192749 on 01cd769: 4 of 4; evaluator.v16 replayed
+
+All four verified (EPL 47 minutes, AURATE 52, GOLD 54, SPX 54). The round was the first kept by the corpus hook itself ("kept 4
+missions of 20261212-192749 in the panel corpus"); its four answers are clean on every check, code-written blocks included.
+
+Evaluator authority (architecture review epic 3; the owner chose a replay over the kept missions before the panel uses it):
+
+- `evaluator.v16` is v15 plus "Settled by the checks": the evaluator is told a listed fact is not its to judge.
+  `goal.settled_facts` lists, ahead of the written draft, each blocking check that passed on it (a check that failed on any
+  call is not listed), the figure check when every figure is supported, and the sections code appends after the verdict. The
+  goal loop gives the block only when the evaluator prompt is v16 or later; the panel stays on v15 until the owner decides.
+- `scripts/workflows/evaluator_replay.py` rebuilds each finish with a written draft (precompose:d0:i beside eval:d0:i) from a
+  kept mission and asks both versions the same input with the live model chain. Over today's 33 cases: v15 refused 20, v16
+  refused 13, 7 disagreements, all v15 refused and v16 accepted, none the other way. Reviewed by hand: three refusals
+  contradicted a check that passed or misread the draft (AURATE 41 set trimmed-mean inflation against the cash rate; EPL 9
+  demanded fundamentals_covered, which passed; SPX 174739/26 said the answer named the wrong rule, but it named "historical-mean
+  drift (MASE 4.60)" correctly); one demanded a driver family the research had searched for and not found, which v15's own
+  "Research that found nothing" rules out (EPL 18); three rest on the rebuilt input (a file or a later evaluation v15 saw as
+  missing). Where real work was missing both refused (SPX 174739/29: the required scenarios were never run). The rebuilt input
+  makes the checks' clean/flagged label unusable (every case labelled flagged), so the cases were reviewed by hand. Output:
+  `data/evaluator_replay/20261212-202537.jsonl`.
+- The figure check's typed-number pass was quadratic (each code call rebuilt the numbers of every earlier output; 95 million
+  keys and two minutes for GOLD 20261205-150339, which timed out in the gate under load). The seen numbers now grow as the run
+  goes: same verdicts on all 109 kept missions, the corpus check down from 503 s to 204 s, and the same saving on every finish
+  in the goal loop. A mission that times out in the parallel pass is checked again alone with four times the limit.
+
+Gate: 4,834 passed, 6 skipped; corpus check PASS on 109 missions. Reports from this session did not consult AXION SharePoint.

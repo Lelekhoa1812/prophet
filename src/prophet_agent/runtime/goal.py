@@ -2257,6 +2257,72 @@ SUB_EVAL_NOTE = (
 )
 
 
+SETTLED_FROM = 16      # the first evaluator prompt version that is given the settled facts
+SETTLED_HEADER = "Settled by the checks (measured by code on the written answer below and the stored results):"
+
+
+def evaluator_reads_settled(version: str | None = None) -> bool:
+    """Whether the evaluator prompt in use (or ``version``) is one that is given the settled facts."""
+    m = re.search(r"\.v(\d+)$", version or prompts.CURRENT["evaluator"])
+    return bool(m) and int(m.group(1)) >= SETTLED_FROM
+
+
+def settled_facts(draft: str, history: list[dict], goal: str, today: str | None = None, *, run_root: Any = SANDBOX_ROOT,
+                  pages: list[dict] | None = None) -> str:
+    """The checks that passed on a written answer, as one block the evaluator is given as settled, or "" when none did.
+
+    The architecture review of 2026-12-12: the evaluator re-judged facts the checks own and contradicted them. Round
+    20261212-174739 (AURATE): it refused "1.71% to 7.63%" for the pack's 1.7119 and 7.6259 although the figure check and
+    answer_ranges_match_pack had both passed on that very draft, and v15 already said rounding matches; the run ended partial.
+    A rule in the prompt did not bind it, so the measured outcome goes in its input. Only blocking checks that passed on
+    every call are listed (a failed one is the planner's work, given to it by the loop), plus the figure check and the
+    sections code appends after the verdict. A check that raises lists nothing for itself."""
+    checks: list[dict] = []
+    for run in (lambda: prediction_quality.prediction_checks(history, goal, draft),
+                lambda: contracts.check_answer(draft, history, run_root=run_root, goal=goal),
+                lambda: contracts.check_evidence(history, run_root=run_root)):
+        try:
+            checks += [c for c in run() if isinstance(c, dict)]
+        except Exception:                          # noqa: BLE001 - a check that raises settles nothing
+            continue
+    failed = {c.get("name") for c in checks if not c.get("ok")}
+    passed: dict[str, str] = {}
+    for c in checks:
+        if c.get("ok") and c.get("severity") == "block" and c.get("name") not in failed:
+            passed.setdefault(str(c["name"]), " ".join(str(c.get("detail") or "").split())[:220])
+    lines = []
+    try:
+        if draft.strip() and not unverified(draft, list(history) + list(pages or []), goal, today):
+            lines.append("- figures: every figure in the written answer matches a stored result at the precision the answer "
+                         "writes it (rounding to fewer decimals is correct)")
+    except Exception:                              # noqa: BLE001 - the figure check settles nothing when it raises
+        pass
+    lines += [f"- {name}: {detail}" for name, detail in passed.items()]
+    sections = _code_sections(history, goal)
+    if sections:
+        lines.append("- written by code after your verdict, from the stored results, so not to be asked for: "
+                     + "; ".join(sections))
+    return SETTLED_HEADER + "\n" + "\n".join(lines) if lines else ""
+
+
+def _code_sections(history: list[dict], goal: str) -> list[str]:
+    """The sections the loop appends to the answer after the evaluator's verdict, by their headers."""
+    from prophet_agent.runtime import league_table, market_block, monthly_path, scan_table
+    out = []
+    for header, make in ((league_table.HEADER, lambda: league_table.table_markdown(history)),
+                         (monthly_path.HEADER, lambda: monthly_path.derived_markdown(history, goal)),
+                         (scan_table.HEADER, lambda: scan_table.table_markdown(history)),
+                         (market_block.HEADER, lambda: market_block.table_markdown(history)),
+                         (driver_quality.HEADER, lambda: driver_quality.view_block(history, goal)),
+                         ("Accuracy check (computed from the stored backtest)", lambda: contracts.trust_statement(history))):
+        try:
+            if make():
+                out.append(header)
+        except Exception:                          # noqa: BLE001 - a section that cannot be built is not promised
+            continue
+    return out
+
+
 def _eval_messages(goal: str, history: list[dict], memo: Memo, context: str = "", sub: bool = False) -> list[dict]:
     system = prompts.current("evaluator").text + (SUB_EVAL_NOTE if sub else "")
     channel = "" if "Written answer to judge:" in (context or "") else _answer_channel(history)
@@ -4929,7 +4995,10 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                      else str(plan.get("rationale") or "").strip() or "The season simulation is complete.")
             prewritten = _prewrite(ctx, brain, tag, i, goal, history, memo, context, draft, run_today)
             if prewritten and prewritten.strip():
-                judge_context = ((context + "\n\n") if context else "") + "Written answer to judge:\n" + prewritten.strip()
+                settled = (settled_facts(prewritten, history, goal, run_today, pages=_web_evidence(ctx))
+                           if evaluator_reads_settled() else "")
+                judge_context = (((context + "\n\n") if context else "") + (settled + "\n\n" if settled else "")
+                                 + "Written answer to judge:\n" + prewritten.strip())
         eval_schema = sub_eval_schema(cfg) if cfg.depth else EVAL_SCHEMA
         verdict = ctx.step(f"eval:{tag}:{i}", lambda c: brain.decide(_eval_messages(goal, history, memo, judge_context, bool(cfg.depth)),
                                                                  eval_schema, "eval"))

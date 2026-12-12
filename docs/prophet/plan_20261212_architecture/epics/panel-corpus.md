@@ -3,7 +3,7 @@
 Covers: CAP-01, CAP-02
 
 ## Story S-corpus-1: Archive each panel mission before its round is cleaned
-Status: ready
+Status: built
 Verify: let one panel round finish; see data/panel_corpus/<round>/ hold four .json.gz files whose answer, outcome and code sha match the round's record, while data/research_panel no longer holds the round.
 
 ## Story S-corpus-2: Seed the corpus from the missions still stored

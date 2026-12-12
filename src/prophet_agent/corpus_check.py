@@ -111,7 +111,7 @@ def _alarm(*_):
     raise _Timeout()
 
 
-def verdict(entry: dict) -> dict:
+def verdict(entry: dict, timeout_s: int = MISSION_TIMEOUT_S) -> dict:
     """The blocking checks and unsupported figures for one kept mission, as the goal loop would see them today."""
     from .runtime import contracts, grounding, prediction_quality
     from .runtime import goal as goal_mod
@@ -127,7 +127,7 @@ def verdict(entry: dict) -> dict:
     model_text, blocks = code_blocks(text)
     today = _today(mission)
     signal.signal(signal.SIGALRM, _alarm)
-    signal.alarm(MISSION_TIMEOUT_S)
+    signal.alarm(timeout_s)
     try:
         with tempfile.TemporaryDirectory(prefix="corpus-") as tmp:
             run_root = panel_corpus.materialise(entry, Path(tmp))
@@ -147,7 +147,7 @@ def verdict(entry: dict) -> dict:
                 if name in GROUNDED_BLOCKS:
                     delivered.update(f"{name}: unsupported {fig}" for fig in grounding.unverified(block, evidence, goal, today))
     except _Timeout:
-        return {"stored": answer.get("status"), "error": f"timeout after {MISSION_TIMEOUT_S} s"}
+        return {"stored": answer.get("status"), "error": f"timeout after {timeout_s} s"}
     except Exception as exc:  # noqa: BLE001 - a crashed check is a verdict of its own, compared like any other
         return {"stored": answer.get("status"), "error": f"{type(exc).__name__}: {str(exc)[:160]}"}
     finally:
@@ -163,10 +163,19 @@ def _verdict_of(path: str) -> tuple[str, dict]:
 
 
 def run(paths: list[Path], workers: int) -> dict[str, dict]:
+    """Verdicts for the given corpus files. A mission that timed out in the parallel pass is checked again alone with four
+    times the limit (gate of 2026-12-12: GOLD 20261205-150339 timed out while a panel round and a replay shared the machine),
+    so the load on the machine does not change a verdict."""
     if workers <= 1:
-        return dict(_verdict_of(str(p)) for p in paths)
-    with ProcessPoolExecutor(max_workers=workers) as pool:
-        return dict(pool.map(_verdict_of, [str(p) for p in paths], chunksize=1))
+        out = dict(_verdict_of(str(p)) for p in paths)
+    else:
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            out = dict(pool.map(_verdict_of, [str(p) for p in paths], chunksize=1))
+    for path in paths:
+        mid = f"{path.parent.name}/{path.name[:-len('.json.gz')]}"
+        if str((out.get(mid) or {}).get("error") or "").startswith("timeout"):
+            out[mid] = verdict(panel_corpus.load(path), MISSION_TIMEOUT_S * 4)
+    return out
 
 
 def compare(expected: dict[str, dict], actual: dict[str, dict]) -> list[str]:
