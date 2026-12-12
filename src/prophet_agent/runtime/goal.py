@@ -5040,6 +5040,16 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                                 "missing": "A required check failed on the evidence: " + contracts.summarise(blocked)
                                 + ". Fix the cause with a tool call before finishing." + _market_hint(history)})
                 continue
+            if (blocked and (last or out_of_calls) and cfg.depth == 0 and not cfg.finish_now
+                    and _may_block_again(history, blocked)):
+                # Round 20261212-150513 (GOLD): the last step of the part finished, the evaluator passed it, and
+                # model_probability_traced blocked it with the exact call to make. A "not met" verdict on the last step is a
+                # checkpoint; a blocked "met" one ended partial, so the fix the check named never got its turn. It is a
+                # checkpoint too: the next part replays to here, where the step is no longer the last, and the block goes to
+                # the planner as work to do under the same MAX_CONTRACT_BLOCKS bound.
+                return {"status": "checkpoint", "iterations": i + 1, "segment": cfg.segment, "evidence": history,
+                        "reason": "A required check failed on the evidence: " + contracts.summarise(blocked),
+                        "draft": answer, "memory": memo.text}
             if blocked:
                 return {"status": "partial", "iterations": i + 1, "answer": answer, "evidence": history,
                         "reason": "This answer did not pass every required check: " + contracts.summarise(blocked),

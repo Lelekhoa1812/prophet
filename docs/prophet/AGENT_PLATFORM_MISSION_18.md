@@ -1218,3 +1218,17 @@ the horizon of a positive level series is at least its smallest forecast value (
 pack table is all positive, a "total" sentence whose figures all fall below that floor is now read as the total of something
 else. A horizon total ($49,200) or a figure at the forecast's scale still blocks; a series that can go negative, or a pack
 without a table, keeps the old reading. Reports from this session did not consult AXION SharePoint.
+
+## Round 20261212-150513 on 4513fa4: 3 of 4
+
+AURATE, SPX and EPL verified (AURATE 36 minutes, SPX 49, EPL 64; EPL ran 24 sub-agents). The ABS `+csv` refusals are gone:
+no page in the round was refused as "not text". GOLD (39 minutes) ended partial on `model_probability_traced`, a correct
+check: the lead labelled "Growth weakens, Fed cuts" 0.25 as `model`, while recession_probability gave 0.114 (NFCI; the
+T10Y3M reading of 0.264 has negative skill). It tried to relabel it as judgement, but the judgement budget refused the call
+(0.089 nats against 0.05) and named the probabilities to send (0.055 each); the lead finished instead of re-sending, the
+evaluator took its word that the judgement branches were "capped at 5.5%", and the check, reading the stored scenarios,
+blocked. That finish was the last step of the part. A "not met" verdict on a part's last step is a checkpoint and the next
+part goes on; a "met" verdict that a check then blocks ended partial, so the fix the check named never got its turn. For the
+lead, a check that blocks the last step (or a spent tool budget) is now a checkpoint with the check's reason, under the same
+MAX_CONTRACT_BLOCKS bound; the next part replays to that step and the block goes to the planner as work to do. A person who
+asked to finish now still gets the partial answer. Reports from this session did not consult AXION SharePoint.
