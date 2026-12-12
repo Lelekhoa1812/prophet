@@ -1195,3 +1195,15 @@ All four verified (EPL 24 minutes, AURATE 36, SPX 43, GOLD 45), the round 45 min
 its harness researchers (five to seven sub-agents); the lead sent no lanes, so none stalled and no successor was needed. No page
 was refused as "not text" and no lane brief was refused. Nothing to repair; the octet-stream CSV and empty-lane repairs of
 bf718bd run first in the next round. Reports from this session did not consult AXION SharePoint.
+
+## Round 20261212-131838 on bf718bd: 4 of 4
+
+All four verified (GOLD 30 minutes, EPL 31, AURATE 36, SPX 45). No lane stalled or needed a successor; EPL's one partial lane
+(a4, Premier League cost and PSR rules) found no readable primary page (consent wall) and was handed back partial after two
+refused finishes, as it should be. No lane fetched an RBA table, so the octet-stream CSV repair has not yet run live. AURATE
+showed a harness defect that costs every labour search: the registry's primary page for the labour family,
+data.api.abs.gov.au's labour force table (`?format=csv`), answers `application/vnd.sdmx.data+csv`. `web_fetch` refused it as
+"not text" and remembered the refusal for a day, so 20 calls in this mission were refused from memory. A `+csv` or `+json`
+structured-syntax suffix (RFC 6839) is now read as CSV or JSON, and a remembered "not text" failure for a type the reader now
+reads (this one, or an octet-stream `.csv`) is fetched again rather than held for its day. Reports from this session did not
+consult AXION SharePoint.

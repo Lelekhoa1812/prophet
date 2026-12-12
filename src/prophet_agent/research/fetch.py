@@ -122,6 +122,26 @@ def _media_by_suffix(url: str) -> str | None:
     return next((m for suffix, m in TEXT_SUFFIX_MEDIA.items() if path.endswith(suffix)), None)
 
 
+def _text_media(media: str, url: str) -> str:
+    """The media type a response is read as. A structured-syntax suffix (RFC 6839) names the syntax: round 20261212-131838
+    (AURATE) lost the ABS labour force table, a registry primary page, because data.api.abs.gov.au answers
+    application/vnd.sdmx.data+csv, and the refusal was remembered for a day. A generic download type takes the address's
+    text suffix."""
+    if media.endswith("+csv"):
+        return "text/csv"
+    if media.endswith("+json"):
+        return "application/json"
+    if media in GENERIC_MEDIA:
+        return _media_by_suffix(url) or media
+    return media
+
+
+def _readable_now(note: str, url: str) -> bool:
+    """Whether a remembered "content type ... is not text" failure names a type this reader now reads, so it is tried again."""
+    match = re.match(r"content type (\S+) is not text", note or "")
+    return bool(match) and _text_media(match.group(1), url) in ALLOWED_MEDIA
+
+
 def _is_wide_text(body: bytes, charset: str | None) -> bool:
     """UTF-16 and UTF-32 text has NUL bytes by design; it is text when declared or marked by a byte order mark."""
     declared = (charset or "").lower().replace("_", "-")
@@ -406,7 +426,8 @@ def _fetch_direct(url, *, max_bytes, timeout, use_cache, cache_dir, client, reso
     neg = _failure_path(url, cache_dir) if use_cache and isinstance(url, str) and url.strip() else None
     if neg is not None and not render:
         hit = read_cache(neg, max(FAILURE_TTL_S.values()))
-        if hit and time.time() - float(hit["saved_at"]) <= FAILURE_TTL_S.get(hit.get("kind"), 0):
+        if (hit and time.time() - float(hit["saved_at"]) <= FAILURE_TTL_S.get(hit.get("kind"), 0)
+                and not (hit.get("kind") == "media" and _readable_now(str(hit.get("note") or ""), url))):
             age = (time.time() - float(hit["saved_at"])) / 3600
             return _failed(url, f"{hit.get('note')} (remembered from a fetch {age:.1f} hours ago; not tried again until "
                                 f"{FAILURE_TTL_S[hit['kind']] / 3600:g} hours have passed)", status=hit.get("status"))
@@ -553,9 +574,9 @@ def _read_response(url: str, final_url: str, response: httpx.Response, *, max_by
     if media == "application/pdf":
         return _failed(url, "PDF files are not read; look for the HTML version or a text source",
                        final_url=final_url, status=status)
-    named = _media_by_suffix(final_url) if media in GENERIC_MEDIA else None
-    if named:
-        media = named
+    read_as = _text_media(media, final_url)
+    named = media in GENERIC_MEDIA and read_as != media
+    media = read_as
     if media and media not in ALLOWED_MEDIA:
         return _failed(url, f"content type {media} is not text; only HTML, plain text, CSV and JSON are read",
                        final_url=final_url, status=status)
