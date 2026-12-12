@@ -1298,3 +1298,20 @@ review. The corpus check flags SPX again on code-written blocks: the market bloc
 answer_market_range_matches_benchmark and the figure check, and a truncated driver-table cell fails answer_causes_cited. EPL's
 "2027-02-01" (transfer window close, in the model's "what would change the view") is not supported by the figure check run on
 the stored evidence. Next: the delivered-text epic. Reports from this session did not consult AXION SharePoint.
+
+## Delivered text (architecture review epic 2)
+
+- `market_block.bracket_quantiles` is now the one reading of a bracket market's median and 10-90% range. The market sentence is
+  written from it, `check_market_ranges` accepts its range, and the figure check takes its quantiles as computed figures. On the
+  corpus, SPX in rounds 174739 and 183947 no longer fails on its own market sentence (7,176 or 7,181; 6,661 to 7,557).
+- The corpus check now runs every check on the text the model wrote (up to the first code-written block), with the pages the
+  mission read added to the figure check as the goal loop adds them, and gives the code-written blocks the market-range and
+  figure checks. A block that disagrees with the sources is a code defect and fails the gate. The driver view block is not
+  given the figure check: it quotes stored driver_map entries verbatim (GOLD 174739's "~$635 billion over 71 days" is a
+  sub-agent's own subtraction, checked against its cited page when the call was made, and in no tool result).
+- Re-baseline reviewed: 8 verdict changes. Seven flags left (SPX market range twice and its three figures, the driver-table
+  misreads in SPX and GOLD, GOLD's 635) because they were on code-written blocks; one appeared (AURATE 174739 members_stated,
+  now read on the model's text as the loop read it; that mission ended partial). No code-written block fails across 105 kept
+  missions. The corpus check takes about 330 s with the page text added.
+
+Gate: 4,823 passed, 6 skipped; corpus check PASS on 105 missions. Reports from this session did not consult AXION SharePoint.

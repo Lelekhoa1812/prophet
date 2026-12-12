@@ -679,7 +679,9 @@ def _market_findings(answer: str, history: Any) -> list[dict]:
         return []
     lo, hi = min(r["q10"] for r in rows), max(r["q90"] for r in rows)
     pack = delivered_rows(history) or []
-    own = [(r["q10"], r["q90"]) for r in pack] + _other_ranges(history)
+    from prophet_agent.runtime import market_block       # here, not at import: market_block imports this module
+    own = ([(r["q10"], r["q90"]) for r in pack] + _other_ranges(history)
+           + [(b["q10"], b["q90"]) for b in market_block.bracket_quantiles(history)])   # a bracket market's own range
     horizon = len(pack)
     out = []
     text = answer if isinstance(answer, str) else ""

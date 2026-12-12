@@ -113,3 +113,27 @@ def test_a_mission_without_answer_text_is_skipped_not_checked():
 def test_today_comes_from_the_recorded_brief():
     mission = {"steps": [{"name": "plan:d0:0"}, {"name": "contracts", "output": {"v": {"today": "2026-12-12"}}}]}
     assert corpus_check._today(mission) == "2026-12-12"
+
+
+def test_code_blocks_split_the_model_text_from_the_appended_blocks():
+    from prophet_agent.runtime import market_block, scan_table
+    text = f"Gold ends at 4,100.\n\n{scan_table.HEADER}: none helped.\n\n{market_block.HEADER}\n| a | 1% |"
+    model, blocks = corpus_check.code_blocks(text)
+    assert model == "Gold ends at 4,100.\n\n"
+    assert [name for name, _ in blocks] == ["scan", "market"]
+    assert blocks[1][1].startswith(market_block.HEADER)
+    assert corpus_check.code_blocks("No blocks here.") == ("No blocks here.", [])
+
+
+def test_web_pages_the_mission_read_join_the_figure_check():
+    mission = {"steps": [{"name": "act:d0:3", "output": {"tool": "web_research", "result": {
+        "sources": [{"passages": [{"text": "Debt rose $635 billion."}]}]}}},
+        {"name": "plan:d0:4", "output": {"tool": "web_fetch", "result": {"text": "ignored: not an act"}}}]}
+    assert corpus_check.web_evidence(mission)[0]["result"]["passages"] == ["Debt rose $635 billion."]
+
+
+def test_a_code_written_block_that_disagrees_with_the_sources_is_reported():
+    expected = {"r/SPX": {"blocking": [], "unsupported": [], "delivered": []}}
+    actual = {"r/SPX": {"blocking": [], "unsupported": [], "delivered": ["market: answer_market_range_matches_benchmark"]}}
+    assert corpus_check.compare(expected, actual) == [
+        "r/SPX: code-written market: answer_market_range_matches_benchmark now fails"]

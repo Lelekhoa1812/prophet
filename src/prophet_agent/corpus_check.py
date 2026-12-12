@@ -11,8 +11,12 @@ others or stop catching a real defect, and nothing showed it until a panel round
 checks that already existed, with no way to tell a fixed miss from a new false positive. The owner chose the corpus first.
 Logic: for each mission in the panel corpus (prophet_agent.panel_corpus) this runs the answer checks the goal loop runs before
 delivery: check_answer, prediction_checks, horizon_checks, check_evidence and the figure check (grounding.unverified), over
-the stored answer text and evidence, with the mission's sandbox files written to a temporary folder so the file-backed checks
-read what the mission wrote. The blocking check names and the unsupported figures are the verdict. The expectations file
+the text the model wrote (the answer up to the first block code appended) and the stored evidence plus the pages the mission
+read, with the mission's sandbox files written to a temporary folder so the file-backed checks read what the mission wrote.
+The blocks code appends after the checks (market prices, driver scan, accuracy check and others) get the market-range and
+figure checks, because a block that disagrees with the sources the checks read is a code defect the person would see, and the
+gate is where a code defect is caught (round 20261212-174739 SPX: the market block's bracket range failed the range check).
+The blocking check names, the unsupported figures and the failing code-written blocks are the verdict. The expectations file
 (tests/prophet_agent/corpus_expectations.json) holds the reviewed verdict per mission; a difference fails the gate and is
 printed per check as newly blocking or no longer blocking, so the reviewer decides which is a fix and which a regression and
 records the decision by re-running with --update in the same change. Missions not in the expectations file are reported, not
@@ -61,6 +65,44 @@ def _today(mission: dict) -> str | None:
     return None
 
 
+def code_blocks(text: str) -> tuple[str, list[tuple[str, str]]]:
+    """The answer split into the text the model wrote and the blocks code appended after the checks ran, as (name, text) in
+    order. Each block opens with its own fixed header, and the goal loop appends them only at the end of the answer."""
+    from .runtime import driver_quality, league_table, market_block, monthly_path, scan_table
+    openings = {"horizon": "Horizon check (computed)", "season": league_table.HEADER, "months": monthly_path.HEADER,
+                "scan": scan_table.HEADER, "market": market_block.HEADER, "view": driver_quality.HEADER,
+                "trust": "**Accuracy check (computed from the stored backtest):**"}
+    hits = sorted((text.find(h), name) for name, h in openings.items() if text.find(h) >= 0)
+    if not hits:
+        return text, []
+    blocks = [(name, text[pos:hits[n + 1][0] if n + 1 < len(hits) else len(text)]) for n, (pos, name) in enumerate(hits)]
+    return text[:hits[0][0]], blocks
+
+
+def web_evidence(mission: dict) -> list[dict]:
+    """The passages of every page the mission read, as the goal loop adds them for its figure check (goal._web_evidence),
+    rebuilt from the stored act steps."""
+    texts: list[str] = []
+    for step in mission.get("steps") or []:
+        out = step.get("output")
+        if not (str(step.get("name", "")).startswith("act") and isinstance(out, dict)
+                and out.get("tool") in ("web_research", "web_fetch") and isinstance(out.get("result"), dict)):
+            continue
+        res = out["result"]
+        for src in res.get("sources") or []:
+            if isinstance(src, dict):
+                texts.extend(str(p.get("text", "")) for p in src.get("passages") or [] if isinstance(p, dict))
+        if isinstance(res.get("text"), str):
+            texts.append(res["text"])
+    return [{"kind": "tool", "tool": "web_sources", "args": {}, "result": {"passages": texts}}] if texts else []
+
+
+# Blocks whose figures the figure check reads. The driver view block quotes stored driver_map entries verbatim (each checked
+# against its cited evidence when the call was made), and a sub-agent's own arithmetic in a magnitude ("~$635 billion over 71
+# days", round 20261212-174739 GOLD) is in no tool result, so the figure check cannot judge it there.
+GROUNDED_BLOCKS = ("horizon", "season", "months", "scan", "market", "trust")
+
+
 class _Timeout(Exception):
     pass
 
@@ -80,18 +122,28 @@ def verdict(entry: dict) -> dict:
     if not text.strip():
         return {"stored": answer.get("status"), "skipped": "no answer text"}
     evidence = answer.get("evidence") or []
+    pages = web_evidence(mission)
     goal = str(mission.get("goal") or "")
+    model_text, blocks = code_blocks(text)
     today = _today(mission)
     signal.signal(signal.SIGALRM, _alarm)
     signal.alarm(MISSION_TIMEOUT_S)
     try:
         with tempfile.TemporaryDirectory(prefix="corpus-") as tmp:
             run_root = panel_corpus.materialise(entry, Path(tmp))
-            found = (contracts.blocking(contracts.check_answer(text, evidence, run_root=run_root, goal=goal))
-                     + contracts.blocking(prediction_quality.prediction_checks(evidence, goal, text))
+            # The model's text gets every check, as the goal loop ran them before it appended its own blocks.
+            found = (contracts.blocking(contracts.check_answer(model_text, evidence, run_root=run_root, goal=goal))
+                     + contracts.blocking(prediction_quality.prediction_checks(evidence, goal, model_text))
                      + contracts.blocking(goal_mod.horizon_checks(goal, evidence, today))
                      + contracts.blocking(contracts.check_evidence(evidence, run_root=run_root)))
-            unsupported = grounding.unverified(text, evidence, goal, today)
+            unsupported = grounding.unverified(model_text, evidence + pages, goal, today)
+            # The code-written blocks must agree with the sources the checks read: a disagreement is a code defect.
+            delivered: set[str] = set()
+            for name, block in blocks:
+                if prediction_quality.check_market_ranges(block, evidence):
+                    delivered.add(f"{name}: answer_market_range_matches_benchmark")
+                if name in GROUNDED_BLOCKS:
+                    delivered.update(f"{name}: unsupported {fig}" for fig in grounding.unverified(block, evidence, goal, today))
     except _Timeout:
         return {"stored": answer.get("status"), "error": f"timeout after {MISSION_TIMEOUT_S} s"}
     except Exception as exc:  # noqa: BLE001 - a crashed check is a verdict of its own, compared like any other
@@ -99,7 +151,7 @@ def verdict(entry: dict) -> dict:
     finally:
         signal.alarm(0)
     return {"stored": answer.get("status"), "blocking": sorted({str(c.get("name")) for c in found}),
-            "unsupported": sorted({str(u) for u in unsupported})}
+            "unsupported": sorted({str(u) for u in unsupported}), "delivered": sorted(delivered)}
 
 
 def _verdict_of(path: str) -> tuple[str, dict]:
@@ -128,6 +180,9 @@ def compare(expected: dict[str, dict], actual: dict[str, dict]) -> list[str]:
         fb, fa = set(was.get("unsupported") or []), set(now.get("unsupported") or [])
         if fb != fa:
             lines.append(f"{mid}: unsupported figures +{sorted(fa - fb)[:8]} -{sorted(fb - fa)[:8]}")
+        db, da = set(was.get("delivered") or []), set(now.get("delivered") or [])
+        lines += [f"{mid}: code-written {item} now fails" for item in sorted(da - db)]
+        lines += [f"{mid}: code-written {item} no longer fails" for item in sorted(db - da)]
     return lines
 
 

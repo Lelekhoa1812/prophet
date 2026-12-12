@@ -106,6 +106,26 @@ def implied_quantiles(markets: list[dict], levels: tuple[float, ...] = (0.1, 0.5
     return out if len(out) == len(levels) else None
 
 
+def bracket_quantiles(history: list[dict]) -> list[dict]:
+    """{title, url, month, q10, q50, q90} for each coherent bracket event of the mission whose prices imply a distribution, newest
+    call first. The one reading of a bracket market's quantiles: the answer's market sentence is written from it, and the
+    market-range check and the figure check accept what it returns.
+
+    Rounds 20261212-174739 and 20261212-183947 (SPX): the sentence this module appends gave the year-end bracket market's
+    median and 10-90% range (7,176; 6,661 to 7,544). The market-range check knew only the options benchmark's implied ranges,
+    and the figure check only stored numbers, so both failed the verified answer on a sentence code wrote. Neither saw it then
+    because the block is appended after the checks; the panel corpus showed it."""
+    out = []
+    for _as_of, e in _events(history):
+        if not e.get("coherent", True) or not e.get("ends"):
+            continue
+        q = implied_quantiles(e["markets"])
+        if q:
+            out.append({"title": e.get("title"), "url": e.get("url"), "month": str(e["ends"])[:7],
+                        "q10": q[0.1], "q50": q[0.5], "q90": q[0.9]})
+    return out
+
+
 def index_comparison(history: list[dict]) -> str:
     """One sentence setting a year-end index market's implied range beside the delivered forecast's range for the same month,
     or "" when there is no liquid bracket event or no delivered row for its month.
@@ -117,17 +137,15 @@ def index_comparison(history: list[dict]) -> str:
     rows = prediction_quality.delivered_rows(history)
     if not rows:
         return ""
-    for as_of, e in _events(history):
-        title = str(e.get("title") or "").lower()
-        if not e.get("coherent", True) or "s&p" not in title or not e.get("ends"):
+    for b in bracket_quantiles(history):
+        if "s&p" not in str(b["title"] or "").lower():
             continue
-        q = implied_quantiles(e["markets"])
-        month = str(e["ends"])[:7]
+        month = b["month"]
         row = next((r for r in rows if r["date"][:7] == month), None)
-        if not q or row is None:
+        if row is None:
             continue
-        return (f"For {month}, the bracket market on {e.get('title')} implies a median of {q[0.5]:,.0f} and a 10-90% range of "
-                f"{q[0.1]:,.0f} to {q[0.9]:,.0f} ({e.get('url')}); the forecast's {month} centre is {row['point']:,.0f} with a "
+        return (f"For {month}, the bracket market on {b['title']} implies a median of {b['q50']:,.0f} and a 10-90% range of "
+                f"{b['q10']:,.0f} to {b['q90']:,.0f} ({b['url']}); the forecast's {month} centre is {row['point']:,.0f} with a "
                 f"10-90% range of {row['q10']:,.0f} to {row['q90']:,.0f}. The series is a monthly average and the contract a "
                 "closing price, so the two differ a little by construction.")
     return ""
