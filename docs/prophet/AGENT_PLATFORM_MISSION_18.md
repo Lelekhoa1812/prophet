@@ -1253,3 +1253,15 @@ All four verified (EPL 33 minutes, SPX 40, GOLD 54, AURATE 58). Each mission con
 sent six lanes and all six were met; no page was refused as "not text" and no scenario set left no base case. Nothing to
 repair; the base-case refusal of 04e5509 runs first in the next round. Reports from this session did not consult AXION
 SharePoint.
+
+## Round 20261212-174739 on 04e5509: 3 of 4
+
+EPL, GOLD and SPX verified (GOLD 43 minutes, SPX 45, EPL 52); no scenario set left no base case, so the base-case refusal of
+04e5509 did not run. AURATE (45 minutes) ended `not_settled`: the model evaluator refused the last two finishes because the
+answer gave the five-year 10-90 range as "1.71% to 7.63%" while the pack holds 1.7119... and 7.6259..., and because the driver
+table recorded some families "not quantified". The deterministic figure check accepts both rounded figures (`unverified`
+returns nothing), and "not quantified" with the pages searched is the recorded design for a family no page sizes; the evaluator
+contradicted two rules the deterministic layer owns, and the run reached the end of its steps. Not repaired by a further
+override: it is the evaluator-authority item of the architecture review of 2026-12-12 (the evaluator is to receive the
+deterministic verdicts as settled facts and judge only what no check covers). Reports from this session did not consult AXION
+SharePoint.
