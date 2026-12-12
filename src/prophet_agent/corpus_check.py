@@ -25,6 +25,7 @@ checked against anything: new rounds join by a reviewed --add-new. With no corpu
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -103,6 +104,22 @@ def web_evidence(mission: dict) -> list[dict]:
 GROUNDED_BLOCKS = ("horizon", "season", "months", "scan", "market", "trust")
 
 
+@contextlib.contextmanager
+def _sandbox_at(root: Path):
+    """Point the checks that read the sandbox without being given a folder (the figure check's saved scan dates, read from
+    sandbox.runner.SANDBOX_ROOT; goal's own SANDBOX_ROOT) at the kept mission's restored files for one verdict. Gate of
+    2026-12-12: GOLD 20261212-192749 lost three scan break dates once the panel loop removed the round's live sandbox folder.
+    Each worker checks one mission at a time, so the swap is not shared."""
+    from .runtime import goal as goal_mod
+    from .sandbox import runner
+    saved = (runner.SANDBOX_ROOT, goal_mod.SANDBOX_ROOT)
+    runner.SANDBOX_ROOT = goal_mod.SANDBOX_ROOT = root
+    try:
+        yield root
+    finally:
+        runner.SANDBOX_ROOT, goal_mod.SANDBOX_ROOT = saved
+
+
 class _Timeout(Exception):
     pass
 
@@ -129,13 +146,22 @@ def verdict(entry: dict, timeout_s: int = MISSION_TIMEOUT_S) -> dict:
     signal.signal(signal.SIGALRM, _alarm)
     signal.alarm(timeout_s)
     try:
-        with tempfile.TemporaryDirectory(prefix="corpus-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="corpus-") as tmp, _sandbox_at(Path(tmp)):
             run_root = panel_corpus.materialise(entry, Path(tmp))
             # The model's text gets every check, as the goal loop ran them before it appended its own blocks.
             predictions = prediction_quality.prediction_checks(evidence, goal, model_text)
             crashed = sorted({str(c.get("check")) for c in predictions if c.get("name") == "check_error"})
-            found = (contracts.blocking(contracts.check_answer(model_text, evidence, run_root=run_root, goal=goal))
-                     + contracts.blocking(predictions)
+            on_text = (contracts.blocking(contracts.check_answer(model_text, evidence, run_root=run_root, goal=goal))
+                       + contracts.blocking(predictions))
+            if on_text and blocks:
+                # A requirement the person reads met in a code-written block is met (round 20261212-202316 AURATE: the
+                # market's own forecast is stated in the market block, so market_stated failed on the model's text alone).
+                # A check blocks only when it fails on the delivered text too.
+                delivered_text = (contracts.blocking(contracts.check_answer(text, evidence, run_root=run_root, goal=goal))
+                                  + contracts.blocking(prediction_quality.prediction_checks(evidence, goal, text)))
+                still = {c.get("name") for c in delivered_text}
+                on_text = [c for c in on_text if c.get("name") in still]
+            found = (on_text
                      + contracts.blocking(goal_mod.horizon_checks(goal, evidence, today))
                      + contracts.blocking(contracts.check_evidence(evidence, run_root=run_root)))
             unsupported = grounding.unverified(model_text, evidence + pages, goal, today)

@@ -1352,3 +1352,32 @@ Evaluator authority (architecture review epic 3; the owner chose a replay over t
   in the goal loop. A mission that times out in the parallel pass is checked again alone with four times the limit.
 
 Gate: 4,834 passed, 6 skipped; corpus check PASS on 109 missions. Reports from this session did not consult AXION SharePoint.
+
+## Rounds 20261212-202316, 212535 and 220954; evaluator.v16 released
+
+- 202316 on f4760b6: 4 of 4 (AURATE 40 minutes, EPL 62, GOLD 40, SPX 51).
+- 212535 on 2dc7e80: 3 of 4. AURATE ended partial on a stall. Its commodities researcher (a10) guessed an RBA speech address
+  (speech-2026-11-18.html) that answered HTTP 404. The lead cited it in a driver_map finding, and the refusal told it to
+  "fetch the page first", which the fetch guard refuses for an address that already answered 404. The lead alternated between
+  the two refusals (plans 30 to 39) until the stall rule ended the mission. Repair: `driver_evidence_refusal` names every
+  cited address a fetch of the mission failed on (`failed_addresses`, sub-agents included) as one that cannot be cited, says
+  to cite a returned source or leave the finding out, and no longer gives the fetch advice when every loose finding cites a
+  failed address.
+- 220954 on 2dc7e80: 4 of 4 (AURATE 34 minutes, EPL 24, GOLD 33, SPX 52); all four clean on every corpus check.
+
+Corpus check repairs found by this gate:
+
+- The figure check reads saved scan dates from `sandbox.runner.SANDBOX_ROOT` without being given a folder. Once the panel
+  loop cleaned round 192749's live folder, GOLD lost three break dates. A verdict now points both sandbox roots at the
+  mission's restored files and restores them afterwards.
+- A requirement met in a code-written block no longer blocks. Round 202316 AURATE states the market's forecast in the market
+  block, so `market_stated` failed on the model's text alone. A check on the model text blocks only when it also fails on the
+  delivered text. Three verdicts changed (174739 AURATE members_stated, 202316 AURATE market_stated, 212535 AURATE
+  calibration_stated): each is a requirement the delivered answer meets in a code-written block.
+
+Evaluator: the owner released evaluator.v16 after the reviewed replay. `prompts.CURRENT["evaluator"]` is v16 from this
+commit, so the next round started after it is the first under v16. Its refusals and partials will be compared with today's
+v15 rounds.
+
+Gate: 4,838 passed, 6 skipped; corpus check PASS on 117 missions, plus 4 added from round 220954, all clean. Reports from
+this session did not consult AXION SharePoint.

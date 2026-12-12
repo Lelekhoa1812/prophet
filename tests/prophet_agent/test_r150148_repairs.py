@@ -99,7 +99,7 @@ def test_d_market_sentence_is_written_from_stored_figures():
 
 def test_e_evaluator_accepts_rounding_and_counts_the_horizon_from_today():
     text = current("evaluator").text
-    assert current("evaluator").version == "evaluator.v15"
+    assert current("evaluator").version in ("evaluator.v15", "evaluator.v16")   # v16 keeps both rules
     assert "Rounding." in text and "2.877" in text and "25 steps" in text
 
 

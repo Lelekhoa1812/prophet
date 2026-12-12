@@ -1,5 +1,5 @@
 {
- "check_set": "bfe7da6a0511",
+ "check_set": "041d1cea6ab2",
  "missions": {
   "20261205-150339/AURATE": {
    "stored": "partial",
@@ -1110,8 +1110,7 @@
   "20261212-174739/AURATE": {
    "stored": "partial",
    "blocking": [
-    "market_probability_traced",
-    "members_stated"
+    "market_probability_traced"
    ],
    "unsupported": [],
    "delivered": []
@@ -1179,6 +1178,83 @@
    "delivered": []
   },
   "20261212-192749/SPX": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261212-202316/AURATE": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261212-202316/EPL": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261212-202316/GOLD": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261212-202316/SPX": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261212-212535/AURATE": {
+   "stored": "partial",
+   "blocking": [
+    "driver_claims_match_scan",
+    "fundamentals_covered",
+    "members_stated",
+    "risk_readings_match"
+   ],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261212-212535/EPL": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261212-212535/GOLD": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261212-212535/SPX": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261212-220954/AURATE": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261212-220954/EPL": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261212-220954/GOLD": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261212-220954/SPX": {
    "stored": "met",
    "blocking": [],
    "unsupported": [],

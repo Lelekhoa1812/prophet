@@ -151,3 +151,12 @@ def test_a_mission_that_timed_out_is_checked_again_alone(monkeypatch, tmp_path):
     monkeypatch.setattr(corpus_check, "verdict", fake)
     assert corpus_check.run([path], workers=1) == {"r1/GOLD": {"blocking": []}}
     assert calls == [corpus_check.MISSION_TIMEOUT_S, corpus_check.MISSION_TIMEOUT_S * 4]
+
+
+def test_the_checks_read_the_restored_sandbox_and_the_live_one_comes_back(tmp_path):
+    from prophet_agent.runtime import goal as goal_mod
+    from prophet_agent.sandbox import runner
+    live = (runner.SANDBOX_ROOT, goal_mod.SANDBOX_ROOT)
+    with corpus_check._sandbox_at(tmp_path):
+        assert runner.SANDBOX_ROOT == tmp_path and goal_mod.SANDBOX_ROOT == tmp_path
+    assert (runner.SANDBOX_ROOT, goal_mod.SANDBOX_ROOT) == live

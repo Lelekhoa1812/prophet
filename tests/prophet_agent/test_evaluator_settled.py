@@ -56,6 +56,7 @@ def test_a_check_that_raises_settles_nothing(monkeypatch):
     assert "check_answer" not in goal.settled_facts("No figures here.", [], "", None)
 
 
-def test_the_panel_keeps_v15_until_the_replay_is_reviewed():
-    assert prompts.CURRENT["evaluator"] == "evaluator.v15"
-    assert not goal.evaluator_reads_settled()
+def test_v16_is_current_after_the_reviewed_replay():
+    # Released by the owner on 2026-12-12 after the replay over 33 kept finishes (Mission 18 log).
+    assert prompts.CURRENT["evaluator"] == "evaluator.v16"
+    assert goal.evaluator_reads_settled()

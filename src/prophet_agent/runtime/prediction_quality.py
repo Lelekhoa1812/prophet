@@ -3219,10 +3219,42 @@ def driver_evidence_refusal(findings: Any, history: Any) -> str | None:
              and not _finding_traced(str(f.get("evidence")), texts, history)]
     if not loose:
         return None
+    failed = failed_addresses(history)
+    dead = []
+    for f in loose:
+        for url in re.findall(r"https?://[^\s\"'<>)\]]+", str(f.get("evidence") or "")):
+            note = failed.get(url.rstrip(".,;/"))
+            if note and url not in [d[0] for d in dead]:
+                dead.append((url.rstrip(".,;"), note))
+    # Round 20261212-212535 (AURATE): a researcher guessed an RBA speech address that answered HTTP 404, the lead cited it, and
+    # this refusal told it to fetch the page first, which the fetch guard refuses for a dead address. The lead alternated
+    # between the two refusals until the stall rule ended the mission partial. An address that failed is named as one that
+    # cannot be cited, and the way out is a returned source or leaving the finding out.
+    gone = ("" if not dead else " " + "; ".join(f"{u} cannot be cited: it {n} in this mission and is not fetched again"
+                                                 for u, n in dead[:3])
+            + ". Cite a source below for that family instead, or leave the finding out of this record.")
     return (f"{len(loose)} finding{'s' if len(loose) > 1 else ''} cite{'' if len(loose) > 1 else 's'} evidence no call of this "
             "mission printed: " + "; ".join(f"{str(f.get('family'))[:40]} ({str(f.get('evidence'))[:80]})" for f in loose[:4])
-            + ". Record only sources a call of this mission returned: fetch the page first (web_fetch or download_web_data), then "
-            "cite its URL. Sources this mission returned: " + returned_sources(history))
+            + "." + gone + (" Record only sources a call of this mission returned: fetch the page first (web_fetch or "
+                            "download_web_data), then cite its URL." if len(dead) < len(loose) else "")
+            + " Sources this mission returned: " + returned_sources(history))
+
+
+def failed_addresses(history: Any) -> dict[str, str]:
+    """Addresses a fetch of this mission (sub-agents included) failed on, without a trailing slash, with what happened
+    ("answered HTTP 404"). Read from stored results only, so a replay names the same ones."""
+    out: dict[str, str] = {}
+    for h in _flatten(history):
+        if h.get("kind") != "tool" or h.get("tool") not in ("web_fetch", "download_web_data"):
+            continue
+        url = str((h.get("args") or {}).get("url") or "").rstrip("/") if isinstance(h.get("args"), dict) else ""
+        if not url:
+            continue
+        res = h.get("full") if isinstance(h.get("full"), dict) else h.get("result")
+        text = str(h.get("error") or "") + " " + (str(res.get("note") or "") if isinstance(res, dict) and res.get("ok") is False else "")
+        if m := re.search(r"HTTP (4\d\d|5\d\d)", text):
+            out.setdefault(url, f"answered HTTP {m.group(1)}")
+    return out
 
 
 def scenario_evidence_refusal(scenarios: list, history: Any) -> str | None:
