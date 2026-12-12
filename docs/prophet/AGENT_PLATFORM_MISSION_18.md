@@ -1265,3 +1265,27 @@ contradicted two rules the deterministic layer owns, and the run reached the end
 override: it is the evaluator-authority item of the architecture review of 2026-12-12 (the evaluator is to receive the
 deterministic verdicts as settled facts and judge only what no check covers). Reports from this session did not consult AXION
 SharePoint.
+
+## Panel corpus (architecture review epic 1, chosen by the owner 2026-12-12)
+
+The architecture review of 2026-12-12 (`ARCHITECTURE_REVIEW_20261212.md`, plan in `plan_20261212_architecture/`) found that 25
+of the 49 fixes since 2026-12-10 repaired a check that blocked a correct answer, each tested against one hand-written sentence,
+while the panel loop deleted the answers that would show the effect. The owner chose to build the corpus first.
+
+- `prophet_agent.panel_corpus` keeps each panel mission as `data/panel_corpus/<round>/<key>.json.gz`: the mission as the API
+  returned it, the panel record, the commit the API served, and the sandbox folders its tool results name (small files whole;
+  Python sources and files over 2 MB listed by size and sha256). Key-shaped strings are redacted; archiving is idempotent.
+  Seeded from every stored mission: 101 missions, 113 MB.
+- `research_panel.py` keeps its round at the end of each round, before the panel loop can clean it (it is started afresh each
+  round, so no loop restart is needed). Round 20261212-183947 started before the hook and is seeded by hand.
+- `prophet_agent.corpus_check` re-runs check_answer, prediction_checks, horizon_checks, check_evidence and the figure check over
+  every kept mission (8 workers, 145-177 s) and compares with `tests/prophet_agent/corpus_expectations.json`; it runs in
+  `scripts/check.sh` after pytest. Two runs gave identical verdicts. New rounds join by a reviewed `--add-new`.
+- Baseline (measured): 73 of 74 stored met answers are blocked today. Causes: sandbox folders deleted before the corpus existed
+  (analysis_ledger and deliverable_exists, 52), checks added after 6 December (driver_transmission 71, fundamentals_covered 48),
+  and the delivered text. Of the three answers verified in round 20261212-174739, SPX fails on its code-written market block
+  (7,181 and 7,557; answer_market_range_matches_benchmark) and GOLD on its code-written driver table (a truncated cell read as a
+  horizon total; "$635 billion" of debt read as an unsupported figure). These blocks are appended after the checks run, which
+  is the next epic (check the delivered text).
+
+Gate: 4,816 passed, 6 skipped; corpus check PASS on 101 missions. Reports from this session did not consult AXION SharePoint.

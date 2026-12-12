@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import re
 import argparse
+import subprocess
 import collections
 import json
 import sys
@@ -275,6 +276,23 @@ def _health_total(rows: list) -> dict:
     return total
 
 
+def _keep(out_root: Path) -> None:
+    """Keep the round in the panel corpus (data/panel_corpus) before the panel loop cleans it. The owner chose (2026-12-12)
+    to keep every panel mission so every check change can be measured against real answers. The commit is the one the API
+    served the round from (data/apiwt, where the panel loop pins it). A failure is printed into the round log and does not
+    fail the round: the round's own record stands without its corpus copy."""
+    try:
+        sys.path.insert(0, str(ROOT / "src"))
+        from prophet_agent import panel_corpus
+        api_tree = ROOT / "data" / "apiwt"
+        sha = subprocess.run(["git", "-C", str(api_tree), "rev-parse", "HEAD"], capture_output=True, text=True,
+                             timeout=30).stdout.strip() if (api_tree / ".git").exists() else ""
+        kept = panel_corpus.archive_round(out_root, sha or None)
+        print(f"kept {len(kept)} missions of {out_root.name} in the panel corpus")
+    except Exception as exc:  # noqa: BLE001 - the round's record stands without its corpus copy; the log says why
+        print(f"the panel corpus could not keep {out_root.name}: {type(exc).__name__}: {exc}")
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Run the Mission 9 open research panel over the local API.")
     parser.add_argument("keys", nargs="*", help=f"mission keys (default: all but {', '.join(SKIPPED_BY_DEFAULT)}): {', '.join(PANEL)}")
@@ -297,6 +315,7 @@ def main(argv: list[str]) -> int:
                "subagent_health": _health_total([r.get("subagent_health") for r in records])}
     (out_root / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(summary, indent=2, ensure_ascii=False))
+    _keep(out_root)
     return 0
 
 

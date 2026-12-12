@@ -1,0 +1,1045 @@
+{
+ "check_set": "490741a75061",
+ "missions": {
+  "20261205-150339/AURATE": {
+   "stored": "partial",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261205-150339/EPL": {
+   "stored": "partial",
+   "blocking": [
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261205-150339/GOLD": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission",
+    "market_probability_traced",
+    "market_stated",
+    "risk_readings_match"
+   ],
+   "unsupported": []
+  },
+  "20261205-150339/SPX": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "market_probability_traced"
+   ],
+   "unsupported": []
+  },
+  "20261205-154812/AURATE": {
+   "stored": "partial",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261205-154812/EPL": {
+   "stored": "met",
+   "blocking": [
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261205-154812/GOLD": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "market_probability_traced",
+    "market_stated"
+   ],
+   "unsupported": []
+  },
+  "20261205-154812/SPX": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261205-162242/AURATE": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261205-162242/EPL": {
+   "stored": "met",
+   "blocking": [
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261205-162242/GOLD": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "answer_band_coverage_matches_report",
+    "answer_market_price",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261205-162242/SPX": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261205-175037/SPX": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission"
+   ],
+   "unsupported": []
+  },
+  "20261205-184915/AURATE": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "fundamentals_covered",
+    "market_probability_traced"
+   ],
+   "unsupported": []
+  },
+  "20261205-184915/EPL": {
+   "stored": "met",
+   "blocking": [
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261205-184915/GOLD": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "market_probability_traced"
+   ],
+   "unsupported": []
+  },
+  "20261205-184915/SPX": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "fundamentals_covered",
+    "market_probability_traced"
+   ],
+   "unsupported": []
+  },
+  "20261205-195937/AURATE": {
+   "stored": "partial",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "fundamentals_covered",
+    "market_probability_traced",
+    "model_probability_traced"
+   ],
+   "unsupported": []
+  },
+  "20261205-195937/EPL": {
+   "stored": "met",
+   "blocking": [
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261205-195937/GOLD": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission"
+   ],
+   "unsupported": []
+  },
+  "20261205-195937/SPX": {
+   "stored": "partial",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261205-204036/AURATE": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "fundamentals_covered",
+    "market_probability_traced"
+   ],
+   "unsupported": []
+  },
+  "20261205-204036/EPL": {
+   "stored": "met",
+   "blocking": [
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": [
+    "6.84"
+   ]
+  },
+  "20261205-204036/GOLD": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "market_stated"
+   ],
+   "unsupported": []
+  },
+  "20261205-204036/SPX": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261205-215613/AURATE": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261205-215613/EPL": {
+   "stored": "met",
+   "blocking": [
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261205-215613/GOLD": {
+   "stored": "partial",
+   "blocking": [],
+   "unsupported": []
+  },
+  "20261205-215613/SPX": {
+   "stored": "partial",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission",
+    "market_probability_traced",
+    "scenarios_traced"
+   ],
+   "unsupported": []
+  },
+  "20261205-224512/AURATE": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "answer_band_coverage_matches_report",
+    "deliverable_exists",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261205-224512/EPL": {
+   "stored": "partial",
+   "blocking": [
+    "answer_market_price",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261205-224512/GOLD": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission"
+   ],
+   "unsupported": []
+  },
+  "20261205-224512/SPX": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission"
+   ],
+   "unsupported": []
+  },
+  "20261205-231443/AURATE": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission",
+    "market_probability_traced"
+   ],
+   "unsupported": []
+  },
+  "20261205-231443/EPL": {
+   "stored": "met",
+   "blocking": [
+    "answer_scores_match",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261205-231443/GOLD": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "members_stated"
+   ],
+   "unsupported": []
+  },
+  "20261205-231443/SPX": {
+   "stored": "partial",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission",
+    "fundamentals_covered",
+    "market_probability_traced",
+    "market_stated"
+   ],
+   "unsupported": [
+    "109.9"
+   ]
+  },
+  "20261206-001704/AURATE": {
+   "stored": "partial",
+   "blocking": [
+    "analysis_ledger",
+    "answer_causes_cited",
+    "deliverable_exists",
+    "driver_transmission",
+    "fundamentals_covered",
+    "market_probability_traced"
+   ],
+   "unsupported": []
+  },
+  "20261206-001704/EPL": {
+   "stored": "met",
+   "blocking": [
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-001704/GOLD": {
+   "stored": "partial",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "fundamentals_covered",
+    "market_probability_traced",
+    "risk_stated"
+   ],
+   "unsupported": []
+  },
+  "20261206-001704/SPX": {
+   "stored": "partial",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission",
+    "fundamentals_covered",
+    "risk_stated",
+    "scenarios_traced"
+   ],
+   "unsupported": []
+  },
+  "20261206-005805/AURATE": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission",
+    "fundamentals_covered",
+    "market_probability_traced"
+   ],
+   "unsupported": []
+  },
+  "20261206-005805/EPL": {
+   "stored": "partial",
+   "blocking": [
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": [
+    "435.3M"
+   ]
+  },
+  "20261206-005805/GOLD": {
+   "stored": "partial",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "market_probability_traced"
+   ],
+   "unsupported": []
+  },
+  "20261206-005805/SPX": {
+   "stored": "partial",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission",
+    "market_probability_traced"
+   ],
+   "unsupported": [
+    "1.18"
+   ]
+  },
+  "20261206-015547/AURATE": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-015547/EPL": {
+   "stored": "met",
+   "blocking": [
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-015547/GOLD": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "market_probability_traced"
+   ],
+   "unsupported": []
+  },
+  "20261206-015547/SPX": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission"
+   ],
+   "unsupported": []
+  },
+  "20261206-025752/AURATE": {
+   "stored": "partial",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "fundamentals_covered",
+    "market_probability_traced",
+    "market_stated"
+   ],
+   "unsupported": []
+  },
+  "20261206-025752/EPL": {
+   "stored": "met",
+   "blocking": [
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-025752/GOLD": {
+   "stored": "partial",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "market_probability_traced"
+   ],
+   "unsupported": []
+  },
+  "20261206-025752/SPX": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-040201/AURATE": {
+   "stored": "partial",
+   "blocking": [
+    "analysis_ledger",
+    "answer_causes_cited",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "fundamentals_covered",
+    "market_stated",
+    "release_figures_match_calendar"
+   ],
+   "unsupported": []
+  },
+  "20261206-040201/EPL": {
+   "stored": "met",
+   "blocking": [
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-040201/GOLD": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission"
+   ],
+   "unsupported": []
+  },
+  "20261206-040201/SPX": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission"
+   ],
+   "unsupported": []
+  },
+  "20261206-044338/AURATE": {
+   "stored": "partial",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-044338/EPL": {
+   "stored": "met",
+   "blocking": [
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-044338/GOLD": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission"
+   ],
+   "unsupported": []
+  },
+  "20261206-044338/SPX": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "answer_market_range_matches_benchmark",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-052642/AURATE": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-052642/EPL": {
+   "stored": "met",
+   "blocking": [
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-052642/GOLD": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "calibration_stated",
+    "combination_stated",
+    "deliverable_exists",
+    "driver_transmission",
+    "members_stated",
+    "risk_stated"
+   ],
+   "unsupported": []
+  },
+  "20261206-052642/SPX": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-061056/AURATE": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission"
+   ],
+   "unsupported": []
+  },
+  "20261206-061056/EPL": {
+   "stored": "met",
+   "blocking": [
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-061056/GOLD": {
+   "stored": "partial",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "market_probability_traced",
+    "risk_readings_match"
+   ],
+   "unsupported": [
+    "2,900"
+   ]
+  },
+  "20261206-061056/SPX": {
+   "stored": "partial",
+   "blocking": [
+    "analysis_ledger",
+    "answer_market_price",
+    "deliverable_exists",
+    "driver_transmission"
+   ],
+   "unsupported": []
+  },
+  "20261206-064106/AURATE": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "answer_band_coverage_matches_report",
+    "calibration_stated",
+    "deliverable_exists",
+    "driver_transmission"
+   ],
+   "unsupported": []
+  },
+  "20261206-064106/EPL": {
+   "stored": "met",
+   "blocking": [
+    "answer_scores_match",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-064106/GOLD": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "fundamentals_covered",
+    "members_stated"
+   ],
+   "unsupported": []
+  },
+  "20261206-064106/SPX": {
+   "stored": "partial",
+   "blocking": [
+    "analysis_ledger",
+    "answer_causes_cited",
+    "answer_market_price",
+    "deliverable_exists",
+    "driver_transmission",
+    "fundamentals_covered",
+    "market_probability_traced"
+   ],
+   "unsupported": [
+    "18.7%"
+   ]
+  },
+  "20261206-072851/AURATE": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission",
+    "fundamentals_covered",
+    "market_stated",
+    "members_stated"
+   ],
+   "unsupported": []
+  },
+  "20261206-072851/EPL": {
+   "stored": "partial",
+   "blocking": [
+    "answer_sports_settings_match",
+    "answer_team_probability",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": [
+    "0.35",
+    "28.4%",
+    "48.3",
+    "52.1",
+    "58.4"
+   ]
+  },
+  "20261206-072851/GOLD": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission"
+   ],
+   "unsupported": []
+  },
+  "20261206-072851/SPX": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-080235/AURATE": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-080235/EPL": {
+   "stored": "partial",
+   "blocking": [
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-080235/GOLD": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission"
+   ],
+   "unsupported": []
+  },
+  "20261206-080235/SPX": {
+   "stored": "partial",
+   "blocking": [],
+   "unsupported": []
+  },
+  "20261206-083521/AURATE": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "calibration_stated",
+    "combination_stated",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "fundamentals_covered",
+    "members_stated",
+    "release_figures_match_calendar",
+    "scenarios_traced"
+   ],
+   "unsupported": []
+  },
+  "20261206-083521/EPL": {
+   "stored": "met",
+   "blocking": [
+    "driver_transmission",
+    "fundamentals_covered",
+    "league_backtest_stated"
+   ],
+   "unsupported": []
+  },
+  "20261206-083521/GOLD": {
+   "stored": "partial",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "market_stated"
+   ],
+   "unsupported": []
+  },
+  "20261206-083521/SPX": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-090907/AURATE": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "fundamentals_covered",
+    "market_stated",
+    "members_stated"
+   ],
+   "unsupported": []
+  },
+  "20261206-090907/EPL": {
+   "stored": "met",
+   "blocking": [
+    "driver_transmission",
+    "fundamentals_covered",
+    "league_backtest_stated"
+   ],
+   "unsupported": []
+  },
+  "20261206-090907/GOLD": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "market_stated"
+   ],
+   "unsupported": []
+  },
+  "20261206-090907/SPX": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "answer_measures_match",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-093835/AURATE": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-093835/EPL": {
+   "stored": "met",
+   "blocking": [
+    "answer_scores_match",
+    "driver_transmission",
+    "fundamentals_covered",
+    "league_backtest_stated"
+   ],
+   "unsupported": []
+  },
+  "20261206-093835/GOLD": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission"
+   ],
+   "unsupported": []
+  },
+  "20261206-093835/SPX": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-104335/AURATE": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-104335/EPL": {
+   "stored": "met",
+   "blocking": [
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-104335/GOLD": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "deliverable_exists",
+    "driver_claims_match_scan",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261206-104335/SPX": {
+   "stored": "met",
+   "blocking": [
+    "analysis_ledger",
+    "answer_market_range_matches_benchmark",
+    "deliverable_exists",
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": []
+  },
+  "20261212-174739/AURATE": {
+   "stored": "partial",
+   "blocking": [
+    "market_probability_traced"
+   ],
+   "unsupported": []
+  },
+  "20261212-174739/EPL": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": []
+  },
+  "20261212-174739/GOLD": {
+   "stored": "met",
+   "blocking": [
+    "answer_total_withheld"
+   ],
+   "unsupported": [
+    "635"
+   ]
+  },
+  "20261212-174739/SPX": {
+   "stored": "met",
+   "blocking": [
+    "answer_market_range_matches_benchmark"
+   ],
+   "unsupported": [
+    "7,181",
+    "7,557"
+   ]
+  }
+ }
+}
