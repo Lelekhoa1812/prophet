@@ -54,7 +54,7 @@ def test_the_planner_names_appear_with_their_real_keywords():
     text = catalogue.build_catalogue()
     assert "ps.hampel(x, window=7, n_sigmas=3.0, causal=True) -> (ndarray,dict)" in text
     assert "sc.scan(df, time_col, value_col, entity_cols=None, freq=None, max_entities=200) -> dict" in text
-    assert "pl.save_series(series=None, path='out/series.json', *, freq=None, covariates=None, name=None, provenance=None, dates=None, values=None, measure=None, unit=None) -> str" in text
+    assert "pl.save_series(series=None, path='out/series.json', *, freq=None, covariates=None, name=None, provenance=None, dates=None, values=None, measure=None, unit=None, value=None, time=None, **aliases) -> str" in text  # value=/time= name a frame's columns (round 20261213-035815)
     assert "ps.Ledger()" in text and "entries" in text
 
 

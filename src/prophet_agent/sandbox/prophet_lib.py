@@ -1331,7 +1331,8 @@ def _frame_to_series(df: pd.DataFrame) -> pd.Series:
 def save_series(series: pd.Series | list[float] | dict[str, Any] | None = None, path: str = "out/series.json", *,
                 freq: str | None = None, covariates: dict[str, Any] | None = None, name: str | None = None,
                 provenance: dict[str, Any] | None = None, dates: Any = None, values: Any = None,
-                measure: str | None = None, unit: str | None = None) -> str:
+                measure: str | None = None, unit: str | None = None, value: str | None = None,
+                time: str | None = None, **aliases: str) -> str:
     """Write series for the forecast tools: a list, a Series (its dates are kept for charts) or a dict of named ones.
 
     ``name`` labels one series (a list or a Series); load_series returns it with that name. It cannot be combined with a
@@ -1363,6 +1364,29 @@ def save_series(series: pd.Series | list[float] | dict[str, Any] | None = None, 
     elif measure or unit:
         print("note: measure= and unit= describe the series in its provenance block; they were not saved because no provenance= "
               "was given. Add provenance={'origin': ..., 'source_name': ..., 'sources': [...]} to keep them.")
+    # Round 20261213-035815 (AURATE): save_series(df, value='FIRMMCRT', time='date') died on an unexpected keyword, the planner
+    # tried value_col=/time_col= next, and the stall rule ended the mission. A frame's value and date columns may be named.
+    unknown = sorted(set(aliases) - {"value_col", "column", "time_col", "date_col"})
+    if unknown:
+        raise TypeError(f"save_series() got an unexpected keyword argument {unknown[0]!r}; name a frame's columns with "
+                        "value='<value column>' and time='<date column>'")
+    col = value or aliases.get("value_col") or aliases.get("column")
+    when = time or aliases.get("time_col") or aliases.get("date_col")
+    if col is not None or when is not None:
+        if not isinstance(series, pd.DataFrame):
+            raise ValueError("value=/time= name the columns of a DataFrame; pass the frame first: "
+                             "pl.save_series(df, 'out/series.json', value='<value column>', time='<date column>')")
+        missing = [c for c in (col, when) if c is not None and c not in series.columns]
+        if missing:
+            raise ValueError(f"{', '.join(map(repr, missing))} not a column of the frame; its columns are "
+                             f"{list(map(str, series.columns))[:12]}")
+        frame = series.set_index(when) if when is not None else series
+        if col is None:
+            series = _frame_to_series(frame)
+        else:
+            series = frame[col]
+            if when is not None:
+                series = series.set_axis(pd.to_datetime(frame.index))
     if isinstance(series, pd.DataFrame):
         series = _frame_to_series(series)
     elif isinstance(series, dict):

@@ -938,9 +938,13 @@ _NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
 # ends a date (after -, /, . or :) is a day, not a count.
 # Round 20261211-081915 (SPX): "four level shifts (...) and one variance regime change" was read as one level shift. A change in
 # variance or volatility is a different scan finding, so a count of those is not a count of level shifts.
+# Round 20261213-074406 (AURATE): "9 entries covering level shifts, regime changes and scenario shifts" (ledger hypotheses) was
+# read as nine level shifts. A count of entries, records, tests or findings about shifts counts those, not the shifts.
 _SHIFT_COUNT = re.compile(r"(?<![-/.:\d])\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\s+"
                           r"(?:(?!of\b|the\b|these\b|those\b|which\b|or\b|and\b|variance\b|volatility\b|vol\b|"
-                          r"dispersion\b|seasonal\w*\b)[a-z-]+\s+){0,2}?"
+                          r"dispersion\b|seasonal\w*\b|entr(?:y|ies)\b|items?\b|records?\b|hypothes[ie]s\b|tests?\b|"
+                          r"rows?\b|lines?\b|notes?\b|findings?\b|decisions?\b|covering\b|including\b|about\b|on\b)"
+                          r"[a-z-]+\s+){0,2}?"
                           r"(?:level[- ]shifts?|regime shifts?|regime changes?|structural breaks?|breaks?|changepoints?)\b", re.I)
 
 

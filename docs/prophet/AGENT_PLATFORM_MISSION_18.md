@@ -1420,3 +1420,27 @@ Gate: 4,844 passed, 6 skipped; corpus check PASS on 121 missions. Reports from t
 - First rounds on v16 (021555 to 074406, 8 rounds): 28 of 32 verified. The four partials are diagnosed in the next entry.
 
 Gate: 4,835 passed, 6 skipped; corpus check PASS on 121 missions. Reports from this session did not consult AXION SharePoint.
+
+## Partials of the first v16 rounds (035815 and 074406); rounds to 083516
+
+Nine rounds on v16 (021555 to 083516): 32 of 36 verified. The four partials:
+
+- 035815 AURATE (stalled): `save_series(df, value='FIRMMCRT', time='date')` died on an unexpected keyword, the planner tried
+  `value_col=`/`time_col=` next, and the stall rule ended the mission. `save_series` now takes a frame's value and date
+  columns as `value=`/`time=` (with `value_col`, `column`, `time_col`, `date_col` accepted as aliases). An unknown name is
+  refused with the columns, and any other keyword with the hint. The aliases go through `**aliases`, so the generated sandbox
+  catalogue stays under its budget.
+- 035815 SPX (`answer_scores_match`): "based on NFCI reading -0.422 with positive Brier skill" (written with an en dash) read
+  the index reading as a Brier score of 0.422. A decimal introduced as a reading or an index level is that reading. A Brier
+  score no call stored still blocks.
+- 074406 AURATE (`answer_shift_count_matches`): "9 entries covering level shifts, regime changes and scenario shifts" (the
+  ledger's hypotheses) read as nine level shifts against the scan's four. A count of entries, records, tests or findings
+  about shifts is not a shift count.
+- 074406 GOLD: a correct block. A scenario labelled market at 0.25 cited Kalshi "Above 4.25%: 76.0%", and the answer gave an
+  outlier share of 2.1% the scan never measured (it measured 0.0%, 3.1%, 5.3% and 12.8%). Both checks stand.
+
+The corpus re-check now passes the two repaired answers. The 36 missions of rounds 021555 to 083516 are in the expectations
+file. One delivered answer is flagged for follow-up: 045056 SPX (met) has an unsupported date (2027-05-05) and a code-written
+view block that fails `answer_market_range_matches_benchmark`.
+
+Gate: 4,845 passed, 6 skipped; corpus check PASS. Reports from this session did not consult AXION SharePoint.

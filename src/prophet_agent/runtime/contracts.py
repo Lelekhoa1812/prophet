@@ -4038,6 +4038,8 @@ def _stored_scores(obs: list) -> dict[str, list[float]]:
 
 
 _R_SQUARED = re.compile(r"(?:\br\s?\u00b2|\br\s?\^\s?2|\br2\b|\br-squared|\bcorrelation|\bcorr\.?)\s*(?:of\s+|=\s*|:\s*)?$", re.I)
+_READING = re.compile(r"\b(?:reading|reads|read at|readings?\s+of|index(?:\s+level)?|level)\s*(?:of\s+|at\s+|=\s*|:\s*)?"
+                      r"[-\u2013\u2212]?\s*$", re.I)
 _PROB_CLAUSE = re.compile(r"\b(?:probabilit\w*|chance|odds|weight\w*|likelihood|share)\b", re.I)
 
 
@@ -4073,6 +4075,10 @@ def _scores_match(text: str, obs: list) -> list[dict]:
             # Round 20261210-141958 (EPL bae7aab4): a driver-map row "r² 0.62 at 10 matches predicting final 28 ... RPS" read
             # the r² as an RPS score. A decimal introduced as an r-squared or a correlation is that statistic.
             if _R_SQUARED.search(unit[max(0, m.start() - 24):m.start()]):
+                continue
+            # Round 20261213-035815 (SPX): "based on NFCI reading –0.422 with positive Brier skill" read the index reading,
+            # written with an en dash, as a Brier score. A decimal introduced as a reading or an index level is that reading.
+            if _READING.search(unit[max(0, m.start() - 30):m.start()]):
                 continue
             # Round 20261211-054157 (SPX): "11.4% probability (model, NFCI reading -0.422, Brier skill +0.109)" read the NFCI
             # reading as a Brier score because "Brier" came later in the sentence. A score follows its name, or is named after

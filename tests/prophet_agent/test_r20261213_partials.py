@@ -1,0 +1,73 @@
+"""Partials of the first evaluator.v16 rounds (2026-12-13)."""
+import json
+import sys
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from prophet_agent.runtime import contracts, grounding
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src" / "prophet_agent" / "sandbox"))
+import prophet_lib as pl  # noqa: E402
+
+
+# ---- Round 20261213-035815 (AURATE): save_series(df, value='FIRMMCRT', time='date') died on a keyword, then again with
+# value_col/time_col, and the stall rule ended the mission.
+
+FRAME = pd.DataFrame({"date": ["2026-01-31", "2026-02-28", "2026-03-31"], "FIRMMCRT": [4.35, 4.35, 4.10],
+                      "note": ["a", "b", "c"]})
+
+
+@pytest.mark.parametrize("value_kw,time_kw", [("value", "time"), ("value_col", "time_col"), ("column", "date_col")])
+def test_save_series_takes_the_value_and_date_columns_of_a_frame_by_name(tmp_path, value_kw, time_kw):
+    out = tmp_path / "s.json"
+    pl.save_series(FRAME, path=str(out), **{value_kw: "FIRMMCRT", time_kw: "date"}, name="cash")
+    data = json.loads(out.read_text())
+    assert data["series"] == [4.35, 4.35, 4.10]
+    assert data["dates"][0].startswith("2026-01-31")
+
+
+def test_a_column_name_that_is_not_in_the_frame_is_refused_with_the_columns(tmp_path):
+    with pytest.raises(ValueError, match="FIRMMCRT.*not a column|columns"):
+        pl.save_series(FRAME.drop(columns="FIRMMCRT"), path=str(tmp_path / "s.json"), value="FIRMMCRT")
+
+
+def test_a_column_name_without_a_frame_is_refused(tmp_path):
+    with pytest.raises(ValueError, match="DataFrame"):
+        pl.save_series([1.0, 2.0], path=str(tmp_path / "s.json"), value="x")
+
+
+# ---- Round 20261213-035815 (SPX): "Based on NFCI reading –0.422 with positive Brier skill (step 6)" read the NFCI reading,
+# written with an en dash, as a Brier score of 0.422.
+
+def _brier_history():
+    return [{"kind": "tool", "tool": "recession_probability", "result": {"brier_skill": 0.109, "scores": {"brier": 0.162}}}]
+
+
+def test_an_index_reading_before_a_score_name_is_not_a_score():
+    text = "Recession odds 11% (model; based on NFCI reading –0.422 with positive Brier skill, step 6)."
+    assert contracts._scores_match(text, _brier_history()) == []
+
+
+def test_a_score_that_no_call_stored_still_blocks():
+    text = "The model's Brier score was 0.333 over the backtest."
+    got = contracts._scores_match(text, _brier_history())
+    assert got and got[0]["name"] == "answer_scores_match" and not got[0]["ok"]
+
+
+# ---- Round 20261213-074406 (AURATE): "Hypotheses recorded (ledger, step 21): 9 entries covering level shifts, regime
+# changes, scenario shifts" was read as nine level shifts against the scan's four.
+
+def test_a_count_of_ledger_entries_about_shifts_is_not_a_shift_count():
+    text = "Hypotheses recorded (ledger, step 21): 9 entries covering level shifts, regime changes and scenario shifts."
+    assert grounding.claimed_shift_counts(text) == []
+
+
+def test_a_shift_count_with_an_adjective_is_still_read():
+    assert grounding.claimed_shift_counts("The scan found 4 major level shifts.")[0][0] == 4
+
+
+def test_an_unknown_keyword_still_raises_with_the_column_hint(tmp_path):
+    with pytest.raises(TypeError, match="value='<value column>'"):
+        pl.save_series(FRAME, path=str(tmp_path / "s.json"), val="FIRMMCRT")
