@@ -151,3 +151,19 @@ def test_a_dashed_season_is_still_dropped_whole_and_a_longer_span_keeps_its_firs
     from prophet_agent.runtime.grounding import figures
     assert figures("winter 2026–27") == []
     assert figures("the era (1960–68)") == ["1960"]
+
+
+# ---- Round 20261213-172324 (GOLD): a negated item in the middle of a list was read as a denial of the items after it.
+
+def test_a_no_inside_a_list_of_entries_denies_only_its_own_item():
+    from prophet_agent.runtime.grounding import denied_findings
+    text = ("all nine entries were data defects or features (censoring plateau, level shifts, no seasonality, outliers, "
+            "heteroskedasticity, non-stationarity, short history, missing values, interpolation).")
+    assert [t for t, _s, _ in denied_findings(text) if t in ("outliers", "missing", "level_shift")] == []
+
+
+def test_a_real_denial_list_still_denies_every_item():
+    from prophet_agent.runtime.grounding import denied_findings
+    topics = {t for t, _s, _ in denied_findings("The scan found no level shifts, outliers or missing values.")}
+    assert {"level_shift", "outliers", "missing"} <= topics
+    assert "outliers" in {t for t, _s, _ in denied_findings("Nothing unusual: no outliers, level shifts or gaps.")}

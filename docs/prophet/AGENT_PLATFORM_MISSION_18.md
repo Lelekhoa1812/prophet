@@ -1600,3 +1600,19 @@ AXION SharePoint was not consulted.
 - The same round left the Holt-Winters / ARIMA measurement finished; see the section above.
 
 Gate: 4,866 passed, 6 skipped; corpus check PASS over 189 missions, round 162851 added. AXION SharePoint was not consulted.
+
+## Round 172324: a negated list item read as a denial; two genuine refusals
+
+- Round 20261213-172324 on 9bf95cc: 2 of 4 in 50 minutes (EPL, SPX verified).
+- AURATE (`driver_transmission`): genuine, the third time in this series of rounds (095052, 135155, 172324). Two of three
+  families are sized from a cited page (one size, "30", is not in its page's text); the others record "Not quantified in
+  source". The check is right. The recurrence says the planner does not find a printed size for every main driver; a
+  repair belongs in how the driver research is briefed, not in the check (not started).
+- GOLD: `market_probability_traced` is genuine: "Fed holds rates higher for longer" was labelled market at 0.386 while the
+  stored Kalshi contract prices "above 4.25 %" at 77.0 % (Jan) and 89.5 % (Mar). The corpus re-check also showed a false
+  positive that the live stop did not name first: `answer_scan_consistent` read "(censoring plateau, level shifts, no
+  seasonality, outliers, heteroskedasticity, ...)", the ledger's nine entries, as a denial of outliers and missing values.
+  Repair: a "no" that follows a comma in a list negates its own item only (`grounding.denied_findings`). "no level shifts,
+  outliers or missing values" and "Nothing unusual: no outliers, level shifts or gaps" still deny every item (tests).
+- Verdicts added; the corpus check passes. Gate: 4,868 passed, 6 skipped; corpus check PASS over 193 missions. AXION
+  SharePoint was not consulted.

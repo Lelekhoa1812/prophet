@@ -1,5 +1,5 @@
 {
- "check_set": "20900a92748f",
+ "check_set": "40e983003ce5",
  "missions": {
   "20261205-150339/AURATE": {
    "stored": "partial",
@@ -1700,6 +1700,34 @@
    "delivered": []
   },
   "20261213-162851/SPX": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261213-172324/AURATE": {
+   "stored": "partial",
+   "blocking": [
+    "driver_transmission"
+   ],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261213-172324/EPL": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261213-172324/GOLD": {
+   "stored": "partial",
+   "blocking": [
+    "market_probability_traced"
+   ],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261213-172324/SPX": {
    "stored": "met",
    "blocking": [],
    "unsupported": [],

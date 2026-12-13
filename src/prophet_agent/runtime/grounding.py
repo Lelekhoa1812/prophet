@@ -1018,6 +1018,11 @@ def denied_findings(answer: str) -> list[tuple[str, str, bool]]:
             window = rest[:stop.start()] if stop else rest
             if stop and re.match(r"needing|need|requiring", stop.group(0), re.I):
                 continue
+            # Round 20261213-172324 (GOLD): "all nine entries were data defects or features (censoring plateau, level shifts, no
+            # seasonality, outliers, heteroskedasticity, ...)" is a list of the ledger's entries with one negated item, and the
+            # window ran on into "outliers" as a denial. A "no" that follows a comma in a list negates its own item only.
+            if re.search(r",\s*$", unit[:m.start()]) and (cut := re.search(r"[,;]", window)):
+                window = window[:cut.start()]
             after = rest[len(window):]
             for topic, pat in SCAN_TOPICS.items():
                 hit = pat.search(window)
