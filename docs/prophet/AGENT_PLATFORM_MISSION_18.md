@@ -1696,3 +1696,11 @@ AXION SharePoint was not consulted.
   change helped. The dead-page rule (953fe3a) applies from the next round. Watch: `market_probability_traced` stops, lanes ending
   "kept repeating the same step", AURATE minutes.
 - Verdicts added. AXION SharePoint was not consulted.
+
+## Round 202632: 4 of 4 verified (second in a row)
+
+- Round 20261213-202632 on 953fe3a (dead-page rule live): AURATE 49, EPL 35, GOLD 51, SPX 46 minutes, all done_verified.
+- Counted in the stored tool errors: the empty-shell refusal fired twice (AURATE 1, EPL 1); the old same-page refusal 8 times
+  (AURATE 6, EPL 1, SPX 1); the market-label refusal 0. AURATE lanes: 6, of which 2 still ended "kept repeating the same step"
+  (EPL 1 of 7). So the rule fires and the lanes still stall on other pages; two clean rounds are not a measurement of it.
+- Verdicts added. AXION SharePoint was not consulted.
