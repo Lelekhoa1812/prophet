@@ -1752,3 +1752,13 @@ AXION SharePoint was not consulted.
   `test_a_table_cell_taller_than_a_page_is_cut_not_a_failed_build` (failed before, passes now).
 - Gate: 4,875 passed, 6 skipped; corpus PASS over 221 missions. Takes effect from the next round. Verdicts added.
   AXION SharePoint was not consulted.
+
+## Round 014731: 3 of 4; EPL partial on two driver families the lead did not record (no code change)
+
+- Round 20261214-014731 on 8c60b66 (before the report-table fix): AURATE 48, GOLD 44, SPX 63 minutes verified; EPL ran 48
+  minutes and ended `partial_unverified`.
+- EPL: the finish was refused with "driver families with no traced research: management; regulation_finance". Both research
+  lanes (Management; Regulation Finance, plus three more) ended met, so the research was done; the lead recorded one
+  `driver_map` call at step 26 that did not carry those two families, and its finish was then refused five times. The
+  strict gate worked as designed. Seen in 2 of 225 missions (this one and AURATE 20261213-181316), so not acted on.
+- The next round runs on b2c1daa (report-table fix). Verdicts added. AXION SharePoint was not consulted.

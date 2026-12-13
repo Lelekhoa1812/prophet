@@ -1912,6 +1912,32 @@
    "blocking": [],
    "unsupported": [],
    "delivered": []
+  },
+  "20261214-014731/AURATE": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-014731/EPL": {
+   "stored": "partial",
+   "blocking": [
+    "fundamentals_covered"
+   ],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-014731/GOLD": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-014731/SPX": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
   }
  }
 }
