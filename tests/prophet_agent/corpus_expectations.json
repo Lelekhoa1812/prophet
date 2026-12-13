@@ -1577,6 +1577,35 @@
    "blocking": [],
    "unsupported": [],
    "delivered": []
+  },
+  "20261213-125730/AURATE": {
+   "stored": "partial",
+   "blocking": [
+    "answer_causes_cited",
+    "market_probability_traced"
+   ],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261213-125730/EPL": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261213-125730/GOLD": {
+   "stored": "partial",
+   "blocking": [
+    "answer_market_price"
+   ],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261213-125730/SPX": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
   }
  }
 }

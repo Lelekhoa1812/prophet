@@ -1514,3 +1514,17 @@ was not consulted.
 - The corpus re-check now passes the round's EPL entry; verdicts added.
 
 Gate: 4,855 passed, 6 skipped; corpus check PASS over 169 missions. AXION SharePoint was not consulted.
+
+## Round 125730: two genuine refusals
+
+- Round 20261213-125730 on 1f1bcf0: 2 of 4 in 54 minutes; EPL and SPX verified. Both refusals are correct; no repair.
+- AURATE (`market_probability_traced`): a scenario "Labour market deterioration forces early cuts" was labelled market at
+  0.30, citing "implied forwards show cuts priced in". The stored contracts price a February cut at 5.6 % and a March cut
+  at 12.4 %. The owner's rule holds: a market label must match a stored price. The corpus re-check also shows an uncited
+  cause ("genuine policy regime changes (early 1990s easing, GFC cuts, ...)"). The live loop drops such sentences only
+  when it composes a fix, and it stopped on the market label first.
+- GOLD (`answer_market_price`): "Kalshi market shows 77% probability of rate >4.25% at Jan 2027 meeting (implying ~23%
+  chance of cuts)". With the range at 3.75-4.00 % after the 2026-10-28 decision, "above 4.25 %" prices hikes, so its
+  complement is a hold or a cut, not a cut. The check's wording ("an above-rate threshold is not a cut probability")
+  names the error.
+- Verdicts added. AXION SharePoint was not consulted.
