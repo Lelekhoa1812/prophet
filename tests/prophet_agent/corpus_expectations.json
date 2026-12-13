@@ -1,5 +1,5 @@
 {
- "check_set": "7d8307e7a518",
+ "check_set": "054ce536c611",
  "missions": {
   "20261205-150339/AURATE": {
    "stored": "partial",
@@ -1987,6 +1987,135 @@
    "delivered": []
   },
   "20261214-033632/SPX": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-042728/AURATE": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-042728/EPL": {
+   "stored": "partial",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-042728/GOLD": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-042728/SPX": {
+   "stored": "partial",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-051810/AURATE": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-051810/EPL": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-051810/GOLD": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-051810/SPX": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-060629/AURATE": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-060629/EPL": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-060629/GOLD": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-060629/SPX": {
+   "stored": "partial",
+   "blocking": [
+    "market_probability_traced"
+   ],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-072113/AURATE": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-072113/EPL": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-072113/GOLD": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-072113/SPX": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-080614/AURATE": {
+   "stored": "met",
+   "blocking": [
+    "members_stated"
+   ],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-080614/EPL": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-080614/GOLD": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [
+    "2027-01-20",
+    "2027-05-05",
+    "2027-06-16",
+    "2027-11-03"
+   ],
+   "delivered": []
+  },
+  "20261214-080614/SPX": {
    "stored": "met",
    "blocking": [],
    "unsupported": [],

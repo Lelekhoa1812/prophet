@@ -212,3 +212,40 @@ def test_a_tiny_page_that_changes_and_a_page_with_no_length_keep_the_old_rule():
         run2({"url": "https://example.org/x"}, "k")
     with pytest.raises(ValueError, match="same page"):
         run2({"url": "https://example.org/x"}, "k")
+
+
+# ---- Rounds 20261214-004445 and 20261214-042728 (SPX): `.get('values', [])[-1]` on a save_series file returned an empty list
+# and raised IndexError, which carried no hint; the same cell was re-sent four times and the stall rule ended the mission.
+
+def test_an_empty_get_values_index_error_gets_the_series_shape_hint():
+    from prophet_agent.tools.sandbox_tool import SERIES_SHAPE_HINT, _error_hint
+    err = ("Traceback (most recent call last):\n  File \"program.py\", line 24, in <module>\n"
+           "    print(f'  Last value: {series_data.get(\"values\", [])[-1]}')\n"
+           "                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^\nIndexError: list index out of range\n")
+    assert _error_hint({"stderr": err, "stdout": ""}) == SERIES_SHAPE_HINT
+    err2 = "    data.get('dates', [])[0]\nIndexError: list index out of range\n"
+    assert _error_hint({"stderr": err2, "stdout": ""}) == SERIES_SHAPE_HINT
+
+
+def test_an_unrelated_index_error_gets_no_series_hint():
+    from prophet_agent.tools.sandbox_tool import _error_hint
+    assert _error_hint({"stderr": "    rows[5]\nIndexError: list index out of range\n", "stdout": ""}) is None
+
+
+# ---- Round 20261214-042728 (EPL): an answer that says the xG weight was set to 0 was blocked as claiming xG was used.
+
+def _sim_without_xg():
+    return [{"kind": "tool", "tool": "simulate_season",
+             "result": {"ok": True, "settings": {"signals": {"xg": 0, "market": 512, "market_fixtures": 0}}}}]
+
+
+def test_an_xg_weight_set_to_zero_is_not_a_claim_of_use():
+    from prophet_agent.runtime import prediction_quality as pq
+    text = "- xG weight: set to 0 because neither history file carries HxG/AxG."
+    assert pq.check_league_claims(text, _sim_without_xg()) is None
+
+
+def test_a_claim_that_the_ratings_used_xg_still_blocks():
+    from prophet_agent.runtime import prediction_quality as pq
+    got = pq.check_league_claims("The ratings use xG weighted with results.", _sim_without_xg())
+    assert got and not got["ok"]

@@ -1779,3 +1779,25 @@ AXION SharePoint was not consulted.
   GPR", so the strict size check refused them. This is the same family of stop as round 181316 (research pages that carry
   no figure), not a stall. The open item "driver-sizing briefing for AURATE" is the lever; it needs the owner's decision.
 - Verdicts added. AXION SharePoint was not consulted.
+
+## Rounds 042728 to 080614 and the AURATE decision (owner: "Brief lanes to find a sized page")
+
+- Five rounds ran while the AURATE question was open: 042728 (EPL, SPX partial), 051810 4 of 4, 060629 (SPX partial),
+  072113 4 of 4, 080614 4 of 4 (EPL 11.8 minutes). AURATE has been verified in the six rounds after 033632 (28 to 36 minutes).
+- AURATE sizing: the sizing researcher already fires (`auto: sizing` in 033632, 135155, 172324) and still ended partial when
+  the pages print no figure; policy_rate families without a size search (sentiment, fiscal_policy, activity, market_pricing,
+  financial_conditions, external_trade) get none. With six clean rounds since, I did not change the briefing text: the
+  owner's choice stands as the next change if AURATE partials return; nothing in this batch touches it.
+- SPX 042728 and 004445 (same stop): `json.load(...).get('values', [])[-1]` on a series file returned an empty list and
+  raised IndexError, so the existing KeyError hint (`SERIES_SHAPE_HINT`) never fired; the cell was re-sent until the stall
+  rule ended the mission. `_error_hint` now fires on an IndexError whose traceback line reads `.get('values'|'dates'|'series')`.
+  Tests: `test_an_empty_get_values_index_error_gets_the_series_shape_hint`, `test_an_unrelated_index_error_gets_no_series_hint`.
+- EPL 042728 (`league_claims_match_fit`): the answer said "xG weight: set to 0 because neither history file carries
+  HxG/AxG", which is the signal being left out; "weight" read as use, and "neither" and "set to 0" did not negate it.
+  Both now do (`_NOT`). Tests: the sentence passes, "The ratings use xG weighted with results" still blocks. The corpus
+  expectation for 20261214-042728/EPL moved from blocked to clear (intended, `--update`).
+- SPX 060629 (stalled on `scenario_forecast`), no change: the caps worked (step 214 was accepted at base 0.784), then the lead
+  relabelled "recession by end of 2027" as a market price (53%, true to the stored price) and the base-case-over-50% rule
+  refused it, with the instruction to put it in the base; it re-sent the refused call until the stall rule ended the mission
+  although an accepted scenario_forecast already existed. Two correct rules colliding; noted for the owner, not changed.
+- Gate: 4,879 passed, 6 skipped; corpus PASS over 257 missions after the update. AXION SharePoint was not consulted.

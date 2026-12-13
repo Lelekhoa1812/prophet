@@ -916,7 +916,10 @@ _USED = re.compile(r"\b(?:us(?:e|es|ed|ing)|weight(?:s|ed|ing)?|fit(?:s|ted)?|bl
                    r"draws? on|includ(?:es|ed|ing)|incorporat(?:es|ed|ing)|with)\b", re.I)
 # Round 20261212-071515 (EPL 29cb3542): "994 matches with goals and bookmaker prices; 0 xG pairs" states the simulation's own count
 # of none; a count of zero (or "zero") before the signal negates it as "no" does.
-_NOT = re.compile(r"\b(?:no|not|without|unavailable|missing|lack(?:s|ed)?|absent|could not|couldn't|none|zero)\b|"
+# Round 20261214-042728 (EPL): "xG weight: set to 0 because neither history file carries HxG/AxG." says the signal was left out;
+# "weight" read as use and neither "neither" nor "set to 0" negated it, so the finish was blocked as a false claim of use.
+_NOT = re.compile(r"\b(?:no|not|without|unavailable|missing|lack(?:s|ed)?|absent|could not|couldn't|none|zero|neither|nor)\b|"
+                  r"\bset to (?:0|zero)\b(?![.,]\d)|"
                   r"(?<![\d.,])0\s+(?:x ?g|expected|priced|bookmaker|betting|closing|market)", re.I)
 _NEG_HEADING = re.compile(r"\b(?:not|unavailable|missing|gaps?|absent|lacking|open questions?)\b", re.I)
 

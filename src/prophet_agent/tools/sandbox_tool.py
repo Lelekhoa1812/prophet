@@ -352,8 +352,11 @@ def _error_hint(result: dict) -> str | None:
     # file was already valid both times and the mission stopped as a stall.
     # Round 20261213-091703 (SPX): json.load(...)['values'] on a save_series file (KeyError: 'values') in four cells, then the
     # stall rule ended the mission; the file keeps its numbers under 'series'.
+    # Rounds 20261214-004445 and 20261214-042728 (SPX): `.get('values', [])[-1]` returned an empty list, so the same mistake
+    # raised IndexError, not KeyError, and no hint fired; the cell was re-sent four times and the stall rule ended the mission.
     if ("KeyError: 'series'" in err or "KeyError: 'values'" in err
-            or ("'float' object has no attribute 'get'" in err and "series" in (result.get("stdout") or ""))):
+            or ("'float' object has no attribute 'get'" in err and "series" in (result.get("stdout") or ""))
+            or ("IndexError: list index out of range" in err and re.search(r"""\.get\(\s*['"](?:values|dates|series)['"]""", err))):
         return SERIES_SHAPE_HINT
     if "FileNotFoundError" in err and ("in/" in err or "carried" in err or "'/in" in err):
         files = _inputs(str(result.get("run_id", "")))
