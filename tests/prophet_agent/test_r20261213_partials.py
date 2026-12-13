@@ -249,3 +249,22 @@ def test_a_claim_that_the_ratings_used_xg_still_blocks():
     from prophet_agent.runtime import prediction_quality as pq
     got = pq.check_league_claims("The ratings use xG weighted with results.", _sim_without_xg())
     assert got and not got["ok"]
+
+
+# ---- Round 20261214-095259 (AURATE): the policy_rate size searches used the goal's words, and five families had none.
+
+def test_a_policy_rate_size_brief_names_the_place_and_covers_the_unsized_families():
+    from prophet_agent.research import driver_families as dfam
+    goal = "Find Australia's official interest rate (the Reserve Bank of Australia cash rate) and forecast it"
+    brief = dfam.size_brief(goal, "policy_rate", ["geopolitics", "sentiment", "fiscal_policy"])
+    assert brief is not None
+    task = brief["task"]
+    assert "Find Australia" not in task.split("geopolitics: search")[1].split("sentiment:")[0]
+    assert "sentiment: search" in task and "fiscal_policy: search" in task and "Australia" in task
+    assert "at most two pages" in task and "working paper" in task
+
+
+def test_other_domains_keep_their_own_size_searches():
+    from prophet_agent.research import driver_families as dfam
+    assert dfam.size_queries("equity_index")["geopolitics"] == dfam.SIZE_QUERIES["geopolitics"]
+    assert "sentiment" not in dfam.size_queries("equity_index")

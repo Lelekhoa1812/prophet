@@ -1332,7 +1332,7 @@ def _sizing_step(goal: str, history: list[dict], tools: dict[str, Tool]) -> dict
     t = dq.transmission(history, goal)
     if t is None or len(t["families_sized"]) >= t["need"]["sized"]:
         return None
-    unsized = [f for f in dict.fromkeys(researched) if f not in t["families_sized"] and f in dfam.SIZE_QUERIES]
+    unsized = [f for f in dict.fromkeys(researched) if f not in t["families_sized"] and f in dfam.size_queries(domain)]
     brief = dfam.size_brief(goal, domain, unsized[:SIZING_FAMILIES])
     if brief is None:
         return None

@@ -1807,3 +1807,21 @@ AXION SharePoint was not consulted.
 - Round 20261214-085510 on 6c6683b: AURATE 44, EPL 37, GOLD 48, SPX 58 minutes, all done_verified; round 57.7 minutes.
   AURATE is verified in seven rounds in a row since 033632. No change. The next round is the first on 32294ab.
   Verdicts added. AXION SharePoint was not consulted.
+
+## Round 095259: 3 of 4; AURATE partial on driver sizes again (owner's sizing brief now built)
+
+- Round 20261214-095259 on 32294ab: EPL 14, GOLD 27, SPX 36 minutes verified; AURATE ended `partial_unverified` after 31
+  minutes on `driver_transmission`: 1 of 3 families sized (commodities_energy); geopolitics and sentiment "not quantified";
+  one figure ("4, 1.9") not found in the cited EIA page. Third such AURATE partial in nine rounds (172324, 181316 before;
+  033632), after seven clean rounds.
+- The sizing researcher fired (5 "Driver sizes for" briefs in the stored steps) and still found no printed size. Reading its
+  brief: the policy_rate geopolitics search used the goal's own words ("Find Australia's official interest rate (the Reserve
+  Bank of Australia cash rate response to geopolitical risk index increase estimate") and five policy_rate families
+  (sentiment, fiscal_policy, activity, financial_conditions) had no size search at all.
+- Change, as the owner chose ("Brief lanes to find a sized page"): `SIZE_QUERIES_BY_DOMAIN["policy_rate"]` with searches that
+  name the place and the policy rate for geopolitics, sentiment, fiscal policy, activity and financial conditions;
+  `size_queries(domain)` used by `size_brief` and by the sizing step in goal.py; the brief now says a central bank research
+  paper, working paper or IMF or BIS note prints sizes (a news article or speech rarely does) and gives each family at most
+  two pages before it is reported not sized. The strict size check is unchanged. Tests: two in test_r20261213_partials.py.
+- Gate: 4,881 passed, 6 skipped; corpus PASS (257 missions). Takes effect from the next round. Count AURATE partials over the
+  next ten rounds. Verdicts added. AXION SharePoint was not consulted.

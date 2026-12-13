@@ -332,16 +332,19 @@ def size_brief(goal: str, domain: str, families: list[str]) -> dict | None:
     driver_transmission. No researcher was ever sent after a size."""
     place, target = place_of(goal), re.sub(r"\s+", " ", (goal or "").strip())[:80] or "the target"
     import datetime as dt
-    fams = [f for f in families if f in SIZE_QUERIES]
+    queries = size_queries(domain)
+    fams = [f for f in families if f in queries]
     if not fams:
         return None
-    each = " ".join(f"{f}: search {SIZE_QUERIES[f].format(place=place, target=target, year=dt.date.today().year)!r}." for f in fams)
+    each = " ".join(f"{f}: search {queries[f].format(place=place, target=target, year=dt.date.today().year)!r}." for f in fams)
     return {"task": (f"Driver sizes for {target}. For each of these families, find a page that prints the size of its push on "
                      f"the target (an estimate, an elasticity, a regression, or the move in a past episode): {each} Read the "
                      "page, then call driver_map with action record, domain "
                      f"'{domain}', the target, and one finding per family you sized: family, signal (what the page measured), "
                      "kind 'researched', direction, effect, evidence (the URL of the page that prints the size), and "
-                     f"{DEPTH_FIELDS}. The magnitude must be a figure that page prints, with its unit."),
+                     f"{DEPTH_FIELDS}. The magnitude must be a figure that page prints, with its unit. A central bank research paper, a "
+                     "staff working paper or an IMF or BIS note prints sizes; a news article or a speech rarely does. Give a "
+                     "family at most two pages, then report it not sized and go on to the next."),
             "deliverable": "for each family: the size, its unit and timing, the URL that prints it, and the driver_map record's "
                            "run id; and the families no page sized, with what you searched",
             "constraints": "Do not forecast and do not analyse data files. Record only a size a fetched passage prints; a family "
@@ -369,6 +372,26 @@ SIZE_QUERIES = {
     "squad_and_transfers": "wage bill league position points relationship Premier League study",
     "availability": "injuries days lost effect on league points study",
 }
+
+
+# Round 20261214-095259 (AURATE, third driver_transmission partial in nine rounds): the policy_rate size searches for geopolitics
+# used the goal's own words ("Find Australia's official interest rate (the Reserve Bank of Australia cash rate response to
+# geopolitical risk index increase estimate"), and sentiment, fiscal policy, activity and financial conditions had no size
+# search, so no researcher was ever sent after their size. A rate's own searches name the place and the policy rate.
+SIZE_QUERIES_BY_DOMAIN = {
+    "policy_rate": {
+        "geopolitics": "central bank policy rate response to geopolitical risk shock estimate {place} OR advanced economies",
+        "sentiment": "{place} consumer confidence business confidence effect on policy rate or inflation estimate",
+        "fiscal_policy": "{place} fiscal stimulus effect on inflation and policy rate estimate central bank research",
+        "activity": "{place} output gap response of policy rate Taylor rule estimate central bank research discussion paper",
+        "financial_conditions": "{place} financial conditions index effect on policy rate or GDP growth estimate",
+    },
+}
+
+
+def size_queries(domain: str) -> dict[str, str]:
+    """The size search of each family in ``domain``: the shared searches, with the domain's own where it has them."""
+    return {**SIZE_QUERIES, **SIZE_QUERIES_BY_DOMAIN.get(domain, {})}
 
 
 ORDER = ("sports_league", "policy_rate", "labour_market", "precious_metal", "equity_index", "currency", "commodity")

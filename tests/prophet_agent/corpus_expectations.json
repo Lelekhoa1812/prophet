@@ -2146,6 +2146,32 @@
    "blocking": [],
    "unsupported": [],
    "delivered": []
+  },
+  "20261214-095259/AURATE": {
+   "stored": "partial",
+   "blocking": [
+    "driver_transmission"
+   ],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-095259/EPL": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-095259/GOLD": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-095259/SPX": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
   }
  }
 }
