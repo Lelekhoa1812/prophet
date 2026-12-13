@@ -160,7 +160,13 @@ def refuse_walled_hosts(fn):
         if address in failed:
             raise ValueError(f"this address already answered {failed[address]} in this mission; do not fetch it again. "
                              "Choose another page or source")
-        if address and same.get(address, [None, 0])[1] >= SAME_PAGE_FETCHES:
+        seen = same.get(address, [None, 0, 10 ** 9]) if address else [None, 0, 10 ** 9]
+        if address and seen[1] >= (EMPTY_PAGE_FETCHES if seen[2] < EMPTY_PAGE_CHARS else SAME_PAGE_FETCHES):
+            if seen[2] < EMPTY_PAGE_CHARS:
+                raise ValueError(f"this address returned the same {seen[2]} characters {seen[1]} times in this "
+                                 "mission: a page script or an empty shell, not the document. Fetching it again returns the same "
+                                 "text. Get the figure another way: web_research with the figure's own words, the press release or "
+                                 "an HTML page about it instead of the PDF, or search_open_data")
             raise ValueError(f"this address returned the same page {same[address][1]} times in this mission; fetching it again "
                              "returns the same text. Use what it gave, or choose another page or source")
         if host and timeouts.get(host, 0) >= DEAD_HOST_TIMEOUTS:
@@ -173,7 +179,9 @@ def refuse_walled_hosts(fn):
         if address and isinstance(sha, str):
             with guard:
                 last = same.get(address)
-                same[address] = [sha, last[1] + 1 if last and last[0] == sha else 1]
+                chars = out.get("chars")
+                same[address] = [sha, last[1] + 1 if last and last[0] == sha else 1,
+                                 chars if isinstance(chars, int) and not isinstance(chars, bool) else 10 ** 9]
         if host and dead.search(note):
             with guard:
                 timeouts[host] = timeouts.get(host, 0) + 1
@@ -192,6 +200,12 @@ def refuse_walled_hosts(fn):
 # returning the same 2,015 characters of introduction, and spent its budget on it. A page that has come back unchanged this many
 # times in a row is not fetched again.
 SAME_PAGE_FETCHES = 3
+# Round 20261213-181316 (AURATE): the Fiscal lane fetched budget.gov.au/.../bp1.pdf six times, each returning the same 365
+# characters ("rendered (JavaScript shell: little text, no table, script-heavy)"), was refused at the third, kept asking and was
+# ended by the stall rule with no findings; five of nine lanes in that round returned nothing. A page of fewer characters than
+# EMPTY_PAGE_CHARS that comes back unchanged is dead at the second fetch, and the refusal says how to get the figure.
+EMPTY_PAGE_FETCHES = 2
+EMPTY_PAGE_CHARS = 800
 
 DEAD_HOST_TIMEOUTS = 2      # timeouts or failed lookups after which a host is not fetched again in the mission
 

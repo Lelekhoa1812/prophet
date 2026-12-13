@@ -1672,3 +1672,17 @@ Lane outcomes of AURATE research sub-agents, from the kept missions:
   are.
 
 AXION SharePoint was not consulted.
+
+## A tiny page that comes back unchanged is dead at the second fetch (owner decision 2026-12-13)
+
+- Owner choice (AskUserQuestion): "Dead-page rule at the 2nd fetch". `tools.refuse_walled_hosts` now records the page length with
+  its hash; a page under `EMPTY_PAGE_CHARS` (800) that returns the same hash `EMPTY_PAGE_FETCHES` (2) times is refused on the
+  third call, where other unchanged pages still take `SAME_PAGE_FETCHES` (3). The refusal names the characters returned and the way
+  out: web_research with the figure's own words, the press release or an HTML page instead of the PDF, or search_open_data.
+  A page with no length, or one that changes between fetches, keeps the old rule.
+- Evidence: round 20261213-181316 AURATE, the Fiscal lane fetched `budget.gov.au/.../bp1.pdf` six times (same 365 characters,
+  a JavaScript shell). Expected effect: a lane gives up a dead address one fetch sooner and is told what to try; it does not
+  make an unreadable source readable, and the driver checks are unchanged. Not measured: needs the next AURATE rounds
+  (lanes ending "kept repeating the same step" is the figure to watch; 4 of 9 in 181316).
+- Gate: the first run failed 13 tests (my guard indexed an unseen address: KeyError); fixed, rerun 4,874 passed, 6 skipped;
+  corpus PASS over 201 missions. AXION SharePoint was not consulted.

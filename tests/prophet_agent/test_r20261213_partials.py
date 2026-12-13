@@ -167,3 +167,48 @@ def test_a_real_denial_list_still_denies_every_item():
     topics = {t for t, _s, _ in denied_findings("The scan found no level shifts, outliers or missing values.")}
     assert {"level_shift", "outliers", "missing"} <= topics
     assert "outliers" in {t for t, _s, _ in denied_findings("Nothing unusual: no outliers, level shifts or gaps.")}
+
+
+# ---- Round 20261213-181316 (AURATE): a JavaScript-shell page fetched six times left five of nine lanes with no findings.
+
+def test_a_tiny_page_that_comes_back_unchanged_is_dead_at_the_second_fetch_and_the_refusal_names_the_way_out():
+    import pytest
+    from prophet_agent import tools
+    calls = []
+
+    def fetch(args, key):
+        calls.append(args["url"])
+        return {"ok": True, "sha256": "a" * 64, "chars": 365, "note": "rendered (JavaScript shell: little text)"}
+
+    run = tools.refuse_walled_hosts(fetch)
+    for _ in range(tools.EMPTY_PAGE_FETCHES):
+        run({"url": "https://budget.gov.au/2026-27/content/bp1/download/bp1.pdf"}, "k")
+    with pytest.raises(ValueError) as err:
+        run({"url": "https://budget.gov.au/2026-27/content/bp1/download/bp1.pdf"}, "k")
+    assert "365 characters" in str(err.value) and "web_research" in str(err.value) and "search_open_data" in str(err.value)
+    assert len(calls) == tools.EMPTY_PAGE_FETCHES
+
+
+def test_a_tiny_page_that_changes_and_a_page_with_no_length_keep_the_old_rule():
+    import pytest
+    from prophet_agent import tools
+    n = {"i": 0}
+
+    def changing(args, key):
+        n["i"] += 1
+        return {"ok": True, "sha256": str(n["i"]).rjust(64, "0"), "chars": 100}
+
+    run = tools.refuse_walled_hosts(changing)
+    for _ in range(6):
+        run({"url": "https://example.org/live"}, "k")          # a short page that changes is fetched again
+    calls = []
+
+    def unsized(args, key):
+        calls.append(1)
+        return {"ok": True, "sha256": "b" * 64}
+
+    run2 = tools.refuse_walled_hosts(unsized)
+    for _ in range(tools.SAME_PAGE_FETCHES):
+        run2({"url": "https://example.org/x"}, "k")
+    with pytest.raises(ValueError, match="same page"):
+        run2({"url": "https://example.org/x"}, "k")
