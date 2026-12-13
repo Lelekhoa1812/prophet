@@ -1,5 +1,5 @@
 {
- "check_set": "40e983003ce5",
+ "check_set": "7d8307e7a518",
  "missions": {
   "20261205-150339/AURATE": {
    "stored": "partial",
@@ -1728,6 +1728,33 @@
    "delivered": []
   },
   "20261213-172324/SPX": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261213-181316/AURATE": {
+   "stored": "partial",
+   "blocking": [
+    "driver_transmission",
+    "fundamentals_covered"
+   ],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261213-181316/EPL": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261213-181316/GOLD": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261213-181316/SPX": {
    "stored": "met",
    "blocking": [],
    "unsupported": [],

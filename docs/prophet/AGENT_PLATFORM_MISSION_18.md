@@ -1633,3 +1633,17 @@ Gate: 4,866 passed, 6 skipped; corpus check PASS over 189 missions, round 162851
   again), the stall rule ends the mission as before; that would show as `stalled` with this text.
 
 Gate: 4,872 passed, 6 skipped; corpus check PASS over 197 missions. AXION SharePoint was not consulted.
+
+## Round 181316: 3 of 4; AURATE again on driver research
+
+- Round 20261213-181316 on bf74c13: 3 of 4 (EPL 56, GOLD 66, SPX 58 min verified). AURATE ran 80.7 minutes and ended
+  partial on `driver_transmission` and `fundamentals_covered`: only commodities_energy was sized; sentiment, monetary_policy,
+  market_pricing and fiscal_policy were not covered.
+- Read-only look at the stored mission: 1,354 steps (138 web_fetch, 56 web_research, 9 researcher subagents, 20 driver_map
+  record calls; 13 fetches refused as already answered 404 and 11 as the same page three times). The same research tasks were
+  delegated twice (RBA statements at steps 776 and 1145, Budget/MYEFO at 910 and 1203, Fed/China at 949 and 1276) and the
+  consumer-confidence lane only at step 1353, the last. The recorded findings are almost all one family. AURATE has ended
+  partial on driver research in four of the last ten rounds (095052, 135155, 172324, 181316). The checks are right each time;
+  the open question is whether lane findings are lost on the way to driver_map or the lanes find no printed size. Not yet
+  diagnosed: a read of the lane results against the recorded findings is the next step.
+- Verdicts added. AXION SharePoint was not consulted.
