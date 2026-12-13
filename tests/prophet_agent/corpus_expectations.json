@@ -1938,6 +1938,32 @@
    "blocking": [],
    "unsupported": [],
    "delivered": []
+  },
+  "20261214-025037/AURATE": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-025037/EPL": {
+   "stored": "met",
+   "blocking": [
+    "answer_team_probability"
+   ],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-025037/GOLD": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-025037/SPX": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
   }
  }
 }

@@ -1762,3 +1762,10 @@ AXION SharePoint was not consulted.
   `driver_map` call at step 26 that did not carry those two families, and its finish was then refused five times. The
   strict gate worked as designed. Seen in 2 of 225 missions (this one and AURATE 20261213-181316), so not acted on.
 - The next round runs on b2c1daa (report-table fix). Verdicts added. AXION SharePoint was not consulted.
+
+## Round 025037: 4 of 4 verified (first round on the report-table fix)
+
+- Round 20261214-025037 on b2c1daa: AURATE 37, EPL 41, GOLD 46, SPX 39 minutes, all done_verified; round 45.8 minutes.
+- All four built their report (one `report_document` step each, no LayoutError). One round does not show the cell cut was
+  needed (the cell that failed before may not have occurred here); it shows the cut did not break a report. Keep counting
+  LayoutError in EPL. Verdicts added. AXION SharePoint was not consulted.
