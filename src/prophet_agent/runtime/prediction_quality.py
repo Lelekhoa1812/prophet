@@ -2840,6 +2840,26 @@ def check_market_probability(history: Any) -> dict | None:
                   ". ".join(parts))
 
 
+def scenario_market_label_refusal(scenarios: list, history: Any) -> str | None:
+    """The refusal a scenario_forecast call gets before it runs when a probability labelled 'market' matches no stored price (or
+    one labelled 'judgement' has a liquid matching contract), with the check's own text: the stored prices this mission read.
+
+    Owner decision 2026-12-13 ("earlier nudge, no auto-fix"): since 11 Dec, 4 of the 16 partial panel missions stopped on
+    market_probability_traced at the finish (rounds 20261213-125730 AURATE, 20261213-172324 GOLD, and two earlier), after the
+    forecast and the answer were built on the label. The same check now runs at the call, on the same history, so the lead
+    corrects the label with the stored price in front of it. Nothing is rewritten: a label must still match a stored price,
+    and the judgement caps are untouched. A refused call is not a tool call and is not charged; the decision reads stored
+    history only, so replays agree."""
+    scen = [s for s in scenarios if isinstance(s, dict)]
+    if not any(str(s.get("probability_source") or "").strip().lower() in ("market", "judgement") for s in scen):
+        return None
+    probe = [*_flatten(history), {"kind": "tool", "tool": "scenario_forecast", "args": {"scenarios": scen}, "result": {"ok": True}}]
+    check = check_market_probability(probe)
+    if check is None or check.get("ok"):
+        return None
+    return str(check.get("detail") or "")[:1500]
+
+
 _MARKET_CUE = re.compile(r"(?<!not )(?<!no )(?<!unlike )(?<!rather than )\b(?:prediction[_ -]?markets?|futures|market[- ]implied|market pricing|priced(?: in)?|"
                          r"implied by|implied probability|polymarket|kalshi|overnight index swaps?|OIS|bookmaker)\b", re.I)
 SCENARIO_LABEL_SEVERITY = "warn"       # measured on the first live rounds before it blocks, as BAND_SEVERITY was

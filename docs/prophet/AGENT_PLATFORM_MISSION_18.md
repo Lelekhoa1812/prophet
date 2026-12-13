@@ -1616,3 +1616,20 @@ Gate: 4,866 passed, 6 skipped; corpus check PASS over 189 missions, round 162851
   outliers or missing values" and "Nothing unusual: no outliers, level shifts or gaps" still deny every item (tests).
 - Verdicts added; the corpus check passes. Gate: 4,868 passed, 6 skipped; corpus check PASS over 193 missions. AXION
   SharePoint was not consulted.
+
+## Market labels are checked at the call (owner decision 2026-12-13)
+
+- Measured on the kept corpus since 11 Dec (100 missions: 25 each of AURATE, EPL, GOLD, SPX): 16 partial (AURATE 8, GOLD 5,
+  SPX 2, EPL 1). The most common single block is `market_probability_traced` (4: AURATE 2, GOLD 2), a scenario labelled
+  'market' whose probability matches no stored contract price, found only at the finish after the forecast and answer
+  were built on it. Next: `driver_transmission` (2, AURATE).
+- Owner choice (AskUserQuestion): "Earlier nudge, no auto-fix". Built: `prediction_quality.scenario_market_label_refusal`
+  runs the finish's own check (`check_market_probability`) on the stored history plus the pending call, and `goal.py` refuses
+  a lead's scenario_forecast call before it runs with that check's text, which lists the stored prices this mission read and
+  the judgement alternative. A harness call (`plan["auto"]`, its own relabel or re-price) is not refused. Nothing is rewritten:
+  a label must still match a stored price, and the judgement caps (0.50 / 0.25 / 0.10, the 0.05-nat budget) are untouched.
+  A refused call is not charged. It takes effect from the next round (research_panel is launched fresh).
+- To measure next: `market_probability_traced` stops at the finish should fall. If the refusal loops (the same label sent
+  again), the stall rule ends the mission as before; that would show as `stalled` with this text.
+
+Gate: 4,872 passed, 6 skipped; corpus check PASS over 197 missions. AXION SharePoint was not consulted.
