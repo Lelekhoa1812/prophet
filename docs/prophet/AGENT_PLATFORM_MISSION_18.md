@@ -1476,3 +1476,20 @@ not consult AXION SharePoint.
 
 Gate: 4,851 passed, 6 skipped; corpus check PASS, plus round 091703 added (all clean). Reports from this session did not
 consult AXION SharePoint.
+
+## Round 095052: a rate base read as the cash rate
+
+- Round 20261213-095052 on 13b5d5e: 2 of 4. Its entries already carry the ledger page passages (596k characters for
+  AURATE), because the round's hook loaded the corpus code after 388f329 landed.
+- AURATE: the stop names two gaps. One is genuine: 9 of 10 driver families had no sized push (driver_transmission). The
+  other was a false positive: "0.25-0.5 pp trimmed-mean inflation per 10% ToT rise; cash rate ≈1.5× inflation gap" was
+  refused against the 4.85 % decision. The topic window read "cash rate" 20 characters after "10%", across the clause
+  break, and the row was rewritten in about 20 steps. Repair: a figure is the topic's when the topic follows it inside the
+  same clause (no `; , . : | ( ) [ ]`, and, but, while, whereas or then between them), and a figure after "per" is a
+  rate's base, not a level. The corpus re-check showed one more false positive the rule removes:
+  20261206-083521 AURATE, "Unemployment jumped to 4.9% in October; 'cash rate cut still unlikely'". Expectation updated.
+- GOLD: genuine. The answer called "the structural break at 1971" the largest in the series, while the scan found level
+  shifts at 1979-05, 2009-11, 2020-04 and 2025-02 only. `answer_shift_dates_match` was right to refuse it.
+
+Gate: 4,853 passed, 6 skipped; corpus check PASS after the reviewed update, plus round 095052 added. AXION SharePoint
+was not consulted.

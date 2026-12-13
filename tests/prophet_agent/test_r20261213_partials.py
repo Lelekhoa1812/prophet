@@ -100,3 +100,18 @@ def test_a_values_key_error_gets_the_series_shape_hint():
     from prophet_agent.tools.sandbox_tool import SERIES_SHAPE_HINT, _error_hint
     assert _error_hint({"stderr": "Traceback ...\n    series_data['values']\nKeyError: 'values'\n", "stdout": ""}) == SERIES_SHAPE_HINT
     assert "no 'values' key" in SERIES_SHAPE_HINT
+
+
+# ---- Round 20261213-095052 (AURATE): "per 10% ToT rise; cash rate ≈1.5× gap" was read as a 10 % cash-rate figure.
+
+def test_a_rate_base_past_a_clause_break_is_not_the_cash_rate():
+    from prophet_agent.runtime.driver_quality import _topic_figures
+    row = ("| | Commodities / terms of trade | RBA Commodity Price Index +2.9% Nov 2026 (rba.gov.au, 1 Dec 2026) | ToT rise | Up | "
+           "Sized: 0.25–0.5 pp trimmed-mean inflation per 10% ToT rise; cash rate ≈1.5× inflation gap |")
+    assert _topic_figures(row, "cash rate") == []
+
+
+def test_a_cash_rate_figure_still_counts():
+    from prophet_agent.runtime.driver_quality import _topic_figures
+    assert _topic_figures("In November 2026 the board left a 4.60% cash rate in place.", "cash rate") == [4.6]
+    assert _topic_figures("The cash rate target was raised to 4.95% in November 2026.", "cash rate") == [4.95]

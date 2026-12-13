@@ -396,6 +396,13 @@ TOPIC_BEFORE = 80   # characters a release's name may come before its figure ("c
 TOPIC_AFTER = 15    # and after it ("4.60% cash rate")
 
 
+# Round 20261213-095052 (AURATE): "0.25-0.5 pp trimmed-mean inflation per 10% ToT rise; cash rate ≈1.5× inflation gap" was refused
+# against the 4.85% decision: "cash rate" came 20 characters after "10%", past the clause break, and the row was rewritten in
+# about 20 steps. A figure is the topic's when the topic follows it inside the same clause, and "per 10%" is a rate's base.
+_CLAUSE_BREAK = re.compile(r"[;,.:|()\[\]]|\b(?:and|but|while|whereas|then)\b")
+_RATE_BASE = re.compile(r"\bper\s*$")
+
+
 def _topic_figures(line: str, topic: str) -> list[float]:
     """The percentages in a line that are figures of the topic: its name comes up to TOPIC_BEFORE characters before the figure,
     with no other percentage between them, or right after it.
@@ -409,7 +416,10 @@ def _topic_figures(line: str, topic: str) -> list[float]:
         before = low[max(0, m.start() - TOPIC_BEFORE):m.start()]
         at = before.rfind(topic)
         near_before = at != -1 and not _PERCENT.search(before[at:])
-        near_after = topic in low[m.end():m.end() + TOPIC_AFTER + len(topic)]
+        after = low[m.end():m.end() + TOPIC_AFTER + len(topic)]
+        near_after = topic in after and not _CLAUSE_BREAK.search(after[:after.find(topic)])
+        if _RATE_BASE.search(low[max(0, m.start() - 6):m.start()]):
+            continue
         if near_before or near_after:
             out.append(float(m.group(1)))
     return out
