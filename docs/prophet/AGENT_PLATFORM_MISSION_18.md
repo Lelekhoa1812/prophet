@@ -1528,3 +1528,12 @@ Gate: 4,855 passed, 6 skipped; corpus check PASS over 169 missions. AXION ShareP
   complement is a hold or a cut, not a cut. The check's wording ("an above-rate threshold is not a cut probability")
   names the error.
 - Verdicts added. AXION SharePoint was not consulted.
+
+## Round 135155: three of four; AURATE a genuine driver-sizing gap
+
+- Round 20261213-135155 on 3f2accd: 3 of 4 in 58 minutes (EPL 20, GOLD 59, SPX 44 verified).
+- AURATE (`driver_transmission`): 2 of 3 driver families have a size traced to a page that prints a figure
+  (commodities_energy, monetary_policy). fiscal_policy, geopolitics and sentiment record no figure ("not quantified",
+  "none", "OECD index level only"), so they are not sized. This is the same genuine gap as round 095052; the check is
+  right to refuse it. No repair.
+- Verdicts added. AXION SharePoint was not consulted.
