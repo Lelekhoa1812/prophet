@@ -115,3 +115,18 @@ def test_a_cash_rate_figure_still_counts():
     from prophet_agent.runtime.driver_quality import _topic_figures
     assert _topic_figures("In November 2026 the board left a 4.60% cash rate in place.", "cash rate") == [4.6]
     assert _topic_figures("The cash rate target was raised to 4.95% in November 2026.", "cash rate") == [4.95]
+
+
+# ---- Round 20261213-121020 (EPL): real played-match xG labelled "simulation data" in the driver map was read as invented data.
+
+def test_simulation_figures_counted_over_played_matches_are_not_invented_data():
+    from prophet_agent.runtime.contracts import check_answer_real_series
+    row = ("| | **industrial** | xG over/underperformance | Arsenal +4.2 goals vs xG; Man City -1.8; Liverpool +0.3 (simulation xG "
+           "table, 140 matches to 31 Oct 2026) | Finishing variance → points swing | up/down | Researched (simulation data) | Ongoing |")
+    assert check_answer_real_series(row, "Forecast the 2026/27 Premier League final table") is None
+
+
+def test_simulated_data_in_place_of_the_series_still_blocks():
+    from prophet_agent.runtime.contracts import check_answer_real_series
+    c = check_answer_real_series("The forecast uses simulated data for the missing results.", "Forecast the Premier League table")
+    assert c is not None and not c["ok"]

@@ -4258,6 +4258,10 @@ _SIM_ACTS = re.compile(r"\bsimulations?\s+(?:\w+\s+)?(?:blends?|uses?|used|takes
 # Round 20261211-162152 (EPL f860191a): "`out/series.json` — per-club simulation series (points, position, probabilities over
 # time)" lists a file the season simulator wrote; a file-list line describing a simulation's own output claims no invented data.
 _SIM_OUTPUT_FILE = re.compile(r"`?\bout/[\w./-]+`?\s*(?:[—–:-]|\()[^.\n]{0,40}\bsimulat", re.I)
+# Round 20261213-121020 (EPL): "Arsenal +4.2 goals vs xG ... (simulation xG table, 140 matches to 31 Oct 2026) | ... | Researched
+# (simulation data)" labels the xG the season simulator read from the 140 played matches; a simulation figure counted over played
+# matches is the simulator's observed input, not a series made up in place of the real one.
+_SIM_PLAYED_INPUT = re.compile(r"\bsimulat\w*\b[^|\n]{0,40}?\b\d{1,4}\s+(?:played\s+)?(?:matches|games|fixtures)\b", re.I)
 _REAL_SOURCE_USE = re.compile(r"\b(?:uses?|used|from|taken from|drawn from|sourced from)\b[^.;\n]{0,80}\b[\w-]+\.(?:co\.uk|com|org|gov|net|edu)\b", re.I)
 
 
@@ -4279,7 +4283,7 @@ def check_answer_real_series(answer, goal: str = "") -> dict | None:
     # real public files the simulator's history comes from; "simulation history" there is the model's input, not made-up data.
     kept = "\n".join(u for u in re.split(r"(?<=[.!?;])\s+|\n+", answer if isinstance(answer, str) else "")
                      if not _LABELLING.search(u) and not _REAL_SOURCE_USE.search(u) and not _SIM_ACTS.search(u)
-                     and not _SIM_OUTPUT_FILE.search(u))
+                     and not _SIM_OUTPUT_FILE.search(u) and not _SIM_PLAYED_INPUT.search(u))
     phrase = invented_data_phrase(kept)
     if phrase is None:
         return None

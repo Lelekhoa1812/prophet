@@ -1501,3 +1501,16 @@ was not consulted.
   no backfill. The corpus check now reads the same page text as the live figure check, for every round from here on.
 - All four re-check clean on the corpus; verdicts added. The expectations change is data only, so the gate was not re-run.
   AXION SharePoint was not consulted.
+
+## Round 121020: played-match xG labelled "simulation data"
+
+- Round 20261213-121020 on 6fda6b1: 3 of 4 in 47 minutes; AURATE, GOLD and SPX verified.
+- EPL: refused by `answer_real_series`, the first such refusal across the kept corpus. A driver-map row read "Arsenal +4.2
+  goals vs xG ... (simulation xG table, 140 matches to 31 Oct 2026) | ... | Researched (simulation data)". The xG is the
+  season simulator's input, computed from the 140 played matches (`out/club_xg_2627.csv`). The label is loose, but the
+  data is observed, not invented. Repair: a sentence where a simulation figure is counted over played matches, games or
+  fixtures (within 40 characters, inside one table cell) claims no invented data. "The forecast uses simulated data for
+  the missing results" still blocks (test).
+- The corpus re-check now passes the round's EPL entry; verdicts added.
+
+Gate: 4,855 passed, 6 skipped; corpus check PASS over 169 missions. AXION SharePoint was not consulted.
