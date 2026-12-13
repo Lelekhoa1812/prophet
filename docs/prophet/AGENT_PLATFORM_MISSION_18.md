@@ -1704,3 +1704,10 @@ AXION SharePoint was not consulted.
   (AURATE 6, EPL 1, SPX 1); the market-label refusal 0. AURATE lanes: 6, of which 2 still ended "kept repeating the same step"
   (EPL 1 of 7). So the rule fires and the lanes still stall on other pages; two clean rounds are not a measurement of it.
 - Verdicts added. AXION SharePoint was not consulted.
+
+## Round 211718: 4 of 4 verified (third in a row)
+
+- Round 20261213-211718 on 4e40ebc: AURATE 37, EPL 28, GOLD 41, SPX 38 minutes, all done_verified; the round took 41.5 minutes,
+  the shortest since the panel moved to four topics. No change was made for this round. Three clean rounds after the market-label
+  check and the dead-page rule are consistent with them helping, but a sample of three rounds does not separate them from
+  chance (the 10 rounds before had 4 AURATE partials); keep watching. AXION SharePoint was not consulted.
