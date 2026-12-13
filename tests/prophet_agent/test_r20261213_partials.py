@@ -130,3 +130,24 @@ def test_simulated_data_in_place_of_the_series_still_blocks():
     from prophet_agent.runtime.contracts import check_answer_real_series
     c = check_answer_real_series("The forecast uses simulated data for the missing results.", "Forecast the Premier League table")
     assert c is not None and not c["ok"]
+
+
+# ---- Round 20261213-162851 (GOLD): "(1960–68)" left "68" as an unsupported figure.
+
+def test_the_tail_of_a_dashed_year_range_is_not_a_figure():
+    from prophet_agent.runtime import grounding
+    assert "68" not in grounding.figures("Bretton Woods fixed-price era (1960\u201368) kept as observed.")
+    assert "68" not in grounding.figures("the era 1960 \u2014 68 ended")
+
+
+def test_a_backwards_range_a_month_and_evidence_are_left_alone():
+    from prophet_agent.runtime import grounding
+    assert "15" in grounding.figures("the share fell 2020\u201315 points")
+    assert grounding.figures("the month 2026-11 was flat") == grounding.figures("the month 2026-11 was flat", False)
+    assert "68" in grounding.figures("values 1960\u201368 in the file", references=False)
+
+
+def test_a_dashed_season_is_still_dropped_whole_and_a_longer_span_keeps_its_first_year():
+    from prophet_agent.runtime.grounding import figures
+    assert figures("winter 2026–27") == []
+    assert figures("the era (1960–68)") == ["1960"]

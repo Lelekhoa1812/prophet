@@ -176,6 +176,20 @@ _CITATION = re.compile(r"\[\s?\d{1,3}(?:\s?,\s?\d{1,3})*\s?\]")
 _SOURCE_REF = re.compile(r"`[^`\n]*\s>\s[^`\n]*`")
 
 
+# Round 20261213-162851 (GOLD): "Bretton Woods fixed-price era (1960–68) kept as observed" left "68" as an unsupported figure. The
+# tail of a year range written with a dash that is not a hyphen is a year, not a number the analysis has to print; an ISO
+# month ("2026-11") uses the hyphen and is not touched. Applied in _cleaned before _DASHES turns every dash into a hyphen.
+_YEAR_SPAN_TAIL = re.compile(r"\b((?:19|20)(\d\d)\s?[\u2013\u2014]\s?)(\d\d)\b(?![\d.,])")
+
+
+def _blank_year_span_tail(text: str) -> str:
+    def blank(m: re.Match) -> str:
+        start, end = int(m.group(2)), int(m.group(3))
+        # a season ("2026–27") is dropped whole by _SEASON; only a longer span leaves its first year as a figure to keep
+        return m.group(0) if end <= start or end == (start + 1) % 100 else m.group(1) + "  "
+    return _YEAR_SPAN_TAIL.sub(blank, text)
+
+
 def _drop_reference_labels(text: str) -> str:
     text = _DATE_DAY_RANGE.sub(lambda m: m.group(1) + " " * (len(m.group(0)) - len(m.group(1))), text)
     for pattern in (_SOURCE_REF, _HTTP_STATUS, _HTTP_STATUS_VERB, _CITATION):
@@ -222,7 +236,10 @@ def _prefixed_units(text: str) -> str:
 def _cleaned(text: str, references: bool = True) -> str:
     """The text with dates and labels blanked. ``references`` drops the reference labels of written answers (seasons,
     HTTP statuses, citation lists); evidence keeps them, since a JSON list such as [360, 365] holds real figures."""
-    text = _drop_row_indexes(_prefixed_units(_european_numbers(text or "").translate(_DASHES)))
+    text = _european_numbers(text or "")
+    if references:
+        text = _blank_year_span_tail(text)     # before _DASHES turns the dash into a hyphen, which is how a month is written
+    text = _drop_row_indexes(_prefixed_units(text.translate(_DASHES)))
     if references:
         text = _drop_reference_labels(text)
     # Dates are read before labels are blanked: "Week 2026-01-05" must not leave "-01" and "05" behind as figures.

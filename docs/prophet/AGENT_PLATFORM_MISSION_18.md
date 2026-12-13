@@ -1587,3 +1587,16 @@ Decision: not adopted. The bar used for the drift rule (better on every case in 
 later decision: policy_rate only, if a measurement with TimesFM in the pool (needs the MLX engine) also clears the bar. This is
 not a claimed improvement, and the 15 % bar is untouched. Gate: tests passed, corpus check PASS over 189 missions.
 AXION SharePoint was not consulted.
+
+## Round 162851: a year range's tail read as a figure
+
+- Round 20261213-162851 on fdbbc24: 3 of 4 in 54 minutes (AURATE, EPL, SPX verified).
+- GOLD stopped on `unverified_figures`: "Bretton Woods fixed-price era (1960–68)" left "68" as a figure the analysis does not
+  print. It is the tail of a year range. Repair: the two-digit tail of a year range written with an en or em dash is blanked
+  (`grounding._blank_year_span_tail`), applied in `_cleaned` before `_DASHES` turns every dash into a hyphen (a first version in
+  `_drop_reference_labels` never saw the dash, and the corpus re-check showed it). A consecutive-year season ("2026–27") still
+  goes whole to the season rule (a second version left "2026" behind and test_m9_stale_cells caught it). An ISO month, a
+  backwards range, and evidence text (`references=False`) are untouched. The corpus entry now has no unsupported figures.
+- The same round left the Holt-Winters / ARIMA measurement finished; see the section above.
+
+Gate: 4,866 passed, 6 skipped; corpus check PASS over 189 missions, round 162851 added. AXION SharePoint was not consulted.
