@@ -1964,6 +1964,33 @@
    "blocking": [],
    "unsupported": [],
    "delivered": []
+  },
+  "20261214-033632/AURATE": {
+   "stored": "partial",
+   "blocking": [
+    "answer_causes_cited",
+    "driver_transmission"
+   ],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-033632/EPL": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-033632/GOLD": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-033632/SPX": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
   }
  }
 }

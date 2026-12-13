@@ -1769,3 +1769,13 @@ AXION SharePoint was not consulted.
 - All four built their report (one `report_document` step each, no LayoutError). One round does not show the cell cut was
   needed (the cell that failed before may not have occurred here); it shows the cut did not break a report. Keep counting
   LayoutError in EPL. Verdicts added. AXION SharePoint was not consulted.
+
+## Round 033632: 3 of 4; AURATE partial on driver sizes (no code change)
+
+- Round 20261214-033632 on 506d576: EPL 32, GOLD 34, SPX 39 minutes verified; AURATE ran 51 minutes and ended
+  `partial_unverified` (18 lead calls, 197 delegated calls).
+- AURATE: 2 of 3 driver families have a sized and timed push traced to their cited page (commodities_energy for inflation
+  path, inflation); the others' magnitudes read "Not quantified in source" / "No quantified estimate found ... per unit of
+  GPR", so the strict size check refused them. This is the same family of stop as round 181316 (research pages that carry
+  no figure), not a stall. The open item "driver-sizing briefing for AURATE" is the lever; it needs the owner's decision.
+- Verdicts added. AXION SharePoint was not consulted.
