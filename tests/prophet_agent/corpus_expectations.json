@@ -2120,6 +2120,32 @@
    "blocking": [],
    "unsupported": [],
    "delivered": []
+  },
+  "20261214-085510/AURATE": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-085510/EPL": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-085510/GOLD": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": [
+    "view: answer_market_range_matches_benchmark"
+   ]
+  },
+  "20261214-085510/SPX": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
   }
  }
 }
