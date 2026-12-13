@@ -1537,3 +1537,9 @@ Gate: 4,855 passed, 6 skipped; corpus check PASS over 169 missions. AXION ShareP
   "none", "OECD index level only"), so they are not sized. This is the same genuine gap as round 095052; the check is
   right to refuse it. No repair.
 - Verdicts added. AXION SharePoint was not consulted.
+
+## Round 145042: 4 of 4
+
+- Round 20261213-145042 on 81f02ff: all four done_verified in 50 minutes (AURATE 42, EPL 37, GOLD 49, SPX 48). The two
+  refusals from round 125730 (the market label and the threshold read as a cut) did not recur.
+- Verdicts added (all clean). AXION SharePoint was not consulted.
