@@ -1549,3 +1549,41 @@ Gate: 4,855 passed, 6 skipped; corpus check PASS over 169 missions. AXION ShareP
 - Round 20261213-154022 on f7ece19: all four done_verified in 48 minutes (AURATE 43, EPL 16, GOLD 44, SPX 48). AURATE's
   driver-sizing gap from round 135155 did not recur. No refusals, so nothing to repair.
 - Verdicts added (all clean). AXION SharePoint was not consulted.
+
+## Holt-Winters and ARIMA as candidates: built, measured, left off (2026-12-13)
+
+Request: a Facebook reel by a statistics page, a six-method explainer (Seasonal Naive, Holt-Winters, ARIMA, Meta's Prophet,
+GBDT, sequence NN), asked whether Prophet should integrate "these algorithms". It names no new algorithm. Prophet already has
+the seasonal copy (`seasonal_naive`), a global gradient-boosted panel model with conformal bands (`forecast/global_gbm.py`), and
+TimesFM for the sequence-model slot. Not built: Meta's Prophet (package-name clash, heavy dependency) and a per-series RNN
+(short series; TimesFM covers the slot). Owner decision (AskUserQuestion, 2026-12-13): "ETS + ARIMA, measured first".
+
+Built (`forecast/candidates.py`): `ets_path` (damped additive trend, additive season when two seasons are there), `arima_path`
+(ARIMA(1,1,1), or the airline model with a season; orders fixed, not searched), `stat_candidates`, and a switch `STAT_MODELS`
+(default False). A fit reads only values before the origin (test). A guard refuses a path that leaves 2x the largest h-step
+change in its window: without it ARIMA forecast a change of 10,961,960 points in US unemployment at the origin after the 2020
+spike and the combination scored 250x worse; the first table of this measurement was that bug, not a result.
+
+Measured (real public series, rules pool, same settings as forecast_report; weighted interval score of the combination relative
+to the rule set, negative is better; coverage of the 80 % band; `scripts/experiments/stat_models_measure.py`):
+
+| Series | 12 steps | 24 steps |
+|---|---|---|
+| US unemployment (UNRATE) | -0.74 % | +0.43 % |
+| US unemployment, not seasonally adjusted | +3.22 % | +10.96 % |
+| US consumer prices | -5.34 % | -0.89 % |
+| Copper price | -0.57 % | -3.01 % |
+| US housing starts | -0.73 % | -0.15 % |
+| RBA cash rate | -7.86 % | -2.30 % |
+| US federal funds rate | -1.45 % | -4.17 % |
+| US 3-month Treasury bill | -3.74 % | -2.83 % |
+
+Policy rates improved in all six cases on the rules pool. The RBA cash rate re-run with its real pool (the market path and the
+other candidates, without TimesFM): 12 months -3.22 %, 24 months -0.18 %, 60 months +0.59 %. The gain mostly goes once the
+market path is in the pool, and the longest horizon loses.
+
+Decision: not adopted. The bar used for the drift rule (better on every case in a domain) fails on the cash rate's real pool
+(+0.59 % at 60 months), and labour_market is mixed. `STAT_MODELS` stays False; nothing in a live forecast changes. Open for a
+later decision: policy_rate only, if a measurement with TimesFM in the pool (needs the MLX engine) also clears the bar. This is
+not a claimed improvement, and the 15 % bar is untouched. Gate: tests passed, corpus check PASS over 189 missions.
+AXION SharePoint was not consulted.

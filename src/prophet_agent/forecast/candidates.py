@@ -253,6 +253,87 @@ def rule_candidates(y: np.ndarray, *, log: bool, season: int | None, mean_revert
     return out
 
 
+# ---------------------------------------------------------------- classical statistical models
+
+# Holt-Winters (damped ETS) and a fixed-order ARIMA, the two classical models the combination did not carry (its rules are the
+# last value, drift, the seasonal copy and AR(1); direction.py fits a damped ETS only for a tilt). Requested by the owner
+# 2026-12-13 ("ETS + ARIMA, measured first"). Off by default (STAT_MODELS) until a measurement on real staging data shows they
+# earn weight: the combination scores them like any rule and trusts none for what it is.
+STAT_MODELS = False
+STAT_FIT_POINTS = 180       # the most recent values a fit reads, so one fit stays in the tens of milliseconds
+STAT_MIN_POINTS = 36
+
+
+def _stat_window(y: np.ndarray, t: int, log: bool) -> np.ndarray:
+    x = np.asarray(y[max(0, t - STAT_FIT_POINTS):t], dtype=float)
+    if len(x) < STAT_MIN_POINTS or not np.isfinite(x).all():
+        raise ValueError("too short to fit")
+    if log:
+        if (x <= 0).any():
+            raise ValueError("a level of zero or below has no logarithm")
+        x = np.log(x)
+    return x
+
+
+ENVELOPE = 2.0      # a fitted path may move from the last value by this many times the largest h-step change in its window
+
+
+def _inside_envelope(path: np.ndarray, x: np.ndarray, h: int) -> np.ndarray:
+    """The path, or a refusal when it leaves what the series has ever done over h steps.
+
+    Measured 2026-12-13 (US unemployment, FRED UNRATE, 24 steps): at the origin after the 2020 spike an unconstrained ARIMA fit
+    forecast a change of 10,961,960 percentage points and Holt-Winters 235, and the combination's interval score came out 250
+    times that of the rules. A path that no h-step stretch of its own window has come near is a failed fit, not a forecast: the
+    candidate is left out at that origin, and the combination counts the failure."""
+    if len(x) <= h + 8:
+        return path
+    reach = float(np.max(np.abs(x[h:] - x[:-h])))
+    if not np.isfinite(path).all() or float(np.max(np.abs(path - x[-1]))) > ENVELOPE * max(reach, 1e-9):
+        raise ValueError("the fit leaves every change this series has made over that many steps")
+    return path
+
+
+def ets_path(y: np.ndarray, t: int, h: int, *, log: bool, season: int | None) -> np.ndarray:
+    """Holt-Winters with a damped additive trend, and an additive season when two seasons of history are there, fitted to the
+    values before ``t`` only (their logarithm for a level that moves by multiples)."""
+    import warnings
+
+    from statsmodels.tsa.holtwinters import ExponentialSmoothing
+    x = _stat_window(y, t, log)
+    m = int(season) if season and season >= 2 and len(x) >= 2 * int(season) else None
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        fit = ExponentialSmoothing(x, trend="add", damped_trend=True, seasonal="add" if m else None, seasonal_periods=m,
+                                   initialization_method="estimated").fit()
+        path = _inside_envelope(np.asarray(fit.forecast(h), dtype=float), x, h)
+    return np.exp(path) if log else path
+
+
+def arima_path(y: np.ndarray, t: int, h: int, *, log: bool, season: int | None) -> np.ndarray:
+    """ARIMA(1,1,1), or the airline model (0,1,1)(0,1,1)m when two seasons of history are there. The orders are fixed, not
+    searched: a search at every one of ~150 origins costs minutes, and picks noise."""
+    import warnings
+
+    from statsmodels.tsa.statespace.sarimax import SARIMAX
+    x = _stat_window(y, t, log)
+    m = int(season) if season and season >= 2 and len(x) >= 3 * int(season) else None
+    order, seasonal = ((0, 1, 1), (0, 1, 1, m)) if m else ((1, 1, 1), (0, 0, 0, 0))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        fit = SARIMAX(x, order=order, seasonal_order=seasonal).fit(disp=False, maxiter=50)
+        path = _inside_envelope(np.asarray(fit.forecast(h), dtype=float), x, h)
+    return np.exp(path) if log else path
+
+
+def stat_candidates(y: np.ndarray, *, log: bool, season: int | None) -> list[Candidate]:
+    return [
+        banded("holt_winters", "model", y, lambda t, h: ets_path(y, t, h, log=log, season=season), log=log,
+               note="Holt-Winters: a damped trend and, when the series has a cycle, an additive season"),
+        banded("arima", "model", y, lambda t, h: arima_path(y, t, h, log=log, season=season), log=log,
+               note="ARIMA(1,1,1), or the airline model when the series has a cycle"),
+    ]
+
+
 def timesfm_candidate(y: np.ndarray, engine: Any) -> Candidate:
     cache: dict[int, np.ndarray] = {}
 
@@ -667,6 +748,8 @@ def build(values: Any, dates: list[str], *, domain: str, place: str | None, targ
     notes: list[str] = []
     cands = rule_candidates(y, log=log, season=season, mean_reverting=domain in MEAN_REVERTING,
                             drift=domain not in NO_DRIFT_DOMAINS)
+    if STAT_MODELS:
+        cands.extend(stat_candidates(y, log=log, season=season))
     if engine is not None:
         cands.append(timesfm_candidate(y, engine))
         usable = {}
