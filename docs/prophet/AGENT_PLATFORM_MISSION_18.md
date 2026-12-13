@@ -1726,3 +1726,12 @@ AXION SharePoint was not consulted.
   last cut). The quoted 5.2 matches none of them. The check refuses it correctly; the figure did not come from the tool.
 - Counting: league_backtest_stated has blocked 3 earlier EPL missions (all 6 Dec) and now this one. Not recurring enough to
   act on; verdicts added. AXION SharePoint was not consulted.
+
+## Round 230417: 4 of 4 verified (EPL 100 minutes, the longest of the week)
+
+- Round 20261213-230417 on a3a0b09: AURATE 44, EPL 100, GOLD 41, SPX 66 minutes, all done_verified.
+- Counted in the stored steps: the market-label refusal 0 again; AURATE had no stalled lane. EPL ran 2,101 steps and 27 lane
+  calls; "Multi-season strength" ended partial ("kept repeating the same step") twice, the other lanes met, and the lead still
+  verified. The length is the lane count, not a failed check: nothing blocked, so no change was made.
+- Watch: EPL lane count and minutes (this round 27 lanes, 100 minutes) and whether "Multi-season strength" keeps stalling.
+  Verdicts added. AXION SharePoint was not consulted.
