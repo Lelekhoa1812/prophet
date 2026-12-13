@@ -1647,3 +1647,28 @@ Gate: 4,872 passed, 6 skipped; corpus check PASS over 197 missions. AXION ShareP
   the open question is whether lane findings are lost on the way to driver_map or the lanes find no printed size. Not yet
   diagnosed: a read of the lane results against the recorded findings is the next step.
 - Verdicts added. AXION SharePoint was not consulted.
+
+## AURATE driver research, diagnosed from the corpus (2026-12-13, read-only)
+
+Lane outcomes of AURATE research sub-agents, from the kept missions:
+
+- Round 181316: 9 lanes, 6 partial, 5 of them with zero findings; 4 ended on "the analysis kept repeating the same step", 2 on
+  "finished short of its brief" (no printed figure). Round 095052: 10 lanes, 5 partial with zero findings, the same two reasons.
+  Only commodities_energy and a few families reach driver_map with a size, so `driver_transmission` and `fundamentals_covered`
+  refuse. The checks are right.
+- What the stalled lanes do (steps stored with the lane): the Fiscal lane fetched `budget.gov.au/2026-27/content/bp1/download/bp1.pdf`
+  six times in a row. Each fetch returned the same 365 characters ("rendered (JavaScript shell: little text, no table,
+  script-heavy)", same sha256); after three the fetch guard refuses ("returned the same page 3 times"), and the lane kept
+  asking until the stall rule ended it. The Monetary policy lane did the same with the RBA board minutes index
+  (`.../rba-board-minutes/2026/`) and a 404 on `.../2026/dec-02/`. 13 fetches were refused as already 404 and 11 as the same
+  page three times in the whole mission.
+- So the lane's findings are not lost between the lane and the lead: the lanes found nothing to record, because the primary
+  pages they chase are JavaScript shells or 404s, and a lane that insists on the primary page spends its steps on it. The
+  lead then delegates the same lane again (RBA statements twice, Budget twice, Fed twice) and the mission runs 80 minutes.
+- What would help (not built): treat a page that comes back with very little text and the same hash twice as dead at the
+  second fetch (it is today after three), and make that refusal name the way out for figures: a web_research query for the
+  figure's own words, the press release instead of the PDF, or search_open_data. Expected effect: one or two fewer wasted steps
+  per dead address and a clearer nudge; not measured, and it does not make a missing source exist. The checks stay as they
+  are.
+
+AXION SharePoint was not consulted.
