@@ -1759,6 +1759,30 @@
    "blocking": [],
    "unsupported": [],
    "delivered": []
+  },
+  "20261213-193408/AURATE": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261213-193408/EPL": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261213-193408/GOLD": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261213-193408/SPX": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
   }
  }
 }

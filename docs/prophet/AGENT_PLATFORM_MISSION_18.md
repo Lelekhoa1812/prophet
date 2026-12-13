@@ -1686,3 +1686,13 @@ AXION SharePoint was not consulted.
   (lanes ending "kept repeating the same step" is the figure to watch; 4 of 9 in 181316).
 - Gate: the first run failed 13 tests (my guard indexed an unseen address: KeyError); fixed, rerun 4,874 passed, 6 skipped;
   corpus PASS over 201 missions. AXION SharePoint was not consulted.
+
+## Round 193408: 4 of 4 verified
+
+- Round 20261213-193408 on f32d3db (the call-time market label check live): AURATE 52, EPL 23, GOLD 43, SPX 46 minutes, all
+  done_verified. AURATE, which ended partial on driver research in 4 of the 10 rounds before, ran 52 minutes instead of 81.
+- The new market-label refusal did not fire in this round (0 refusals across 24 scenario_forecast calls: AURATE 13, GOLD 7,
+  SPX 4), so it is untested live; the leads' labels matched or were judgement. One 4-of-4 round is not evidence that either
+  change helped. The dead-page rule (953fe3a) applies from the next round. Watch: `market_probability_traced` stops, lanes ending
+  "kept repeating the same step", AURATE minutes.
+- Verdicts added. AXION SharePoint was not consulted.
