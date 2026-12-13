@@ -1493,3 +1493,11 @@ consult AXION SharePoint.
 
 Gate: 4,853 passed, 6 skipped; corpus check PASS after the reviewed update, plus round 095052 added. AXION SharePoint
 was not consulted.
+
+## Round 110956: 4 of 4; the hook keeps the page text by itself
+
+- Round 20261213-110956 on 388f329: all four done_verified, in 60 minutes (AURATE 41, EPL 24, GOLD 60, SPX 47).
+- The round's hook wrote schema 2 entries with the ledger page passages (AURATE 638, EPL 271, GOLD 475, SPX 672), with
+  no backfill. The corpus check now reads the same page text as the live figure check, for every round from here on.
+- All four re-check clean on the corpus; verdicts added. The expectations change is data only, so the gate was not re-run.
+  AXION SharePoint was not consulted.
