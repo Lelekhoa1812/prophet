@@ -1735,3 +1735,20 @@ AXION SharePoint was not consulted.
   verified. The length is the lane count, not a failed check: nothing blocked, so no change was made.
 - Watch: EPL lane count and minutes (this round 27 lanes, 100 minutes) and whether "Multi-season strength" keeps stalling.
   Verdicts added. AXION SharePoint was not consulted.
+
+## Round 004445: 2 of 4; SPX stalled on a guessed file layout, EPL lost its report to a table cell (fixed)
+
+- Round 20261214-004445 on 4bc72ce: AURATE 35 and GOLD 62 minutes verified; EPL (59) and SPX (39) ended partial.
+- SPX (`stalled`, sandbox_python at step 22): the lead's cell read `series_prepared.json` and `scan.json` with guessed keys
+  (`values`, `dates`, `findings`); the files use other keys, so the lists were empty and `[...][-1]` raised IndexError. The
+  same cell was then sent four more times; each was answered with the earlier error, and the stall rule and its two pivots
+  ended the run before AUTO_REPEAT (five identical failures, hand-off to a fresh analyst) could be reached. The same
+  IndexError shape appeared in 5 SPX missions of 225; four recovered. Not changed: one partial, and the fix (hand-off at
+  the third repeat) would change the stall ladder. Watch.
+- EPL (`stalled`, driver_map at step 40) also lost its report: `report_document` raised reportlab `LayoutError`, "tallest
+  cell 1458.6 points, too large on page 15". A table cell with thousands of characters cannot split across pages. Seen in 3
+  EPL missions (20261212-212535, 20261213-145042, this one). Fixed in `artifacts/document.py`: `_fit_cell` cuts a cell that
+  would wrap past 40 lines for its column width, with an ellipsis. Test:
+  `test_a_table_cell_taller_than_a_page_is_cut_not_a_failed_build` (failed before, passes now).
+- Gate: 4,875 passed, 6 skipped; corpus PASS over 221 missions. Takes effect from the next round. Verdicts added.
+  AXION SharePoint was not consulted.

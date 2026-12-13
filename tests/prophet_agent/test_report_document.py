@@ -162,3 +162,25 @@ def test_the_goal_loop_writes_the_report_once_after_the_answer(tmp_path, monkeyp
     assert len(calls) == 1 and seen["r"]["files"] == ["out/report.pdf"]
     assert _report_document(None, "g", {"answer": "x", "status": "met"}, [], GoalConfig(), None) is None   # no pack, no report
     assert _report_document(None, "g", {"answer": "x", "status": "met"}, hist, GoalConfig(depth=1), None) is None
+
+
+def test_a_table_cell_taller_than_a_page_is_cut_not_a_failed_build(tmp_path):
+    """Panel round 20261214-004445 (EPL, also 20261213-145042 and 20261212-212535): the report build raised reportlab's
+    LayoutError, "tallest cell 1458.6 points, too large on page 15", and the mission ended without its report. A cell with
+    thousands of characters (a long address or pasted text) cannot split across pages; it is cut at a length that fits."""
+    from prophet_agent.artifacts.build import build_report_document
+    model, images = build_model("Find Australia's official interest rate and forecast it over the next 2 years.",
+                                {"answer": ANSWER, "status": "met"}, _history(tmp_path), today="2026-12-06",
+                                mission_id="m" * 32, sandbox_root=tmp_path / "sbx")
+    huge = "https://example.org/" + "x" * 4000
+    prose = "Arsenal lead the table on points and goal difference after fifteen matches. " * 80
+    model["blocks"] += [
+        {"type": "heading", "level": 1, "text": "Appendix"},
+        {"type": "table", "caption": "Files", "columns": ["File", "Source", "Rows", "Columns"],
+         "rows": [["a.csv", huge, "380", prose], ["b.csv", "web", "20", "date, team"]]}]
+    built = build_report_document(model, images)
+    assert built.ok, built.stderr[-1500:]
+    import pdfplumber
+    with pdfplumber.open(f"{built.workdir}/out/report.pdf") as pdf:
+        text = "\n".join(p.extract_text() or "" for p in pdf.pages)
+    assert "b.csv" in text and "Arsenal lead the table" in text and "…" in text

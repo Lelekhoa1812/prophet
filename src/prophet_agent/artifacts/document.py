@@ -642,6 +642,20 @@ def _docx_contents(doc, st, model, write, OxmlElement, qn, Mm, WD_BREAK) -> None
     p.add_run().add_break(WD_BREAK.PAGE)
 
 
+CELL_MAX_LINES = 40       # a cell taller than this cannot sit on one page with its row, so it is cut (about 440 points)
+
+
+def _fit_cell(value: str, width_pt: float) -> str:
+    """The cell text, cut with an ellipsis when it would wrap to more than CELL_MAX_LINES lines in a column of this width.
+
+    Panel round 20261214-004445 (EPL; also 20261213-145042 and 20261212-212535): reportlab raised LayoutError, "tallest cell
+    1458.6 points, too large on page 15", because a cell held thousands of characters and a table row cannot split across
+    pages; the mission ended without its report. Cut text keeps its plain words, not its markup."""
+    limit = max(int(CELL_MAX_LINES * max(width_pt - CELL_PAD_PT, CHAR_PT) / CHAR_PT), 20)
+    text = plain(value)
+    return value if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
 def _auto_widths(cols: list[str], rows: list[list[str]]) -> list[float]:
     """Column widths in points that sum to the text width. Each column first gets room for its longest unbreakable word
     (a header may break at a hyphen), so "Step" or a date never wraps mid-word; the rest goes to the columns with long
@@ -884,6 +898,7 @@ def render_pdf(model: dict, out_path: str) -> None:
         fr = b.get("widths") or _auto_widths(cols, rows)
         tot = sum(fr) or 1
         widths = [TW * x / tot for x in fr]
+        rows = [[_fit_cell(v, widths[j]) for j, v in enumerate(r)] for r in rows]
         data = [[Paragraph(_xml(c, "FFFFFF"), S["headr" if align[j] == "r" else "head"]) for j, c in enumerate(cols)]]
         data += [[Paragraph(_xml(v), S["cellr" if align[j] == "r" else "cell"]) for j, v in enumerate(r)] for r in rows]
         t = Table(data, colWidths=widths, repeatRows=1, splitByRow=1, hAlign="CENTER")
