@@ -1711,3 +1711,18 @@ AXION SharePoint was not consulted.
   No change was made for this round. Three clean rounds after the market-label
   check and the dead-page rule are consistent with them helping, but a sample of three rounds does not separate them from
   chance (the 10 rounds before had 4 AURATE partials); keep watching. AXION SharePoint was not consulted.
+
+## Round 215911: 3 of 4; EPL partial on two genuine gaps (no code change)
+
+- Round 20261213-215911 on a77df51: AURATE 36, GOLD 41, SPX 52 minutes verified; EPL ran 65 minutes and ended partial
+  (`not_settled`, 1,017 steps, two auto-continues).
+- EPL gap 1 (the stored stop reason): the answer's observed table was computed at 140 played matches (14 each,
+  Manchester City 27 points) from football-data.co.uk `2627/E0.csv`; the live file had 144 played matches by the finish
+  (City 28 after 15, Liverpool 26 after 15) because Sunday fixtures were played during the 65-minute run. The check was right
+  to refuse a table that no longer matched the source. The mission could not restate in two auto-continues. A data source that
+  moves during a mission is real; not changed here (restating from the newer file is the lead's job, and the check says so).
+- EPL gap 2 (found on the corpus re-check, `league_backtest_stated`): the answer states "MAE 5.2 pts, RMSE 6.8 pts after
+  matchday 12", while the league_backtest result printed 6.30 for history_market at matchday 12 (7.09 at 8; 4.63 at the
+  last cut). The quoted 5.2 matches none of them. The check refuses it correctly; the figure did not come from the tool.
+- Counting: league_backtest_stated has blocked 3 earlier EPL missions (all 6 Dec) and now this one. Not recurring enough to
+  act on; verdicts added. AXION SharePoint was not consulted.

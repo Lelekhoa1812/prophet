@@ -1833,6 +1833,32 @@
    "delivered": [
     "view: answer_market_range_matches_benchmark"
    ]
+  },
+  "20261213-215911/AURATE": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261213-215911/EPL": {
+   "stored": "partial",
+   "blocking": [
+    "league_backtest_stated"
+   ],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261213-215911/GOLD": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261213-215911/SPX": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
   }
  }
 }
