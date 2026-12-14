@@ -1,5 +1,5 @@
 {
- "status": "DRAFT for owner review. No good_answer_note is written: the owner writes it.",
+ "status": "DRAFT for owner review. 10 of 20 items are usable with a provisional note; 10 are marked DROP with the reason.",
  "built": "2026-12-14",
  "method": "passages from web_research/web_fetch results of completed panel missions, filtered by a figure pattern per topic, and kept only when verbatim in the cached page",
  "known_weak": [
@@ -16,8 +16,9 @@
    "gold_passage": "man strategist expects that advance may be hindered next year by rising interest rates and continued uncertainty surrounding AI investment. Bull and bear case In fact, the earnings outlook is the biggest risk to the 2027 market outlook, both to the upside and downside, the strategist said. If S & P 500 earnings estimates dropped to the 30-year trend for the index, and the P/E fell to the 30-year a",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261205-150339/SPX",
-   "good_answer_note": null,
-   "owner_status": "draft, not confirmed"
+   "good_answer_note": "DROP: the passage gives the earnings risk, not an index level or a target",
+   "owner_status": "drafted: drop from the set, or replace with a passage that answers the question",
+   "usable": false
   },
   {
    "id": "E1-02",
@@ -28,8 +29,9 @@
    "gold_passage": "r victory. Despite being away from home, Arsenal will be ready to put up a strong fight. The Gunners might come out on top and secure three points. Prediction: Tottenham Hotspur 1-2 Arsenal Telecast Details India: JioHotstar, Star Sports Network UK: Sky Sports USA: NBC Sports, Universo Nigeria: SuperSport, Canal+ When and where is the Tottenham vs Arsenal Premier League match? This clash is set to",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261205-154812/EPL",
-   "good_answer_note": null,
-   "owner_status": "draft, not confirmed"
+   "good_answer_note": "DROP: a match preview, not a title or points-path source",
+   "owner_status": "drafted: drop from the set, or replace with a passage that answers the question",
+   "usable": false
   },
   {
    "id": "E1-03",
@@ -40,8 +42,9 @@
    "gold_passage": "ven if cuts remain a distant prospect. The Setup Into Year End The RBA’s Monetary Policy Board voted 6-3 to lift the official cash rate by 25 basis points to 4.85% at its most recent meeting, marking the fifth rate increase of the year and the highest cash rate level in 18 years. The decision was far from unanimous, as three dissenting board members voted to hold at 4.60%, arguing that more than 1",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261205-162242/AURATE",
-   "good_answer_note": null,
-   "owner_status": "draft, not confirmed"
+   "good_answer_note": "The official cash rate is 4.85%, after a 25 basis point rise at the most recent meeting (the fifth rise of the year, on a 6-3 vote).",
+   "owner_status": "provisional: drafted by Claude from the passage; owner to confirm or change",
+   "usable": true
   },
   {
    "id": "E1-04",
@@ -52,8 +55,9 @@
    "gold_passage": "ke and Viktor Gyökeres on the scoresheet. Dortmund arrive in decent shape too. They are 12th on nine points after beating Real Betis 2-1 at home last time, and they have won three of their first four. The clubs have not met in this competition since the 2014/15 group stage, when each side won 2-0 on its own patch. Sportradar’s model gives Arsenal a 65.6% chance of winning, with Dortmund at 14.1% a",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261205-162242/EPL",
-   "good_answer_note": null,
-   "owner_status": "draft, not confirmed"
+   "good_answer_note": "DROP: a Champions League preview, not an English Premier League source",
+   "owner_status": "drafted: drop from the set, or replace with a passage that answers the question",
+   "usable": false
   },
   {
    "id": "E1-05",
@@ -64,8 +68,9 @@
    "gold_passage": "also affect daily prices. For more coverage of markets, read the latest investing news at USA TODAY Money. What does XAU/USD mean? XAU/USD is the ticker symbol used to track the spot price of gold in U.S. dollars. XAU represents one troy ounce of gold, while USD represents the U.S. dollar. The quoted price shows how many dollars are required to purchase one ounce. Prices are typically quoted per t",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261205-162242/GOLD",
-   "good_answer_note": null,
-   "owner_status": "draft, not confirmed"
+   "good_answer_note": "DROP: an explainer of the XAU/USD ticker; no gold price in the passage",
+   "owner_status": "drafted: drop from the set, or replace with a passage that answers the question",
+   "usable": false
   },
   {
    "id": "E1-06",
@@ -76,8 +81,9 @@
    "gold_passage": "as confident. Wells Fargo’s Ohsung Kwon has set a year-end 2027 target of 8,200, joining UBS toward the lower end of the range, citing interest rates, subdued investor sentiment and a challenging economic backdrop. Markets are now fully anticipating a hawkish Fed, one which some are betting will deliver a 50 basis point hike this December. At the same time, the concentration risk is rising—the 10 ",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261205-162242/SPX",
-   "good_answer_note": null,
-   "owner_status": "draft, not confirmed"
+   "good_answer_note": "Wells Fargo's year-end 2027 S&P 500 target is 8,200, at the lower end of the range with UBS.",
+   "owner_status": "provisional: drafted by Claude from the passage; owner to confirm or change",
+   "usable": true
   },
   {
    "id": "E1-07",
@@ -88,8 +94,9 @@
    "gold_passage": "the 8,700 calls from Goldman Sachs and Morgan Stanley - The bank expects above-trend earnings growth from an AI investment cycle it sees as broadly intact - It says the recent momentum unwind and positioning reset improved near-term risk-reward - The S&P 500 is about 8% below its October record after an AI-led sell-off - The main risk is damage from Fed tightening amid weaker liquidity and fragile",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261205-175037/SPX",
-   "good_answer_note": null,
-   "owner_status": "draft, not confirmed"
+   "good_answer_note": "JPMorgan's S&P 500 target is 8,200 (the page title); Goldman Sachs and Morgan Stanley call 8,700; the index is about 8% below its October record.",
+   "owner_status": "provisional: drafted by Claude from the passage; owner to confirm or change",
+   "usable": true
   },
   {
    "id": "E1-08",
@@ -100,8 +107,9 @@
    "gold_passage": "e never won consecutive away league games against Villa before. The Villans, on a nine-game unbeaten streak in the competition (W3 D6), are winless in their last five Premier League matches against Palace. But with a 60.9% chance of victory, Villa are the supercomputer's likeliest victors of the weekend. Palace's hopes of three points sit at 18.6%. BOURNEMOUTH V HULL CITY Bournemouth's (59.7%) 11-",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261205-184915/EPL",
-   "good_answer_note": null,
-   "owner_status": "draft, not confirmed"
+   "good_answer_note": "DROP: match odds for one fixture, not the title race or points path",
+   "owner_status": "drafted: drop from the set, or replace with a passage that answers the question",
+   "usable": false
   },
   {
    "id": "E1-09",
@@ -112,8 +120,9 @@
    "gold_passage": "able Chelsea icons. In 2016/17, under Antonio Conte, the Blues topped the table with 93 points and a then-record number of 30 victories. Fabregas added another dozen assists and five goals in 29 matches, despite injury restricting him to just 13 starts. This included Fabregas becoming the then-fastest player to reach 100 Premier League assists, in his 293rd game when setting Willian up to score ag",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261205-195937/EPL",
-   "good_answer_note": null,
-   "owner_status": "draft, not confirmed"
+   "good_answer_note": "DROP: a player profile, not a standings or title source",
+   "owner_status": "drafted: drop from the set, or replace with a passage that answers the question",
+   "usable": false
   },
   {
    "id": "E1-10",
@@ -124,8 +133,9 @@
    "gold_passage": "ning picture. | Economic indicator | Latest figure | |---|---| | Annual headline inflation | 4.9% | | Annual underlying inflation | 3.8% | | RBA inflation target | 2–3% | | Official cash rate | 4.85% | | Annual wage growth | 3.5% | | Unemployment | 4.9% | | Essential goods and services inflation | 6.1% | | Electricity price inflation | 25.2% | The figures suggest that Australia is experiencing ren",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261205-204036/AURATE",
-   "good_answer_note": null,
-   "owner_status": "draft, not confirmed"
+   "good_answer_note": "Official cash rate 4.85%; headline inflation 4.9%; underlying inflation 3.8%; RBA target 2 to 3%.",
+   "owner_status": "provisional: drafted by Claude from the passage; owner to confirm or change",
+   "usable": true
   },
   {
    "id": "E1-11",
@@ -136,8 +146,9 @@
    "gold_passage": "ll be away from home, making things tougher for them. They will need a calm and composed approach to get back to winning ways. Fulham are placed 17th on the English Premier League points table. Kick-off: Catch Every Update, Anytime, Anywhere - Location: London, England - Stadium: Tottenham Hotspur Stadium - Date: Friday, December 4 - Kick-off Time: 01:30 am IST (Thursday, Dec 03; 08:00 pm GMT/ 03:",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261205-204036/EPL",
-   "good_answer_note": null,
-   "owner_status": "draft, not confirmed"
+   "good_answer_note": "DROP: a fixture preview, not a standings or title source",
+   "owner_status": "drafted: drop from the set, or replace with a passage that answers the question",
+   "usable": false
   },
   {
    "id": "E1-12",
@@ -148,8 +159,9 @@
    "gold_passage": "ge of markets, read the latest investing news at USA TODAY Money. What does XAU/USD mean? XAU/USD is the ticker symbol used to track the spot price of gold in U.S. dollars. XAU represents one troy ounce of gold, while USD represents the U.S. dollar. The quoted price shows how many dollars are required to purchase one ounce. Prices are typically quoted per troy ounce, which is slightly heavier than",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261205-204036/GOLD",
-   "good_answer_note": null,
-   "owner_status": "draft, not confirmed"
+   "good_answer_note": "DROP: the same XAU/USD explainer; no gold price in the passage",
+   "owner_status": "drafted: drop from the set, or replace with a passage that answers the question",
+   "usable": false
   },
   {
    "id": "E1-13",
@@ -160,8 +172,9 @@
    "gold_passage": "equity call with hard numbers. It sees 8,700 on the S&P 500, a firmer dollar and gold at $5,250, and believes cheaper valuations and AI spending can carry markets through 2027. Summary: - Morgan Stanley targets 8,700 for the S&P 500 by end-2027 and expects MSCI ACWI earnings to rise 13% in 2027 and 8% in 2028. - The index’s forward P/E has fallen to 15x, the lowest since 2023, and the bank expects",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261205-204036/SPX",
-   "good_answer_note": null,
-   "owner_status": "draft, not confirmed"
+   "good_answer_note": "Morgan Stanley targets 8,700 for the S&P 500 by end-2027.",
+   "owner_status": "provisional: drafted by Claude from the passage; owner to confirm or change",
+   "usable": true
   },
   {
    "id": "E1-14",
@@ -172,8 +185,9 @@
    "gold_passage": "Australian borrowers are expected to avoid a sixth interest rate rise this year, with 95 per cent of experts surveyed by Finder predicting the Reserve Bank of Australia (RBA) will leave the official cash rate unchanged at 4.85 per cent at its December meeting. The latest Finder RBA Cash Rate Survey, which canvassed 37 economists and industry experts, suggests weakening economic conditions are stre",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261205-215613/AURATE",
-   "good_answer_note": null,
-   "owner_status": "draft, not confirmed"
+   "good_answer_note": "The cash rate is 4.85%; most surveyed experts (95%) expected no change at the December meeting.",
+   "owner_status": "provisional: drafted by Claude from the passage; owner to confirm or change",
+   "usable": true
   },
   {
    "id": "E1-15",
@@ -184,8 +198,9 @@
    "gold_passage": "gold? We stock a complete range of brand new, 24 carat gold bars from 1 gram to 12.5 kilogram - all available at low premiums above the global spot price of gold. All our gold investment bars come supplied with a certificate of authenticity from a London Bullion Market Approved (LBMA) refiner. View our range of gold bars. We also hold a range of brand new gold coins manufactured by world renowned ",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261206-015547/GOLD",
-   "good_answer_note": null,
-   "owner_status": "draft, not confirmed"
+   "good_answer_note": "DROP: a product sales page for gold bars, not a price source",
+   "owner_status": "drafted: drop from the set, or replace with a passage that answers the question",
+   "usable": false
   },
   {
    "id": "E1-16",
@@ -196,8 +211,9 @@
    "gold_passage": "Yardeni Research. That view assumes earnings, economic growth and productivity gains stay resilient, and so far he hasn't given up on it. How the call stacks up on Wall Street Yardeni's 2027 range sits at the top end of the pack. Goldman Sachs, Morgan Stanley and Barclays all set end-2027 targets of 8,700 for the S&P 500, while UBS sees the index at 8,200 by year-end. A 9,000 finish would put Yard",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261206-025752/SPX",
-   "good_answer_note": null,
-   "owner_status": "draft, not confirmed"
+   "good_answer_note": "Goldman Sachs, Morgan Stanley and Barclays set end-2027 S&P 500 targets of 8,700; Yardeni's 2027 range sits at the top of the pack.",
+   "owner_status": "provisional: drafted by Claude from the passage; owner to confirm or change",
+   "usable": true
   },
   {
    "id": "E1-17",
@@ -208,8 +224,9 @@
    "gold_passage": "After five rate rises this year alone, the Reserve Bank’s board meets next week for the final time in 2026 with the cash rate at 4.85 per cent. On the Switzer Show, HSBC’s chief economist for Australia, New Zealand and global commodities, Paul Bloxham, said the RBA is “almost certainly not going to do anything” in December, and set out what it needs to see before it cuts. Bloxham’s central case is",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261206-061056/AURATE",
-   "good_answer_note": null,
-   "owner_status": "draft, not confirmed"
+   "good_answer_note": "The cash rate is 4.85% after five rises in 2026; HSBC expected no change at the December meeting.",
+   "owner_status": "provisional: drafted by Claude from the passage; owner to confirm or change",
+   "usable": true
   },
   {
    "id": "E1-18",
@@ -220,8 +237,9 @@
    "gold_passage": "Goldman Sachs just revamped its 2027 gold target for the second time Moz Farooque, Celine Provini 5 min read It's rare for major Wall Street investment banks to overhaul a long-term commodity forecast twice in a single month. However, given the marked volatility in the precious metals market, Goldman Sachs was compelled to go back to the drawing board. Since Nov. 10, spot gold prices have dropped ",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261206-064106/GOLD",
-   "good_answer_note": null,
-   "owner_status": "draft, not confirmed"
+   "good_answer_note": "DROP: the target figure is not in the captured passage; capture the full article first",
+   "owner_status": "drafted: drop from the set, or replace with a passage that answers the question",
+   "usable": false
   },
   {
    "id": "E1-19",
@@ -232,8 +250,9 @@
    "gold_passage": "Investing.com -- Goldman Sachs has lowered its end-2027 gold price forecast to $4,650 an ounce from $4,800 previously, citing a more challenging near-term outlook as expectations of further Federal Reserve interest rate hikes threaten to weigh on private investor demand for the metal. The revised forecast represents a reduction of $150, or 3.1%, from its previous estimate. However, the bank still ",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261206-093835/GOLD",
-   "good_answer_note": null,
-   "owner_status": "draft, not confirmed"
+   "good_answer_note": "Goldman Sachs' end-2027 gold forecast is $4,650 an ounce, lowered from $4,800.",
+   "owner_status": "provisional: drafted by Claude from the passage; owner to confirm or change",
+   "usable": true
   },
   {
    "id": "E1-20",
@@ -244,8 +263,10 @@
    "gold_passage": "Media Release Statement by the Monetary Policy Board: Monetary Policy Decision At its meeting today, the Board decided to leave the cash rate target unchanged at 4.85 per cent. Inflation remains elevated and recent data confirm that it is broadly based, reflecting high fuel and other commodity prices affected by the conflict in the Middle East passing into domestic prices, as well as domestic capa",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261212-183947/AURATE",
-   "good_answer_note": null,
-   "owner_status": "draft, not confirmed"
+   "good_answer_note": "The Board left the cash rate target unchanged at 4.85% (RBA decision statement).",
+   "owner_status": "provisional: drafted by Claude from the passage; owner to confirm or change",
+   "usable": true
   }
- ]
+ ],
+ "usable_count": 10
 }
