@@ -8,6 +8,11 @@ from prophet_agent.runtime.runner import ArgumentRejected, Runtime, Tool
 from prophet_agent.tools import default_tools
 
 
+def _tmp(name):
+    import tempfile
+    return f"{tempfile.mkdtemp()}/{name}"
+
+
 def _tool_program(calls: dict, tool_name: str):
     ran = {"n": 0}
 
@@ -70,3 +75,27 @@ def test_the_service_stores_the_list_and_refuses_an_unknown_name(tmp_path):
 def test_the_request_accepts_a_list_of_tool_names():
     assert MissionIn(goal="Forecast gold", denied_tools=["web_fetch"]).denied_tools == ["web_fetch"]
     assert MissionIn(goal="Forecast gold").denied_tools == []
+
+
+def test_the_planner_is_not_offered_a_turned_off_tool():
+    """The planner's tool list comes from the goal program's dictionary; a turned-off tool is left out of it."""
+    from prophet_agent.runtime import goal as goal_module
+    seen = {}
+
+    def fake_run(ctx, brain, goal, tools, cfg, context, history):
+        seen["names"] = sorted(tools)
+        return {"status": "met", "answer": "ok"}
+
+    class Brain:
+        pass
+
+    service = MissionService(_tmp("planner.sqlite"), lambda model=None: None, default_tools())
+    mid = service.store.create_mission("Forecast gold", {"denied_tools": ["web_fetch"]})
+    tools = {"web_fetch": Tool("web_fetch", lambda a, k: {}), "sandbox_python": Tool("sandbox_python", lambda a, k: {})}
+    original = goal_module._run
+    goal_module._run = fake_run
+    try:
+        Runtime(service.store).run(mid, goal_module.goal_program("Forecast gold", tools, Brain()))
+    finally:
+        goal_module._run = original
+    assert seen["names"] == ["sandbox_python"]

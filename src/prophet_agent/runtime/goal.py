@@ -5605,8 +5605,13 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
 
             brain.on_text = show
             show("")                       # a draft left by a crashed run is not the answer of this run
+        # Tools the person turned off for this answer are not offered to the planner at all (the runner also refuses a call
+        # to one, for any path that still reaches it). A copy, so the caller's dictionary is not changed.
+        from prophet_agent.runtime.runner import denied_tools as _denied
+        off = _denied(ctx.store, ctx.mission_id)
+        offered = {k: v for k, v in tools.items() if k not in off} if off else tools
         try:
-            result = _run(ctx, brain, goal, tools, cfg, context, history)
+            result = _run(ctx, brain, goal, offered, cfg, context, history)
         except BudgetExceeded:
             _close_main(ctx, "checkpoint")
             raise

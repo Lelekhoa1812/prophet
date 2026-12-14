@@ -197,10 +197,10 @@ to a turned-off tool before it is recorded: the function never runs, no ledger r
 "turned off for this answer, so it was not run". The default is an empty list, so no existing answer changes.
 
 Built: `runtime/runner.py` `denied_tools` and the check in `Runtime.call`; `service.create(denied_tools=...)`; the request field.
-Tests: `tests/prophet_agent/test_tool_deny.py` (5 pass).
+Tests: `tests/prophet_agent/test_tool_deny.py` (6 pass).
 
 Not built, and recorded here so it is not mistaken for done:
-- The planner still sees a turned-off tool in its tool list and may try it; each try is refused, and the stall detection
-  bounds the waste. Removing it from the planner's list is the next change.
+- Closed 2026-12-14: the planner's tool list leaves out a turned-off tool (the goal program filters the set it is given; a
+  test checks it), so the planner does not try it.
 - No console control to choose the tools; no approval step for a side-effecting call (no tool here has a side effect beyond
   network fetches and sandbox files, so no approval was needed for this slice).
