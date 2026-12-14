@@ -1828,6 +1828,6 @@ AXION SharePoint was not consulted.
 
 ## Round 102855: 4 of 4 verified (on 722137f, before the policy_rate size searches)
 
-- Round 20261214-102855 on 722137f: AURATE 34, EPL 14, GOLD 38, SPX 31 minutes, all done_verified; round 37.9 minutes (the
-  shortest this week). No change. The next round is the first on 7f522b6 (policy_rate size searches). Verdicts added.
+- Round 20261214-102855 on 722137f: AURATE 34, EPL 14, GOLD 38, SPX 31 minutes, all done_verified; round 37.9 minutes (6th shortest of 130 rounds since 8 Dec; the
+  shortest was 32.1). No change. The next round is the first on 7f522b6 (policy_rate size searches). Verdicts added.
   AXION SharePoint was not consulted.
