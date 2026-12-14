@@ -23,7 +23,7 @@ State at the start: five consecutive 4 of 4 panel rounds (115334 to 145029), shi
 ## 2. Chat assistant: defects found in code
 
 Fixed in this pass: D1 to D7 and D9 to D12, with tests for the API side (`test_gap_20261211_chat.py`) and a browser check of
-the needs-you list (paused runs now listed with their reason; long titles clipped). D8 (whole-notebook polling) is open.
+the needs-you list (paused runs now listed with their reason; long titles clipped). D8 (whole-notebook polling) is partly fixed on the client (2026-12-14; see section 2 table).
 
 | # | Where | Failure | Severity |
 |---|---|---|---|
@@ -34,7 +34,7 @@ the needs-you list (paused runs now listed with their reason; long titles clippe
 | D5 | `web/src/components/NeedsYou.tsx` | errors swallowed; stale items stay with no message | Low |
 | D6 | `web/src/components/SelectionActions.tsx` | a failed "Flag as wrong" is announced to screen readers only; the server's reason is dropped | Medium |
 | D7 | `web/src/components/NotebookView.tsx` | the queued question lives in localStorage and is sent by every open tab: duplicate turns | Medium |
-| D8 | `web/src/lib/useNotebook.ts` | re-fetches the whole notebook every 2 s while a turn runs, with no cursor | Medium |
+| D8 | `web/src/lib/useNotebook.ts` | re-fetches the whole notebook every 2 s while a turn runs, with no cursor | Medium. Partly fixed 2026-12-14 on the client: an unchanged notebook does not re-render, and the poll backs off from 2 s to 8 s while nothing changes (`pollDelay.ts`, 3 tests). The request still returns the whole notebook; a cursor on the API would remove that, and the client sends `cache: no-store`, so an ETag would need that changed too. Not browser-verified |
 | D9 | `web/src/components/Turn.tsx` `CompareRuns` | refreshes on status, which never changes for a finished answer: a re-run never appears | Low |
 | D10 | `web/src/components/Turn.tsx` copy | a failed copy shows nothing | Low |
 | D11 | `api/service.py` `list` | fixed `LIMIT 20`, no paging: older quick forecasts vanish from the sidebar | Medium |

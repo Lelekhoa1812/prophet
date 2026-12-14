@@ -1914,3 +1914,8 @@ AXION SharePoint was not consulted.
 - Still open or watch-only: A6 and C5 (not reproduced in round 174751; watch), C4 (triaged, no change), B2 (reported in each
   answer; the 15 % bar is not met and is not moved), D8, G2 and the other chat and roadmap items in GAP_ANALYSIS_20261211.
   E7 and B6 were marked done in that file and are not open. AXION SharePoint was not consulted.
+- Round 20261214-145214 on 317e072: 4 of 4 verified (AURATE 20, EPL 22, GOLD 27, SPX 37 minutes); verdicts added.
+- D8 (chat, whole-notebook polling), partly fixed on the client: `useNotebook` skips the re-render when the notebook is unchanged
+  and backs off from 2 s to 8 s while nothing changes (`web/src/lib/pollDelay.ts`; `web/tests/poll-delay.test.ts`, 3 tests;
+  `tsc --noEmit`, the other web tests and `vite build` pass). The API still returns the whole notebook, so a cursor is the next
+  step; the client's `cache: no-store` blocks ETag revalidation. Not browser-verified. AXION SharePoint was not consulted.
