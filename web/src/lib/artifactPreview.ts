@@ -22,3 +22,11 @@ export function clipNote(bytes: number, limit: number = TEXT_PREVIEW_LIMIT): str
   if (bytes <= limit) return null;
   return `Showing the first ${Math.round(limit / 1024)} KB of ${Math.round(bytes / 1024)} KB. Download the file for the rest.`;
 }
+
+// The copies of one file across a mission's runs, in run order: a re-run that writes the same path is another version.
+export function fileVersions<F extends { path: string }>(
+  runs: { run_id: string; files: F[] }[],
+  path: string,
+): { runId: string; file: F }[] {
+  return runs.flatMap((run) => run.files.filter((f) => f.path === path).map((file) => ({ runId: run.run_id, file })));
+}

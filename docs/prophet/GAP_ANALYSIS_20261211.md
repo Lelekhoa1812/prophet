@@ -302,3 +302,18 @@ opens in its sandboxed frame.
 Decision made here (not asked): the panel replaces the inline expansion, since two previews of one file would confuse the
 reader. Not built: the Code tab, the version menu, copy-as-image, and a panel for images (charts already show inline).
 
+## Artifact panel: Code tab, version menu, copy (roadmap item 18, second slice, 2026-12-15)
+
+Built:
+- Code tab: the panel's Code view shows the file's source as text (same byte limits as the preview) with a Copy source button.
+- Version menu: when a mission's runs wrote the same file name, the panel lists each copy, in run order (oldest first), and
+  switching resets the panel to Preview with that run's download link. Helper: `fileVersions` in `web/src/lib/artifactPreview.ts`, with tests.
+- Copy image: each chart figure has a Copy image button. The picture is drawn to a canvas and copied as PNG.
+- Failed copies show "Copy failed" with the browser's reason as a tooltip, on both copy buttons. A copy that fails is no longer silent.
+
+Not verified: a successful copy. The built-in browser pane refuses clipboard writes ("Write permission denied") even after a
+real click with focus, so the success path was checked only up to the write call (the image decoded, drew and encoded to PNG,
+and the source text loaded). Confirm copy in a normal browser before relying on it.
+
+Not built: the artifact side panel for images (charts stay inline), and the version menu for different missions (only runs in one mission are compared).
+

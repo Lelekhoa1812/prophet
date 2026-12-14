@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, File, FileImage, FileSpreadsheet, FileText } from "lucide-react";
 import { artifactUrl, type ArtifactFile, type ArtifactRun } from "../lib/api";
-import { clipNote, HTML_PREVIEW_LIMIT, previewKind, TEXT_PREVIEW_LIMIT, type PreviewKind } from "../lib/artifactPreview";
+import { clipNote, fileVersions, HTML_PREVIEW_LIMIT, previewKind, TEXT_PREVIEW_LIMIT, type PreviewKind } from "../lib/artifactPreview";
 import { formatNumber, shortHash } from "../lib/format";
 import { formatBytes } from "../lib/utils";
 import { Markdown } from "./Markdown";
@@ -227,9 +227,22 @@ function FileRow({ runId, file, onPreview }: { runId: string; file: ArtifactFile
 
 // The side panel that shows one file's preview. It sits over the right edge, closes with its button or Escape, and returns the
 // reader to the row they opened it from. The page behind it stays where it was.
-function FilePanel({ runId, file, onClose }: { runId: string; file: ArtifactFile; onClose: () => void }) {
+function FilePanel({
+  runId,
+  file,
+  versions,
+  onSelect,
+  onClose,
+}: {
+  runId: string;
+  file: ArtifactFile;
+  versions: { runId: string; file: ArtifactFile }[];
+  onSelect: (runId: string, file: ArtifactFile) => void;
+  onClose: () => void;
+}) {
   const name = file.path.replace(/^out\//, "");
   const type = previewKind(file.path);
+  const [tab, setTab] = useState<"preview" | "code">("preview");
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     closeRef.current?.focus();
@@ -267,8 +280,109 @@ function FilePanel({ runId, file, onClose }: { runId: string; file: ArtifactFile
           </button>
         </div>
       </div>
-      <FilePreview runId={runId} file={file} type={type} />
+      {versions.length > 1 && (
+        <label className="flex items-center gap-2 text-sm text-sand-1">
+          Version
+          <select
+            value={versions.findIndex((v) => v.runId === runId)}
+            onChange={(e) => {
+              const v = versions[Number(e.target.value)];
+              onSelect(v.runId, v.file);
+            }}
+            className="rounded-md border border-sand-2/30 bg-night-0 px-2 py-1 text-sand-0"
+          >
+            {versions.map((v, i) => (
+              <option key={v.runId} value={i}>
+                {`Version ${i + 1} · run ${v.runId.slice(0, 8)}`}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div role="tablist" aria-label="View" className="flex gap-2">
+        {(["preview", "code"] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            aria-selected={tab === t}
+            onClick={() => setTab(t)}
+            className={`rounded-md border px-2.5 py-1 text-sm capitalize ${
+              tab === t ? "border-sand-0/60 text-sand-0" : "border-sand-2/30 text-sand-1 hover:text-sand-0"
+            }`}
+          >
+            {t === "preview" ? "Preview" : "Code"}
+          </button>
+        ))}
+      </div>
+      {tab === "preview" ? (
+        <FilePreview runId={runId} file={file} type={type} />
+      ) : (
+        <CodeView runId={runId} file={file} type={type} />
+      )}
     </aside>
+  );
+}
+
+// The file's source text, with a copy button. The same byte limits as the preview apply.
+function CodeView({ runId, file, type }: { runId: string; file: ArtifactFile; type: Exclude<PreviewKind, "none"> }) {
+  const [text, setText] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
+  const [copyError, setCopyError] = useState("");
+  const limit = type === "html" ? HTML_PREVIEW_LIMIT : TEXT_PREVIEW_LIMIT;
+  useEffect(() => {
+    let live = true;
+    setText(null);
+    setFailed(false);
+    fetch(artifactUrl(runId, file.path), { cache: "no-store" })
+      .then((res) => {
+        if (!res.ok) throw new Error(`status ${res.status}`);
+        return res.blob();
+      })
+      .then((blob) => blob.slice(0, limit).text())
+      .then((t) => {
+        if (live) setText(t);
+      })
+      .catch(() => {
+        if (live) setFailed(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [runId, file.path, limit]);
+  if (failed) return <p className="text-sm text-sand-2">Could not load the source. Download the file instead.</p>;
+  if (text === null) return <p className="text-sm text-sand-2">Loading source…</p>;
+  return (
+    <div className="grid gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-caption text-sand-2">{clipNote(file.bytes, limit) ?? "Source"}</span>
+        <button
+          type="button"
+          onClick={() => {
+            if (!navigator.clipboard) {
+              setCopyError("The clipboard is not available in this browser.");
+              setCopied("failed");
+              return;
+            }
+            navigator.clipboard.writeText(text).then(
+              () => setCopied("done"),
+              (err: unknown) => {
+                setCopyError(err instanceof Error ? `${err.name}: ${err.message}` : String(err));
+                setCopied("failed");
+              },
+            );
+          }}
+          className="rounded-md border border-sand-2/30 px-2.5 py-1 text-sm text-sand-1 hover:text-sand-0"
+          title={copied === "failed" ? copyError : undefined}
+        >
+          {copied === "done" ? "Copied" : copied === "failed" ? "Copy failed" : "Copy source"}
+        </button>
+      </div>
+      <pre className="max-h-[32rem] overflow-auto whitespace-pre rounded-lg border border-sand-2/25 bg-night-0/40 p-3 font-mono text-meta text-sand-0">
+        {text}
+      </pre>
+    </div>
   );
 }
 
@@ -298,13 +412,51 @@ export function imagesToShow(files: ArtifactFile[]): ArtifactFile[] {
 }
 
 // An image is shown on a white page. A click opens the full-size file.
+// Copies a picture to the clipboard as PNG. The picture is drawn to a canvas first, so any format the browser can show
+// (PNG, JPEG, WebP, GIF's first frame, SVG) goes out as PNG, which the clipboard accepts.
+async function copyImage(src: string): Promise<void> {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  canvas.getContext("2d")?.drawImage(img, 0, 0);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) throw new Error("no image");
+  await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+}
+
 export function ImagePreview({ src, name }: { src: string; name: string }) {
+  const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
+  const [copyError, setCopyError] = useState("");
+  const canCopy = typeof ClipboardItem !== "undefined" && typeof navigator.clipboard?.write === "function";
   return (
     <figure className="m-0 grid gap-2">
       <a href={src} target="_blank" rel="noopener noreferrer" title={`Open ${name}`} className="block overflow-hidden rounded-xl border border-sand-2/50 bg-white shadow-[var(--shadow-composer)]">
         <img src={src} alt={`Image ${name}`} loading="lazy" className="block h-auto w-full" />
       </a>
-      <figcaption className="text-caption text-sand-2">{name}</figcaption>
+      <div className="flex items-center justify-between gap-3">
+        <figcaption className="text-caption text-sand-2">{name}</figcaption>
+        {canCopy && (
+          <button
+            type="button"
+            onClick={() => {
+              copyImage(src).then(
+                () => setCopied("done"),
+                (err: unknown) => {
+                  setCopyError(err instanceof Error ? `${err.name}: ${err.message}` : String(err));
+                  setCopied("failed");
+                },
+              );
+            }}
+            className="shrink-0 text-caption text-sand-1 underline hover:text-ember"
+            title={copied === "failed" ? copyError : undefined}
+          >
+            {copied === "done" ? "Copied image" : copied === "failed" ? "Copy failed" : "Copy image"}
+          </button>
+        )}
+      </div>
     </figure>
   );
 }
@@ -320,7 +472,16 @@ export function Results({ runs }: { runs: ArtifactRun[] }) {
   if (runs.length === 0) return null;
   return (
     <div className="grid gap-4">
-      {panel && <FilePanel key={`${panel.runId}:${panel.file.path}`} runId={panel.runId} file={panel.file} onClose={closePanel} />}
+      {panel && (
+        <FilePanel
+          key={`${panel.runId}:${panel.file.path}`}
+          runId={panel.runId}
+          file={panel.file}
+          versions={fileVersions(runs, panel.file.path)}
+          onSelect={(runId, file) => setPanel({ runId, file })}
+          onClose={closePanel}
+        />
+      )}
       {runs.map((run) => (
         <Card key={run.run_id} className="grid gap-5 p-4 sm:p-5">
           {run.forecast?.point && run.forecast.q10 && run.forecast.q90 && (

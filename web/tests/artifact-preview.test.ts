@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HTML_PREVIEW_LIMIT, TEXT_PREVIEW_LIMIT, clipNote, previewKind } from "../src/lib/artifactPreview.ts";
+import { HTML_PREVIEW_LIMIT, TEXT_PREVIEW_LIMIT, clipNote, fileVersions, previewKind } from "../src/lib/artifactPreview.ts";
 
 test("Markdown, CSV, TSV and text files get a preview, whatever their case", () => {
   assert.equal(previewKind("out/report.md"), "markdown");
@@ -39,4 +39,21 @@ test("a larger file says how much is shown and how big it is", () => {
 test("a page up to the HTML limit is shown whole; a larger one says it is cut", () => {
   assert.equal(clipNote(HTML_PREVIEW_LIMIT, HTML_PREVIEW_LIMIT), null);
   assert.match(clipNote(3 * 1024 * 1024, HTML_PREVIEW_LIMIT) ?? "", /Showing the first 2048 KB/);
+});
+
+test("a file written by more than one run lists each copy, in run order", () => {
+  const runs = [
+    { run_id: "r1", files: [{ path: "out/notes.md", sha256: "a", bytes: 1 }, { path: "out/chart.png", sha256: "b", bytes: 2 }] },
+    { run_id: "r2", files: [{ path: "out/notes.md", sha256: "c", bytes: 3 }] },
+    { run_id: "r3", files: [{ path: "out/other.md", sha256: "d", bytes: 4 }] },
+  ];
+  const versions = fileVersions(runs, "out/notes.md");
+  assert.deepEqual(versions.map((v) => v.runId), ["r1", "r2"]);
+  assert.equal(versions[1].file.sha256, "c");
+});
+
+test("a file written by one run has one version, and an absent path has none", () => {
+  const runs = [{ run_id: "r1", files: [{ path: "out/notes.md", sha256: "a", bytes: 1 }] }];
+  assert.equal(fileVersions(runs, "out/notes.md").length, 1);
+  assert.equal(fileVersions(runs, "out/missing.md").length, 0);
 });
