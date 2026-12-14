@@ -131,7 +131,7 @@ Ranked by how much each costs the person or the panel. Evidence is a stored miss
 | P9 | Quick answers depend on search quality: with the FreeRouter search budget spent, the RBA December decision was "not in the sources" where the same question was answered correctly at midday | Live, 21:10 vs 13:00 | Open; the honest "not found" is the right outcome when the sources lack it  2026-12-14: the fallback is in place (FreeRouter is tried last in fallback mode, so a spent budget falls through to the default backends); the miss comes from what those backends return, so closing it needs a retrieval evaluation with a labelled question set, which is the owner's decision (scope: `docs/prophet/SEARCH_QUALITY_EVAL_SCOPE.md`) |
 
 Still open from earlier (updated 2026-12-14): G2 (repeated judgement runs with a median), notifications for runs not on
-screen: could-not-start notices (the finished and failed notices and the needs-you notices now exist), passage-level citations, the cap pause (needs a decision), G2 (needs a decision), P8 and P9 (search quality). Closed since: usage threshold warning at 80 % (roadmap item 6, popover note), D8 (notebook cursor),
+screen: could-not-start notices (decided 2026-12-14, not built; see the section below), passage-level citations, the cap pause (needs a decision), G2 (needs a decision), P8 and P9 (search quality). Closed since: usage threshold warning at 80 % (roadmap item 6, popover note), D8 (notebook cursor),
 C3 (advisory sign check), the forecast-side meeting table (owner: not built), editable notebook instructions (roadmap item 21:
 panel in the notebook view, 2026-12-14). SharePoint was not consulted for this pass.
 
@@ -150,7 +150,22 @@ panel in the notebook view, 2026-12-14). SharePoint was not consulted for this p
 Round 20261211-222220 on 35e75a4: 3 of 4; GOLD's partial is the two rows above (scan dates, write-up figures).
 SharePoint was not consulted for this pass.
 
-## Open after 2026-12-14: SPX round 20261214-172927
+## SPX round 20261214-172927: closed, with one owner decision left
 
-A delivered answer fails blocking checks (`market_stated`, `scenario_label_consistent`, `scenario_depth`) on the delivery path,
-and the run is recorded `done_verified`. The cause is not yet traced. See the mission log entry for that round.
+Cause: the result assembly dropped the driver-table row that stated the VIX figure, after the market check had passed, and
+nothing re-ran the check. Repaired in ce24878: the final guard re-runs `add_market_sentence` on the returned text, and
+`test_tidy_drops_the_table_row_that_stated_the_vix_and_the_final_guard_restores_the_figure` passes.
+
+Closed as not a defect: `scenario_label_consistent` and `scenario_depth` are severity warn, so they never blocked delivery.
+Their findings are accurate model-output quality (a judgement scenario that cites a market price without the market label; two
+judgement scenarios with no base rate).
+
+Still open, owner decision: whether the blocking checks should re-run after assembly and block. The guard covers this one
+case; a general re-check is not built.
+
+## Could-not-start notice (decided 2026-12-14, not built)
+
+A refused start already marks the mission `failed` and returns the reason to the person who asked, so the gap is only a run
+created and refused between two 15-second checks. The poll would then first see it already failed. Announcing it needs a
+created-time field the list does not carry, because otherwise an old failed run that re-enters the 20-item list would be
+announced as new. The gain is small against that false-alarm risk, so it is not built.
