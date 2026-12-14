@@ -1,7 +1,10 @@
+import { useEffect, useState } from "react";
 import { Download, File, FileImage, FileSpreadsheet, FileText } from "lucide-react";
 import { artifactUrl, type ArtifactFile, type ArtifactRun } from "../lib/api";
+import { clipNote, previewKind, TEXT_PREVIEW_LIMIT, type PreviewKind } from "../lib/artifactPreview";
 import { formatNumber, shortHash } from "../lib/format";
 import { formatBytes } from "../lib/utils";
+import { Markdown } from "./Markdown";
 import { Card } from "./ui";
 
 const W = 640;
@@ -118,12 +121,58 @@ const KIND: Record<string, { label: string; Icon: typeof File }> = {
   pdf: { label: "PDF report", Icon: FileText },
 };
 
+// A preview of a Markdown or text file, fetched when it is opened. The text is shown as text; Markdown goes through the
+// console's sanitising renderer, so nothing in the file runs.
+function FilePreview({ runId, file, type }: { runId: string; file: ArtifactFile; type: Exclude<PreviewKind, "none"> }) {
+  const [state, setState] = useState<{ status: "loading" } | { status: "ready"; text: string } | { status: "error" }>({
+    status: "loading",
+  });
+  useEffect(() => {
+    let live = true;
+    setState({ status: "loading" });
+    fetch(artifactUrl(runId, file.path), { cache: "no-store" })
+      .then((res) => {
+        if (!res.ok) throw new Error(`status ${res.status}`);
+        return res.blob();
+      })
+      .then((blob) => blob.slice(0, TEXT_PREVIEW_LIMIT).text())
+      .then((text) => {
+        if (live) setState({ status: "ready", text });
+      })
+      .catch(() => {
+        if (live) setState({ status: "error" });
+      });
+    return () => {
+      live = false;
+    };
+  }, [runId, file.path]);
+  const note = clipNote(file.bytes);
+  if (state.status === "loading") return <p className="text-sm text-sand-2">Loading preview…</p>;
+  if (state.status === "error") {
+    return <p className="text-sm text-sand-2">Could not load the preview. Download the file instead.</p>;
+  }
+  return (
+    <div className="grid gap-2">
+      {note && <p className="text-caption text-sand-2">{note}</p>}
+      <div className="max-h-[32rem] overflow-auto rounded-lg border border-sand-2/25 bg-night-0/40 p-3">
+        {type === "markdown" ? (
+          <Markdown text={state.text} />
+        ) : (
+          <pre className="whitespace-pre-wrap break-words font-mono text-meta text-sand-0">{state.text}</pre>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function FileRow({ runId, file }: { runId: string; file: ArtifactFile }) {
   const name = file.path.replace(/^out\//, "");
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
   const kind = KIND[ext] ?? { label: "File", Icon: File };
+  const previewType = previewKind(file.path);
+  const [open, setOpen] = useState(false);
   return (
-    <li>
+    <li className={open ? "sm:col-span-2" : undefined}>
       <a
         href={artifactUrl(runId, file.path)}
         download={name.split("/").pop()}
@@ -147,6 +196,19 @@ function FileRow({ runId, file }: { runId: string; file: ArtifactFile }) {
         </span>
         <Download aria-label="Download" className="size-5 shrink-0 text-sand-1 group-hover:text-ember" />
       </a>
+      {previewType !== "none" && (
+        <div className="mt-2 grid gap-2">
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+            className="justify-self-start text-sm text-sand-1 underline hover:text-ember"
+          >
+            {open ? "Hide preview" : "Preview"}
+          </button>
+          {open && <FilePreview runId={runId} file={file} type={previewType} />}
+        </div>
+      )}
     </li>
   );
 }

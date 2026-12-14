@@ -1,0 +1,21 @@
+// Which run files the console can preview inline, and how much of a text file it shows.
+// Images are not in this list: a run's charts already appear inline as figures.
+
+export const TEXT_PREVIEW_LIMIT = 200 * 1024;
+
+export type PreviewKind = "markdown" | "text" | "none";
+
+export function previewKind(path: string): PreviewKind {
+  const dot = path.lastIndexOf(".");
+  if (dot <= 0 || dot === path.length - 1) return "none";
+  const ext = path.slice(dot + 1).toLowerCase();
+  if (ext === "md" || ext === "markdown") return "markdown";
+  if (ext === "csv" || ext === "tsv" || ext === "txt") return "text";
+  return "none";
+}
+
+// The note shown above a preview that does not carry the whole file; null when it does.
+export function clipNote(bytes: number, limit: number = TEXT_PREVIEW_LIMIT): string | null {
+  if (bytes <= limit) return null;
+  return `Showing the first ${Math.round(limit / 1024)} KB of ${Math.round(bytes / 1024)} KB. Download the file for the rest.`;
+}

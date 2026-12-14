@@ -204,3 +204,26 @@ Not built, and recorded here so it is not mistaken for done:
   test checks it), so the planner does not try it.
 - No console control to choose the tools; no approval step for a side-effecting call (no tool here has a side effect beyond
   network fetches and sandbox files, so no approval was needed for this slice).
+
+## Artifact preview (roadmap item 18: scope, 2026-12-14)
+
+What exists: each file in a run's results is a download link with its size and hash. No file can be previewed.
+
+Decisions (made here, not asked):
+- First slice: a Preview control on each Markdown, CSV, TSV and TXT file row; the preview opens under the row. Markdown uses the
+  console's existing Markdown renderer (raw HTML off, sanitised). Text is shown as text and capped at 200 KB, with a note of
+  the size. The whole file still downloads to the browser before it is cut; the cap limits what is shown, not what is fetched.
+  Images are not previewed: a run's charts already appear inline as figures. Other types have no preview and keep the download.
+- Not in the first slice: HTML (it needs a sandboxed frame and a decision on what the frame may do), the Code tab, the version
+  menu, copy-as-image, and the side panel itself. Each is recorded so it is not mistaken for done. The side panel follows once
+  the inline preview is checked on real runs.
+- Safety: nothing from a run is executed or given script access; text is shown as text, Markdown through the existing sanitising
+  renderer; the preview reads only the run's own files through the existing artifact route.
+
+Built 2026-12-14: `web/src/lib/artifactPreview.ts` (type choice, 200 KB note; 4 tests) and the Preview control in
+`web/src/components/Results.tsx`. Browser-checked on a scratch run: Markdown renders its heading, table and link and runs no
+inline script; a 300 KB text file shows exactly 200 KB with the note; a CSV shows as text.
+
+Not built: HTML (needs a sandboxed frame), the Code tab, the version menu, copy-as-image, and the side panel. The preview is
+inline under the row; the side panel follows once the inline preview has been used on real runs.
+
