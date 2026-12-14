@@ -222,12 +222,29 @@ def read_match_records(records: list) -> list[Match]:
     return [m for i, r in enumerate(rows, start=1) if (m := _match_from_row(r, i)) is not None]
 
 
+_STANDINGS_TEAM = {"team", "club", "name"}
+_STANDINGS_FIGURE = {"points", "pts", "played", "pld", "p", "won", "w", "drawn", "d", "lost", "l", "gf", "ga", "gd", "position", "pos"}
+
+
+def _standings_shaped(cols: set[str]) -> bool:
+    """A table with one row per club and its totals (team or club, with points or played or goals for and against) is a standings
+    table, not a file of matches. Motivation: round 20261214-110653 (EPL) passed a standings CSV as the results file; four
+    refusals said only "needs columns home and away" and the planner kept sending it. Logic: a team column and at least two
+    total columns, with no match columns (already checked by the caller)."""
+    return bool(cols & _STANDINGS_TEAM) and len(cols & _STANDINGS_FIGURE) >= 2
+
+
 def read_matches_csv(text: str) -> list[Match]:
     """Matches from a CSV with columns home, away and optionally date, home_goals, away_goals, group. A row with no score is
     a fixture. Motivation: the planner hands over a file, not a Python object. Logic: one row per match, scores as whole numbers."""
     reader = csv.DictReader(io.StringIO(text))
     cols = {_CSV_ALIASES.get(c.strip().lower(), c.strip().lower()) for c in (reader.fieldnames or []) if c}
     if not {"home", "away"} <= cols:
+        if _standings_shaped(cols):
+            raise ValueError("this CSV is a standings table (one row per club with points, played, wins and goals), not match "
+                             "results, so it cannot be the results file. Give the results file instead: one row per match with "
+                             "home and away team columns (football-data.co.uk E0.csv, or the openfootball or fixturedownload "
+                             "feed). The standings are not needed; the model rebuilds them from the matches")
         raise ValueError("the CSV needs columns home and away (or team1 and team2, HomeTeam and AwayTeam); date, "
                          "home_goals, away_goals and group are optional")
     return [m for line, row in enumerate(reader, start=2) if (m := _match_from_row(_aliased(row), line)) is not None]

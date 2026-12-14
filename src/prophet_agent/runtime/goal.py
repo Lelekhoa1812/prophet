@@ -804,6 +804,16 @@ def _cell_key(args: Any, digests: dict[tuple[str, str], str]) -> str:
     return canonical({"code": _code_form(code), "carried": carried})
 
 
+def _refused_unchanged(name: str, args: Any, history: list[dict]) -> bool:
+    """True when the newest entry of the history is a refusal of this same call: the lead sent it again with nothing run since.
+    Read from the stored history, so a resumed run decides the same way."""
+    if not history:
+        return False
+    last = history[-1]
+    return bool(last.get("kind") == "tool" and last.get("rejected") and last.get("tool") == name
+                and canonical(last.get("args")) == canonical(args))
+
+
 def _repeat_of(name: str, args: Any, history: list[dict]) -> int | None:
     """The 1-based position of the earlier identical call, or None. Read from the stored history, so a resumed run makes the
     same decision and sends nothing to the tool."""
@@ -4772,13 +4782,22 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                     refusal = scenario_evidence_refusal(args["scenarios"], history)
                     if not refusal and not plan.get("auto"):
                         # A harness call (a relabel or re-price it makes itself) is not the lead's label to correct.
-                        from prophet_agent.runtime.prediction_quality import scenario_market_label_refusal
-                        refusal = scenario_market_label_refusal(args["scenarios"], history)
+                        from prophet_agent.runtime.prediction_quality import (
+                            scenario_market_label_refusal,
+                            scenario_model_label_refusal,
+                        )
+                        refusal = (scenario_market_label_refusal(args["scenarios"], history)
+                                   or scenario_model_label_refusal(args["scenarios"], history))
                 elif name == "driver_map" and args.get("action") == "record" and isinstance(args.get("findings"), list):
                     # Refused before it runs: a finding must cite a source this mission returned (see driver_evidence_refusal).
                     from prophet_agent.runtime.prediction_quality import driver_evidence_refusal
                     refusal = driver_evidence_refusal(args["findings"], history)
                 if refusal:
+                    if _refused_unchanged(name, args, history):
+                        # Round 20261206-060629 (SPX): a refused scenario_forecast was sent again unchanged until the stall rule
+                        # ended the run. Refused again either way; the note says what has to change before it can pass.
+                        refusal += (" The same call was just refused and nothing has run since: change the probability or the "
+                                    "shift of the named scenario, or drop it, then call again.")
                     obs = {"kind": "tool", "tool": name, "args": args, "error": refusal, "rejected": True}
                 elif (pos := _repeat_of(name, args, history)) is not None:
                     obs = _repeat_obs(name, args, history, pos)     # not sent again: the earlier result stands

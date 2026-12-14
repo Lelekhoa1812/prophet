@@ -1882,3 +1882,22 @@ AXION SharePoint was not consulted.
   the cash rate). The count of families that did get a sized page was not checked. One round is not a measurement; keep
   counting AURATE partials and sizing outcomes over the next rounds.
 - Verdicts added (4) with `corpus_check --add-new`. AXION SharePoint was not consulted.
+
+## Decisions 2026-12-14 (owner, AskUserQuestion): the three open partials from rounds 125551, 060629 and 110653
+
+- GOLD 125551, call-time 'model' probability: chosen "Add call-time refusal". `scenario_model_label_refusal` in
+  `prediction_quality.py` runs the same `check_model_probability` on the stored history when a scenario_forecast call is made,
+  so a 'model' probability with no usable recession_probability result of this mission (or a different figure) is refused
+  before it runs. Wired after the market-label refusal in `goal.py`, for the lead's calls only (harness calls are exempt, as
+  for the market check). The finish check is unchanged.
+- SPX 060629, base-case-over-50% rule: chosen "Keep the rule; lead re-labels". The rule (`MAX_SCENARIO_TOTAL` 0.95 and the
+  BASE_FLOOR of 0.50 in `forecast/scenarios.py`) is unchanged. The stall came from re-sending the same refused call with
+  nothing run in between. `_refused_unchanged` in `goal.py` detects that, and the refusal then says the call was just refused
+  and to change the probability or shift, or drop the scenario.
+- EPL 110653, standings table as results: chosen "Refuse at call time". `read_matches_csv` in `forecast/sports.py` now names a
+  standings-shaped CSV (a team column with two or more totals such as points, played or goals) as a standings table, not as
+  match results, and says which file to give instead. A plain CSV with no totals keeps the old message.
+- Tests: `tests/prophet_agent/test_r20261214_partials.py` (9 tests). The recession-probability tests still pass (21 in both).
+- Gate: `scripts/check.sh` run in the background; result recorded in the next entry.
+- Gate result: `scripts/check.sh` passed: 4891 passed, 6 skipped (8 minutes); corpus check PASS on 285 missions (0 kept but
+  not reviewed). AXION SharePoint was not consulted.

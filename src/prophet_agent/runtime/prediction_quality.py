@@ -2863,6 +2863,26 @@ def scenario_market_label_refusal(scenarios: list, history: Any) -> str | None:
     return str(check.get("detail") or "")[:1500]
 
 
+def scenario_model_label_refusal(scenarios: list, history: Any) -> str | None:
+    """The refusal a scenario_forecast call gets before it runs when a probability labelled 'model' has no usable
+    recession_probability result of this mission behind it (or a different probability), with the check's own text.
+
+    Owner decision 2026-12-14 (call-time refusal, recommended): round 20261214-125551 (GOLD) took a 'model' probability of 0.25
+    for "Fed cuts aggressively in 2027" at call time with no recession_probability call behind it; the finish check caught it
+    later, but the answer had already printed the stale figure. The same check as check_model_probability now runs at the call,
+    on the same stored history, so the lead either calls recession_probability first or relabels the scenario 'judgement'.
+    Nothing is rewritten and the probability is not changed. A refused call is not a tool call and is not charged; the
+    decision reads stored history only, so replays agree."""
+    scen = [s for s in scenarios if isinstance(s, dict)]
+    if not any(str(s.get("probability_source") or "").strip().lower() == "model" for s in scen):
+        return None
+    probe = [*_flatten(history), {"kind": "tool", "tool": "scenario_forecast", "args": {"scenarios": scen}, "result": {"ok": True}}]
+    check = check_model_probability(probe)
+    if check is None or check.get("ok"):
+        return None
+    return str(check.get("detail") or "")[:1500]
+
+
 _MARKET_CUE = re.compile(r"(?<!not )(?<!no )(?<!unlike )(?<!rather than )\b(?:prediction[_ -]?markets?|futures|market[- ]implied|market pricing|priced(?: in)?|"
                          r"implied by|implied probability|polymarket|kalshi|overnight index swaps?|OIS|bookmaker)\b", re.I)
 SCENARIO_LABEL_SEVERITY = "warn"       # measured on the first live rounds before it blocks, as BAND_SEVERITY was
