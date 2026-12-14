@@ -32,7 +32,10 @@ rows or cells used in a table. Glean's deep-linked citations and the Anthropic C
   whole table (its locator is the one `download_web_data` takes). It is per table, not per row.
 - Built: a landed CSV carries a span for its file, `<sha12>:data:0-<rows>`, from the bytes and the row count (`_result` in
   `tools/opendata_tools.py`). It names the whole file, as a table span names the whole table.
-- Not built: a span for one value's row. That needs the sandbox to report the row index each value came from.
+- Built: each row the landed-file result prints has its own span, `<sha12>:row[i]` (data row i, from 0 under the header), and the
+  last row has `last_row_span`. The citation check accepts a row span a landing call printed; the resolver refuses row spans as
+  file spans. The check confirms a row was printed, not that a value is in it.
+- Not built: mapping a value the sandbox computes back to the row it came from. That needs the sandbox to report row indices.
 - Page text: already stored in the research cache with its sha256; passages are paragraph windows over it (no new storage).
 - Series and table tools: still to return the row range (first and last row index, dates) for each value they report.
 - Replay: old stored results have no spans and stay valid; a span is only required for new results.

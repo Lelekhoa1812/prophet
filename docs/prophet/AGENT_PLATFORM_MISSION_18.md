@@ -1971,3 +1971,10 @@ AXION SharePoint was not consulted.
 - P8 and P9 (gap analysis): not a code fault. FreeRouter is tried last in fallback mode, so a spent budget falls through to the
   default backends; the RBA miss comes from what they return. Closing it needs a retrieval evaluation with a labelled question set,
   which is for the owner to decide. Loop journal: `.goal-loop/journal-rows-and-search.jsonl`. AXION SharePoint was not consulted.
+- Roadmap item 8, per-row spans: each row a landed CSV result prints has a span `<sha12>:row[i]`, and the last row has
+  `last_row_span` (`_result` in `tools/opendata_tools.py`). The citation check accepts a row a landing call printed. Not built: mapping
+  a sandbox-computed value to its row. Loop journal: `.goal-loop/journal-row-spans.jsonl`. AXION SharePoint was not consulted.
+- Panel round 20261214-172927 (sha c8ff9e0, 45.1 min): AURATE, EPL and GOLD met with nothing blocking. SPX is `met` in the store but its
+  corpus verdict carries the blocking check `market_stated`: its market_benchmark read was not stated in the answer. The answer lists VIX
+  as left out of the driver table and gives no implied-volatility figure, so the check is right to flag it. Recorded as the corpus
+  stores it; not fixed here. This is an open answer-quality finding for the owner to decide on.

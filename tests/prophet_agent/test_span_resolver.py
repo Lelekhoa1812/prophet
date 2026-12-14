@@ -95,3 +95,20 @@ def test_a_non_csv_result_carries_no_data_span():
     meta = {"id": "d1", "name": "page.json", "preview": {"row_count": 9, "columns": [], "rows": []},
             "provenance": {"sha256": SHA, "format": "json"}}
     assert "span" not in _result(meta, "page.json", {"source": "web"})
+
+
+def test_each_printed_row_and_the_last_row_have_their_own_span():
+    from prophet_agent.tools.opendata_tools import _result
+    meta = {"id": "d1", "name": "rates.csv",
+            "preview": {"row_count": 9, "columns": ["date", "rate"], "rows": [["2026-01-01", "3.6"], ["2026-02-01", "3.5"]],
+                        "last_row": ["2026-09-01", "2.8"]},
+            "provenance": {"sha256": SHA, "format": "csv"}}
+    out = _result(meta, "rates.csv", {"source": "web"})
+    assert out["row_spans"] == ["a1b2c3d4e5f6:row[0]", "a1b2c3d4e5f6:row[1]"]
+    assert out["last_row_span"] == "a1b2c3d4e5f6:row[8]"
+
+
+def test_a_row_span_is_refused_here_because_it_names_a_landed_file(tmp_path):
+    _store(tmp_path, "p1", SHA, TEXT)
+    out = resolve_span("a1b2c3d4e5f6:row[3]", cache_dir=tmp_path)
+    assert out["ok"] is False and "landed file" in out["note"]

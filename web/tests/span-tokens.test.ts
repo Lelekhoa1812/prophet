@@ -47,6 +47,11 @@ test("a landed-file span is labelled with its row count", () => {
   assert.equal(linkSpans("a1b2c3d4e5f6:data:0-9"), "[data, 9 rows](#span:a1b2c3d4e5f6:data:0-9)");
 });
 
+test("a row span is labelled with its row number", () => {
+  assert.equal(spanLabel("a1b2c3d4e5f6:row[3]"), "row 3");
+  assert.equal(linkSpans("see a1b2c3d4e5f6:row[3]"), "see [row 3](#span:a1b2c3d4e5f6:row[3])");
+});
+
 test("labels for both kinds", () => {
   assert.equal(spanLabel(P), "passage 120–480");
   assert.equal(spanLabel(T), "table 2");

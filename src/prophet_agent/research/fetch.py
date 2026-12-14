@@ -647,6 +647,7 @@ def _read_response(url: str, final_url: str, response: httpx.Response, *, max_by
 _PASSAGE_SPAN = re.compile(r"([0-9a-f]{12}):(\d+)-(\d+)")
 _TABLE_SPAN = re.compile(r"([0-9a-f]{12}):(table\[\d+\]):0-(\d+)")
 _DATA_SPAN = re.compile(r"[0-9a-f]{12}:data:0-\d+")
+_ROW_SPAN = re.compile(r"[0-9a-f]{12}:row\[\d+\]")
 SPAN_CONTEXT_CHARS = 200
 
 
@@ -658,9 +659,9 @@ def resolve_span(span: str, cache_dir=None) -> dict:
     range, not its text. The page is the cached page whose sha256 starts with the 12 characters; it is refused when no page or
     more than one page matches, or when the range is outside the stored text. Nothing is fetched."""
     span = str(span or "")
-    if _DATA_SPAN.fullmatch(span):
-        return {"ok": False, "span": span, "note": "a data span names a landed file, not a stored page; it is checked against the "
-                "file the call landed, not here"}
+    if _DATA_SPAN.fullmatch(span) or _ROW_SPAN.fullmatch(span):
+        return {"ok": False, "span": span, "note": "a data or row span names a landed file, not a stored page; it is checked "
+                "against the file the call landed, not here"}
     table = _TABLE_SPAN.fullmatch(span)
     passage = None if table else _PASSAGE_SPAN.fullmatch(span)
     if not table and not passage:

@@ -58,3 +58,10 @@ def test_a_data_span_printed_by_a_landing_call_passes():
 def test_a_data_span_no_call_printed_is_flagged():
     out = pq.check_citation_spans([_sf("the rate, see aaaaaaaaaaaa:data:0-9")])
     assert out["ok"] is False and "aaaaaaaaaaaa:data:0-9" in out["detail"]
+
+
+def test_a_row_span_the_landing_call_printed_passes_and_an_unprinted_one_is_flagged():
+    landed = {"kind": "tool", "tool": "download_web_data", "args": {"url": "https://x.example.org/r.csv"},
+              "result": {"ok": True, "row_spans": ["aaaaaaaaaaaa:row[0]", "aaaaaaaaaaaa:row[1]"]}}
+    assert pq.check_citation_spans([landed, _sf("the first rate, aaaaaaaaaaaa:row[1]")])["ok"] is True
+    assert pq.check_citation_spans([landed, _sf("a later rate, aaaaaaaaaaaa:row[7]")])["ok"] is False

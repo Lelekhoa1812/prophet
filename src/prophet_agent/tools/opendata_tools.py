@@ -137,6 +137,11 @@ def _result(meta: dict, mount: str, extra: dict) -> dict:
     sha, rows = provenance.get("sha256"), table.get("row_count")
     if provenance.get("format") == "csv" and isinstance(sha, str) and sha and isinstance(rows, int):
         result["span"] = f"{sha[:12]}:data:0-{rows}"
+        # Each row the result prints names its own row: "<sha12>:row[i]" is data row i, counted from 0 under the header.
+        # Rows are printed in file order, so row i of first_rows is data row i.
+        result["row_spans"] = [f"{sha[:12]}:row[{i}]" for i in range(len(result.get("first_rows") or []))]
+        if result.get("last_row") is not None and rows >= 1:
+            result["last_row_span"] = f"{sha[:12]}:row[{rows - 1}]"
     return result
 
 
