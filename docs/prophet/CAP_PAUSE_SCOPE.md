@@ -78,5 +78,9 @@ shows runs hitting the cap often.
   automatic part starts. The mission records `mission.auto_continue_stopped` ("the token budget is used up; waiting for the
   person") and stays at its checkpoint. A network outage still takes the automatic retry path.
 - Tests: `tests/prophet_agent/api/test_api.py` (the budget stop, and the unchanged outage retry).
-- **Not built:** the structured "raise budget, switch model or stop" question. The person sees the checkpoint and the reason; they
-  continue or answer from there, as they do at any checkpoint. The question is the next step if the owner wants it.
+- Structured choices (`api/service.py`, `BUDGET_CHOICES`): a budget-spent checkpoint's snapshot carries `budget_choices`:
+  `raise_budget` (change the model's budget in Settings, then continue), `switch_model` (continue_mission with another model),
+  `answer_now` and `leave`. Other stops carry none. Each id maps to an action that already exists.
+- **Not built:** the web console does not yet render these choices (it shows the checkpoint reason and the existing buttons).
+  The choices arrive in the snapshot for the console to show. The question is not put to the person through the question queue,
+  because that needs a running tool call; a spent budget is a checkpoint, not a question.

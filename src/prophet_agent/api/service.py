@@ -53,6 +53,15 @@ AUTO_CONTINUE_PARTS = None   # None: no limit on the parts a mission starts by i
 # Statuses a person can continue or answer now from. The two legacy names are missions that stopped at a limit before
 # checkpoints existed; their stored steps are intact, so they resume the same way instead of being stranded.
 RESUMABLE_AT_CHECKPOINT = ("checkpoint", "budget_exhausted", "iteration_budget")
+# What the person can do at a checkpoint whose token budget is used up (docs/prophet/CAP_PAUSE_SCOPE.md). Each id maps to an
+# existing action: raise_budget changes the model's budget in Settings (the gate reads it on every call) and then continues;
+# switch_model continues with continue_mission(model=...); answer_now and leave do not continue the spend.
+BUDGET_CHOICES = (
+    {"id": "raise_budget", "label": "Raise this model's token budget in Settings, then continue", "continues": True},
+    {"id": "switch_model", "label": "Continue on another model", "continues": True},
+    {"id": "answer_now", "label": "Answer now from the evidence so far (labelled partial)", "continues": False},
+    {"id": "leave", "label": "Leave it paused", "continues": False},
+)
 # After a checkpoint caused by the language model service, the next automatic part waits this long first, doubling with each
 # automatic part and capped at MODEL_SERVICE_WAIT_MAX_S. Live (2026-11-23): during a network outage both automatic parts
 # restarted at once, failed again within seconds, and the missions sat at a checkpoint after the network came back.
@@ -777,6 +786,12 @@ class MissionService:
                                                                       "automatic_parts_used": used + 1})
         return self._build_program(self.store.mission(mission_id))
 
+    def _budget_choices(self, mission_id: str, status: str) -> list[dict]:
+        """The choices for a checkpoint caused by a spent token budget, or [] for any other stop."""
+        if status not in RESUMABLE_AT_CHECKPOINT or not self._budget_spent_checkpoint(mission_id):
+            return []
+        return [dict(choice) for choice in BUDGET_CHOICES]
+
     def _budget_spent_checkpoint(self, mission_id: str) -> bool:
         """True when the newest checkpoint was caused by a model budget that is used up (the transport's own words)."""
         last = next((e for e in reversed(self.store.events(mission_id)) if e["kind"] == "mission.checkpoint"), None)
@@ -942,6 +957,8 @@ class MissionService:
             "steps": steps,
             "questions": self.store.open_questions(mission_id),
             "answered_questions": self.store.answered_questions(mission_id),
+            # The choices offered when the checkpoint is a spent token budget; empty otherwise.
+            "budget_choices": self._budget_choices(mission_id, mission["status"]),
         }
 
     def _has(self, dataset_id: str) -> bool:

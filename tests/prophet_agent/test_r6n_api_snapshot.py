@@ -13,7 +13,7 @@ from prophet_agent.api.service import MissionService
 from prophet_agent.tools import default_tools
 
 SUMMARY_KEYS = {"id", "goal", "status", "budget", "notebook_id", "seq", "datasets", "answer", "draft", "outcome",
-                "progress", "events", "steps", "questions", "answered_questions"}
+                "progress", "events", "steps", "questions", "answered_questions", "budget_choices"}
 
 
 @pytest.fixture(autouse=True)

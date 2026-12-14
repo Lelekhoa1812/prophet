@@ -381,3 +381,13 @@ def test_a_network_outage_still_waits_and_retries_automatically(tmp_path):
     assert service._next_part(mid) is None      # the stub reports the mission left its checkpoint; the point is the wait ran
     assert waits == [0], "an outage keeps the automatic retry path"
     assert not any(e["kind"] == "mission.auto_continue_stopped" for e in service.store.events(mid))
+
+
+def test_a_budget_spent_checkpoint_offers_the_structured_choices_and_other_stops_offer_none(tmp_path):
+    from prophet_agent.api.service import BUDGET_CHOICES
+    service, mid, _ = _checkpointed(tmp_path, "token budget used up: deepseek over budget (1d 1,000/1,000 tokens)")
+    snap = service.snapshot(mid)
+    assert [c["id"] for c in snap["budget_choices"]] == [c["id"] for c in BUDGET_CHOICES]
+    assert [c["id"] for c in snap["budget_choices"] if c["continues"]] == ["raise_budget", "switch_model"]
+    other, mid2, _ = _checkpointed(tmp_path / "b", "nim stream cut 4 times")
+    assert other.snapshot(mid2)["budget_choices"] == [], "an outage offers no budget choices"
