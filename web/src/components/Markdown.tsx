@@ -7,6 +7,8 @@ import rehypeSanitize, { defaultSchema, type Options as SanitizeOptions } from "
 import { Check, Copy } from "lucide-react";
 import "katex/dist/katex.min.css";
 import { useTheme } from "../lib/theme";
+import { api, type ResearchSpan } from "../lib/api";
+import { linkSpans, spanFromHref } from "../lib/spanTokens";
 
 // Answers are written as Markdown by the composer. This renders it as a document: bold, italic, links, lists, tables,
 // footnote references, fenced snippets with a copy button, LaTeX maths ($inline$ and $$display$$), and Mermaid
@@ -315,8 +317,62 @@ function Table({ children }: { children: ReactNode }) {
   );
 }
 
+// A citation span (roadmap item 8) opens the stored passage it names. The text is read on the first open, and a span the
+// server cannot check says why instead of showing a passage.
+function SpanChip({ token, children }: { token: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [data, setData] = useState<ResearchSpan | null>(null);
+  const [failed, setFailed] = useState(false);
+  const panel = useId();
+  const toggle = async () => {
+    const next = !open;
+    setOpen(next);
+    if (!next || data || failed) return;
+    try {
+      setData(await api.researchSpan(token));
+    } catch {
+      setFailed(true);
+    }
+  };
+  let body: ReactNode;
+  if (failed) body = "Couldn't read the cited passage. Try again later.";
+  else if (!data) body = "Reading the cited passage…";
+  else if (!data.ok) body = `Not checked: ${data.note ?? "the span could not be read"}.`;
+  else if (data.kind === "table")
+    body = `Table ${data.locator ?? ""}, rows 0 to ${data.row_count ?? "?"}${data.url ? `, on ${hostOf(data.url)}` : ""}.`;
+  else
+    body = (
+      <>
+        <span className="block text-caption text-sand-2">{data.title || hostOf(data.url ?? "")}</span>
+        <span className="block whitespace-pre-wrap text-caption text-sand-2">{data.before}</span>
+        <mark className="rounded bg-ember/25 px-0.5 text-sand-0">{data.text}</mark>
+        <span className="block whitespace-pre-wrap text-caption text-sand-2">{data.after}</span>
+      </>
+    );
+  return (
+    <span className="inline">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={open}
+        aria-controls={panel}
+        className="rounded border border-sand-2/40 px-1 text-caption text-ember-strong hover:border-ember"
+      >
+        {children}
+      </button>
+      {open && (
+        <span id={panel} role="region" aria-label="Cited passage" className="my-2 block rounded-md border border-sand-2/40 bg-sand-0/5 p-3 text-sand-1">
+          {body}
+        </span>
+      )}
+    </span>
+  );
+}
+
 const components: Components = {
   a({ href, children }) {
+    const span = spanFromHref(href ?? "");
+    if (span) return <SpanChip token={span}>{children}</SpanChip>;
     const url = href ?? "";
     if (!SAFE_URL.test(url)) return <span>{children}</span>;
     const external = /^https?:/i.test(url);
@@ -387,7 +443,7 @@ const components: Components = {
 };
 
 export function Markdown({ text, className = "" }: { text: string; className?: string }) {
-  const source = useMemo(() => escapeCurrency(repairFlat(text)), [text]);
+  const source = useMemo(() => linkSpans(escapeCurrency(repairFlat(text))), [text]);
   const sources = useMemo(() => sourceTitles(source), [source]);
   return (
     <SourcesContext.Provider value={sources}>

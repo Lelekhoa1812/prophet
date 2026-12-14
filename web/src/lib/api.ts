@@ -272,7 +272,25 @@ export type RunUsage = {
 };
 export type Suggestions = { suggestions: string[]; source: "rules" | "model" | "none"; pending: boolean };
 
+// The stored text a citation span names (roadmap item 8). ok false carries the reason in note: no page, an ambiguous hash, or a
+// range outside the stored text.
+export type ResearchSpan = {
+  ok: boolean;
+  span: string;
+  note?: string;
+  url?: string | null;
+  final_url?: string | null;
+  title?: string;
+  kind?: "passage" | "table";
+  text?: string;
+  before?: string;
+  after?: string;
+  locator?: string;
+  row_count?: number;
+};
+
 export const api = {
+  researchSpan: (span: string) => req<ResearchSpan>(`/api/research/span?span=${encodeURIComponent(span)}`),
   search: (q: string) => req<{ q: string; terms?: string[]; results: SearchHit[] }>(`/api/search?q=${encodeURIComponent(q)}`),
   feedback: (missionId: string) =>
     req<{ feedback: Feedback | null; reasons: string[]; flags: AnswerFlag[] }>(`/api/missions/${missionId}/feedback`),

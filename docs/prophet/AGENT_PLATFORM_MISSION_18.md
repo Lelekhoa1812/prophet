@@ -1958,3 +1958,11 @@ AXION SharePoint was not consulted.
   scenario_forecast evidence and requires each to appear in a successful tool result of the mission. The web_fetch, find_in_page
   and web_research tool descriptions now ask for spans in evidence. Tests: `tests/prophet_agent/test_citation_span_check.py` (6).
   Not yet measured by a panel round. Loop journal: `.goal-loop/journal-passage-phase2.jsonl`. AXION SharePoint was not consulted.
+- Roadmap item 8, Phase 3 groundwork: `resolve_span` (research/fetch.py) and `GET /api/research/span` return the exact stored text
+  a passage span names, read-only with no network; table spans return locator and rows. Refused for no page, an ambiguous hash, a
+  failed page or a range outside the text. Tests: `tests/prophet_agent/test_span_resolver.py` (8). The console reader waits for
+  spans in answers (Phase 2 measurement). Loop journal: `.goal-loop/journal-passage-phase3.jsonl`. AXION SharePoint was not consulted.
+- Roadmap item 8, Phase 3 (built 2026-12-14 at the owner's request): answers render each citation span as a chip that opens the
+  stored passage (or a table's locator and rows, or the reason it cannot be checked). Web tests: `web/tests/span-tokens.test.ts` (8);
+  tsc and vite build pass. The chip is not yet seen in a real answer: no measured answer carries a span. The sanitiser encodes
+  table brackets, which the chip now decodes. Loop journal: `.goal-loop/journal-passage-phase3.jsonl`. AXION SharePoint was not consulted.

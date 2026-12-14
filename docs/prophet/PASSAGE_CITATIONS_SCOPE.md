@@ -50,6 +50,16 @@ rows or cells used in a table. Glean's deep-linked citations and the Anthropic C
   panel run to measure, not only tests.
 
 **Phase 3: the reader sees the span.**
+- Groundwork built (2026-12-14): `resolve_span` in `research/fetch.py` returns the exact stored text a passage span names, with 200
+  characters of context either side, or a table's locator and rows. It refuses a span with no page, two pages with the same hash
+  prefix, a failed page, or a range outside the text. `GET /api/research/span?span=` exposes it, read-only and with no network.
+  Tests: `tests/prophet_agent/test_span_resolver.py` (8). Known limit: each lookup reads every cached page file (no index).
+- Built: answers render each span as a chip (web/src/lib/spanTokens.ts, Markdown.tsx SpanChip). A chip opens the stored passage with
+  its context, or a table's locator and rows, or says why the span cannot be checked. The span is read on the first open. Spans
+  are linked before rendering, skipping code and existing links. The sanitiser percent-encodes table spans; the href is decoded
+  before it is matched. Tests: web/tests/span-tokens.test.ts (8). tsc and vite build pass.
+- Not verified: a chip in a real answer. No measured answer carries a span yet (Phase 2 measurement), so the chip was checked by
+  the sanitiser's syntax tree and by the tests, not in the browser.
 - Answer chips link to the passage in the sources panel (highlighted paragraph) or to the table rows (highlighted range).
 - Quick answers: the numbered list links to the page and paragraph, not only the URL.
 - Tests: the link resolves to the stored span; a missing span shows the source without a broken link.

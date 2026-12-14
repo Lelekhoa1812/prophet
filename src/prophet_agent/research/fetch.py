@@ -642,3 +642,46 @@ def _read_response(url: str, final_url: str, response: httpx.Response, *, max_by
     if use_cache:
         write_cache(path, asdict(page))
     return page
+
+
+_PASSAGE_SPAN = re.compile(r"([0-9a-f]{12}):(\d+)-(\d+)")
+_TABLE_SPAN = re.compile(r"([0-9a-f]{12}):(table\[\d+\]):0-(\d+)")
+SPAN_CONTEXT_CHARS = 200
+
+
+def resolve_span(span: str, cache_dir=None) -> dict:
+    """The exact text a citation span names, read again from the stored page (roadmap item 8, Phase 3 groundwork).
+
+    A passage span ``<sha12>:<start>-<end>`` returns the stored page text from start to end, with up to SPAN_CONTEXT_CHARS
+    either side. A table span ``<sha12>:table[n]:0-<rows>`` names a table in the stored page and returns its locator and row
+    range, not its text. The page is the cached page whose sha256 starts with the 12 characters; it is refused when no page or
+    more than one page matches, or when the range is outside the stored text. Nothing is fetched."""
+    span = str(span or "")
+    table = _TABLE_SPAN.fullmatch(span)
+    passage = None if table else _PASSAGE_SPAN.fullmatch(span)
+    if not table and not passage:
+        return {"ok": False, "span": span, "note": "not a citation span: expected <12 hex>:<start>-<end> or <12 hex>:table[n]:0-<rows>"}
+    prefix = (table or passage).group(1)
+    folder = (cache_dir or cache_root()) / "pages"
+    matches = []
+    for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict) and data.get("ok") and str(data.get("sha256") or "").startswith(prefix):
+            matches.append(data)
+    if not matches:
+        return {"ok": False, "span": span, "note": "no stored page has this hash, so the span cannot be checked"}
+    if len(matches) > 1:
+        return {"ok": False, "span": span, "note": "more than one stored page has this hash prefix; the span is refused"}
+    page = matches[0]
+    base = {"ok": True, "span": span, "url": page.get("url"), "final_url": page.get("final_url"), "title": page.get("title") or ""}
+    if table:
+        return {**base, "kind": "table", "locator": table.group(2), "row_count": int(table.group(3))}
+    text = str(page.get("text") or "")
+    start, end = int(passage.group(2)), int(passage.group(3))
+    if not (0 <= start <= end <= len(text)):
+        return {"ok": False, "span": span, "note": f"the span is outside the stored text ({len(text)} characters)"}
+    return {**base, "kind": "passage", "text": text[start:end],
+            "before": text[max(0, start - SPAN_CONTEXT_CHARS):start], "after": text[end:end + SPAN_CONTEXT_CHARS]}

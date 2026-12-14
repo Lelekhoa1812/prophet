@@ -229,6 +229,13 @@ def create_app(service: MissionService) -> FastAPI:
     # Added last, so it is the outermost layer: no body is read by anything before its cap is checked.
     app.add_middleware(BodyLimit)
 
+    @app.get("/api/research/span")
+    def research_span(span: str = Query(..., max_length=64)) -> dict:
+        """The text a citation span names, read from the stored page (roadmap item 8). No network: a span that matches no
+        stored page is said so."""
+        from prophet_agent.research.fetch import resolve_span
+        return resolve_span(span)
+
     @app.get("/api/health")
     def health() -> dict:
         from prophet_agent.nim.transport import load_keys
