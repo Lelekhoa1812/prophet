@@ -1,6 +1,6 @@
 # Passage-level citations: scope (roadmap item 8)
 
-Status: scoped 2026-12-14. Phase 1 (page passages) built 2026-12-14; Phases 2 and 3 not built. Decisions 1 and 2 chosen by the owner
+Status: scoped 2026-12-14. Phase 1 built 2026-12-14 (page passages and table spans per table; row-level series spans not built). Phase 2 built as an advisory check and tool-description change (2026-12-14); not yet measured by a panel round. Phase 3 not built. Decisions 1 and 2 chosen by the owner
 (paragraph; keep page text). Each later phase needs its own approval before code.
 AXION SharePoint was not consulted.
 
@@ -28,13 +28,21 @@ rows or cells used in a table. Glean's deep-linked citations and the Anthropic C
 - Built: each passage from `web_fetch` (with queries), `find_in_page` and `web_research` carries `span` =
   `<first 12 characters of the page sha256>:<start>-<end>`, the exact range of the stored page text (`with_spans` in
   `research/passages.py`). Passages are paragraph-aware windows, and tests check every span is an exact slice of the text.
-- Not built: row ranges for tables. Series and table values still come back without row ranges.
+- Built: each table listed by `web_fetch` and `find_in_page` carries `span` = `<page sha12>:<locator>:0-<row_count>`, naming the
+  whole table (its locator is the one `download_web_data` takes). It is per table, not per row.
+- Not built: row-level spans for landed series. The landed dataset's row indices are needed, and that is a larger change.
 - Page text: already stored in the research cache with its sha256; passages are paragraph windows over it (no new storage).
 - Series and table tools: still to return the row range (first and last row index, dates) for each value they report.
 - Replay: old stored results have no spans and stay valid; a span is only required for new results.
 - Gate: `scripts/check.sh`. No corpus verdict should change, because no check reads spans yet.
 
 **Phase 2: answers cite a span (advisory first).**
+- Built: `check_citation_spans` in `runtime/prediction_quality.py` (warn level). A span token in the newest scenario_forecast's
+  evidence must appear in a successful tool result of the mission; the call's own arguments do not count. Spans are opt-in: evidence
+  with no span is not read. Tests: `tests/prophet_agent/test_citation_span_check.py` (6).
+- Prompt change: the span sentence was added to the web_fetch, find_in_page and web_research tool descriptions, not a separate
+  prompt file (none exists in this repo). Measured by panel rounds, not yet.
+- Not built: a versioned prompt contract; the check covers scenario evidence only, not driver_map findings.
 - The planner names a span with its step: `[step 20 ¶7]` or `[step 9 rows 40-52]`. The evidence field takes the same form.
 - A new check, `citation_span_exists`, confirms the span is in the cited result and that the figure is in that span. Warn level
   first, measured on the stored corpus, as the label and sign checks were. It blocks only after a measured run.

@@ -2955,6 +2955,43 @@ def check_scenario_sign_consistent(history: Any) -> dict | None:
                   SCENARIO_SIGN_SEVERITY)
 
 
+# A citation span (roadmap item 8, Phase 2): "<12 hex of the page sha256>:<start>-<end>" for a passage, or
+# "<12 hex>:table[n]:0-<rows>" for a table. Only the forms the research tools print are read.
+SPAN_TOKEN = re.compile(r"(?<![0-9A-Za-z])[0-9a-f]{12}:(?:\d+-\d+|table\[\d+\]:0-\d+)(?![0-9])")
+SPAN_SEVERITY = "warn"
+
+
+def check_citation_spans(history: Any) -> dict | None:
+    """A span a scenario cites names a passage or table that a successful research call printed (roadmap item 8, Phase 2).
+
+    Logic: the newest successful scenario_forecast; every span token in its scenarios' evidence must appear in the output of a
+    successful tool call of this mission. Spans are opt-in: evidence with no span token is not read, and None is returned when
+    no scenario cites one. Advisory (warn): a span the tools did not print cannot be checked against the page, so the lead either
+    cites a span from a result or names the step instead."""
+    flat = _flatten(history)
+    sc = next((h for h in reversed(flat) if isinstance(_ok_result(h, "scenario_forecast"), dict)), None)
+    if sc is None:
+        return None
+    cited: list[str] = []
+    for s in (sc.get("args") or {}).get("scenarios") or []:
+        if isinstance(s, dict):
+            cited += SPAN_TOKEN.findall(str(s.get("evidence") or ""))
+    if not cited:
+        return None
+    # Results only: a call's own arguments carry the evidence being checked, so they cannot show the span was printed.
+    printed = " ".join(json.dumps(h.get("result"), ensure_ascii=False, default=str)
+                       for h in flat if h.get("kind") == "tool" and _ok_call(h))
+    # A boundary after the span: "…:1-2" must not match a printed "…:1-20".
+    missing = sorted({span for span in cited if not re.search(re.escape(span) + r"(?![0-9])", printed)})
+    if not missing:
+        return _check("citation_span_exists", True, f"{len(set(cited))} cited span(s) are in a result the tools printed",
+                      SPAN_SEVERITY)
+    return _check("citation_span_exists", False,
+                  f"{len(missing)} cited span(s) are not in any result this mission printed: {', '.join(missing[:4])}. "
+                  "Cite a span from a web_fetch, find_in_page or web_research result, or name the step instead",
+                  SPAN_SEVERITY)
+
+
 def check_model_probability(history: Any) -> dict | None:
     """Every scenario probability labelled 'model' in the standing scenario forecast comes from a successful, usable
     recession_probability call of this mission and equals its probability (Mission 11, M11-4).
@@ -3821,6 +3858,7 @@ def prediction_checks(history: Any, goal: str = "", answer: str = "") -> list[di
              lambda: check_market_probability(history), lambda: check_model_probability(history),
              lambda: check_scenario_label_consistent(history),
              lambda: check_scenario_sign_consistent(history),
+             lambda: check_citation_spans(history),
              lambda: check_price_anchor(history, goal),
              lambda: check_combination_stated(answer, history), lambda: check_league_backtest_stated(answer, history),
              lambda: check_calibration_stated(answer, history), lambda: check_scenarios_traced(answer, history),

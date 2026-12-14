@@ -42,3 +42,23 @@ def test_a_span_resolves_back_to_its_passage_text():
     for p in with_spans(select_passages(TEXT, ["cash rate"], k=3), SHA):
         span_text = TEXT[int(p["span"].split(":")[1].split("-")[0]):int(p["span"].split("-")[1])]
         assert span_text == p["text"]
+
+
+def test_a_table_span_names_the_page_hash_locator_and_row_range():
+    from prophet_agent.tools.research_tools import _table_view
+    tables = [{"index": 0, "columns": ["Year", "Rate"], "row_count": 12, "locator": "table[3]"}]
+    out = _table_view(tables, SHA)
+    assert out[0]["span"] == "aaaaaaaaaaaa:table[3]:0-12"
+    assert out[0]["row_count"] == 12 and out[0]["locator"] == "table[3]"
+
+
+def test_a_table_without_a_page_hash_has_no_span():
+    from prophet_agent.tools.research_tools import _table_view
+    out = _table_view([{"index": 0, "columns": ["a"], "row_count": 3, "locator": "table[0]"}], "")
+    assert out[0]["span"] is None
+
+
+def test_a_table_without_a_row_count_has_no_span():
+    from prophet_agent.tools.research_tools import _table_view
+    out = _table_view([{"index": 0, "columns": ["a"], "row_count": None, "locator": "table[0]"}], SHA)
+    assert out[0]["span"] is None

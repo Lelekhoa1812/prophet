@@ -372,15 +372,20 @@ _TABLE_NOTE = ("tables are the data tables on this page, by index, with header, 
                "download_web_data with this url and table set to an index to land one as a file.")
 
 
-def _table_view(tables: list) -> list[dict]:
+def _table_view(tables: list, sha256: str = "") -> list[dict]:
     """The page's table candidates as a bounded list: index, header names and row count, with the locator download_web_data
-    takes. The full grid stays in the cache and is landed by download_web_data, not returned here."""
+    takes. The full grid stays in the cache and is landed by download_web_data, not returned here. With the page's sha256, each
+    table carries a span (roadmap item 8): the page hash prefix, its locator and the row range 0 to row_count, so a figure taken
+    from it can be named exactly. Without a page hash the span is None."""
     listed = []
     for table in tables[:TABLES_LISTED]:
         columns = [str(name)[:TABLE_NAME_CHARS] for name in (table.get("columns") or [])]
         header = columns[:TABLE_HEADER_COLUMNS] + (["..."] if len(columns) > TABLE_HEADER_COLUMNS else [])
-        listed.append({"index": table.get("index"), "header": header, "row_count": table.get("row_count"),
-                       "locator": table.get("locator")})
+        locator = table.get("locator")
+        rows = table.get("row_count")
+        span = f"{sha256[:12]}:{locator}:0-{rows}" if sha256 and locator and isinstance(rows, int) else None
+        listed.append({"index": table.get("index"), "header": header, "row_count": rows,
+                       "locator": locator, "span": span})
     return listed
 
 
@@ -406,7 +411,7 @@ def web_fetch_tool(args: Any, _key: str) -> dict:
         return out
     out = _with_file_links(out, page)
     if page.tables:
-        out["tables"] = _table_view(page.tables)
+        out["tables"] = _table_view(page.tables, page.sha256)
         out["table_count"] = len(page.tables)
         out["note"] = "; ".join(part for part in (out.get("note"), _TABLE_NOTE) if part)
     if _is_data_page(page):
@@ -488,7 +493,7 @@ def find_in_page_tool(args: Any, _key: str) -> dict:
     out: dict[str, Any] = {"ok": True, "url": url, "in_cache": True, "mode": mode, "final_url": cached.get("final_url"),
                            "title": cached.get("title") or "", "fetched_at": cached.get("fetched_at") or "",
                            "chars": len(text), "sha256": cached.get("sha256") or "", "passages": passages, "table_count": len(tables),
-                           "tables": _table_view(tables)}
+                           "tables": _table_view(tables, cached.get("sha256") or "")}
     if not passages:
         out["note"] = ("no passage matches in the cached page. Try other words or a regex; "
                        f"the page has {len(text)} characters.")
@@ -735,7 +740,8 @@ WEB_FETCH_SPEC = {
                    "set and only a short preview is returned: call download_web_data with the same url for the full file, "
                    "and do not paste the preview into sandbox code. A page that is an adblock notice, consent screen, bot "
                    "check, CAPTCHA, login wall or paywall returns ok false with the kind in note; it is not read, and it "
-                   "is not a source.",
+                   "is not a source. Each passage and table carries a span; when a scenario rests on one, put that span in its "
+                   "evidence (for example 'a1b2c3d4e5f6:120-480') so the figure can be checked against this page.",
     "args": {"url": "the page address from a search hit",
              "queries": "optional list of 1 to 8 strings: what you want from the page",
              "max_chars": "whole number 500 to 20000 (default 6000; a larger value is clamped and reported), used when "
@@ -750,7 +756,8 @@ FIND_IN_PAGE_SPEC = {
     "activity": "Searching a page already read",
     "description": "Search a page that web_fetch already read, from the research cache, with no network. Returns the best "
                    "matching passages with start and end character offsets in the page text, and the page's data tables "
-                   "(index, header, row_count, locator), so a table is found without fetching the page again. Give queries "
+                   "(index, header, row_count, locator), so a table is found without fetching the page again. Each passage and table "
+                   "carries a span to cite as web_fetch does. Give queries "
                    "or one regex. A page that is not in the cache is not searched: the result says so and asks for web_fetch "
                    "first.",
     "args": {"url": "the address of a page already read with web_fetch",
@@ -767,7 +774,8 @@ WEB_RESEARCH_SPEC = {
                    "family (origin 'registry', detected from the queries unless family is given); round 1 runs the searches "
                    "in parallel and reads the top new pages (origin 'search'). Each source gives its best passages for all "
                    "the queries, its date and date_source ('meta' from the page, 'url' from the address, 'search' from the "
-                   "news index, 'none'), and a sha256 of the page text. Quote only from these passages and cite the source "
+                   "news index, 'none'), and a sha256 of the page text. Each passage carries a span: a scenario's evidence can cite it. "
+                   "Quote only from these passages and cite the source "
                    "id (S1, S2 ...). Pass in exclude_urls the URLs you already read, so they are not fetched again; the "
                    "result counts them in duplicate_sources. metrics shows unique_domains, tier1_sources, dated_sources, "
                    "the date range and new_sources: stop when a round adds no new primary domain and no dated claim. "

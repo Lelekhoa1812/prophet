@@ -1950,3 +1950,11 @@ AXION SharePoint was not consulted.
   Phases 2 and 3 (citations checked against spans, and reader links) need their own approval. AXION SharePoint was not consulted.
 - Panel round 20261214-152906 (sha 4fcacb0, 49.5 min): AURATE, EPL, GOLD and SPX all `met`, with no blocking or unsupported checks
   in the corpus. Verdicts recorded with `corpus_check --add-new`; the corpus test passes (17). Nothing in this round needs a fix.
+- Roadmap item 8, Phase 1 remainder (tables): each table listed by `web_fetch` and `find_in_page` carries a span naming the page
+  hash, the locator and the row range 0 to row_count (`_table_view` in `tools/research_tools.py`). Per table, not per row; row-level
+  spans for landed series are not built. Tests: `tests/prophet_agent/test_passage_spans.py` (+3), and the pinned table test in
+  `tests/prophet_agent/research/test_find_in_page.py` now checks the span. Loop journal: `.goal-loop/journal-passage-table-spans.jsonl`.
+- Roadmap item 8, Phase 2 (advisory, owner approved to start 2026-12-14): `check_citation_spans` (warn) reads span tokens in the newest
+  scenario_forecast evidence and requires each to appear in a successful tool result of the mission. The web_fetch, find_in_page
+  and web_research tool descriptions now ask for spans in evidence. Tests: `tests/prophet_agent/test_citation_span_check.py` (6).
+  Not yet measured by a panel round. Loop journal: `.goal-loop/journal-passage-phase2.jsonl`. AXION SharePoint was not consulted.

@@ -1,0 +1,48 @@
+"""Advisory citation span check (roadmap item 8, Phase 2): a span a scenario cites must be in a result the tools printed."""
+from prophet_agent.runtime import prediction_quality as pq
+
+SPAN = "aaaaaaaaaaaa:120-480"
+TABLE = "bbbbbbbbbbbb:table[2]:0-9"
+
+
+def _fetch(span):
+    return {"kind": "tool", "tool": "web_fetch", "args": {"url": "https://rba.example.org/x"},
+            "result": {"ok": True, "passages": [{"text": "cash rate 3.60", "span": span}]}}
+
+
+def _sf(evidence, shift=-5):
+    row = {"name": "Cut", "probability": 0.3, "probability_source": "judgement", "shift_pct": shift, "evidence": evidence}
+    return {"kind": "tool", "tool": "scenario_forecast", "args": {"scenarios": [row]}, "result": {"ok": True}}
+
+
+def test_a_span_the_tools_printed_passes():
+    out = pq.check_citation_spans([_fetch(SPAN), _sf(f"the cash rate is 3.60, see {SPAN}")])
+    assert out["ok"] is True and out["severity"] == "warn"
+
+
+def test_a_span_no_call_printed_is_flagged_with_its_value():
+    out = pq.check_citation_spans([_fetch(SPAN), _sf("see cccccccccccc:1-2 for the figure")])
+    assert out["ok"] is False and "cccccccccccc:1-2" in out["detail"] and out["severity"] == "warn"
+
+
+def test_a_table_span_is_read_and_checked_like_a_passage_span():
+    assert pq.check_citation_spans([_fetch(TABLE), _sf(f"the rate table {TABLE}")])["ok"] is True
+    assert pq.check_citation_spans([_sf(f"the rate table {TABLE}")])["ok"] is False
+
+
+def test_evidence_without_a_span_is_not_read():
+    assert pq.check_citation_spans([_sf("the source says the rate was held, step 4")]) is None
+
+
+def test_no_scenario_forecast_means_no_check():
+    assert pq.check_citation_spans([_fetch(SPAN)]) is None
+
+
+def test_the_check_is_in_the_standing_list():
+    assert any(c["name"] == "citation_span_exists" for c in pq.prediction_checks([_fetch(SPAN), _sf(f"x {SPAN}")]))
+
+
+def test_a_span_that_is_only_a_prefix_of_a_printed_span_is_not_printed():
+    # "…:120-48" must not match the printed "…:120-480": the boundary after the span counts.
+    out = pq.check_citation_spans([_fetch(SPAN), _sf("see aaaaaaaaaaaa:120-48 for it")])
+    assert out["ok"] is False and "aaaaaaaaaaaa:120-48" in out["detail"]

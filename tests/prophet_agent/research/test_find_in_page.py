@@ -70,7 +70,9 @@ def test_table_list_names_index_header_rows_and_locator(monkeypatch):
     out = rt.find_in_page_tool({"url": URL, "queries": ["standings"]}, "k")
     assert out["table_count"] == 1
     (table,) = out["tables"]
-    assert table == {"index": 0, "header": ["Team", "Played", "Points"], "row_count": 2, "locator": "table[0]"}
+    assert {k: v for k, v in table.items() if k != "span"} == {
+        "index": 0, "header": ["Team", "Played", "Points"], "row_count": 2, "locator": "table[0]"}
+    assert table["span"].endswith(":table[0]:0-2")   # roadmap item 8: page hash, locator, row range
     assert "download_web_data" in out["note"]
 
 
