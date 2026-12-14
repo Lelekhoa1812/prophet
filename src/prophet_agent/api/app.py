@@ -9,6 +9,7 @@ run, so mission creation returns 503 rather than running a stub that would look 
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import time
@@ -624,10 +625,18 @@ def create_app(service: MissionService) -> FastAPI:
         return service.notebooks.create(body.title.strip())
 
     @app.get("/api/notebooks/{nid}")
-    def get_notebook(nid: str) -> dict:
+    def get_notebook(nid: str, since: str | None = Query(default=None, max_length=64)) -> dict:
+        """The notebook with its sources, tables and turns, and a ``version`` digest of that body. A poll that sends the version
+        back as ``since`` gets ``{"unchanged": true, "version": ...}`` instead of the body, so an idle poll costs no transfer and
+        no re-render. The database reads are the same; a change feed would need a touch wherever a source or turn changes (audit
+        D8)."""
         nb = _nb(service.notebooks.get, nid)
-        return {**nb, "sources": service.notebooks.sources(nid), "tables": service.notebooks.tables(nid),
+        body = {**nb, "sources": service.notebooks.sources(nid), "tables": service.notebooks.tables(nid),
                 "turns": service.notebooks.turns(nid)}
+        version = hashlib.sha256(json.dumps(body, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:24]
+        if since == version:
+            return {"unchanged": True, "version": version}
+        return {**body, "version": version}
 
     @app.patch("/api/notebooks/{nid}")
     def patch_notebook(nid: str, body: NotebookPatch) -> dict:

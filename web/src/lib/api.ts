@@ -173,8 +173,11 @@ export type TurnRow = {
 };
 export type RunNote = { id: number; ts: number; text: string; delivered: number | null };
 
+export type NotebookUnchanged = { unchanged: true; version: string };
+
 export type Notebook = {
   id: string;
+  version?: string;
   title: string;
   instructions: string;
   archived: boolean;
@@ -396,7 +399,9 @@ export const api = {
   notebooks: () => req<NotebookRow[]>("/api/notebooks"),
   createNotebook: (title: string) =>
     req<Notebook>("/api/notebooks", { method: "POST", body: JSON.stringify({ title }) }),
-  notebook: (id: string) => req<Notebook>(`/api/notebooks/${id}`),
+  // With a version from the last poll, an unchanged notebook answers only { unchanged, version } (audit D8).
+  notebook: (id: string, since?: string) =>
+    req<Notebook | NotebookUnchanged>(`/api/notebooks/${id}${since ? `?since=${encodeURIComponent(since)}` : ""}`),
   // The raw file goes in the body and its name in a header, so a file name never appears in a URL.
   uploadSource: (notebookId: string, file: File) =>
     send<Source>(`/api/notebooks/${notebookId}/sources`, {

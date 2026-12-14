@@ -1919,3 +1919,8 @@ AXION SharePoint was not consulted.
   and backs off from 2 s to 8 s while nothing changes (`web/src/lib/pollDelay.ts`; `web/tests/poll-delay.test.ts`, 3 tests;
   `tsc --noEmit`, the other web tests and `vite build` pass). The API still returns the whole notebook, so a cursor is the next
   step; the client's `cache: no-store` blocks ETag revalidation. Not browser-verified. AXION SharePoint was not consulted.
+- D8, completed for transfer and re-render: `GET /api/notebooks/{id}` returns a `version` digest of its body; with `since`
+  it answers `{"unchanged": true, "version"}` while nothing changed (`api/app.py`, `tests/prophet_agent/test_notebook_version.py`,
+  3 tests). The client (`web/src/lib/api.ts`, `useNotebook.ts`) sends its version and keeps the backoff from `pollDelay.ts`. The
+  database reads per poll are the same: a change feed would need a `touch` wherever a source or turn changes. `tsc`, the four
+  web test files and `vite build` pass. Not browser-verified. AXION SharePoint was not consulted.
