@@ -5690,6 +5690,12 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
         if isinstance(result.get("answer"), str) and result["answer"].strip():
             # Round 20261209-093233 (EPL 6992a2ab): padding rows and a malformed row in the driver table, tidied from the text alone.
             result = {**result, "answer": driver_quality.tidy_driver_tables(result["answer"])}
+            # Round 20261214-172927 (SPX): tidy dropped the driver row that carried the VIX implied volatility (the only place the
+            # answer stated it) after the checks had passed, so the delivered answer failed market_stated. The check is run again
+            # on the text that is returned, and the market sentence is restored when it no longer states the market's figures.
+            restored = prediction_quality.add_market_sentence(result["answer"], history)
+            if restored != result["answer"]:
+                result = {**result, "answer": restored}
         from prophet_agent.runtime import market_block
         mkt_block = market_block.table_markdown(history)
         if mkt_block and isinstance(result.get("answer"), str) and result["answer"].strip() and market_block.HEADER not in result["answer"]:

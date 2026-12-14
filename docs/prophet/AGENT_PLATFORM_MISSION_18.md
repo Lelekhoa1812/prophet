@@ -1985,3 +1985,13 @@ AXION SharePoint was not consulted.
   the appended blocks. The round's record says `done_verified` with no contract failures. Why the live run reported it so is NOT traced.
   Next step: replay the lead's finish path on this mission's stored evidence and find which checks it ran and in what order. Open defect
   candidate: a delivered answer that fails blocking checks while its status is met.
+- SPX round 20261214-172927, cause found and repaired (2026-12-14). The answer stated the VIX implied volatility (23.25%) only in a
+  driver-table row, "Volatility & flows (VIX)". The draft passed market_stated. Then the result assembly in goal_program ran
+  driver_quality.tidy_driver_tables, which drops any driver row whose effect reads "no effect"; it dropped that row, so the figure left
+  the text and the sentence "Left out of the driver table ..." was written in its place. Nothing ran the market check after the
+  assembly, so the answer was delivered as met while failing market_stated. Reproduced on the stored draft: tidy removes 23.25 and
+  market_stated then fails; add_market_sentence restores the figure and the check passes. Repair: the final guard in goal_program
+  re-runs add_market_sentence on the returned text straight after tidy. Test: test_tidy_drops_the_table_row_that_stated_the_vix_and_the_final_guard_restores_the_figure.
+  Still open: the other blocking checks that the assembly does not re-run (scenario_label_consistent and scenario_depth failed on the
+  stored draft's prediction checks too; they are not in the mechanical fixes and were not traced). A general re-check after assembly is
+  not built.

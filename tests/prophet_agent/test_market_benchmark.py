@@ -124,3 +124,37 @@ def test_the_calendar_supplies_the_official_rba_decisions_after_the_curve_date()
     from prophet_agent.opendata.market_benchmark import _cash_rate_meetings
     days = _cash_rate_meetings("2026-12-10")
     assert days[:2] == ["2027-02-09", "2027-03-23"] and all(d > "2026-12-10" for d in days)
+
+
+def test_tidy_drops_the_table_row_that_stated_the_vix_and_the_final_guard_restores_the_figure():
+    """Round 20261214-172927 (SPX): the answer stated the VIX implied volatility only in a driver-table row. tidy_driver_tables
+    drops a row whose effect is "no effect", so it removed the figure after the checks had passed, and market_stated then failed
+    on the text the mission delivered. The final guard in goal_program re-checks the returned text and restores the sentence."""
+    from prophet_agent.runtime import driver_quality
+
+    vix = {"kind": "tool", "tool": "market_benchmark", "args": {"kind": "vix"}, "result": {
+        "ok": True, "kind": "vix", "as_of": "2026-12-11", "implied_vol_pct": 23.25, "long_run_median_pct": 17.58, "level": 7390.2,
+        "what": "CBOE Volatility Index", "source_url": mb.SOURCES["vix"],
+        "implied_range": [{"months": 12, "q10": 6129.1, "q90": 8910.8}, {"months": 24, "q10": 5275.5, "q90": 10352.5}]}}
+    point = [7400.0 + k for k in range(24)]
+    pack = {"kind": "tool", "tool": "forecast_report", "args": {"goal": "Forecast the index month by month over the next 2 years."},
+            "result": {"ok": True}, "full": {"forecast": {"point": point, "quantiles": {"0.1": [p * 0.9 for p in point],
+                                                                                       "0.5": point, "0.9": [p * 1.1 for p in point]},
+                                                          "last_observed": {"value": 7390.2}}}}
+    hist = [vix, pack]
+    draft = (
+        "The S&P 500 is forecast to reach 9,761 by November 2028.\n\n"
+        "| Driver | Channel | Figure | Mechanism | Test |\n"
+        "|---|---|---|---|---|\n"
+        "| Volatility & flows (VIX) | Social | 23.25% (above long-run 17.58%) | Higher vol lowers prices | Tested, no effect on centre (gated) |\n"
+    )
+    assert pq.check_market_stated(draft, hist)["ok"]
+
+    tidied = driver_quality.tidy_driver_tables(draft)
+    assert "23.25" not in tidied
+    assert pq.check_market_stated(tidied, hist)["ok"] is False
+
+    restored = pq.add_market_sentence(tidied, hist)
+    assert restored != tidied
+    assert pq.check_market_stated(restored, hist)["ok"]
+    assert "23.25" in restored
