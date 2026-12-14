@@ -291,3 +291,14 @@ Roadmap: Low value for a forecasting tool; L effort (extraction, review UI, dele
 started. Notebook instructions (item 21, part) already exist: `notebooks.py` takes instructions and puts them into each turn's
 context. A notebook-scoped memory switch would need storage and planner wiring. Decision needed before any build: whether
 personal memory is wanted at all for this tool.
+
+## Artifact side panel (roadmap item 18, first slice, 2026-12-14)
+
+Built: Preview now opens a side panel over the right edge (not the row). The panel shows the file's name, a Download link, a
+Close button, and the same preview as before (Markdown, text, or HTML in an empty-sandbox frame). It closes with Close or Escape,
+and focus moves to Close when it opens. Browser-checked: the Markdown file opens with its table; Escape closes it; the HTML file
+opens in its sandboxed frame.
+
+Decision made here (not asked): the panel replaces the inline expansion, since two previews of one file would confuse the
+reader. Not built: the Code tab, the version menu, copy-as-image, and a panel for images (charts already show inline).
+

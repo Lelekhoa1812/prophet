@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, File, FileImage, FileSpreadsheet, FileText } from "lucide-react";
 import { artifactUrl, type ArtifactFile, type ArtifactRun } from "../lib/api";
 import { clipNote, HTML_PREVIEW_LIMIT, previewKind, TEXT_PREVIEW_LIMIT, type PreviewKind } from "../lib/artifactPreview";
@@ -181,14 +181,13 @@ function FilePreview({ runId, file, type }: { runId: string; file: ArtifactFile;
   );
 }
 
-function FileRow({ runId, file }: { runId: string; file: ArtifactFile }) {
+function FileRow({ runId, file, onPreview }: { runId: string; file: ArtifactFile; onPreview: (run: string, f: ArtifactFile) => void }) {
   const name = file.path.replace(/^out\//, "");
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
   const kind = KIND[ext] ?? { label: "File", Icon: File };
   const previewType = previewKind(file.path);
-  const [open, setOpen] = useState(false);
   return (
-    <li className={open ? "sm:col-span-2" : undefined}>
+    <li>
       <a
         href={artifactUrl(runId, file.path)}
         download={name.split("/").pop()}
@@ -213,19 +212,63 @@ function FileRow({ runId, file }: { runId: string; file: ArtifactFile }) {
         <Download aria-label="Download" className="size-5 shrink-0 text-sand-1 group-hover:text-ember" />
       </a>
       {previewType !== "none" && (
-        <div className="mt-2 grid gap-2">
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={() => setOpen((o) => !o)}
-            className="justify-self-start text-sm text-sand-1 underline hover:text-ember"
-          >
-            {open ? "Hide preview" : "Preview"}
-          </button>
-          {open && <FilePreview runId={runId} file={file} type={previewType} />}
-        </div>
+        <button
+          type="button"
+          onClick={() => onPreview(runId, file)}
+          aria-label={`Preview ${name}`}
+          className="mt-2 justify-self-start text-sm text-sand-1 underline hover:text-ember"
+        >
+          Preview
+        </button>
       )}
     </li>
+  );
+}
+
+// The side panel that shows one file's preview. It sits over the right edge, closes with its button or Escape, and returns the
+// reader to the row they opened it from. The page behind it stays where it was.
+function FilePanel({ runId, file, onClose }: { runId: string; file: ArtifactFile; onClose: () => void }) {
+  const name = file.path.replace(/^out\//, "");
+  const type = previewKind(file.path);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  if (type === "none") return null;
+  return (
+    <aside
+      role="dialog"
+      aria-modal="false"
+      aria-label={`Preview of ${name}`}
+      className="fixed inset-y-0 right-0 z-40 grid w-full max-w-xl content-start gap-4 overflow-y-auto border-l border-sand-2/25 bg-night-1 p-5 shadow-2xl"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="min-w-0 truncate text-lg font-bold text-sand-0">{name}</h2>
+        <div className="flex shrink-0 items-center gap-3">
+          <a
+            href={artifactUrl(runId, file.path)}
+            download={name.split("/").pop()}
+            className="text-sm text-sand-1 underline hover:text-ember"
+          >
+            Download
+          </a>
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={onClose}
+            className="rounded-md border border-sand-2/30 px-2.5 py-1 text-sm text-sand-1 hover:text-sand-0"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+      <FilePreview runId={runId} file={file} type={type} />
+    </aside>
   );
 }
 
@@ -272,9 +315,12 @@ function ChartFigure({ runId, file }: { runId: string; file: ArtifactFile }) {
 }
 
 export function Results({ runs }: { runs: ArtifactRun[] }) {
+  const [panel, setPanel] = useState<{ runId: string; file: ArtifactFile } | null>(null);
+  const closePanel = useCallback(() => setPanel(null), []);
   if (runs.length === 0) return null;
   return (
     <div className="grid gap-4">
+      {panel && <FilePanel key={`${panel.runId}:${panel.file.path}`} runId={panel.runId} file={panel.file} onClose={closePanel} />}
       {runs.map((run) => (
         <Card key={run.run_id} className="grid gap-5 p-4 sm:p-5">
           {run.forecast?.point && run.forecast.q10 && run.forecast.q90 && (
@@ -287,7 +333,7 @@ export function Results({ runs }: { runs: ArtifactRun[] }) {
             <h3 className="text-lg font-bold text-sand-0">Files</h3>
             <ul className="grid gap-2 sm:grid-cols-2">
               {run.files.map((f) => (
-                <FileRow key={f.path} runId={run.run_id} file={f} />
+                <FileRow key={f.path} runId={run.run_id} file={f} onPreview={(runId, file) => setPanel({ runId, file })} />
               ))}
             </ul>
           </div>
