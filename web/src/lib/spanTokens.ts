@@ -2,7 +2,7 @@
 // "<12 hex>:table[n]:0-<rows>" for a table. In an answer, a span becomes a chip that reads the stored passage. Code is left
 // alone, and a span that is already part of a link is left alone too.
 
-const TOKEN = "[0-9a-f]{12}:(?:\\d+-\\d+|table\\[\\d+\\]:0-\\d+)";
+const TOKEN = "[0-9a-f]{12}:(?:\\d+-\\d+|table\\[\\d+\\]:0-\\d+|data:0-\\d+)";
 export const SPAN_TOKEN = new RegExp(`(?<![0-9A-Za-z])${TOKEN}(?![0-9A-Za-z])`, "g");
 const WHOLE = new RegExp(`^${TOKEN}$`);
 const FRAGMENT = "#span:";
@@ -11,6 +11,8 @@ const FRAGMENT = "#span:";
 export function spanLabel(token: string): string {
   const table = /^[0-9a-f]{12}:table\[(\d+)\]/.exec(token);
   if (table) return `table ${table[1]}`;
+  const data = /:data:0-(\d+)$/.exec(token);
+  if (data) return `data, ${data[1]} rows`;
   const passage = /:(\d+)-(\d+)$/.exec(token);
   return passage ? `passage ${passage[1]}–${passage[2]}` : token;
 }

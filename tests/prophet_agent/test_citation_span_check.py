@@ -46,3 +46,15 @@ def test_a_span_that_is_only_a_prefix_of_a_printed_span_is_not_printed():
     # "…:120-48" must not match the printed "…:120-480": the boundary after the span counts.
     out = pq.check_citation_spans([_fetch(SPAN), _sf("see aaaaaaaaaaaa:120-48 for it")])
     assert out["ok"] is False and "aaaaaaaaaaaa:120-48" in out["detail"]
+
+
+def test_a_data_span_printed_by_a_landing_call_passes():
+    landed = {"kind": "tool", "tool": "download_web_data", "args": {"url": "https://x.example.org/r.csv"},
+              "result": {"ok": True, "span": "aaaaaaaaaaaa:data:0-9"}}
+    out = pq.check_citation_spans([landed, _sf("the rate, see aaaaaaaaaaaa:data:0-9")])
+    assert out["ok"] is True
+
+
+def test_a_data_span_no_call_printed_is_flagged():
+    out = pq.check_citation_spans([_sf("the rate, see aaaaaaaaaaaa:data:0-9")])
+    assert out["ok"] is False and "aaaaaaaaaaaa:data:0-9" in out["detail"]

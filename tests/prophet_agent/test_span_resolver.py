@@ -74,3 +74,24 @@ def test_the_route_returns_the_span_text_and_refuses_a_bad_one(tmp_path, monkeyp
     assert ok["ok"] is True and ok["text"] == "The"
     bad = client.get("/api/research/span", params={"span": "x"}).json()
     assert bad["ok"] is False
+
+
+def test_a_data_span_is_refused_here_because_it_names_a_landed_file(tmp_path):
+    _store(tmp_path, "p1", SHA, TEXT)
+    out = resolve_span("a1b2c3d4e5f6:data:0-9", cache_dir=tmp_path)
+    assert out["ok"] is False and "landed file" in out["note"]
+
+
+def test_a_landed_csv_result_carries_a_data_span_from_its_bytes():
+    from prophet_agent.tools.opendata_tools import _result
+    meta = {"id": "d1", "name": "rates.csv", "preview": {"row_count": 9, "columns": ["date", "rate"], "rows": []},
+            "provenance": {"sha256": SHA, "format": "csv"}}
+    out = _result(meta, "rates.csv", {"source": "web"})
+    assert out["span"] == "a1b2c3d4e5f6:data:0-9"
+
+
+def test_a_non_csv_result_carries_no_data_span():
+    from prophet_agent.tools.opendata_tools import _result
+    meta = {"id": "d1", "name": "page.json", "preview": {"row_count": 9, "columns": [], "rows": []},
+            "provenance": {"sha256": SHA, "format": "json"}}
+    assert "span" not in _result(meta, "page.json", {"source": "web"})

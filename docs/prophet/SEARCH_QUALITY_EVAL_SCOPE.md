@@ -1,0 +1,68 @@
+# Search quality evaluation: scope (gap analysis P8 and P9)
+
+Status: scoped 2026-12-14. Not built. Needs the owner's decisions below before any live search is run.
+AXION SharePoint was not consulted.
+
+## The question
+
+P9: with the FreeRouter budget spent, a question the system answered correctly at midday ("the RBA December decision")
+came back "not in the sources". P8 is the same family: driver sizes were cited to a page that did not print them, which
+the system refused correctly.
+
+Code reading (2026-12-14): `research/search.py` tries the free backends first in fallback mode (`bingweb`, `yahoo`,
+`bingnews`, `bing`, `google`, `auto`, `brave`, `mojeek`) and asks FreeRouter last. So a spent FreeRouter budget falls
+through to the free backends, and nothing is faulty in the fallback. The open question is whether the free backends
+return the right pages for these questions, and whether the answer changes with the backend order.
+
+The honest "not found" is right when the sources lack the answer. The evaluation must therefore first confirm that the gold
+source exists and prints the answer, before it counts a miss against search.
+
+## What the offline evals cannot do
+
+`docs/prophet/EVALS.md` replays recorded results, so it cannot measure ranking: the recorded results are fixed. The
+measurement needs live search, which means a separate live harness, not part of `scripts/check.sh`.
+
+## Proposed design
+
+**Instrument.** A labelled question set built from stored answers that were correct:
+- each question, its date and the owner's note of what a good answer says;
+- the gold source: URL, the exact passage text (checked to appear in the stored page), and the date it was published;
+- at least one question per driver family in use (rates, inflation, league tables, commodity prices).
+
+**Arms.** Each question run through: the current fallback order; FreeRouter first (`PROPHET_FR_SEARCH=first`); each free
+backend alone. Same date and same snapshot for every arm, since search results drift over time.
+
+**Metrics.**
+- gold recall at 8: the gold URL appears in the top 8 hits;
+- passage hit: the gold passage text appears in the best passages of a fetch of that URL;
+- the backend that found it, and the budget spent;
+- latency per arm.
+
+**Report.** One table per arm, the misses listed by question, and a recommendation on backend order. No change to the
+default order is made by the harness; the owner decides from the report.
+
+## Decisions for the owner
+
+1. **Question set size and source.** Suggested: 20 questions taken from stored correct answers (the RBA decision, the
+   EPL driver sizes, and 18 more from the panel rounds). Or a smaller set of 10 first.
+2. **Live cost.** Each run uses live search and fetches pages, and FreeRouter calls spend its shared daily quota. Confirm the
+   FreeRouter arm may spend budget, and how many runs per week.
+3. **Repeats.** Search results change between runs. Suggested: 3 runs per arm on the same day, reported as a spread.
+4. **What counts as a pass.** Suggested: gold recall at 8 of at least 80% for the chosen arm, and no arm with a lower
+   passage hit rate than the current order.
+
+## Risks
+
+- A labelled set taken from answers that were correct may favour the current backends. Mitigation: add questions where the
+  system answered badly, once they are known.
+- Live results depend on the day. Mitigation: the same snapshot date for every arm, and the spread across repeats.
+- The eval itself can exhaust the FreeRouter quota that the panel needs. Mitigation: run it outside panel hours, or with a
+  FreeRouter cap set in the harness.
+
+## Phases
+
+- **E1:** build the labelled set and check every gold passage appears in its stored page (offline, from the database).
+- **E2:** the live harness, with the arms and the metrics above, run once to check it works.
+- **E3:** the full run, 3 repeats per arm, and the report. No backend change without the owner's decision.
+
+Each phase is its own batch with its own gate. E1 needs no live search and can start once decision 1 is answered.

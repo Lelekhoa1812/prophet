@@ -1966,3 +1966,8 @@ AXION SharePoint was not consulted.
   stored passage (or a table's locator and rows, or the reason it cannot be checked). Web tests: `web/tests/span-tokens.test.ts` (8);
   tsc and vite build pass. The chip is not yet seen in a real answer: no measured answer carries a span. The sanitiser encodes
   table brackets, which the chip now decodes. Loop journal: `.goal-loop/journal-passage-phase3.jsonl`. AXION SharePoint was not consulted.
+- Roadmap item 8, row spans: a landed CSV carries `<sha12>:data:0-<rows>` (`_result` in `tools/opendata_tools.py`); the citation check
+  accepts it when a landing call printed it, and the resolver refuses it as a file span, not a page. Per-value row spans not built.
+- P8 and P9 (gap analysis): not a code fault. FreeRouter is tried last in fallback mode, so a spent budget falls through to the
+  default backends; the RBA miss comes from what they return. Closing it needs a retrieval evaluation with a labelled question set,
+  which is for the owner to decide. Loop journal: `.goal-loop/journal-rows-and-search.jsonl`. AXION SharePoint was not consulted.

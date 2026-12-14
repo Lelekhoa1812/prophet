@@ -30,7 +30,9 @@ rows or cells used in a table. Glean's deep-linked citations and the Anthropic C
   `research/passages.py`). Passages are paragraph-aware windows, and tests check every span is an exact slice of the text.
 - Built: each table listed by `web_fetch` and `find_in_page` carries `span` = `<page sha12>:<locator>:0-<row_count>`, naming the
   whole table (its locator is the one `download_web_data` takes). It is per table, not per row.
-- Not built: row-level spans for landed series. The landed dataset's row indices are needed, and that is a larger change.
+- Built: a landed CSV carries a span for its file, `<sha12>:data:0-<rows>`, from the bytes and the row count (`_result` in
+  `tools/opendata_tools.py`). It names the whole file, as a table span names the whole table.
+- Not built: a span for one value's row. That needs the sandbox to report the row index each value came from.
 - Page text: already stored in the research cache with its sha256; passages are paragraph windows over it (no new storage).
 - Series and table tools: still to return the row range (first and last row index, dates) for each value they report.
 - Replay: old stored results have no spans and stay valid; a span is only required for new results.

@@ -42,6 +42,11 @@ test("a table span href the sanitiser has percent-encoded is still read", () => 
   assert.equal(spanFromHref("#span:%E0%A4%A"), null);
 });
 
+test("a landed-file span is labelled with its row count", () => {
+  assert.equal(spanLabel("a1b2c3d4e5f6:data:0-9"), "data, 9 rows");
+  assert.equal(linkSpans("a1b2c3d4e5f6:data:0-9"), "[data, 9 rows](#span:a1b2c3d4e5f6:data:0-9)");
+});
+
 test("labels for both kinds", () => {
   assert.equal(spanLabel(P), "passage 120–480");
   assert.equal(spanLabel(T), "table 2");

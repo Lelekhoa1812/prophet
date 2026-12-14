@@ -131,6 +131,12 @@ def _result(meta: dict, mount: str, extra: dict) -> dict:
               "row_count": table["row_count"], "columns": table["columns"], "first_rows": table["rows"]}
     if table.get("last_row"):
         result["last_row"] = table["last_row"]
+    # Roadmap item 8, rows: a landed CSV names its data rows by the hash of the bytes and their range, "<sha12>:data:0-<rows>",
+    # so a value taken from it can be checked against the file the call landed.
+    provenance = meta.get("provenance") or {}
+    sha, rows = provenance.get("sha256"), table.get("row_count")
+    if provenance.get("format") == "csv" and isinstance(sha, str) and sha and isinstance(rows, int):
+        result["span"] = f"{sha[:12]}:data:0-{rows}"
     return result
 
 

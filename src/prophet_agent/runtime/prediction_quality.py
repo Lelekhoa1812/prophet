@@ -2957,7 +2957,7 @@ def check_scenario_sign_consistent(history: Any) -> dict | None:
 
 # A citation span (roadmap item 8, Phase 2): "<12 hex of the page sha256>:<start>-<end>" for a passage, or
 # "<12 hex>:table[n]:0-<rows>" for a table. Only the forms the research tools print are read.
-SPAN_TOKEN = re.compile(r"(?<![0-9A-Za-z])[0-9a-f]{12}:(?:\d+-\d+|table\[\d+\]:0-\d+)(?![0-9A-Za-z])")
+SPAN_TOKEN = re.compile(r"(?<![0-9A-Za-z])[0-9a-f]{12}:(?:\d+-\d+|table\[\d+\]:0-\d+|data:0-\d+)(?![0-9A-Za-z])")
 SPAN_SEVERITY = "warn"
 
 
