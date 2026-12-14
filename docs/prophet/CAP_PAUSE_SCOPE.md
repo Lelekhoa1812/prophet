@@ -83,8 +83,10 @@ shows runs hitting the cap often.
   `answer_now` and `leave`. Other stops carry none. Each id maps to an action that already exists.
 - Console (`web/src/components/Turn.tsx`, `CheckpointCard`; wording in `web/src/lib/budgetChoices.ts`): a budget-spent checkpoint
   says the model's token budget is used up, tells the person to raise it in Settings then Continue, and shows the
-  "Continue with another model" menu. Continue and Answer now are unchanged. Web tests and the production build pass; the
-  checkpoint has not been looked at in a running browser.
+  "Continue with another model" menu. Continue and Answer now are unchanged. Web tests and the production build pass.
+  Checked in a running browser on a seeded scratch checkpoint (2026-12-14): the wording shows once, the Settings hint shows, and
+  the menu lists the enabled models (the check used a scratch-only stub that marked NIM ready in the settings view, because no
+  model key is set here). Choosing a model from the menu was not clicked, because it would start a run against the scratch API.
 - **Not built:** the question is not put to the person through the question queue, because that needs a running tool call; a
   spent budget is a checkpoint, not a question. Raising the budget stays a Settings action, not a button, because it is a
   spend decision.
