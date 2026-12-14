@@ -1868,5 +1868,6 @@ AXION SharePoint was not consulted.
   recession_probability result carries; only the finish check does. Adding a call-time refusal would be a new gate, so it
   is for the owner to decide (same kind of choice as the market-label refusal, which was put to you).
 - The sizing brief fired five times here, four with the two-page rule. GOLD is precious_metal, so this confirms the shared
-  wording is live, not the policy_rate searches (AURATE 30.9 min verified this round; its sizing briefs not counted here).
+  wording is live, not the policy_rate searches. AURATE, EPL and SPX had no sizing brief this round (checked in their
+  stored steps), so the policy_rate searches are still untested. AURATE verified in 31 minutes.
 - Verdicts added. AXION SharePoint was not consulted.
