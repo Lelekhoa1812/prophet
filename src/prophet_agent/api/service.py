@@ -188,7 +188,7 @@ class MissionService:
         return self.settings.default_budget() if self._use_settings else dict(DEFAULT_BUDGET)
 
     def create(self, goal: str, budget: dict | None = None, dataset_ids: list[str] | None = None,
-               model: str | None = None, temporary: bool = False) -> str:
+               model: str | None = None, temporary: bool = False, denied_tools: list[str] | None = None) -> str:
         from prophet_agent.runtime.capabilities import expand_selections
         goal = expand_selections(goal, self.tools)
         from prophet_agent.runtime.commands import parse_command, mission_brief
@@ -207,6 +207,12 @@ class MissionService:
             budget["model"] = model             # the catalog id the planner uses; absent means the default chain
         if temporary:
             budget["temporary"] = True          # out of the history and search; deleted TEMPORARY_HOURS after it ends
+        if denied_tools:
+            known = set(self.tools) if isinstance(self.tools, dict) else {t.name for t in self.tools}
+            unknown = sorted(set(denied_tools) - known)
+            if unknown:
+                raise ValueError("unknown tool name(s): " + ", ".join(unknown))
+            budget["denied_tools"] = sorted(set(denied_tools))     # turned off for this answer: each call is refused
         from prophet_agent.runtime.capabilities import selected_capabilities
         if any(p.kind in ("skill", "tool") for p in mentions.parse(goal)):
             budget["capability_selections"] = selected_capabilities(goal, self.tools)

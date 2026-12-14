@@ -72,6 +72,16 @@ class BudgetExceeded(Exception):
         self.detail = detail      # what stopped the part, in words (a provider error, already redacted)
 
 
+def denied_tools(store, mission_id: str) -> frozenset:
+    """The tool names the person turned off for this answer (budget "denied_tools"); empty for every answer without them."""
+    try:
+        budget = store.mission(mission_id).get("budget") or {}
+    except KeyError:
+        return frozenset()
+    names = budget.get("denied_tools") or []
+    return frozenset(str(n) for n in names) if isinstance(names, list) else frozenset()
+
+
 @dataclass(frozen=True)
 class Tool:
     name: str
@@ -212,6 +222,10 @@ class Ctx:
             # The tool already ran and failed; it may have changed something before failing. Not re-run on resume.
             raise OutcomeUnknown(f"{tool.name} failed in an earlier run and is not idempotent, so it is not retried: "
                                  f"{rec.error or 'no detail'}")
+        if tool.name in denied_tools(self.store, self.mission_id):
+            # Refused before anything is recorded: the call never ran, so nothing is left to replay or to mark as unknown.
+            raise ArgumentRejected(f"{tool.name} is turned off for this answer, so it was not run. Use another tool, or say "
+                                   "in the answer what it could not check.")
         self._guard_budget()
         self._guard_time()
         self.store.tool_start(self.mission_id, self.step_idx, tool.name, args, key, lane=self.lane)

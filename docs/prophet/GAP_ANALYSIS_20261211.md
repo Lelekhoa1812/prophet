@@ -74,7 +74,7 @@ chats), 13 partial, 8 missing. The partial items with the most user value, in th
 - Audit export: built 2026-12-11. The palette (Ctrl+K, "audit") downloads the last 24 hours, 7, 30 or 90 days, or the open question's events alone, as CSV. JSON stays an API option.
 - Notebook instructions: stored and used by the planner, with no screen to edit them.
 
-Source as-of: built 2026-12-14 for uploads (each source shows "Snapshot as of <date>" and how to update it); no refresh, since an upload has no address to fetch again. Refresh for fetched sources: backend built 2026-12-14 (see "Refresh of fetched sources" below); still missing: the console button for it, editable plan as an approval gate, per-tool approval policy, artifact side panel,
+Source as-of: built 2026-12-14 for uploads (each source shows "Snapshot as of <date>" and how to update it); no refresh, since an upload has no address to fetch again. Refresh for fetched sources: backend built 2026-12-14 (see "Refresh of fetched sources" below); still missing: the console button for it, editable plan as an approval gate, per-tool approval policy (first slice built 2026-12-14: a per-answer list of tools turned off, refused before they run; see "Per-answer tool list" below), artifact side panel,
 in-thread branches, reviewable memory, roles and SSO, resumable streams (not needed while polling works).
 
 ## 4. Gaps against leading products (research, 11 December 2026)
@@ -188,3 +188,19 @@ fetched (`GET /api/missions/{id}/fetched`), each with "Fetched <date>", a downlo
 be fetched again. A refresh shows the new snapshot beside the old one. Browser-checked on a scratch run: the section and the
 button show; a refused refresh (the stored request was invalid) shows its message in an alert and stores nothing.
 Open: the refusal text is the parser's own wording ("no time or date header follows the location block"), not plain English.
+
+## Per-answer tool list (first slice of per-tool approval, built 2026-12-14)
+
+Design, chosen by Prophet: a person can turn tools off for one answer when the question starts (`denied_tools` on
+`POST /api/missions`, validated against the tool catalogue; unknown names are refused with 422). The runner refuses a call
+to a turned-off tool before it is recorded: the function never runs, no ledger row is written, and the program receives
+"turned off for this answer, so it was not run". The default is an empty list, so no existing answer changes.
+
+Built: `runtime/runner.py` `denied_tools` and the check in `Runtime.call`; `service.create(denied_tools=...)`; the request field.
+Tests: `tests/prophet_agent/test_tool_deny.py` (5 pass).
+
+Not built, and recorded here so it is not mistaken for done:
+- The planner still sees a turned-off tool in its tool list and may try it; each try is refused, and the stall detection
+  bounds the waste. Removing it from the planner's list is the next change.
+- No console control to choose the tools; no approval step for a side-effecting call (no tool here has a side effect beyond
+  network fetches and sandbox files, so no approval was needed for this slice).

@@ -148,6 +148,7 @@ class MissionIn(BaseModel):
     dataset_ids: list[str] = Field(default_factory=list, max_length=10)
     model: str | None = Field(default=None, max_length=120)     # a catalog model id; omitted means the default chain
     temporary: bool = False      # kept out of the history and search, deleted TEMPORARY_HOURS after it ends
+    denied_tools: list[str] = Field(default_factory=list, max_length=60)   # tools turned off for this answer
 
 
 class MissionPatch(BaseModel):
@@ -392,7 +393,7 @@ def create_app(service: MissionService) -> FastAPI:
         _planner_gate(body.model)     # refused before a mission row exists, so no orphan "created" mission is left behind
         try:
             mission_id = service.create(_checked_goal(body.goal), dataset_ids=body.dataset_ids, model=body.model,
-                                        temporary=body.temporary)
+                                        temporary=body.temporary, denied_tools=body.denied_tools)
         except KeyError:
             raise HTTPException(422, "one of the uploaded files no longer exists; upload it again")
         except ValueError as exc:
