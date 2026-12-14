@@ -707,6 +707,16 @@ class MissionService:
             raise LeaseHeld(f"mission {mission_id} is being run by another runtime") from None
 
     def _run(self, runtime: Runtime, mission_id: str, program: Callable) -> None:
+        # The run's checks may read a file this mission landed (prediction_quality.LANDED_ROOT), so the datasets folder is set
+        # for the life of the run and reset after it, on this thread only.
+        from prophet_agent.runtime import prediction_quality
+        token = prediction_quality.LANDED_ROOT.set(self.datasets.root)
+        try:
+            self._run_parts(runtime, mission_id, program)
+        finally:
+            prediction_quality.LANDED_ROOT.reset(token)
+
+    def _run_parts(self, runtime: Runtime, mission_id: str, program: Callable) -> None:
         try:
             while True:
                 runtime.run(mission_id, program)

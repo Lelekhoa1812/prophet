@@ -429,3 +429,14 @@ def test_a_continue_after_an_outage_checkpoint_is_not_refused_by_the_budget(tmp_
     service.start = lambda mission_id: started.append(mission_id)
     service.continue_mission(mid)
     assert started == [mid], "an outage is not a spent budget; the continue is not refused by it"
+
+
+def test_a_mission_run_sets_the_datasets_folder_for_its_checks_and_resets_it(tmp_path):
+    from prophet_agent.runtime import prediction_quality
+    service = MissionService(tmp_path / "api.sqlite", lambda: ScriptedBrain([], []), default_tools(), None)
+    seen = []
+    service._run_parts = lambda runtime, mission_id, program: seen.append(prediction_quality.LANDED_ROOT.get())
+    assert prediction_quality.LANDED_ROOT.get() is None
+    service._run(None, "m", None)
+    assert seen == [service.datasets.root], "the run's checks read the mission's datasets folder"
+    assert prediction_quality.LANDED_ROOT.get() is None, "the folder is reset after the run"

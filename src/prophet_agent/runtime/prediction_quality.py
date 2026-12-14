@@ -16,13 +16,18 @@ Both run for the lead only (goal.py passes them with the horizon checks). They a
 from __future__ import annotations
 
 import bisect
+import csv
+import hashlib
+import io
 import json
 import math
 import os
 import re
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
+from prophet_agent.datasets import DatasetStore
 from prophet_agent.runtime import contracts, driver_quality
 from prophet_agent.runtime.contracts import _check, _ok_result
 
@@ -2996,12 +3001,48 @@ def _figures(text: str) -> set[float]:
     return {float(n.replace(",", "")) for n in _NUMBER.findall(text)}
 
 
+# The datasets folder of the mission being checked, set by the service while the mission runs. A row the landing calls did not
+# print can then be read from the file that call landed (checked by its hash). Unset (the offline corpus check), such a row is
+# left to citation_span_exists, as before.
+LANDED_ROOT: ContextVar[Path | None] = ContextVar("landed_root", default=None)
+
+
+def _unprinted_row_figures(flat: list, span: str) -> set[float] | None:
+    """The figures in data row i of the file a landing call wrote, for a cited span "<sha12>:row[i]" the calls did not print.
+    None when there is no store, no landed file with that hash, or the file no longer matches its hash."""
+    root = LANDED_ROOT.get()
+    if root is None:
+        return None
+    sha, index = span.split(":", 1)[0], int(span[span.index("row[") + 4:-1])
+    landed = next((h["result"] for h in flat if h.get("kind") == "tool" and _ok_call(h)
+                   and isinstance(h.get("result"), dict) and str(h["result"].get("span", "")).startswith(sha + ":data:")
+                   and h["result"].get("dataset_id")), None)
+    if landed is None:
+        return None
+    try:
+        store = DatasetStore(root)
+        data = store.path(landed["dataset_id"]).read_bytes()
+    except (KeyError, OSError):
+        return None
+    if hashlib.sha256(data).hexdigest()[:12] != sha:
+        return None
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return None
+    rows = [r for r in csv.reader(io.StringIO(text)) if any(c.strip() for c in r)]
+    if index + 1 >= len(rows):          # rows[0] is the header; data row i is rows[i + 1]
+        return None
+    return {f for cell in rows[index + 1] for f in _figures(str(cell))}
+
+
 def check_row_values(history: Any) -> dict | None:
     """A row span a scenario cites must hold the figure its evidence states (roadmap item 8, row mapping R2).
 
     Logic: the newest successful scenario_forecast; each row span in its evidence is looked up in the rows the landing calls
     printed (row_spans with first_rows, last_row_span with last_row). A row whose figures the evidence states must contain one of
-    them; a row that was not printed is left to citation_span_exists. None when no cited row span was printed. Advisory (warn)."""
+    them. A row the calls did not print is read from the landed file when the service has set its store (LANDED_ROOT), and
+    checked by the file's hash; otherwise it is left to citation_span_exists. None when no cited row span was checked. Advisory (warn)."""
     flat = _flatten(history)
     sc = next((h for h in reversed(flat) if isinstance(_ok_result(h, "scenario_forecast"), dict)), None)
     if sc is None:
@@ -3027,12 +3068,17 @@ def check_row_values(history: Any) -> dict | None:
             continue
         text = str(s.get("evidence") or "")
         for span in SPAN_TOKEN.findall(text):
-            if span not in printed or not span.split(":", 1)[1].startswith("row["):
+            if not span.split(":", 1)[1].startswith("row["):
                 continue
             stated = _figures(SPAN_TOKEN.sub(" ", text))
             if not stated:
                 continue
-            cells = {f for cell in printed[span] for f in _figures(str(cell))}
+            if span in printed:
+                cells = {f for cell in printed[span] for f in _figures(str(cell))}
+            else:
+                cells = _unprinted_row_figures(flat, span)
+                if cells is None:
+                    continue            # no store or no file to read: citation_span_exists covers it
             checked.append(span)
             if not (stated & cells):
                 wrong.append(f"{span} ({str(s.get('name'))[:40]})")

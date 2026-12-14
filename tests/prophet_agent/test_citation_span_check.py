@@ -95,3 +95,54 @@ def test_a_row_the_tools_did_not_print_is_left_to_the_span_check():
 
 def test_a_row_citation_with_no_figure_in_its_evidence_is_not_read():
     assert pq.check_row_values([_landed(), _sf("see the December row, aaaaaaaaaaaa:row[1]")]) is None
+
+
+def _stored_landing(tmp_path, data=b"date,rate\n2026-11-01,4.10\n2026-12-01,4.35\n2027-01-01,4.20\n"):
+    """A landed CSV in a real dataset store, with the landing result that names it (its hash and its dataset id)."""
+    import hashlib
+    from prophet_agent.datasets import DatasetStore
+    store = DatasetStore(tmp_path / "datasets")
+    sha = hashlib.sha256(data).hexdigest()
+    meta = store.add("rates.csv", data, provenance={"format": "csv", "sha256": sha})
+    landed = {"kind": "tool", "tool": "opendata_fetch", "args": {"dataset": "rates"}, "result": {
+        "ok": True, "dataset_id": meta["id"], "span": f"{sha[:12]}:data:0-3", "row_spans": [], "first_rows": []}}
+    return store, landed, sha[:12]
+
+
+def _with_root(root):
+    return pq.LANDED_ROOT.set(root)
+
+
+def test_an_unprinted_row_is_checked_against_the_landed_file(tmp_path):
+    store, landed, sha12 = _stored_landing(tmp_path)
+    token = _with_root(store.root)
+    try:
+        assert pq.check_row_values([landed, _sf(f"the rate was 4.35 in December, {sha12}:row[1]")])["ok"] is True
+        out = pq.check_row_values([landed, _sf(f"the rate was 4.60 in December, {sha12}:row[1]")])
+        assert out["ok"] is False and f"{sha12}:row[1]" in out["detail"] and out["severity"] == "warn"
+    finally:
+        pq.LANDED_ROOT.reset(token)
+
+
+def test_without_a_store_an_unprinted_row_is_left_to_the_span_check(tmp_path):
+    _, landed, sha12 = _stored_landing(tmp_path)
+    assert pq.check_row_values([landed, _sf(f"the rate was 4.60, {sha12}:row[1]")]) is None
+
+
+def test_a_landed_file_that_no_longer_matches_its_hash_is_not_read(tmp_path):
+    store, landed, sha12 = _stored_landing(tmp_path)
+    (store.path(landed["result"]["dataset_id"])).write_bytes(b"date,rate\n2026-12-01,9.99\n")
+    token = _with_root(store.root)
+    try:
+        assert pq.check_row_values([landed, _sf(f"the rate was 9.99, {sha12}:row[1]")]) is None
+    finally:
+        pq.LANDED_ROOT.reset(token)
+
+
+def test_a_row_past_the_end_of_the_file_is_left_to_the_span_check(tmp_path):
+    store, landed, sha12 = _stored_landing(tmp_path)
+    token = _with_root(store.root)
+    try:
+        assert pq.check_row_values([landed, _sf(f"the rate was 4.35, {sha12}:row[7]")]) is None
+    finally:
+        pq.LANDED_ROOT.reset(token)

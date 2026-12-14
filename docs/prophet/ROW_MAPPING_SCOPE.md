@@ -53,5 +53,10 @@ derived, so a reader is not sent to a row that did not produce the figure.
   `prediction_quality.py` checks each cited row span in a scenario's evidence: the figures the evidence states must include one
   the printed row holds (thousands separators read). A row the tools did not print is left to `citation_span_exists`. Advisory (warn).
   Tests: 5 in `test_citation_span_check.py`. Gate: 4945 passed, corpus PASS.
-- R1 (`locate_row`) is not used by R2. It is for a cited value in a row that was never printed, which needs the file; that case is
-  still open.
+- **Unprinted rows built (2026-12-14).** `check_row_values` reads a cited row the landing calls did not print from the landed
+  file: the landing result names its dataset, the store gives the bytes, and the bytes must hash to the span's `<sha12>` before
+  they are used. The service sets the store's folder (`prediction_quality.LANDED_ROOT`) for the length of a mission run and resets
+  it after, so the offline corpus check does not read files and leaves such a row to `citation_span_exists`. Tests:
+  `tests/prophet_agent/test_citation_span_check.py` (4 new: a real file checked, no store, a changed file refused, a row past the end)
+  and `tests/prophet_agent/api/test_api.py` (the run sets and resets the folder). The R1 lookup (`locate_row`) is still not used by
+  R2; the check reads the row by its index, which the landing already defines.
