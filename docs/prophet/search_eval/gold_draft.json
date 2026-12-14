@@ -1,11 +1,12 @@
 {
- "status": "DRAFT for owner review. 16 of 20 items are usable with a provisional note; 4 are marked DROP with the reason (the four gold items have no stored passage that prints a gold price; they need a live capture).",
+ "status": "DRAFT for owner review. 20 of 20 items are usable with a provisional note; 0 are marked DROP with the reason.",
  "built": "2026-12-14",
  "method": "passages from web_research/web_fetch results of completed panel missions, filtered by a figure pattern per topic, and kept only when verbatim in the cached page",
  "known_weak": [
   "relevance of the passage to the question is not checked by a person; several passages are off-topic (a standings report, a sports preview, a rate-rise article, an inflation table)",
   "one question per source mission, at most five per topic",
-  "E1-01 to E1-11 replacements (6 items) were chosen by Claude from stored passages; the gold items E1-05, E1-12, E1-15, E1-18 found no usable stored passage"
+  "E1-01 to E1-11 replacements (6 items) were chosen by Claude from stored passages; the gold items E1-05, E1-12, E1-15, E1-18 found no usable stored passage",
+  "E1-05, 12, 15, 18 (gold) use dated spot-price passages from the offline research cache, not from completed panel missions; the cache is not a panel run"
  ],
  "items": [
   {
@@ -65,13 +66,13 @@
    "topic": "gold",
    "question": "Find the gold price (US dollars per troy ounce) from public sources and forecast it month by month over the next year with a range. Search for the signals that move it, and say what is measured and what is a source claim.",
    "date": "2026-12-05",
-   "gold_url": "https://au.finance.yahoo.com/news/gold-price-today-november-30-110942611.html",
-   "gold_passage": "also affect daily prices. For more coverage of markets, read the latest investing news at USA TODAY Money. What does XAU/USD mean? XAU/USD is the ticker symbol used to track the spot price of gold in U.S. dollars. XAU represents one troy ounce of gold, while USD represents the U.S. dollar. The quoted price shows how many dollars are required to purchase one ounce. Prices are typically quoted per t",
+   "gold_url": "https://goldratesdaily.com/blog/weekly-precious-metals-wrap-05-dec-2026-gold-at-3795-15",
+   "gold_passage": "Gold ended the week at $3795.15 per troy ounce, up 3.98% over 7 days.",
    "passage_verbatim_in_stored_page": true,
-   "source_mission": "20261205-162242/GOLD",
-   "good_answer_note": "DROP: an explainer of the XAU/USD ticker; no gold price in the passage",
-   "owner_status": "drafted: drop from the set, or replace with a passage that answers the question",
-   "usable": false
+   "source_mission": "research_cache:2f110f87057ba866a3eebd3bd80a4d4a35ee902bf6ab47cb68ee0cd98ea8b9c2",
+   "good_answer_note": "Gold closed the week of 5 Dec 2026 at $3,795.15 per troy ounce, up 3.98% over seven days (a gold price site's weekly wrap, not a primary price source).",
+   "owner_status": "provisional: drafted by Claude from the stored passage; owner to confirm or change",
+   "usable": true
   },
   {
    "id": "E1-06",
@@ -155,14 +156,14 @@
    "id": "E1-12",
    "topic": "gold",
    "question": "Find the gold price (US dollars per troy ounce) from public sources and forecast it month by month over the next year with a range. Search for the signals that move it, and say what is measured and what is a source claim.",
-   "date": "2026-12-05",
-   "gold_url": "https://finance.yahoo.com/markets/commodities/articles/gold-price-today-gold-falls-110928532.html",
-   "gold_passage": "ge of markets, read the latest investing news at USA TODAY Money. What does XAU/USD mean? XAU/USD is the ticker symbol used to track the spot price of gold in U.S. dollars. XAU represents one troy ounce of gold, while USD represents the U.S. dollar. The quoted price shows how many dollars are required to purchase one ounce. Prices are typically quoted per troy ounce, which is slightly heavier than",
+   "date": "2026-11-20",
+   "gold_url": "https://getthewordout.com.au/press-release/dorex-weekly-gold-market-update-w-e-20-11-26-gold-under-pressure-on-multiple-fronts",
+   "gold_passage": "Spot gold declined US$376.66, or 9.62%, from the previous Friday’s closing price of US$3,915.66, finishing the week at US$3,539.00 oz.",
    "passage_verbatim_in_stored_page": true,
-   "source_mission": "20261205-204036/GOLD",
-   "good_answer_note": "DROP: the same XAU/USD explainer; no gold price in the passage",
-   "owner_status": "drafted: drop from the set, or replace with a passage that answers the question",
-   "usable": false
+   "source_mission": "research_cache:2ef9fb5c5a44c8b06e3451dfe9b60846a5f6f399a992b452db635998240c4790",
+   "good_answer_note": "Spot gold finished the week ending 20 Nov 2026 at US$3,539.00 an ounce, down US$376.66 (9.62%) on the week (Dorex weekly gold update, a press release).",
+   "owner_status": "provisional: drafted by Claude from the stored passage; owner to confirm or change",
+   "usable": true
   },
   {
    "id": "E1-13",
@@ -194,14 +195,14 @@
    "id": "E1-15",
    "topic": "gold",
    "question": "Find the gold price (US dollars per troy ounce) from public sources and forecast it month by month over the next year with a range. Search for the signals that move it, and say what is measured and what is a source claim.",
-   "date": "2026-12-06",
-   "gold_url": "https://www.gold.co.uk/gold-price",
-   "gold_passage": "gold? We stock a complete range of brand new, 24 carat gold bars from 1 gram to 12.5 kilogram - all available at low premiums above the global spot price of gold. All our gold investment bars come supplied with a certificate of authenticity from a London Bullion Market Approved (LBMA) refiner. View our range of gold bars. We also hold a range of brand new gold coins manufactured by world renowned ",
+   "date": "2026-11-24",
+   "gold_url": "https://www.livemint.com/market/commodities/gold-rate-today-24-november-2026-gold-price-rebounds-from-14-month-low-is-it-the-right-time-to-buy-experts-explain-11795498644088.html",
+   "gold_passage": "In the international market, gold USD price today is around $3,635/oz, up nearly $100 per ounce from Friday's close of $3,539 per ounce.",
    "passage_verbatim_in_stored_page": true,
-   "source_mission": "20261206-015547/GOLD",
-   "good_answer_note": "DROP: a product sales page for gold bars, not a price source",
-   "owner_status": "drafted: drop from the set, or replace with a passage that answers the question",
-   "usable": false
+   "source_mission": "research_cache:2330307d4cc808bd380d71158d72bb4a571f3f10244bc0ec542483754e298d39",
+   "good_answer_note": "Gold was around $3,635 an ounce on 24 Nov 2026, up nearly $100 from Friday's close of $3,539 (Livemint, 24 Nov 2026).",
+   "owner_status": "provisional: drafted by Claude from the stored passage; owner to confirm or change",
+   "usable": true
   },
   {
    "id": "E1-16",
@@ -233,14 +234,14 @@
    "id": "E1-18",
    "topic": "gold",
    "question": "Find the gold price (US dollars per troy ounce) from public sources and forecast it month by month over the next year with a range. Search for the signals that move it, and say what is measured and what is a source claim.",
-   "date": "2026-12-06",
-   "gold_url": "https://finance.yahoo.com/markets/commodities/articles/goldman-sachs-just-revamped-2027-034700702.html",
-   "gold_passage": "Goldman Sachs just revamped its 2027 gold target for the second time Moz Farooque, Celine Provini 5 min read It's rare for major Wall Street investment banks to overhaul a long-term commodity forecast twice in a single month. However, given the marked volatility in the precious metals market, Goldman Sachs was compelled to go back to the drawing board. Since Nov. 10, spot gold prices have dropped ",
+   "date": "2026-11-23",
+   "gold_url": "https://invezz.com/news/2026/11/23/gold-price-today-rebounds-from-14-month-low",
+   "gold_passage": "What happened to gold today? Gold lost about $371 an ounce between the previous two Friday settlements and briefly touched $3,502.90 on 20 November, its lowest continuous front-month reading since August 2025.",
    "passage_verbatim_in_stored_page": true,
-   "source_mission": "20261206-064106/GOLD",
-   "good_answer_note": "DROP: the target figure is not in the captured passage; capture the full article first",
-   "owner_status": "drafted: drop from the set, or replace with a passage that answers the question",
-   "usable": false
+   "source_mission": "research_cache:50f812c7334a5a5d4e5bd27e6905ec9d5489a65bab22c837540723893f11a9f6",
+   "good_answer_note": "Gold lost about $371 an ounce over the two Friday settlements and briefly touched $3,502.90 on 20 Nov 2026 (Invezz, 23 Nov 2026).",
+   "owner_status": "provisional: drafted by Claude from the stored passage; owner to confirm or change",
+   "usable": true
   },
   {
    "id": "E1-19",
@@ -269,5 +270,5 @@
    "usable": true
   }
  ],
- "usable_count": 16
+ "usable_count": 20
 }

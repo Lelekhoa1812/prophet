@@ -79,8 +79,9 @@ Each phase is its own batch with its own gate. E1 needs no live search and can s
 
 ## E1 draft status (2026-12-14, replacements)
 
-- The gold draft (`docs/prophet/search_eval/gold_draft.json`) now has 16 usable items and 4 DROP items. Six DROP items were
-  replaced from stored passages (E1-01, 02, 04, 08, 09, 11), each checked to appear verbatim in its stored page.
-- The four gold items (E1-05, 12, 15, 18) still have no usable stored passage that prints a gold price. They need a live capture
-  before E1 can measure gold.
+- The gold draft (`docs/prophet/search_eval/gold_draft.json`) now has all 20 items usable, each with a provisional note.
+  Six DROP items were replaced from completed panel missions (E1-01, 02, 04, 08, 09, 11), and the four gold DROP items
+  (E1-05, 12, 15, 18) from dated spot-price passages in the offline research cache (goldratesdaily, Dorex, Livemint, Invezz).
+- Each passage is checked to appear verbatim in its stored page. The gold passages come from the research cache, not from
+  panel runs, so E1 has no gold items from a live search yet.
 - Every label is still provisional until the owner confirms it. `tests/prophet_agent/test_search_eval_gold.py` pins the file's shape.
