@@ -85,3 +85,10 @@ Each phase is its own batch with its own gate. E1 needs no live search and can s
 - Each passage is checked to appear verbatim in its stored page. The gold passages come from the research cache, not from
   panel runs, so E1 has no gold items from a live search yet.
 - Every label is still provisional until the owner confirms it. `tests/prophet_agent/test_search_eval_gold.py` pins the file's shape.
+
+## Planner (2026-12-14)
+
+- `scripts/search_eval.py --dry-run` plans the comparison: the 20 usable E1 items, 10 arms (the current order, FreeRouter first,
+  and each of the 8 free backends alone), 3 repeats, which is 600 search calls if run live. Two arms may spend FreeRouter quota.
+  It makes no search call. A live run is refused until the owner settles decisions 2 to 4 above.
+- Tests: `tests/prophet_agent/test_search_eval_plan.py` (7 pass with the gate: 4965 passed, corpus PASS).
