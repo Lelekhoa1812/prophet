@@ -174,6 +174,8 @@ export type TurnRow = {
   // "quick" for a quick answer (one search and one reply); absent for a full run.
   mode?: string | null;
 };
+export type FetchedFile = { id: string; name: string; bytes: number; created: number; source: string | null; refreshable: boolean };
+
 export type RunNote = { id: number; ts: number; text: string; delivered: number | null };
 
 export type NotebookUnchanged = { unchanged: true; version: string };
@@ -313,6 +315,8 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ goal, ...(model ? { model } : {}) }),
     }),
+  fetchedFiles: (missionId: string) => req<{ fetched: FetchedFile[] }>(`/api/missions/${missionId}/fetched`),
+  refreshDataset: (datasetId: string) => req<DatasetRef & { created: number; refreshed_from: string }>(`/api/datasets/${datasetId}/refresh`, { method: "POST" }),
   runNotes: (missionId: string) => req<{ notes: RunNote[] }>(`/api/missions/${missionId}/notes`),
   addRunNote: (missionId: string, text: string) =>
     req<RunNote>(`/api/missions/${missionId}/notes`, { method: "POST", body: JSON.stringify({ text }) }),

@@ -1,6 +1,6 @@
 import { AlertTriangle, Check, CheckCheck, ChevronRight, Copy, Download, FileText, Play, RotateCcw, SkipForward } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { api, datasetFileUrl, reproBundleUrl, sessionDataUrl, type AnsweredQuestion, type ArtifactRun, type DatasetRef, type Mission, type RunNote, type RunUsage as RunUsageT, type ToolInfo } from "../lib/api";
+import { api, datasetFileUrl, reproBundleUrl, sessionDataUrl, type AnsweredQuestion, type ArtifactRun, type DatasetRef, type FetchedFile, type Mission, type RunNote, type RunUsage as RunUsageT, type ToolInfo } from "../lib/api";
 import { errorMessage, formatDuration, plainAnswer, truncate } from "../lib/format";
 import { plainGoal } from "../lib/mentions";
 import { buildSteps, currentActivity, type StepView } from "../lib/steps";
@@ -19,6 +19,8 @@ import { notifyDone } from "../lib/notify";
 import { readableStep } from "../lib/format";
 import { BUDGET_SPENT_CAUSE, BUDGET_SPENT_HINT, budgetSpent } from "../lib/budgetChoices";
 import { noteEditable, noteStatusLine } from "../lib/noteStatus";
+import { fetchedAsOf } from "../lib/fetchedFile";
+import { snapshotAsOf } from "../lib/sourceSnapshot";
 import { recordedModelOf, type SelectableModel } from "../lib/useModels";
 import { runTimeSentence, useRunTime } from "../lib/useRunTime";
 
@@ -324,6 +326,72 @@ function Decisions({ items }: { items: AnsweredQuestion[] }) {
         );
       })}
     </ul>
+  );
+}
+
+// Files this run fetched from open-data, web and market sources. Each shows when Prophet retrieved it. A fetched file can be
+// refreshed: the refresh is a new snapshot beside the old one, so answers that used the old file keep their figures.
+function FetchedFiles({ missionId, status }: { missionId: string; status: string }) {
+  const [files, setFiles] = useState<FetchedFile[]>([]);
+  const [fresh, setFresh] = useState<Record<string, DatasetRef & { created: number }>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    api.fetchedFiles(missionId).then((r) => { if (live) setFiles(r.fetched); }).catch(() => {});
+    return () => { live = false; };
+  }, [missionId, status]);
+
+  if (files.length === 0) return null;
+
+  async function refresh(f: FetchedFile) {
+    setBusy(f.id);
+    setError(null);
+    try {
+      const r = await api.refreshDataset(f.id);
+      setFresh((m) => ({ ...m, [f.id]: { id: r.id, name: r.name, bytes: r.bytes, created: r.created } }));
+    } catch (err) {
+      setError(errorMessage(err, "Couldn't refresh this file. Try again."));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section aria-label="Fetched files" className="grid gap-2">
+      <p className="text-micro text-sand-2">Fetched from the source</p>
+      <ul className="grid gap-2">
+        {files.map((f) => {
+          const next = fresh[f.id];
+          return (
+            <li key={f.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-sand-2/20 p-3">
+              <FileText aria-hidden="true" className="size-4 shrink-0 text-sand-2" />
+              <div className="grid min-w-0 flex-1 gap-0.5">
+                <a href={datasetFileUrl(f.id)} download={f.name} className="text-base font-semibold text-sand-0 [overflow-wrap:anywhere]">
+                  {f.name}
+                </a>
+                <span className="text-caption text-sand-2">{fetchedAsOf(f.created)}</span>
+                {next && (
+                  <span className="text-caption text-sand-1">
+                    New snapshot: <a href={datasetFileUrl(next.id)} download={next.name} className="underline">{next.name}</a>{" "}
+                    · {snapshotAsOf(next.created)}
+                  </span>
+                )}
+              </div>
+              {f.refreshable ? (
+                <Button variant="secondary" onClick={() => void refresh(f)} disabled={busy !== null}>
+                  {busy === f.id ? "Fetching…" : "Refresh"}
+                </Button>
+              ) : (
+                <span className="text-caption text-sand-2">Not refreshable</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {error && <p role="alert" className="text-micro text-ember">{error}</p>}
+    </section>
   );
 }
 
@@ -837,6 +905,8 @@ export function Turn({
             ))}
           </div>
         )}
+
+        <FetchedFiles missionId={mission.id} status={mission.status} />
 
         <Results runs={runs} />
 

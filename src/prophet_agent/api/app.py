@@ -1139,6 +1139,32 @@ def create_app(service: MissionService) -> FastAPI:
             raise HTTPException(409, str(exc))
         return {"withdrawn": note_id}
 
+    @app.get("/api/missions/{mission_id}/fetched")
+    def mission_fetched(mission_id: str) -> dict:
+        """The files this run fetched from open-data, web and market sources, each with its source and whether Prophet can
+        fetch it again (refreshable). An upload attached to the question is not here."""
+        try:
+            service.store.mission(mission_id)
+        except KeyError:
+            raise HTTPException(404, "no such answer")
+        out: list[dict] = []
+        seen: set[str] = set()
+        for tool in ("download_open_data", "download_web_data", "download_market_prices"):
+            for result in service.store.tool_results(mission_id, tool):
+                did = result.get("dataset_id") if isinstance(result, dict) else None
+                if not isinstance(did, str) or did in seen:
+                    continue
+                seen.add(did)
+                try:
+                    meta = service.datasets.get(did)
+                except KeyError:
+                    continue
+                prov = meta.get("provenance") or {}
+                out.append({"id": did, "name": meta["name"], "bytes": meta["bytes"], "created": meta["created"],
+                            "source": prov.get("source"),
+                            "refreshable": bool(prov.get("source") and isinstance(prov.get("params"), dict))})
+        return {"fetched": out}
+
     @app.get("/api/missions/{mission_id}/usage")
     def mission_usage(mission_id: str) -> dict:
         """Model calls and tokens this run used, its sub-agents included, as the providers reported them. Runs from before

@@ -183,5 +183,8 @@ Design, chosen by Prophet rather than asked, because it follows from how fetched
 Built: `opendata.store.refresh_dataset` and `download_to_dataset(reuse=False)`; `POST /api/datasets/{id}/refresh` (201). Tests:
 `tests/prophet_agent/opendata/test_refresh_dataset.py` (6 pass; the open-data suite is 236 passed).
 
-Not built: the console button. Fetched files reach the person through mission results, and the snapshot label shown for uploads
-does not yet appear there. Adding the button and the as-of label on fetched files is the next step.
+Console, built 2026-12-14: a "Fetched from the source" section above a run's results lists the files its download calls
+fetched (`GET /api/missions/{id}/fetched`), each with "Fetched <date>", a download link, and a Refresh button where the file can
+be fetched again. A refresh shows the new snapshot beside the old one. Browser-checked on a scratch run: the section and the
+button show; a refused refresh (the stored request was invalid) shows its message in an alert and stores nothing.
+Open: the refusal text is the parser's own wording ("no time or date header follows the location block"), not plain English.

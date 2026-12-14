@@ -91,3 +91,20 @@ def test_a_source_that_does_not_answer_is_reported_and_the_old_file_stays(served
 def test_the_stored_parameters_are_a_fixed_point_of_normalise():
     once = sources.normalise("open_meteo_forecast", FORECAST)
     assert sources.normalise("open_meteo_forecast", once) == once
+
+
+def test_a_run_lists_the_files_it_fetched_and_which_can_be_refreshed(served, tmp_path):
+    service = MissionService(tmp_path / "api.sqlite", lambda model=None: None, [])
+    client = TestClient(create_app(service), base_url="http://127.0.0.1:8000")
+    mid = service.store.create_mission("Forecast", {})
+    got = store.download_to_dataset("open_meteo_forecast", FORECAST, service.datasets)
+    upload = service.datasets.add("rates.csv", b"date,rate\n2026-12-01,4.35\n")
+    service.store.tool_start(mid, 1, "download_open_data", {"source": "open_meteo_forecast"}, "k1")
+    service.store.tool_set("k1", "done", result={"dataset_id": got["id"], "name": got["name"]})
+    service.store.tool_start(mid, 2, "download_open_data", {"source": "open_meteo_forecast"}, "k2")
+    service.store.tool_set("k2", "done", result={"dataset_id": got["id"], "name": got["name"]})
+    fetched = client.get(f"/api/missions/{mid}/fetched").json()["fetched"]
+    assert [f["id"] for f in fetched] == [got["id"]], "a file listed once, and an upload is not listed"
+    assert fetched[0]["source"] == "open_meteo_forecast" and fetched[0]["refreshable"] is True
+    assert upload["id"] not in [f["id"] for f in fetched]
+    assert client.get("/api/missions/0000/fetched").status_code == 404
