@@ -12,22 +12,40 @@ Status: scoped 2026-12-14. Not built. Needs the owner's decisions below. AXION S
 - **Needs-you list:** a run stopped with `budget_exhausted` is listed with the reason "budget" (`api/chat_features.py`,
   `NEEDS_YOU_REASONS`), and `budget_exhausted` is resumable (`api/service.py`, `RESUMABLE_AT_CHECKPOINT`).
 
+## What a spent budget does today (traced 2026-12-14, read-only)
+
+1. The gate refuses a model whose budget is spent (`nim/transport.py`, `_budget_gate`). When every model in the chain is refused,
+   the client raises `Exhausted("token budget used up: ...")` (`transport.py` around line 666). No network call is made.
+2. The goal loop turns `Exhausted` into `BudgetExceeded("model_service", ...)` (`runtime/goal.py`, `_guarded`, around line 5879).
+3. The runner records a **checkpoint** with `which = model_service` and the provider's text (`runtime/runner.py`, around line 324).
+   The mission is not failed and no partial answer is delivered from this path.
+4. The service then starts the next part **by itself**. `AUTO_CONTINUE_PARTS = None` (no limit on parts), and
+   `_wait_for_model_service` waits 60 s doubling per part, capped at 300 s (`api/service.py`, lines 52 to 60 and around 783).
+   The part replays the stored steps and calls the model again, which is refused again at once, so the cycle repeats.
+5. The owner's note in the same file says a mission runs "until it finishes, waits for the person or is cancelled". Under a spent
+   budget it does none of the three quickly: it keeps retrying, every five minutes at most, until a rolling window frees up. A
+   30-day window could mean thousands of retries, each adding events to the store. I have read this path but not run it, so the
+   count is an estimate from the code.
+6. A lane (a sub-agent) that meets a spent budget reports `budget`, which the lead maps to a partial answer (`runtime/goal.py`,
+   around line 3728). That is the lane path, not the mission path above.
+
+So the gap is not a silent failure. It is that a budget-spent mission does not ask the person, and it retries without bound.
+
 ## What is not built
 
-1. **No pause-and-ask at the cap.** Nothing asks the person whether to raise the budget. The run is listed, but no question is put to
-   them in the notebook.
-2. **No projection.** The gate acts only once a window is spent. A run that would cross the cap halfway through is not stopped
-   beforehand.
-3. **Unverified:** what a budget outcome becomes at the top level of a mission. In `goal.py` the lane status `budget` is mapped to
-   `partial` (around line 3728), which would deliver a partial answer rather than pause. I did not trace the top-level path, so this
-   is a question to check before building, not a finding.
+- **No pause-and-ask at the cap.** Nothing puts a question to the person about the budget. The needs-you list shows the run with
+  the reason "budget" only when it is stopped with `budget_exhausted`, and this path never reaches that status.
+- **No projection.** The gate acts only once a window is spent. A run that would cross the cap halfway through is not stopped
+  beforehand.
+- **No bound on the retries.** Nothing stops the automatic parts when the budget stays spent.
 
 ## Options
 
-- **A. Pause and ask (recommended first).** A mission that meets a spent budget stops as `budget_exhausted` and puts one
-  structured question to the person: raise this model's budget, switch to another model, or stop. The question does not raise any
-  budget itself. Raising a budget is a spend decision, so the person's answer is the only thing that changes the setting. Needs
-  the top-level path verified first (item 3 above).
+- **A. Pause and ask (recommended).** When the model service fails because a budget is spent (the text "token budget used up"),
+  the mission stops as `budget_exhausted` instead of retrying, and puts one structured question to the person: raise this model's
+  budget, switch to another model, or stop. The question does not raise any budget itself. Raising a budget is a spend decision,
+  so the person's answer is the only thing that changes the setting. The change is small: the `which` value is set apart from a
+  network outage in the goal loop, and the service does not auto-continue on it. The top-level path is now traced (above).
 - **B. Project and pause early.** Pause when the projected spend of the run would cross the cap, at 95 % or the owner's chosen level.
   More useful, but it guesses a run's cost before it finishes, and the guess can be wrong.
 - **C. Keep the current behaviour and say so.** The answer ships partial with a note that the budget was spent. No change, but the
@@ -35,11 +53,13 @@ Status: scoped 2026-12-14. Not built. Needs the owner's decisions below. AXION S
 
 ## Recommendation
 
-Build A, after verifying item 3. It uses the needs-you list and the resume path that already exist, and it keeps the spend decision
-with the person. B later, if A shows runs hitting the cap often.
+Build A. Today a budget-spent mission retries for as long as the window stays spent, and the person is never asked. A fixes that by
+stopping on the budget text and asking, and it reuses the needs-you list and the resume path that already exist. B later, if A
+shows runs hitting the cap often.
 
 ## Decisions for the owner
 
+0. Confirm the reading: should a budget-spent mission ask the person (A), or keep retrying until the window frees (today)?
 1. Option A, B or C?
 2. Which options should the question offer: raise the budget, switch model, stop (recommended), or add a fourth?
 3. Should a paused run resume automatically when the window frees up, or wait for the person (recommended: wait)?
