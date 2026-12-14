@@ -1933,3 +1933,8 @@ AXION SharePoint was not consulted.
   the common first warning; not owner-set) and "Budget used up" at the cap (`usageNote` in `web/src/lib/usage.ts`, 2 tests in
   `web/tests/usage-note.test.ts`). The pause-at-cap and "raise budget?" question in the same roadmap item are not built.
   Web-only batch: `tsc`, the web tests and `vite build` pass; not browser-verified. AXION SharePoint was not consulted.
+- Roadmap item 2, notifications for runs not on screen (part): the needs-you list now announces a run that starts to need the
+  person (a question, a pause at a checkpoint or budget stop) when that run is not open on screen. The first check only records
+  what is already waiting. Logic in `web/src/lib/needsNotice.ts` (4 tests in `web/tests/needs-notice.test.ts`); `NeedsYou` passes
+  the open ids from `Sidebar`. Not done: finished and failed runs that are not on screen, and "could not start". Web-only batch:
+  `tsc`, the web tests and `vite build` pass; not browser-verified. AXION SharePoint was not consulted.

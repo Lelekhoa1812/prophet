@@ -133,7 +133,12 @@ export function Sidebar({
         Notebook
       </Button>
 
-      <NeedsYou onOpenMission={onSelectMission} onOpenNotebook={onSelectNotebook} />
+      <NeedsYou
+        onOpenMission={onSelectMission}
+        onOpenNotebook={onSelectNotebook}
+        openMissionId={selectedMissionId}
+        openNotebookId={selectedNotebookId}
+      />
 
       <div className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto">
         {hasPinned && (

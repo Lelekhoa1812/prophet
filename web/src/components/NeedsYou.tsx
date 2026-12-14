@@ -1,16 +1,39 @@
 import { MessageCircleQuestion } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type NeedsYouItem } from "../lib/api";
+import { notifyDone } from "../lib/notify";
+import { needsKey, noticesFor } from "../lib/needsNotice";
 
 // Runs that need the person, wherever they are: a question to answer, or a run paused at a checkpoint or a spent budget
 // (Continue or Answer now). Runs take minutes, so people start several and leave; this keeps the ones blocked on them in
 // sight. Checked every 10 seconds against the local server; hidden when none wait. A failed check keeps the last list but
 // says it may be out of date, rather than showing stale runs as current.
 const REASON_LABEL: Record<string, string> = { question: "Question", paused: "Paused", budget: "Budget spent" };
+const REASON_NOTICE: Record<string, string> = {
+  question: "Prophet needs your answer",
+  paused: "Prophet is paused and waiting for you",
+  budget: "Prophet stopped: budget spent",
+};
 
-export function NeedsYou({ onOpenMission, onOpenNotebook }: { onOpenMission: (id: string) => void; onOpenNotebook: (id: string) => void }) {
+// A run that is open on screen notifies from its own answer view (Turn), so this list skips it: the same event is announced once.
+// Runs that are not on screen are announced here when they start to need the person (roadmap item 2, off-screen part). Finished
+// and failed runs that are not on screen are not announced yet.
+export function NeedsYou({
+  onOpenMission,
+  onOpenNotebook,
+  openMissionId = null,
+  openNotebookId = null,
+}: {
+  onOpenMission: (id: string) => void;
+  onOpenNotebook: (id: string) => void;
+  openMissionId?: string | null;
+  openNotebookId?: string | null;
+}) {
   const [items, setItems] = useState<NeedsYouItem[]>([]);
   const [stale, setStale] = useState(false);
+  const known = useRef<Set<string> | null>(null);
+  const openRef = useRef({ openMissionId, openNotebookId });
+  openRef.current = { openMissionId, openNotebookId };
 
   useEffect(() => {
     let live = true;
@@ -21,6 +44,13 @@ export function NeedsYou({ onOpenMission, onOpenNotebook }: { onOpenMission: (id
           if (!live) return;
           setItems(r.items);
           setStale(false);
+          const before = known.current;
+          known.current = new Set(r.items.map(needsKey));
+          // The first load only records what is already waiting: opening the page does not announce old questions.
+          for (const it of noticesFor(before, r.items, openRef.current)) {
+            const where = it.notebook_title ? `${it.notebook_title} · ${it.title}` : it.title;
+            notifyDone(REASON_NOTICE[it.reason ?? "question"] ?? "Prophet needs you", where);
+          }
         })
         .catch(() => live && setStale(true));
     load();
