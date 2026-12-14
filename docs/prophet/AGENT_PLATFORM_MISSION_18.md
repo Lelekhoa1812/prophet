@@ -1831,3 +1831,18 @@ AXION SharePoint was not consulted.
 - Round 20261214-102855 on 722137f: AURATE 34, EPL 14, GOLD 38, SPX 31 minutes, all done_verified; round 37.9 minutes (6th shortest of 130 rounds since 8 Dec; the
   shortest was 32.1). No change. The next round is the first on 7f522b6 (policy_rate size searches). Verdicts added.
   AXION SharePoint was not consulted.
+
+## Round 110653: 3 of 4; EPL stalled on a standings table used as match results (no code change)
+
+- Round 20261214-110653 on 7f522b6 (first round with the policy_rate size searches): AURATE 47, GOLD 28, SPX 28 minutes
+  verified; EPL ended partial after 46 minutes (`stalled`, sandbox_python at step 27, "Type: <class 'pandas.DataFrame'>").
+- AURATE verified, but the stored steps hold no "Driver sizes for" brief, so the sizing researcher did not fire and this
+  round says nothing about the new searches yet (no unsized family triggered it). Keep counting AURATE partials and the
+  briefs over the next ten rounds.
+- EPL: the lead passed `in/current_standings_2026_27.csv` (Team, P, W, D, L, GF, GA, GD, Pts, Pos: a table, not matches) as
+  `results` to simulate_season, which needs one row per match with home and away. Seven refusals followed, each naming a
+  different slip (an unknown `name` argument, missing home and away columns, a file that was never written, fixtures not one of
+  the mission's files, an adjustment without a team, a shift outside -0.5 to 0.5), and between them three identical cells
+  that printed the same DataFrame summary; the stall rule ended the run before a season was simulated. The refusals were
+  accurate and each cost no call. One mission in about ten EPL rounds; not changed. Verdicts added.
+  AXION SharePoint was not consulted.

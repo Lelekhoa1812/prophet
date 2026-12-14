@@ -2198,6 +2198,36 @@
    "blocking": [],
    "unsupported": [],
    "delivered": []
+  },
+  "20261214-110653/AURATE": {
+   "stored": "met",
+   "blocking": [
+    "release_figures_match_calendar"
+   ],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-110653/EPL": {
+   "stored": "partial",
+   "blocking": [
+    "league_backtest_stated"
+   ],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-110653/GOLD": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-110653/SPX": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [
+    "2027-03-15"
+   ],
+   "delivered": []
   }
  }
 }
