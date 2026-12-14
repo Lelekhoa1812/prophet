@@ -1995,3 +1995,9 @@ AXION SharePoint was not consulted.
   Still open: the other blocking checks that the assembly does not re-run (scenario_label_consistent and scenario_depth failed on the
   stored draft's prediction checks too; they are not in the mechanical fixes and were not traced). A general re-check after assembly is
   not built.
+- SPX round 20261214-172927, the two scenario warnings traced (2026-12-14). Correction to the entry above: scenario_label_consistent and
+  scenario_depth are severity warn (SCENARIO_LABEL_SEVERITY, DEPTH_SEVERITY), so they never blocked delivery. Only market_stated was a
+  blocking loss, and it is repaired above. Both warnings are accurate on the stored evidence: "Sticky inflation, higher for longer"
+  (0.10, judgement) cites a Kalshi price (77.5%), so it should be labelled market or lose the market wording; "Sticky inflation" and
+  "Productivity boom / AI-driven earnings surge" (judgement) state no base rate. These are model-output quality, not a code defect.
+  Not changed: promoting either check to blocking is an owner decision, as their severity comments say they wait for a measured run.
