@@ -26,6 +26,7 @@ import { QuickAnswerToggle } from "./components/QuickAnswerToggle";
 import { TemporaryToggle } from "./components/TemporaryToggle";
 import { plainGoal } from "./lib/mentions";
 import { askNotifyPermission } from "./lib/notify";
+import { useFinishNotices } from "./lib/useFinishNotices";
 import { onInsert } from "./lib/insert";
 
 // One notice slot above the main column. Errors are never swallowed: they land here until dismissed.
@@ -98,6 +99,7 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [noticeId, noticeTtl]);
   const { mission, error: pollError, refresh } = useMission(selectedId);
+  useFinishNotices(selectedId, selectedNotebookId);
   // The composer's model belongs to the session on screen. A choice made there is kept for that session; otherwise the
   // session uses the model it was started with. A blank new session starts on the last model used.
   const catalog = useModelCatalog();

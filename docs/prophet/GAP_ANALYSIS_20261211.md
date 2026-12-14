@@ -131,7 +131,7 @@ Ranked by how much each costs the person or the panel. Evidence is a stored miss
 | P9 | Quick answers depend on search quality: with the FreeRouter search budget spent, the RBA December decision was "not in the sources" where the same question was answered correctly at midday | Live, 21:10 vs 13:00 | Open; the honest "not found" is the right outcome when the sources lack it |
 
 Still open from earlier (updated 2026-12-14): G2 (repeated judgement runs with a median), notifications for runs not on
-screen (finished and failed runs not on screen; questions, pauses and budget stops now announced from the needs-you list), passage-level citations, P8 and P9 (search quality). Closed since: usage threshold warning at 80 % (roadmap item 6, popover note), D8 (notebook cursor),
+screen: could-not-start notices (the finished and failed notices and the needs-you notices now exist), passage-level citations, the cap pause (needs a decision), G2 (needs a decision), P8 and P9 (search quality). Closed since: usage threshold warning at 80 % (roadmap item 6, popover note), D8 (notebook cursor),
 C3 (advisory sign check), the forecast-side meeting table (owner: not built), editable notebook instructions (roadmap item 21:
 panel in the notebook view, 2026-12-14). SharePoint was not consulted for this pass.
 

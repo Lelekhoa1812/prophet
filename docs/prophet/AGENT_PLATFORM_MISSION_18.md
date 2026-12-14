@@ -1938,3 +1938,9 @@ AXION SharePoint was not consulted.
   what is already waiting. Logic in `web/src/lib/needsNotice.ts` (4 tests in `web/tests/needs-notice.test.ts`); `NeedsYou` passes
   the open ids from `Sidebar`. Not done: finished and failed runs that are not on screen, and "could not start". Web-only batch:
   `tsc`, the web tests and `vite build` pass; not browser-verified. AXION SharePoint was not consulted.
+- Roadmap item 2, finished part (owner choice, AskUserQuestion): a run that was working and then completed, partial, failed or
+  outcome_unknown is announced when it is not open on screen. `useFinishNotices` checks the forecast and notebook lists every
+  15 s and sends only the notice (no re-render); the first check only records. Logic in `web/src/lib/finishNotice.ts`
+  (5 tests in `web/tests/finish-notice.test.ts`). A run that starts and finishes between two checks is missed; a
+  could-not-start notice is not built. Web-only batch: `tsc`, the web tests and `vite build` pass; not browser-verified.
+  AXION SharePoint was not consulted.
