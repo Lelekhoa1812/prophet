@@ -391,3 +391,41 @@ def test_a_budget_spent_checkpoint_offers_the_structured_choices_and_other_stops
     assert [c["id"] for c in snap["budget_choices"] if c["continues"]] == ["raise_budget", "switch_model"]
     other, mid2, _ = _checkpointed(tmp_path / "b", "nim stream cut 4 times")
     assert other.snapshot(mid2)["budget_choices"] == [], "an outage offers no budget choices"
+
+
+def test_a_continue_is_refused_before_a_part_starts_when_every_model_is_over_budget(tmp_path, monkeypatch):
+    import prophet_agent.nim.transport as tr
+    monkeypatch.setattr(tr, "shared_client", lambda *a, **k: type("C", (), {"chain": ["model-a", "model-b"]})())
+    monkeypatch.setattr(tr, "_budget_gate", lambda: (lambda model: f"{model} over budget (1d 1,000/1,000 tokens)"))
+    service, mid, _ = _checkpointed(tmp_path, "token budget used up: model-a over budget")
+    started = []
+    service.start = lambda mission_id: started.append(mission_id)
+    try:
+        service.continue_mission(mid)
+    except ValueError as exc:
+        assert "still used up" in str(exc) and "Settings" in str(exc)
+    else:
+        raise AssertionError("continue should be refused while the budget is spent")
+    assert started == [], "no part starts while the budget is spent"
+    assert service.store.mission(mid)["status"] == "checkpoint"
+
+
+def test_a_continue_goes_ahead_when_one_model_in_the_chain_is_free(tmp_path, monkeypatch):
+    import prophet_agent.nim.transport as tr
+    monkeypatch.setattr(tr, "shared_client", lambda *a, **k: type("C", (), {"chain": ["model-a", "model-b"]})())
+    monkeypatch.setattr(tr, "_budget_gate", lambda: (lambda model: "over budget" if model == "model-a" else None))
+    service, mid, _ = _checkpointed(tmp_path, "token budget used up: model-a over budget")
+    started = []
+    service.start = lambda mission_id: started.append(mission_id)
+    service.continue_mission(mid)
+    assert started == [mid], "the chain has a free model, so the part may start"
+
+
+def test_a_continue_after_an_outage_checkpoint_is_not_refused_by_the_budget(tmp_path, monkeypatch):
+    import prophet_agent.nim.transport as tr
+    monkeypatch.setattr(tr, "_budget_gate", lambda: (lambda model: "over budget"))
+    service, mid, _ = _checkpointed(tmp_path, "nim stream cut 4 times")
+    started = []
+    service.start = lambda mission_id: started.append(mission_id)
+    service.continue_mission(mid)
+    assert started == [mid], "an outage is not a spent budget; the continue is not refused by it"

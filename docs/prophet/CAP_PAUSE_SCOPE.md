@@ -90,3 +90,10 @@ shows runs hitting the cap often.
 - **Not built:** the question is not put to the person through the question queue, because that needs a running tool call; a
   spent budget is a checkpoint, not a question. Raising the budget stays a Settings action, not a button, because it is a
   spend decision.
+
+## Early refusal (2026-12-14)
+
+- `api/service.py`, `continue_mission`: when the newest checkpoint is a spent token budget and every model the next part could use
+  is still over budget, the continue is refused before a part starts (409 with the reason: raise the budget in Settings, or
+  continue on another model). A free model in the chain lets it go ahead. An outage checkpoint is never refused this way.
+- Tests: `tests/prophet_agent/api/test_api.py` (refused, free-model, and outage paths).

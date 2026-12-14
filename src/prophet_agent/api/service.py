@@ -786,6 +786,23 @@ class MissionService:
                                                                       "automatic_parts_used": used + 1})
         return self._build_program(self.store.mission(mission_id))
 
+    def _budget_refusal(self, mission_id: str, chosen: str | None) -> str | None:
+        """The reason a continue cannot succeed yet: the newest checkpoint is a spent token budget and every model the next
+        part could use is still over budget. None when a model is free, or when the checkpoint is for another cause."""
+        if not self._budget_spent_checkpoint(mission_id):
+            return None
+        from prophet_agent.nim import transport
+        try:
+            chain = [chosen] if chosen else list(getattr(transport.shared_client(), "chain", None) or transport.DEFAULT_CHAIN)
+        except NotConfigured:
+            return None          # no planner to ask about; the route's own planner gate reports that
+        gate = transport._budget_gate()
+        reasons = [why for why in (gate(m) for m in chain) if why]
+        if chain and len(reasons) == len(chain):
+            return ("the token budget is still used up (" + "; ".join(reasons) + "). Raise it in Settings, "
+                    "or continue on another model.")
+        return None
+
     def _budget_choices(self, mission_id: str, status: str) -> list[dict]:
         """The choices for a checkpoint caused by a spent token budget, or [] for any other stop."""
         if status not in RESUMABLE_AT_CHECKPOINT or not self._budget_spent_checkpoint(mission_id):
@@ -891,6 +908,10 @@ class MissionService:
         if mission["status"] not in RESUMABLE_AT_CHECKPOINT:
             raise ValueError("only a mission paused at a checkpoint can continue")
         self._refuse_if_running(mission_id)
+        refusal = self._budget_refusal(mission_id, model or (mission["budget"] or {}).get("model"))
+        if refusal:
+            # Refused before a part starts, so the person is told why rather than given another checkpoint from the same budget.
+            raise ValueError(refusal)
         if model is not None:
             nb = self._side_policy_notebook(mission)
             if nb:
