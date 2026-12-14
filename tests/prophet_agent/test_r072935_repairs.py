@@ -337,7 +337,7 @@ EPL_TABLE = "\n".join([
 def test_padding_rows_leave_the_driver_table_and_a_duplicated_cell_is_merged():
     out = dq.tidy_driver_tables(EPL_TABLE)
     assert "| Management | Manager changes |" in out and "| Management| Management |" not in out
-    assert "Xabi Alonso pressure |" not in out and "do not act on the target: Xabi Alonso pressure" in out
+    assert "Xabi Alonso pressure |" not in out and "has no bearing on the target: Xabi Alonso pressure" in out
     assert "Squad market value" in out and out.rstrip().endswith("Next section.")
 
 

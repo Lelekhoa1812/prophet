@@ -66,3 +66,13 @@ default order is made by the harness; the owner decides from the report.
 - **E3:** the full run, 3 repeats per arm, and the report. No backend change without the owner's decision.
 
 Each phase is its own batch with its own gate. E1 needs no live search and can start once decision 1 is answered.
+
+## Status after 2026-12-14: E1 drafted, awaiting owner labels
+
+- `docs/prophet/search_eval/gold_draft.json`: 20 draft items (5 each for gold, S&P 500, EPL, RBA). Every gold passage appears verbatim
+  in its cached page (20 of 20). No `good_answer_note` is written: the owner writes it for each item.
+- Known weak: the automatic filter checks the figure pattern and the source, not that the passage answers the question. Several
+  items are off-topic (a standings report, a sports preview, a rate-rise article, an inflation table). They must be dropped or
+  replaced by the owner before E2.
+- Decision 1 (set size) is answered by the draft as 20; the owner confirms it.
+- E2 and E3 still need decisions 2 to 4 (live cost, repeats, pass criterion).

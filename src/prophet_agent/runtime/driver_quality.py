@@ -707,7 +707,7 @@ def tidy_driver_tables(answer: str) -> str:
         if not line.lstrip().startswith("|"):
             if in_table and dropped:
                 out.append("")
-                out.append("_Left out of the driver table because their own rows say they do not act on the target: "
+                out.append("_Left out of the driver table because the row's own verdict says it has no bearing on the target: "
                            + "; ".join(dropped[:6]) + "._")
                 dropped = []
             in_table = False
@@ -734,7 +734,7 @@ def tidy_driver_tables(answer: str) -> str:
             continue
         out.append(line)
     if in_table and dropped:
-        out += ["", "_Left out of the driver table because their own rows say they do not act on the target: "
+        out += ["", "_Left out of the driver table because the row's own verdict says it has no bearing on the target: "
                 + "; ".join(dropped[:6]) + "._"]
     return "\n".join(out) + tail
 

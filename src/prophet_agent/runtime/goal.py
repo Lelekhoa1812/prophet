@@ -5714,6 +5714,13 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
         report = _report_document(ctx, goal, result, history, cfg, brief)
         if report:
             result = {**result, "report": report}
+        if cfg.depth == 0 and isinstance(result.get("answer"), str) and result["answer"].strip():
+            # Round 20261214-172927 (SPX): the blocking checks ran before the code-written blocks and the tidy were added, so a
+            # delivered answer can fail one without anything noticing. The names are recorded on the result for the owner to
+            # read; no outcome changes here. Whether they should block is the owner's decision.
+            assembly = sorted({c["name"] for c in contracts.blocking(prediction_quality.prediction_checks(history, goal, result["answer"]))})
+            if assembly:
+                result = {**result, "assembly_failures": assembly}
         show = getattr(brain, "on_text", None)
         final = result.get("answer")
         if callable(show) and isinstance(final, str) and final:
