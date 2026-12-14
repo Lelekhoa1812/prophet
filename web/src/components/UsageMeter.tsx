@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { UsageModel } from "../lib/api";
 import { useDismiss } from "../lib/useDismiss";
 import { useUsage } from "../lib/useUsage";
-import { WINDOWS, formatReset, formatTokens, percentUsed, ringReading } from "../lib/usage";
+import { WINDOWS, formatReset, formatTokens, percentUsed, ringReading, usageNote } from "../lib/usage";
 import { cn } from "../lib/utils";
 import { Button } from "./ui";
 
@@ -43,11 +43,15 @@ function UsageRow({
 }) {
   const pct = budget === null ? null : percentUsed(used, budget);
   const reset = formatReset(resets);
+  const note = pct === null ? null : usageNote(pct);
   return (
     <li className="grid gap-1.5">
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-caption font-semibold text-sand-0">{title}</span>
-        <span className="text-caption tabular-nums text-sand-1">{pct === null ? "No limit" : `${Math.round(pct)}%`}</span>
+        <span className="text-caption tabular-nums text-sand-1">
+          {pct === null ? "No limit" : `${Math.round(pct)}%`}
+          {note && <span className={cn("ml-2 font-semibold", pct !== null && pct >= 100 ? "text-bad" : "text-ember")}>{note}</span>}
+        </span>
       </div>
       {budget !== null && pct !== null && (
         <div

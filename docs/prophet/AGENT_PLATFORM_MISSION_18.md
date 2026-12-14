@@ -1929,3 +1929,7 @@ AXION SharePoint was not consulted.
   existing PATCH. Checked in the browser on the dev server (dev home, a test notebook): typed, saved, the status line read
   "Saved", the text survived a reload. Tests: `test_notebook_version.py` (4 tests, including the round trip and the analyst
   context). Not built: planner-side memory switch (the roadmap's "notebook-scoped memory"). AXION SharePoint was not consulted.
+- Roadmap item 6, usage threshold warning: the popover's window rows say "Nearly used up" from 80 % (`WARN_AT_PCT`, chosen as
+  the common first warning; not owner-set) and "Budget used up" at the cap (`usageNote` in `web/src/lib/usage.ts`, 2 tests in
+  `web/tests/usage-note.test.ts`). The pause-at-cap and "raise budget?" question in the same roadmap item are not built.
+  Web-only batch: `tsc`, the web tests and `vite build` pass; not browser-verified. AXION SharePoint was not consulted.

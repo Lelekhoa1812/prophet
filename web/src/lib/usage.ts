@@ -41,3 +41,14 @@ export function formatReset(iso: string): string | null {
   const t = new Date(iso);
   return Number.isNaN(t.getTime()) ? null : RESET.format(t);
 }
+
+// The warning level for a budget window (roadmap item 6). Set at 80 percent, a common first warning; a person sees it in the
+// popover before the cap, not only after it.
+export const WARN_AT_PCT = 80;
+
+// The words shown beside a window's share: nothing below the warning level, then "nearly used up", then "used up" at the cap.
+export function usageNote(pct: number): string | null {
+  if (pct >= 100) return "Budget used up";
+  if (pct >= WARN_AT_PCT) return "Nearly used up";
+  return null;
+}
