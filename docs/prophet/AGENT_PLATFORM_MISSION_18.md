@@ -1850,6 +1850,8 @@ AXION SharePoint was not consulted.
 ## Round 115401: 4 of 4 verified (first AURATE round with the policy_rate size searches)
 
 - Round 20261214-115401 on 200cbae: AURATE 52, EPL 46, GOLD 62, SPX 40 minutes, all done_verified; round 61.7 minutes.
-- AURATE verified after the policy_rate size searches (7f522b6), with its sizing briefs reported in the corpus count above.
-  One round is not a measurement; keep counting AURATE partials over the next nine rounds. Verdicts added.
+- AURATE verified, but its stored steps hold no "Driver sizes for" brief and no "at most two pages" text, so the sizing
+  researcher did not fire and this round does not test the new policy_rate searches. (An earlier draft of this entry said
+  the briefs were counted above; the count was 0.) One round is not a measurement; keep counting AURATE partials and
+  sizing briefs over the next nine rounds. Verdicts added.
   AXION SharePoint was not consulted.
