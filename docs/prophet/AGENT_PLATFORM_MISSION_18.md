@@ -1855,3 +1855,18 @@ AXION SharePoint was not consulted.
   the briefs were counted above; the count was 0.) One round is not a measurement; keep counting AURATE partials and
   sizing briefs over the next nine rounds. Verdicts added.
   AXION SharePoint was not consulted.
+
+## Round 125551: 3 of 4; GOLD partial on a model probability the recession model never gave (no code change)
+
+- Round 20261214-125551 on 02f20e3: AURATE 31, EPL 19, SPX 37 minutes verified; GOLD ended partial after 47 minutes.
+- GOLD: the finish was refused by `model_probability_traced`: "Fed cuts aggressively in 2027" was labelled 'model' at 0.25 in
+  scenario_forecast step 205, 208, 211 and 214, with no recession_probability call behind it. Later (steps 364 and 367) the
+  lead re-ran that scenario at 0.114 from recession_probability, but the answer still printed 0.25. So the answer was stale
+  against its own last scenario call. The finish check caught it correctly.
+- Gap, not changed: the 0.25 'model' scenario was accepted at call time (step 214 returned no error). The call-time judgement
+  caps and the 0.05-nat budget refused the other scenarios, but nothing at call time refuses a 'model' probability that no
+  recession_probability result carries; only the finish check does. Adding a call-time refusal would be a new gate, so it
+  is for the owner to decide (same kind of choice as the market-label refusal, which was put to you).
+- The sizing brief fired five times here, four with the two-page rule. GOLD is precious_metal, so this confirms the shared
+  wording is live, not the policy_rate searches (AURATE 30.9 min verified this round; its sizing briefs not counted here).
+- Verdicts added. AXION SharePoint was not consulted.
