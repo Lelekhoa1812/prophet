@@ -5,6 +5,7 @@ import { errorMessage, truncate } from "../lib/format";
 import type { Uploads } from "../lib/useUploads";
 import { cn, formatBytes } from "../lib/utils";
 import { IconButton, Spinner } from "./ui";
+import { SNAPSHOT_HINT, snapshotAsOf } from "../lib/sourceSnapshot";
 
 // Every file in the notebook, with its own state. A file that cannot be used says why, in words, and is never dropped.
 // Adding files happens elsewhere (drop anywhere, or the attach button); this is where you decide which ones are read.
@@ -119,6 +120,8 @@ function SourceRow({ source: s, busy, onToggle, onRemove }: { source: Source; bu
           <span className="text-base font-semibold text-sand-0 [overflow-wrap:anywhere]">{s.name}</span>
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-sand-2">
             <span>{formatBytes(s.bytes)}</span>
+            <span aria-hidden="true">·</span>
+            <span title={SNAPSHOT_HINT}>{snapshotAsOf(s.created)}</span>
             <span aria-hidden="true">·</span>
             <span className={cn("inline-flex items-center gap-1.5", state.tone)}>
               {state.icon}

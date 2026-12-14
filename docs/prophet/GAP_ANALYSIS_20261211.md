@@ -74,7 +74,7 @@ chats), 13 partial, 8 missing. The partial items with the most user value, in th
 - Audit export: built 2026-12-11. The palette (Ctrl+K, "audit") downloads the last 24 hours, 7, 30 or 90 days, or the open question's events alone, as CSV. JSON stays an API option.
 - Notebook instructions: stored and used by the planner, with no screen to edit them.
 
-Missing: source as-of and refresh, editable plan as an approval gate, per-tool approval policy, artifact side panel,
+Source as-of: built 2026-12-14 for uploads (each source shows "Snapshot as of <date>" and how to update it); no refresh, since an upload has no address to fetch again. Still missing: a refresh for fetched sources, editable plan as an approval gate, per-tool approval policy, artifact side panel,
 in-thread branches, reviewable memory, roles and SSO, resumable streams (not needed while polling works).
 
 ## 4. Gaps against leading products (research, 11 December 2026)
