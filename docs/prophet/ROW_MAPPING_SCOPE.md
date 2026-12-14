@@ -38,3 +38,12 @@ derived, so a reader is not sent to a row that did not produce the figure.
 - **R1:** the lookup function (date and value to row index) over a landed file, refusing ambiguity, with tests on stored CSVs.
 - **R2:** the citation check accepts a row span when the cited value is in the row it names, not only when the row was printed.
 - **R3 (only if approach A is chosen):** the sandbox row helper and its replay check.
+
+## Status after 2026-12-14
+
+- **R1 built:** `prophet_agent/research/row_lookup.py`, `locate_row(table, match, sha256)`. It matches cited column values (numbers by
+  value, text trimmed) and returns `found` with `<sha12>:row[i]`, `not_found`, `ambiguous` (refused, no row), or `refused`. Tests:
+  `tests/prophet_agent/research/test_row_lookup.py` (8 pass). Gate: 4940 passed, corpus PASS.
+- **R2 not built, and blocked on a design call:** the citation check receives history, not the landed file's bytes, so it cannot look
+  up a cited value's row yet. The choice is whether the check reads the file through the dataset store (the run's sandbox path) or the
+  call that landed it stores the row index when it prints. The second is simpler and matches the current printed-row design.
