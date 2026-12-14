@@ -74,7 +74,7 @@ chats), 13 partial, 8 missing. The partial items with the most user value, in th
 - Audit export: built 2026-12-11. The palette (Ctrl+K, "audit") downloads the last 24 hours, 7, 30 or 90 days, or the open question's events alone, as CSV. JSON stays an API option.
 - Notebook instructions: stored and used by the planner, with no screen to edit them.
 
-Source as-of: built 2026-12-14 for uploads (each source shows "Snapshot as of <date>" and how to update it); no refresh, since an upload has no address to fetch again. Still missing: a refresh for fetched sources, editable plan as an approval gate, per-tool approval policy, artifact side panel,
+Source as-of: built 2026-12-14 for uploads (each source shows "Snapshot as of <date>" and how to update it); no refresh, since an upload has no address to fetch again. Refresh for fetched sources: backend built 2026-12-14 (see "Refresh of fetched sources" below); still missing: the console button for it, editable plan as an approval gate, per-tool approval policy, artifact side panel,
 in-thread branches, reviewable memory, roles and SSO, resumable streams (not needed while polling works).
 
 ## 4. Gaps against leading products (research, 11 December 2026)
@@ -169,3 +169,19 @@ A refused start already marks the mission `failed` and returns the reason to the
 created and refused between two 15-second checks. The poll would then first see it already failed. Announcing it needs a
 created-time field the list does not carry, because otherwise an old failed run that re-enters the 20-item list would be
 announced as new. The gain is small against that false-alarm risk, so it is not built.
+
+## Refresh of fetched sources (decided and built 2026-12-14)
+
+Design, chosen by Prophet rather than asked, because it follows from how fetched files are already stored:
+- A fetched file keeps its source key and canonical parameters in its provenance. A refresh re-runs the same request for that
+  key and those parameters, skipping the 12-hour reuse window that normally avoids a repeat download.
+- The refreshed file is a new snapshot. The old file is not changed, so an answer that used it still shows the figures it
+  used. The new file records `refreshed_from` in the response.
+- An uploaded file has no source, so it is refused (409) with the message to upload a new copy.
+- A source that does not answer returns 502 and stores nothing; the old file stays.
+
+Built: `opendata.store.refresh_dataset` and `download_to_dataset(reuse=False)`; `POST /api/datasets/{id}/refresh` (201). Tests:
+`tests/prophet_agent/opendata/test_refresh_dataset.py` (6 pass; the open-data suite is 236 passed).
+
+Not built: the console button. Fetched files reach the person through mission results, and the snapshot label shown for uploads
+does not yet appear there. Adding the button and the as-of label on fetched files is the next step.

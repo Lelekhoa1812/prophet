@@ -242,6 +242,24 @@ REUSE_S = float(os.environ.get("PROPHET_DATASET_REUSE_S", str(12 * 3600)))
 LANDING_VERSION = 4
 
 
+class NotRefreshable(ValueError):
+    """A stored file with no source to fetch it from again (an upload, or a file from before provenance was kept)."""
+
+
+def refresh_dataset(datasets: DatasetStore, dataset_id: str) -> dict:
+    """Fetch a stored open-data file again from its source and parameters, as a new snapshot.
+
+    The old file is not changed, so an answer that used it still shows the figures it used. The new file is returned with
+    refreshed_from set to the old id. Raises KeyError for an unknown file and NotRefreshable for one with no source."""
+    meta = datasets.get(dataset_id)
+    provenance = meta.get("provenance") or {}
+    source_key, params = provenance.get("source"), provenance.get("params")
+    if not isinstance(source_key, str) or not source_key or not isinstance(params, dict):
+        raise NotRefreshable("this file was uploaded, so Prophet has no address to fetch it from; upload a new copy")
+    fresh = download_to_dataset(source_key, params, datasets, reuse=False)
+    return dict(fresh, refreshed_from=dataset_id)
+
+
 def _find_existing(datasets: DatasetStore, source_key: str, digest: str) -> dict | None:
     if not datasets.root.is_dir():
         return None
@@ -465,16 +483,17 @@ def _with_daily_months(table_bytes: bytes, provenance: dict) -> tuple[bytes, dic
     return body, {**provenance, "daily_months": {"url": url, "added": added}}
 
 
-def download_to_dataset(source_key: str, params: dict, datasets: DatasetStore, *, name: str | None = None) -> dict:
+def download_to_dataset(source_key: str, params: dict, datasets: DatasetStore, *, name: str | None = None,
+                        reuse: bool = True) -> dict:
     """Download one source and store it with its provenance. Returns the stored meta plus a 'preview' of columns, the
     first five rows and row_count. If the same source and parameters are already stored, returns that dataset without
-    downloading again."""
+    downloading again, unless reuse is False (a refresh)."""
     url = sources.build_url(source_key, params)          # validates every parameter first
     canonical = sources.normalise(source_key, params)
     digest = params_digest(canonical)
     source = sources.get(source_key)
     fmt = _format_of(source_key, canonical)
-    existing = _find_existing(datasets, source_key, digest)
+    existing = _find_existing(datasets, source_key, digest) if reuse else None
     if existing is not None:
         body = datasets.path(existing["id"]).read_bytes()
         return dict(existing, preview=preview(body, fmt))

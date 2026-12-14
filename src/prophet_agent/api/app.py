@@ -287,6 +287,22 @@ def create_app(service: MissionService) -> FastAPI:
         except KeyError:
             raise HTTPException(404, "no such file")
 
+    @app.post("/api/datasets/{dataset_id}/refresh", status_code=201)
+    def refresh_dataset_route(dataset_id: str) -> dict:
+        """Fetches an open-data file again from its source as a new snapshot; the old file is kept as it was (409 for an
+        upload, which has no source to fetch from; 502 when the source did not answer)."""
+        from prophet_agent.opendata import fetch, store as opendata_store
+        try:
+            return opendata_store.refresh_dataset(service.datasets, dataset_id)
+        except KeyError:
+            raise HTTPException(404, "no such file")
+        except opendata_store.NotRefreshable as exc:
+            raise HTTPException(409, str(exc))
+        except fetch.DownloadError as exc:
+            raise HTTPException(502, f"the source did not answer: {exc}")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+
     @app.get("/api/datasets/{dataset_id}/file")
     def download_dataset(dataset_id: str) -> FileResponse:
         """The uploaded file itself, so a chip on the page can be saved or shown."""
