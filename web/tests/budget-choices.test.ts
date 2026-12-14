@@ -11,6 +11,6 @@ test("a checkpoint is budget-spent only when the service offered choices", () =>
 
 test("the wording points to Settings and says every step is kept", () => {
   assert.match(BUDGET_SPENT_CAUSE, /token budget is used up/);
-  assert.match(BUDGET_SPENT_CAUSE, /Every step so far is kept/);
+  assert.doesNotMatch(BUDGET_SPENT_CAUSE, /Every step so far is kept/, "the card adds that sentence; the helper must not repeat it");
   assert.match(BUDGET_SPENT_HINT, /raise its token budget in Settings/);
 });
