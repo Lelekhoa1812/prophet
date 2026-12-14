@@ -331,3 +331,5 @@ still needs the owner's decision; no delivered number has changed.
 - Panel loop: keeps running, and each new round is reviewed and recorded as it lands. The review runs on turns when this session is
   active. Unattended review would commit to main on a schedule, so it is not set up without a go-ahead.
 - E2/E3 search comparison: after the E1 labels. E1 labels are the owner's to write.
+- Panel review (owner, 2026-12-15): keep it manual. I review new rounds when this session is active. No unattended review is set up.
+
