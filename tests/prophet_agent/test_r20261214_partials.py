@@ -80,3 +80,36 @@ def test_a_file_with_a_team_column_and_no_totals_keeps_the_generic_message():
     with pytest.raises(ValueError, match="needs columns home and away") as err:
         sports.read_matches_csv("team\nArsenal\nChelsea\n")
     assert "standings table" not in str(err.value)
+
+
+# ---- C3 (open audit item, GAP_ANALYSIS_20261211): a scenario's shift runs against the direction its own evidence states.
+
+def _sf(*rows):
+    return [{"kind": "tool", "tool": "scenario_forecast", "args": {"scenarios": list(rows)}, "result": {"ok": True}}]
+
+
+def test_a_positive_shift_on_evidence_that_calls_the_input_bearish_is_flagged_as_advisory():
+    row = {"name": "Geopolitical escalation", "probability": 0.2, "probability_source": "judgement", "shift_pct": 20,
+           "evidence": "the source calls the war a bearish input"}
+    out = pq.check_scenario_sign_consistent(_sf(row))
+    assert out["ok"] is False and out["severity"] == "warn" and "Geopolitical" in out["detail"]
+    assert any(c["name"] == "scenario_sign_consistent" for c in pq.prediction_checks(_sf(row)))
+
+
+def test_a_negative_shift_on_bearish_evidence_agrees_and_passes():
+    row = {"name": "Geopolitical escalation", "probability": 0.2, "probability_source": "judgement", "shift_pct": -20,
+           "evidence": "a bearish input"}
+    assert pq.check_scenario_sign_consistent(_sf(row))["ok"] is True
+
+
+def test_negated_or_mixed_cues_are_not_read():
+    base = {"name": "x", "probability": 0.2, "probability_source": "judgement", "shift_pct": 20}
+    assert pq.check_scenario_sign_consistent(_sf({**base, "evidence": "not bearish, a tailwind"}))["ok"] is True
+    assert pq.check_scenario_sign_consistent(_sf({**base, "evidence": "bearish and bullish both"}))["ok"] is True
+    assert pq.check_scenario_sign_consistent(_sf({**base, "evidence": "cuts and rises in the source"}))["ok"] is True
+
+
+def test_a_zero_or_missing_shift_and_no_forecast_are_not_read():
+    assert pq.check_scenario_sign_consistent(_sf({"name": "x", "shift_pct": 0, "evidence": "bearish"}))["ok"] is True
+    assert pq.check_scenario_sign_consistent(_sf({"name": "x", "evidence": "bearish"}))["ok"] is True
+    assert pq.check_scenario_sign_consistent([]) is None

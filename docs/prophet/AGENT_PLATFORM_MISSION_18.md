@@ -1901,3 +1901,16 @@ AXION SharePoint was not consulted.
 - Gate: `scripts/check.sh` run in the background; result recorded in the next entry.
 - Gate result: `scripts/check.sh` passed: 4891 passed, 6 skipped (8 minutes); corpus check PASS on 285 missions (0 kept but
   not reviewed). AXION SharePoint was not consulted.
+
+## Open items 2026-12-14: C3 sign advisory added; D5 and B4 decided by the owner (AskUserQuestion)
+
+- C3 (scenario sign, open in GAP_ANALYSIS_20261211): `check_scenario_sign_consistent` in `prediction_quality.py`, severity
+  warn, registered beside the label check. It reads only explicit market-direction words (bearish, bullish, headwind, tailwind,
+  negative for, positive for), skips negated and mixed wording and zero shifts, and flags a shift that runs against its own
+  evidence's direction. Measured on 285 stored missions: 4,045 scenarios, 17 with any such word, none against their shift
+  sign, so no false flags and little coverage. Size is still not checked. Tests in `test_r20261214_partials.py` (14 in that file).
+- D5 (research order): owner chose "Keep approved order". No change; first backtest latency stays as measured.
+- B4 (forecast-side meeting table): owner chose "Leave it; market block covers it". No change.
+- Still open or watch-only: A6 and C5 (not reproduced in round 174751; watch), C4 (triaged, no change), B2 (reported in each
+  answer; the 15 % bar is not met and is not moved), D8, G2 and the other chat and roadmap items in GAP_ANALYSIS_20261211.
+  E7 and B6 were marked done in that file and are not open. AXION SharePoint was not consulted.

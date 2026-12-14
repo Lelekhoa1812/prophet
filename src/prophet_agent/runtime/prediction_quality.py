@@ -2913,6 +2913,48 @@ def check_scenario_label_consistent(history: Any) -> dict | None:
                   "take the market wording out of the evidence and say the probability is a judgement", SCENARIO_LABEL_SEVERITY)
 
 
+# Explicit market-direction words only. "Cuts", "rises" and similar are event words, not direction for the target, so they are
+# not read here: the same word can be good news for one series and bad for another.
+_BEAR_CUE = re.compile(r"(?<!not )(?<!no )\b(?:bearish|headwinds?|negative for)\b", re.I)
+_BULL_CUE = re.compile(r"(?<!not )(?<!no )\b(?:bullish|tailwinds?|positive for)\b", re.I)
+SCENARIO_SIGN_SEVERITY = "warn"    # advisory until a measured run says it is safe to block (as the label check was)
+
+
+def check_scenario_sign_consistent(history: Any) -> dict | None:
+    """A scenario's shift points the way its own evidence says the target moves.
+
+    Round 20261211 (GOLD): a geopolitical scenario shifted +20% on a source that calls the war "a bearish input" (weight 0.011
+    after caps, so a small effect; audit C3, still open in GAP_ANALYSIS_20261211). Logic: the newest successful scenario_forecast;
+    a scenario whose evidence uses only bearish cues (bearish, headwind, negative for) while its shift is positive, or only
+    bullish cues (bullish, tailwind, positive for) while its shift is negative, is listed. Mixed cues, negated cues and a zero
+    or missing shift are not read. Advisory: the lead either fixes the sign or states why the evidence means the other way."""
+    flat = _flatten(history)
+    sc = next((h for h in reversed(flat) if isinstance(_ok_result(h, "scenario_forecast"), dict)), None)
+    if sc is None:
+        return None
+    rows = []
+    for s in (sc.get("args") or {}).get("scenarios") or []:
+        if not isinstance(s, dict):
+            continue
+        raw = s.get("shift_pct", s.get("shift"))
+        if not isinstance(raw, (int, float)) or isinstance(raw, bool) or raw == 0:
+            continue
+        text = f"{s.get('name') or ''} {s.get('evidence') or ''}"
+        bear, bull = bool(_BEAR_CUE.search(text)), bool(_BULL_CUE.search(text))
+        if bear == bull:
+            continue
+        if (bear and raw > 0) or (bull and raw < 0):
+            cue = (_BEAR_CUE if bear else _BULL_CUE).search(text).group(0)
+            rows.append(f"{str(s.get('name'))[:50]} (shift {raw:+g}, evidence says {cue!r})")
+    if not rows:
+        return _check("scenario_sign_consistent", True, "no scenario's shift runs against the market direction its evidence states",
+                      SCENARIO_SIGN_SEVERITY)
+    return _check("scenario_sign_consistent", False,
+                  f"{len(rows)} scenario shifts run against the direction their evidence states: {'; '.join(rows[:4])}. "
+                  "Check the sign of the shift against the source, or reword the evidence if the source means the other way",
+                  SCENARIO_SIGN_SEVERITY)
+
+
 def check_model_probability(history: Any) -> dict | None:
     """Every scenario probability labelled 'model' in the standing scenario forecast comes from a successful, usable
     recession_probability call of this mission and equals its probability (Mission 11, M11-4).
@@ -3778,6 +3820,7 @@ def prediction_checks(history: Any, goal: str = "", answer: str = "") -> list[di
              lambda: check_table_cells(answer, history), lambda: check_data_fresh(answer, history),
              lambda: check_market_probability(history), lambda: check_model_probability(history),
              lambda: check_scenario_label_consistent(history),
+             lambda: check_scenario_sign_consistent(history),
              lambda: check_price_anchor(history, goal),
              lambda: check_combination_stated(answer, history), lambda: check_league_backtest_stated(answer, history),
              lambda: check_calibration_stated(answer, history), lambda: check_scenarios_traced(answer, history),
