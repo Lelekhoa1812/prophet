@@ -76,3 +76,11 @@ Each phase is its own batch with its own gate. E1 needs no live search and can s
   replaced by the owner before E2.
 - Decision 1 (set size) is answered by the draft as 20; the owner confirms it.
 - E2 and E3 still need decisions 2 to 4 (live cost, repeats, pass criterion).
+
+## E1 draft status (2026-12-14, replacements)
+
+- The gold draft (`docs/prophet/search_eval/gold_draft.json`) now has 16 usable items and 4 DROP items. Six DROP items were
+  replaced from stored passages (E1-01, 02, 04, 08, 09, 11), each checked to appear verbatim in its stored page.
+- The four gold items (E1-05, 12, 15, 18) still have no usable stored passage that prints a gold price. They need a live capture
+  before E1 can measure gold.
+- Every label is still provisional until the owner confirms it. `tests/prophet_agent/test_search_eval_gold.py` pins the file's shape.

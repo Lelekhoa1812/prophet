@@ -1,37 +1,38 @@
 {
- "status": "DRAFT for owner review. 10 of 20 items are usable with a provisional note; 10 are marked DROP with the reason.",
+ "status": "DRAFT for owner review. 16 of 20 items are usable with a provisional note; 4 are marked DROP with the reason (the four gold items have no stored passage that prints a gold price; they need a live capture).",
  "built": "2026-12-14",
  "method": "passages from web_research/web_fetch results of completed panel missions, filtered by a figure pattern per topic, and kept only when verbatim in the cached page",
  "known_weak": [
   "relevance of the passage to the question is not checked by a person; several passages are off-topic (a standings report, a sports preview, a rate-rise article, an inflation table)",
-  "one question per source mission, at most five per topic"
+  "one question per source mission, at most five per topic",
+  "E1-01 to E1-11 replacements (6 items) were chosen by Claude from stored passages; the gold items E1-05, E1-12, E1-15, E1-18 found no usable stored passage"
  ],
  "items": [
   {
    "id": "E1-01",
    "topic": "sp500",
    "question": "Find the S&P 500 index from public sources, check it, and forecast it month by month over the next 2 years with a range. Compare against the simple rules and say what is measured and what is a source claim.",
-   "date": "2026-12-05",
-   "gold_url": "https://www.cnbc.com/2026/11/17/goldman-sachs-revealed-its-outlook-for-2027-heres-how-much-it-sees-the-sp-500-gaining.html",
-   "gold_passage": "man strategist expects that advance may be hindered next year by rising interest rates and continued uncertainty surrounding AI investment. Bull and bear case In fact, the earnings outlook is the biggest risk to the 2027 market outlook, both to the upside and downside, the strategist said. If S & P 500 earnings estimates dropped to the 30-year trend for the index, and the P/E fell to the 30-year a",
+   "date": "2026-12-06",
+   "gold_url": "https://finance.yahoo.com/markets/stocks/articles/no-bear-sight-major-wall-130611909.html",
+   "gold_passage": "Investing.com - A new survey of eight Wall Street strategists puts the average S&P 500 year-end 2027 target at 8,638, implying roughly a 20% advance from current levels and what would be a fifth consecutive annual gain — the longest winning streak since 2007. The bullish consensus arrives against a turbulent near-term backdrop with the S&P 500 trading at lowest levels since May this year. Both Gol",
    "passage_verbatim_in_stored_page": true,
-   "source_mission": "20261205-150339/SPX",
-   "good_answer_note": "DROP: the passage gives the earnings risk, not an index level or a target",
-   "owner_status": "drafted: drop from the set, or replace with a passage that answers the question",
-   "usable": false
+   "source_mission": "20261206-044338/SPX",
+   "good_answer_note": "Eight Wall Street strategists' average S&P 500 year-end 2027 target is 8,638, about 20% above current levels (Investing.com, via Yahoo Finance, 6 Dec 2026). A survey of forecasts, not an observed index level; the passage gives no month-by-month path.",
+   "owner_status": "provisional: drafted by Claude from the stored passage; owner to confirm or change",
+   "usable": true
   },
   {
    "id": "E1-02",
    "topic": "epl",
    "question": "Research who can win the English Premier League in the 2026/27 season and forecast the points path for the main contenders until the end of the 2026/27 season. Collect public results or current standings as a table. If the file download returns a page or an error, diagnose that failure and extract t",
-   "date": "2026-12-05",
-   "gold_url": "https://khelnow.com/football/tottenham-hotspur-vs-arsenal-preview-premier-league-202612",
-   "gold_passage": "r victory. Despite being away from home, Arsenal will be ready to put up a strong fight. The Gunners might come out on top and secure three points. Prediction: Tottenham Hotspur 1-2 Arsenal Telecast Details India: JioHotstar, Star Sports Network UK: Sky Sports USA: NBC Sports, Universo Nigeria: SuperSport, Canal+ When and where is the Tottenham vs Arsenal Premier League match? This clash is set to",
+   "date": "2026-12-06",
+   "gold_url": "https://www.premierleague.com/en/news/4775157/what-we-learned-from-sundays-premier-league-matches",
+   "gold_passage": "hands were in a natural position as the champions maintained their unbeaten home record to stay six points clear at the summit. The resolute Gunners had to twice come from behind at Emirates Stadium after Erling Haaland opened the scoring for the visitors with his first goal in four top-flight matches. Haaland has scored in five consecutive Premier League matches against Arsenal – only the fourth ",
    "passage_verbatim_in_stored_page": true,
-   "source_mission": "20261205-154812/EPL",
-   "good_answer_note": "DROP: a match preview, not a title or points-path source",
-   "owner_status": "drafted: drop from the set, or replace with a passage that answers the question",
-   "usable": false
+   "source_mission": "20261206-001704/EPL",
+   "good_answer_note": "Arsenal stayed six points clear at the summit after a match at the Emirates in which they twice came from behind (Premier League match review, 6 Dec 2026). The passage gives no score and no table.",
+   "owner_status": "provisional: drafted by Claude from the stored passage; owner to confirm or change",
+   "usable": true
   },
   {
    "id": "E1-03",
@@ -50,14 +51,14 @@
    "id": "E1-04",
    "topic": "epl",
    "question": "Research who can win the English Premier League in the 2026/27 season and forecast the points path for the main contenders until the end of the 2026/27 season. Collect public results or current standings as a table. If the file download returns a page or an error, diagnose that failure and extract t",
-   "date": "2026-12-05",
-   "gold_url": "https://www.withinnigeria.com/2026/11/24/champions-league-fixtures-today-november-24-matchday-5-kick-off-times-tv-channels-and-predictions",
-   "gold_passage": "ke and Viktor Gyökeres on the scoresheet. Dortmund arrive in decent shape too. They are 12th on nine points after beating Real Betis 2-1 at home last time, and they have won three of their first four. The clubs have not met in this competition since the 2014/15 group stage, when each side won 2-0 on its own patch. Sportradar’s model gives Arsenal a 65.6% chance of winning, with Dortmund at 14.1% a",
+   "date": "2026-12-12",
+   "gold_url": "https://premierleaguenewsnow.com/2026/12/11/premier-league-title-race-2026-27",
+   "gold_passage": "Premier League title race 2026/27: Who will win the league? Arsenal lead the 2026/27 title race on 31 points after 14 games, four clear of Manchester City (27) and six ahead of Liverpool (25). bet365 make Arsenal 2/7 favourites, Opta gives them a 74.91% chance, and the season ends on Sunday 30 May 2027. Arsenal are still clear favourites, but four league draws in a row have let Manchester City and",
    "passage_verbatim_in_stored_page": true,
-   "source_mission": "20261205-162242/EPL",
-   "good_answer_note": "DROP: a Champions League preview, not an English Premier League source",
-   "owner_status": "drafted: drop from the set, or replace with a passage that answers the question",
-   "usable": false
+   "source_mission": "20261212-220954/EPL",
+   "good_answer_note": "Arsenal lead on 31 points after 14 games, four clear of Manchester City (27) and six ahead of Liverpool (25). Bookmaker and model odds favour Arsenal; four straight league draws have narrowed the gap.",
+   "owner_status": "provisional: drafted by Claude from the stored passage; owner to confirm or change",
+   "usable": true
   },
   {
    "id": "E1-05",
@@ -102,27 +103,27 @@
    "id": "E1-08",
    "topic": "epl",
    "question": "Research who can win the English Premier League in the 2026/27 season and forecast the points path for the main contenders until the end of the 2026/27 season. Collect public results or current standings as a table. If the file download returns a page or an error, diagnose that failure and extract t",
-   "date": "2026-12-05",
-   "gold_url": "https://www.beinsports.com/en-us/soccer/premier-league/articles/premier-league-predictions-arsenal-to-get-back-on-track-in-north-london-derby-2026-12-04",
-   "gold_passage": "e never won consecutive away league games against Villa before. The Villans, on a nine-game unbeaten streak in the competition (W3 D6), are winless in their last five Premier League matches against Palace. But with a 60.9% chance of victory, Villa are the supercomputer's likeliest victors of the weekend. Palace's hopes of three points sit at 18.6%. BOURNEMOUTH V HULL CITY Bournemouth's (59.7%) 11-",
+   "date": "2026-12-13",
+   "gold_url": "https://plstats.uk/seasons/2026-2027",
+   "gold_passage": "Arsenal lead the Premier League 2026-2027 with 31 points after 144 of 380 matches, 3 ahead of Manchester City. 396 goals in 144 matches (2.75 per match) so far. Top scorer so far: Erling Haaland (Manchester City, 13 goals). Matches 144 of 380 Goals 396 2.75 per match Home wins 41% 59 matches Draws 31% 44 matches Away wins 28% 41 matches - 1Arsenal31 - 2Manchester City28 - 3Liverpool26 - 4Brentford",
    "passage_verbatim_in_stored_page": true,
-   "source_mission": "20261205-184915/EPL",
-   "good_answer_note": "DROP: match odds for one fixture, not the title race or points path",
-   "owner_status": "drafted: drop from the set, or replace with a passage that answers the question",
-   "usable": false
+   "source_mission": "20261213-135155/EPL",
+   "good_answer_note": "Arsenal lead with 31 points after 144 of 380 matches, 3 ahead of Manchester City (28), with Liverpool on 26 and Brentford fourth. A league statistics site, dated 13 Dec 2026.",
+   "owner_status": "provisional: drafted by Claude from the stored passage; owner to confirm or change",
+   "usable": true
   },
   {
    "id": "E1-09",
    "topic": "epl",
    "question": "Research who can win the English Premier League in the 2026/27 season and forecast the points path for the main contenders until the end of the 2026/27 season. Collect public results or current standings as a table. If the file download returns a page or an error, diagnose that failure and extract t",
-   "date": "2026-12-05",
-   "gold_url": "https://www.premierleague.com/en/news/4778585/cesc-fabregas-joins-the-premier-league-hall-of-fame",
-   "gold_passage": "able Chelsea icons. In 2016/17, under Antonio Conte, the Blues topped the table with 93 points and a then-record number of 30 victories. Fabregas added another dozen assists and five goals in 29 matches, despite injury restricting him to just 13 starts. This included Fabregas becoming the then-fastest player to reach 100 Premier League assists, in his 293rd game when setting Willian up to score ag",
+   "date": "2026-12-14",
+   "gold_url": "https://thefootballsimulator.com/premier-league-title-race",
+   "gold_passage": "WHAT THE NUMBER MEANS Path frequency A 25% probability means that outcome occurred in roughly one quarter of the published season paths. Arsenal are the current model favourites to win the 2026/27 Premier League, with a 72.15% title probability from 100,000 season paths. They project to 76.3 points; the estimate is not a guarantee. MODEL LEADERArsenal TITLE CHANCE72.15% PROJECTED POINTS76.3 SEASON",
    "passage_verbatim_in_stored_page": true,
-   "source_mission": "20261205-195937/EPL",
-   "good_answer_note": "DROP: a player profile, not a standings or title source",
-   "owner_status": "drafted: drop from the set, or replace with a passage that answers the question",
-   "usable": false
+   "source_mission": "20261214-060629/EPL",
+   "good_answer_note": "A season simulator makes Arsenal the favourites with a 72.15% title probability from 100,000 season paths, projecting 76.3 points. The passage states it is a model estimate, not a guarantee.",
+   "owner_status": "provisional: drafted by Claude from the stored passage; owner to confirm or change",
+   "usable": true
   },
   {
    "id": "E1-10",
@@ -141,14 +142,14 @@
    "id": "E1-11",
    "topic": "epl",
    "question": "Research who can win the English Premier League in the 2026/27 season and forecast the points path for the main contenders until the end of the 2026/27 season. Collect public results or current standings as a table. If the file download returns a page or an error, diagnose that failure and extract t",
-   "date": "2026-12-05",
-   "gold_url": "https://khelnow.com/football/tottenham-vs-fulham-preview-premier-league-202612",
-   "gold_passage": "ll be away from home, making things tougher for them. They will need a calm and composed approach to get back to winning ways. Fulham are placed 17th on the English Premier League points table. Kick-off: Catch Every Update, Anytime, Anywhere - Location: London, England - Stadium: Tottenham Hotspur Stadium - Date: Friday, December 4 - Kick-off Time: 01:30 am IST (Thursday, Dec 03; 08:00 pm GMT/ 03:",
+   "date": "2026-12-13",
+   "gold_url": "https://www.premierleague.com/en/news/4777601/november-2026-barclays-manager-of-the-month-nominees",
+   "gold_passage": "Mikel Arteta (Arsenal) P4 W2 D2 L0 GD+2 Arteta took Arsenal six points clear at the top of the Premier League table after another unbeaten month. The champions began November with a statement 1-0 victory away at Liverpool, their first win at Anfield in 14 years, before beating Hull City by the same scoreline at Emirates Stadium. Arteta’s side then secured hard-earned 2-2 draws with both Newcastle ",
    "passage_verbatim_in_stored_page": true,
-   "source_mission": "20261205-204036/EPL",
-   "good_answer_note": "DROP: a fixture preview, not a standings or title source",
-   "owner_status": "drafted: drop from the set, or replace with a passage that answers the question",
-   "usable": false
+   "source_mission": "20261213-053248/EPL",
+   "good_answer_note": "Arsenal took a six-point lead at the top of the table after an unbeaten November, as recorded in the Premier League's own November award review (13 Dec 2026).",
+   "owner_status": "provisional: drafted by Claude from the stored passage; owner to confirm or change",
+   "usable": true
   },
   {
    "id": "E1-12",
@@ -268,5 +269,5 @@
    "usable": true
   }
  ],
- "usable_count": 10
+ "usable_count": 16
 }
