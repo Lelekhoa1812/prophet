@@ -297,12 +297,15 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Run the Mission 9 open research panel over the local API.")
     parser.add_argument("keys", nargs="*", help=f"mission keys (default: all but {', '.join(SKIPPED_BY_DEFAULT)}): {', '.join(PANEL)}")
     parser.add_argument("--parallel", type=int, default=3, help="missions run at the same time (default 3)")
+    parser.add_argument("--out-root", type=Path, default=None,
+                        help="folder for this run's records (default data/research_panel/<timestamp>); the panel loop reads only the default")
+    parser.add_argument("--no-keep", action="store_true", help="do not copy the missions into the panel corpus (repeat runs)")
     args = parser.parse_args(argv[1:])
     keys = args.keys or [k for k in PANEL if k not in SKIPPED_BY_DEFAULT]
     unknown = [k for k in keys if k not in PANEL]
     if unknown:
         parser.error(f"unknown keys: {', '.join(unknown)}")
-    out_root = ROOT / "data" / "research_panel" / datetime.now().strftime("%Y%m%d-%H%M%S")
+    out_root = args.out_root or ROOT / "data" / "research_panel" / datetime.now().strftime("%Y%m%d-%H%M%S")
     out_root.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(max_workers=max(1, args.parallel)) as pool:
         records = list(pool.map(lambda k: run_one(k, out_root), keys))
@@ -315,7 +318,8 @@ def main(argv: list[str]) -> int:
                "subagent_health": _health_total([r.get("subagent_health") for r in records])}
     (out_root / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(summary, indent=2, ensure_ascii=False))
-    _keep(out_root)
+    if not args.no_keep:
+        _keep(out_root)
     return 0
 
 
