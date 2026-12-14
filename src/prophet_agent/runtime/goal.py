@@ -322,6 +322,7 @@ class GoalConfig:
     lane: str = ""                    # this loop's lane id when it runs as a research lane: it reads the board before each plan
     lane_workers: int = lanes.DEFAULT_WORKERS   # lanes that run at once in a fan-out
     selections: tuple[dict, ...] = ()          # explicit capability snapshots, captured before mission creation
+    plan_first: bool = False          # the person asked to see and approve a plan before the first tool runs (opt-in)
     collaboration: bool = True              # persisted protocol version gates inbox steps on replay
     agent_scope: str = "main"
     done_when: tuple[str, ...] = ()         # Mission 17: a sub-agent's done-when criteria, from its brief (runtime/a2a.py)
@@ -2550,6 +2551,53 @@ def lanes_exhausted(history: list[dict]) -> bool:
             break
         run += 1
     return run >= LANES_REFUSED_LIMIT or sum(flags) >= LANES_REFUSED_TOTAL
+
+
+PLAN_DOC_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {"plan": {"type": "string", "maxLength": 1500}},
+    "required": ["plan"],
+    "additionalProperties": False,
+}
+PLAN_APPROVE_WORDS = {"", "approve", "approved", "yes", "start", "go", "go ahead"}
+
+
+def _answer_text(answers: dict) -> str:
+    """The text the person gave, whichever option or free text they used: every string in the answers, joined."""
+    parts: list[str] = []
+    for value in (answers or {}).values():
+        if isinstance(value, str):
+            parts.append(value)
+        elif isinstance(value, list):
+            parts.extend(str(v) for v in value if isinstance(v, str))
+    return " ".join(p.strip() for p in parts if p.strip())
+
+
+def _approved_plan_context(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], context: str) -> str:
+    """Plan first: one planning call writes the plan, the person approves it or types a change, and the answer goes into the
+    context the run reads. Both steps are stored, so a resumed part reads the same plan and answer and asks nothing again."""
+    plan = ctx.step("plan:first", lambda c: brain.decide(
+        [{"role": "system", "content": PLAN_FIRST_INSTRUCTION},
+         {"role": "user", "content": f"Goal:\n{goal}\n\nTools that may be used: {', '.join(sorted(tools))}"}],
+        PLAN_DOC_SCHEMA, "plan_first"))
+    text = str(plan.get("plan") or "").strip()[:1500] or "(the planner gave no plan)"
+    answers = ctx.step("plan:approve", lambda c: c.ask({"questions": [{
+        "question": f"Plan for this forecast:\n\n{text}\n\nApprove it, or type what to change.",
+        "header": "Plan",
+        "multiSelect": False,
+        "options": [{"label": "Approve", "description": "Start the forecast as planned."},
+                    {"label": "Change it", "description": "Type the change in Other."}],
+    }]}))
+    change = _answer_text(answers)
+    if change.lower() in PLAN_APPROVE_WORDS:
+        return context + f"\n\nApproved plan (the person approved it as written):\n{text}"
+    return context + (f"\n\nApproved plan, with the person's change. Plan written first:\n{text}\n\n"
+                      f"The person changed the plan: {change}")
+
+
+PLAN_FIRST_INSTRUCTION = (
+    "Write the plan for this forecast in at most six short lines: the figures it will produce, the data it will use, the "
+    "tools it expects to call, and what would make it stop early. Do not run anything and do not claim any result.")
 
 
 def _decide_plan(brain: Any, goal: str, tools: dict[str, Tool], history: list[dict], memo: Memo, context: str,
@@ -5610,8 +5658,10 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
         from prophet_agent.runtime.runner import denied_tools as _denied
         off = _denied(ctx.store, ctx.mission_id)
         offered = {k: v for k, v in tools.items() if k not in off} if off else tools
+        # A separate name: assigning to "context" here would make it local to this function and fail to read it above.
+        run_context = _approved_plan_context(ctx, brain, goal, offered, context) if cfg.plan_first and cfg.depth == 0 else context
         try:
-            result = _run(ctx, brain, goal, offered, cfg, context, history)
+            result = _run(ctx, brain, goal, offered, cfg, run_context, history)
         except BudgetExceeded:
             _close_main(ctx, "checkpoint")
             raise

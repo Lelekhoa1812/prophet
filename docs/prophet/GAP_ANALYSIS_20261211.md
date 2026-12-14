@@ -232,3 +232,29 @@ inline script; a 300 KB text file shows exactly 200 KB with the note; a CSV show
 Not built: HTML (needs a sandboxed frame), the Code tab, the version menu, copy-as-image, and the side panel. The preview is
 inline under the row; the side panel follows once the inline preview has been used on real runs.
 
+## Editable plan approval gate (roadmap item 5: scope, 2026-12-14)
+
+What exists: the goal loop plans one step at a time (`_decide_plan` in `runtime/goal.py`). No whole-run plan exists before the
+run starts, and no approval point. The person sees the plan only as the steps the run has taken.
+
+Why it is not a small slice: an up-front plan needs its own planning call before any tool runs. That adds model calls to every
+run it covers, and the plan has to be replayed like any other stored decision so that a resumed run reads it back.
+
+Proposed first slice (pending the owner's answers below):
+- Opt-in per question: a "Plan first" control, off by default. When on, one planning call writes a short plan (the steps it
+  expects, the tools it expects to use, the figures it will produce) and the run pauses on a question card with "Approve" and
+  "Edit". Edited text becomes a planner note for the first step. Approve starts the run with the plan stored.
+- Replay: the plan is stored before the run moves on, so a resumed run reads it and does not ask the model again.
+- Not in the first slice: plans for notebook follow-ups, plan versions, plan diffs against the final answer.
+
+Owner decision (2026-12-14): opt-in only. The planning call and the pause happen only when the person turns Plan first on.
+
+Built 2026-12-14 (first slice): `goal.py` `_approved_plan_context` (one stored planning call, a stored question "Approve" or
+"Change it" with the plan shown, a typed change becomes context for the run); `GoalConfig.plan_first`; `plan_first` on
+`POST /api/missions` and in the mission budget; the composer's Plan first switch (off by default, disabled while quick answer is
+on). Tests: `tests/prophet_agent/test_plan_first.py` (4: default unchanged, pause and approval, typed change, storage); web body test.
+Browser-checked: the switch turns on and is stored. Not checked in the browser: the approval card itself, since a live run needs a
+model key this scratch home lacks; it uses the existing question-card path.
+
+Not built: plans for notebook follow-ups, plan versions, and a comparison of the plan against the final answer.
+

@@ -349,7 +349,7 @@ export const api = {
       `/api/missions/${id}/panels/${step}/entities?page=${q.page}&page_size=${q.pageSize}&sort=${encodeURIComponent(q.sort)}&order=${q.order}`,
     ),
   // The model id is sent only when one is selected, so the server default applies otherwise.
-  createMission: (goal: string, datasetIds: string[] = [], model?: string, temporary = false, deniedTools: string[] = []) =>
+  createMission: (goal: string, datasetIds: string[] = [], model?: string, temporary = false, deniedTools: string[] = [], planFirst = false) =>
     req<{ id: string }>("/api/missions", {
       method: "POST",
       body: JSON.stringify({
@@ -358,6 +358,7 @@ export const api = {
         ...(model ? { model } : {}),
         ...(temporary ? { temporary } : {}),
         ...(deniedTools.length > 0 ? { denied_tools: deniedTools } : {}),
+        ...(planFirst ? { plan_first: true } : {}),
       }),
     }),
   renameMission: (id: string, title: string) => req<{ id: string }>(`/api/missions/${id}`, { method: "PATCH", body: JSON.stringify({ title }) }),

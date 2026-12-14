@@ -29,3 +29,10 @@ test("turned-off tools are sent as denied_tools", async () => {
   assert.deepEqual(body.denied_tools, ["web_search", "web_fetch"]);
   assert.equal(body.model, "m");
 });
+
+test("plan first is sent only when it is on", async () => {
+  const off = await bodyOf(() => api.createMission("Forecast demand", [], undefined, false, [], false));
+  assert.equal("plan_first" in off, false);
+  const on = await bodyOf(() => api.createMission("Forecast demand", [], undefined, false, [], true));
+  assert.equal(on.plan_first, true);
+});

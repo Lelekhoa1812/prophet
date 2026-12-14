@@ -188,7 +188,8 @@ class MissionService:
         return self.settings.default_budget() if self._use_settings else dict(DEFAULT_BUDGET)
 
     def create(self, goal: str, budget: dict | None = None, dataset_ids: list[str] | None = None,
-               model: str | None = None, temporary: bool = False, denied_tools: list[str] | None = None) -> str:
+               model: str | None = None, temporary: bool = False, denied_tools: list[str] | None = None,
+               plan_first: bool = False) -> str:
         from prophet_agent.runtime.capabilities import expand_selections
         goal = expand_selections(goal, self.tools)
         from prophet_agent.runtime.commands import parse_command, mission_brief
@@ -213,6 +214,8 @@ class MissionService:
             if unknown:
                 raise ValueError("unknown tool name(s): " + ", ".join(unknown))
             budget["denied_tools"] = sorted(set(denied_tools))     # turned off for this answer: each call is refused
+        if plan_first:
+            budget["plan_first"] = True         # a plan is written and the person approves it before the first tool runs
         from prophet_agent.runtime.capabilities import selected_capabilities
         if any(p.kind in ("skill", "tool") for p in mentions.parse(goal)):
             budget["capability_selections"] = selected_capabilities(goal, self.tools)
@@ -581,7 +584,8 @@ class MissionService:
         base = self.settings.goal_config(self.goal_cfg) if self._use_settings else self.goal_cfg
         cfg = replace(base, tool_budget=budget.get("max_tool_calls"),
                       segment=int(budget.get("segment", 0)), finish_now=bool(budget.get("finish_now", False)),
-                      selections=tuple(budget.get("capability_selections", [])))
+                      selections=tuple(budget.get("capability_selections", [])),
+                      plan_first=bool(budget.get("plan_first", False)))
         # A mission with a chosen model gets a brain for that model alone; without one the factory is called as before.
         model = budget.get("model")
         brain = self.brain_factory(model) if model else self.brain_factory()

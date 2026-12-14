@@ -25,6 +25,7 @@ import { ShortcutSheet } from "./components/ShortcutSheet";
 import { QuickAnswerToggle } from "./components/QuickAnswerToggle";
 import { TemporaryToggle } from "./components/TemporaryToggle";
 import { ToolsToggle } from "./components/ToolsToggle";
+import { PlanFirstToggle } from "./components/PlanFirstToggle";
 import { OFF_TOOLS_KEY, parseOffTools } from "./lib/offTools";
 import { plainGoal } from "./lib/mentions";
 import { askNotifyPermission } from "./lib/notify";
@@ -372,12 +373,18 @@ export default function App() {
     setOffToolsState(list);
     sessionStorage.setItem(OFF_TOOLS_KEY, JSON.stringify(list));
   };
+  // Plan first: the person approves a plan before the first tool runs. Kept for this browser session.
+  const [planFirst, setPlanFirstState] = useState(() => sessionStorage.getItem("prophet.planFirst") === "1");
+  const setPlanFirst = (on: boolean) => {
+    setPlanFirstState(on);
+    sessionStorage.setItem("prophet.planFirst", on ? "1" : "0");
+  };
 
   const start = async (goal: string, datasetIds: string[] = [], modelId?: string) => {
     askNotifyPermission();
     setSending(true);
     try {
-      const { id } = await api.createMission(goal, datasetIds, modelId ?? model?.id, temporary, offTools);
+      const { id } = await api.createMission(goal, datasetIds, modelId ?? model?.id, temporary, offTools, planFirst);
       stick.current = true;
       setSelectedNotebookId(null);
       setSelectedId(id);
@@ -774,6 +781,7 @@ export default function App() {
                     <TemporaryToggle on={temporary} onChange={setTemporary} />
                     <QuickAnswerToggle on={quickAnswer} onChange={setQuickAnswer} disabled={attachments.length > 0} />
                     <ToolsToggle off={offTools} onChange={setOffTools} disabled={quickAnswer} />
+                    <PlanFirstToggle on={planFirst} onChange={setPlanFirst} disabled={quickAnswer} />
                     <ComposerControls
                       models={catalog.selectable}
                       catalogStatus={catalog.status}
