@@ -44,6 +44,7 @@ from prophet_agent.nim.transport import BUDGET_S, DEFAULT_CHAIN, preview_text
 
 from . import contracts
 from . import prediction_quality
+from .code_sections import code_sections as _code_sections  # the name tests patch (test_evaluator_settled)
 from . import driver_quality
 from . import grounding
 from .grounding import snap, snap_note, unverified
@@ -2364,23 +2365,6 @@ def settled_checks(draft: str, history: list[dict], goal: str, today: str | None
         out["written by code after your verdict, from the stored results, so not to be asked for"] = "; ".join(sections)
     return out
 
-
-def _code_sections(history: list[dict], goal: str) -> list[str]:
-    """The sections the loop appends to the answer after the evaluator's verdict, by their headers."""
-    from prophet_agent.runtime import league_table, market_block, monthly_path, scan_table
-    out = []
-    for header, make in ((league_table.HEADER, lambda: league_table.table_markdown(history)),
-                         (monthly_path.HEADER, lambda: monthly_path.derived_markdown(history, goal)),
-                         (scan_table.HEADER, lambda: scan_table.table_markdown(history)),
-                         (market_block.HEADER, lambda: market_block.table_markdown(history)),
-                         (driver_quality.HEADER, lambda: driver_quality.view_block(history, goal)),
-                         ("Accuracy check (computed from the stored backtest)", lambda: contracts.trust_statement(history))):
-        try:
-            if make():
-                out.append(header)
-        except Exception:                          # noqa: BLE001 - a section that cannot be built is not promised
-            continue
-    return out
 
 
 def _eval_messages(goal: str, history: list[dict], memo: Memo, context: str = "", sub: bool = False) -> list[dict]:
