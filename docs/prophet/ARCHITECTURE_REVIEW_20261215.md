@@ -134,3 +134,13 @@ both. Record the result next to the release id.
 - Line counts are not a measure of quality. They point at where to look.
 - `ai-dev-skills` was applied to the sub-documents on invariants, contracts and evaluation. Its runtime-orchestration and
   failure-degradation documents were not read in full for this review.
+
+## 7. Built since this review (2026-12-15)
+
+- **3.2 waivers, built.** `tests/prophet_agent/corpus_waivers.json` holds one waiver per mission and check, with a reason, a
+  provenance (`owner` or `seed`) and a date. An unwaived blocking check fails the corpus gate. Waivers do not expire (owner decision:
+  owner only, no lasting limit). `corpus_check --waive MISSION CHECK --reason "..."` records an owner waiver and refuses without a reason.
+- **Seeded:** 453 existing blocking verdicts across 126 missions are waived with `by: seed`. These were recorded as observed and not
+  individually reviewed. The gate passes today, and any new blocking verdict fails until it is waived by name. The seeds are a list
+  to review, led by `driver_transmission` (106 missions), which is a quality finding in its own right.
+

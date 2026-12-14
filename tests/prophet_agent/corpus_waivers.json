@@ -1,0 +1,2521 @@
+{
+ "waivers": {
+  "20261205-150339/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-150339/EPL": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-150339/GOLD": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "risk_readings_match": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-150339/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-154812/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-154812/EPL": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-154812/GOLD": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-154812/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-162242/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-162242/EPL": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-162242/GOLD": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "answer_band_coverage_matches_report": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "answer_market_price": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-162242/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-175037/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-184915/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-184915/EPL": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-184915/GOLD": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-184915/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-195937/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "model_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-195937/EPL": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-195937/GOLD": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-195937/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-204036/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-204036/EPL": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-204036/GOLD": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-204036/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-215613/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-215613/EPL": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-215613/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "scenarios_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-224512/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "answer_band_coverage_matches_report": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-224512/EPL": {
+   "answer_market_price": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-224512/GOLD": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-224512/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-231443/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-231443/EPL": {
+   "answer_scores_match": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-231443/GOLD": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "members_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261205-231443/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-001704/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "answer_causes_cited": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-001704/EPL": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-001704/GOLD": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "risk_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-001704/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "risk_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "scenarios_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-005805/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-005805/EPL": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-005805/GOLD": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-005805/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-015547/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-015547/EPL": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-015547/GOLD": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-015547/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-025752/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-025752/EPL": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-025752/GOLD": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-025752/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-040201/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "answer_causes_cited": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "release_figures_match_calendar": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-040201/EPL": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-040201/GOLD": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-040201/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-044338/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-044338/EPL": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-044338/GOLD": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-044338/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "answer_market_range_matches_benchmark": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-052642/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-052642/EPL": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-052642/GOLD": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "calibration_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "combination_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "members_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "risk_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-052642/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-061056/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-061056/EPL": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-061056/GOLD": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "risk_readings_match": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-061056/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "answer_market_price": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-064106/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "answer_band_coverage_matches_report": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "calibration_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-064106/EPL": {
+   "answer_scores_match": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-064106/GOLD": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "members_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-064106/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "answer_causes_cited": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "answer_market_price": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-072851/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "members_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-072851/EPL": {
+   "answer_sports_settings_match": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "answer_team_probability": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-072851/GOLD": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-072851/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-080235/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-080235/EPL": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-080235/GOLD": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-083521/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "calibration_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "combination_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "members_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "scenarios_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-083521/EPL": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "league_backtest_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-083521/GOLD": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-083521/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-090907/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "members_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-090907/EPL": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "league_backtest_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-090907/GOLD": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-090907/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "answer_measures_match": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-093835/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-093835/EPL": {
+   "answer_scores_match": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "league_backtest_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-093835/GOLD": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-093835/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-104335/AURATE": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-104335/EPL": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-104335/GOLD": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261206-104335/SPX": {
+   "analysis_ledger": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "answer_market_range_matches_benchmark": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "deliverable_exists": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261212-174739/AURATE": {
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261212-212535/AURATE": {
+   "driver_claims_match_scan": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "members_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "risk_readings_match": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261213-074406/GOLD": {
+   "answer_measures_match": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261213-095052/GOLD": {
+   "answer_shift_dates_match": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261213-125730/AURATE": {
+   "answer_causes_cited": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261213-125730/GOLD": {
+   "answer_market_price": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261213-135155/AURATE": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261213-172324/AURATE": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261213-172324/GOLD": {
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261213-181316/AURATE": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261213-215911/EPL": {
+   "league_backtest_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261213-230417/GOLD": {
+   "risk_readings_match": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261214-004445/EPL": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261214-014731/EPL": {
+   "fundamentals_covered": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261214-025037/EPL": {
+   "answer_team_probability": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261214-033632/AURATE": {
+   "answer_causes_cited": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261214-060629/SPX": {
+   "market_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261214-080614/AURATE": {
+   "members_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261214-095259/AURATE": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261214-102855/EPL": {
+   "league_backtest_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261214-110653/AURATE": {
+   "release_figures_match_calendar": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261214-110653/EPL": {
+   "league_backtest_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261214-125551/GOLD": {
+   "model_probability_traced": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261214-134248/EPL": {
+   "league_backtest_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261214-134248/SPX": {
+   "market_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261214-172927/SPX": {
+   "market_stated": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261214-181444/AURATE": {
+   "answer_scan_consistent": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261214-193315/AURATE": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261214-233826/AURATE": {
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261215-005605/AURATE": {
+   "answer_causes_cited": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "answer_measures_match": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  },
+  "20261215-052619/AURATE": {
+   "answer_latest_value": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   },
+   "driver_transmission": {
+    "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",
+    "by": "seed",
+    "date": "2026-12-15"
+   }
+  }
+ }
+}

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import datetime
 import hashlib
 import json
 import os
@@ -40,6 +41,7 @@ from . import panel_corpus
 from .config import ROOT
 
 EXPECTATIONS = ROOT / "tests" / "prophet_agent" / "corpus_expectations.json"
+WAIVERS = ROOT / "tests" / "prophet_agent" / "corpus_waivers.json"
 CHECK_MODULES = ("contracts.py", "prediction_quality.py", "grounding.py", "goal.py", "driver_quality.py", "market_block.py")
 MISSION_TIMEOUT_S = 180
 
@@ -231,6 +233,30 @@ def compare(expected: dict[str, dict], actual: dict[str, dict]) -> list[str]:
     return lines
 
 
+def load_waivers(path: Path = WAIVERS) -> dict:
+    if not path.is_file():
+        return {"waivers": {}}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def save_waivers(data: dict, path: Path = WAIVERS) -> None:
+    body = {"waivers": {m: data["waivers"][m] for m in sorted(data["waivers"])}}
+    path.write_text(json.dumps(body, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def unwaived_blocks(actual: dict[str, dict], waivers: dict) -> list[str]:
+    """A blocking check fails the gate unless the owner (or a seed, labelled as such) waived it for that mission.
+    A waiver never expires. Owner decision, 2026-12-15: owner only, no lasting limit. See ARCHITECTURE_REVIEW_20261215 3.2."""
+    recorded = waivers.get("waivers") or {}
+    lines = []
+    for mid in sorted(actual):
+        waived = recorded.get(mid) or {}
+        for name in sorted(actual[mid].get("blocking") or []):
+            if name not in waived:
+                lines.append(f"{mid}: {name} blocks and has no waiver")
+    return lines
+
+
 def load_expectations(path: Path = EXPECTATIONS) -> dict:
     if not path.is_file():
         return {"check_set": None, "missions": {}}
@@ -247,7 +273,21 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--update", action="store_true", help="write today's verdicts for every kept mission")
     parser.add_argument("--add-new", action="store_true", help="add kept missions not in the expectations file")
     parser.add_argument("--workers", type=int, default=max(1, min(8, (os.cpu_count() or 2) - 2)))
+    parser.add_argument("--waive", nargs=2, metavar=("MISSION", "CHECK"),
+                        help="waive a blocking check for one mission, e.g. --waive 20261215-052619/AURATE answer_latest_value")
+    parser.add_argument("--reason", default="", help="why the check is waived (required with --waive)")
     args = parser.parse_args(argv[1:])
+    if args.waive:
+        mission, check = args.waive
+        if not args.reason.strip():
+            print("corpus check: --waive needs --reason", file=sys.stderr)
+            return 2
+        data = load_waivers()
+        data["waivers"].setdefault(mission, {})[check] = {"reason": args.reason.strip(), "by": "owner",
+                                                          "date": datetime.date.today().isoformat()}
+        save_waivers(data)
+        print(f"corpus check: waived {check} for {mission}")
+        return 0
     paths = panel_corpus.entries()
     if not paths:
         print("corpus check: no panel corpus on this machine (data/panel_corpus); skipped")
@@ -268,7 +308,7 @@ def main(argv: list[str]) -> int:
         write_expectations({**({} if args.update else known), **actual})
         print(f"corpus check: wrote {len(actual)} verdicts to {EXPECTATIONS.relative_to(ROOT)} in {took} s")
         return 0
-    changed = compare(known, actual)
+    changed = compare(known, actual) + unwaived_blocks(actual, load_waivers())
     unreviewed = sorted(set(ids) - set(known))
     missing = sorted(set(known) - set(ids))
     print(f"corpus check: {len(actual)} missions re-checked in {took} s with check set {check_set_version()} "
