@@ -48,3 +48,40 @@ A first. It costs three model calls per measured mission, runs off the delivered
 - A live run is refused without `--dry-run` until the owner approves the spend and the unit. The unit is still open: the planner's
   scenario decision repeated from the stored history, which the live pass has to reproduce.
 - The pool is large: 222 stored missions have a scenario call, 218 with judgement rows.
+
+## Live run (2026-12-15): fresh judgement pass, owner-approved
+
+Owner approved the spend (15 calls, five stored missions) and chose the unit: a fresh judgement pass over stored evidence (not an
+exact replay of the planner's step, which the stored history cannot reproduce faithfully). Harness: `scripts/judgement_spread.py --live`.
+Scratch output: `data/judgement_spread/g2_fresh_pass_20261215-080548.json` (git-ignored, not delivered). Tests: `tests/prophet_agent/test_judgement_spread.py`.
+
+Method: three passes per mission, each with the stored evidence minus the scenario call (results cut to 1,500 characters, the whole to
+40,000), the scenario names only, and no stored probability or reason. Temperature is the transport default (0.2).
+
+Results (probability, pass range across three passes; stored value for comparison):
+
+| Mission | Scenario | Stored | Passes | Range |
+| --- | --- | --- | --- | --- |
+| AURATE 20261205-150339 | RBA holds longer | 0.30 | 0.30, 0.25, 0.25 | 0.05 |
+| AURATE 20261205-150339 | Global trade shock | 0.15 | 0.15 x 3 | 0.00 |
+| AURATE 20261205-150339 | Productivity boom | 0.10 | 0.10 x 3 | 0.00 |
+| GOLD 20261205-150339 | Middle East escalation | 0.15 | 0.15 x 3 | 0.00 |
+| GOLD 20261205-150339 | Central bank buying slows | 0.20 | 0.10 x 3 | 0.00 |
+| GOLD 20261205-150339 | US fiscal crisis | 0.10 | 0.08 x 3 | 0.00 |
+| SPX 20261205-150339 | AI capex disappointment | 0.20 | 0.15, 0.20, 0.20 | 0.05 |
+| SPX 20261205-150339 | Tariff truce breaks down | 0.15 | 0.10, 0.15, 0.15 | 0.05 |
+| AURATE 20261205-154812 | RBA holds longer than market | 0.30 | 0.35 x 3 | 0.00 |
+| AURATE 20261205-154812 | Inflation re-accelerates | 0.15 | 0.20 x 3 | 0.00 |
+| GOLD 20261205-154812 | Geopolitical escalation | 0.075 | 0.35 x 3 | 0.00 |
+
+Shifts (per cent) moved by at most 5 points across passes (GOLD 20261205-150339, US fiscal crisis: 5, 5, 10) and by 3 to 4 points in SPX.
+
+What this says, and what it does not:
+- Within-pass spread is small: at most 0.05 on probability and 5 points on shift. This is the spread of one prompt at low temperature, so it is a floor. The planner's real spread across different runs is not measured.
+- Fresh judgement disagrees with the stored probability in several places, by more than the within-pass spread: GOLD 20261205-154812 "Geopolitical escalation" is stored at 0.075 and the fresh passes say 0.35; GOLD 20261205-150339 "Central bank buying slows" is stored at 0.20 and the fresh passes say 0.10. These differences are the larger signal, and they bear on option B or C.
+- Five rate-limited attempts (HTTP 429) on key slots failed over and every pass still returned a reply. The call count may be above 15 because of these retries.
+- Scenario names were matched exactly; no scenario went unmatched.
+
+Next decision for the owner (not started): whether to measure the planner's own step (the replay the stored history cannot reproduce), or to move
+to option B or C given the disagreement above. No delivered number has changed.
+

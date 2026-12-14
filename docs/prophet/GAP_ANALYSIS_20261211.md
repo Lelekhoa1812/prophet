@@ -317,3 +317,10 @@ and the source text loaded). Confirm copy in a normal browser before relying on 
 
 Not built: the artifact side panel for images (charts stay inline), and the version menu for different missions (only runs in one mission are compared).
 
+## G2 measurement (2026-12-15): run, measured, not delivered
+
+Owner approved the 15-call run and chose the fresh-judgement unit. Result in `docs/prophet/JUDGEMENT_RUNS_SCOPE.md` ("Live run"): within-pass
+spread at most 0.05 on probability and 5 points on shift, but fresh judgement disagreed with a stored probability in two scenarios
+(stored 0.075 vs fresh 0.35; stored 0.20 vs fresh 0.10). The spread is a floor, measured at temperature 0.2 on one prompt. Option B or C
+still needs the owner's decision; no delivered number has changed.
+
