@@ -70,7 +70,7 @@ chats), 13 partial, 8 missing. The partial items with the most user value, in th
 - Notifications: only for the run on screen, and not for "could not start", stopped or interrupted.
 - Usage: no threshold warnings, and a spent token budget fails the call instead of pausing to ask.
 - Citations are URL-level; tools return no row ranges or passages to anchor.
-- Steering: one queued question in the browser only. Closed 2026-12-14: a note the planner has not read can be edited or withdrawn (API routes PATCH and DELETE on the note; a read note is refused with 409); the console shows Edit and Withdraw on it.
+- Steering: one queued question in the browser only. Closed 2026-12-14: a note the planner has not read can be edited or withdrawn (API routes PATCH and DELETE on the note; a read note is refused with 409); the console shows Edit and Withdraw on it. Browser-checked 2026-12-14 on a scratch paused run: edit saved, withdraw removed the note, a read note showed no controls, and the API refused a change or withdrawal of a read note (409).
 - Audit export: built 2026-12-11. The palette (Ctrl+K, "audit") downloads the last 24 hours, 7, 30 or 90 days, or the open question's events alone, as CSV. JSON stays an API option.
 - Notebook instructions: stored and used by the planner, with no screen to edit them.
 
