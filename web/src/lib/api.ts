@@ -316,6 +316,10 @@ export const api = {
   runNotes: (missionId: string) => req<{ notes: RunNote[] }>(`/api/missions/${missionId}/notes`),
   addRunNote: (missionId: string, text: string) =>
     req<RunNote>(`/api/missions/${missionId}/notes`, { method: "POST", body: JSON.stringify({ text }) }),
+  editRunNote: (missionId: string, noteId: number, text: string) =>
+    req<RunNote>(`/api/missions/${missionId}/notes/${noteId}`, { method: "PATCH", body: JSON.stringify({ text }) }),
+  withdrawRunNote: (missionId: string, noteId: number) =>
+    req<{ withdrawn: number }>(`/api/missions/${missionId}/notes/${noteId}`, { method: "DELETE" }),
   overview: (days = 30) => req<Overview>(`/api/stats/overview?days=${days}`),
   runUsage: (missionId: string) => req<RunUsage>(`/api/missions/${missionId}/usage`),
   prompts: () => req<{ prompts: SavedPrompt[] }>("/api/prompts"),

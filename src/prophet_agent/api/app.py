@@ -1085,6 +1085,44 @@ def create_app(service: MissionService) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(422, str(exc))
 
+    def _note_target(mission_id: str) -> dict:
+        """The run, if it still reads notes: working, or paused where Continue reads them. Otherwise 409."""
+        try:
+            mission = service.store.mission(mission_id)
+        except KeyError:
+            raise HTTPException(404, "no such answer")
+        from prophet_agent.api.service import RESUMABLE_AT_CHECKPOINT
+        if mission["status"] not in ("running", "queued", "created", *RESUMABLE_AT_CHECKPOINT):
+            raise HTTPException(409, "This run is not working any more, so a note cannot be changed.")
+        return mission
+
+    @app.patch("/api/missions/{mission_id}/notes/{note_id}")
+    def edit_note(mission_id: str, note_id: int, body: dict = Body(...)) -> dict:
+        """Changes the text of a note the planner has not read yet. A note already read is refused (409)."""
+        _note_target(mission_id)
+        from prophet_agent.runtime import notes
+        try:
+            return notes.update(service.store, mission_id, note_id, body.get("text"))
+        except KeyError:
+            raise HTTPException(404, "no such note")
+        except notes.NoteRead as exc:
+            raise HTTPException(409, str(exc))
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+
+    @app.delete("/api/missions/{mission_id}/notes/{note_id}")
+    def withdraw_note(mission_id: str, note_id: int) -> dict:
+        """Withdraws a note the planner has not read yet. A note already read is refused (409)."""
+        _note_target(mission_id)
+        from prophet_agent.runtime import notes
+        try:
+            notes.withdraw(service.store, mission_id, note_id)
+        except KeyError:
+            raise HTTPException(404, "no such note")
+        except notes.NoteRead as exc:
+            raise HTTPException(409, str(exc))
+        return {"withdrawn": note_id}
+
     @app.get("/api/missions/{mission_id}/usage")
     def mission_usage(mission_id: str) -> dict:
         """Model calls and tokens this run used, its sub-agents included, as the providers reported them. Runs from before

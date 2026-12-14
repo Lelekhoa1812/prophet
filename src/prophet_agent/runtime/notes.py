@@ -58,6 +58,42 @@ def add(store: Any, mission_id: str, text: str) -> dict:
     return _row(row)
 
 
+class NoteRead(ValueError):
+    """A note the planner has already read. Its text is part of a prompt that was sent, so it cannot change or go."""
+
+
+def _undelivered(store: Any, mission_id: str, note_id: int) -> None:
+    """Raises KeyError for a note this run does not hold, NoteRead for one the planner has read."""
+    row = store.conn.execute("SELECT delivered FROM run_notes WHERE id=? AND mission_id=?", (note_id, mission_id)).fetchone()
+    if row is None:
+        raise KeyError(note_id)
+    if row["delivered"] is not None:
+        raise NoteRead("the planner has already read this note, so it cannot be changed or withdrawn")
+
+
+def update(store: Any, mission_id: str, note_id: int, text: str) -> dict:
+    """Changes the text of a note the planner has not read yet. The same limits as add() apply."""
+    text = " ".join(str(text or "").split())
+    if len(text) < 2:
+        raise ValueError("a note needs some text")
+    if len(text) > NOTE_MAX_CHARS:
+        raise ValueError(f"a note is at most {NOTE_MAX_CHARS} characters")
+    _ensure(store)
+    with store.lock, store.conn:
+        _undelivered(store, mission_id, note_id)
+        store.conn.execute("UPDATE run_notes SET text=? WHERE id=? AND mission_id=?", (text, note_id, mission_id))
+        row = store.conn.execute("SELECT * FROM run_notes WHERE id=?", (note_id,)).fetchone()
+    return _row(row)
+
+
+def withdraw(store: Any, mission_id: str, note_id: int) -> None:
+    """Removes a note the planner has not read yet."""
+    _ensure(store)
+    with store.lock, store.conn:
+        _undelivered(store, mission_id, note_id)
+        store.conn.execute("DELETE FROM run_notes WHERE id=? AND mission_id=?", (note_id, mission_id))
+
+
 def _row(r: Any) -> dict:
     return {"id": r["id"], "ts": r["ts"], "text": r["text"], "delivered": r["delivered"]}
 

@@ -1,6 +1,6 @@
 import { AlertTriangle, Check, CheckCheck, ChevronRight, Copy, Download, FileText, Play, RotateCcw, SkipForward } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { api, datasetFileUrl, reproBundleUrl, sessionDataUrl, type AnsweredQuestion, type ArtifactRun, type DatasetRef, type Mission, type RunUsage as RunUsageT, type ToolInfo } from "../lib/api";
+import { api, datasetFileUrl, reproBundleUrl, sessionDataUrl, type AnsweredQuestion, type ArtifactRun, type DatasetRef, type Mission, type RunNote, type RunUsage as RunUsageT, type ToolInfo } from "../lib/api";
 import { errorMessage, formatDuration, plainAnswer, truncate } from "../lib/format";
 import { plainGoal } from "../lib/mentions";
 import { buildSteps, currentActivity, type StepView } from "../lib/steps";
@@ -18,6 +18,7 @@ import { CompareRuns } from "./CompareRuns";
 import { notifyDone } from "../lib/notify";
 import { readableStep } from "../lib/format";
 import { BUDGET_SPENT_CAUSE, BUDGET_SPENT_HINT, budgetSpent } from "../lib/budgetChoices";
+import { noteEditable, noteStatusLine } from "../lib/noteStatus";
 import { recordedModelOf, type SelectableModel } from "../lib/useModels";
 import { runTimeSentence, useRunTime } from "../lib/useRunTime";
 
@@ -323,6 +324,82 @@ function Decisions({ items }: { items: AnsweredQuestion[] }) {
         );
       })}
     </ul>
+  );
+}
+
+// A note the person sent to a run. While the planner has not read it, it can be edited or withdrawn (the API refuses both
+// once it has been read).
+function SentNote({ missionId, note, working, checkpoint, onChanged }: {
+  missionId: string; note: RunNote; working: boolean; checkpoint: boolean; onChanged: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(note.text);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const editable = noteEditable(note, working, checkpoint);
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.editRunNote(missionId, note.id, text.trim());
+      setEditing(false);
+      onChanged();
+    } catch (err) {
+      setError(errorMessage(err, "Couldn't change the note. Try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function withdraw() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.withdrawRunNote(missionId, note.id);
+      onChanged();
+    } catch (err) {
+      setError(errorMessage(err, "Couldn't withdraw the note. Try again."));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="grid w-full max-w-[88%] justify-items-end gap-0.5 sm:max-w-[80%]">
+      {editing ? (
+        <div className="grid w-full gap-2">
+          <textarea
+            aria-label="Edit note"
+            value={text}
+            maxLength={1000}
+            onChange={(e) => setText(e.target.value)}
+            className="w-full rounded-2xl border border-sand-2/30 bg-night-1 px-3 py-2 text-caption text-sand-0"
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => { setEditing(false); setText(note.text); setError(null); }} disabled={busy}>
+              Cancel
+            </Button>
+            <Button onClick={() => void save()} disabled={busy || text.trim().length < 2}>Save</Button>
+          </div>
+        </div>
+      ) : (
+        <div className="max-w-full rounded-3xl border border-sand-2/30 px-4 py-2 text-caption text-sand-0 [overflow-wrap:anywhere] whitespace-pre-wrap">
+          {note.text}
+        </div>
+      )}
+      <span className="text-micro text-sand-2">{noteStatusLine(note, working, checkpoint)}</span>
+      {editable && !editing && (
+        <div className="flex gap-3">
+          <button type="button" onClick={() => setEditing(true)} disabled={busy} className="text-micro text-sand-1 underline">
+            Edit
+          </button>
+          <button type="button" onClick={() => void withdraw()} disabled={busy} className="text-micro text-sand-1 underline">
+            Withdraw
+          </button>
+        </div>
+      )}
+      {error && <p role="alert" className="text-micro text-ember">{error}</p>}
+    </div>
   );
 }
 
@@ -644,14 +721,14 @@ export function Turn({
           )}
         </div>
         {(mission.notes ?? []).map((n) => (
-          <div key={n.id} className="grid max-w-[88%] justify-items-end gap-0.5 sm:max-w-[80%]">
-            <div className="max-w-full rounded-3xl border border-sand-2/30 px-4 py-2 text-caption text-sand-0 [overflow-wrap:anywhere] whitespace-pre-wrap">
-              {n.text}
-            </div>
-            <span className="text-micro text-sand-2">
-              {n.delivered ? "Note read by Prophet" : working ? "Note: Prophet reads it at its next step" : "Note: the run ended before reading it"}
-            </span>
-          </div>
+          <SentNote
+            key={n.id}
+            missionId={mission.id}
+            note={n}
+            working={working}
+            checkpoint={isCheckpoint(mission.status)}
+            onChanged={onAnswered}
+          />
         ))}
       </div>
 
