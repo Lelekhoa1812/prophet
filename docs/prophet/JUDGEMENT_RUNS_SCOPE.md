@@ -92,3 +92,8 @@ tool evidence, but not the prompt the planner saw. That prompt is built from the
 rendering, the memo and any notes sent mid-run, and none of those is stored as sent. Replaying the step would need the prompt
 captured in a future run (a runtime change that writes prompts to the ledger). That is an owner decision, not built.
 
+## Owner decisions (2026-12-15)
+
+- Direction: **C, record the spread and deliver one pass.** No delivered number changes. Not started: option C needs the extra judgement
+  calls on every mission, and the spend and frequency are not yet approved (decision 3 above). Until then, no extra calls are made.
+- Planner prompts: **not stored now.** The planner-step replay stays unmeasured (see the feasibility note above).

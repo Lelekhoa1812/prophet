@@ -92,3 +92,8 @@ Each phase is its own batch with its own gate. E1 needs no live search and can s
   and each of the 8 free backends alone), 3 repeats, which is 600 search calls if run live. Two arms may spend FreeRouter quota.
   It makes no search call. A live run is refused until the owner settles decisions 2 to 4 above.
 - Tests: `tests/prophet_agent/test_search_eval_plan.py` (7 pass with the gate: 4965 passed, corpus PASS).
+
+## Owner decision (2026-12-15)
+
+- E2 and E3 wait until the E1 labels exist. The owner writes the `good_answer_note` for each draft item and drops or replaces
+  the off-topic ones. No live search or model spend until then.

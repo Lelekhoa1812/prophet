@@ -324,3 +324,10 @@ spread at most 0.05 on probability and 5 points on shift, but fresh judgement di
 (stored 0.075 vs fresh 0.35; stored 0.20 vs fresh 0.10). The spread is a floor, measured at temperature 0.2 on one prompt. Option B or C
 still needs the owner's decision; no delivered number has changed.
 
+## Owner decisions on the open items (2026-12-15)
+
+- G2 (judgement weight): direction C, record the spread and deliver one pass. Spend and frequency not yet approved; not started.
+- Planner prompts: not stored now. The planner-step replay stays unmeasured.
+- Panel loop: keeps running, and each new round is reviewed and recorded as it lands. The review runs on turns when this session is
+  active. Unattended review would commit to main on a schedule, so it is not set up without a go-ahead.
+- E2/E3 search comparison: after the E1 labels. E1 labels are the owner's to write.
