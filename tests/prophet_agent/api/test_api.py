@@ -353,3 +353,31 @@ def test_clear_data_needs_the_phrase_and_export_carries_no_keys(tmp_path):
     service.store.set_status(running, "completed")
     assert client.post("/api/settings/clear-data", json={"confirm": "delete all data"}).status_code == 200
     assert client.get(f"/api/missions/{mid}").status_code == 404
+
+
+def _checkpointed(tmp_path, detail):
+    from prophet_agent.runtime.goal import GoalConfig
+    brain = ScriptedBrain([], [])
+    service = MissionService(tmp_path / "api.sqlite", lambda: brain, default_tools(), GoalConfig(max_iterations=1))
+    mid = service.store.create_mission("forecast", {})
+    service.store.set_status(mid, "checkpoint")
+    service.store.append_event(mid, "mission.checkpoint", {"which": "model_service", "detail": detail})
+    waits = []
+    service._wait_for_model_service = lambda mission_id, used: waits.append(used) or False
+    return service, mid, waits
+
+
+def test_a_spent_token_budget_stops_the_automatic_parts_and_waits_for_the_person(tmp_path):
+    """Cap pause (docs/prophet/CAP_PAUSE_SCOPE.md): every part would be refused before any call, so no automatic part starts."""
+    service, mid, waits = _checkpointed(tmp_path, "token budget used up: deepseek over budget (1d 1,000/1,000 tokens)")
+    assert service._next_part(mid) is None
+    assert waits == [], "the budget case does not even reach the outage wait"
+    stopped = [e for e in service.store.events(mid) if e["kind"] == "mission.auto_continue_stopped"]
+    assert stopped and "waiting for the person" in stopped[-1]["payload"]["reason"]
+
+
+def test_a_network_outage_still_waits_and_retries_automatically(tmp_path):
+    service, mid, waits = _checkpointed(tmp_path, "nim stream cut 4 times")
+    assert service._next_part(mid) is None      # the stub reports the mission left its checkpoint; the point is the wait ran
+    assert waits == [0], "an outage keeps the automatic retry path"
+    assert not any(e["kind"] == "mission.auto_continue_stopped" for e in service.store.events(mid))

@@ -71,3 +71,12 @@ shows runs hitting the cap often.
   are waiting.
 - A raised budget is spend. Mitigation: the question states the amount and the window, and the setting changes only on the
   person's answer.
+
+## Built (2026-12-14): option A, the stop and the wait
+
+- `api/service.py`, `_next_part`: when the newest checkpoint is `model_service` and its detail says "token budget used up", no
+  automatic part starts. The mission records `mission.auto_continue_stopped` ("the token budget is used up; waiting for the
+  person") and stays at its checkpoint. A network outage still takes the automatic retry path.
+- Tests: `tests/prophet_agent/api/test_api.py` (the budget stop, and the unchanged outage retry).
+- **Not built:** the structured "raise budget, switch model or stop" question. The person sees the checkpoint and the reason; they
+  continue or answer from there, as they do at any checkpoint. The question is the next step if the owner wants it.

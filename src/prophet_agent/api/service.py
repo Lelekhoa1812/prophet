@@ -745,6 +745,12 @@ class MissionService:
         mission = self.store.mission(mission_id)
         if mission["status"] not in RESUMABLE_AT_CHECKPOINT:
             return None
+        if self._budget_spent_checkpoint(mission_id):
+            # Owner's design (2026-11-27): a mission waits for the person when it cannot go on. A spent token budget is that case:
+            # every part would be refused before any call, so the next part waits for the person to raise the budget or switch.
+            self.store.append_event(mission_id, "mission.auto_continue_stopped",
+                                    {"reason": "the token budget is used up; waiting for the person"})
+            return None
         try:
             budget = self._sharing_budget(mission)
         except PolicyRefused as exc:
@@ -770,6 +776,14 @@ class MissionService:
         self.store.append_event(mission_id, "mission.auto_continue", {"part": budget["segment"] + 1,
                                                                       "automatic_parts_used": used + 1})
         return self._build_program(self.store.mission(mission_id))
+
+    def _budget_spent_checkpoint(self, mission_id: str) -> bool:
+        """True when the newest checkpoint was caused by a model budget that is used up (the transport's own words)."""
+        last = next((e for e in reversed(self.store.events(mission_id)) if e["kind"] == "mission.checkpoint"), None)
+        if last is None:
+            return False
+        payload = last.get("payload") or {}
+        return payload.get("which") == "model_service" and "token budget used up" in str(payload.get("detail") or "")
 
     def _wait_for_model_service(self, mission_id: str, used: int) -> bool:
         """When the part ended because the language model service failed, wait before the next automatic part, so a short

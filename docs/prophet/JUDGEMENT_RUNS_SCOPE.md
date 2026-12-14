@@ -40,3 +40,11 @@ A first. It costs three model calls per measured mission, runs off the delivered
 
 - The cap pause (`docs/prophet/CAP_PAUSE_SCOPE.md`): repeated runs raise token spend, so the budget gate matters here too.
 - The scenario warnings traced on 2026-12-14 (`docs/prophet/AGENT_PLATFORM_MISSION_18.md`): a spread in judgement shows up there first.
+
+## Harness (2026-12-14): dry run only
+
+- `scripts/judgement_spread.py --dry-run` lists the first stored missions whose newest scenario has judgement rows and counts the
+  calls a live measurement would make (5 missions, 3 passes each = 15 calls). It makes no model call.
+- A live run is refused without `--dry-run` until the owner approves the spend and the unit. The unit is still open: the planner's
+  scenario decision repeated from the stored history, which the live pass has to reproduce.
+- The pool is large: 222 stored missions have a scenario call, 218 with judgement rows.
