@@ -65,3 +65,33 @@ def test_a_row_span_the_landing_call_printed_passes_and_an_unprinted_one_is_flag
               "result": {"ok": True, "row_spans": ["aaaaaaaaaaaa:row[0]", "aaaaaaaaaaaa:row[1]"]}}
     assert pq.check_citation_spans([landed, _sf("the first rate, aaaaaaaaaaaa:row[1]")])["ok"] is True
     assert pq.check_citation_spans([landed, _sf("a later rate, aaaaaaaaaaaa:row[7]")])["ok"] is False
+
+
+def _landed():
+    return {"kind": "tool", "tool": "opendata_fetch", "args": {"dataset": "rates"}, "result": {
+        "ok": True, "row_spans": ["aaaaaaaaaaaa:row[0]", "aaaaaaaaaaaa:row[1]"],
+        "first_rows": [["2026-11-01", "4.10"], ["2026-12-01", "4.35"]],
+        "last_row_span": "aaaaaaaaaaaa:row[8]", "last_row": ["2027-07-01", "3,850.5"]}}
+
+
+def test_a_cited_row_that_holds_the_stated_figure_passes():
+    out = pq.check_row_values([_landed(), _sf("the rate was 4.35 in December, aaaaaaaaaaaa:row[1]")])
+    assert out["ok"] is True and out["severity"] == "warn"
+
+
+def test_a_cited_row_that_does_not_hold_the_stated_figure_is_flagged():
+    out = pq.check_row_values([_landed(), _sf("the rate was 4.60 in December, aaaaaaaaaaaa:row[1]")])
+    assert out["ok"] is False and "aaaaaaaaaaaa:row[1]" in out["detail"] and out["severity"] == "warn"
+
+
+def test_the_last_row_is_checked_too_and_thousands_separators_are_read():
+    assert pq.check_row_values([_landed(), _sf("the close was 3,850.5, aaaaaaaaaaaa:row[8]")])["ok"] is True
+    assert pq.check_row_values([_landed(), _sf("the close was 9,999, aaaaaaaaaaaa:row[8]")])["ok"] is False
+
+
+def test_a_row_the_tools_did_not_print_is_left_to_the_span_check():
+    assert pq.check_row_values([_landed(), _sf("the rate was 4.35, aaaaaaaaaaaa:row[7]")]) is None
+
+
+def test_a_row_citation_with_no_figure_in_its_evidence_is_not_read():
+    assert pq.check_row_values([_landed(), _sf("see the December row, aaaaaaaaaaaa:row[1]")]) is None

@@ -2992,6 +2992,58 @@ def check_citation_spans(history: Any) -> dict | None:
                   SPAN_SEVERITY)
 
 
+def _figures(text: str) -> set[float]:
+    return {float(n.replace(",", "")) for n in _NUMBER.findall(text)}
+
+
+def check_row_values(history: Any) -> dict | None:
+    """A row span a scenario cites must hold the figure its evidence states (roadmap item 8, row mapping R2).
+
+    Logic: the newest successful scenario_forecast; each row span in its evidence is looked up in the rows the landing calls
+    printed (row_spans with first_rows, last_row_span with last_row). A row whose figures the evidence states must contain one of
+    them; a row that was not printed is left to citation_span_exists. None when no cited row span was printed. Advisory (warn)."""
+    flat = _flatten(history)
+    sc = next((h for h in reversed(flat) if isinstance(_ok_result(h, "scenario_forecast"), dict)), None)
+    if sc is None:
+        return None
+    printed: dict[str, list] = {}
+    for h in flat:
+        if h.get("kind") != "tool" or not _ok_call(h):
+            continue
+        r = h.get("result")
+        if not isinstance(r, dict):
+            continue
+        for i, span in enumerate(r.get("row_spans") or []):
+            rows = r.get("first_rows") or []
+            if isinstance(span, str) and i < len(rows) and isinstance(rows[i], list):
+                printed[span] = rows[i]
+        last = r.get("last_row_span")
+        if isinstance(last, str) and isinstance(r.get("last_row"), list):
+            printed[last] = r["last_row"]
+    checked: list[str] = []
+    wrong: list[str] = []
+    for s in (sc.get("args") or {}).get("scenarios") or []:
+        if not isinstance(s, dict):
+            continue
+        text = str(s.get("evidence") or "")
+        for span in SPAN_TOKEN.findall(text):
+            if span not in printed or not span.split(":", 1)[1].startswith("row["):
+                continue
+            stated = _figures(SPAN_TOKEN.sub(" ", text))
+            if not stated:
+                continue
+            cells = {f for cell in printed[span] for f in _figures(str(cell))}
+            checked.append(span)
+            if not (stated & cells):
+                wrong.append(f"{span} ({str(s.get('name'))[:40]})")
+    if not checked:
+        return None
+    if not wrong:
+        return _check("row_values_match", True, f"{len(set(checked))} cited row(s) hold the figure their evidence states", SPAN_SEVERITY)
+    return _check("row_values_match", False,
+                  f"{len(wrong)} cited row(s) do not hold the figure their evidence states: {', '.join(wrong[:4])}. "
+                  "Cite the row that holds the figure, or state the figure the row prints", SPAN_SEVERITY)
+
 def check_model_probability(history: Any) -> dict | None:
     """Every scenario probability labelled 'model' in the standing scenario forecast comes from a successful, usable
     recession_probability call of this mission and equals its probability (Mission 11, M11-4).
@@ -3858,7 +3910,7 @@ def prediction_checks(history: Any, goal: str = "", answer: str = "") -> list[di
              lambda: check_market_probability(history), lambda: check_model_probability(history),
              lambda: check_scenario_label_consistent(history),
              lambda: check_scenario_sign_consistent(history),
-             lambda: check_citation_spans(history),
+             lambda: check_citation_spans(history), lambda: check_row_values(history),
              lambda: check_price_anchor(history, goal),
              lambda: check_combination_stated(answer, history), lambda: check_league_backtest_stated(answer, history),
              lambda: check_calibration_stated(answer, history), lambda: check_scenarios_traced(answer, history),

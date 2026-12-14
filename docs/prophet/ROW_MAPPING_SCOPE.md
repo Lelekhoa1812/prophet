@@ -47,3 +47,11 @@ derived, so a reader is not sent to a row that did not produce the figure.
 - **R2 not built, and blocked on a design call:** the citation check receives history, not the landed file's bytes, so it cannot look
   up a cited value's row yet. The choice is whether the check reads the file through the dataset store (the run's sandbox path) or the
   call that landed it stores the row index when it prints. The second is simpler and matches the current printed-row design.
+- **R2 built (2026-12-14), on printed rows, not the store.** I chose the printed rows over reading the store: the landing result
+  already prints its rows with their spans (`row_spans` with `first_rows`, `last_row_span` with `last_row`), so the check has the
+  row's content without the file, and no plumbing to the store is needed. `check_row_values` in
+  `prediction_quality.py` checks each cited row span in a scenario's evidence: the figures the evidence states must include one
+  the printed row holds (thousands separators read). A row the tools did not print is left to `citation_span_exists`. Advisory (warn).
+  Tests: 5 in `test_citation_span_check.py`. Gate: 4945 passed, corpus PASS.
+- R1 (`locate_row`) is not used by R2. It is for a cited value in a row that was never printed, which needs the file; that case is
+  still open.
