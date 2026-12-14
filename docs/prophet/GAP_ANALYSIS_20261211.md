@@ -229,8 +229,8 @@ Built 2026-12-14: `web/src/lib/artifactPreview.ts` (type choice, 200 KB note; 4 
 `web/src/components/Results.tsx`. Browser-checked on a scratch run: Markdown renders its heading, table and link and runs no
 inline script; a 300 KB text file shows exactly 200 KB with the note; a CSV shows as text.
 
-Not built: HTML (needs a sandboxed frame), the Code tab, the version menu, copy-as-image, and the side panel. The preview is
-inline under the row; the side panel follows once the inline preview has been used on real runs.
+Not built: the Code tab, the version menu, copy-as-image, and the side panel. The preview is inline under the row; the side
+panel follows once the inline preview has been used on real runs. HTML was built after this (see the HTML preview note below).
 
 ## Editable plan approval gate (roadmap item 5: scope, 2026-12-14)
 
@@ -258,3 +258,36 @@ model key this scratch home lacks; it uses the existing question-card path.
 
 Not built: plans for notebook follow-ups, plan versions, and a comparison of the plan against the final answer.
 
+## In-thread branches (roadmap item 19: scope, 2026-12-14)
+
+What exists: every notebook turn stores `parent_turn_id`, but it is always the last turn (`api/service.py`), so the notebook is a
+straight line. Fork (`POST /api/notebooks/{nid}/turns/{turn_id}/fork`) copies the notebook up to a turn into a new notebook, and
+Rewind exists too (`docs/prophet/fork_rewind_copy.md`). Follow-up context is built from every live turn in order
+(`notebooks.py`, the query ordered by `seq`).
+
+What in-thread branches would change: a new turn could start from any earlier turn, so a notebook has siblings and an active
+path. Follow-up context would have to read the active path, not all turns in order. That changes how every follow-up is
+answered, so it is a product change, not only a UI one.
+
+Options (for the owner to choose):
+- A. Build sibling arrows: a per-notebook current leaf, a sibling switcher, follow-up context from the active path.
+  Needs a migration of the notebook turn data and a test that old notebooks read the same.
+- B. Keep Fork and Rewind as the way to compare alternatives. Close item 19 as covered; no migration, no context change.
+
+Owner decision (2026-12-14): option B. Item 19 is closed as covered by Fork and Rewind. No notebook migration and no change to
+how follow-ups read earlier turns.
+
+## HTML preview (artifact preview, second slice, 2026-12-14)
+
+Built: `.html` and `.htm` run files preview as a page. The console fetches the file (up to 2 MB, with a note if it is larger)
+and shows it in an `iframe` with `srcDoc` and `sandbox=""`: no scripts run, and the page has no access to the console or the
+person's session. Browser-checked on a scratch file with a script: the heading and paragraph show, and the script's text does
+not appear. Why srcDoc: the artifact route sends files as attachments, so a frame that loads the route directly downloads
+instead of showing the page.
+
+## Reviewable personal memory (roadmap item 23: scope, not built, 2026-12-14)
+
+Roadmap: Low value for a forecasting tool; L effort (extraction, review UI, deletion semantics, planner integration). Not
+started. Notebook instructions (item 21, part) already exist: `notebooks.py` takes instructions and puts them into each turn's
+context. A notebook-scoped memory switch would need storage and planner wiring. Decision needed before any build: whether
+personal memory is wanted at all for this tool.

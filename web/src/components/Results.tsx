@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Download, File, FileImage, FileSpreadsheet, FileText } from "lucide-react";
 import { artifactUrl, type ArtifactFile, type ArtifactRun } from "../lib/api";
-import { clipNote, previewKind, TEXT_PREVIEW_LIMIT, type PreviewKind } from "../lib/artifactPreview";
+import { clipNote, HTML_PREVIEW_LIMIT, previewKind, TEXT_PREVIEW_LIMIT, type PreviewKind } from "../lib/artifactPreview";
 import { formatNumber, shortHash } from "../lib/format";
 import { formatBytes } from "../lib/utils";
 import { Markdown } from "./Markdown";
@@ -127,6 +127,7 @@ function FilePreview({ runId, file, type }: { runId: string; file: ArtifactFile;
   const [state, setState] = useState<{ status: "loading" } | { status: "ready"; text: string } | { status: "error" }>({
     status: "loading",
   });
+  const limit = type === "html" ? HTML_PREVIEW_LIMIT : TEXT_PREVIEW_LIMIT;
   useEffect(() => {
     let live = true;
     setState({ status: "loading" });
@@ -135,7 +136,7 @@ function FilePreview({ runId, file, type }: { runId: string; file: ArtifactFile;
         if (!res.ok) throw new Error(`status ${res.status}`);
         return res.blob();
       })
-      .then((blob) => blob.slice(0, TEXT_PREVIEW_LIMIT).text())
+      .then((blob) => blob.slice(0, limit).text())
       .then((text) => {
         if (live) setState({ status: "ready", text });
       })
@@ -145,11 +146,26 @@ function FilePreview({ runId, file, type }: { runId: string; file: ArtifactFile;
     return () => {
       live = false;
     };
-  }, [runId, file.path]);
-  const note = clipNote(file.bytes);
+  }, [runId, file.path, limit]);
+  const note = clipNote(file.bytes, limit);
   if (state.status === "loading") return <p className="text-sm text-sand-2">Loading preview…</p>;
   if (state.status === "error") {
     return <p className="text-sm text-sand-2">Could not load the preview. Download the file instead.</p>;
+  }
+  if (type === "html") {
+    // The page is given as its text, in a frame with no sandbox permissions: no scripts run, and it has no access to the
+    // console or the person's session. Its links open inside the frame.
+    return (
+      <div className="grid gap-2">
+        {note && <p className="text-caption text-sand-2">{note}</p>}
+        <iframe
+          title={`Preview of ${file.path.replace(/^out\//, "")}`}
+          srcDoc={state.text}
+          sandbox=""
+          className="h-96 w-full rounded-lg border border-sand-2/25 bg-white"
+        />
+      </div>
+    );
   }
   return (
     <div className="grid gap-2">

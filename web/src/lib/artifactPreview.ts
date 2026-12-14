@@ -2,8 +2,10 @@
 // Images are not in this list: a run's charts already appear inline as figures.
 
 export const TEXT_PREVIEW_LIMIT = 200 * 1024;
+// A page is cut mid-tag if it is shown partly, so HTML gets a larger limit.
+export const HTML_PREVIEW_LIMIT = 2 * 1024 * 1024;
 
-export type PreviewKind = "markdown" | "text" | "none";
+export type PreviewKind = "markdown" | "text" | "html" | "none";
 
 export function previewKind(path: string): PreviewKind {
   const dot = path.lastIndexOf(".");
@@ -11,6 +13,7 @@ export function previewKind(path: string): PreviewKind {
   const ext = path.slice(dot + 1).toLowerCase();
   if (ext === "md" || ext === "markdown") return "markdown";
   if (ext === "csv" || ext === "tsv" || ext === "txt") return "text";
+  if (ext === "html" || ext === "htm") return "html";
   return "none";
 }
 
