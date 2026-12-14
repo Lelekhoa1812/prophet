@@ -35,7 +35,8 @@ def test_only_usable_items_are_planned(tmp_path):
 
 def test_the_real_draft_plans_all_its_usable_items():
     items = search_eval.usable_items()
-    assert len(items) == 20
+    # 17 usable after the 2026-12-15 relevance rule dropped E1-02, E1-08 and E1-11 (see the draft's label_rule)
+    assert len(items) == 17
     assert all(i["gold_url"].startswith("http") for i in items)
 
 

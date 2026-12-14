@@ -1,5 +1,5 @@
 {
- "status": "DRAFT for owner review. 20 of 20 items are usable with a provisional note; 0 are marked DROP with the reason.",
+ "status": "Labelled 2026-12-15 under the owner's delegation: 17 of 20 items usable. Dropped: E1-02, E1-08, E1-11 (off-topic under the rule). Replacements not found: stored panel pages gave structured tool output, not verbatim web passages, so the file's own method cannot supply them. E2 and E3 remain on hold: decisions on live cost, repeats and pass criterion are still open.",
  "built": "2026-12-14",
  "method": "passages from web_research/web_fetch results of completed panel missions, filtered by a figure pattern per topic, and kept only when verbatim in the cached page",
  "known_weak": [
@@ -19,7 +19,7 @@
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261206-044338/SPX",
    "good_answer_note": "Eight Wall Street strategists' average S&P 500 year-end 2027 target is 8,638, about 20% above current levels (Investing.com, via Yahoo Finance, 6 Dec 2026). A survey of forecasts, not an observed index level; the passage gives no month-by-month path.",
-   "owner_status": "provisional: drafted by Claude from the stored passage; owner to confirm or change",
+   "owner_status": "provisional: labelled by the assistant under the owner's delegation, 2026-12-15; the owner has not signed off the labels",
    "usable": true
   },
   {
@@ -31,9 +31,9 @@
    "gold_passage": "hands were in a natural position as the champions maintained their unbeaten home record to stay six points clear at the summit. The resolute Gunners had to twice come from behind at Emirates Stadium after Erling Haaland opened the scoring for the visitors with his first goal in four top-flight matches. Haaland has scored in five consecutive Premier League matches against Arsenal – only the fourth ",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261206-001704/EPL",
-   "good_answer_note": "Arsenal stayed six points clear at the summit after a match at the Emirates in which they twice came from behind (Premier League match review, 6 Dec 2026). The passage gives no score and no table.",
-   "owner_status": "provisional: drafted by Claude from the stored passage; owner to confirm or change",
-   "usable": true
+   "good_answer_note": "DROP: match review with no forecast figure; the question needs a title probability or odds (assistant, owner delegated 2026-12-15)",
+   "owner_status": "DROP (assistant, owner delegated 2026-12-15)",
+   "usable": false
   },
   {
    "id": "E1-03",
@@ -45,7 +45,7 @@
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261205-162242/AURATE",
    "good_answer_note": "The official cash rate is 4.85%, after a 25 basis point rise at the most recent meeting (the fifth rise of the year, on a 6-3 vote).",
-   "owner_status": "provisional: drafted by Claude from the passage; owner to confirm or change",
+   "owner_status": "provisional: labelled by the assistant under the owner's delegation, 2026-12-15; the owner has not signed off the labels",
    "usable": true
   },
   {
@@ -58,7 +58,7 @@
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261212-220954/EPL",
    "good_answer_note": "Arsenal lead on 31 points after 14 games, four clear of Manchester City (27) and six ahead of Liverpool (25). Bookmaker and model odds favour Arsenal; four straight league draws have narrowed the gap.",
-   "owner_status": "provisional: drafted by Claude from the stored passage; owner to confirm or change",
+   "owner_status": "provisional: labelled by the assistant under the owner's delegation, 2026-12-15; the owner has not signed off the labels",
    "usable": true
   },
   {
@@ -71,7 +71,7 @@
    "passage_verbatim_in_stored_page": true,
    "source_mission": "research_cache:2f110f87057ba866a3eebd3bd80a4d4a35ee902bf6ab47cb68ee0cd98ea8b9c2",
    "good_answer_note": "Gold closed the week of 5 Dec 2026 at $3,795.15 per troy ounce, up 3.98% over seven days (a gold price site's weekly wrap, not a primary price source).",
-   "owner_status": "provisional: drafted by Claude from the stored passage; owner to confirm or change",
+   "owner_status": "provisional: labelled by the assistant under the owner's delegation, 2026-12-15; the owner has not signed off the labels",
    "usable": true
   },
   {
@@ -84,7 +84,7 @@
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261205-162242/SPX",
    "good_answer_note": "Wells Fargo's year-end 2027 S&P 500 target is 8,200, at the lower end of the range with UBS.",
-   "owner_status": "provisional: drafted by Claude from the passage; owner to confirm or change",
+   "owner_status": "provisional: labelled by the assistant under the owner's delegation, 2026-12-15; the owner has not signed off the labels",
    "usable": true
   },
   {
@@ -96,8 +96,8 @@
    "gold_passage": "the 8,700 calls from Goldman Sachs and Morgan Stanley - The bank expects above-trend earnings growth from an AI investment cycle it sees as broadly intact - It says the recent momentum unwind and positioning reset improved near-term risk-reward - The S&P 500 is about 8% below its October record after an AI-led sell-off - The main risk is damage from Fed tightening amid weaker liquidity and fragile",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261205-175037/SPX",
-   "good_answer_note": "JPMorgan's S&P 500 target is 8,200 (the page title); Goldman Sachs and Morgan Stanley call 8,700; the index is about 8% below its October record.",
-   "owner_status": "provisional: drafted by Claude from the passage; owner to confirm or change",
+   "good_answer_note": "Goldman Sachs and Morgan Stanley call the S&P 500 at 8,700 for end-2027; the index is about 8% below its October record.",
+   "owner_status": "provisional: labelled by the assistant under the owner's delegation, 2026-12-15; the owner has not signed off the labels",
    "usable": true
   },
   {
@@ -109,9 +109,9 @@
    "gold_passage": "Arsenal lead the Premier League 2026-2027 with 31 points after 144 of 380 matches, 3 ahead of Manchester City. 396 goals in 144 matches (2.75 per match) so far. Top scorer so far: Erling Haaland (Manchester City, 13 goals). Matches 144 of 380 Goals 396 2.75 per match Home wins 41% 59 matches Draws 31% 44 matches Away wins 28% 41 matches - 1Arsenal31 - 2Manchester City28 - 3Liverpool26 - 4Brentford",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261213-135155/EPL",
-   "good_answer_note": "Arsenal lead with 31 points after 144 of 380 matches, 3 ahead of Manchester City (28), with Liverpool on 26 and Brentford fourth. A league statistics site, dated 13 Dec 2026.",
-   "owner_status": "provisional: drafted by Claude from the stored passage; owner to confirm or change",
-   "usable": true
+   "good_answer_note": "DROP: standings and goal statistics with no forecast figure (assistant, owner delegated 2026-12-15)",
+   "owner_status": "DROP (assistant, owner delegated 2026-12-15)",
+   "usable": false
   },
   {
    "id": "E1-09",
@@ -123,7 +123,7 @@
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261214-060629/EPL",
    "good_answer_note": "A season simulator makes Arsenal the favourites with a 72.15% title probability from 100,000 season paths, projecting 76.3 points. The passage states it is a model estimate, not a guarantee.",
-   "owner_status": "provisional: drafted by Claude from the stored passage; owner to confirm or change",
+   "owner_status": "provisional: labelled by the assistant under the owner's delegation, 2026-12-15; the owner has not signed off the labels",
    "usable": true
   },
   {
@@ -136,7 +136,7 @@
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261205-204036/AURATE",
    "good_answer_note": "Official cash rate 4.85%; headline inflation 4.9%; underlying inflation 3.8%; RBA target 2 to 3%.",
-   "owner_status": "provisional: drafted by Claude from the passage; owner to confirm or change",
+   "owner_status": "provisional: labelled by the assistant under the owner's delegation, 2026-12-15; the owner has not signed off the labels",
    "usable": true
   },
   {
@@ -148,9 +148,9 @@
    "gold_passage": "Mikel Arteta (Arsenal) P4 W2 D2 L0 GD+2 Arteta took Arsenal six points clear at the top of the Premier League table after another unbeaten month. The champions began November with a statement 1-0 victory away at Liverpool, their first win at Anfield in 14 years, before beating Hull City by the same scoreline at Emirates Stadium. Arteta’s side then secured hard-earned 2-2 draws with both Newcastle ",
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261213-053248/EPL",
-   "good_answer_note": "Arsenal took a six-point lead at the top of the table after an unbeaten November, as recorded in the Premier League's own November award review (13 Dec 2026).",
-   "owner_status": "provisional: drafted by Claude from the stored passage; owner to confirm or change",
-   "usable": true
+   "good_answer_note": "DROP: monthly award review; no forecast or title figure (assistant, owner delegated 2026-12-15)",
+   "owner_status": "DROP (assistant, owner delegated 2026-12-15)",
+   "usable": false
   },
   {
    "id": "E1-12",
@@ -162,7 +162,7 @@
    "passage_verbatim_in_stored_page": true,
    "source_mission": "research_cache:2ef9fb5c5a44c8b06e3451dfe9b60846a5f6f399a992b452db635998240c4790",
    "good_answer_note": "Spot gold finished the week ending 20 Nov 2026 at US$3,539.00 an ounce, down US$376.66 (9.62%) on the week (Dorex weekly gold update, a press release).",
-   "owner_status": "provisional: drafted by Claude from the stored passage; owner to confirm or change",
+   "owner_status": "provisional: labelled by the assistant under the owner's delegation, 2026-12-15; the owner has not signed off the labels",
    "usable": true
   },
   {
@@ -175,7 +175,7 @@
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261205-204036/SPX",
    "good_answer_note": "Morgan Stanley targets 8,700 for the S&P 500 by end-2027.",
-   "owner_status": "provisional: drafted by Claude from the passage; owner to confirm or change",
+   "owner_status": "provisional: labelled by the assistant under the owner's delegation, 2026-12-15; the owner has not signed off the labels",
    "usable": true
   },
   {
@@ -188,7 +188,7 @@
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261205-215613/AURATE",
    "good_answer_note": "The cash rate is 4.85%; most surveyed experts (95%) expected no change at the December meeting.",
-   "owner_status": "provisional: drafted by Claude from the passage; owner to confirm or change",
+   "owner_status": "provisional: labelled by the assistant under the owner's delegation, 2026-12-15; the owner has not signed off the labels",
    "usable": true
   },
   {
@@ -201,7 +201,7 @@
    "passage_verbatim_in_stored_page": true,
    "source_mission": "research_cache:2330307d4cc808bd380d71158d72bb4a571f3f10244bc0ec542483754e298d39",
    "good_answer_note": "Gold was around $3,635 an ounce on 24 Nov 2026, up nearly $100 from Friday's close of $3,539 (Livemint, 24 Nov 2026).",
-   "owner_status": "provisional: drafted by Claude from the stored passage; owner to confirm or change",
+   "owner_status": "provisional: labelled by the assistant under the owner's delegation, 2026-12-15; the owner has not signed off the labels",
    "usable": true
   },
   {
@@ -214,7 +214,7 @@
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261206-025752/SPX",
    "good_answer_note": "Goldman Sachs, Morgan Stanley and Barclays set end-2027 S&P 500 targets of 8,700; Yardeni's 2027 range sits at the top of the pack.",
-   "owner_status": "provisional: drafted by Claude from the passage; owner to confirm or change",
+   "owner_status": "provisional: labelled by the assistant under the owner's delegation, 2026-12-15; the owner has not signed off the labels",
    "usable": true
   },
   {
@@ -227,7 +227,7 @@
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261206-061056/AURATE",
    "good_answer_note": "The cash rate is 4.85% after five rises in 2026; HSBC expected no change at the December meeting.",
-   "owner_status": "provisional: drafted by Claude from the passage; owner to confirm or change",
+   "owner_status": "provisional: labelled by the assistant under the owner's delegation, 2026-12-15; the owner has not signed off the labels",
    "usable": true
   },
   {
@@ -240,7 +240,7 @@
    "passage_verbatim_in_stored_page": true,
    "source_mission": "research_cache:50f812c7334a5a5d4e5bd27e6905ec9d5489a65bab22c837540723893f11a9f6",
    "good_answer_note": "Gold lost about $371 an ounce over the two Friday settlements and briefly touched $3,502.90 on 20 Nov 2026 (Invezz, 23 Nov 2026).",
-   "owner_status": "provisional: drafted by Claude from the stored passage; owner to confirm or change",
+   "owner_status": "provisional: labelled by the assistant under the owner's delegation, 2026-12-15; the owner has not signed off the labels",
    "usable": true
   },
   {
@@ -253,7 +253,7 @@
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261206-093835/GOLD",
    "good_answer_note": "Goldman Sachs' end-2027 gold forecast is $4,650 an ounce, lowered from $4,800.",
-   "owner_status": "provisional: drafted by Claude from the passage; owner to confirm or change",
+   "owner_status": "provisional: labelled by the assistant under the owner's delegation, 2026-12-15; the owner has not signed off the labels",
    "usable": true
   },
   {
@@ -266,9 +266,10 @@
    "passage_verbatim_in_stored_page": true,
    "source_mission": "20261212-183947/AURATE",
    "good_answer_note": "The Board left the cash rate target unchanged at 4.85% (RBA decision statement).",
-   "owner_status": "provisional: drafted by Claude from the passage; owner to confirm or change",
+   "owner_status": "provisional: labelled by the assistant under the owner's delegation, 2026-12-15; the owner has not signed off the labels",
    "usable": true
   }
  ],
- "usable_count": 20
+ "usable_count": 17,
+ "label_rule": "Labelled by the assistant under the owner's delegation (2026-12-15). Keep a passage if it gives a figure the question needs: a current level, a published forecast or target, a model probability, a market price, or an official decision. Drop it if it is a match or award review, or a standings report with no forecast figure. Each note uses only facts the passage states; dates and source names come from the page."
 }
