@@ -2278,6 +2278,36 @@
    "blocking": [],
    "unsupported": [],
    "delivered": []
+  },
+  "20261214-134248/AURATE": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-134248/EPL": {
+   "stored": "met",
+   "blocking": [
+    "league_backtest_stated"
+   ],
+   "unsupported": [
+    "2027-05-23"
+   ],
+   "delivered": []
+  },
+  "20261214-134248/GOLD": {
+   "stored": "met",
+   "blocking": [],
+   "unsupported": [],
+   "delivered": []
+  },
+  "20261214-134248/SPX": {
+   "stored": "met",
+   "blocking": [
+    "market_stated"
+   ],
+   "unsupported": [],
+   "delivered": []
   }
  }
 }

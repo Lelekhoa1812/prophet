@@ -1871,3 +1871,14 @@ AXION SharePoint was not consulted.
   wording is live, not the policy_rate searches. AURATE, EPL and SPX had no sizing brief this round (checked in their
   stored steps), so the policy_rate searches are still untested. AURATE verified in 31 minutes.
 - Verdicts added. AXION SharePoint was not consulted.
+
+## Round 134248: 4 of 4 verified; first AURATE round with policy_rate size briefs
+
+- Round 20261214-134248 on df5225b: AURATE 69, EPL 16, GOLD 40, SPX 26 minutes, all done_verified; round 69.3 minutes.
+- AURATE had five "Driver sizes for" briefs, three with the two-page wording ("at most two pages"). This is the first AURATE
+  mission to run the policy_rate size searches. EPL, GOLD and SPX had none.
+- The size searches did not yield a sized page for every family. The stored steps show searches returning mostly Wikipedia
+  and unrelated pages, and at least one brief ended "not sized" (no RBA/BIS/IMF paper printing an output-gap coefficient for
+  the cash rate). The count of families that did get a sized page was not checked. One round is not a measurement; keep
+  counting AURATE partials and sizing outcomes over the next rounds.
+- Verdicts added (4) with `corpus_check --add-new`. AXION SharePoint was not consulted.
