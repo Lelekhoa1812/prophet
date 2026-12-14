@@ -1,6 +1,7 @@
 # Passage-level citations: scope (roadmap item 8)
 
-Status: scoped 2026-12-14. Not built. Each phase needs the owner's approval of its decisions before code.
+Status: scoped 2026-12-14. Phase 1 (page passages) built 2026-12-14; Phases 2 and 3 not built. Decisions 1 and 2 chosen by the owner
+(paragraph; keep page text). Each later phase needs its own approval before code.
 AXION SharePoint was not consulted.
 
 ## What exists today
@@ -23,11 +24,14 @@ rows or cells used in a table. Glean's deep-linked citations and the Anthropic C
 
 ## Proposed phases
 
-**Phase 1: spans from the tools (data only, no UI, no answer change).**
-- `fetch.py`: keep the extracted text as paragraphs with a stable id (paragraph index plus a short hash). Store it with the page.
-- Series and table tools: return the row range (first and last row index, dates) for each value they report.
+**Phase 1: spans from the tools (data only, no UI, no answer change). Built for page passages.**
+- Built: each passage from `web_fetch` (with queries), `find_in_page` and `web_research` carries `span` =
+  `<first 12 characters of the page sha256>:<start>-<end>`, the exact range of the stored page text (`with_spans` in
+  `research/passages.py`). Passages are paragraph-aware windows, and tests check every span is an exact slice of the text.
+- Not built: row ranges for tables. Series and table values still come back without row ranges.
+- Page text: already stored in the research cache with its sha256; passages are paragraph windows over it (no new storage).
+- Series and table tools: still to return the row range (first and last row index, dates) for each value they report.
 - Replay: old stored results have no spans and stay valid; a span is only required for new results.
-- Tests: spans round-trip through the stored result; old results still load.
 - Gate: `scripts/check.sh`. No corpus verdict should change, because no check reads spans yet.
 
 **Phase 2: answers cite a span (advisory first).**

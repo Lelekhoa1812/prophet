@@ -350,3 +350,15 @@ def select_passages(page, queries: list[str], k: int = 4, *, size: int = 700, ov
         if head:
             chosen.append({"text": head, "score": 0.0, "start": 0, "reason": "head"})
     return chosen
+
+
+def with_spans(passages: list[dict], sha256: str) -> list[dict]:
+    """Each passage with a citation span, ``<first 12 characters of the page sha256>:<start>-<end>``: the exact character range
+    of the stored page text that the passage is. A citation given as a span can be checked against the stored page (roadmap
+    item 8, Phase 1). Without a page hash the span is None, so nothing is cited that cannot be found again."""
+    out: list[dict] = []
+    for p in passages:
+        start = int(p["start"])
+        end = int(p["end"]) if "end" in p else start + len(p["text"])
+        out.append({**p, "end": end, "span": f"{sha256[:12]}:{start}-{end}" if sha256 else None})
+    return out

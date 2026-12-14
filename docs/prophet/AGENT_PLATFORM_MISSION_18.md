@@ -1944,3 +1944,9 @@ AXION SharePoint was not consulted.
   (5 tests in `web/tests/finish-notice.test.ts`). A run that starts and finishes between two checks is missed; a
   could-not-start notice is not built. Web-only batch: `tsc`, the web tests and `vite build` pass; not browser-verified.
   AXION SharePoint was not consulted.
+- Roadmap item 8, passage citations: scoped in `docs/prophet/PASSAGE_CITATIONS_SCOPE.md`. Owner chose paragraphs and to keep page
+  text. Phase 1 (page passages) built: each passage carries a span, the page sha256 prefix and the exact character range
+  (`with_spans`, `research/passages.py`; 6 tests in `tests/prophet_agent/test_passage_spans.py`). Table row ranges are not built;
+  Phases 2 and 3 (citations checked against spans, and reader links) need their own approval. AXION SharePoint was not consulted.
+- Panel round 20261214-152906 (sha 4fcacb0, 49.5 min): AURATE, EPL, GOLD and SPX all `met`, with no blocking or unsupported checks
+  in the corpus. Verdicts recorded with `corpus_check --add-new`; the corpus test passes (17). Nothing in this round needs a fix.

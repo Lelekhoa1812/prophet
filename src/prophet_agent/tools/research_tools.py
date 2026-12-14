@@ -28,7 +28,7 @@ from typing import Any
 
 from prophet_agent.research.events import dated_events, iso_day
 from prophet_agent.research.fetch import HTML_MEDIA, Page, fetch_page, looks_like_data_table, stored_page
-from prophet_agent.research.passages import best_passages, select_passages, stated_date
+from prophet_agent.research.passages import best_passages, select_passages, stated_date, with_spans
 from prophet_agent.research.primary import (REGIONAL_FAMILIES, detect_family, family_names, is_us_grid_query,
                                             is_us_region, registry_pages, resolve_family)
 from prophet_agent.research.rank import credibility, host_of, parse_date, rank_hits, rank_report
@@ -418,7 +418,7 @@ def web_fetch_tool(args: Any, _key: str) -> dict:
         return out
     if queries:
         passages = select_passages(page, queries, k=4)
-        out["passages"] = passages
+        out["passages"] = with_spans(passages, page.sha256)
         return out
     out["text"] = page.text[:max_chars]
     out["text_truncated"] = len(page.text) > max_chars
@@ -483,10 +483,11 @@ def find_in_page_tool(args: Any, _key: str) -> dict:
     else:
         passages = _regex_passages(text, pattern)
         mode = "regex"
+    passages = with_spans(passages, cached.get("sha256") or "")
     tables = cached.get("tables") or []
     out: dict[str, Any] = {"ok": True, "url": url, "in_cache": True, "mode": mode, "final_url": cached.get("final_url"),
                            "title": cached.get("title") or "", "fetched_at": cached.get("fetched_at") or "",
-                           "chars": len(text), "passages": passages, "table_count": len(tables),
+                           "chars": len(text), "sha256": cached.get("sha256") or "", "passages": passages, "table_count": len(tables),
                            "tables": _table_view(tables)}
     if not passages:
         out["note"] = ("no passage matches in the cached page. Try other words or a regex; "
@@ -606,7 +607,7 @@ def web_research_tool(args: Any, _key: str) -> dict:
             sources.append(source)
             data_files.append(url)
             continue
-        passages = select_passages(page, scoped, k=per_page, rerank=_reranker() if premium else None)
+        passages = with_spans(select_passages(page, scoped, k=per_page, rerank=_reranker() if premium else None), page.sha256)
         date, date_source = _date_of(page, hit)
         source = {"origin": origin, "url": url, "final_url": page.final_url,
                   "title": page.title or (hit.title if hit else name), "date": date, "date_source": date_source,
