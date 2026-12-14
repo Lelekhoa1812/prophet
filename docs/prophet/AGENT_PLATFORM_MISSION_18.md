@@ -1924,3 +1924,8 @@ AXION SharePoint was not consulted.
   3 tests). The client (`web/src/lib/api.ts`, `useNotebook.ts`) sends its version and keeps the backoff from `pollDelay.ts`. The
   database reads per poll are the same: a change feed would need a `touch` wherever a source or turn changes. `tsc`, the four
   web test files and `vite build` pass. Not browser-verified. AXION SharePoint was not consulted.
+- Roadmap item 21, notebook standing instructions: the API already stored them and gave them to the analyst on every question
+  (`notebooks.py` context); the web app had no editor. Added `InstructionsPanel` in the notebook view, saved through the
+  existing PATCH. Checked in the browser on the dev server (dev home, a test notebook): typed, saved, the status line read
+  "Saved", the text survived a reload. Tests: `test_notebook_version.py` (4 tests, including the round trip and the analyst
+  context). Not built: planner-side memory switch (the roadmap's "notebook-scoped memory"). AXION SharePoint was not consulted.

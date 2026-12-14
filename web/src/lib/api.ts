@@ -409,7 +409,7 @@ export const api = {
       body: file,
       headers: { "Content-Type": "application/octet-stream", "X-File-Name": encodeURIComponent(file.name) },
     }),
-  patchNotebook: (nid: string, body: { title?: string; pinned?: boolean; archived?: boolean }) =>
+  patchNotebook: (nid: string, body: { title?: string; instructions?: string; pinned?: boolean; archived?: boolean }) =>
     req<NotebookRow>(`/api/notebooks/${nid}`, { method: "PATCH", body: JSON.stringify(body) }),
   deleteNotebook: (nid: string) => req<{ id: string }>(`/api/notebooks/${nid}`, { method: "DELETE" }),
   notebookSharing: (nid: string) => req<NotebookSharing>(`/api/notebooks/${nid}/sharing`),

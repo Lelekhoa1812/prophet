@@ -17,6 +17,7 @@ import { plainGoal } from "../lib/mentions";
 import { askNotifyPermission } from "../lib/notify";
 import { onInsert } from "../lib/insert";
 import { ImagePreview, isImagePath } from "./Results";
+import { InstructionsPanel } from "./InstructionsPanel";
 import { SharingPanel } from "./SharingPanel";
 import { SourcesPanel } from "./SourcesPanel";
 import { SideRequests } from "./SideRequests";
@@ -416,6 +417,7 @@ export function NotebookView({
             </ul>
           )}
 
+          <InstructionsPanel key={notebookId} notebookId={notebookId} initial={notebook.instructions} />
           <SharingPanel notebookId={notebookId} />
 
           {manage && hasFiles && (
