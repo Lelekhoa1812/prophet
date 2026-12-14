@@ -85,3 +85,10 @@ What this says, and what it does not:
 Next decision for the owner (not started): whether to measure the planner's own step (the replay the stored history cannot reproduce), or to move
 to option B or C given the disagreement above. No delivered number has changed.
 
+## Planner-step replay: feasibility checked (2026-12-15)
+
+Not possible from stored data. A corpus mission keeps each planner decision (`steps`: the plan's chosen action and arguments) and the
+tool evidence, but not the prompt the planner saw. That prompt is built from the goal, the live context at the time, the evidence
+rendering, the memo and any notes sent mid-run, and none of those is stored as sent. Replaying the step would need the prompt
+captured in a future run (a runtime change that writes prompts to the ledger). That is an owner decision, not built.
+
