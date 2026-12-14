@@ -1,3 +1,4 @@
+import type { BudgetChoice } from "./budgetChoices";
 export type EventRow = { seq: number; kind: string; payload: Record<string, unknown>; ts: number };
 
 export type StepRow = { idx: number; name: string; status: string; output: any };
@@ -60,6 +61,8 @@ export type Mission = {
   questions: OpenQuestion[];
   answered_questions: AnsweredQuestion[];
   datasets: DatasetRef[];
+  // The choices offered at a checkpoint whose token budget is used up; empty for every other stop.
+  budget_choices?: BudgetChoice[];
 };
 
 // A panel backtest's summary, and one page of its entities (best model and MASE per model). Measured on saved history.

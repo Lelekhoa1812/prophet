@@ -17,6 +17,7 @@ import { FollowUps } from "./FollowUps";
 import { CompareRuns } from "./CompareRuns";
 import { notifyDone } from "../lib/notify";
 import { readableStep } from "../lib/format";
+import { BUDGET_SPENT_CAUSE, BUDGET_SPENT_HINT, budgetSpent } from "../lib/budgetChoices";
 import { recordedModelOf, type SelectableModel } from "../lib/useModels";
 import { runTimeSentence, useRunTime } from "../lib/useRunTime";
 
@@ -373,8 +374,11 @@ function CheckpointCard({ mission, onChanged, models }: { mission: Mission; onCh
   const reason = mission.outcome?.reasons.find((r) => r.which === which);
   const current = recordedModelOf(mission.budget);
   // Every cause has its own words. "model_service" used to read as the tool-call allowance, hiding a provider failure.
+  const spent = budgetSpent(mission.budget_choices);
   const cause =
-    which === "max_seconds"
+    spent
+      ? BUDGET_SPENT_CAUSE
+      : which === "max_seconds"
       ? "This part of the work used its time allowance."
       : which === "max_tool_calls"
         ? "This part of the work used its tool-call allowance."
@@ -405,6 +409,7 @@ function CheckpointCard({ mission, onChanged, models }: { mission: Mission; onCh
       <p className="text-caption text-sand-1">
         {cause} Every step so far is kept. Continue to let Prophet keep going, or answer now with what it has found.
       </p>
+      {spent && <p className="text-caption text-sand-1">{BUDGET_SPENT_HINT}</p>}
       {reason?.detail && (
         <>
           {providerHint(reason.detail) && <p className="text-caption text-sand-1">{providerHint(reason.detail)}</p>}
@@ -441,7 +446,7 @@ function CheckpointCard({ mission, onChanged, models }: { mission: Mission; onCh
           {busy === "answer" ? <Spinner /> : <CheckCheck aria-hidden="true" className="size-4" />}
           Answer now
         </Button>
-        {which === "model_service" && models && models.some((m) => m.id !== current) && (
+        {(which === "model_service" || spent) && models && models.some((m) => m.id !== current) && (
           <label className="inline-flex items-center gap-1.5 text-caption text-sand-1">
             <span className="sr-only">Continue on another model; every step so far is kept</span>
             <select

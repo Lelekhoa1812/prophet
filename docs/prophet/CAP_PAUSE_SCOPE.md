@@ -81,6 +81,10 @@ shows runs hitting the cap often.
 - Structured choices (`api/service.py`, `BUDGET_CHOICES`): a budget-spent checkpoint's snapshot carries `budget_choices`:
   `raise_budget` (change the model's budget in Settings, then continue), `switch_model` (continue_mission with another model),
   `answer_now` and `leave`. Other stops carry none. Each id maps to an action that already exists.
-- **Not built:** the web console does not yet render these choices (it shows the checkpoint reason and the existing buttons).
-  The choices arrive in the snapshot for the console to show. The question is not put to the person through the question queue,
-  because that needs a running tool call; a spent budget is a checkpoint, not a question.
+- Console (`web/src/components/Turn.tsx`, `CheckpointCard`; wording in `web/src/lib/budgetChoices.ts`): a budget-spent checkpoint
+  says the model's token budget is used up, tells the person to raise it in Settings then Continue, and shows the
+  "Continue with another model" menu. Continue and Answer now are unchanged. Web tests and the production build pass; the
+  checkpoint has not been looked at in a running browser.
+- **Not built:** the question is not put to the person through the question queue, because that needs a running tool call; a
+  spent budget is a checkpoint, not a question. Raising the budget stays a Settings action, not a button, because it is a
+  spend decision.
