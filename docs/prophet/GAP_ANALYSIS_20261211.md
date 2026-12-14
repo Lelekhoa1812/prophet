@@ -149,3 +149,8 @@ panel in the notebook view, 2026-12-14). SharePoint was not consulted for this p
 
 Round 20261211-222220 on 35e75a4: 3 of 4; GOLD's partial is the two rows above (scan dates, write-up figures).
 SharePoint was not consulted for this pass.
+
+## Open after 2026-12-14: SPX round 20261214-172927
+
+A delivered answer fails blocking checks (`market_stated`, `scenario_label_consistent`, `scenario_depth`) on the delivery path,
+and the run is recorded `done_verified`. The cause is not yet traced. See the mission log entry for that round.

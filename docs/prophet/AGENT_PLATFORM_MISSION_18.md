@@ -1978,3 +1978,10 @@ AXION SharePoint was not consulted.
   corpus verdict carries the blocking check `market_stated`: its market_benchmark read was not stated in the answer. The answer lists VIX
   as left out of the driver table and gives no implied-volatility figure, so the check is right to flag it. Recorded as the corpus
   stores it; not fixed here. This is an open answer-quality finding for the owner to decide on.
+- SPX round 20261214-172927 diagnosis (2026-12-14, read-only): the answer does not state the VIX implied volatility the mission read
+  (23.25%, CBOE, 2026-12-11), so `market_stated` is right to flag it. The repair (`add_market_sentence`) would add the figure, and the
+  check passes after it. But the delivered text does not contain the repair. Run now on the delivery-path checks, the stored text also
+  fails `scenario_label_consistent` and `scenario_depth`, which the corpus does not report because it runs on the model's text without
+  the appended blocks. The round's record says `done_verified` with no contract failures. Why the live run reported it so is NOT traced.
+  Next step: replay the lead's finish path on this mission's stored evidence and find which checks it ran and in what order. Open defect
+  candidate: a delivered answer that fails blocking checks while its status is met.
