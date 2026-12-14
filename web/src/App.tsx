@@ -24,6 +24,8 @@ import { CommandPalette } from "./components/CommandPalette";
 import { ShortcutSheet } from "./components/ShortcutSheet";
 import { QuickAnswerToggle } from "./components/QuickAnswerToggle";
 import { TemporaryToggle } from "./components/TemporaryToggle";
+import { ToolsToggle } from "./components/ToolsToggle";
+import { OFF_TOOLS_KEY, parseOffTools } from "./lib/offTools";
 import { plainGoal } from "./lib/mentions";
 import { askNotifyPermission } from "./lib/notify";
 import { useFinishNotices } from "./lib/useFinishNotices";
@@ -364,11 +366,18 @@ export default function App() {
     sessionStorage.setItem("prophet.temporary", on ? "1" : "0");
   };
 
+  // Tools turned off for the next forecast. Kept for this browser session, like the temporary switch.
+  const [offTools, setOffToolsState] = useState<string[]>(() => parseOffTools(sessionStorage.getItem(OFF_TOOLS_KEY)));
+  const setOffTools = (list: string[]) => {
+    setOffToolsState(list);
+    sessionStorage.setItem(OFF_TOOLS_KEY, JSON.stringify(list));
+  };
+
   const start = async (goal: string, datasetIds: string[] = [], modelId?: string) => {
     askNotifyPermission();
     setSending(true);
     try {
-      const { id } = await api.createMission(goal, datasetIds, modelId ?? model?.id, temporary);
+      const { id } = await api.createMission(goal, datasetIds, modelId ?? model?.id, temporary, offTools);
       stick.current = true;
       setSelectedNotebookId(null);
       setSelectedId(id);
@@ -764,6 +773,7 @@ export default function App() {
                   <>
                     <TemporaryToggle on={temporary} onChange={setTemporary} />
                     <QuickAnswerToggle on={quickAnswer} onChange={setQuickAnswer} disabled={attachments.length > 0} />
+                    <ToolsToggle off={offTools} onChange={setOffTools} disabled={quickAnswer} />
                     <ComposerControls
                       models={catalog.selectable}
                       catalogStatus={catalog.status}

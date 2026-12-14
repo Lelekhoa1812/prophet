@@ -196,13 +196,18 @@ Design, chosen by Prophet: a person can turn tools off for one answer when the q
 to a turned-off tool before it is recorded: the function never runs, no ledger row is written, and the program receives
 "turned off for this answer, so it was not run". The default is an empty list, so no existing answer changes.
 
-Built: `runtime/runner.py` `denied_tools` and the check in `Runtime.call`; `service.create(denied_tools=...)`; the request field.
+Built: `runtime/runner.py` `denied_tools` and the check in `Runtime.call`; `service.create(denied_tools=...)`; the request field; the console control.
 Tests: `tests/prophet_agent/test_tool_deny.py` (6 pass).
 
 Not built, and recorded here so it is not mistaken for done:
 - Closed 2026-12-14: the planner's tool list leaves out a turned-off tool (the goal program filters the set it is given; a
   test checks it), so the planner does not try it.
-- No console control to choose the tools; no approval step for a side-effecting call (no tool here has a side effect beyond
+- Closed 2026-12-14, console control: the composer's "Tools" control (`web/src/components/ToolsToggle.tsx`) lists the user-facing
+  tools; unchecked tools are sent as `denied_tools` with the next new forecast, and the choice is kept for the browser session.
+  Disabled while quick answer is on, since quick answers use a different route. Checked: 17 tools listed; unchecking one shows
+  "Tools off: 1" and stores it; the request body is covered by `web/tests/create-mission-body.test.ts`. A live send was not done:
+  this scratch home has no model key, so the console stops before it sends.
+- No approval step for a side-effecting call (no tool here has a side effect beyond
   network fetches and sandbox files, so no approval was needed for this slice).
 
 ## Artifact preview (roadmap item 18: scope, 2026-12-14)
