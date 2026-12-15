@@ -175,11 +175,11 @@ function RunUsage({ missionId }: { missionId: string }) {
   const cost = costLine(usage.cost);
   return (
     <>
-      <span className="tabular-nums" title={`Tokens as each provider reported them (read ${usage.prompt_tokens.toLocaleString()}, written ${usage.completion_tokens.toLocaleString()})\n${detail}`}>
+      <span className="whitespace-nowrap tabular-nums" title={`Tokens as each provider reported them (read ${usage.prompt_tokens.toLocaleString()}, written ${usage.completion_tokens.toLocaleString()})\n${detail}`}>
         · {usage.calls} model call{usage.calls === 1 ? "" : "s"}, {compactTokens(tokens)} tokens
       </span>
       {cost && (
-        <span className="tabular-nums" title={cost.title}>
+        <span className="whitespace-nowrap tabular-nums" title={cost.title}>
           {" "}· {cost.text}
         </span>
       )}
@@ -224,7 +224,7 @@ function AnswerActions({ text, seconds, missionId, html }: { text: string; secon
     }
   }
   return (
-    <div className="-mt-1 flex items-center gap-1 text-caption text-sand-2">
+    <div className="-mt-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-caption text-sand-2">
       <button
         type="button"
         onClick={() => void copy()}
@@ -239,7 +239,7 @@ function AnswerActions({ text, seconds, missionId, html }: { text: string; secon
           Couldn't copy. Select the text and copy it instead.
         </span>
       )}
-      {seconds >= 1 && <span className="tabular-nums">Took {seconds < 60 ? `${Math.round(seconds)}s` : `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s`}</span>}
+      {seconds >= 1 && <span className="whitespace-nowrap tabular-nums">Took {seconds < 60 ? `${Math.round(seconds)}s` : `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s`}</span>}
       {missionId && <RunUsage missionId={missionId} />}
     </div>
   );
