@@ -189,7 +189,7 @@ class MissionService:
 
     def create(self, goal: str, budget: dict | None = None, dataset_ids: list[str] | None = None,
                model: str | None = None, temporary: bool = False, denied_tools: list[str] | None = None,
-               plan_first: bool = False) -> str:
+               plan_first: bool = False, approve_actions: bool = False) -> str:
         from prophet_agent.runtime.capabilities import expand_selections
         goal = expand_selections(goal, self.tools)
         from prophet_agent.runtime.commands import parse_command, mission_brief
@@ -216,6 +216,8 @@ class MissionService:
             budget["denied_tools"] = sorted(set(denied_tools))     # turned off for this answer: each call is refused
         if plan_first:
             budget["plan_first"] = True         # a plan is written and the person approves it before the first tool runs
+        if approve_actions:
+            budget["approve_actions"] = True    # each tool that saves or sends waits for the person's approval before it runs
         from prophet_agent.runtime.capabilities import selected_capabilities
         if any(p.kind in ("skill", "tool") for p in mentions.parse(goal)):
             budget["capability_selections"] = selected_capabilities(goal, self.tools)

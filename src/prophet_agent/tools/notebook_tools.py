@@ -71,4 +71,4 @@ def observe(result: dict) -> dict:
 
 
 def save_table_tool(binding: NotebookBinding | None = None) -> Tool:
-    return Tool("save_table", make_save(binding), idempotent=True, observe=observe)
+    return Tool("save_table", make_save(binding), idempotent=True, observe=observe, effect="saves")

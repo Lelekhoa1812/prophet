@@ -1,0 +1,307 @@
+{
+ "surface": "web",
+ "start": "idle",
+ "states": [
+  {
+   "id": "idle",
+   "kind": "idle",
+   "visible": "Composer ready: 'Ask a question or a forecast'",
+   "announcement": "",
+   "actions": [
+    "send"
+   ],
+   "transitions": [
+    {
+     "on": "send",
+     "to": "thinking"
+    },
+    {
+     "on": "open_interrupted_run",
+     "to": "interrupted"
+    }
+   ]
+  },
+  {
+   "id": "thinking",
+   "kind": "thinking",
+   "visible": "Prophet is planning, with the elapsed time shown",
+   "announcement": "Prophet started working on your question.",
+   "live": "polite",
+   "actions": [
+    "stop"
+   ],
+   "transitions": [
+    {
+     "on": "stop",
+     "to": "cancelled",
+     "cancels_server": true
+    },
+    {
+     "on": "step",
+     "to": "tool_running"
+    },
+    {
+     "on": "draft",
+     "to": "streaming"
+    },
+    {
+     "on": "waiting_user",
+     "to": "awaiting_answer"
+    },
+    {
+     "on": "failed",
+     "to": "error"
+    },
+    {
+     "on": "lost_contact",
+     "to": "offline"
+    },
+    {
+     "on": "server_restarted",
+     "to": "interrupted"
+    }
+   ]
+  },
+  {
+   "id": "tool_running",
+   "kind": "tool_running",
+   "visible": "Card naming the step, for example 'Searching public sources' or 'Running the forecast'",
+   "announcement": "Prophet is running a step.",
+   "live": "polite",
+   "actions": [
+    "stop"
+   ],
+   "transitions": [
+    {
+     "on": "stop",
+     "to": "cancelled",
+     "cancels_server": true
+    },
+    {
+     "on": "draft",
+     "to": "streaming"
+    },
+    {
+     "on": "waiting_user",
+     "to": "awaiting_answer"
+    },
+    {
+     "on": "failed",
+     "to": "error"
+    },
+    {
+     "on": "allowance",
+     "to": "rate_limited"
+    },
+    {
+     "on": "lost_contact",
+     "to": "offline"
+    },
+    {
+     "on": "needs_approval",
+     "to": "awaiting_approval"
+    }
+   ]
+  },
+  {
+   "id": "streaming",
+   "kind": "streaming",
+   "visible": "Draft text growing in a reserved block, marked not yet checked",
+   "announcement": "Prophet is writing the answer.",
+   "live": "polite",
+   "actions": [
+    "stop"
+   ],
+   "transitions": [
+    {
+     "on": "stop",
+     "to": "cancelled",
+     "cancels_server": true
+    },
+    {
+     "on": "completed",
+     "to": "done"
+    },
+    {
+     "on": "failed",
+     "to": "error"
+    },
+    {
+     "on": "allowance",
+     "to": "rate_limited"
+    },
+    {
+     "on": "lost_contact",
+     "to": "offline"
+    }
+   ]
+  },
+  {
+   "id": "awaiting_answer",
+   "kind": "awaiting_answer",
+   "visible": "Question card asking the person to choose an option, with the options named",
+   "announcement": "Prophet needs your answer to continue.",
+   "live": "assertive",
+   "actions": [
+    "answer",
+    "skip"
+   ],
+   "transitions": [
+    {
+     "on": "answer",
+     "to": "thinking"
+    },
+    {
+     "on": "stop",
+     "to": "cancelled",
+     "cancels_server": true
+    }
+   ]
+  },
+  {
+   "id": "error",
+   "kind": "error",
+   "visible": "What failed, whether the draft was kept, and the next step",
+   "announcement": "Prophet stopped before this question finished.",
+   "live": "assertive",
+   "actions": [
+    "retry"
+   ],
+   "no_retry_reason": "Shown when the run cannot continue; the answer so far is kept",
+   "transitions": [
+    {
+     "on": "retry",
+     "to": "thinking"
+    }
+   ]
+  },
+  {
+   "id": "rate_limited",
+   "kind": "rate_limited",
+   "visible": "Prophet stopped at its allowance: every finished step is kept, with Continue (more work) and Answer now (from what it has found)",
+   "announcement": "Prophet stopped at its allowance.",
+   "live": "polite",
+   "actions": [
+    "retry",
+    "answer_now"
+   ],
+   "transitions": [
+    {
+     "on": "retry",
+     "to": "thinking"
+    },
+    {
+     "on": "answer_now",
+     "to": "done"
+    }
+   ],
+   "retry_after": true
+  },
+  {
+   "id": "offline",
+   "kind": "offline",
+   "visible": "Connection lost; the question is kept and the run is checked again",
+   "announcement": "Connection lost. Prophet will check again.",
+   "live": "polite",
+   "actions": [
+    "retry"
+   ],
+   "transitions": [
+    {
+     "on": "retry",
+     "to": "thinking"
+    },
+    {
+     "on": "reconnected",
+     "to": "thinking"
+    }
+   ]
+  },
+  {
+   "id": "cancelled",
+   "kind": "cancelled",
+   "visible": "The partial answer, marked as stopped, and what had finished",
+   "announcement": "You stopped this question.",
+   "live": "polite",
+   "actions": [
+    "edit_and_ask_again"
+   ],
+   "transitions": [
+    {
+     "on": "edit_and_ask_again",
+     "to": "thinking"
+    }
+   ]
+  },
+  {
+   "id": "done",
+   "kind": "done",
+   "visible": "The checked answer with its sources, figures and any not verified",
+   "announcement": "Prophet finished this question.",
+   "live": "polite",
+   "actions": [
+    "copy",
+    "retry",
+    "feedback",
+    "share"
+   ],
+   "transitions": [
+    {
+     "on": "retry",
+     "to": "thinking"
+    },
+    {
+     "on": "send",
+     "to": "thinking"
+    }
+   ]
+  },
+  {
+   "id": "interrupted",
+   "kind": "interrupted",
+   "visible": "The run was interrupted: finished steps are kept and Resume continues from the last one, without repeating them",
+   "announcement": "Prophet was interrupted. You can resume from the last finished step.",
+   "live": "polite",
+   "actions": [
+    "resume"
+   ],
+   "transitions": [
+    {
+     "on": "resume",
+     "to": "thinking"
+    }
+   ]
+  },
+  {
+   "id": "awaiting_approval",
+   "kind": "awaiting_approval",
+   "visible": "Approval card naming the step, its arguments in words, and what it saves or sends outside this answer, with Approve and Reject",
+   "announcement": "Prophet needs your approval to save or send something.",
+   "live": "assertive",
+   "actions": [
+    "approve",
+    "reject"
+   ],
+   "shows": [
+    "tool",
+    "arguments",
+    "consequence"
+   ],
+   "transitions": [
+    {
+     "on": "approve",
+     "to": "tool_running"
+    },
+    {
+     "on": "reject",
+     "to": "thinking"
+    },
+    {
+     "on": "stop",
+     "to": "cancelled",
+     "cancels_server": true
+    }
+   ]
+  }
+ ]
+}

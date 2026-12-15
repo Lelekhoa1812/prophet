@@ -82,6 +82,39 @@ def denied_tools(store, mission_id: str) -> frozenset:
     return frozenset(str(n) for n in names) if isinstance(names, list) else frozenset()
 
 
+# What a tool can change outside the answer, declared once so the approval gate and the wording the person reads agree.
+# "saves": something the person sees outside this answer (a notebook table). "sends": text from this answer goes to a service
+# outside this machine. When the mission asks for approval, a tool with an effect waits for the person before it runs.
+EFFECTS = ("saves", "sends")
+EFFECT_TEXT = {
+    "saves": "It saves something you will see outside this answer.",
+    "sends": "It sends text from this answer to a service outside this machine.",
+}
+APPROVAL_HEADER = "Approval"           # the question's header (12 characters at most); answers are keyed by it
+APPROVE = "Approve"
+
+
+def approval_required(store, mission_id: str) -> bool:
+    """True when the person asked to approve each action that has an effect (budget "approve_actions"). Off by default, so
+    the panel loop and every run without the option are unchanged."""
+    budget = store.mission(mission_id).get("budget") or {}
+    return bool(budget.get("approve_actions"))
+
+
+def approval_payload(tool: "Tool", args: dict) -> dict:
+    """The question the person answers before the tool runs: what it is, the arguments in words, and what it changes."""
+    shown = "; ".join(f"{k}: {str(v)[:200]}" for k, v in sorted(args.items())) or "no arguments"
+    text = (f"Prophet wants to run {tool.title or tool.name}.\n{shown[:600]}\n\n{EFFECT_TEXT[tool.effect]}\n\n"
+            "Approve it, or reject it so the answer continues without it?")
+    return {"questions": [{
+        "question": text,
+        "header": APPROVAL_HEADER,
+        "multiSelect": False,
+        "options": [{"label": APPROVE, "description": "Run it as shown."},
+                    {"label": "Reject", "description": "Do not run it. The answer continues without it."}],
+    }]}
+
+
 @dataclass(frozen=True)
 class Tool:
     name: str
@@ -92,6 +125,11 @@ class Tool:
     activity: str = ""                 # present-tense phrase for a running step, e.g. "Forecasting the series"
     observe: Callable[[Any], Any] | None = None   # compact view of a result for the planner; the ledger keeps the full one
     context: Callable[[], str] | None = None      # live text the planner sees each turn (e.g. the workspace index); not stored
+    effect: str = ""                              # "" (reads only), or one of EFFECTS: see the comment above
+
+    def __post_init__(self):
+        if self.effect and self.effect not in EFFECTS:
+            raise ValueError(f"tool {self.name!r} declares an unknown effect {self.effect!r}; use one of {EFFECTS}")
 
 
 def _json_key(key: Any, path: str) -> str:
@@ -226,6 +264,13 @@ class Ctx:
             # Refused before anything is recorded: the call never ran, so nothing is left to replay or to mark as unknown.
             raise ArgumentRejected(f"{tool.name} is turned off for this answer, so it was not run. Use another tool, or say "
                                    "in the answer what it could not check.")
+        if tool.effect and approval_required(self.store, self.mission_id):
+            # Asked before anything is recorded, so a rejected call leaves no record to replay. An answer already given is read
+            # back by ask(), so a resumed run does not ask again.
+            answers = self.ask(approval_payload(tool, args))
+            if str((answers or {}).get(APPROVAL_HEADER, "")) != APPROVE:
+                raise ArgumentRejected(f"the person did not approve {tool.title or tool.name}, so it was not run. Continue "
+                                       "without it, and say in the answer what it would have checked.")
         self._guard_budget()
         self._guard_time()
         self.store.tool_start(self.mission_id, self.step_idx, tool.name, args, key, lane=self.lane)

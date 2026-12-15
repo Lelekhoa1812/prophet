@@ -150,6 +150,7 @@ class MissionIn(BaseModel):
     temporary: bool = False      # kept out of the history and search, deleted TEMPORARY_HOURS after it ends
     denied_tools: list[str] = Field(default_factory=list, max_length=60)   # tools turned off for this answer
     plan_first: bool = False     # write a plan and wait for the person's approval before the first tool runs
+    approve_actions: bool = False  # each tool that saves or sends waits for the person's approval before it runs
 
 
 class MissionPatch(BaseModel):
@@ -395,7 +396,7 @@ def create_app(service: MissionService) -> FastAPI:
         try:
             mission_id = service.create(_checked_goal(body.goal), dataset_ids=body.dataset_ids, model=body.model,
                                         temporary=body.temporary, denied_tools=body.denied_tools,
-                                        plan_first=body.plan_first)
+                                        plan_first=body.plan_first, approve_actions=body.approve_actions)
         except KeyError:
             raise HTTPException(422, "one of the uploaded files no longer exists; upload it again")
         except ValueError as exc:

@@ -69,8 +69,8 @@ def _rank_passages(args: dict, _key: str) -> dict[str, Any]:
 def jev_tool_pairs() -> list[tuple[Tool, dict]]:
     if not enabled():
         return []
-    return [(Tool("jev_check_claims", _check_claims, idempotent=True), CHECK_CLAIMS_SPEC),
-            (Tool("jev_rank_passages", _rank_passages, idempotent=True), RANK_PASSAGES_SPEC)]
+    return [(Tool("jev_check_claims", _check_claims, idempotent=True, effect="sends"), CHECK_CLAIMS_SPEC),
+            (Tool("jev_rank_passages", _rank_passages, idempotent=True, effect="sends"), RANK_PASSAGES_SPEC)]
 
 
 CHECK_CLAIMS_SPEC = {
