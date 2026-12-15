@@ -16,6 +16,7 @@ import { AnswerFeedback } from "./AnswerFeedback";
 import { FollowUps } from "./FollowUps";
 import { CompareRuns } from "./CompareRuns";
 import { notifyDone } from "../lib/notify";
+import { announcementFor } from "../lib/announce";
 import { readableStep } from "../lib/format";
 import { BUDGET_SPENT_CAUSE, BUDGET_SPENT_HINT, budgetSpent } from "../lib/budgetChoices";
 import { noteEditable, noteStatusLine } from "../lib/noteStatus";
@@ -741,22 +742,16 @@ export function Turn({
   useEffect(() => {
     const prev = seen.current;
     seen.current = { status: mission.status, answered: text !== "", writing: draft !== "" };
-    if (!prev) return;
-    if (mission.status === "waiting_user" && prev.status !== "waiting_user") {
-      setAnnounce("Prophet needs your answer.");
-      notifyDone("Prophet needs your answer", plainGoal(mission.goal));
-    }
-    else if (isCheckpoint(mission.status) && !isCheckpoint(prev.status)) setAnnounce("Paused at a checkpoint. Continue or answer now.");
-    else if (draft !== "" && !prev.writing) setAnnounce("Writing the answer.");
-    else if ((mission.status === "failed" || mission.status === "outcome_unknown") && prev.status !== mission.status) {
-      setAnnounce("Prophet couldn't finish.");
-      notifyDone("Prophet couldn't finish", plainGoal(mission.goal));
-    }
-    else if (text !== "" && !prev.answered) {
-      setAnnounce("Answer ready.");
-      notifyDone("Answer ready", plainGoal(mission.goal));
-    }
-  }, [mission.status, text, draft]);
+    const said = announcementFor(prev, {
+      status: mission.status,
+      answered: text !== "",
+      writing: draft !== "",
+      stoppedKept: answer?.kept === "draft" ? "draft" : answer?.kept === "complete" ? "complete" : null,
+    }, isCheckpoint);
+    if (!said) return;
+    setAnnounce(said.text);
+    if (said.notify) notifyDone(said.notify, plainGoal(mission.goal));
+  }, [mission.status, text, draft, answer?.kept]);
 
   return (
     <article className="grid gap-5" aria-label="Question and answer">
