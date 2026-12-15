@@ -69,7 +69,7 @@ export function AnswerFeedback({
 
   return (
     <div className="grid gap-2">
-      <div role="group" aria-label="Rate this answer" className="flex items-center gap-0.5">
+      <div role="group" aria-label="Rate this answer" className="flex flex-wrap items-center gap-x-0.5 gap-y-1">
         <IconButton
           label={current?.rating === "up" ? "You rated this helpful (press to clear)" : "Helpful"}
           aria-pressed={current?.rating === "up"}

@@ -401,7 +401,7 @@ export function Composer({
           )}
         </div>
 
-        {footer && <div className="flex min-w-0 items-center justify-end gap-1 px-1 pb-0.5">{footer}</div>}
+        {footer && <div className="flex min-w-0 flex-wrap items-center justify-end gap-1 px-1 pb-0.5">{footer}</div>}
       </div>
       <div className="flex min-h-5 flex-wrap items-baseline justify-between gap-x-4 px-4 text-caption text-sand-2">
         <p className="min-w-0" role={error ? "alert" : undefined}>
