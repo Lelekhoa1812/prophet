@@ -18,6 +18,7 @@ from .opendata_tools import (DOWNLOAD_OPEN_DATA_SPEC, DOWNLOAD_WEB_DATA_SPEC, LI
                              LiveMounts, OpenDataContext, download_market_prices_tool, download_open_data_tool,
                              download_web_data_tool, list_sources_tool, live_sandbox_tool)
 from .research_tools import tools as research_tool_pairs
+from .jev_tools import jev_tool_pairs
 from .source_table_tools import source_table_tools
 from .report_tool import FORECAST_REPORT_SPEC, forecast_report_tool
 from .market_benchmark_tool import MARKET_BENCHMARK_SPEC, market_benchmark_tool
@@ -75,6 +76,8 @@ def default_tools(datasets: dict[str, Path] | None = None, binding: NotebookBind
         "risk_regime": (risk_regime_tool(), RISK_REGIME_SPEC),
     }
     for tool, spec in research_tool_pairs():
+        specs[tool.name] = (tool, spec)
+    for tool, spec in jev_tool_pairs():     # empty unless PROPHET_JEV_TOOLS=1 and a key is set: a default mission never sees them
         specs[tool.name] = (tool, spec)
     if binding is not None:
         specs["save_table"] = (save_table_tool(binding), SAVE_TABLE_SPEC)

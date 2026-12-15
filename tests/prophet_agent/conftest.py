@@ -44,3 +44,9 @@ def no_freerouter_research(monkeypatch):
     """FreeRouter's search, reader and rerank (research/freerouter.py) read the real key from .env. No test reaches them: the
     tools are switched off unless a test switches them on with a fake transport."""
     monkeypatch.setenv("PROPHET_FREEROUTER_TOOLS", "0")
+
+@pytest.fixture(autouse=True)
+def no_jev(monkeypatch):
+    """Jev (jev/client.py) reads the real key from .env. No test reaches it: the client is switched off unless a test switches it
+    on with a fake transport."""
+    monkeypatch.setenv("PROPHET_JEV_TOOLS", "0")
