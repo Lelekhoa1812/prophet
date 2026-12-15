@@ -4,14 +4,76 @@
     {
       "name": "prophet-api",
       "runtimeExecutable": "sh",
-      "runtimeArgs": ["-c", "PYTHONPATH=src .venv/bin/python -m prophet_agent.api"],
+      "runtimeArgs": [
+        "-c",
+        "PYTHONPATH=src .venv/bin/python -m prophet_agent.api"
+      ],
       "port": 8010
     },
     {
       "name": "prophet-web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "web", "run", "dev"],
+      "runtimeArgs": [
+        "--prefix",
+        "web",
+        "run",
+        "dev"
+      ],
       "port": 5173
+    },
+    {
+      "name": "prophet-api-dev",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "PROPHET_HOME=/private/tmp/claude-502/-Users-liamle--claude-spares-spare-5LyMxF/5af5835b-0cb5-4423-893d-602635329dd4/scratchpad/prophet_home PROPHET_API_PORT=8011 PYTHONPATH=src .venv/bin/python -m prophet_agent.api"
+      ],
+      "port": 8011
+    },
+    {
+      "name": "prophet-web-dev",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "PROPHET_API_URL=http://127.0.0.1:8011 npm --prefix web run dev -- --port 5174 --strictPort"
+      ],
+      "port": 5174
+    },
+    {
+      "name": "prophet-api-m17",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "PROPHET_HOME=/private/tmp/claude-502/-Users-liamle-Downloads-prophet/d9554380-fbbc-446b-ba3e-8f239ec6f970/scratchpad/m17_home PROPHET_API_PORT=8012 PYTHONPATH=src .venv/bin/python -m prophet_agent.api"
+      ],
+      "port": 8012
+    },
+    {
+      "name": "prophet-web-m17",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "PROPHET_API_URL=http://127.0.0.1:8012 npm --prefix web run dev -- --port 5175 --strictPort"
+      ],
+      "port": 5175
+    },
+    {
+      "name": "prophet-api-chat",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "PROPHET_DB=/private/tmp/claude-502/s/020331838791/scratchpad/chat.sqlite PROPHET_API_PORT=8013 PYTHONPATH=src .venv/bin/python -m prophet_agent.api"
+      ],
+      "port": 8013
+    },
+    {
+      "name": "prophet-web-chat",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "PROPHET_API_URL=http://127.0.0.1:8013 npm --prefix web run dev -- --port 5176 --strictPort"
+      ],
+      "port": 5176
     }
   ]
 }
