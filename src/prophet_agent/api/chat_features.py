@@ -267,15 +267,31 @@ def _when(ts: Any) -> str:
         return ""
 
 
-def mission_markdown(store: Any, mission_id: str) -> tuple[str, str]:
-    """A quick forecast as Markdown: the question, the answer and the files, with their sha256. Returns (filename, text)."""
+def mission_markdown(store: Any, mission_id: str, models: list[dict] | None = None) -> tuple[str, str]:
+    """A quick forecast as Markdown: the question, the answer, the models that ran it, the files, with their sha256.
+    ``models`` is the run's usage per model (usage ledger ``by_model``); model ids are as the provider reported them."""
     m = store.mission(mission_id)
     title = m.get("title") or m.get("goal") or "Forecast"
     lines = [f"# {title}", "", f"_Asked {_when(m.get('created'))}; status: {m.get('status')}._", "",
              "## Question", "", m.get("goal") or "", "", "## Answer", "", _answer_text(m.get("answer")) or "_No answer yet._"]
+    lines += _model_lines(models or [])
     lines += _file_lines(store, mission_id)
     lines += _flag_lines(store, mission_id)
     return _filename(title), "\n".join(lines).rstrip() + "\n"
+
+
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+
+def _model_lines(models: list[dict]) -> list[str]:
+    """Which models answered this run, with their call and token counts. A run that made no model call has no section."""
+    if not models:
+        return []
+    return ["", "## Models", ""] + [
+        f"- {m.get('provider') or 'provider unknown'} / {m.get('model')}: {_plural(m.get('calls', 0), 'call')}, "
+        f"{m.get('prompt_tokens', 0)} prompt and {m.get('completion_tokens', 0)} completion tokens"
+        for m in models]
 
 
 def _file_lines(store: Any, mission_id: str) -> list[str]:
@@ -605,7 +621,7 @@ AUDIT_MAX_ROWS = 50_000
 
 
 def audit_events(store: Any, since: float | None = None, until: float | None = None, mission_id: str | None = None,
-                 kinds: list[str] | None = None, limit: int = AUDIT_MAX_ROWS) -> list[dict]:
+                 kinds: list[str] | None = None, limit: int = AUDIT_MAX_ROWS, model_calls: list[dict] | None = None) -> list[dict]:
     where, args = [], []
     if since is not None:
         where.append("e.ts >= ?"); args.append(float(since))
@@ -628,7 +644,28 @@ def audit_events(store: Any, since: float | None = None, until: float | None = N
             payload = r["payload_json"]
         out.append({"ts": r["ts"], "at": _iso(r["ts"]), "mission_id": r["mission_id"], "notebook_id": r["notebook_id"],
                     "seq": r["seq"], "kind": r["kind"], "payload": payload})
+    if model_calls and (not kinds or "model_call" in kinds):
+        out += _call_rows(store, model_calls)
+        out.sort(key=lambda x: (x["ts"], x["mission_id"] or "", x["seq"] or 0))
+        out = out[:max(1, min(int(limit), AUDIT_MAX_ROWS))]
     return out
+
+
+def _call_rows(store: Any, calls: list[dict]) -> list[dict]:
+    """One audit row per model call (kind ``model_call``): the provider, the model id as reported, and the tokens. A call
+    carries no event sequence number; its notebook is read from its run."""
+    ids = sorted({c["mission_id"] for c in calls if c.get("mission_id")})
+    notebooks: dict[str, str | None] = {}
+    if ids:
+        with store.lock:
+            for mid, nb in store.conn.execute(
+                    f"SELECT id, notebook_id FROM missions WHERE id IN ({','.join('?' * len(ids))})", ids).fetchall():
+                notebooks[mid] = nb
+    return [{"ts": c["ts"], "at": _iso(c["ts"]), "mission_id": c.get("mission_id"),
+             "notebook_id": notebooks.get(c.get("mission_id") or ""), "seq": None, "kind": "model_call",
+             "payload": {"provider": c.get("provider"), "model": c.get("model"),
+                         "prompt_tokens": c.get("prompt_tokens", 0), "completion_tokens": c.get("completion_tokens", 0)}}
+            for c in calls]
 
 
 def _iso(ts: Any) -> str:

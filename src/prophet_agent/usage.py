@@ -153,6 +153,23 @@ class UsageLedger:
                 "completion_tokens": sum(m["completion_tokens"] for m in by_model),
                 "by_model": by_model}
 
+    def calls_between(self, since: float | None = None, until: float | None = None, mission_id: str | None = None,
+                      limit: int = 10_000) -> list[dict]:
+        """Single model calls in a time window (since inclusive, until exclusive), each with its run, oldest first."""
+        where, args = [], []
+        if since is not None:
+            where.append("ts >= ?"); args.append(float(since))
+        if until is not None:
+            where.append("ts < ?"); args.append(float(until))
+        if mission_id:
+            where.append("mission_id = ?"); args.append(mission_id)
+        sql = ("SELECT ts, provider, model, prompt_tokens, completion_tokens, mission_id FROM calls"
+               + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY ts, id LIMIT ?")
+        with self._db() as db:
+            rows = db.execute(sql, (*args, max(1, int(limit)))).fetchall()
+        return [{"ts": r[0], "provider": r[1], "model": r[2], "prompt_tokens": r[3], "completion_tokens": r[4],
+                 "mission_id": r[5]} for r in rows]
+
     def prices(self) -> dict[str, dict]:
         """The owner's price for each model that has one: currency, input and output price per million tokens."""
         with self._db() as db:

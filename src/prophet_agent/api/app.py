@@ -1026,7 +1026,8 @@ def create_app(service: MissionService) -> FastAPI:
         """The event log between two Unix times (since inclusive, until exclusive), as a JSON or CSV download."""
         if format not in ("json", "csv"):
             raise HTTPException(422, "format must be json or csv")
-        rows = chat.audit_events(service.store, since, until, mission_id, kind, limit)
+        calls = ledger_for(service.settings.data_root).calls_between(since, until, mission_id, chat.AUDIT_MAX_ROWS)
+        rows = chat.audit_events(service.store, since, until, mission_id, kind, limit, model_calls=calls)
         stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
         if format == "csv":
             return Response(chat.audit_csv(rows), media_type="text/csv; charset=utf-8",
@@ -1196,7 +1197,8 @@ def create_app(service: MissionService) -> FastAPI:
     @app.get("/api/missions/{mission_id}/export.md")
     def export_mission_markdown(mission_id: str) -> Response:
         try:
-            return _markdown(*chat.mission_markdown(service.store, mission_id))
+            models = ledger_for(service.settings.data_root).for_run(mission_id)["by_model"]
+            return _markdown(*chat.mission_markdown(service.store, mission_id, models))
         except KeyError:
             raise HTTPException(404, "no such answer")
 
