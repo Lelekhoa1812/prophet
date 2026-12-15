@@ -23,6 +23,7 @@ import { fetchedAsOf } from "../lib/fetchedFile";
 import { snapshotAsOf } from "../lib/sourceSnapshot";
 import { recordedModelOf, type SelectableModel } from "../lib/useModels";
 import { runTimeSentence, useRunTime } from "../lib/useRunTime";
+import { costLine } from "../lib/usageCost";
 
 // The provider's own words for a model-service stop, in plain English where the pattern is known. The raw text stays
 // under "Technical detail" for whoever diagnoses it.
@@ -170,10 +171,18 @@ function RunUsage({ missionId }: { missionId: string }) {
   const detail = usage.by_model
     .map((m) => `${m.model}: ${m.calls} call${m.calls === 1 ? "" : "s"}, ${(m.prompt_tokens + m.completion_tokens).toLocaleString()} tokens`)
     .join("\n");
+  const cost = costLine(usage.cost);
   return (
-    <span className="tabular-nums" title={`Tokens as each provider reported them (read ${usage.prompt_tokens.toLocaleString()}, written ${usage.completion_tokens.toLocaleString()})\n${detail}`}>
-      · {usage.calls} model call{usage.calls === 1 ? "" : "s"}, {compactTokens(tokens)} tokens
-    </span>
+    <>
+      <span className="tabular-nums" title={`Tokens as each provider reported them (read ${usage.prompt_tokens.toLocaleString()}, written ${usage.completion_tokens.toLocaleString()})\n${detail}`}>
+        · {usage.calls} model call{usage.calls === 1 ? "" : "s"}, {compactTokens(tokens)} tokens
+      </span>
+      {cost && (
+        <span className="tabular-nums" title={cost.title}>
+          {" "}· {cost.text}
+        </span>
+      )}
+    </>
   );
 }
 

@@ -32,7 +32,7 @@ from prophet_agent.nim.transport import probe_provider, shared_client
 from prophet_agent.runtime.store import ACTIVE, LeaseHeld, NotebookBusy
 from prophet_agent.settings import view as settings_view
 from prophet_agent.sandbox.runner import SANDBOX_ROOT, OUT_DIR
-from prophet_agent.usage import ledger_for
+from prophet_agent.usage import PRICE_CURRENCIES, ledger_for
 
 from . import activity
 from .bundle import build_bundle
@@ -1177,7 +1177,9 @@ def create_app(service: MissionService) -> FastAPI:
             service.store.mission(mission_id)
         except KeyError:
             raise HTTPException(404, "no such answer")
-        return ledger_for(service.settings.data_root).for_run(mission_id)
+        ledger = ledger_for(service.settings.data_root)
+        # The cost is an estimate from the owner's prices; without a price for a model it says which models are unpriced.
+        return {**ledger.for_run(mission_id), "cost": ledger.cost_for_run(mission_id)}
 
     @app.get("/api/missions/{mission_id}/suggestions")
     def mission_suggestions(mission_id: str) -> dict:
@@ -1209,6 +1211,27 @@ def create_app(service: MissionService) -> FastAPI:
             def get(self, _nid):
                 return {**nb, "sources": service.notebooks.sources(nid), "turns": service.notebooks.turns(nid)}
         return _markdown(*chat.notebook_markdown(service.store, _View(), nid))
+
+    @app.get("/api/usage/prices")
+    def get_usage_prices() -> dict:
+        return {"prices": ledger_for(service.settings.data_root).prices(), "currencies": list(PRICE_CURRENCIES)}
+
+    @app.put("/api/usage/prices")
+    def put_usage_price(body: dict = Body(...)) -> dict:
+        """Set or clear the owner's price for one model. Both prices null clears it. A price is per million tokens."""
+        ledger = ledger_for(service.settings.data_root)
+        model = body.get("model")
+        if not isinstance(model, str):
+            raise HTTPException(422, "model must be a model id")
+        if body.get("input_per_million") is None and body.get("output_per_million") is None:
+            ledger.clear_price(model)
+            return get_usage_prices()
+        try:
+            ledger.set_price(model, body.get("currency"), body.get("input_per_million"), body.get("output_per_million"),
+                             {m.id for m in CATALOG})
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
+        return get_usage_prices()
 
     @app.get("/api/usage")
     def get_usage() -> dict:

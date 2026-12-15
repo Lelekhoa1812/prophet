@@ -5,6 +5,7 @@ import { useDismiss } from "../lib/useDismiss";
 import { useUsage } from "../lib/useUsage";
 import { WINDOWS, formatReset, formatTokens, percentUsed, ringReading, usageNote } from "../lib/usage";
 import { cn } from "../lib/utils";
+import { PriceRow } from "./PriceRow";
 import { Button } from "./ui";
 
 // The ring. An empty track means no budget; the arc is the share of the budget used, and turns red at or over 100 percent.
@@ -202,6 +203,8 @@ export function UsageMeter({
               ))}
             </ul>
           )}
+
+          <PriceRow modelId={modelId} modelLabel={modelLabel} />
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-sand-2/20 pt-3">
             <p className="text-micro text-sand-2">Prompt and completion tokens, summed.</p>

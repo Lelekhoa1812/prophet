@@ -1,4 +1,5 @@
 import type { BudgetChoice } from "./budgetChoices";
+import type { RunCost } from "./usageCost";
 export type EventRow = { seq: number; kind: string; payload: Record<string, unknown>; ts: number };
 
 export type StepRow = { idx: number; name: string; status: string; output: any };
@@ -274,7 +275,11 @@ export type RunUsage = {
   prompt_tokens: number;
   completion_tokens: number;
   by_model: { provider: string; model: string; calls: number; prompt_tokens: number; completion_tokens: number }[];
+  // An estimate from the owner's prices; see lib/usageCost.ts.
+  cost?: RunCost;
 };
+export type UsagePrice = { currency: string; input_per_million: number; output_per_million: number; at: string };
+export type UsagePrices = { prices: Record<string, UsagePrice>; currencies: string[] };
 export type Suggestions = { suggestions: string[]; source: "rules" | "model" | "none"; pending: boolean };
 
 // The stored text a citation span names (roadmap item 8). ok false carries the reason in note: no page, an ambiguous hash, or a
@@ -326,6 +331,10 @@ export const api = {
     req<{ withdrawn: number }>(`/api/missions/${missionId}/notes/${noteId}`, { method: "DELETE" }),
   overview: (days = 30) => req<Overview>(`/api/stats/overview?days=${days}`),
   runUsage: (missionId: string) => req<RunUsage>(`/api/missions/${missionId}/usage`),
+  // The owner's price per million tokens for each model. A null input and output price clears that model's price.
+  usagePrices: () => req<UsagePrices>("/api/usage/prices"),
+  setUsagePrice: (body: { model: string; currency?: string; input_per_million: number | null; output_per_million: number | null }) =>
+    req<UsagePrices>("/api/usage/prices", { method: "PUT", body: JSON.stringify(body) }),
   prompts: () => req<{ prompts: SavedPrompt[] }>("/api/prompts"),
   savePrompt: (title: string, body: string) => req<SavedPrompt>("/api/prompts", { method: "POST", body: JSON.stringify({ title, body }) }),
   patchPrompt: (id: string, patch: { title?: string; body?: string; used?: boolean }) =>

@@ -9,14 +9,17 @@ tokens for a model are prompt_tokens + completion_tokens as the vendor reported 
 already inside those two totals, so they are not added again. Windows are rolling: an event counts in a window while
 ``now - event < window``. The reset time for a window is the moment its oldest counted event leaves it; with no events,
 it is now plus the window. The clock is injected so the window maths can be tested without waiting.
+Prices (the owner's own, per million tokens) sit in a ``prices`` table in the same file, so "clear data" keeps them too. A
+run's cost is an estimate: its tokens times those prices, per currency, with unpriced models named rather than counted.
 """
 from __future__ import annotations
 
 import contextvars
+import math
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -27,6 +30,10 @@ from .nim.providers import ModelInfo
 DAY = 86_400
 WINDOWS: dict[str, int] = {"1d": DAY, "7d": 7 * DAY, "30d": 30 * DAY}
 USAGE_FILE = "usage.sqlite"
+# Prices are the owner's own figures, per million tokens, in one currency per model. They are estimates: the vendor's bill is
+# the record. Only these codes are accepted, so a typo cannot make a price the cost view cannot read.
+PRICE_CURRENCIES = ("AUD", "USD", "EUR", "GBP", "NZD", "CAD")
+PRICE_MAX_PER_MILLION = 100_000.0
 
 # The run a model call belongs to. Set on a run's own thread (run_scope); a worker pool copies it with carry_run, so a
 # sub-agent's calls count for the run that started it. Calls outside any run (titles, follow-ups) have none.
@@ -58,6 +65,21 @@ def carry_run(fn: Callable[..., Any]) -> Callable[..., Any]:
     return in_run(run, fn)
 
 
+def check_price(model: str, currency: str, input_per_million: Any, output_per_million: Any,
+                known_models: Collection[str]) -> None:
+    """Raise ValueError with the reason a price cannot be stored: an unknown model, currency, or a number that is not a
+    finite amount between zero and PRICE_MAX_PER_MILLION per million tokens."""
+    if model not in known_models:
+        raise ValueError(f"unknown model {model!r}")
+    if currency not in PRICE_CURRENCIES:
+        raise ValueError(f"currency must be one of {', '.join(PRICE_CURRENCIES)}")
+    for label, value in (("input", input_per_million), ("output", output_per_million)):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f"the {label} price must be a number")
+        if not 0 <= value <= PRICE_MAX_PER_MILLION:
+            raise ValueError(f"the {label} price must be between 0 and {PRICE_MAX_PER_MILLION:,.0f} per million tokens")
+
+
 def iso(ts: float) -> str:
     return datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -85,6 +107,8 @@ class UsageLedger:
             if "mission_id" not in {r[1] for r in db.execute("PRAGMA table_info(calls)")}:
                 db.execute("ALTER TABLE calls ADD COLUMN mission_id TEXT")      # rows before this have no run
             db.execute("CREATE INDEX IF NOT EXISTS calls_mission ON calls(mission_id)")
+            db.execute("CREATE TABLE IF NOT EXISTS prices (model TEXT PRIMARY KEY, currency TEXT NOT NULL, "
+                       "input_per_million REAL NOT NULL, output_per_million REAL NOT NULL, at TEXT NOT NULL)")
 
     @contextmanager
     def _db(self) -> Iterator[sqlite3.Connection]:
@@ -128,6 +152,47 @@ class UsageLedger:
                 "prompt_tokens": sum(m["prompt_tokens"] for m in by_model),
                 "completion_tokens": sum(m["completion_tokens"] for m in by_model),
                 "by_model": by_model}
+
+    def prices(self) -> dict[str, dict]:
+        """The owner's price for each model that has one: currency, input and output price per million tokens."""
+        with self._db() as db:
+            rows = db.execute("SELECT model, currency, input_per_million, output_per_million, at FROM prices").fetchall()
+        return {r[0]: {"currency": r[1], "input_per_million": r[2], "output_per_million": r[3], "at": r[4]} for r in rows}
+
+    def set_price(self, model: str, currency: str, input_per_million: float, output_per_million: float,
+                  known_models: Collection[str], at: float | None = None) -> None:
+        check_price(model, currency, input_per_million, output_per_million, known_models)
+        when = iso(self.clock() if at is None else at)
+        with self._db() as db:
+            db.execute("INSERT INTO prices (model, currency, input_per_million, output_per_million, at) VALUES (?, ?, ?, ?, ?) "
+                       "ON CONFLICT(model) DO UPDATE SET currency = excluded.currency, "
+                       "input_per_million = excluded.input_per_million, output_per_million = excluded.output_per_million, "
+                       "at = excluded.at",
+                       (model, currency, float(input_per_million), float(output_per_million), when))
+
+    def clear_price(self, model: str) -> None:
+        with self._db() as db:
+            db.execute("DELETE FROM prices WHERE model = ?", (model,))
+
+    def cost_for_run(self, mission_id: str) -> dict:
+        """An estimate of one run's cost: its tokens times the owner's prices, summed per currency. A model with no price is
+        listed as unpriced and adds nothing, so the total is a floor, not the whole bill."""
+        run = self.for_run(mission_id)
+        prices = self.prices()
+        by_currency: dict[str, float] = {}
+        unpriced: list[str] = []
+        for row in run["by_model"]:
+            price = prices.get(row["model"])
+            if price is None:
+                if row["model"] not in unpriced:
+                    unpriced.append(row["model"])
+                continue
+            amount = (row["prompt_tokens"] * price["input_per_million"]
+                      + row["completion_tokens"] * price["output_per_million"]) / 1_000_000
+            by_currency[price["currency"]] = by_currency.get(price["currency"], 0.0) + amount
+        return {"estimate": True,
+                "by_currency": {c: round(v, 6) for c, v in sorted(by_currency.items())},
+                "unpriced_models": unpriced}
 
     def used(self, model: str, window: str, now: float | None = None) -> int:
         now = self.clock() if now is None else now
