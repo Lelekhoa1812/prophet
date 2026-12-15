@@ -176,3 +176,17 @@ Caveats, so the table is not over-read:
   cost of running alongside it.
 - The repeats were kept in `data/variance/corpus`, not the panel corpus, so nothing here changes the corpus expectations.
 
+### Gate on spread (owner decision, 2026-12-15)
+
+The owner chose to gate on spread, not only record it. Built as a comparison that spends nothing:
+
+- `tests/prophet_agent/variance_baseline.json` holds the measured run's clean runs and blocking checks per mission (AURATE 1 of 3, EPL 1 of 3,
+  GOLD 3 of 3, SPX 3 of 3).
+- `scripts/variance_repeats.py --compare SUMMARY` holds a new repeat summary to it and exits 1 on failure: fewer clean runs than the
+  baseline, a blocking check the baseline never saw for that mission, too few repeats, or a repeat with no verdict.
+- Setting or raising the baseline is an owner act (`variance_gate.baseline_from`); a lower bar is never set by a failing run.
+
+Not decided: how often to run repeats. A summary costs about 12 full missions, so nothing runs on a schedule. Until the owner sets one,
+the gate applies whenever a summary is produced, for example before a prompt release. The offline gate checks only that the baseline
+exists and is well formed.
+

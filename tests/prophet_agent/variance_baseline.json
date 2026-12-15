@@ -1,0 +1,34 @@
+{
+ "measured_run": "20261215-100049",
+ "check_set": "71ec48a223ff",
+ "repeats": 3,
+ "missions": {
+  "AURATE": {
+   "runs": 3,
+   "clean_runs": 1,
+   "blocking_union": [
+    "answer_causes_cited",
+    "answer_measures_match",
+    "driver_transmission"
+   ]
+  },
+  "EPL": {
+   "runs": 3,
+   "clean_runs": 1,
+   "blocking_union": [
+    "answer_team_probability",
+    "driver_transmission"
+   ]
+  },
+  "GOLD": {
+   "runs": 3,
+   "clean_runs": 3,
+   "blocking_union": []
+  },
+  "SPX": {
+   "runs": 3,
+   "clean_runs": 3,
+   "blocking_union": []
+  }
+ }
+}

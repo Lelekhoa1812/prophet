@@ -87,7 +87,16 @@ def main(argv: list[str]) -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="print the plan only (default)")
     mode.add_argument("--live", action="store_true", help="run the rounds and write the summary")
+    mode.add_argument("--compare", type=Path, metavar="SUMMARY",
+                      help="gate on spread: compare a summary.json with the committed baseline (no model call); exit 1 on failure")
     args = parser.parse_args(argv[1:])
+    if args.compare:
+        from prophet_agent import variance_gate
+        failures = variance_gate.compare(variance_gate.load_baseline(), json.loads(args.compare.read_text(encoding="utf-8")))
+        for line in failures:
+            print(f"variance gate: {line}")
+        print("variance gate: " + ("FAIL" if failures else "PASS"))
+        return 1 if failures else 0
     unknown = [k for k in args.keys if k not in PANEL or k in SKIPPED_BY_DEFAULT]
     if unknown:
         parser.error(f"not panel keys: {', '.join(unknown)}")
