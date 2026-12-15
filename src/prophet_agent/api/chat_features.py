@@ -27,7 +27,8 @@ log = logging.getLogger(__name__)
 
 SEARCH_LIMIT = 30
 SNIPPET_CHARS = 160
-FEEDBACK_REASONS = ("wrong figure", "missed the question", "too long", "too vague", "slow", "great answer", "other")
+FEEDBACK_REASONS = ("wrong figure", "missed the question", "wrong source", "unsupported claim", "stale data",
+                    "too long", "too vague", "slow", "great answer", "other")
 MAX_REASON_CHARS = 500
 MAX_SUGGESTIONS = 3
 MAX_SUGGESTION_CHARS = 120

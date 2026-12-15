@@ -5,7 +5,7 @@ import { cn } from "../lib/utils";
 import type { SelectableModel } from "../lib/useModels";
 import { IconButton } from "./ui";
 
-const DOWN_REASONS = ["wrong figure", "missed the question", "too long", "too vague", "slow", "other"];
+const DOWN_REASONS = ["wrong figure", "missed the question", "wrong source", "unsupported claim", "stale data", "too long", "too vague", "slow", "other"];
 
 // Rate a finished answer (thumbs up or down, with a reason for down) and take it away as Markdown. The rating is stored
 // against the answer, so the usage view can show what people found wrong. Pressing the same thumb again clears it.
