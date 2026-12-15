@@ -144,3 +144,35 @@ both. Record the result next to the release id.
   individually reviewed. The gate passes today, and any new blocking verdict fails until it is waived by name. The seeds are a list
   to review, led by `driver_transmission` (106 missions), which is a quality finding in its own right.
 
+## 8. Variance measured (2026-12-15): 4 missions x 3 repeats
+
+**Measured, not synthetic.** Live panel runs of the same four goals, three times each, with `scripts/variance_repeats.py --live`
+(commits 892a72f to bd619d4; check set 71ec48a223ff). The owner chose the size, then confirmed the run after seeing that a repeat is
+a full mission of about 300 planner decisions. The sample is 4, not 5: the owner excluded the two unemployment missions on 2026-12-03.
+
+| Mission | Stored status (r1, r2, r3) | Blocking checks (r1 / r2 / r3) | Clean runs | Minutes (r1, r2, r3) |
+|---|---|---|---|---|
+| GOLD | met, met, met | none / none / none | 3 of 3 | 32, 40, 37 |
+| SPX | met, met, met | none / none / none | 3 of 3 | 54, 153, 41 |
+| AURATE | partial, met, partial | answer_causes_cited, answer_measures_match, driver_transmission / none / answer_causes_cited, driver_transmission | 1 of 3 | 40, 33, 65 |
+| EPL | met, met, partial | answer_team_probability / none / driver_transmission | 1 of 3 | 21, 38, 124 |
+
+What it says:
+
+- **A single run does not tell you the answer's quality for AURATE or EPL.** The same goal gave a clean answer once and a blocked one in
+  the other runs, and EPL's failing check was a different one each time. Gating on one run per round, as the corpus does, passes or fails
+  those missions by chance. GOLD and SPX were stable over three repeats; three is too few to call them reliable.
+- **`driver_transmission` is not only an old-round backlog.** It blocked 3 of the 12 new runs (AURATE twice, EPL once), which fits the
+  finding in the seed list that the model writes "not quantified in source" for drivers and the check counts that as a failure.
+- **Wall time varies as much as quality.** SPX took 41 to 153 minutes and EPL 21 to 124 for the same goal.
+
+Caveats, so the table is not over-read:
+
+- Three repeats per mission is a small sample. It shows that spread exists and roughly how much; it gives no pass rate to a decimal.
+- The check measured is the corpus check's blocking set and the stored status. Headline figures (the forecast's centre and range) are
+  not measured; that needs a figure-extraction step this tier does not have.
+- The repeats ran alongside the panel loop, which shares the API server. Contention may explain some of the slow runs. The loop was
+  blocked from about 11:40 to 13:28 while a repeat was running (it skips a round while any `research_panel.py` exists), which is a
+  cost of running alongside it.
+- The repeats were kept in `data/variance/corpus`, not the panel corpus, so nothing here changes the corpus expectations.
+
