@@ -241,6 +241,7 @@
    "live": "polite",
    "actions": [
     "copy",
+    "regenerate",
     "retry",
     "feedback",
     "share"

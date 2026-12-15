@@ -730,8 +730,8 @@ export default function App() {
                   onRerun={(modelId) =>
                     void (
                       current.budget?.mode === "quick"
-                        ? startQuick(current.goal, modelId)
-                        : start(current.goal, (current.datasets ?? []).map((d) => d.id), modelId)
+                        ? startQuick(current.goal, modelId ?? undefined)
+                        : start(current.goal, (current.datasets ?? []).map((d) => d.id), modelId ?? undefined)
                     ).catch((err) =>
                       showError(errorMessage(err, "Couldn't start the forecast. Try again.")),
                     )

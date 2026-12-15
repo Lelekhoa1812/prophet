@@ -1,4 +1,4 @@
-import { FileDown, Flag, Repeat, SearchCheck, ThumbsDown, ThumbsUp, X } from "lucide-react";
+import { FileDown, Flag, Repeat, RotateCw, SearchCheck, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, missionMarkdownUrl, type AnswerFlag, type Feedback } from "../lib/api";
 import { cn } from "../lib/utils";
@@ -20,8 +20,9 @@ export function AnswerFeedback({
   refreshKey?: number;
   // Draft a follow-up asking for the flagged passages to be checked against the sources and corrected.
   onRecheck?: (quotes: string[]) => void;
-  // Run the same question again on another model, as a new run beside this one.
-  rerun?: { models: SelectableModel[]; current: string | null; onRun: (modelId: string) => void };
+  // Run the same question again, as a new run beside this one: on the same model (Regenerate), or on another (Run again with).
+  // A null model means the answer used the default chain, so the new run uses it too.
+  rerun?: { models: SelectableModel[]; current: string | null; onRun: (modelId: string | null) => void };
 }) {
   const [current, setCurrent] = useState<Feedback | null>(null);
   const [flags, setFlags] = useState<AnswerFlag[]>([]);
@@ -93,6 +94,18 @@ export function AnswerFeedback({
         >
           <FileDown aria-hidden="true" className="size-4" />
         </a>
+        {rerun && (
+          <button
+            type="button"
+            onClick={() => rerun.onRun(rerun.current)}
+            aria-label="Regenerate this answer on the same model"
+            title="Regenerate: ask the same question again on the same model, as a new run beside this one"
+            className="ml-1 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-caption text-sand-1 transition-colors hover:bg-night-2 hover:text-sand-0"
+          >
+            <RotateCw aria-hidden="true" className="size-4" />
+            Regenerate
+          </button>
+        )}
         {rerun && rerun.models.some((m) => m.id !== rerun.current) && (
           <label className="ml-1 inline-flex items-center gap-1.5 text-caption text-sand-1">
             <Repeat aria-hidden="true" className="size-4" />

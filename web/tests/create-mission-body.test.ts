@@ -36,3 +36,10 @@ test("plan first is sent only when it is on", async () => {
   const on = await bodyOf(() => api.createMission("Forecast demand", [], undefined, false, [], true));
   assert.equal(on.plan_first, true);
 });
+
+test("approve actions is sent only when it is on", async () => {
+  const off = await bodyOf(() => api.createMission("Forecast demand", [], undefined, false, [], false, false));
+  assert.equal("approve_actions" in off, false);
+  const on = await bodyOf(() => api.createMission("Forecast demand", [], undefined, false, [], false, true));
+  assert.equal(on.approve_actions, true);
+});

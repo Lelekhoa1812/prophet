@@ -683,14 +683,14 @@ export function Turn({
   showFollowUps?: boolean;
   // Ask the same question again on another model, as a new run, to check how much the answer depends on the model.
   models?: SelectableModel[];
-  onRerun?: (modelId: string) => void;
+  onRerun?: (modelId: string | null) => void;
 }) {
   const working = isWorking(mission.status);
   const [flagKey, setFlagKey] = useState(0);
   // Gap analysis 2026-12-11, D9: "Also asked on" refreshed on this answer's status, which never changes once it is finished, so
   // a re-run never appeared. A re-run refreshes it at once and again after the new run has been created.
   const [reruns, setReruns] = useState(0);
-  const rerunAndRefresh = (modelId: string) => {
+  const rerunAndRefresh = (modelId: string | null) => {
     onRerun?.(modelId);
     setReruns((n) => n + 1);
     window.setTimeout(() => setReruns((n) => n + 1), 3000);

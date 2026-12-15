@@ -473,7 +473,7 @@ export function NotebookView({
                     onFollowUp={setDraft}
                     models={models}
                     onRerun={(modelId, quick) =>
-                      void send(t.goal, modelId, quick).catch((err) => onError(errorMessage(err, "Couldn't send that. Try again.")))
+                      void send(t.goal, modelId ?? undefined, quick).catch((err) => onError(errorMessage(err, "Couldn't send that. Try again.")))
                     }
                     showFollowUps={i === notebook.turns.length - 1}
                     onRetry={(goal) => void send(goal).catch((err) => onError(errorMessage(err, "Couldn't send that. Try again.")))}
