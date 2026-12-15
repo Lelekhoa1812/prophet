@@ -1,0 +1,17 @@
+// What the person hears and sees when the browser loses or regains its connection. Pure, so it can be tested.
+// The offline state in the chat states spec: say so before a send fails, say that the draft is kept, and announce the return.
+export type ConnectionNotice = { tone: "offline" | "restored"; text: string };
+
+export const OFFLINE_TEXT =
+  "You're offline. Prophet can't send or update until you reconnect. Unsent text stays in this browser.";
+export const RESTORED_TEXT = "Back online.";
+
+// `wasOnline` is the state the last check saw; `online` is the new state. A repeat of the same state is quiet, so a
+// second "offline" event does not announce again. A page that loads while offline starts with wasOnline = true.
+export function connectionNotice(wasOnline: boolean, online: boolean): ConnectionNotice | null {
+  if (!online) return wasOnline ? { tone: "offline", text: OFFLINE_TEXT } : null;
+  return wasOnline ? null : { tone: "restored", text: RESTORED_TEXT };
+}
+
+// How long the "Back online." line stays before it clears. The offline line stays until the connection returns.
+export const RESTORED_HOLD_MS = 4000;

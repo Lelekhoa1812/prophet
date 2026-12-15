@@ -11,6 +11,7 @@ import { ThemeToggle } from "./components/ThemeToggle";
 import { Button, Card, IconButton, Spinner } from "./components/ui";
 import { api, type ArtifactRun, type DatasetRef, type Mission, type MissionRow, type NotebookRow, type ToolInfo } from "./lib/api";
 import { offerDraft } from "./lib/checkpoint";
+import { useConnection } from "./lib/useConnection";
 import { errorMessage } from "./lib/format";
 import { parseRoute, pathFor, routeFor } from "./lib/route";
 import { SKILLS } from "./lib/skills";
@@ -85,6 +86,7 @@ export default function App() {
     }
   }, [activityHidden]);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const connection = useConnection();
   const [runs, setRuns] = useState<ArtifactRun[]>([]);
   const [draft, setDraft] = useState<string | undefined>(undefined);
   const [sending, setSending] = useState(false);
@@ -539,6 +541,19 @@ export default function App() {
 
   return (
     <div className="flex h-dvh bg-night-0 text-sand-0">
+      {/* The connection line is fixed over the page, so it never moves the layout. The region stays in place so a change is announced. */}
+      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 top-3 z-50 flex justify-center px-4">
+        {connection && (
+          <p
+            className={cn(
+              "max-w-xl rounded-md border px-4 py-2 text-sm shadow-lg",
+              connection.tone === "offline" ? "border-ember/60 bg-night-1 text-sand-0" : "border-sand-2/30 bg-night-1 text-sand-0",
+            )}
+          >
+            {connection.text}
+          </p>
+        )}
+      </div>
       <aside style={{ width: left.width }} className={cn("relative shrink-0 flex-col gap-5 border-r border-sand-2/20 bg-night-1/50 p-4", sidebarHidden ? "hidden" : "hidden lg:flex", left.dragging && "select-none")} inert={navOpen}>
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5 px-2">
