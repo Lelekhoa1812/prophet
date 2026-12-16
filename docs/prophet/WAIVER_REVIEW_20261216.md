@@ -35,11 +35,13 @@ The stored waivers for these 142 entries are now stale. Removing them is an owne
 | Genuine: cause or source missing | 6 | `answer_causes_cited` | Sampled, 4 missions. Causes stated with no source id or test. |
 | Genuine: stored reading contradicts answer | 4 + 2 | `risk_readings_match` (4), `answer_market_price` (2) | Read: each detail. |
 | **Subtotal genuine** | **242** | | |
-| Unverified | 2 | `scenarios_traced` (SPX `20261206-001704`) | The check cites `prediction_markets` step 55. The stored evidence holds steps 1 to 36 only, and the writer applies no cap. Not yet known whether the events log holds step 55. Possible replay artefact. |
-| Unverified | 2 | `release_figures_match_calendar` | The answer says 4.1% (ABS unemployment), the calendar reads 4.9%. The calendar's source was not checked. |
+| Genuine: answer contradicts the calendar | 2 | `release_figures_match_calendar` (`20261214-110653/AURATE`, `20261206-040201/AURATE`) | Verified in this pass. The stored calendar reads the ABS October 2026 Labour Force release as 4.9% SA (official source, read 2026-11-30). In `20261214-110653` the driver table gives 4.1% as "ABS Labour Force Oct 2026, S36", but S36 is the RBA minutes page. The 4.1% matches only a third-party page (interlace.com.au) that quotes November 2026, which the calendar lists as not released until 2026-12-17. In `20261206-040201` the answer cites `event_calendar` step 7 for 4.1% Oct, and step 7 is the calendar that reads 4.9%. |
+| Genuine: cited step is not a call of the mission | 1 | `scenarios_traced` (`20261206-001704/SPX`) | Verified in this pass. The live gate's stored reason says the Taiwan scenario cites `prediction_markets` step 55 while the mission holds prediction_markets only at steps 6 to 10. The stored evidence has 49 items, and step 55 lies beyond them. The live gate was right. The stored answer is `partial`. |
+| Genuine: judgement not labelled | 1 | `scenarios_traced` (`20261206-083521/AURATE`) | Verified in this pass. Three scenario probabilities are `judgement`, and the answer does not use the word. The labelling rule dates from `e3280cf` (2026-11-30), before this run (2026-12-06). Open question: the stored status is `met`, so the live gate did not block it. Its path through the live gate is not explained here, and that is a possible live-gate gap. |
+| Unresolved: left documented | 1 | `scenarios_traced` (`20261205-215613/SPX`) | The scenario cites "a5 step 56, risk_regime_step11". The replay cannot resolve a sub-agent's internal step numbers against the 39 stored evidence items, and the stored reason names only the market check. Not classified as a replay artefact or a genuine gap. |
 | Open | 36 | `driver_claims_match_scan` | See section 3. |
 
-Total: 242 + 4 + 36 = **282**.
+Total: 242 + 4 + 36 = **282**. The four rows that replaced "Unverified" hold 5 seeds, not 4: `20261205-215613/SPX` (`scenarios_traced`) was missing from the earlier table. The stored record does not show whether it was among the 29 live failures or outside the 282. It is listed as unresolved above, and the total is not changed here.
 
 ## 3. `driver_claims_match_scan` (36 replay-only): split
 
@@ -64,3 +66,4 @@ The check fires on a sentence that says a driver was adopted or won while the st
 2. Whether to keep the 242 genuine seeds as waivers while the research gaps (driver sizing, fundamentals coverage, judgement labels) are worked. Do not remove them.
 3. Whether to change the live `driver_claims_match_scan` for the 22 combination lines. This changes live verdicts.
 4. What counts as a driver claim when the adoption is of a forecaster (the 29 lines). The matcher cannot decide that alone.
+5. Whether `20261206-083521/AURATE` passed the live gate as `met` with three unlabelled judgement scenarios. The labelling rule was in force before that run. Either the live path skips this check for that answer, or the stored text differs from what the gate saw. Not investigated in this pass.
