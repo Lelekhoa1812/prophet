@@ -26,6 +26,14 @@ def test_a_complete_snapshot_keeps_the_report_check_as_a_block():
     assert unverifiable == []
 
 
+def test_the_ledger_file_check_is_moved_aside_too_when_its_snapshot_is_missing():
+    """Waiver review 2026-12-16: 71 seeded analysis_ledger blocks, all on missions with no snapshot. The message said the
+    ledger recorded 0 stages, because the file was not in the replay folder. Live, the file existed and the check passed."""
+    found = [_check("analysis_ledger")]
+    kept, unverifiable = split_snapshot_gap(found, {"sandbox_missing": ["run-1"]})
+    assert kept == [] and unverifiable == ["analysis_ledger"]
+
+
 def test_no_blocks_means_nothing_is_unverifiable():
     kept, unverifiable = split_snapshot_gap([], {"sandbox_missing": ["run-1"]})
     assert kept == [] and unverifiable == []

@@ -134,7 +134,10 @@ def _alarm(*_):
     raise _Timeout()
 
 
-SNAPSHOT_GAP_CHECKS = frozenset({"deliverable_exists"})
+# Checks that read a file from the sandbox run folder. Their failure on a replay with no snapshot says nothing about the answer.
+# Measured 2026-12-16 over the corpus: the live run never failed deliverable_exists or analysis_ledger (0 of 445 missions),
+# and every replay block of either (71 + 71) sat on a mission with sandbox_missing set.
+SNAPSHOT_GAP_CHECKS = frozenset({"deliverable_exists", "analysis_ledger"})
 
 
 def split_snapshot_gap(found: list[dict], entry: dict) -> tuple[list[dict], list[str]]:
