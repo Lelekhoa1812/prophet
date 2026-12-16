@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import sqlite3
 import threading
 import time
 import uuid
@@ -172,6 +173,11 @@ class MissionService:
                 self.sweep()
             except Exception as exc:                # a closed store at shutdown, or a busy database: try again next time
                 if self._stop.is_set():
+                    return
+                # The store was closed under the sweeper (its owner finished with it, without calling close()). Nothing is
+                # left to sweep, and retrying every 30 seconds would only repeat the same warning.
+                if isinstance(exc, sqlite3.ProgrammingError) and "closed database" in str(exc):
+                    logging.getLogger(__name__).info("orphan sweeper stopped: the store is closed")
                     return
                 logging.getLogger(__name__).warning("orphan sweep failed: %s", type(exc).__name__)
 

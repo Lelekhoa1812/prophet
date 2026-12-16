@@ -37,7 +37,17 @@ from prophet_workflows import CHECKPOINT_STATUSES, POLL_SECONDS, ROOT, call  # n
 MAX_CONTINUES = 10**9   # no boundary (owner, 2026-11-27): a mission runs until it finishes
 MAX_ANSWERS = 3
 MAX_REFUSALS = 5     # refused continues (lease still held) retried before the panel stops watching
+MAX_RESUME_TRIES = 60   # resume attempts for one interrupted mission, POLL_SECONDS apart (about two minutes), before it is recorded
 MAX_MINUTES = 10**9     # no wall-clock limit
+
+
+def should_resume(status: str | None, tries: int) -> bool:
+    """An interrupted mission is run again rather than recorded as final.
+
+    The API marks a mission interrupted when its runtime stopped (an API restart or a crash). The resume route re-reads the
+    completed steps from the ledger, so no finished work is repeated. Rounds 20261216-095300 and 20261216-104827 recorded
+    four missions (GOLD and SPX in each) as interrupted with no final answer, after 38 to 55 minutes of work."""
+    return status == "interrupted" and tries < MAX_RESUME_TRIES
 
 # Owner instruction, 2026-12-03: the two unemployment missions are not run in the next rounds. They stay in PANEL (a round on
 # explicit keys still runs them) so their goals, tests and history are kept; the default set is the other four.
@@ -214,7 +224,7 @@ def run_one(key: str, out_root: Path) -> dict:
         tid = turn["id"]
         record["turn_id"] = tid
         deadline = time.time() + MAX_MINUTES * 60
-        continues = answers = refused = 0
+        continues = answers = refused = resume_tries = 0
         mission: dict = {}
         while True:
             mission = _poll(tid, record)
@@ -225,6 +235,21 @@ def run_one(key: str, out_root: Path) -> dict:
                     call("POST", f"/api/missions/{tid}/cancel")
                     mission = call("GET", f"/api/missions/{tid}?after=0")
                     break
+                time.sleep(POLL_SECONDS)
+                continue
+            if should_resume(status, resume_tries):
+                # The mission was interrupted (the API restarted under it). Run it again; the poll reads it as running next.
+                resume_tries += 1
+                try:
+                    call("POST", f"/api/missions/{tid}/resume")
+                    record["resumes"] = record.get("resumes", 0) + 1
+                except RuntimeError as exc:           # refused (e.g. the lease is still held): try again
+                    record.setdefault("resume_refusals", [])
+                    if len(record["resume_refusals"]) < 5:
+                        record["resume_refusals"].append(str(exc)[:200])
+                except (urllib.error.URLError, ConnectionError, TimeoutError) as exc:
+                    record["api_outages"] = record.get("api_outages", 0) + 1
+                    record["last_outage"] = f"{type(exc).__name__}: {exc}"[:120]
                 time.sleep(POLL_SECONDS)
                 continue
             if status == "waiting_user" and answers < MAX_ANSWERS and _answer_questions(mission, record):
