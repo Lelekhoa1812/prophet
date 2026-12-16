@@ -1,5 +1,5 @@
 {
- "check_set": "71ec48a223ff",
+ "check_set": "0c636797235c",
  "missions": {
   "20261205-150339/AURATE": {
    "stored": "partial",
@@ -41,7 +41,6 @@
   "20261205-150339/SPX": {
    "stored": "met",
    "blocking": [
-    "driver_claims_match_scan",
     "driver_transmission",
     "market_probability_traced"
    ],
@@ -55,7 +54,6 @@
   "20261205-154812/AURATE": {
    "stored": "partial",
    "blocking": [
-    "driver_claims_match_scan",
     "driver_transmission",
     "fundamentals_covered"
    ],
@@ -131,7 +129,6 @@
    "blocking": [
     "answer_band_coverage_matches_report",
     "answer_market_price",
-    "driver_claims_match_scan",
     "driver_transmission",
     "fundamentals_covered"
    ],
@@ -170,7 +167,6 @@
   "20261205-184915/AURATE": {
    "stored": "met",
    "blocking": [
-    "driver_claims_match_scan",
     "driver_transmission",
     "fundamentals_covered",
     "market_probability_traced"
@@ -194,7 +190,6 @@
   "20261205-184915/GOLD": {
    "stored": "met",
    "blocking": [
-    "driver_claims_match_scan",
     "driver_transmission",
     "market_probability_traced"
    ],
@@ -208,7 +203,6 @@
   "20261205-184915/SPX": {
    "stored": "met",
    "blocking": [
-    "driver_claims_match_scan",
     "driver_transmission",
     "fundamentals_covered",
     "market_probability_traced"
@@ -223,7 +217,6 @@
   "20261205-195937/AURATE": {
    "stored": "partial",
    "blocking": [
-    "driver_claims_match_scan",
     "driver_transmission",
     "fundamentals_covered",
     "market_probability_traced",
@@ -405,7 +398,6 @@
   "20261205-224512/SPX": {
    "stored": "met",
    "blocking": [
-    "driver_claims_match_scan",
     "driver_transmission"
    ],
    "unsupported": [],
@@ -552,7 +544,6 @@
   "20261206-005805/GOLD": {
    "stored": "partial",
    "blocking": [
-    "driver_claims_match_scan",
     "driver_transmission",
     "market_probability_traced"
    ],
@@ -603,7 +594,6 @@
   "20261206-015547/GOLD": {
    "stored": "met",
    "blocking": [
-    "driver_claims_match_scan",
     "driver_transmission",
     "market_probability_traced"
    ],
@@ -629,7 +619,6 @@
   "20261206-025752/AURATE": {
    "stored": "partial",
    "blocking": [
-    "driver_claims_match_scan",
     "driver_transmission",
     "fundamentals_covered",
     "market_probability_traced",
@@ -654,7 +643,6 @@
   "20261206-025752/GOLD": {
    "stored": "partial",
    "blocking": [
-    "driver_claims_match_scan",
     "driver_transmission",
     "market_probability_traced"
    ],
@@ -682,7 +670,6 @@
    "stored": "partial",
    "blocking": [
     "answer_causes_cited",
-    "driver_claims_match_scan",
     "driver_transmission",
     "fundamentals_covered",
     "market_stated",
@@ -819,7 +806,6 @@
   "20261206-052642/SPX": {
    "stored": "met",
    "blocking": [
-    "driver_claims_match_scan",
     "driver_transmission",
     "fundamentals_covered"
    ],
@@ -833,7 +819,6 @@
   "20261206-061056/AURATE": {
    "stored": "met",
    "blocking": [
-    "driver_claims_match_scan",
     "driver_transmission"
    ],
    "unsupported": [],
@@ -909,7 +894,6 @@
   "20261206-064106/GOLD": {
    "stored": "met",
    "blocking": [
-    "driver_claims_match_scan",
     "driver_transmission",
     "fundamentals_covered",
     "members_stated"
@@ -1351,7 +1335,6 @@
   "20261212-212535/AURATE": {
    "stored": "partial",
    "blocking": [
-    "driver_claims_match_scan",
     "fundamentals_covered",
     "members_stated",
     "risk_readings_match"

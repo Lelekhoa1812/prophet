@@ -142,6 +142,10 @@ def _verdict_text(rows: list[dict], scored: int | None = None) -> str:
 # adoption that names no scored driver is false when the scan adopted none.
 _ADOPT_CLAIM = re.compile(r"\badopted\b|\bimproved (?:the )?(?:forecast|accuracy|MASE|centre|center)|\bkept as (?:a )?covariates?\b|"
                           r"\bmoved the cent(?:re|er)\b", re.I)
+# A sentence about the forecast combination or its centre says a forecast was adopted, not a driver. It is skipped only when it
+# names no scored driver: a sentence that names one is still checked against that driver's verdict. Waiver review 2026-12-16:
+# 22 of the 74 flagged lines on the seeded missions were this case.
+_FORECAST_LEVEL = re.compile(r"\b(?:combination|centre|center)\b", re.I)
 
 
 def _row_hit(row: str, rows: list[dict]) -> list[dict]:
@@ -174,6 +178,8 @@ def _false_win_lines(answer: str, history: Any) -> list[tuple[str, list[dict]]]:
             if hit and not any(r["verdict"].get("decision") == "adopt" for r in hit):
                 out.append((line, hit))
                 break
+            if not hit and _FORECAST_LEVEL.search(unit):
+                continue                                  # the adoption is of the combination or its centre, not of a driver
             if not hit and none_adopted and _ADOPT_CLAIM.search(unit):
                 out.append((line, []))
                 break

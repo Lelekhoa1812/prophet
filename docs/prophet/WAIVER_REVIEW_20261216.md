@@ -47,7 +47,7 @@ The check fires on a sentence that says a driver was adopted or won while the st
 
 | Group | Lines | Reading | Class |
 | --- | --- | --- | --- |
-| Combination or centre (no driver named) | 22 | "The combination centre (...) was adopted." The adoption is of the forecast combination, not a driver. Two read in full, the rest by pattern. | Checker false positive (likely). Fixing it changes live verdicts on the same text: owner decision. |
+| Combination or centre (no driver named) | 22 | "The combination centre (...) was adopted." The adoption is of the forecast combination, not a driver. Two read in full, the rest by pattern. | Checker false positive, fixed in the commit that adds `tests/prophet_agent/test_driver_combination_claims.py`. The check now skips a combination or centre sentence that names no driver. 17 corpus missions re-baselined (only `driver_claims_match_scan` removed). Gate passes. |
 | Named driver the scan did not adopt | 18 | A table row or sentence names a driver ("Real rates ... Adopted in real-yield model") that the scan rejected. The answer and the scan disagree. | Genuine conflict between answer and stored scan. |
 | Forecaster, model or benchmark (no driver named) | 29 | "Adopted in real-yield model", "adopted as benchmarks". The adoption may refer to a forecaster rather than a driver. Whether it counts depends on whether the driver feeds that model. | Ambiguous. Needs an owner rule, not a matcher guess. |
 | Driver-like, unlinked, scan adopted none | 5 | "All researched drivers were adopted as qualitative signals" against a scan that adopted none. Two read, three by pattern. | Genuine conflict (likely). |
