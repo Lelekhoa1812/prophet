@@ -1029,7 +1029,7 @@ function DataSection({ view, onCleared }: { view: SettingsView; onCleared: () =>
         </div>
         <div className="grid gap-0.5">
           <dt className="text-sand-2">Stored</dt>
-          <dd className="text-lg font-semibold text-sand-0 tabular-nums">{formatBytes(d.bytes)}</dd>
+          <dd className="text-lg font-semibold text-sand-0 tabular-nums">{d.bytes == null ? "Calculating…" : formatBytes(d.bytes)}</dd>
         </div>
       </dl>
 

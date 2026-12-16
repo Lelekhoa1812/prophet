@@ -80,13 +80,14 @@ def _refresh_data_bytes(root: Path, key: str) -> None:
             _SIZE_REFRESH.pop(key, None)
 
 
-def _data_bytes_soft(root: Path, wait: float = 1.5) -> int:
+def _data_bytes_soft(root: Path, wait: float = 1.5) -> int | None:
     """The data folder's size without making the caller wait for the walk.
 
     Panel loop 2026-12-06: the Settings call that the composer's model list waits on took 11.7 s when the 60 s cache had
     lapsed, because it walked 297,000 files (18 GB of sandbox runs) while the person looked at "Loading models". A lapsed
     answer is returned at once and refreshed in a background thread; only the first call, with nothing cached, waits (up to
-    ``wait`` seconds) for the walk and returns 0 if it is not done."""
+    ``wait`` seconds) for the walk. It returns None when no answer exists yet: 0 would read as an empty folder, and a
+    cold walk of a large folder takes tens of seconds (QA 2026-12-17: 40 s for 59 GB)."""
     key = str(root)
     now = time.monotonic()
     with _SIZE_LOCK:
@@ -103,7 +104,7 @@ def _data_bytes_soft(root: Path, wait: float = 1.5) -> int:
     worker.join(wait)
     with _SIZE_LOCK:
         hit = _SIZE_CACHE.get(key)
-    return hit[1] if hit is not None else 0
+    return hit[1] if hit is not None else None
 
 
 def _forget_data_bytes(root: Path) -> None:
@@ -581,12 +582,14 @@ class Settings:
 
     # -- data utilities ----------------------------------------------------------------------------------------
 
-    def summary(self, store, datasets) -> dict[str, int]:
+    def summary(self, store, datasets) -> dict[str, int | None]:
+        """``bytes`` is None while the first walk of the data folder is still running (unknown, not zero)."""
         with store.lock:
             missions = store.conn.execute("SELECT COUNT(*) AS n FROM missions").fetchone()["n"]
             notebooks = store.conn.execute("SELECT COUNT(*) AS n FROM notebooks").fetchone()["n"]
+        size = _data_bytes_soft(self.data_root)
         return {"missions": int(missions), "notebooks": int(notebooks), "datasets": len(datasets.list(limit=10_000)),
-                "bytes": int(_data_bytes_soft(self.data_root))}
+                "bytes": None if size is None else int(size)}
 
     def export(self, store, datasets, row_limit: int = 50_000) -> dict[str, Any]:
         """Everything the ledger holds, as plain JSON, up to row_limit rows per table and per dataset listing. A table or

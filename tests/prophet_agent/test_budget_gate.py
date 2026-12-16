@@ -134,6 +134,48 @@ def test_a_lapsed_data_size_is_returned_at_once_and_refreshed_in_the_background(
     assert settings_mod._data_bytes_soft(root) == 30                 # the refreshed answer
 
 
+def test_an_unfinished_first_walk_reports_unknown_not_zero(tmp_path, monkeypatch):
+    """QA 2026-12-17: a cold walk of 59 GB took about 40 s, and the first Settings calls reported 0 B ('an empty folder').
+    While no walk has finished the size is unknown (None); once it finishes the real figure is returned."""
+    import threading
+    root = tmp_path / "data"
+    root.mkdir()
+    (root / "a.bin").write_bytes(b"x" * 10)
+    settings_mod._forget_data_bytes(root)
+    gate = threading.Event()
+    real = settings_mod._walk_bytes
+    monkeypatch.setattr(settings_mod, "_walk_bytes", lambda r: (gate.wait(5), real(r))[1])
+    assert settings_mod._data_bytes_soft(root, wait=0.05) is None    # the walk is still running: unknown, not 0
+    gate.set()
+    for t in list(settings_mod._SIZE_REFRESH.values()):
+        t.join(5)
+    assert settings_mod._data_bytes_soft(root, wait=0.05) == 10      # finished: the real figure
+
+
+def test_a_summary_reports_unknown_bytes_while_the_walk_runs(tmp_path, monkeypatch):
+    import threading
+    from prophet_agent.settings import Settings
+    root = tmp_path / "data"
+    root.mkdir()
+    settings_mod._forget_data_bytes(root)
+    gate = threading.Event()
+    real = settings_mod._walk_bytes
+    monkeypatch.setattr(settings_mod, "_walk_bytes", lambda r: (gate.wait(5), real(r))[1])
+    class _Row(dict):
+        def fetchone(self):
+            return self
+    class _Conn:
+        def execute(self, sql):
+            return _Row(n=0)
+    store = type("Store", (), {"lock": threading.RLock(), "conn": _Conn()})()
+    datasets = type("Datasets", (), {"list": lambda self, limit: []})()
+    settings = Settings(data_root=root, dotenv=tmp_path / "none.env")
+    assert settings.summary(store, datasets)["bytes"] is None        # the default wait (1.5 s) ends with the walk still blocked
+    gate.set()
+    for t in list(settings_mod._SIZE_REFRESH.values()):
+        t.join(5)
+
+
 def test_a_file_removed_during_the_walk_is_skipped(tmp_path, monkeypatch):
     root = tmp_path / "data"
     root.mkdir()

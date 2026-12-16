@@ -588,7 +588,8 @@ export type SettingsView = {
     memory_limit_enforced: boolean;
     isolation: string;
   };
-  data: { missions: number; notebooks: number; datasets: number; bytes: number };
+  // null until the first walk of the data folder finishes (a cold walk of a large folder can take tens of seconds).
+  data: { missions: number; notebooks: number; datasets: number; bytes: number | null };
   about: { name: string; clear_phrase: string };
 };
 
