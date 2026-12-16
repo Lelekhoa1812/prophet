@@ -134,6 +134,20 @@ def _alarm(*_):
     raise _Timeout()
 
 
+SNAPSHOT_GAP_CHECKS = frozenset({"deliverable_exists"})
+
+
+def split_snapshot_gap(found: list[dict], entry: dict) -> tuple[list[dict], list[str]]:
+    """Blocking results with the checks a missing sandbox snapshot cannot decide moved aside as unverifiable.
+
+    A mission archived without its sandbox files has no run folder to rebuild, so its report check reads the folder as empty.
+    Those results say nothing about the answer, so they are not blocks. Every other check still blocks."""
+    if not entry.get("sandbox_missing"):
+        return list(found), []
+    unverifiable = sorted({str(c.get("name")) for c in found if c.get("name") in SNAPSHOT_GAP_CHECKS})
+    return [c for c in found if c.get("name") not in SNAPSHOT_GAP_CHECKS], unverifiable
+
+
 def verdict(entry: dict, timeout_s: int = MISSION_TIMEOUT_S) -> dict:
     """The blocking checks and unsupported figures for one kept mission, as the goal loop would see them today."""
     from .runtime import contracts, grounding, prediction_quality
@@ -170,6 +184,10 @@ def verdict(entry: dict, timeout_s: int = MISSION_TIMEOUT_S) -> dict:
             found = (on_text
                      + contracts.blocking(goal_mod.horizon_checks(goal, evidence, today))
                      + contracts.blocking(contracts.check_evidence(evidence, run_root=run_root)))
+            # A mission whose sandbox snapshot was not kept cannot have its run folder rebuilt, so its report reads as
+            # missing. Live, the folder exists and the check passed: none of these missions' stored answers list it as a
+            # failure. Recorded as unverifiable, not as a block (71 of 71 recorded deliverable_exists blocks, 2026-12-16).
+            found, unverifiable = split_snapshot_gap(found, entry)
             unsupported = grounding.unverified(model_text, evidence + pages, goal, today)
             # The code-written blocks must agree with the sources the checks read: a disagreement is a code defect.
             delivered: set[str] = set()
@@ -186,7 +204,8 @@ def verdict(entry: dict, timeout_s: int = MISSION_TIMEOUT_S) -> dict:
         signal.alarm(0)
     return {"stored": answer.get("status"), "blocking": sorted({str(c.get("name")) for c in found}),
             "unsupported": sorted({str(u) for u in unsupported}), "delivered": sorted(delivered),
-            **({"check_errors": crashed} if crashed else {})}
+            **({"check_errors": crashed} if crashed else {}),
+            **({"unverifiable": unverifiable} if unverifiable else {})}
 
 
 def _verdict_of(path: str) -> tuple[str, dict]:
