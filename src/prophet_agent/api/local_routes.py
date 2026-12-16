@@ -15,7 +15,7 @@ from typing import Any
 from fastapi import Body, FastAPI, HTTPException
 
 from prophet_agent.local_llm import device as device_mod
-from prophet_agent.local_llm import installers, llmfit, ollama, registry, vllm
+from prophet_agent.local_llm import installers, llmfit, ollama, registry, strata, vllm
 from prophet_agent.local_llm.jobs import manager
 
 OLLAMA_TAG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-/:]{0,200}$")
@@ -80,6 +80,12 @@ def register(app: FastAPI) -> None:
         job = jobs.start(f"install:{name}", "install", f"Install {name} ({plan.method})",
                          lambda j: installers.run_plan(j, plan))
         return job.view()
+
+    @app.get("/api/local/strata")
+    def strata_status() -> dict:
+        """Strata is connected to, never started here: this reports the server it runs, its key state and its windows."""
+        registry.clear_cache()
+        return strata.status()
 
     @app.get("/api/local/jobs")
     def list_jobs() -> list[dict]:

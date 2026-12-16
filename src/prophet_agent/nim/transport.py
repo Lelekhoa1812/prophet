@@ -280,7 +280,8 @@ def build_body(model: str, messages: Sequence[Mapping[str, Any]], opts: _Opts, s
     if provider.local and opts.thinking is False:
         # Thinking models (Qwen3, DeepSeek-R1 distills) spend minutes reasoning on a local GPU. vLLM passes the switch to the
         # chat template; Ollama's OpenAI endpoint takes reasoning_effort "none" (research notes, ollama.md).
-        if provider.name == "vllm":
+        if provider.name in ("vllm", "strata"):
+            # Strata's server takes the same switch (checked live 2026-12-16: reasoning_tokens 0 with it, 12 without).
             body["chat_template_kwargs"] = {"enable_thinking": False}
         else:
             body["reasoning_effort"] = "none"

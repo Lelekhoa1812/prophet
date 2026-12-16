@@ -74,7 +74,7 @@ STATIC_CATALOG: tuple[ModelInfo, ...] = (
     ModelInfo("fr-quality", "freerouter", "FreeRouter quality"),
     ModelInfo("fr-code", "freerouter", "FreeRouter code"),
 )
-LOCAL_PROVIDERS = ("ollama", "vllm")
+LOCAL_PROVIDERS = ("ollama", "vllm", "strata")
 
 
 def _local_models() -> list[ModelInfo]:
@@ -162,7 +162,8 @@ class Provider:
     # True when the vendor's limit belongs to the account, not the key (OpenRouter: more keys do not add capacity). All keys then
     # share one pacing window and one cooldown per model, so four keys never send four times the allowed rate.
     shared_quota: bool = False
-    local: bool = False                    # a server on this machine (Ollama, vLLM): no key, models found at run time
+    local: bool = False                    # a server on this machine (Ollama, vLLM, Strata): models found at run time
+    local_key: bool = False                # a local server that does check a key (Strata): the key is sent, not a placeholder
     max_tokens_cap: int | None = None      # largest answer to ask for; a local server's window holds prompt and answer
     schema_expand: bool = False            # rewrite root if/then rules as anyOf branches (grammar engines that ignore if/then)
     schema_drop: frozenset = frozenset()   # schema keywords the server is known to refuse, stripped before the first try
@@ -185,8 +186,9 @@ class Provider:
 
     def resolve_base_url(self, environ: Mapping[str, str] | None = None) -> str | None:
         if self.local:
-            from ..local_llm import ollama, vllm
-            return (ollama.base_url() if self.name == "ollama" else vllm.base_url()) + "/v1"
+            from ..local_llm import ollama, strata, vllm
+            root = {"ollama": ollama.base_url, "vllm": vllm.base_url, "strata": strata.base_url}[self.name]()
+            return root + "/v1"
         env = _environ(environ)
         if self.base_url_var and env.get(self.base_url_var, "").strip():
             return env[self.base_url_var].strip().rstrip("/")
@@ -318,6 +320,13 @@ PROVIDERS: dict[str, Provider] = {
         # Measured 2026-12-04 (vllm-metal 0.34.0.dev, guidance backend): the planner schema's if/then gave HTTP 400
         # "Unimplemented keys" on every call until the transport reshaped it, so they are dropped before the first try.
         schema_drop=frozenset({"if", "then", "else"}),
+    ),
+    # Strata (Strata desktop app, its own Qwen4 engine). Prophet connects to the running server and never starts it. The
+    # server checks a bearer key (STRATA_API_KEY), so it is sent rather than a placeholder. Its window is the server's own
+    # report (local_llm/strata.py), so the planner's window check needs no Prophet-side number.
+    "strata": Provider(
+        name="strata", label="Strata", key_list_var="STRATA_API_KEY", key_prefix=None, base_url=None,
+        local=True, local_key=True, rpm=600, silence_s=700.0, max_tokens_cap=8192, schema_expand=True,
     ),
 }
 DEFAULT_PROVIDER = "nim"

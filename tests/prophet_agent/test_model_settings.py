@@ -13,7 +13,7 @@ import httpx
 import pytest
 
 from prophet_agent.nim.model_checks import MODEL_CHECK_FILE, verify_models
-from prophet_agent.nim.providers import CATALOG, PROVIDERS, model_info
+from prophet_agent.nim.providers import CATALOG, LOCAL_PROVIDERS, PROVIDERS, model_info
 from prophet_agent.settings import Settings, key_status
 from prophet_agent.usage import DAY, WINDOWS, UsageLedger, ledger_for
 
@@ -32,8 +32,8 @@ def settings(tmp_path, monkeypatch):
 # --- catalog -----------------------------------------------------------------------------------------------------------
 
 def test_catalog_has_the_agreed_models_per_provider():
-    # The local providers (ollama, vllm) list whatever the machine serves; only the hosted catalogue is fixed.
-    counts = Counter(m.provider for m in CATALOG if m.provider not in ("ollama", "vllm"))
+    # The local providers (ollama, vllm, strata) list whatever the machine serves; only the hosted catalogue is fixed.
+    counts = Counter(m.provider for m in CATALOG if m.provider not in LOCAL_PROVIDERS)
     assert counts == {"nim": 5, "claude": 4, "openai": 4, "grok": 3, "gemini": 6, "matilda": 1, "openrouter": 6, "freerouter": 4}
     ids = [m.id for m in CATALOG]
     assert len(ids) == len(set(ids)), "model ids must be unique across providers"

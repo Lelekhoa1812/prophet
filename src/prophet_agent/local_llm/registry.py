@@ -19,7 +19,7 @@ from typing import Any
 
 from . import paths
 
-LOCAL_PROVIDERS = ("ollama", "vllm")
+LOCAL_PROVIDERS = ("ollama", "vllm", "strata")
 CACHE_S = 4.0
 _LOCK = threading.Lock()
 _CACHE: dict[str, tuple[float, Any]] = {}
@@ -104,6 +104,9 @@ def live(provider: str) -> list[str] | None:
     if provider == "vllm":
         from . import vllm
         return _cached("vllm", vllm.served_models)
+    if provider == "strata":
+        from . import strata
+        return _cached("strata", strata.served_models)
     return None
 
 

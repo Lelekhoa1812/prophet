@@ -420,6 +420,7 @@ export const api = {
     req<{ provider: string; keys: KeyProbe[] }>(`/api/settings/test-keys?provider=${encodeURIComponent(provider)}`, { method: "POST" }),
   // Local inference (Ollama, vLLM, LLMFit). Slow work returns a job to poll.
   localStatus: (refresh = false) => req<LocalStatus>(`/api/local/status${refresh ? "?refresh=true" : ""}`),
+  strataStatus: () => req<StrataStatus>("/api/local/strata"),
   localInstall: (runtime: LocalRuntime) => req<LocalJob>("/api/local/install", { method: "POST", body: JSON.stringify({ runtime }) }),
   localJob: (id: string) => req<LocalJob>(`/api/local/jobs/${encodeURIComponent(id)}`),
   localCancel: (id: string) => req<LocalJob>(`/api/local/jobs/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
@@ -711,6 +712,25 @@ export function datasetFileUrl(datasetId: string): string {
 // -- Local inference ---------------------------------------------------------------------------------------------------
 
 export type LocalRuntime = "ollama" | "vllm" | "llmfit";
+
+// Strata (the Strata desktop app's server): Prophet connects to it and never starts it. A window is the server's own report.
+export type StrataModel = {
+  id: string;
+  context_length: number | null;
+  max_output: number | null;
+  loaded: boolean;
+  input_modalities: string[];
+};
+
+export type StrataStatus = {
+  state: "ok" | "unauthorised" | "down" | "error";
+  endpoint: string;
+  key_set: boolean;
+  models: StrataModel[];
+  reason: string;
+  url_var: string;
+  key_var: string;
+};
 
 export type LocalDevice = {
   os: string;

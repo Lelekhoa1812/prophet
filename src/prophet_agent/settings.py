@@ -363,6 +363,9 @@ class Settings:
         spec = PROVIDERS[name]
         if spec.local:
             from prophet_agent.local_llm.registry import live
+            if live(name) is None and spec.local_key:
+                from prophet_agent.local_llm.strata import status
+                return status()["reason"]
             if live(name) is None:
                 return f"{spec.label} is not running; start it in Settings, Model providers, {spec.label}"
             return f"{spec.label} has no model ready; download one (or start serving one) in Settings"
@@ -450,7 +453,7 @@ class Settings:
         """The provider's keys as stored. Keys are read from this Settings' own .env, as set_keys writes them; the
         process environment still wins over the file, as everywhere else."""
         from prophet_agent.nim.transport import load_keys
-        if PROVIDERS[provider].local:
+        if PROVIDERS[provider].local and not PROVIDERS[provider].local_key:
             return []
         if environ is None:
             environ = {**load_dotenv_values(self.dotenv), **os.environ}
@@ -462,8 +465,9 @@ class Settings:
 
     def usable_keys(self, provider: str = DEFAULT_PROVIDER, environ: Mapping[str, str] | None = None) -> list[str]:
         """The provider's keys minus any whose last check was invalid (401 or 403). This is what the planner uses.
-        A local server takes no key; the placeholder fills the Authorization header, which it ignores."""
-        if PROVIDERS[provider].local:
+        A local server takes no key; the placeholder fills the Authorization header, which it ignores. A local server that
+        checks one (Strata) uses the key it is given, and is unusable without it."""
+        if PROVIDERS[provider].local and not PROVIDERS[provider].local_key:
             return ["local-no-key"]
         keys = self.key_slots(None if environ is None else dict(environ), provider)
         checks = self._checks_by_slot(provider)

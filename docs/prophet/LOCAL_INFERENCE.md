@@ -1,8 +1,32 @@
 # Local inference: Ollama, vLLM and LLMFit
 
-Prophet can plan with models that run on the machine it runs on. Settings, Model providers has two tabs for this,
-**Ollama** and **vLLM**, each marked "Local". Research behind every choice below is in
+Prophet can plan with models that run on the machine it runs on. Settings, Model providers has tabs for this:
+**Ollama** and **vLLM** (installed and run by Prophet), and **Strata** (connected to, see below), each marked "Local". Research behind every choice below is in
 `research_notes/Local LLM inference setup/` and `reports/Local LLM inference setup.md` (4 December 2026).
+
+## Strata: connected, never started
+
+Strata (the Strata desktop app, 0.2.31, with its own Qwen4 engine) is a third local provider. It is not an installer or a
+runtime in this list: Prophet connects to the server the Strata app runs and never starts, stops or downloads for it.
+
+- **Address**: `STRATA_BASE_URL`, default `http://127.0.0.1:18500`, the port OpenCode uses for Strata. Set it only if Strata
+  serves elsewhere. `/v1` and a trailing slash are accepted.
+- **Key**: `STRATA_API_KEY`, the bearer key the Strata server issues, in the process environment or the git-ignored `.env`.
+  It changes when Strata restarts its engine, so update `.env` then. Prophet never prints it; the page shows only that a
+  key is set.
+- **Models and window**: read live from `/v1/models`. The window is the one the server reports (`context_length`, with
+  `limit.context`, `max_model_len` or `meta.n_ctx` as fallbacks), so Prophet never guesses it. On 2026-12-16 the running
+  model, `qwen4-35b-a3b-compact`, reported 262 144 tokens of context and 262 136 of output.
+- **Catalogue id**: `strata/<model id>`; the prefix is stripped on the wire.
+- **Switched on by you**: Strata is off until you switch it on in Settings, Model providers, Strata. The planner then
+  uses it only while the server answers; a hosted provider is never silently replaced.
+- **Thinking**: off for planner calls (`chat_template_kwargs.enable_thinking=false`, checked live: 0 reasoning tokens with
+  it, 12 without).
+- **Not a Qwen download for Ollama or vLLM**: Strata's Compact and Balanced files use a Strata-only architecture (`qwen4exp`)
+  that Ollama and vLLM cannot load.
+
+Status: `GET /api/local/strata` returns the state (`ok`, `unauthorised`, `down`, `error`), the endpoint, whether a key is set,
+each model with its window, and a plain reason.
 
 ## What each tab does
 

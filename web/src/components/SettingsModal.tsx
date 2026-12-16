@@ -28,6 +28,7 @@ import { cn, formatBytes } from "../lib/utils";
 import { BudgetEditor } from "./BudgetEditor";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { LocalProviderPanel } from "./LocalProviderPanel";
+import { StrataPanel } from "./StrataPanel";
 import { ThemeToggle } from "./ThemeToggle";
 import { Button, Card, IconButton, Spinner } from "./ui";
 
@@ -431,7 +432,9 @@ function KeysSection({ view, onPatch, onSaved }: { view: SettingsView; onPatch: 
             aria-labelledby={`${headingId}-tab-${current.name}`}
             className="grid gap-4 border-t border-sand-2/15 pt-4"
           >
-            {current.local ? (
+            {current.name === "strata" ? (
+              <StrataPanel key={current.name} provider={current} onSaved={onSaved} />
+            ) : current.local ? (
               <LocalProviderPanel key={current.name} provider={current} onSaved={onSaved} />
             ) : (
               <ProviderPanel key={current.name} provider={current} budgets={view.llm.budgets ?? {}} onPatch={onPatch} onSaved={onSaved} />
