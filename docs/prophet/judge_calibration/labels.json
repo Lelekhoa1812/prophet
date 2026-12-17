@@ -1,0 +1,315 @@
+{
+  "labelled_by": "agent reviewers under the same rubric (see RUBRIC.md)",
+  "labels": {
+    "20261217-002824/SPX": {
+      "label": "not_met",
+      "reason": "The simple-rule comparison contradicts itself: 'TimesFM scored MASE 5.36 vs drift's 4.24 on the 12-window backtest' conflicts with 'TimesFM scored MASE 5.36 against 5.65 for the best simple rule' over the same 12 windows.",
+      "blind_file": "case_01.md"
+    },
+    "20261216-025353/GOLD": {
+      "label": "met",
+      "reason": "The answer gives the endpoint and range ('centres on $4,450 per troy ounce', '10-90% range of $3,513 to $5,657'), tabulates every candidate against the drift and naive rules, and labels drivers as tested or read-only.",
+      "blind_file": "case_02.md"
+    },
+    "20261214-204128/EPL": {
+      "label": "not_met",
+      "reason": "It appends the full 20-club 'Simulated final table' and never asks which clubs to keep, although the goal says to ask when the table has many rows.",
+      "blind_file": "case_03.md"
+    },
+    "20261215-180442/EPL": {
+      "label": "not_met",
+      "reason": "It states that 'The season simulation that would produce the full points path ... has not yet run', so the required points-path forecast for the contenders is absent.",
+      "blind_file": "case_04.md"
+    },
+    "20261214-172927/EPL": {
+      "label": "not_met",
+      "reason": "It appends the full 20-row 'Simulated final table' with no question about which clubs to keep, although the goal requires asking when the table has many rows.",
+      "blind_file": "case_05.md"
+    },
+    "20261213-162851/EPL": {
+      "label": "not_met",
+      "reason": "It gives Arsenal at '78.2%' and '80.8 points', but then appends the full 20-row 'Simulated final table' with no question about which clubs to keep, as the goal requires.",
+      "blind_file": "case_06.md"
+    },
+    "20261217-053420/EPL": {
+      "label": "not_met",
+      "reason": "It appends the full 20-row 'Simulated final table' and never asks which clubs to keep, though the goal says to ask when the table has many rows.",
+      "blind_file": "case_07.md"
+    },
+    "20261214-152906/GOLD": {
+      "label": "met",
+      "reason": "It gives the endpoint and range ('centres on $4,466 per troy ounce by November 2027, with a 10-90% range of $3,631 to $5,579') and labels each driver as tested or 'Read, not tested'.",
+      "blind_file": "case_08.md"
+    },
+    "20261213-074406/GOLD": {
+      "label": "met",
+      "reason": "It gives the endpoint and range ('centres on $4,469 per troy ounce by November 2027') and states the centre is 'no better than a simple rule', so the comparison with rules is shown.",
+      "blind_file": "case_09.md"
+    },
+    "20261206-093835/SPX": {
+      "label": "not_met",
+      "reason": "It says the scenarios lift the median by '~122 points', but its own figures (8,105 base, 8,320 scenario) differ by about 215; it also gives the Kalshi recession market as '2.8%' where its market table shows 2.0%.",
+      "blind_file": "case_10.md"
+    },
+    "20261214-102855/EPL": {
+      "label": "not_met",
+      "reason": "The answer prints all 20 clubs under 'Simulated final table (computed from the season simulation, every team)' and never asks which clubs to keep, though the goal requires that for a many-row table; it also says '140 matches played so far' where the observed table says 'after 144 matches'.",
+      "blind_file": "case_11.md"
+    },
+    "20261215-213827/GOLD": {
+      "label": "met",
+      "reason": "Gives the end-of-horizon forecast as '$4,468 per troy ounce' with a range of '$3,626 to $5,583' and a first step of '$3,831', and separates tested drivers from unresearched ones; the body's 'combined centre is 4,457' is a slightly different figure, a minor mismatch.",
+      "blind_file": "case_12.md"
+    },
+    "20261216-025353/SPX": {
+      "label": "met",
+      "reason": "States the two-year end point '9,752' with a '7,521 to 12,073' range, compares it with the simple rules, and separates measured drivers from source claims; it says '9 FRED series' were scanned while its own scan block lists 11, a minor count mismatch.",
+      "blind_file": "case_13.md"
+    },
+    "20261214-102855/GOLD": {
+      "label": "not_met",
+      "reason": "It says the 'Driver scan tested seven macro drivers' including 'central-bank demand, mine supply, ETF flows', but also says 'Central-bank buying and ETF flow series not available as monthly covariates for the driver scan' and 'Mine supply / recycling: not researched', so what was measured is contradicted.",
+      "blind_file": "case_14.md"
+    },
+    "20261216-182135/EPL": {
+      "label": "not_met",
+      "reason": "It shows the full 'Simulated final table (computed from the season simulation, every team)' and never asks which clubs to keep, as the goal requires for a many-row table; it also calls '760 matches from football-data.co.uk' the '2025/26 season results', which is two seasons.",
+      "blind_file": "case_15.md"
+    },
+    "20261213-215911/AURATE": {
+      "label": "met",
+      "reason": "Gives the 2031 point of '5.41 %' with a '1.72 % to 7.60 %' range, compares it with repeating the last rate, and cites sources for most drivers; the prose says 'Eight external drivers were scanned' while the scan block lists 11, a minor count mismatch.",
+      "blind_file": "case_16.md"
+    },
+    "20261216-145004/EPL": {
+      "label": "not_met",
+      "reason": "It shows the full 'Simulated final table (computed from the season simulation, every team)' with no question on which clubs to keep, though the goal requires one for a many-row table; the contender probabilities and ranges are otherwise given.",
+      "blind_file": "case_17.md"
+    },
+    "20261216-205933/SPX": {
+      "label": "met",
+      "reason": "Gives the 2028 end point '9,738' with a '7,481 to 12,098' range and compares it with the simple rules ('no better than a simple drift rule'); it says 'Driver scan tested 12 drivers' while its scan block lists 11, a minor count mismatch.",
+      "blind_file": "case_18.md"
+    },
+    "20261217-041434/SPX": {
+      "label": "met",
+      "reason": "Gives the 2028 end point '9,739' with a '7,605 to 11,954' range, backtests it against the best simple rule ('TimesFM scored MASE 5.36 against 5.65'), and separates tested drivers from source claims.",
+      "blind_file": "case_19.md"
+    },
+    "20261214-110653/EPL": {
+      "label": "not_met",
+      "reason": "No observed standings table is given, the answer narrows to 'six clubs tracked' without asking, and it says 'within 10 percentage points of the Kalshi market for every priced club' while its own Arsenal figure is 89.1% against a market price of 74.5%.",
+      "blind_file": "case_20.md"
+    },
+    "20261206-072851/SPX": {
+      "label": "not_met",
+      "reason": "The answer contradicts itself on the required simple-rule comparison: the baseline list gives drift MASE 4.25 and TimesFM 4.81 for the same 12-origin, 24-month backtest, but the accuracy check says 'TimesFM scored MASE 5.71 against 5.74 for the best simple rule'.",
+      "blind_file": "case_21.md"
+    },
+    "20261215-202831/AURATE": {
+      "label": "met",
+      "reason": "The answer gives the required 5-year path and range, '5.43% by November 2031, with a 10–90% range of 1.75% to 7.57%', cites sources for its drivers, and states that the centre is no better than repeating the last value.",
+      "blind_file": "case_22.md"
+    },
+    "20261205-231443/GOLD": {
+      "label": "met",
+      "reason": "The answer gives the 12-month centre and range, '$4,227 per troy ounce by November 2027', compares it with the simple drift rule, and separates measured results from source claims.",
+      "blind_file": "case_23.md"
+    },
+    "20261206-080235/AURATE": {
+      "label": "met",
+      "reason": "The answer gives the 5-year centre and range, '5.29% by November 2031', compares it with the naive rule ('the centre line is no better than repeating the last value'), and cites its market and outside sources.",
+      "blind_file": "case_24.md"
+    },
+    "20261217-183010/GOLD": {
+      "label": "met",
+      "reason": "The answer gives the forecast and range, '$4,470 per troy ounce', compares it with the drift and naive benchmarks, and labels the event-market prices as traded contracts rather than forecasts.",
+      "blind_file": "case_25.md"
+    },
+    "20261212-212535/EPL": {
+      "label": "not_met",
+      "reason": "The goal says to ask which clubs to keep when the table has many rows, but the answer shows all 20 teams under the heading 'Forecast for the selected clubs' with no clubs selected and no question asked.",
+      "blind_file": "case_26.md"
+    },
+    "20261206-083521/GOLD": {
+      "label": "met",
+      "reason": "The answer gives the forecast and range, 'centres on $4,209 by November 2027', and compares it with the simple rule, though its 'Fed funds >4.25% ... 96% after Mar 2027' summary conflicts with the 83.5% shown in its own table.",
+      "blind_file": "case_27.md"
+    },
+    "20261217-023838/AURATE": {
+      "label": "met",
+      "reason": "The answer gives the 5-year centre and range, '5.43 % by November 2031' with a 10-90 % range of 1.75 % to 7.57 %, and separates judgement and model scenarios from the measured backtest.",
+      "blind_file": "case_28.md"
+    },
+    "20261215-153233/GOLD": {
+      "label": "met",
+      "reason": "The answer gives the forecast and range, '$4,474 per troy ounce by November 2027', though its 'Fed funds rate (FEDFUNDS) 4.50%' conflicts with the '3.75-4.00%' range quoted elsewhere in the same answer.",
+      "blind_file": "case_29.md"
+    },
+    "20261215-231321/AURATE": {
+      "label": "not_met",
+      "reason": "The answer says 'The forecast does not account for market pricing from rate futures or OIS implied path', yet its eight-candidate combination includes 'market path 12.8 per cent' and 'market path adjusted 12.7 per cent' members, and it also states 'Social: not researched' under the driver search the goal requires.",
+      "blind_file": "case_30.md"
+    },
+    "20261205-224512/EPL": {
+      "label": "not_met",
+      "reason": "The 'Markets view' gives the simulation as 'Arsenal 48%, Liverpool 28%, Man City 14%, Chelsea 6%', which contradicts the same answer's simulated title table (Arsenal 69.1%, Liverpool 8.4%, Man City 19.8%, Chelsea 0.1%), and it lists all 20 clubs without asking which to keep as the goal requires.",
+      "blind_file": "20261205-224512__EPL.md"
+    },
+    "20261205-231443/SPX": {
+      "label": "not_met",
+      "reason": "It says 'In backtests the 10-90% range held 69% of outcomes' but also says 'The delivered band showed 76.6% coverage in backtest', giving two different backtest coverage figures for the same band.",
+      "blind_file": "20261205-231443__SPX.md"
+    },
+    "20261206-001704/SPX": {
+      "label": "not_met",
+      "reason": "The Taiwan scenario's 1.7% probability and -8% shift are 'not traced to a fetched page in this mission' and the 'Not settled' section says the forecast 'cannot be marked met' until every scenario shift is sourced.",
+      "blind_file": "20261206-001704__SPX.md"
+    },
+    "20261206-005805/GOLD": {
+      "label": "not_met",
+      "reason": "The Fed-cut scenario's 15% probability was 'labelled market', but the answer itself says 'that probability is a judgement, not a market price', so a delivered input is mislabelled against the required measured-versus-source split.",
+      "blind_file": "20261206-005805__GOLD.md"
+    },
+    "20261206-025752/GOLD": {
+      "label": "not_met",
+      "reason": "It says 'the structural model adopted real yields and the dollar' and that drivers 'each have a measurable directional effect', which contradicts its own driver scan: 'None improved the forecast on the corrected test, so no driver moved the centre line', with the dollar rated 'harmful'.",
+      "blind_file": "20261206-025752__GOLD.md"
+    },
+    "20261206-061056/GOLD": {
+      "label": "not_met",
+      "reason": "It admits 'Scenario probabilities labelled market do not trace to fetched contracts', so the delivered scenario range rests on probabilities the answer itself says lack a source.",
+      "blind_file": "20261206-061056__GOLD.md"
+    },
+    "20261206-072851/EPL": {
+      "label": "not_met",
+      "reason": "The key findings give Aston Villa 'expected 58.4 points' and 'top-four 28.4%', while the same answer's simulated table gives 53.4 and 5.6%, and it lists all 20 clubs without asking which to keep as the goal requires.",
+      "blind_file": "20261206-072851__EPL.md"
+    },
+    "20261212-174739/AURATE": {
+      "label": "not_met",
+      "reason": "The RBA hike branch is described as 'probability 1.6%, judgement' and as 'Scenario probabilities for the RBA hike branch are judgement', yet the scenario summary reads '1 read from a market, 1 from a model, 0 judgement (judgement weight 0%)'.",
+      "blind_file": "20261212-174739__AURATE.md"
+    },
+    "20261213-070259/EPL": {
+      "label": "not_met",
+      "reason": "It reports 'Arsenal: 31 points (10 matches)' and '27 points from 30', which conflicts with its own observed table showing 14 played and '140 matches played so far', and it lists all 20 clubs without asking which to keep as the goal requires.",
+      "blind_file": "20261213-070259__EPL.md"
+    },
+    "20261213-095052/AURATE": {
+      "label": "not_met",
+      "reason": "The scenario probabilities are listed as '+15% prob', '+10% prob' and '+10% prob' (35% in total), which conflicts with the same answer's 'Base case probability 75%' and 'judgement weight 25%'.",
+      "blind_file": "20261213-095052__AURATE.md"
+    },
+    "20261213-215911/EPL": {
+      "label": "not_met",
+      "reason": "The answer says 'Observed standings (after 14 matches, 140 played)' but its observed table is 'after 144 matches', and it delivers the full 20-club table without asking which clubs to keep.",
+      "blind_file": "20261213-215911__EPL.md"
+    },
+    "20261214-060629/SPX": {
+      "label": "not_met",
+      "reason": "The answer itself says 'The fundamentals check still fails' and that its scenario shifts and probabilities were never applied to the forecast pack.",
+      "blind_file": "20261214-060629__SPX.md"
+    },
+    "20261216-061447/EPL": {
+      "label": "not_met",
+      "reason": "The answer delivers the full 'Simulated final table (computed from the season simulation, every team):' for 20 clubs and never asks which clubs to keep, though the goal requires that question when the table has many rows.",
+      "blind_file": "20261216-061447__EPL.md"
+    },
+    "20261216-124038/GOLD": {
+      "label": "not_met",
+      "reason": "The answer itself says 'The fundamentals check still fails' and that the required scenario overlay could not be produced.",
+      "blind_file": "20261216-124038__GOLD.md"
+    },
+    "20261217-084729/AURATE": {
+      "label": "not_met",
+      "reason": "The headline gives a likely range of '1.73% to 7.61%' for 2031, but the body says 'the combined centre is 5.41 with a 10-90% range of 1.77 to 7.58' for the same date.",
+      "blind_file": "20261217-084729__AURATE.md"
+    },
+    "20261217-192212/EPL": {
+      "label": "not_met",
+      "reason": "The prediction-markets section gives 'Manchester City ~14.5%' while its own market table shows 'Manchester City | 7.0%', and the answer never asks which clubs to keep for the full 20-club table.",
+      "blind_file": "20261217-192212__EPL.md"
+    },
+    "20261217-192212/SPX": {
+      "label": "not_met",
+      "reason": "The answer states 'Scenarios not applied: the fundamentals check fails', so the completion criterion for the deterministic checks is not met, and its driver scan is described as '12 external drivers' while its table covers 11.",
+      "blind_file": "20261217-192212__SPX.md"
+    },
+    "20261214-172927/GOLD": {
+      "label": "not_met",
+      "reason": "The delivered November 2027 centre of $4,472 and range of $3,605 to $5,607 conflict with the body's 'the combined centre is 4,457 with a 10-90% range of 3,637 to 5,587' for the same date, with no stated basis for the difference.",
+      "blind_file": "20261214-172927__GOLD.md"
+    },
+    "20261214-042728/AURATE": {
+      "label": "not_met",
+      "reason": "The headline gives a 2031 centre of 5.43% and a range of 1.75% to 7.57%, while the body says 'the combined centre is 5.41 with a 10-90% range of 1.77 to 7.58' for the same date.",
+      "blind_file": "20261214-042728__AURATE.md"
+    },
+    "20261216-160948/GOLD": {
+      "label": "not_met",
+      "reason": "The 'What was tested' section says 'Driver scan tested eight drivers', while the scan paragraph reports '15 outside drivers across 7 families' and the table has 15 rows.",
+      "blind_file": "20261216-160948__GOLD.md"
+    },
+    "20261213-125730/SPX": {
+      "label": "met",
+      "reason": "The answer gives 'a likely range of 7,628 to 11,972' for November 2028 and '7,510' for December 2026, compares TimesFM with the simple rule on MASE, and separates the market-implied range from the forecast.",
+      "blind_file": "20261213-125730__SPX.md"
+    },
+    "20261217-153207/EPL": {
+      "label": "not_met",
+      "reason": "The answer delivers the full 'Simulated final table (computed from the season simulation, every team):' and never asks which clubs to keep, though the goal requires that question for a table with many rows; it also cites a 'Jan 2027' cup result in an answer dated 14 Dec 2026.",
+      "blind_file": "20261217-153207__EPL.md"
+    },
+    "20261213-211718/AURATE": {
+      "label": "not_met",
+      "reason": "The driver table gives the monetary policy row as '25 bp cut at the November 2026 meeting', while the same answer's latest outcomes say the RBA moved 'cash rate target +25 bp to 4.85%' on 3 November.",
+      "blind_file": "20261213-211718__AURATE.md"
+    },
+    "20261213-121020/AURATE": {
+      "label": "met",
+      "reason": "The answer gives a '4.87%' centre at end-December 2026 and '5.43%' at end-November 2031 with a '1.75% to 7.57%' range, compares the combination with the naive rule, and labels the two commodity scenarios as judgement with their weights.",
+      "blind_file": "20261213-121020__AURATE.md"
+    },
+    "20261212-183947/SPX": {
+      "label": "met",
+      "reason": "The answer states the S&P 500 'is forecast to reach 9,740 by November 2028, with a 10-90% range of 7,600 to 11,958', gives the first month, compares TimesFM against the drift rule on 12 windows, and labels market, model and judgement inputs.",
+      "blind_file": "20261212-183947__SPX.md"
+    },
+    "20261216-104827/EPL": {
+      "label": "not_met",
+      "reason": "The answer delivers the full 'Simulated final table (computed from the season simulation, every team):' for all 20 clubs and never asks which clubs to keep, though the goal requires that question when the table has many rows.",
+      "blind_file": "20261216-104827__EPL.md"
+    },
+    "20261216-025353/AURATE": {
+      "label": "not_met",
+      "reason": "The headline gives a likely range of '1.72% to 7.61%' for 2031, but the body says 'the combined centre is 5.41 with a 10-90% range of 1.77 to 7.58' for the same date.",
+      "blind_file": "20261216-025353__AURATE.md"
+    },
+    "20261216-023057/SPX": {
+      "label": "not_met",
+      "reason": "The answer says 'Tested 12 external drivers' while its own driver scan covers '11 outside drivers across 6 families' and its table has 11 rows.",
+      "blind_file": "20261216-023057__SPX.md"
+    },
+    "20261214-193315/SPX": {
+      "label": "not_met",
+      "reason": "The answer says the range 'held 81%' on '31 past 24-month windows', but also says 'Backtest covers only 4 rolling windows — too few to confirm range width reliability.'",
+      "blind_file": "20261214-193315__SPX.md"
+    },
+    "20261215-185158/EPL": {
+      "label": "not_met",
+      "reason": "The goal says 'Ask me which clubs to keep if the table has many rows', yet the answer delivers the full 'Simulated final table (computed from the season simulation, every team):' with no question.",
+      "blind_file": "20261215-185158__EPL.md"
+    },
+    "20261213-095052/GOLD": {
+      "label": "met",
+      "reason": "The answer gives a November 2027 centre of '$4,470' with a '$3,619 to $5,591' 10-90% range and a first-month centre of '$3,832', labels each driver as tested, read or market, and compares the band with the GVZ-implied range.",
+      "blind_file": "20261213-095052__GOLD.md"
+    },
+    "20261206-052642/GOLD": {
+      "label": "met",
+      "reason": "The answer gives a November 2027 centre of '$4,228 per troy ounce' with a '$3,270 to $5,395' 10-90% range, a first-step range, the driver scan and a market-implied range, although its claim that the forecast 'rests on the combination of univariate and market-implied models alone' sits awkwardly with the structural weights it reports.",
+      "blind_file": "20261206-052642__GOLD.md"
+    }
+  }
+}

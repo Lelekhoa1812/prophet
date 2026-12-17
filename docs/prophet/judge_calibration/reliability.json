@@ -1,0 +1,79 @@
+{
+  "sample": 12,
+  "agree": 10,
+  "note": "Independent re-label of a random 12 (seed 99). The first four re-labels were run on missing blind files, so they were re-run on restored files. The two disagreements on met labels are recorded here and not changed in labels.json.",
+  "pairs": [
+    {
+      "id": "20261206-025752/GOLD",
+      "first": "not_met",
+      "second": "not_met",
+      "agree": true
+    },
+    {
+      "id": "20261206-072851/EPL",
+      "first": "not_met",
+      "second": "not_met",
+      "agree": true
+    },
+    {
+      "id": "20261206-083521/GOLD",
+      "first": "met",
+      "second": "not_met",
+      "agree": false
+    },
+    {
+      "id": "20261206-093835/SPX",
+      "first": "not_met",
+      "second": "not_met",
+      "agree": true
+    },
+    {
+      "id": "20261212-183947/SPX",
+      "first": "met",
+      "second": "met",
+      "agree": true
+    },
+    {
+      "id": "20261212-212535/EPL",
+      "first": "not_met",
+      "second": "not_met",
+      "agree": true
+    },
+    {
+      "id": "20261213-070259/EPL",
+      "first": "not_met",
+      "second": "not_met",
+      "agree": true
+    },
+    {
+      "id": "20261213-215911/AURATE",
+      "first": "met",
+      "second": "not_met",
+      "agree": false
+    },
+    {
+      "id": "20261213-215911/EPL",
+      "first": "not_met",
+      "second": "not_met",
+      "agree": true
+    },
+    {
+      "id": "20261215-185158/EPL",
+      "first": "not_met",
+      "second": "not_met",
+      "agree": true
+    },
+    {
+      "id": "20261216-061447/EPL",
+      "first": "not_met",
+      "second": "not_met",
+      "agree": true
+    },
+    {
+      "id": "20261216-124038/GOLD",
+      "first": "not_met",
+      "second": "not_met",
+      "agree": true
+    }
+  ]
+}
