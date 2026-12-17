@@ -12,6 +12,7 @@ How often to repeat is the owner's decision; this module only judges a summary i
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,6 +21,15 @@ BASELINE = ROOT / "tests" / "prophet_agent" / "variance_baseline.json"
 
 def clean_runs(entry: dict) -> int:
     return sum(1 for b in entry.get("blocking_per_repeat") or [] if b == [])
+
+
+def pass_hat_k(clean: int, runs: int, k: int) -> float | None:
+    """Estimate of pass^k over the blocking checks: the chance that k runs drawn from these runs are all clean, as
+    C(clean, k) / C(runs, k). None when k is not between 1 and the number of runs. This is the pass rate of the corpus's
+    blocking checks, not the agent's task success, and with few runs it only shows whether the answer is stable."""
+    if k < 1 or k > runs:
+        return None
+    return math.comb(clean, k) / math.comb(runs, k)
 
 
 def baseline_from(summary: dict, run: str | None = None) -> dict:

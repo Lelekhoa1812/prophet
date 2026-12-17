@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts" / "workflows"))
 
 from prophet_agent import corpus_check, panel_corpus  # noqa: E402
+from prophet_agent.variance_gate import pass_hat_k  # noqa: E402
 from research_panel import PANEL, SKIPPED_BY_DEFAULT  # noqa: E402
 
 PYTHON = ROOT / ".venv" / "bin" / "python"
@@ -60,7 +61,8 @@ def verdicts(run_dir: Path, corpus: Path) -> dict[str, dict]:
     return out
 
 
-def summarise(repeats: list[dict[str, dict]], keys: list[str]) -> dict:
+def summarise(repeats: list[dict[str, dict]], keys: list[str], k: int | None = None) -> dict:
+    k = len(repeats) if k is None else k
     per_key = {}
     for key in keys:
         rows = [r.get(key) for r in repeats]
@@ -75,9 +77,10 @@ def summarise(repeats: list[dict[str, dict]], keys: list[str]) -> dict:
             "blocking_stable": len(set(seen)) <= 1 and len(seen) == len(rows),
             "blocking_union": sorted({n for b in seen for n in b}),
             "blocking_pass_rate": (sum(1 for b in seen if not b) / len(seen)) if seen else None,
+            "pass_hat_k": pass_hat_k(sum(1 for b in seen if not b), len(seen), k),
             "errors": [v.get("error") or v.get("skipped") for v in rows if v and (v.get("error") or v.get("skipped"))],
         }
-    return {"keys": keys, "per_key": per_key}
+    return {"keys": keys, "k": k, "per_key": per_key}
 
 
 def main(argv: list[str]) -> int:

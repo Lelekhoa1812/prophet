@@ -3,6 +3,7 @@ fixtures, not measurements; the committed baseline is the measured one (2026-12-
 from __future__ import annotations
 
 from prophet_agent import variance_gate as vg
+from prophet_agent.variance_gate import pass_hat_k
 
 
 def _entry(*runs):
@@ -52,3 +53,16 @@ def test_the_committed_baseline_covers_the_four_active_missions():
     assert sorted(base["missions"]) == ["AURATE", "EPL", "GOLD", "SPX"]
     assert base["repeats"] == 3 and all(m["runs"] == 3 for m in base["missions"].values())
     assert base["missions"]["GOLD"]["clean_runs"] == 3 and base["missions"]["AURATE"]["clean_runs"] == 1
+
+
+def test_pass_hat_k_is_the_chance_that_k_runs_drawn_from_these_are_all_clean():
+    assert pass_hat_k(3, 3, 3) == 1.0          # every run clean: all three drawn are clean
+    assert pass_hat_k(2, 3, 3) == 0.0          # only two clean: no draw of three is all clean
+    assert abs(pass_hat_k(2, 3, 2) - 1 / 3) < 1e-12   # C(2,2) / C(3,2)
+    assert abs(pass_hat_k(1, 3, 1) - 1 / 3) < 1e-12   # k=1 is the plain pass rate
+    assert pass_hat_k(0, 3, 1) == 0.0
+
+
+def test_pass_hat_k_refuses_a_k_with_no_draw():
+    assert pass_hat_k(3, 3, 4) is None
+    assert pass_hat_k(3, 3, 0) is None
