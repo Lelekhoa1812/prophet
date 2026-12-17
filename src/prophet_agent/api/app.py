@@ -183,6 +183,10 @@ class ForkIn(BaseModel):
     title: str | None = Field(default=None, max_length=120)
 
 
+class ContinueIn(BaseModel):
+    model: str | None = Field(default=None, max_length=120)     # a catalog model id for the next part; omitted keeps the default
+
+
 class TurnIn(BaseModel):
     goal: str = Field(min_length=3, max_length=GOAL_STORED_MAX)
     model: str | None = Field(default=None, max_length=120)     # a catalog model id; omitted means the default chain
@@ -871,10 +875,10 @@ def create_app(service: MissionService) -> FastAPI:
         return {"id": mission_id, "status": "running"}
 
     @app.post("/api/missions/{mission_id}/continue", status_code=202)
-    def continue_mission(mission_id: str, body: dict | None = Body(None)) -> dict:
+    def continue_mission(mission_id: str, body: ContinueIn | None = Body(None)) -> dict:
         """Start the next part of a checkpointed mission with a fresh tool allowance. Completed steps replay from the ledger.
         An optional {"model": id} plans the next part on that catalogue model instead."""
-        model = (body or {}).get("model") or None
+        model = (body.model if body else None) or None
         if model is not None:
             _model_gate(model)
             _planner_gate(model)
