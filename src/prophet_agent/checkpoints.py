@@ -127,6 +127,17 @@ class Checkpoints:
         return {"rewind_id": rid, "notebook_id": None, "to_turn_id": mission_id, "prefill": row["goal"],
                 "dropped": [mission_id], "tables_hidden": []}
 
+    @staticmethod
+    def _never_started(c, mission_id: str) -> bool:
+        """True for a send the API marked failed before the runner took it: its only events are its creation and the
+        status change to failed. Anything the runner wrote (a step, a service error, a running status) means it was sent."""
+        row = c.execute("SELECT status FROM missions WHERE id=?", (mission_id,)).fetchone()
+        if row is None or row["status"] != "failed":
+            return False
+        events = c.execute("SELECT kind, payload_json FROM events WHERE mission_id=? AND kind != 'mission.created'",
+                           (mission_id,)).fetchall()
+        return all(e["kind"] == "mission.status" and json.loads(e["payload_json"]).get("status") == "failed" for e in events)
+
     def undo_rewind(self, rewind_id: str) -> dict:
         """Put back what a rewind hid. Allowed until a question is sent after it, and only for the latest rewind of that
         notebook. KeyError for no such rewind, Refused otherwise."""
@@ -144,10 +155,16 @@ class Checkpoints:
                                   (rw["notebook_id"], rw["created"])).fetchone()
                 if later:
                     raise Refused("a later rewind has to be undone first")
-                sent = c.execute("SELECT 1 FROM missions WHERE notebook_id=? AND dropped_by IS NULL AND seq>=? LIMIT 1",
-                                 (rw["notebook_id"], rw["to_seq"])).fetchone()
-                if sent:
+                after = [r["id"] for r in c.execute(
+                    "SELECT id FROM missions WHERE notebook_id=? AND dropped_by IS NULL AND seq>=?",
+                    (rw["notebook_id"], rw["to_seq"])).fetchall()]
+                if any(not self._never_started(c, mid) for mid in after):
                     raise Refused("a question was sent after the rewind, so it can no longer be undone")
+                # A send whose start failed never reached the planner. It stays in the ledger, hidden the way a rewind hides a
+                # turn, so the restored turns keep their numbers and no two turns in the conversation share one.
+                for mid in after:
+                    c.execute("UPDATE missions SET dropped_by=? WHERE id=? AND dropped_by IS NULL", (rewind_id, mid))
+                    self.store._emit(c, mid, "mission.dropped", {"rewind": rewind_id, "reason": "failed to start"})
                 for mid in dropped:
                     c.execute("UPDATE missions SET dropped_by=NULL WHERE id=? AND dropped_by=?", (mid, rewind_id))
                 c.execute("UPDATE derived_versions SET dropped_by=NULL WHERE dropped_by=?", (rewind_id,))

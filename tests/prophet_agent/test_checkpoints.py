@@ -205,6 +205,28 @@ def test_undo_works_until_a_question_is_sent_then_never(svc):
     assert [t["seq"] for t in svc.notebooks.turns(nid)] == [1, 2]
 
 
+def test_a_send_that_failed_to_start_does_not_block_undo(svc):
+    nid, ids, _ = _notebook(svc)
+    out = svc.checkpoints.rewind_notebook(nid, ids[1])
+    failed = svc.create_turn(nid, "send that never started")
+    svc.store.set_status(failed, "failed")          # what the API does when the start raises
+    done = svc.checkpoints.undo_rewind(out["rewind_id"])
+    assert done["restored"] == ids[1:]
+    assert [t["id"] for t in svc.notebooks.turns(nid)] == ids
+    assert [t["seq"] for t in svc.notebooks.turns(nid)] == [1, 2, 3]     # no two turns share a number
+    assert svc.store.mission(failed)["dropped_by"] == out["rewind_id"]     # kept in the ledger, hidden from the conversation
+
+
+def test_a_send_that_ran_before_failing_still_blocks_undo(svc):
+    nid, ids, _ = _notebook(svc)
+    out = svc.checkpoints.rewind_notebook(nid, ids[1])
+    sent = svc.create_turn(nid, "send that started")
+    svc.store.append_event(sent, "service.error", {"error": "RuntimeError"})
+    svc.store.set_status(sent, "failed")
+    with pytest.raises(Refused, match="no longer"):
+        svc.checkpoints.undo_rewind(out["rewind_id"])
+
+
 def test_only_the_latest_rewind_can_be_undone(svc):
     nid, ids, _ = _notebook(svc, 4)
     first = svc.checkpoints.rewind_notebook(nid, ids[2])
