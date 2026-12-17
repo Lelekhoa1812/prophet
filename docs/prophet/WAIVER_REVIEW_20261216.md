@@ -62,8 +62,8 @@ The check fires on a sentence that says a driver was adopted or won while the st
 
 ## 5. Decisions for the owner
 
-1. Whether to remove the 142 stale `deliverable_exists` and `analysis_ledger` seeds from `corpus_waivers.json`.
-2. Whether to keep the 242 genuine seeds as waivers while the research gaps (driver sizing, fundamentals coverage, judgement labels) are worked. Do not remove them.
+1. Whether to remove the 142 stale `deliverable_exists` and `analysis_ledger` seeds from `corpus_waivers.json`. **Decided 2026-12-17: removed (710 lines of deletions only; corpus check re-run, see commit).**
+2. Whether to keep the 242 genuine seeds as waivers while the research gaps (driver sizing, fundamentals coverage, judgement labels) are worked. Do not remove them. **Decided 2026-12-17: kept.**
 3. Whether to change the live `driver_claims_match_scan` for the 22 combination lines. This changes live verdicts.
 4. What counts as a driver claim when the adoption is of a forecaster (the 29 lines). The matcher cannot decide that alone.
 5. Whether `20261206-083521/AURATE` passed the live gate as `met` with three unlabelled judgement scenarios. The labelling rule was in force before that run. Either the live path skips this check for that answer, or the stored text differs from what the gate saw. Not investigated in this pass.

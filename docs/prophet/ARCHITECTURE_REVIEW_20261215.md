@@ -186,7 +186,13 @@ The owner chose to gate on spread, not only record it. Built as a comparison tha
   baseline, a blocking check the baseline never saw for that mission, too few repeats, or a repeat with no verdict.
 - Setting or raising the baseline is an owner act (`variance_gate.baseline_from`); a lower bar is never set by a failing run.
 
-Not decided: how often to run repeats. A summary costs about 12 full missions, so nothing runs on a schedule. Until the owner sets one,
-the gate applies whenever a summary is produced, for example before a prompt release. The offline gate checks only that the baseline
-exists and is well formed.
+Owner decision (2026-12-17): repeats run before each prompt or planner release only, and that release is gated on the spread.
+Nothing runs on a schedule (a summary costs about 12 full missions). The offline gate checks only that the baseline exists and is
+well formed.
+
+### pass^k estimate (2026-12-17)
+
+`variance_gate.pass_hat_k` gives the chance that k runs drawn from a mission's repeats are all clean, as C(clean, k) / C(runs, k).
+The repeat summary reports it per mission with `k` (default: the number of repeats). It measures the corpus blocking checks, not
+the agent's task success. Built and tested offline; the first paid measurement is the approved 4 missions x 3 repeats (not yet run).
 
