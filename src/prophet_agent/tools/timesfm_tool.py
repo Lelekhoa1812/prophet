@@ -16,6 +16,7 @@ import numpy as np
 from prophet_agent.forecast.control import CONTROL_ARGS, CONTROL_HELP, Control, build_control
 from prophet_agent.forecast.health import assess, business_day_calendar, season_check
 from prophet_agent.forecast.tracking import history_digest
+from prophet_agent.forecast.data_quality import profile
 from prophet_agent.forecast.timesfm import CHECKPOINT, TimesFMEngine
 from prophet_agent.forecast.tsb import INTERMITTENT_ADI, expected_volume, is_intermittent, tsb_band  # noqa: F401
 from prophet_agent.runtime.runner import Tool
@@ -145,6 +146,7 @@ def _run(args: dict, _key: str) -> dict[str, Any]:
             r["config"]["ignored_arguments"] = ignored
         dates = run_dates(args, name)
         _attach_window(r, dates, len(s), horizon)
+        r["data_quality"] = profile(s, dates)     # what is wrong with the history, before the forecast is read as if it were right
         r["history_length"] = len(s)                   # how many observations the forecast started from; later actuals align to it
         r["history_sha256"] = history_digest(s)        # the history's own values, so a later revision anywhere in it is detected
         if (last := _last_observed(s, dates)) is not None:
@@ -238,6 +240,8 @@ def _compact(r: dict) -> dict:
         out["window"] = r["window"]           # the first and last forecast dates, so an answer can state the period it covers
     if r.get("last_observed"):
         out["last_observed"] = r["last_observed"]     # where the observations stop; the window starts after it
+    if (r.get("data_quality") or {}).get("verdict") == "warnings":
+        out["data_quality"] = r["data_quality"]       # a suspect history is shown with the forecast, not after it
     if len(r["point"]) > FULL_SHOWN:
         out["note"] = f"{len(r['point'])} periods; every ~{len(r['point']) // SHOWN}th shown"
     return out
