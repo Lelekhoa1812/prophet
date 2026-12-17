@@ -296,6 +296,28 @@ def _total_error(actuals: list[np.ndarray], points: list[np.ndarray], bands: lis
                      "the two bounds according to R.")}
 
 
+def _finite(v) -> float | None:
+    return round(float(v), 4) if v is not None and np.isfinite(v) else None
+
+
+def _per_origin_rows(origins: list[int], horizon: int, errs: dict, best: str | None, covered: list, dates: Any) -> list[dict]:
+    """One row per window, in the same order as the totals: its origin, the window's last point, TimesFM's MASE, the best
+    simple rule's MASE on that window, whether TimesFM was closer, and the share of points inside its 80 percent range.
+    The rows are the measure the totals average, so their means agree with them (tests/prophet_agent/forecast).
+    Logic: a window the best rule cannot be scored on (NaN) keeps None rather than a fake zero."""
+    rows = []
+    for j, o in enumerate(origins):
+        end = o + horizon - 1
+        t = _finite(errs["timesfm"][j]) if "timesfm" in errs else None
+        b = _finite(errs[best][j]) if best is not None else None
+        rows.append({"origin": int(o), "window_end": int(end),
+                     "window_end_date": str(dates[end]) if dates is not None and end < len(dates) else None,
+                     "timesfm_mase": t, "best_baseline_mase": b,
+                     "timesfm_wins": bool(t < b) if t is not None and b is not None else None,
+                     "coverage_80": round(float(covered[j]), 4) if j < len(covered) else None})
+    return rows
+
+
 def rolling_backtest(values: list[float] | np.ndarray, horizon: int, *, n_origins: int = DEFAULT_ORIGINS,
                      season: int | None = None, engine: Any = None, control: Any = None, combine_forecasts: bool = False,
                      blend_centre: bool = False, freq_hint: str | None = None, dates: Any = None) -> dict:
@@ -426,6 +448,7 @@ def rolling_backtest(values: list[float] | np.ndarray, horizon: int, *, n_origin
                            "intermittent": bool(lumpy)}
     win = _mean_last_window(m)
     out["rule_windows"] = rule_windows(m, n)     # A4-12: the trailing window each simple rule uses, printed beside its score
+    out["per_origin"] = _per_origin_rows(origins, horizon, errs, best, covered, dates)
     out["mean_last_season_window"] = {
         "points": win, "season": m,
         "note": (f"mean of the last {win} points; no season was found, so this is a {win}-point mean, not a season mean"

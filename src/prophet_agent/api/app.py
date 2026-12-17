@@ -37,6 +37,7 @@ from prophet_agent.usage import PRICE_CURRENCIES, ledger_for
 from . import activity
 from .bundle import build_bundle
 from .data_pack import build_mission_pack, build_notebook_pack, merge_output_files
+from .backtest_windows import backtest_windows
 from .panels import entity_page, panel_summary
 from .service import MissionService
 from .sharing import PolicyRefused, normalise_patch
@@ -607,6 +608,23 @@ def create_app(service: MissionService) -> FastAPI:
             return entity_page(match[0], page=page, page_size=page_size, sort=sort, order=order)
         except ValueError as exc:
             raise HTTPException(422, str(exc))
+
+    @app.get("/api/missions/{mission_id}/backtests")
+    def list_backtest_windows(mission_id: str) -> list[dict]:
+        """The window rows of each single-series backtest a mission ran: one block per series, with every window's origin,
+        TimesFM's MASE, the best simple rule's MASE, the win and the share of points inside the 80 percent range."""
+        try:
+            service.store.mission(mission_id)
+        except KeyError:
+            raise HTTPException(404, "no such mission")
+        with service.store.lock:
+            rows = service.store.conn.execute(
+                "SELECT step_idx, result_json FROM tool_calls WHERE mission_id=? AND tool='backtest_series' AND status='done' "
+                "ORDER BY step_idx", (mission_id,)).fetchall()
+        out: list[dict] = []
+        for r in rows:
+            out += backtest_windows(int(r["step_idx"]), json.loads(r["result_json"] or "null"))
+        return out
 
     @app.get("/api/missions/{mission_id}/repro")
     def reproducibility_bundle(mission_id: str) -> Response:

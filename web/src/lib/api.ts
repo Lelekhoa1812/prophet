@@ -81,6 +81,28 @@ export type PanelSummary = {
   reading: string | null;
   basis: string | null;
 };
+// One window of a single-series backtest: TimesFM's MASE against the best simple rule on that window, and the share of its
+// points inside the 80 percent range. Measured on saved history; a null score means the window could not be scored.
+export type BacktestWindow = {
+  origin: number;
+  window_end: number;
+  window_end_date: string | null;
+  timesfm_mase: number | null;
+  best_baseline_mase: number | null;
+  timesfm_wins: boolean | null;
+  coverage_80: number | null;
+};
+export type BacktestWindowBlock = {
+  step: number;
+  series: string | null;
+  horizon: number | null;
+  best_baseline: string | null;
+  windows: BacktestWindow[];
+  windows_total: number;
+  wins: number;
+  coverage_80: number | null;
+  verdict: string | null;
+};
 export type PanelEntityPage = {
   total: number;
   page: number;
@@ -353,6 +375,7 @@ export const api = {
   unarchiveMission: (id: string) => req<{ id: string }>(`/api/missions/${id}`, { method: "PATCH", body: JSON.stringify({ archived: false }) }),
   mission: (id: string, after = 0) => req<Mission>(`/api/missions/${id}?after=${after}`),
   panels: (id: string) => req<PanelSummary[]>(`/api/missions/${id}/panels`),
+  backtests: (id: string) => req<BacktestWindowBlock[]>(`/api/missions/${id}/backtests`),
   panelEntities: (id: string, step: number, q: { page: number; pageSize: number; sort: string; order: "asc" | "desc" }) =>
     req<PanelEntityPage>(
       `/api/missions/${id}/panels/${step}/entities?page=${q.page}&page_size=${q.pageSize}&sort=${encodeURIComponent(q.sort)}&order=${q.order}`,
