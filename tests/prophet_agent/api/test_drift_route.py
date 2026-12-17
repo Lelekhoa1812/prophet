@@ -67,3 +67,25 @@ def test_non_numeric_actuals_and_an_unknown_mission_are_refused(tmp_path):
     _store(service, mid, 1, "timesfm_forecast", _forecast(4))
     assert client.post(f"/api/missions/{mid}/drift", json={"step": 1, "actuals": ["x"]}).status_code == 422
     assert client.post("/api/missions/no-such-mission/drift", json={"step": 1, "actuals": [5.0]}).status_code == 404
+
+
+def test_the_list_shows_each_stored_forecast_and_whether_it_can_be_checked(tmp_path):
+    client, service = _client(tmp_path)
+    mid = service.create("sales forecast")
+    _store(service, mid, 1, "timesfm_forecast", _forecast(20))
+    _store(service, mid, 2, "timesfm_forecast", {**_forecast(20), "median_point": [0.0] * 20})
+    _store(service, mid, 3, "timesfm_forecast", {"point": [5.0] * 4})
+    r = client.get(f"/api/missions/{mid}/forecasts")
+    assert r.status_code == 200, r.text
+    by_step = {f["step"]: f for f in r.json()}
+    assert set(by_step) == {1, 2, 3}
+    assert by_step[1]["checkable"] is True and by_step[1]["horizon"] == 20 and by_step[1]["reason"] is None
+    assert by_step[2]["checkable"] is False and "lumpy" in by_step[2]["reason"]
+    assert by_step[3]["checkable"] is False and "band" in by_step[3]["reason"]
+
+
+def test_the_list_for_an_unknown_mission_is_404_and_an_empty_one_is_empty(tmp_path):
+    client, service = _client(tmp_path)
+    assert client.get("/api/missions/no-such-mission/forecasts").status_code == 404
+    mid = service.create("nothing run yet")
+    assert client.get(f"/api/missions/{mid}/forecasts").json() == []

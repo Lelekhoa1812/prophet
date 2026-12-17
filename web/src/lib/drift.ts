@@ -1,0 +1,42 @@
+// Reading the drift check: turn the actuals box into the list the server expects, and say each verdict in plain words.
+// Logic: one value per line or comma, in step order. A blank or "-" is a step that has not happened yet. Trailing blanks
+// are ignored. A value that is not a finite number, or more values than the forecast has steps, is refused before sending.
+
+export type ParsedActuals = { ok: true; values: (number | null)[] } | { ok: false; error: string };
+
+export function parseActuals(text: string, horizon: number): ParsedActuals {
+  const tokens = text.split(/[\n,]/).map((t) => t.trim());
+  while (tokens.length > 0 && tokens[tokens.length - 1] === "") tokens.pop();
+  if (tokens.length === 0) return { ok: false, error: "Enter the actuals, one per step, in order." };
+  if (tokens.length > horizon) {
+    return { ok: false, error: `${tokens.length} values for a forecast of ${horizon} steps. Remove the extra values.` };
+  }
+  const values: (number | null)[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (t === "" || t === "-") {
+      values.push(null);
+      continue;
+    }
+    const n = Number(t);
+    if (!Number.isFinite(n)) return { ok: false, error: `Step ${i + 1} is not a number: "${t}".` };
+    values.push(n);
+  }
+  return { ok: true, values };
+}
+
+const LABELS: Record<string, string> = {
+  too_narrow: "Band too narrow",
+  too_wide: "Band too wide",
+  in_band: "Consistent with the band",
+  too_early: "Too early to judge",
+};
+
+export function verdictLabel(verdict: string): string {
+  return LABELS[verdict] ?? "Unknown verdict";
+}
+
+// The p-value as a reader can take it: a value that rounds to zero is shown as below a thousandth, never as zero.
+export function fmtPValue(p: number): string {
+  return p < 0.001 ? "p < 0.001" : `p = ${p.toFixed(3)}`;
+}

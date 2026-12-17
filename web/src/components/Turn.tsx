@@ -12,6 +12,7 @@ import { MessageActions, type Checkpoint } from "./MessageActions";
 import { QuestionCard, SKIPPED } from "./QuestionCard";
 import { PanelTable } from "./PanelTable";
 import { BacktestWindows } from "./BacktestWindows";
+import { DriftAlert } from "./DriftAlert";
 import { ImagePreview, Results, isImagePath } from "./Results";
 import { AnswerFeedback } from "./AnswerFeedback";
 import { FollowUps } from "./FollowUps";
@@ -923,6 +924,7 @@ export function Turn({
         <PanelTable missionId={mission.id} working={working} />
 
         <BacktestWindows missionId={mission.id} working={working} />
+        <DriftAlert missionId={mission.id} working={working} />
 
         {!working && runs.length > 0 && (
           <p className="text-meta text-muted">

@@ -38,7 +38,7 @@ from . import activity
 from .bundle import build_bundle
 from .data_pack import build_mission_pack, build_notebook_pack, merge_output_files
 from .backtest_windows import backtest_windows
-from ..forecast.drift import band_drift
+from ..forecast.drift import band_drift, checkability
 from .panels import entity_page, panel_summary
 from .service import MissionService
 from .sharing import PolicyRefused, normalise_patch
@@ -632,6 +632,28 @@ def create_app(service: MissionService) -> FastAPI:
             out += backtest_windows(int(r["step_idx"]), json.loads(r["result_json"] or "null"))
         return out
 
+    @app.get("/api/missions/{mission_id}/forecasts")
+    def list_stored_forecasts(mission_id: str) -> list[dict]:
+        """Each stored timesfm_forecast in the mission, by step, with whether its band can be checked against actuals."""
+        try:
+            service.store.mission(mission_id)
+        except KeyError:
+            raise HTTPException(404, "no such mission")
+        with service.store.lock:
+            rows = service.store.conn.execute(
+                "SELECT step_idx, result_json FROM tool_calls WHERE mission_id=? AND tool='timesfm_forecast' AND status='done' "
+                "ORDER BY step_idx, updated DESC", (mission_id,)).fetchall()
+        out: list[dict] = []
+        seen: set[int] = set()
+        for row in rows:
+            if row["step_idx"] in seen:
+                continue                     # the newest result for a step wins
+            seen.add(row["step_idx"])
+            res = json.loads(row["result_json"] or "null") or {}
+            ok, why = checkability(res)
+            out.append({"step": row["step_idx"], "horizon": len(res.get("point") or []), "checkable": ok, "reason": why})
+        return out
+
     @app.post("/api/missions/{mission_id}/drift")
     def check_band_drift(mission_id: str, body: DriftIn) -> dict:
         """Whether the actuals since a stored forecast fell outside its 80 percent band more or less often than 20 percent."""
@@ -641,17 +663,16 @@ def create_app(service: MissionService) -> FastAPI:
             raise HTTPException(404, "no such mission")
         with service.store.lock:
             row = service.store.conn.execute(
-                "SELECT result_json FROM tool_calls WHERE mission_id=? AND step_idx=? AND tool='timesfm_forecast' AND status='done'",
-                (mission_id, body.step)).fetchone()
+                "SELECT result_json FROM tool_calls WHERE mission_id=? AND step_idx=? AND tool='timesfm_forecast' AND status='done' "
+                "ORDER BY updated DESC LIMIT 1", (mission_id, body.step)).fetchone()
         if row is None:
             raise HTTPException(404, "no stored forecast at that step in this mission")
         res = json.loads(row["result_json"] or "null") or {}
-        if "median_point" in res:
-            raise HTTPException(422, "lumpy demand: its band sits on a median, not on the expected volume, so it is not checked")
-        q = res.get("quantiles") or {}
-        point = res.get("point") or []
-        if not (q.get("0.1") and q.get("0.9")) or len(q["0.1"]) != len(point):
-            raise HTTPException(422, "that forecast has no 10 to 90 percent band to check")
+        ok, why = checkability(res)
+        if not ok:
+            raise HTTPException(422, why)
+        q = res["quantiles"]
+        point = res["point"]
         if len(body.actuals) > len(point):
             raise HTTPException(422, f"{len(body.actuals)} actuals for a forecast of {len(point)} steps")
         pad = len(point) - len(body.actuals)

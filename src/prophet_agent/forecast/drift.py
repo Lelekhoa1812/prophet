@@ -32,6 +32,17 @@ def _lower(k: int, n: int, p: float) -> float:
     return 1.0 - binom_tail(k + 1, n, p)
 
 
+def checkability(res: dict[str, Any]) -> tuple[bool, str | None]:
+    """Whether a stored timesfm_forecast result has a 10 to 90 percent band that can be checked, and why not if it has not."""
+    if "median_point" in res:
+        return False, "lumpy demand: its band sits on a median, not on the expected volume, so it is not checked"
+    q = res.get("quantiles") or {}
+    point = res.get("point") or []
+    if not (q.get("0.1") and q.get("0.9")) or len(q["0.1"]) != len(point) or len(q["0.9"]) != len(point):
+        return False, "that forecast has no 10 to 90 percent band to check"
+    return True, None
+
+
 def band_drift(actual: Sequence[float | None], q10: Sequence[float], q90: Sequence[float], *,
                alpha: float = ALPHA, min_steps: int = MIN_STEPS) -> dict[str, Any]:
     """Score the band for the steps that have an actual value. Raises ValueError for a band that is not q10 <= q90 or whose

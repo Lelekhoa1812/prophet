@@ -92,6 +92,21 @@ export type BacktestWindow = {
   timesfm_wins: boolean | null;
   coverage_80: number | null;
 };
+// A stored forecast in this mission, and whether its 10 to 90 percent band can be checked against actuals.
+export type StoredForecast = { step: number; horizon: number; checkable: boolean; reason: string | null };
+// The band check of one forecast against the actuals so far. Counts are over the steps that have happened.
+export type DriftCheck = {
+  horizon: number;
+  matured: number;
+  breaches: number;
+  above: number;
+  below: number;
+  expected_share: number;
+  breach_share: number | null;
+  verdict: "too_early" | "in_band" | "too_narrow" | "too_wide";
+  p_value: number | null;
+  reading: string;
+};
 export type BacktestWindowBlock = {
   step: number;
   series: string | null;
@@ -376,6 +391,9 @@ export const api = {
   mission: (id: string, after = 0) => req<Mission>(`/api/missions/${id}?after=${after}`),
   panels: (id: string) => req<PanelSummary[]>(`/api/missions/${id}/panels`),
   backtests: (id: string) => req<BacktestWindowBlock[]>(`/api/missions/${id}/backtests`),
+  forecasts: (id: string) => req<StoredForecast[]>(`/api/missions/${id}/forecasts`),
+  driftCheck: (id: string, step: number, actuals: (number | null)[]) =>
+    req<DriftCheck>(`/api/missions/${id}/drift`, { method: "POST", body: JSON.stringify({ step, actuals }) }),
   panelEntities: (id: string, step: number, q: { page: number; pageSize: number; sort: string; order: "asc" | "desc" }) =>
     req<PanelEntityPage>(
       `/api/missions/${id}/panels/${step}/entities?page=${q.page}&page_size=${q.pageSize}&sort=${encodeURIComponent(q.sort)}&order=${q.order}`,
