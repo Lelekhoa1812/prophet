@@ -60,3 +60,14 @@ def test_a_perfect_engine_wins_every_window_it_can_be_compared_on():
     assert all(r["timesfm_mase"] == pytest.approx(0.0) for r in rows)
     assert all(r["timesfm_wins"] for r in rows)
     assert all(r["best_baseline_mase"] is None or r["best_baseline_mase"] > 0 for r in rows)
+
+
+def test_lumpy_demand_rows_still_agree_with_the_totals():
+    """Intermittent demand adds a timesfm_median entry; the window rows must keep the same TimesFM measure as the totals."""
+    x = np.array([0.0, 0.0, 5.0, 0.0, 0.0, 7.0] * 10)
+    out = R.rolling_backtest(x, 4, n_origins=6, season=1, engine=_FakeEngine(x, "mirror"), control=None)
+    assert "timesfm_median" in out["models"], "the series should be treated as lumpy for this test to mean anything"
+    rows = out["per_origin"]
+    assert sum(1 for r in rows if r["timesfm_wins"]) == out["wins_vs_best_baseline"]
+    mase = [r["timesfm_mase"] for r in rows if r["timesfm_mase"] is not None]
+    assert np.mean(mase) == pytest.approx(out["models"]["timesfm"]["mase"], abs=1e-3)
