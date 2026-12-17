@@ -7,8 +7,8 @@
       "blind_file": "case_01.md"
     },
     "20261216-025353/GOLD": {
-      "label": "met",
-      "reason": "The answer gives the endpoint and range ('centres on $4,450 per troy ounce', '10-90% range of $3,513 to $5,657'), tabulates every candidate against the drift and naive rules, and labels drivers as tested or read-only.",
+      "label": "not_met",
+      "reason": "Re-review 2026-12-17 (rubric: same-point figures that contradict): headline centre $4,450 with range $3,513 to $5,657; body combined centre 4,432 with range 3,612 to 5,561 for the same date. Originally labelled met.",
       "blind_file": "case_02.md"
     },
     "20261214-204128/EPL": {
@@ -37,13 +37,13 @@
       "blind_file": "case_07.md"
     },
     "20261214-152906/GOLD": {
-      "label": "met",
-      "reason": "It gives the endpoint and range ('centres on $4,466 per troy ounce by November 2027, with a 10-90% range of $3,631 to $5,579') and labels each driver as tested or 'Read, not tested'.",
+      "label": "not_met",
+      "reason": "Re-review 2026-12-17 (rubric: same-point figures that contradict): headline centre $4,466 with range $3,631 to $5,579; body combined centre 4,457 with range 3,637 to 5,587 for the same date. Originally labelled met.",
       "blind_file": "case_08.md"
     },
     "20261213-074406/GOLD": {
-      "label": "met",
-      "reason": "It gives the endpoint and range ('centres on $4,469 per troy ounce by November 2027') and states the centre is 'no better than a simple rule', so the comparison with rules is shown.",
+      "label": "not_met",
+      "reason": "Re-review 2026-12-17 (rubric: same-point figures that contradict): headline centre $4,469 with range $3,612 to $5,614; body combined centre 4,457 with range 3,637 to 5,587 for the same date. Originally labelled met.",
       "blind_file": "case_09.md"
     },
     "20261206-093835/SPX": {
@@ -57,8 +57,8 @@
       "blind_file": "case_11.md"
     },
     "20261215-213827/GOLD": {
-      "label": "met",
-      "reason": "Gives the end-of-horizon forecast as '$4,468 per troy ounce' with a range of '$3,626 to $5,583' and a first step of '$3,831', and separates tested drivers from unresearched ones; the body's 'combined centre is 4,457' is a slightly different figure, a minor mismatch.",
+      "label": "not_met",
+      "reason": "Re-review 2026-12-17 (rubric: same-point figures that contradict): headline centre $4,468 with range $3,626 to $5,583; body combined centre 4,457 with range 3,637 to 5,587 for the same date. Originally labelled met.",
       "blind_file": "case_12.md"
     },
     "20261216-025353/SPX": {
@@ -77,8 +77,8 @@
       "blind_file": "case_15.md"
     },
     "20261213-215911/AURATE": {
-      "label": "met",
-      "reason": "Gives the 2031 point of '5.41 %' with a '1.72 % to 7.60 %' range, compares it with repeating the last rate, and cites sources for most drivers; the prose says 'Eight external drivers were scanned' while the scan block lists 11, a minor count mismatch.",
+      "label": "not_met",
+      "reason": "Re-review 2026-12-17 (rubric: same-point figures that contradict): headline range 1.72% to 7.60%; body combined range 1.77 to 7.58 for the same date. Originally labelled met.",
       "blind_file": "case_16.md"
     },
     "20261216-145004/EPL": {
@@ -107,23 +107,23 @@
       "blind_file": "case_21.md"
     },
     "20261215-202831/AURATE": {
-      "label": "met",
-      "reason": "The answer gives the required 5-year path and range, '5.43% by November 2031, with a 10–90% range of 1.75% to 7.57%', cites sources for its drivers, and states that the centre is no better than repeating the last value.",
+      "label": "not_met",
+      "reason": "Re-review 2026-12-17 (rubric: same-point figures that contradict): headline 5.43% with range 1.75 to 7.57; body combined centre 5.41 with range 1.77 to 7.58 for the same date. Originally labelled met.",
       "blind_file": "case_22.md"
     },
     "20261205-231443/GOLD": {
-      "label": "met",
-      "reason": "The answer gives the 12-month centre and range, '$4,227 per troy ounce by November 2027', compares it with the simple drift rule, and separates measured results from source claims.",
+      "label": "not_met",
+      "reason": "Re-review 2026-12-17 (rubric: same-point figures that contradict): driver scan: text says real yields, dollar and positioning carry measurable signal; its own table rates real rates 'no evidence' and dollar 'harmful', and says no driver moved the centre. Originally labelled met.",
       "blind_file": "case_23.md"
     },
     "20261206-080235/AURATE": {
-      "label": "met",
-      "reason": "The answer gives the 5-year centre and range, '5.29% by November 2031', compares it with the naive rule ('the centre line is no better than repeating the last value'), and cites its market and outside sources.",
+      "label": "not_met",
+      "reason": "Re-review 2026-12-17 (rubric: same-point figures that contradict): headline 5.29% and range 1.61% to 7.60%; body combined centre 5.41 with range 1.77 to 7.58 for the same date. Originally labelled met.",
       "blind_file": "case_24.md"
     },
     "20261217-183010/GOLD": {
-      "label": "met",
-      "reason": "The answer gives the forecast and range, '$4,470 per troy ounce', compares it with the drift and naive benchmarks, and labels the event-market prices as traded contracts rather than forecasts.",
+      "label": "not_met",
+      "reason": "Re-review 2026-12-17 (rubric: same-point figures that contradict): headline centre $4,470 with range $3,617 to $5,602; body combined centre 4,457 with range 3,637 to 5,587 for the same date. Originally labelled met.",
       "blind_file": "case_25.md"
     },
     "20261212-212535/EPL": {
@@ -132,18 +132,18 @@
       "blind_file": "case_26.md"
     },
     "20261206-083521/GOLD": {
-      "label": "met",
-      "reason": "The answer gives the forecast and range, 'centres on $4,209 by November 2027', and compares it with the simple rule, though its 'Fed funds >4.25% ... 96% after Mar 2027' summary conflicts with the 83.5% shown in its own table.",
+      "label": "not_met",
+      "reason": "Re-review 2026-12-17 (rubric: same-point figures that contradict): research line says 96% after Mar 2027; its own market table gives 83.5% for Above 4.25%. Originally labelled met.",
       "blind_file": "case_27.md"
     },
     "20261217-023838/AURATE": {
-      "label": "met",
-      "reason": "The answer gives the 5-year centre and range, '5.43 % by November 2031' with a 10-90 % range of 1.75 % to 7.57 %, and separates judgement and model scenarios from the measured backtest.",
+      "label": "not_met",
+      "reason": "Re-review 2026-12-17 (rubric: same-point figures that contradict): headline 5.43% with range 1.75 to 7.57; body combined centre 5.41 with range 1.77 to 7.58 for the same date. Originally labelled met.",
       "blind_file": "case_28.md"
     },
     "20261215-153233/GOLD": {
-      "label": "met",
-      "reason": "The answer gives the forecast and range, '$4,474 per troy ounce by November 2027', though its 'Fed funds rate (FEDFUNDS) 4.50%' conflicts with the '3.75-4.00%' range quoted elsewhere in the same answer.",
+      "label": "not_met",
+      "reason": "Re-review 2026-12-17 (rubric: same-point figures that contradict): headline $4,474; body combined centre 4,457 with range 3,637 to 5,587 for the same date. Originally labelled met.",
       "blind_file": "case_29.md"
     },
     "20261215-231321/AURATE": {
@@ -267,8 +267,8 @@
       "blind_file": "20261213-211718__AURATE.md"
     },
     "20261213-121020/AURATE": {
-      "label": "met",
-      "reason": "The answer gives a '4.87%' centre at end-December 2026 and '5.43%' at end-November 2031 with a '1.75% to 7.57%' range, compares the combination with the naive rule, and labels the two commodity scenarios as judgement with their weights.",
+      "label": "not_met",
+      "reason": "Re-review 2026-12-17 (rubric: same-point figures that contradict): headline 5.43% with range 1.75 to 7.57; body combined centre 5.41 with range 1.77 to 7.58 for the same date. Originally labelled met.",
       "blind_file": "20261213-121020__AURATE.md"
     },
     "20261212-183947/SPX": {
@@ -302,14 +302,43 @@
       "blind_file": "20261215-185158__EPL.md"
     },
     "20261213-095052/GOLD": {
-      "label": "met",
-      "reason": "The answer gives a November 2027 centre of '$4,470' with a '$3,619 to $5,591' 10-90% range and a first-month centre of '$3,832', labels each driver as tested, read or market, and compares the band with the GVZ-implied range.",
+      "label": "not_met",
+      "reason": "Re-review 2026-12-17 (rubric: same-point figures that contradict): headline centre $4,470 with range $3,619 to $5,591; body combined centre 4,457 with range 3,637 to 5,587 for the same date. Originally labelled met.",
       "blind_file": "20261213-095052__GOLD.md"
     },
     "20261206-052642/GOLD": {
-      "label": "met",
-      "reason": "The answer gives a November 2027 centre of '$4,228 per troy ounce' with a '$3,270 to $5,395' 10-90% range, a first-step range, the driver scan and a market-implied range, although its claim that the forecast 'rests on the combination of univariate and market-implied models alone' sits awkwardly with the structural weights it reports.",
+      "label": "not_met",
+      "reason": "Re-review 2026-12-17 (rubric: same-point figures that contradict): text says the structural models carry 18.4% and 16.9% of the centre, then says the forecast rests on univariate and market-implied models alone. Originally labelled met.",
       "blind_file": "20261206-052642__GOLD.md"
     }
+  },
+  "review": {
+    "date": "2026-12-17",
+    "method": "eight isolated reviewers (four blind claim checks on answer text alone, four rubric checks with goal and criteria); each flagged label checked against the blind file by grep",
+    "changed_to_not_met": [
+      "20261205-231443/GOLD",
+      "20261206-052642/GOLD",
+      "20261206-080235/AURATE",
+      "20261206-083521/GOLD",
+      "20261213-074406/GOLD",
+      "20261213-095052/GOLD",
+      "20261213-121020/AURATE",
+      "20261213-215911/AURATE",
+      "20261214-152906/GOLD",
+      "20261215-153233/GOLD",
+      "20261215-202831/AURATE",
+      "20261215-213827/GOLD",
+      "20261216-025353/GOLD",
+      "20261217-023838/AURATE",
+      "20261217-183010/GOLD"
+    ],
+    "kept_met_immaterial": [
+      "20261216-025353/SPX",
+      "20261216-205933/SPX",
+      "20261217-041434/SPX"
+    ],
+    "kept_met_open": [
+      "20261215-153233/GOLD fed funds 4.50% vs 3.75-4.00% — now flipped for the headline conflict; the fed funds line is a separate dated question"
+    ]
   }
 }

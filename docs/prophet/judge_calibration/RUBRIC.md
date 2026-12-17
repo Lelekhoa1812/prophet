@@ -34,22 +34,24 @@ blind spots. The owner's review of a sample is the check on that.
 batch of 30 used an earlier blind naming (`case_NN.md`) and an earlier case builder that paired sub-agent verdicts for some cases; those
 entries were re-scored against the lead verdict and are kept, with the two cases that have no lead verdict now left out of scoring.
 
-## Result (2026-12-17)
+## Result (2026-12-17, after the review pass)
 
-- Labelled: 62 cases; scored: 60 (two cases have no lead verdict in the corpus now and are listed in the score output).
-- Evaluator `not_met` (17 cases): labels agree 17 of 17. No evaluator `not_met` was labelled `met`.
-- Evaluator `met` (43 cases): labels `met` 20, `not_met` 23.
-- Overall agreement: 37 of 60 (62%). Under the two reliability disagreements (below) it would be 35 of 60 (58%). If the 11 disagreements whose reason cites the "ask me which clubs to keep" instruction were labelled `met`, it would be 48 of 60 (80%).
+The first pass gave 37 of 60 agreement (62%). A review pass on 2026-12-17 changed 15 `met` labels to `not_met` for same-point figure
+contradictions, each checked by grep against its blind file. Those figures are superseded; the current result is:
 
-The range, 58% to 80%, is the honest finding. The evaluator is generous on the `met` side, but whether that is a defect depends on whether the goal's "ask me" instruction binds the answer. That is an owner question, not a labelling one.
+- Scored: 60 (two cases have no lead verdict in the corpus now and are listed in the score output).
+- Evaluator `not_met` (17 cases): labels agree 17 of 17.
+- Evaluator `met` (43 cases): labels `met` 5, `not_met` 38.
+- Overall agreement: 22 of 60 (37%).
+- If the 11 disagreements whose reason cites the "ask me which clubs to keep" instruction were treated as agreement (the non-binding reading), it would be 33 of 60 (55%).
+
+The 38 disagreements are the evaluator's `met` calls on answers that carry a same-point contradiction the evaluator did not register. That is the finding the judge calibration has to address before it is trusted. The 15 changed labels are listed under `review` in `labels.json`, with the conflict named in each reason.
+
+Materiality is a judgement the rubric does not settle. Headline versus body differences of a few cents or about 0.02 percentage points were counted as contradictions, because the rubric treats any same-point conflict as `not_met`. Three SPX cases differ only in a driver count (for example "9 FRED series" against an eleven-row table) and were kept as `met`, because a count of tested drivers is not a forecast point. Whether small rounding-level differences count is an owner decision; the strict reading is used here.
 
 ## Reliability
 
-Twelve cases, drawn at random (seed 99), were re-labelled by a fresh reviewer under the same rubric. Ten of twelve agreed (`reliability.json`). Both disagreements were `met` labels that the second reviewer read as `not_met`:
-- `20261206-083521/GOLD`: the answer says "96% after Mar 2027" for the Fed-funds market, and its own table gives 83.5% for "Above 4.25%". This is a real contradiction, as far as the text shows, so the second reading looks right.
-- `20261213-215911/AURATE`: one of the second reviewer's quotes could not be found in the answer, and the "eight external drivers" count was not checked against the scan table. This one is unconfirmed.
-
-Neither disagreement was applied to `labels.json`. They are recorded here.
+Twelve cases, drawn at random (seed 99), were re-labelled by a fresh reviewer under the same rubric. Ten of twelve agreed (`reliability.json`). The two disagreements were `met` labels that the second reviewer read as `not_met`: `20261206-083521/GOLD` (96% against 83.5% for the same contract) and `20261213-215911/AURATE` (headline range against body range). The review pass confirmed both as contradictions and changed them to `not_met`, so the labels now match the reliability reviewer on both.
 
 ## Not yet
 
@@ -58,5 +60,6 @@ Neither disagreement was applied to `labels.json`. They are recorded here.
 
 ## Owner decisions (2026-12-17)
 
-- The goal's instruction "Ask me which clubs to keep if the table has many rows" is binding: an answer that does not ask is `not_met`. This keeps the 11 ask-based labels as `not_met`, so the agreement figure stays at 37 of 60 (62%). Under the other reading it would be 80%.
+- The goal's instruction "Ask me which clubs to keep if the table has many rows" is binding: an answer that does not ask is `not_met`. This keeps the 11 ask-based disagreements, so agreement is 37% on the strict reading. The non-binding reading gives 55%.
+- Materiality of rounding-level same-point differences (a few cents, 0.02 percentage points) is open. The strict reading counts them.
 - The repeat run (the approved 4 missions x 3 repeats) first returned no verdicts, because the API was restarting when the rounds started. The run now waits for the API and fails when a round has no verdicts. The panel loop is paused with its `STOP` file until the run ends.
