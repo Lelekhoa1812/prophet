@@ -193,7 +193,11 @@ def _post(path: str, body: dict, timeout: float) -> dict:
         except (ValueError, AttributeError):
             err = {}
         code = str(err.get("code") or err.get("type") or f"http_{exc.code}")
-        raise FreeRouterError(f"HTTP {exc.code} {code}: {str(err.get('message') or '')[:160]}", code=code, status=exc.code,
+        message = str(err.get("message") or "")[:160]
+        if exc.code == 402 and not message:
+            # The gateway sent no text (seen 2026-12-17). Say what the owner must do, not a bare status.
+            message = "the gateway account needs credit or a plan change; top it up at the gateway"
+        raise FreeRouterError(f"HTTP {exc.code} {code}: {message}", code=code, status=exc.code,
                               retry_after=_retry_after(exc.headers)) from None
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise FreeRouterError(f"network: {type(exc).__name__}", code="network") from None

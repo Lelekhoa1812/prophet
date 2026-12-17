@@ -213,3 +213,19 @@ def test_the_chat_reranker_is_off_unless_asked_for(fr, monkeypatch):
     assert research_tools._reranker() is None
     monkeypatch.setenv("PROPHET_FR_RERANK", "1")
     assert callable(research_tools._reranker())
+
+
+def test_a_402_with_an_empty_body_says_the_gateway_needs_credit(monkeypatch):
+    """The gateway answered 402 with no message (seen live on 2026-12-17): the error must say what to do, not 'http_402:'."""
+    import io
+    import urllib.error
+
+    def refuse(req, timeout):
+        raise urllib.error.HTTPError(req.full_url, 402, "Payment Required", {}, io.BytesIO(b""))
+    monkeypatch.setenv("FREEROUTE_API_KEY", KEY)
+    monkeypatch.setattr(freerouter.urllib.request, "urlopen", refuse)
+    with pytest.raises(freerouter.FreeRouterError) as info:
+        freerouter._post("/search", {"query": "x"}, 5)
+    assert info.value.status == 402
+    assert "needs credit" in str(info.value)
+    assert KEY not in str(info.value)
