@@ -38,6 +38,7 @@ from . import activity
 from .bundle import build_bundle
 from .data_pack import build_mission_pack, build_notebook_pack, merge_output_files
 from .backtest_windows import backtest_windows
+from ..forecast.drift import band_drift
 from .panels import entity_page, panel_summary
 from .service import MissionService
 from .sharing import PolicyRefused, normalise_patch
@@ -182,6 +183,11 @@ class SourcePatch(BaseModel):
 
 class ForkIn(BaseModel):
     title: str | None = Field(default=None, max_length=120)
+
+
+class DriftIn(BaseModel):
+    step: int = Field(ge=0, le=100000)                       # the step of the stored timesfm_forecast to check
+    actuals: list[float | None] = Field(max_length=2000)    # what happened at each horizon step; null where it has not yet
 
 
 class ContinueIn(BaseModel):
@@ -625,6 +631,35 @@ def create_app(service: MissionService) -> FastAPI:
         for r in rows:
             out += backtest_windows(int(r["step_idx"]), json.loads(r["result_json"] or "null"))
         return out
+
+    @app.post("/api/missions/{mission_id}/drift")
+    def check_band_drift(mission_id: str, body: DriftIn) -> dict:
+        """Whether the actuals since a stored forecast fell outside its 80 percent band more or less often than 20 percent."""
+        try:
+            service.store.mission(mission_id)
+        except KeyError:
+            raise HTTPException(404, "no such mission")
+        with service.store.lock:
+            row = service.store.conn.execute(
+                "SELECT result_json FROM tool_calls WHERE mission_id=? AND step_idx=? AND tool='timesfm_forecast' AND status='done'",
+                (mission_id, body.step)).fetchone()
+        if row is None:
+            raise HTTPException(404, "no stored forecast at that step in this mission")
+        res = json.loads(row["result_json"] or "null") or {}
+        if "median_point" in res:
+            raise HTTPException(422, "lumpy demand: its band sits on a median, not on the expected volume, so it is not checked")
+        q = res.get("quantiles") or {}
+        point = res.get("point") or []
+        if not (q.get("0.1") and q.get("0.9")) or len(q["0.1"]) != len(point):
+            raise HTTPException(422, "that forecast has no 10 to 90 percent band to check")
+        if len(body.actuals) > len(point):
+            raise HTTPException(422, f"{len(body.actuals)} actuals for a forecast of {len(point)} steps")
+        pad = len(point) - len(body.actuals)
+        actual = list(body.actuals) + [None] * pad
+        try:
+            return band_drift(actual, q["0.1"], q["0.9"])
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
 
     @app.get("/api/missions/{mission_id}/repro")
     def reproducibility_bundle(mission_id: str) -> Response:
