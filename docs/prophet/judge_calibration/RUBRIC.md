@@ -55,3 +55,8 @@ Neither disagreement was applied to `labels.json`. They are recorded here.
 
 - No judge has been run. Calibrating a judge (a live run of a named model over these cases) needs the owner's approval of the judge, the model and the spend.
 - The labels are agent reviews. The owner has not reviewed a sample.
+
+## Owner decisions (2026-12-17)
+
+- The goal's instruction "Ask me which clubs to keep if the table has many rows" is binding: an answer that does not ask is `not_met`. This keeps the 11 ask-based labels as `not_met`, so the agreement figure stays at 37 of 60 (62%). Under the other reading it would be 80%.
+- The repeat run (the approved 4 missions x 3 repeats) first returned no verdicts, because the API was restarting when the rounds started. The run now waits for the API and fails when a round has no verdicts. The panel loop is paused with its `STOP` file until the run ends.
