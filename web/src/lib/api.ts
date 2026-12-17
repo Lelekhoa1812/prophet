@@ -93,7 +93,8 @@ export type BacktestWindow = {
   coverage_80: number | null;
 };
 // A stored forecast in this mission, and whether its 10 to 90 percent band can be checked against actuals.
-export type StoredForecast = { step: number; horizon: number; checkable: boolean; reason: string | null };
+// data_quality: what was wrong with the history the forecast was made from; empty when there was nothing to report.
+export type StoredForecast = { step: number; horizon: number; checkable: boolean; reason: string | null; data_quality: string[] };
 // A stored forecast checked from the actuals that have arrived in its source run since it was made. Not tracked when the
 // source cannot give aligned actuals; reason says why.
 export type TrackedForecast = {

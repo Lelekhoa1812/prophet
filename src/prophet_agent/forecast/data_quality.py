@@ -58,3 +58,9 @@ def profile(values: Any, dates: Sequence[str] | None = None) -> dict[str, Any]:
                         issues.append(f"{missing} period{'s' if missing != 1 else ''} missing between dates")
     out["verdict"] = "warnings" if issues else "ok"
     return out
+
+
+def warnings_of(result: Any) -> list[str]:
+    """The issues a stored forecast recorded about its history, or none. A forecast stored before the profile existed has none."""
+    dq = (result or {}).get("data_quality") or {}
+    return list(dq.get("issues") or []) if dq.get("verdict") == "warnings" else []

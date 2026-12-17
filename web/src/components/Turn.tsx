@@ -13,6 +13,7 @@ import { QuestionCard, SKIPPED } from "./QuestionCard";
 import { PanelTable } from "./PanelTable";
 import { BacktestWindows } from "./BacktestWindows";
 import { DriftAlert } from "./DriftAlert";
+import { DataQualityWarnings } from "./DataQualityWarnings";
 import { ImagePreview, Results, isImagePath } from "./Results";
 import { AnswerFeedback } from "./AnswerFeedback";
 import { FollowUps } from "./FollowUps";
@@ -924,6 +925,7 @@ export function Turn({
         <PanelTable missionId={mission.id} working={working} />
 
         <BacktestWindows missionId={mission.id} working={working} />
+        <DataQualityWarnings missionId={mission.id} working={working} />
         <DriftAlert missionId={mission.id} working={working} />
 
         {!working && runs.length > 0 && (

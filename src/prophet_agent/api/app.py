@@ -39,6 +39,7 @@ from . import activity
 from .bundle import build_bundle
 from .data_pack import build_mission_pack, build_notebook_pack, merge_output_files
 from .backtest_windows import backtest_windows
+from ..forecast.data_quality import warnings_of
 from ..forecast.drift import band_drift, checkability
 from .forecast_tracking import track_forecast
 from .panels import entity_page, panel_summary
@@ -667,7 +668,8 @@ def create_app(service: MissionService) -> FastAPI:
             seen.add(row["step_idx"])
             res = json.loads(row["result_json"] or "null") or {}
             ok, why = checkability(res)
-            out.append({"step": row["step_idx"], "horizon": len(res.get("point") or []), "checkable": ok, "reason": why})
+            out.append({"step": row["step_idx"], "horizon": len(res.get("point") or []), "checkable": ok, "reason": why,
+                        "data_quality": warnings_of(res)})          # what is wrong with the history it was made from
         return out
 
     @app.get("/api/missions/{mission_id}/drift/tracked")
