@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError, type DriftCheck, type StoredForecast, type TrackedForecast } from "../lib/api";
-import { fmtPValue, latestOnly, parseActuals, trackedReading, verdictLabel } from "../lib/drift";
+import { fmtPValue, horizonLabel, latestOnly, parseActuals, trackedReading, verdictLabel } from "../lib/drift";
 import { Button, Card } from "./ui";
 
 // Checks a stored forecast's 80 percent band against the actuals the reader types in. Nothing is saved: the result is only
 // shown here. Logic: the list offers only forecasts whose band can be checked; a change of forecast clears the old result,
 // so a verdict is never shown against the wrong forecast.
-export function DriftAlert({ missionId, working }: { missionId: string; working: boolean }) {
-  const [forecasts, setForecasts] = useState<StoredForecast[]>([]);
+export function DriftAlert({ missionId, working, forecasts }: { missionId: string; working: boolean; forecasts: StoredForecast[] }) {
   const [tracked, setTracked] = useState<TrackedForecast[]>([]);
   const [step, setStep] = useState<number | null>(null);
   const [text, setText] = useState("");
@@ -28,20 +27,15 @@ export function DriftAlert({ missionId, working }: { missionId: string; working:
       .catch(() => {
         if (!cancelled) setTracked([]);
       });
-    api
-      .forecasts(missionId)
-      .then((r) => {
-        if (cancelled) return;
-        setForecasts(r);
-        setStep((cur) => (cur !== null && r.some((f) => f.checkable && f.step === cur) ? cur : (r.find((f) => f.checkable)?.step ?? null)));
-      })
-      .catch(() => {
-        if (!cancelled) setForecasts([]);
-      });
     return () => {
       cancelled = true;
     };
   }, [missionId, working]);
+
+  // Keeps the chosen forecast while it is still checkable; otherwise moves to the first checkable one.
+  useEffect(() => {
+    setStep((cur) => (cur !== null && forecasts.some((f) => f.checkable && f.step === cur) ? cur : (forecasts.find((f) => f.checkable)?.step ?? null)));
+  }, [forecasts]);
 
   const checkable = forecasts.filter((f) => f.checkable);
   if (checkable.length === 0) return null;
@@ -113,7 +107,7 @@ export function DriftAlert({ missionId, working }: { missionId: string; working:
             >
               {checkable.map((f) => (
                 <option key={f.step} value={f.step}>
-                  Step {f.step} · {f.horizon} steps ahead
+                  Step {f.step} · {horizonLabel(f.horizon)}
                 </option>
               ))}
             </select>
@@ -147,7 +141,7 @@ export function DriftAlert({ missionId, working }: { missionId: string; working:
         {result && <DriftResult r={result} />}
         {notChecked.length > 0 && (
           <p className="text-caption text-sand-2">
-            {notChecked.length} other stored forecast{notChecked.length === 1 ? "" : "s"} cannot be checked: {notChecked[0].reason}
+            {notChecked.length} other stored forecast{notChecked.length === 1 ? "" : "s"} cannot be checked: {notChecked[0].reason}.
           </p>
         )}
       </section>

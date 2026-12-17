@@ -2,6 +2,7 @@
 # Local gate for Prophet. CI is not used (Actions billing blocked).
 #   scripts/check.sh            offline tests (no model, no network)
 #   scripts/check.sh --real     also runs the real TimesFM 3 tests (needs cached weights, Apple silicon)
+# The console's node tests and typecheck run too (web/ needs its node_modules installed).
 # After the tests, the corpus check re-runs the answer checks over every kept panel mission (data/panel_corpus) and fails
 # when a verdict differs from tests/prophet_agent/corpus_expectations.json. It is skipped where no corpus exists.
 set -euo pipefail
@@ -10,6 +11,7 @@ PY=".venv/bin/python"
 export PYTHONPATH=src
 
 "$PY" -m pytest -q -m "not timesfm"
+(cd web && node --experimental-strip-types --test tests/*.test.ts && npm run --silent typecheck)
 "$PY" -m prophet_agent.corpus_check
 
 if [[ "${1:-}" == "--real" ]]; then

@@ -4,12 +4,22 @@
 
 export type ParsedActuals = { ok: true; values: (number | null)[] } | { ok: false; error: string };
 
+// "1 step", "3 steps": the count of steps, singular for one.
+export function stepCount(n: number): string {
+  return n === 1 ? "1 step" : `${n} steps`;
+}
+
+// "3 steps ahead". A forecast with no steps says so, rather than "0 steps ahead".
+export function horizonLabel(h: number): string {
+  return h === 0 ? "no steps" : `${stepCount(h)} ahead`;
+}
+
 export function parseActuals(text: string, horizon: number): ParsedActuals {
   const tokens = text.split(/[\n,]/).map((t) => t.trim());
   while (tokens.length > 0 && tokens[tokens.length - 1] === "") tokens.pop();
   if (tokens.length === 0) return { ok: false, error: "Enter the actuals, one per step, in order." };
   if (tokens.length > horizon) {
-    return { ok: false, error: `${tokens.length} values for a forecast of ${horizon} steps. Remove the extra values.` };
+    return { ok: false, error: `${tokens.length} values for a forecast of ${stepCount(horizon)}. Remove the extra values.` };
   }
   const values: (number | null)[] = [];
   for (let i = 0; i < tokens.length; i++) {

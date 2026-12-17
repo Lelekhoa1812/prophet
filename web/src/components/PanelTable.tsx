@@ -2,6 +2,7 @@ import { ArrowDownUp, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type PanelEntityPage, type PanelSummary } from "../lib/api";
 import { formatNumber } from "../lib/format";
+import { stepCount } from "../lib/drift";
 import { cn } from "../lib/utils";
 import { Button, Card } from "./ui";
 
@@ -60,7 +61,7 @@ function PanelRun({ missionId, run }: { missionId: string; run: PanelSummary }) 
       <div className="grid gap-1">
         <p className="text-base font-bold text-sand-0">
           {run.entities} {run.entities === 1 ? "entity" : "entities"} backtested
-          {run.horizon ? `, ${run.horizon} steps ahead` : ""}
+          {run.horizon ? `, ${stepCount(run.horizon)} ahead` : ""}
           {run.origins ? `, ${run.origins} test windows` : ""}
         </p>
         <p className="text-caption text-sand-1">

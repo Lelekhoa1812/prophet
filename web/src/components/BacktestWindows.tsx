@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type BacktestWindowBlock } from "../lib/api";
 import { fmtMase, windowReading } from "../lib/backtestWindows";
+import { stepCount } from "../lib/drift";
 import { Card } from "./ui";
 
 // Window by window: where each accuracy check's error came from. Shown once the work has stopped, like the panel table,
@@ -37,7 +38,7 @@ export function BacktestWindows({ missionId, working }: { missionId: string; wor
 
 // A panel can hold many series, so with more than one block each starts folded and the reader opens the one they want.
 function BlockBody({ b, collapsible }: { b: BacktestWindowBlock; collapsible: boolean }) {
-  const title = `Window by window${b.series ? `: ${b.series}` : ""}${b.horizon ? ` · ${b.horizon} steps ahead` : ""}`;
+  const title = `Window by window${b.series ? `: ${b.series}` : ""}${b.horizon ? ` · ${stepCount(b.horizon)} ahead` : ""}`;
   const body = (
     <>
       {windowReading(b) && <p className="text-caption text-sand-1">{windowReading(b)}</p>}

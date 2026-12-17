@@ -35,13 +35,13 @@ def _lower(k: int, n: int, p: float) -> float:
 def checkability(res: dict[str, Any]) -> tuple[bool, str | None]:
     """Whether a stored timesfm_forecast result has a 10 to 90 percent band that can be checked, and why not if it has not."""
     if "median_point" in res:
-        return False, "lumpy demand: its band sits on a median, not on the expected volume, so it is not checked"
+        return False, "lumpy demand: its band sits on a median, not on the expected volume"
     q = res.get("quantiles") or {}
     point = res.get("point") or []
     if not point:
-        return False, "that forecast has no steps, so there is nothing to check"
+        return False, "it has no steps"
     if not (q.get("0.1") and q.get("0.9")) or len(q["0.1"]) != len(point) or len(q["0.9"]) != len(point):
-        return False, "that forecast has no 10 to 90 percent band to check"
+        return False, "it has no 10 to 90 percent band"
     return True, None
 
 

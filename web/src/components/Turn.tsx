@@ -14,6 +14,7 @@ import { PanelTable } from "./PanelTable";
 import { BacktestWindows } from "./BacktestWindows";
 import { DriftAlert } from "./DriftAlert";
 import { DataQualityWarnings } from "./DataQualityWarnings";
+import { useStoredForecasts } from "../lib/useStoredForecasts";
 import { ImagePreview, Results, isImagePath } from "./Results";
 import { AnswerFeedback } from "./AnswerFeedback";
 import { FollowUps } from "./FollowUps";
@@ -741,6 +742,7 @@ export function Turn({
   // The first render is skipped, so opening an old question does not announce it again.
   const [announce, setAnnounce] = useState("");
   const runTime = useRunTime();
+  const forecasts = useStoredForecasts(mission.id, working);
   const seen = useRef<{ status: string; answered: boolean; writing: boolean } | null>(null);
   useEffect(() => {
     const prev = seen.current;
@@ -925,8 +927,8 @@ export function Turn({
         <PanelTable missionId={mission.id} working={working} />
 
         <BacktestWindows missionId={mission.id} working={working} />
-        <DataQualityWarnings missionId={mission.id} working={working} />
-        <DriftAlert missionId={mission.id} working={working} />
+        <DataQualityWarnings forecasts={forecasts} />
+        <DriftAlert missionId={mission.id} working={working} forecasts={forecasts} />
 
         {!working && runs.length > 0 && (
           <p className="text-meta text-muted">
