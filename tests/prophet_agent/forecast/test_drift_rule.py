@@ -64,3 +64,9 @@ def test_the_reading_names_the_direction_in_plain_words():
     out = band_drift([10.0] * 9 + [5.0] * 11, [4.0] * 20, [6.0] * 20)
     assert "outside" in out["reading"] and "20%" in out["reading"]
     assert math.isfinite(out["p_value"])
+
+
+def test_a_forecast_with_no_steps_says_so_rather_than_no_band():
+    from prophet_agent.forecast.drift import checkability
+    ok, why = checkability({"point": [], "quantiles": {"0.1": [], "0.9": []}})
+    assert ok is False and "no steps" in why

@@ -52,3 +52,14 @@ test("a tracked forecast says how many steps arrived from its source run, or why
     "Not tracked (the source is shorter than the history)",
   );
 });
+
+test("only the newest check's answer is shown: an older one that lands late is ignored", async () => {
+  const { latestOnly } = await import("../src/lib/drift.ts");
+  const gate = latestOnly();
+  const first = gate.start();
+  const second = gate.start();
+  assert.equal(gate.current(first), false);
+  assert.equal(gate.current(second), true);
+  gate.start();                       // a change of forecast or actuals starts a new round and invalidates the old one
+  assert.equal(gate.current(second), false);
+});

@@ -52,3 +52,13 @@ export function trackedReading(t: {
   if (t.new_steps === 0) return "Tracked from the source run: no new actuals yet.";
   return `${t.new_steps} of ${t.horizon} steps have arrived from the source run.`;
 }
+
+// Keeps only the newest request's answer. A check started before a change of forecast or actuals must not land after it
+// and show against the wrong forecast.
+export function latestOnly(): { start(): number; current(id: number): boolean } {
+  let latest = 0;
+  return {
+    start: () => ++latest,
+    current: (id: number) => id === latest,
+  };
+}

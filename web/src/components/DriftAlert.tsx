@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError, type DriftCheck, type StoredForecast, type TrackedForecast } from "../lib/api";
-import { fmtPValue, parseActuals, trackedReading, verdictLabel } from "../lib/drift";
+import { fmtPValue, latestOnly, parseActuals, trackedReading, verdictLabel } from "../lib/drift";
 import { Button, Card } from "./ui";
 
 // Checks a stored forecast's 80 percent band against the actuals the reader types in. Nothing is saved: the result is only
@@ -14,6 +14,8 @@ export function DriftAlert({ missionId, working }: { missionId: string; working:
   const [result, setResult] = useState<DriftCheck | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // A check still running when the forecast or the actuals change must not show its answer against the new choice.
+  const latest = useRef(latestOnly());
 
   useEffect(() => {
     if (working) return;
@@ -47,6 +49,7 @@ export function DriftAlert({ missionId, working }: { missionId: string; working:
   const notChecked = forecasts.filter((f) => !f.checkable);
 
   function pick(next: number) {
+    latest.current.start();
     setStep(next);
     setResult(null);
     setError(null);
@@ -60,15 +63,19 @@ export function DriftAlert({ missionId, working }: { missionId: string; working:
       setResult(null);
       return;
     }
+    const id = latest.current.start();
     setBusy(true);
     setError(null);
     try {
-      setResult(await api.driftCheck(missionId, chosen.step, parsed.values));
+      const r = await api.driftCheck(missionId, chosen.step, parsed.values);
+      if (latest.current.current(id)) setResult(r);
     } catch (err) {
-      setResult(null);
-      setError(err instanceof ApiError ? err.message : "The check could not be run. Try again.");
+      if (latest.current.current(id)) {
+        setResult(null);
+        setError(err instanceof ApiError ? err.message : "The check could not be run. Try again.");
+      }
     } finally {
-      setBusy(false);
+      setBusy(false);     // cleared even for a stale check, so an edit made mid-check cannot leave the button disabled
     }
   }
 
@@ -117,6 +124,7 @@ export function DriftAlert({ missionId, working }: { missionId: string; working:
               className="min-h-24 rounded-md border border-sand-2/30 bg-transparent px-2 py-1 font-mono text-sand-0"
               value={text}
               onChange={(e) => {
+                latest.current.start();
                 setText(e.target.value);
                 setResult(null);
                 setError(null);
