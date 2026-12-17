@@ -40,8 +40,27 @@ def plan(keys: list[str], repeats: int) -> dict:
                     "run is thousands of calls. The panel loop is running and shares the API server."}
 
 
+def api_ready(url: str = "http://127.0.0.1:8010/api/health", wait_s: int = 120) -> bool:
+    """The panel's missions talk to the live API. A round started while the API is still booting fails at once with
+    'connection refused' for every mission (run 20261217-231140), so a round waits for the API to answer first."""
+    import time
+    import urllib.request
+    deadline = time.monotonic() + wait_s
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen(url, timeout=5) as r:
+                if r.status == 200:
+                    return True
+        except OSError:
+            pass
+        time.sleep(3)
+    return False
+
+
 def run_round(keys: list[str], out: Path) -> Path:
     out.mkdir(parents=True, exist_ok=True)
+    if not api_ready():
+        raise SystemExit("the live API did not answer /api/health within 120 seconds; no repeat was run")
     log = out / "round.log"
     with log.open("w", encoding="utf-8") as logf:
         subprocess.run([str(PYTHON), str(ROOT / "scripts" / "workflows" / "research_panel.py"), "--parallel", str(len(keys)),
@@ -119,6 +138,11 @@ def main(argv: list[str]) -> int:
     summary.update({"run": stamp, "repeats": args.repeats, "check_set": corpus_check.check_set_version()})
     (run_root / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(summary, indent=2, ensure_ascii=False))
+    empty = [i + 1 for i, r in enumerate(repeats) if not r]
+    if empty:
+        # A round with no verdicts measured nothing. Exit non-zero so an unattended run cannot pass for a result.
+        print(f"variance run failed: repeat(s) {empty} produced no verdicts; see {run_root}", file=sys.stderr)
+        return 1
     return 0
 
 
