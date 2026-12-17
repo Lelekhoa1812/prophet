@@ -41,3 +41,14 @@ test("a tiny p-value reads as below a thousandth, not as zero", async () => {
   assert.equal(fmtPValue(0.0004), "p < 0.001");
   assert.equal(fmtPValue(0.0412), "p = 0.041");
 });
+
+test("a tracked forecast says how many steps arrived from its source run, or why it is not tracked", async () => {
+  const { trackedReading } = await import("../src/lib/drift.ts");
+  const base = { step: 1, horizon: 12, tracked: true, reason: null, drift: null };
+  assert.equal(trackedReading({ ...base, new_steps: 0 }), "Tracked from the source run: no new actuals yet.");
+  assert.equal(trackedReading({ ...base, new_steps: 3 }), "3 of 12 steps have arrived from the source run.");
+  assert.equal(
+    trackedReading({ ...base, tracked: false, new_steps: 0, reason: "the source is shorter than the history" }),
+    "Not tracked (the source is shorter than the history)",
+  );
+});

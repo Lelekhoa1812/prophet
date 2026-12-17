@@ -15,6 +15,7 @@ import numpy as np
 
 from prophet_agent.forecast.control import CONTROL_ARGS, CONTROL_HELP, Control, build_control
 from prophet_agent.forecast.health import assess, business_day_calendar, season_check
+from prophet_agent.forecast.tracking import history_digest
 from prophet_agent.forecast.timesfm import CHECKPOINT, TimesFMEngine
 from prophet_agent.forecast.tsb import INTERMITTENT_ADI, expected_volume, is_intermittent, tsb_band  # noqa: F401
 from prophet_agent.runtime.runner import Tool
@@ -144,6 +145,8 @@ def _run(args: dict, _key: str) -> dict[str, Any]:
             r["config"]["ignored_arguments"] = ignored
         dates = run_dates(args, name)
         _attach_window(r, dates, len(s), horizon)
+        r["history_length"] = len(s)                   # how many observations the forecast started from; later actuals align to it
+        r["history_sha256"] = history_digest(s)        # the history's own values, so a later revision anywhere in it is detected
         if (last := _last_observed(s, dates)) is not None:
             r["last_observed"] = last
         step = _typical_step(dates)

@@ -94,6 +94,16 @@ export type BacktestWindow = {
 };
 // A stored forecast in this mission, and whether its 10 to 90 percent band can be checked against actuals.
 export type StoredForecast = { step: number; horizon: number; checkable: boolean; reason: string | null };
+// A stored forecast checked from the actuals that have arrived in its source run since it was made. Not tracked when the
+// source cannot give aligned actuals; reason says why.
+export type TrackedForecast = {
+  step: number;
+  horizon: number;
+  tracked: boolean;
+  reason: string | null;
+  new_steps: number;
+  drift: DriftCheck | null;
+};
 // The band check of one forecast against the actuals so far. Counts are over the steps that have happened.
 export type DriftCheck = {
   horizon: number;
@@ -392,6 +402,7 @@ export const api = {
   panels: (id: string) => req<PanelSummary[]>(`/api/missions/${id}/panels`),
   backtests: (id: string) => req<BacktestWindowBlock[]>(`/api/missions/${id}/backtests`),
   forecasts: (id: string) => req<StoredForecast[]>(`/api/missions/${id}/forecasts`),
+  tracked: (id: string) => req<TrackedForecast[]>(`/api/missions/${id}/drift/tracked`),
   driftCheck: (id: string, step: number, actuals: (number | null)[]) =>
     req<DriftCheck>(`/api/missions/${id}/drift`, { method: "POST", body: JSON.stringify({ step, actuals }) }),
   panelEntities: (id: string, step: number, q: { page: number; pageSize: number; sort: string; order: "asc" | "desc" }) =>

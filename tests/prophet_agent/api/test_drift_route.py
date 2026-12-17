@@ -89,3 +89,12 @@ def test_the_list_for_an_unknown_mission_is_404_and_an_empty_one_is_empty(tmp_pa
     assert client.get("/api/missions/no-such-mission/forecasts").status_code == 404
     mid = service.create("nothing run yet")
     assert client.get(f"/api/missions/{mid}/forecasts").json() == []
+
+
+def test_a_nan_actual_is_refused_not_counted_as_not_yet_happened(tmp_path):
+    client, service = _client(tmp_path)
+    mid = service.create("sales forecast")
+    _store(service, mid, 1, "timesfm_forecast", _forecast(4))
+    r = client.post(f"/api/missions/{mid}/drift", content=b'{"step":1,"actuals":[NaN,5.0,5.0,5.0]}',
+                    headers={"content-type": "application/json"})
+    assert r.status_code == 422

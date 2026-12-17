@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import time
 from contextlib import asynccontextmanager
@@ -39,6 +40,7 @@ from .bundle import build_bundle
 from .data_pack import build_mission_pack, build_notebook_pack, merge_output_files
 from .backtest_windows import backtest_windows
 from ..forecast.drift import band_drift, checkability
+from .forecast_tracking import track_forecast
 from .panels import entity_page, panel_summary
 from .service import MissionService
 from .sharing import PolicyRefused, normalise_patch
@@ -185,9 +187,23 @@ class ForkIn(BaseModel):
     title: str | None = Field(default=None, max_length=120)
 
 
+def _clean_actuals(raw: list[Any]) -> list[float | None]:
+    """Each actual a finite number or blank. NaN and infinity mean unknown, which is not "not yet happened" (blank), so they
+    are refused. The message names the step and does not echo the value: a NaN cannot be written back as JSON."""
+    out: list[float | None] = []
+    for i, x in enumerate(raw):
+        if x is None:
+            out.append(None)
+        elif isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x):
+            raise HTTPException(422, f"actual {i + 1} must be a number or blank; NaN, infinity and text are not accepted")
+        else:
+            out.append(float(x))
+    return out
+
+
 class DriftIn(BaseModel):
     step: int = Field(ge=0, le=100000)                       # the step of the stored timesfm_forecast to check
-    actuals: list[float | None] = Field(max_length=2000)    # what happened at each horizon step; null where it has not yet
+    actuals: list[Any] = Field(default_factory=list)        # what happened at each horizon step; null where it has not yet
 
 
 class ContinueIn(BaseModel):
@@ -654,6 +670,28 @@ def create_app(service: MissionService) -> FastAPI:
             out.append({"step": row["step_idx"], "horizon": len(res.get("point") or []), "checkable": ok, "reason": why})
         return out
 
+    @app.get("/api/missions/{mission_id}/drift/tracked")
+    def track_stored_forecasts(mission_id: str) -> list[dict]:
+        """Each stored timesfm forecast, checked against the actuals that have arrived in its source run since it was made."""
+        try:
+            service.store.mission(mission_id)
+        except KeyError:
+            raise HTTPException(404, "no such mission")
+        with service.store.lock:
+            rows = service.store.conn.execute(
+                "SELECT step_idx, args_json, result_json FROM tool_calls WHERE mission_id=? AND tool='timesfm_forecast' "
+                "AND status='done' ORDER BY step_idx, updated DESC", (mission_id,)).fetchall()
+        out: list[dict] = []
+        seen: set[int] = set()
+        for row in rows:
+            if row["step_idx"] in seen:
+                continue
+            seen.add(row["step_idx"])
+            res = json.loads(row["result_json"] or "null") or {}
+            args = json.loads(row["args_json"] or "null") or {}
+            out.append(track_forecast(row["step_idx"], args, res))
+        return out
+
     @app.post("/api/missions/{mission_id}/drift")
     def check_band_drift(mission_id: str, body: DriftIn) -> dict:
         """Whether the actuals since a stored forecast fell outside its 80 percent band more or less often than 20 percent."""
@@ -675,8 +713,7 @@ def create_app(service: MissionService) -> FastAPI:
         point = res["point"]
         if len(body.actuals) > len(point):
             raise HTTPException(422, f"{len(body.actuals)} actuals for a forecast of {len(point)} steps")
-        pad = len(point) - len(body.actuals)
-        actual = list(body.actuals) + [None] * pad
+        actual = _clean_actuals(body.actuals) + [None] * (len(point) - len(body.actuals))
         try:
             return band_drift(actual, q["0.1"], q["0.9"])
         except ValueError as exc:

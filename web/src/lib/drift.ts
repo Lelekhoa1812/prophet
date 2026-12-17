@@ -40,3 +40,15 @@ export function verdictLabel(verdict: string): string {
 export function fmtPValue(p: number): string {
   return p < 0.001 ? "p < 0.001" : `p = ${p.toFixed(3)}`;
 }
+
+// One line for a forecast checked from its source run: how many of its steps have arrived, or why it is not tracked.
+export function trackedReading(t: {
+  tracked: boolean;
+  reason: string | null;
+  new_steps: number;
+  horizon: number;
+}): string {
+  if (!t.tracked) return `Not tracked (${t.reason ?? "no reason recorded"})`;
+  if (t.new_steps === 0) return "Tracked from the source run: no new actuals yet.";
+  return `${t.new_steps} of ${t.horizon} steps have arrived from the source run.`;
+}

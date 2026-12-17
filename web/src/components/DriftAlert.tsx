@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { api, ApiError, type DriftCheck, type StoredForecast } from "../lib/api";
-import { fmtPValue, parseActuals, verdictLabel } from "../lib/drift";
+import { api, ApiError, type DriftCheck, type StoredForecast, type TrackedForecast } from "../lib/api";
+import { fmtPValue, parseActuals, trackedReading, verdictLabel } from "../lib/drift";
 import { Button, Card } from "./ui";
 
 // Checks a stored forecast's 80 percent band against the actuals the reader types in. Nothing is saved: the result is only
@@ -8,6 +8,7 @@ import { Button, Card } from "./ui";
 // so a verdict is never shown against the wrong forecast.
 export function DriftAlert({ missionId, working }: { missionId: string; working: boolean }) {
   const [forecasts, setForecasts] = useState<StoredForecast[]>([]);
+  const [tracked, setTracked] = useState<TrackedForecast[]>([]);
   const [step, setStep] = useState<number | null>(null);
   const [text, setText] = useState("");
   const [result, setResult] = useState<DriftCheck | null>(null);
@@ -17,6 +18,14 @@ export function DriftAlert({ missionId, working }: { missionId: string; working:
   useEffect(() => {
     if (working) return;
     let cancelled = false;
+    api
+      .tracked(missionId)
+      .then((r) => {
+        if (!cancelled) setTracked(r);
+      })
+      .catch(() => {
+        if (!cancelled) setTracked([]);
+      });
     api
       .forecasts(missionId)
       .then((r) => {
@@ -71,6 +80,22 @@ export function DriftAlert({ missionId, working }: { missionId: string; working:
           Type the actuals that have happened since this forecast, one per line in step order. A blank line is a step not yet
           reached. The check is only shown here and is not saved.
         </p>
+        {tracked.length > 0 && (
+          <ul className="grid gap-2 text-caption text-sand-1" aria-label="Checked from the source run">
+            {tracked.map((t) => (
+              <li key={t.step} className="grid gap-0.5">
+                <span className="text-sand-0">Step {t.step}: </span>
+                {trackedReading(t)}
+                {t.drift && (
+                  <span className="block">
+                    <span className="font-bold text-sand-0">{verdictLabel(t.drift.verdict)}.</span> {t.drift.reading}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="text-caption text-sand-2">Or type actuals by hand:</p>
         <form className="grid gap-3" onSubmit={check}>
           <label className="grid gap-1 text-caption text-sand-1">
             Forecast
