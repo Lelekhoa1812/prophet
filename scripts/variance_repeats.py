@@ -1,14 +1,16 @@
 """Corpus repeat tier (architecture review 3.1): run a fixed sample of panel missions several times and measure the spread.
 
-Each repeat is one research-panel round of the same keys, written to its own folder and kept in a separate corpus
-(data/variance/corpus), so the real panel corpus and the panel loop's round records are not touched. Each repeat's
-blocking checks are computed with the corpus check's own verdict; the summary says, per mission, whether the blocking
-checks and the stored status held across the repeats.
+Each repeat is one research-panel round of the same keys, written to its own folder and kept in a corpus inside that run's
+folder (<run>/corpus), so the real panel corpus and the panel loop's round records are not touched, and no repeat can
+reuse entries from an earlier run (round folders are always named r1..rk). Each repeat's blocking checks are computed
+with the corpus check's own verdict; the summary says, per mission, whether the blocking checks and the stored status
+held across the repeats.
 
 Headline figures are not measured here: that needs a figure-extraction step this tier does not have yet.
 
     PYTHONPATH=src .venv/bin/python scripts/variance_repeats.py                 # dry run: the plan, no model call
     PYTHONPATH=src .venv/bin/python scripts/variance_repeats.py --live          # spends model calls: 3 full rounds
+    PYTHONPATH=src .venv/bin/python scripts/variance_repeats.py --rescore data/variance/<run>   # re-score finished rounds, no model call
 """
 from __future__ import annotations
 
@@ -69,7 +71,14 @@ def run_round(keys: list[str], out: Path) -> Path:
 
 
 def verdicts(run_dir: Path, corpus: Path) -> dict[str, dict]:
-    """Keep the repeat into its own corpus, then compute each mission's verdict with the corpus check."""
+    """Keep the repeat into its own corpus, then compute each mission's verdict with the corpus check.
+
+    archive_round skips a mission whose entry already exists, so a corpus that already holds this round name would score
+    nothing. That silent zero is what failed run 20261218-004445 (the shared corpus still held r1..r3 from 20261215), so
+    it is refused here instead."""
+    stale = sorted(corpus.glob(f"{run_dir.name}/*.json.gz")) if corpus.is_dir() else []
+    if stale:
+        raise SystemExit(f"corpus {corpus} already holds {run_dir.name}/ ({len(stale)} entries); a repeat needs a fresh corpus")
     sha = None
     kept = panel_corpus.archive_round(run_dir, sha, dest=corpus)
     out = {}
@@ -102,6 +111,29 @@ def summarise(repeats: list[dict[str, dict]], keys: list[str], k: int | None = N
     return {"keys": keys, "k": k, "per_key": per_key}
 
 
+def finish(run_root: Path, summary: dict, repeats: list[dict[str, dict]], name: str) -> int:
+    """Write the summary, print it, and exit non-zero when any repeat produced no verdicts."""
+    (run_root / name).write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(json.dumps(summary, indent=2, ensure_ascii=False))
+    empty = [i + 1 for i, r in enumerate(repeats) if not r]
+    if empty:
+        # A round with no verdicts measured nothing. Exit non-zero so an unattended run cannot pass for a result.
+        print(f"variance run failed: repeat(s) {empty} produced no verdicts; see {run_root}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def rescore(run_root: Path, keys: list[str], repeats: int) -> tuple[dict, list[dict[str, dict]]]:
+    """Score the rounds already in run_root/r1..rk with the current corpus check. Reads round folders and writes a new
+    corpus under run_root; starts no round and calls no model."""
+    corpus = run_root / "corpus"
+    scored = [verdicts(run_root / f"r{i}", corpus) for i in range(1, repeats + 1)]
+    summary = summarise(scored, keys)
+    summary.update({"run": run_root.name, "repeats": repeats, "check_set": corpus_check.check_set_version(),
+                    "rescored": True})
+    return summary, scored
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("keys", nargs="*", default=DEFAULT_KEYS, help=f"mission keys (default {' '.join(DEFAULT_KEYS)})")
@@ -111,6 +143,8 @@ def main(argv: list[str]) -> int:
     mode.add_argument("--live", action="store_true", help="run the rounds and write the summary")
     mode.add_argument("--compare", type=Path, metavar="SUMMARY",
                       help="gate on spread: compare a summary.json with the committed baseline (no model call); exit 1 on failure")
+    mode.add_argument("--rescore", type=Path, metavar="RUN_ROOT",
+                      help="score the finished rounds in RUN_ROOT again (no model call); writes summary_rescored.json")
     args = parser.parse_args(argv[1:])
     if args.compare:
         from prophet_agent import variance_gate
@@ -122,13 +156,16 @@ def main(argv: list[str]) -> int:
     unknown = [k for k in args.keys if k not in PANEL or k in SKIPPED_BY_DEFAULT]
     if unknown:
         parser.error(f"not panel keys: {', '.join(unknown)}")
+    if args.rescore:
+        summary, scored = rescore(args.rescore, args.keys, args.repeats)
+        return finish(args.rescore, summary, scored, "summary_rescored.json")
     if not args.live:
         print(json.dumps(plan(args.keys, args.repeats), indent=2))
         print("dry run: no round was started. Pass --live to run it.")
         return 0
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     run_root = VAR_ROOT / stamp
-    corpus = VAR_ROOT / "corpus"
+    corpus = run_root / "corpus"
     repeats = []
     for i in range(1, args.repeats + 1):
         rd = run_round(args.keys, run_root / f"r{i}")
@@ -136,14 +173,7 @@ def main(argv: list[str]) -> int:
         print(f"repeat {i}: {len(repeats[-1])} verdicts", flush=True)
     summary = summarise(repeats, args.keys)
     summary.update({"run": stamp, "repeats": args.repeats, "check_set": corpus_check.check_set_version()})
-    (run_root / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(json.dumps(summary, indent=2, ensure_ascii=False))
-    empty = [i + 1 for i, r in enumerate(repeats) if not r]
-    if empty:
-        # A round with no verdicts measured nothing. Exit non-zero so an unattended run cannot pass for a result.
-        print(f"variance run failed: repeat(s) {empty} produced no verdicts; see {run_root}", file=sys.stderr)
-        return 1
-    return 0
+    return finish(run_root, summary, repeats, "summary.json")
 
 
 if __name__ == "__main__":
