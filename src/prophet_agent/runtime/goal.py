@@ -5355,7 +5355,11 @@ ANSWER_SCOPED = frozenset({"answer_table_matches_data", "data_end_stated", "answ
                            "answer_ranges_match_pack", "answer_market_range_matches_benchmark",
                            "combination_stated", "calibration_stated", "risk_stated", "answer_current_rate",
                            "members_stated", "combination_claims", "driver_claims_match_scan", "risk_readings_match",
-                           "release_figures_match_calendar"})
+                           "release_figures_match_calendar",
+                           # Round 20261206-083521 (AURATE): a finished answer with three unlabelled judgement scenarios was
+                           # stored as met. The gap-answer path did not run this check, so an answer written after refused
+                           # finishes could ship the same gap unlabelled. Owner decision (2026-12-18): run it on that path too.
+                           "scenarios_traced"})
 
 
 def _gap_answer_claims(text: str, history: list[dict], goal: str) -> list[dict]:
