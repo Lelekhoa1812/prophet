@@ -1,14 +1,13 @@
 {
- "measured_run": "20261215-100049",
- "check_set": "71ec48a223ff",
+ "measured_run": "20261218-004445",
+ "check_set": "0c636797235c",
  "repeats": 3,
  "missions": {
   "AURATE": {
    "runs": 3,
-   "clean_runs": 1,
+   "clean_runs": 2,
    "blocking_union": [
-    "answer_causes_cited",
-    "answer_measures_match",
+    "answer_ranges_match_pack",
     "driver_transmission"
    ]
   },
@@ -17,7 +16,7 @@
    "clean_runs": 1,
    "blocking_union": [
     "answer_team_probability",
-    "driver_transmission"
+    "fundamentals_covered"
    ]
   },
   "GOLD": {
@@ -27,8 +26,10 @@
   },
   "SPX": {
    "runs": 3,
-   "clean_runs": 3,
-   "blocking_union": []
+   "clean_runs": 2,
+   "blocking_union": [
+    "driver_transmission"
+   ]
   }
  }
 }

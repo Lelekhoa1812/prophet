@@ -52,7 +52,10 @@ def test_the_committed_baseline_covers_the_four_active_missions():
     base = vg.load_baseline()
     assert sorted(base["missions"]) == ["AURATE", "EPL", "GOLD", "SPX"]
     assert base["repeats"] == 3 and all(m["runs"] == 3 for m in base["missions"].values())
-    assert base["missions"]["GOLD"]["clean_runs"] == 3 and base["missions"]["AURATE"]["clean_runs"] == 1
+    # Re-measured on 20261218-004445 under check set 0c636797235c (owner approval, 2026-12-18); the old 20261215 baseline
+    # was under check set 71ec48a223ff, so its blocking names are not comparable with the current checks.
+    assert base["measured_run"] == "20261218-004445" and base["check_set"] == "0c636797235c"
+    assert {k: m["clean_runs"] for k, m in base["missions"].items()} == {"AURATE": 2, "EPL": 1, "GOLD": 3, "SPX": 2}
 
 
 def test_pass_hat_k_is_the_chance_that_k_runs_drawn_from_these_are_all_clean():
