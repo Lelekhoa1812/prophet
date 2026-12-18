@@ -42,12 +42,12 @@ contradictions, each checked by grep against its blind file. Those figures are s
 - Scored: 60 (two cases have no lead verdict in the corpus now and are listed in the score output).
 - Evaluator `not_met` (17 cases): labels agree 17 of 17.
 - Evaluator `met` (43 cases): labels `met` 5, `not_met` 38.
-- Overall agreement: 22 of 60 (37%).
-- If the 11 disagreements whose reason cites the "ask me which clubs to keep" instruction were treated as agreement (the non-binding reading), it would be 33 of 60 (55%).
+- Overall agreement: 24 of 60 (40%). Re-checked on 2026-12-18: 11 disagreements are ask-rule cases, 25 are same-point or specific-claim contradictions confirmed against the answer text.
+- If the 11 disagreements whose reason cites the "ask me which clubs to keep" instruction were treated as agreement (the non-binding reading), it would be 35 of 60 (58%).
 
 The 38 disagreements are the evaluator's `met` calls on answers that carry a same-point contradiction the evaluator did not register. That is the finding the judge calibration has to address before it is trusted. The 15 changed labels are listed under `review` in `labels.json`, with the conflict named in each reason.
 
-Materiality is a judgement the rubric does not settle. Headline versus body differences of a few cents or about 0.02 percentage points were counted as contradictions, because the rubric treats any same-point conflict as `not_met`. Three SPX cases differ only in a driver count (for example "9 FRED series" against an eleven-row table) and were kept as `met`, because a count of tested drivers is not a forecast point. Whether small rounding-level differences count is an owner decision; the strict reading is used here.
+Materiality is a judgement the rubric does not settle. Headline versus body differences of a few cents or about 0.02 percentage points were counted as contradictions, because the rubric treats any same-point conflict as `not_met`. Driver-count-only differences are kept as `met`, because a count of tested drivers is not a forecast point. Examples: "9 FRED series" against an eleven-row table (20261216-025353/SPX), and on 2026-12-18 "12 external drivers" against "11 outside drivers" (20261216-023057/SPX) and "eight drivers" against "15 outside drivers" (20261216-160948/GOLD), both changed from `not_met` to `met` for this reason. Whether small rounding-level differences count is an owner decision; the strict reading is used here.
 
 ## Reliability
 
@@ -60,6 +60,6 @@ Twelve cases, drawn at random (seed 99), were re-labelled by a fresh reviewer un
 
 ## Owner decisions (2026-12-17)
 
-- The goal's instruction "Ask me which clubs to keep if the table has many rows" is binding: an answer that does not ask is `not_met`. This keeps the 11 ask-based disagreements, so agreement is 37% on the strict reading. The non-binding reading gives 55%.
+- The goal's instruction "Ask me which clubs to keep if the table has many rows" is binding: an answer that does not ask is `not_met`. This keeps the 11 ask-based disagreements, so agreement is 40% on the strict reading (24 of 60, re-checked 2026-12-18). The non-binding reading gives 58%.
 - Materiality of rounding-level same-point differences (a few cents, 0.02 percentage points) is open. The strict reading counts them.
 - The repeat run (the approved 4 missions x 3 repeats) first returned no verdicts, because the API was restarting when the rounds started. The run now waits for the API and fails when a round has no verdicts. The panel loop is paused with its `STOP` file until the run ends.

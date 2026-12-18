@@ -68,7 +68,7 @@
     },
     "20261214-102855/GOLD": {
       "label": "not_met",
-      "reason": "It says the 'Driver scan tested seven macro drivers' including 'central-bank demand, mine supply, ETF flows', but also says 'Central-bank buying and ETF flow series not available as monthly covariates for the driver scan' and 'Mine supply / recycling: not researched', so what was measured is contradicted.",
+      "reason": "Driver scan 'tested seven macro drivers' including central-bank demand, mine supply and ETF flows, but the same answer's rows say central-bank demand is 'read, not tested' and mine supply and ETF flows are 'not researched'. Resolved 2026-12-18 as not_met; the earlier quoted wording did not appear in the answer.",
       "blind_file": "case_14.md"
     },
     "20261216-182135/EPL": {
@@ -247,8 +247,8 @@
       "blind_file": "20261214-042728__AURATE.md"
     },
     "20261216-160948/GOLD": {
-      "label": "not_met",
-      "reason": "The 'What was tested' section says 'Driver scan tested eight drivers', while the scan paragraph reports '15 outside drivers across 7 families' and the table has 15 rows.",
+      "label": "met",
+      "reason": "Resolved 2026-12-18 as met. The only mismatch is a driver count: 'Driver scan tested eight drivers' against '15 outside drivers across 7 families' and a 15-row table. A count of tested drivers is not a forecast point, so it is treated like the other driver-count cases, which are kept as met.",
       "blind_file": "20261216-160948__GOLD.md"
     },
     "20261213-125730/SPX": {
@@ -287,8 +287,8 @@
       "blind_file": "20261216-025353__AURATE.md"
     },
     "20261216-023057/SPX": {
-      "label": "not_met",
-      "reason": "The answer says 'Tested 12 external drivers' while its own driver scan covers '11 outside drivers across 6 families' and its table has 11 rows.",
+      "label": "met",
+      "reason": "Resolved 2026-12-18 as met. The only mismatch is a driver count: 'Tested 12 external drivers' against '11 outside drivers across 6 families' and an 11-row table. A count of tested drivers is not a forecast point, so it is treated like the other driver-count cases (20261216-025353/SPX, 20261216-205933/SPX), which are kept as met.",
       "blind_file": "20261216-023057__SPX.md"
     },
     "20261214-193315/SPX": {
@@ -339,6 +339,42 @@
     ],
     "kept_met_open": [
       "20261215-153233/GOLD fed funds 4.50% vs 3.75-4.00% — now flipped for the headline conflict; the fed funds line is a separate dated question"
-    ]
+    ],
+    "resolved_2026_12_18": {
+      "date": "2026-12-18",
+      "method": "all 38 disagreements re-checked by grep against the answer text: each claim quoted in the label reason located in the answer; ask-rule cases checked for any question to the user about which clubs to keep",
+      "ask_rule_cases_confirmed_not_met": [
+        "20261214-204128/EPL",
+        "20261214-172927/EPL",
+        "20261213-162851/EPL",
+        "20261217-053420/EPL",
+        "20261214-102855/EPL",
+        "20261216-182135/EPL",
+        "20261216-145004/EPL",
+        "20261212-212535/EPL",
+        "20261217-153207/EPL",
+        "20261216-104827/EPL",
+        "20261215-185158/EPL"
+      ],
+      "changed_to_met": [
+        "20261216-023057/SPX",
+        "20261216-160948/GOLD"
+      ],
+      "changed_to_met_reason": "driver-count-only mismatch, treated as immaterial like the kept_met_immaterial cases",
+      "confirmed_not_met_other": [
+        "the same-point headline and body figure conflicts listed under changed_to_not_met",
+        "20261217-002824/SPX",
+        "20261206-093835/SPX",
+        "20261206-072851/SPX",
+        "20261214-193315/SPX",
+        "20261214-102855/GOLD",
+        "20261206-083521/GOLD",
+        "20261205-231443/GOLD",
+        "20261206-052642/GOLD",
+        "20261213-211718/AURATE",
+        "20261215-231321/AURATE"
+      ],
+      "note": "20261215-231321/AURATE rests on the claim the forecast does not account for market pricing while the combination includes a 'market path' member; this is the most judgement-dependent of the confirmed cases."
+    }
   }
 }
