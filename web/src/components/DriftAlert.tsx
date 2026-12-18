@@ -112,6 +112,16 @@ export function DriftAlert({ missionId, working, forecasts }: { missionId: strin
               ))}
             </select>
           </label>
+          {chosen.data_quality.length > 0 && (
+            <div className="grid gap-1 text-caption text-sand-1">
+              <p className="text-sand-0">Check the history for step {chosen.step} before reading this verdict:</p>
+              <ul className="list-disc pl-5">
+                {chosen.data_quality.map((issue, i) => (
+                  <li key={i}>{issue}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <label className="grid gap-1 text-caption text-sand-1">
             Actuals, in step order
             <textarea

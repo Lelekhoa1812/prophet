@@ -15,8 +15,11 @@ import {
 import { useState, type ReactNode } from "react";
 import { isRunning, useActivity, type ActivityTarget, type AgentRow, type CodeRun, type FileGroup, type OutputFile } from "../lib/activity";
 import { formatDuration, humanise, readableStep } from "../lib/format";
+import { flaggedForecasts } from "../lib/dataQuality";
+import { useStoredForecasts } from "../lib/useStoredForecasts";
 import { cn, formatBytes } from "../lib/utils";
 import { AgentSessionView } from "./AgentSession";
+import { DataQualityWarnings } from "./DataQualityWarnings";
 import { IconButton, Spinner } from "./ui";
 
 // Plain words for the states a task, a code run or a sub-agent can be in.
@@ -198,6 +201,8 @@ function FileGroups({ groups }: { groups: FileGroup[] }) {
 // its brief and its whole session in place.
 export function ActivityPanel({ target, onClose }: { target: ActivityTarget | null; onClose: () => void }) {
   const { data, error } = useActivity(target);
+  // A mission's history warnings sit with its activity, so a person watching the run sees them without opening the turn.
+  const forecasts = useStoredForecasts(target?.kind === "mission" ? target.id : null, isRunning(data?.main?.status));
   const [openAgent, setOpenAgent] = useState<string | null>(null);
   const [allRuns, setAllRuns] = useState(false);
   const missionId = data?.main?.mission_id ?? null;
@@ -229,6 +234,11 @@ export function ActivityPanel({ target, onClose }: { target: ActivityTarget | nu
         {error && <p role="alert" className="p-3 text-caption text-bad">{error}</p>}
         {data && (
           <>
+            {flaggedForecasts(forecasts).length > 0 && (
+              <div className="p-3 pb-0">
+                <DataQualityWarnings forecasts={forecasts} />
+              </div>
+            )}
             <Section id="tasks" title="Background tasks" count={(main && isRunning(main.status) ? 1 : 0) + running.length + liveAgents} icon={<Code2 className="size-4" />}>
               {main ? (
                 <div className="mb-2 flex items-start gap-2 rounded-lg bg-night-2/60 p-2">
