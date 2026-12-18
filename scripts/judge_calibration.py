@@ -176,6 +176,22 @@ def live_plan(labels_path: Path) -> dict:
             "estimated_input_tokens": int(chars / CHARS_PER_TOKEN)}
 
 
+EVIDENCE_ALL_CASES = 60              # approved 2026-12-19: every labelled case on the evidence route
+EVIDENCE_ALL_TOKEN_CAP = 4_000_000   # the approved budget: about 3.8 million estimated input tokens
+
+
+def evidence_all_plan(labels_path: Path) -> dict:
+    """Every labelled case in the corpus, on the evidence route. Records already on file (the 10-case sample) are skipped
+    by the run, so only the rest is sent."""
+    labels = json.loads(labels_path.read_text(encoding="utf-8"))["labels"]
+    cases = {c["id"]: c for c in collect()}
+    ids = sorted(k for k in labels if k in cases)
+    messages = {i: evidence_messages(cases[i], _steps_for(i)) for i in ids}
+    chars = sum(len(json.dumps(m, ensure_ascii=False)) for m in messages.values())
+    return {"ids": ids, "cases": cases, "messages": messages, "model": LIVE_MODEL, "calls": len(ids),
+            "estimated_input_tokens": int(chars / CHARS_PER_TOKEN)}
+
+
 def run_live(labels_path: Path = LIVE_LABELS, out: Path | None = None, dry_run: bool = False,
              route: str = "answer") -> dict:
     """Re-judge labelled cases with LIVE_MODEL. One call at a time. A case with a verdict on file is skipped; a case
@@ -186,6 +202,10 @@ def run_live(labels_path: Path = LIVE_LABELS, out: Path | None = None, dry_run: 
         plan = evidence_plan(labels_path)
         out = out or EVIDENCE_LIVE_DIR
         cap_calls, cap_tokens = EVIDENCE_CASES, EVIDENCE_TOKEN_CAP
+    elif route == "evidence_all":
+        plan = evidence_all_plan(labels_path)
+        out = out or EVIDENCE_LIVE_DIR
+        cap_calls, cap_tokens = EVIDENCE_ALL_CASES, EVIDENCE_ALL_TOKEN_CAP
     else:
         plan = live_plan(labels_path)
         out = out or LIVE_DIR
@@ -322,9 +342,9 @@ def main(argv: list[str]) -> int:
     s.add_argument("labels", type=Path)
     lv = sub.add_parser("live", help="PAID: re-judge labelled cases with the pinned model (--dry-run sends nothing)")
     lv.add_argument("--dry-run", action="store_true")
-    lv.add_argument("--route", choices=("answer", "evidence"), default="answer")
+    lv.add_argument("--route", choices=("answer", "evidence", "evidence_all"), default="answer")
     ls = sub.add_parser("live-score", help="agreement of the live verdicts with the labels")
-    ls.add_argument("--route", choices=("answer", "evidence"), default="answer")
+    ls.add_argument("--route", choices=("answer", "evidence", "evidence_all"), default="answer")
     args = p.parse_args(argv[1:])
     if args.cmd == "build":
         print(json.dumps(build(args.per_class, args.seed, labels=args.labels), indent=2))
@@ -336,6 +356,11 @@ def main(argv: list[str]) -> int:
         if args.route == "evidence":
             ids = evidence_sample(json.loads(LIVE_LABELS.read_text(encoding="utf-8"))["labels"],
                                   {c["id"]: c for c in collect()})
+            print(json.dumps(live_score(out=EVIDENCE_LIVE_DIR, ids=ids), indent=2))
+        elif args.route == "evidence_all":
+            labels = json.loads(LIVE_LABELS.read_text(encoding="utf-8"))["labels"]
+            cases = {c["id"] for c in collect()}
+            ids = sorted(k for k in labels if k in cases)
             print(json.dumps(live_score(out=EVIDENCE_LIVE_DIR, ids=ids), indent=2))
         else:
             print(json.dumps(live_score(), indent=2))

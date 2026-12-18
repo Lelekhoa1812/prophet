@@ -55,7 +55,7 @@ Twelve cases, drawn at random (seed 99), were re-labelled by a fresh reviewer un
 
 ## Not yet
 
-- A live run has been done on 10 cases with the evidence route (see `LIVE_RESULT_20261218.md`): 7 of 10 agreement against 9 of 10 for the original evaluator on the same cases. Too few to rate the judge. A full calibration needs a new approval for about 3.8 million estimated input tokens (all 60 cases).
+- A live run on all 60 labelled cases, evidence route, has been done (see `LIVE_RESULT_20261218.md`): 15 of 60 agreement (25%) against 24 of 60 (40%) for the original evaluator. The live judge calls 52 of 60 `met`; its reasons check the stored work, not the answer text the labels turn on. The labels are agent reviews and the owner has not reviewed a sample.
 - The labels are agent reviews. The owner has not reviewed a sample.
 
 ## Owner decisions (2026-12-17)

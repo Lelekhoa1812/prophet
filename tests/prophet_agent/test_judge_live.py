@@ -62,3 +62,12 @@ def test_an_over_budget_evidence_plan_is_refused_before_any_call(monkeypatch, tm
     with pytest.raises(SystemExit, match="over the approved cap"):
         jc.run_live(out=tmp_path, route="evidence")
     assert not any(tmp_path.iterdir())
+
+
+def test_the_all_cases_route_refuses_a_plan_over_its_approved_cap(monkeypatch, tmp_path):
+    assert jc.EVIDENCE_ALL_CASES == 60 and jc.EVIDENCE_ALL_TOKEN_CAP == 4_000_000
+    monkeypatch.setattr(jc, "evidence_all_plan", lambda labels_path: {
+        "ids": ["a/b"], "cases": {}, "messages": {}, "model": jc.LIVE_MODEL, "calls": 61, "estimated_input_tokens": 1})
+    with pytest.raises(SystemExit, match="over the approved cap"):
+        jc.run_live(out=tmp_path, route="evidence_all")
+    assert not any(tmp_path.iterdir())
