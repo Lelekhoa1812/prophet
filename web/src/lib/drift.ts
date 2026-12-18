@@ -14,6 +14,12 @@ export function horizonLabel(h: number): string {
   return h === 0 ? "no steps" : `${stepCount(h)} ahead`;
 }
 
+// Which band a forecast is: the delivered one, or the raw TimesFM output used when no delivered band exists. Said in the
+// panel so the person knows what the verdict is about.
+export function sourceLabel(source: "delivered" | "timesfm"): string {
+  return source === "delivered" ? "delivered band" : "TimesFM band";
+}
+
 export function parseActuals(text: string, horizon: number): ParsedActuals {
   const tokens = text.split(/[\n,]/).map((t) => t.trim());
   while (tokens.length > 0 && tokens[tokens.length - 1] === "") tokens.pop();

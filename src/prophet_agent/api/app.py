@@ -39,6 +39,7 @@ from . import activity
 from .bundle import build_bundle
 from .data_pack import build_mission_pack, build_notebook_pack, merge_output_files
 from .backtest_windows import backtest_windows
+from .stored_forecasts import stored_forecasts
 from ..forecast.data_quality import warnings_of
 from ..forecast.drift import band_drift, checkability
 from .forecast_tracking import track_forecast
@@ -203,7 +204,7 @@ def _clean_actuals(raw: list[Any]) -> list[float | None]:
 
 
 class DriftIn(BaseModel):
-    step: int = Field(ge=0, le=100000)                       # the step of the stored timesfm_forecast to check
+    step: int = Field(ge=0, le=100000)                       # the step of the stored forecast to check (delivered first, TimesFM as fallback)
     actuals: list[Any] = Field(default_factory=list)        # what happened at each horizon step; null where it has not yet
 
 
@@ -651,48 +652,34 @@ def create_app(service: MissionService) -> FastAPI:
 
     @app.get("/api/missions/{mission_id}/forecasts")
     def list_stored_forecasts(mission_id: str) -> list[dict]:
-        """Each stored timesfm_forecast in the mission, by step, with whether its band can be checked against actuals."""
+        """Each stored forecast in the mission, by step: the delivered band first, TimesFM as a fallback. Says which source
+        each is, and whether its band can be checked against actuals."""
         try:
             service.store.mission(mission_id)
         except KeyError:
             raise HTTPException(404, "no such mission")
         with service.store.lock:
-            rows = service.store.conn.execute(
-                "SELECT step_idx, result_json FROM tool_calls WHERE mission_id=? AND tool='timesfm_forecast' AND status='done' "
-                "ORDER BY step_idx, updated DESC", (mission_id,)).fetchall()
+            chosen = stored_forecasts(service.store.conn, mission_id)
         out: list[dict] = []
-        seen: set[int] = set()
-        for row in rows:
-            if row["step_idx"] in seen:
-                continue                     # the newest result for a step wins
-            seen.add(row["step_idx"])
-            res = json.loads(row["result_json"] or "null") or {}
+        for step in sorted(chosen):
+            entry = chosen[step]
+            res = entry["result"]
             ok, why = checkability(res)
-            out.append({"step": row["step_idx"], "horizon": len(res.get("point") or []), "checkable": ok, "reason": why,
-                        "data_quality": warnings_of(res)})          # what is wrong with the history it was made from
+            out.append({"step": step, "source": entry["source"], "horizon": len(res.get("point") or []), "checkable": ok,
+                        "reason": why, "data_quality": warnings_of(res)})   # what is wrong with the history it was made from
         return out
 
     @app.get("/api/missions/{mission_id}/drift/tracked")
     def track_stored_forecasts(mission_id: str) -> list[dict]:
-        """Each stored timesfm forecast, checked against the actuals that have arrived in its source run since it was made."""
+        """Each stored forecast, checked against the actuals that have arrived in its source run since it was made."""
         try:
             service.store.mission(mission_id)
         except KeyError:
             raise HTTPException(404, "no such mission")
         with service.store.lock:
-            rows = service.store.conn.execute(
-                "SELECT step_idx, args_json, result_json FROM tool_calls WHERE mission_id=? AND tool='timesfm_forecast' "
-                "AND status='done' ORDER BY step_idx, updated DESC", (mission_id,)).fetchall()
-        out: list[dict] = []
-        seen: set[int] = set()
-        for row in rows:
-            if row["step_idx"] in seen:
-                continue
-            seen.add(row["step_idx"])
-            res = json.loads(row["result_json"] or "null") or {}
-            args = json.loads(row["args_json"] or "null") or {}
-            out.append(track_forecast(row["step_idx"], args, res))
-        return out
+            chosen = stored_forecasts(service.store.conn, mission_id)
+        return [{**track_forecast(step, entry["args"], entry["result"]), "source": entry["source"]}
+                for step, entry in sorted(chosen.items())]
 
     @app.post("/api/missions/{mission_id}/drift")
     def check_band_drift(mission_id: str, body: DriftIn) -> dict:
@@ -702,12 +689,10 @@ def create_app(service: MissionService) -> FastAPI:
         except KeyError:
             raise HTTPException(404, "no such mission")
         with service.store.lock:
-            row = service.store.conn.execute(
-                "SELECT result_json FROM tool_calls WHERE mission_id=? AND step_idx=? AND tool='timesfm_forecast' AND status='done' "
-                "ORDER BY updated DESC LIMIT 1", (mission_id, body.step)).fetchone()
-        if row is None:
+            entry = stored_forecasts(service.store.conn, mission_id, body.step).get(body.step)
+        if entry is None:
             raise HTTPException(404, "no stored forecast at that step in this mission")
-        res = json.loads(row["result_json"] or "null") or {}
+        res = entry["result"]
         ok, why = checkability(res)
         if not ok:
             raise HTTPException(422, why)

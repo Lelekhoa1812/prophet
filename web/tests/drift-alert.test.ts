@@ -63,3 +63,10 @@ test("only the newest check's answer is shown: an older one that lands late is i
   gate.start();                       // a change of forecast or actuals starts a new round and invalidates the old one
   assert.equal(gate.current(second), false);
 });
+
+test("the band a forecast is checked against is named in plain words, delivered or TimesFM", async () => {
+  // Real store: 27 of 27 forecasting missions hold a delivered band and none a TimesFM one, so the panel must say which it checks.
+  const { sourceLabel } = await import("../src/lib/drift.ts");
+  assert.equal(sourceLabel("delivered"), "delivered band");
+  assert.equal(sourceLabel("timesfm"), "TimesFM band");
+});

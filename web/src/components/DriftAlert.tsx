@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError, type DriftCheck, type StoredForecast, type TrackedForecast } from "../lib/api";
-import { fmtPValue, horizonLabel, latestOnly, parseActuals, trackedReading, verdictLabel } from "../lib/drift";
+import { fmtPValue, horizonLabel, latestOnly, parseActuals, sourceLabel, trackedReading, verdictLabel } from "../lib/drift";
 import { Button, Card } from "./ui";
 
 // Checks a stored forecast's 80 percent band against the actuals the reader types in. Nothing is saved: the result is only
@@ -85,7 +85,7 @@ export function DriftAlert({ missionId, working, forecasts }: { missionId: strin
           <ul className="grid gap-2 text-caption text-sand-1" aria-label="Checked from the source run">
             {tracked.map((t) => (
               <li key={t.step} className="grid gap-0.5">
-                <span className="text-sand-0">Step {t.step}: </span>
+                <span className="text-sand-0">Step {t.step} ({sourceLabel(t.source)}): </span>
                 {trackedReading(t)}
                 {t.drift && (
                   <span className="block">
@@ -107,7 +107,7 @@ export function DriftAlert({ missionId, working, forecasts }: { missionId: strin
             >
               {checkable.map((f) => (
                 <option key={f.step} value={f.step}>
-                  Step {f.step} · {horizonLabel(f.horizon)}
+                  Step {f.step} · {horizonLabel(f.horizon)} · {sourceLabel(f.source)}
                 </option>
               ))}
             </select>

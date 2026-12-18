@@ -35,7 +35,7 @@ def test_a_forecast_from_a_suspect_history_lists_its_warnings(tmp_path):
     mid = service.create("sales forecast")
     _store(service, mid, 1, {**_forecast(), "data_quality": {"verdict": "warnings", "issues": [ISSUE]}})
     rows = client.get(f"/api/missions/{mid}/forecasts").json()
-    assert rows == [{"step": 1, "horizon": 20, "checkable": True, "reason": None, "data_quality": [ISSUE]}]
+    assert rows == [{"step": 1, "source": "timesfm", "horizon": 20, "checkable": True, "reason": None, "data_quality": [ISSUE]}]
 
 
 def test_a_clean_forecast_and_one_stored_before_the_profile_have_no_warnings(tmp_path):
