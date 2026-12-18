@@ -55,7 +55,7 @@ Twelve cases, drawn at random (seed 99), were re-labelled by a fresh reviewer un
 
 ## Not yet
 
-- No judge has been run. Calibrating a judge (a live run of a named model over these cases) needs the owner's approval of the judge, the model and the spend.
+- A live run has been done on 10 cases with the evidence route (see `LIVE_RESULT_20261218.md`): 7 of 10 agreement against 9 of 10 for the original evaluator on the same cases. Too few to rate the judge. A full calibration needs a new approval for about 3.8 million estimated input tokens (all 60 cases).
 - The labels are agent reviews. The owner has not reviewed a sample.
 
 ## Owner decisions (2026-12-17)
