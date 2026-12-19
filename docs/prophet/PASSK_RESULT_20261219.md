@@ -1,0 +1,44 @@
+# pass^k result: 10 rounds per key under one check set (2026-12-19)
+
+## What was measured
+
+- Four panel missions (EPL, GOLD, SPX, AURATE), 10 rounds each, 40 mission runs in total.
+- The rounds come from three runs, all rescored under one check set, `95dae32f0e3b` (the check set after commit 18f066e):
+  - `20261218-004445`: 5 rounds (rescored from its stored answers; its earlier results were under check set `0c636797235c`, and the clean counts did not change).
+  - `20261219-112801`: 2 rounds. The run stopped in round 3 without an error. Cause not identified.
+  - `20261219-140900`: 3 rounds, run to completion.
+- Blocking checks only. The variance gate measures whether the corpus checks held, not whether the agent's answers were correct.
+
+## Result
+
+| Key | Clean rounds | pass^1 | pass^5 | pass^10 |
+| --- | --- | --- | --- | --- |
+| EPL | 6 of 10 | 0.60 | 0.024 | 0 |
+| GOLD | 6 of 10 | 0.60 | 0.024 | 0 |
+| SPX | 6 of 10 | 0.60 | 0.024 | 0 |
+| AURATE | 5 of 10 | 0.50 | 0.004 | 0 |
+
+- 23 of 40 mission runs were clean.
+- Whole rounds (all four keys clean in one round) were 1 of 10.
+- pass^10 is 0 for every key: no key held every blocking check across all 10 rounds.
+
+## Why the blocking checks failed
+
+- `fundamentals_covered` fails mostly because the agent did not run the required calls: "scenarios applied: 0 of 2" and "families tested against the target: 0 of 2". The check is doing its job here.
+- `league_backtest_stated` fails because the answer does not quote the season model's error. The check is doing its job.
+- `driver_transmission` is the open question. Formatting is ruled out: removing thousands separators changed no results.
+
+Citation test for the 261 untraced driver sizes:
+
+| Cited source | Count | Outcome |
+| --- | --- | --- |
+| A sandbox step | 38 | In 20 the number is absent from the cited step. In 18 there is no number of two or more digits to test. Present in none. |
+| A file, kept in the snapshot or not | 223 | 113 are not in the snapshot. 110 have no testable number. |
+
+Where a number could be tested against its cited source, it was absent in all 20 cases, so the check is not reading too narrowly. The 223 file citations could not be settled: the cited files are not all kept in the snapshot, and 110 have no number to test. That is an unverified part of the result, not a finding that the check is correct.
+
+## Limits
+
+- Ten rounds per key is a small sample. pass^10 = 0 is an honest reading of these rounds, not a precise rate.
+- The result depends on the current check set. A different check set could change the counts.
+- The journals are in `.goal-loop/passk.jsonl` and `.goal-loop/passk-failures.jsonl`, which are not committed.
