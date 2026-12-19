@@ -19,3 +19,11 @@ export function fmtMase(v: number | null | undefined): string {
 export function blocksFor<B>(held: { missionId: string | null; blocks: B[] }, missionId: string | null): B[] {
   return missionId !== null && held.missionId === missionId ? held.blocks : [];
 }
+
+// Who was closer on one window. Equal MASEs are a tie: neither side was closer, so neither is named. A window with no
+// scored comparison gives a dash.
+export function closerLabel(timesfmMase: number | null | undefined, baselineMase: number | null | undefined, timesfmWins: boolean | null | undefined): string {
+  if (timesfmWins == null) return "–";
+  if (timesfmMase != null && baselineMase != null && timesfmMase === baselineMase) return "Tie";
+  return timesfmWins ? "TimesFM" : "Simple rule";
+}

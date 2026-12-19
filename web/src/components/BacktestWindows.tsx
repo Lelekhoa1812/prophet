@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, type BacktestWindowBlock } from "../lib/api";
-import { blocksFor, fmtMase, windowReading } from "../lib/backtestWindows";
+import { blocksFor, closerLabel, fmtMase, windowReading } from "../lib/backtestWindows";
 import { stepCount } from "../lib/drift";
 import { Card } from "./ui";
 
@@ -60,7 +60,7 @@ function BlockBody({ b, collapsible }: { b: BacktestWindowBlock; collapsible: bo
                 <td className="whitespace-nowrap py-1 pr-3">{w.window_end_date ?? `point ${w.window_end}`}</td>
                 <td className="whitespace-nowrap py-1 pr-3">{fmtMase(w.timesfm_mase)}</td>
                 <td className="whitespace-nowrap py-1 pr-3">{fmtMase(w.best_baseline_mase)}</td>
-                <td className="whitespace-nowrap py-1 pr-3">{w.timesfm_wins == null ? "–" : w.timesfm_wins ? "TimesFM" : "Simple rule"}</td>
+                <td className="whitespace-nowrap py-1 pr-3">{closerLabel(w.timesfm_mase, w.best_baseline_mase, w.timesfm_wins)}</td>
                 <td className="whitespace-nowrap py-1">{w.coverage_80 == null ? "–" : `${Math.round(w.coverage_80 * 100)}%`}</td>
               </tr>
             ))}

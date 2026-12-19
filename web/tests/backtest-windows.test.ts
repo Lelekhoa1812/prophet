@@ -20,3 +20,11 @@ test("MASE shows three decimals and a missing value shows a dash", () => {
   assert.equal(fmtMase(null), "–");
   assert.equal(fmtMase(Number.NaN), "–");
 });
+
+test("a window where the two MASEs are equal is a tie, not a win for the simple rule", async () => {
+  const { closerLabel } = await import("../src/lib/backtestWindows.ts");
+  assert.equal(closerLabel(1.0, 1.0, false), "Tie");
+  assert.equal(closerLabel(0.9, 1.0, true), "TimesFM");
+  assert.equal(closerLabel(1.1, 1.0, false), "Simple rule");
+  assert.equal(closerLabel(null, 1.0, null), "–");
+});
