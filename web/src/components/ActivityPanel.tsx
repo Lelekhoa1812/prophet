@@ -249,7 +249,7 @@ export function ActivityPanel({ target, onClose }: { target: ActivityTarget | nu
                     <p className="text-micro text-sand-2">
                       {stateOf(main.status).label}
                       {main.step != null && ` · step ${main.step}`}
-                      {main.tool_calls != null && ` · ${main.tool_calls} tool calls`}
+                      {main.tool_calls != null && ` · ${main.tool_calls} ${main.tool_calls === 1 ? "tool call" : "tool calls"}`}
                       {main.elapsed_s != null && ` · ${formatDuration(main.elapsed_s)}`}
                     </p>
                     {isRunning(main.status) && main.next && <p className="mt-0.5 text-micro text-sand-1">Next: {readableStep(main.next)}</p>}

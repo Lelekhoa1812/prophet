@@ -7,7 +7,7 @@ export type WindowBlockSummary = { windows_total: number; wins: number; best_bas
 export function windowReading(block: WindowBlockSummary): string | null {
   if (block.windows_total <= 0) return null;
   const base = block.best_baseline ? ` (best simple rule: ${block.best_baseline.replace(/_/g, " ")})` : "";
-  return `TimesFM was closer on ${block.wins} of ${block.windows_total} windows${base}.`;
+  return `TimesFM was closer on ${block.wins} of ${block.windows_total} ${block.windows_total === 1 ? "window" : "windows"}${base}.`;
 }
 
 export function fmtMase(v: number | null | undefined): string {
