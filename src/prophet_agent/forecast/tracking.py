@@ -39,5 +39,7 @@ def aligned_actuals(stored: dict[str, Any], current: Sequence[float]) -> dict[st
                        "cannot be checked against these actuals")
     new = cur[n0:n0 + h]
     actuals: list[float | None] = [v if math.isfinite(v) else None for v in new]
+    # A step counts as arrived only when it has a known actual, so the count matches what the drift check can score.
+    arrived = sum(1 for v in actuals if v is not None)
     actuals += [None] * (h - len(actuals))
-    return {"trackable": True, "reason": None, "new_steps": len(new), "actuals": actuals}
+    return {"trackable": True, "reason": None, "new_steps": arrived, "actuals": actuals}

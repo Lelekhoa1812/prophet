@@ -54,3 +54,18 @@ def test_a_forecast_stored_before_the_history_length_was_recorded_is_refused():
     stored = {"point": [5.0] * 4, "history_length": 6, "last_observed": {"value": 6.0}}
     out = aligned_actuals(stored, [1.0] * 8)
     assert out["trackable"] is False and "before tracking" in out["reason"]
+
+
+def test_a_non_finite_value_is_not_counted_as_an_arrived_step():
+    # The step after the history has no value (NaN), so it has not produced an actual. The count must match the actuals
+    # the drift check can score, or the panel says "3 of 3 arrived" while the drift check says "2 of 3 have happened".
+    cur = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, float("nan"), 8.0, 9.0]
+    out = aligned_actuals(_stored(h=4), cur)
+    assert out["actuals"] == [None, 8.0, 9.0, None]
+    assert out["new_steps"] == sum(1 for v in out["actuals"] if v is not None) == 2
+
+
+def test_only_non_finite_new_values_means_no_arrivals():
+    cur = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, float("nan")]
+    out = aligned_actuals(_stored(h=4), cur)
+    assert out["new_steps"] == 0 and out["actuals"] == [None] * 4
