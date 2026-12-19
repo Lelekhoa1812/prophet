@@ -254,7 +254,7 @@ def _short_series_band(fc: dict, values: list[float], args: dict) -> dict:
     import numpy as np
     from prophet_agent.research import driver_families as dfam
     log = dfam.detect(str(args.get("goal") or args.get("title") or "")) in ("precious_metal", "equity_index", "commodity",
-                                                                            "currency")
+                                                                            "currency", "housing", "crypto")
     med = np.asarray(q["0.5"], dtype=float)
     k = SHORT_SERIES_WIDEN
     if log and (med <= 0).any():

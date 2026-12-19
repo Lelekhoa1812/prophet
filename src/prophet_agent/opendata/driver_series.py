@@ -124,6 +124,60 @@ CANDIDATES: dict[str, dict[str, list[dict[str, str]]]] = {
               {**_BRENT, "family": "global_spillover"}, {**_VIX, "family": "sentiment"}],
     },
 }
+
+# Audit 2026-12-20: inflation, growth, bond yield, housing and crypto goals are held to the driver gates, so the harness scan
+# needs series for them. Every id below is one an earlier mission fetched keyless (the lists above); none is new and unverified.
+_AU_10Y = _d("financial_conditions", "IRLTLT01AUM156N", "Australia 10-year government bond yield (monthly, OECD)")
+_AU_RATE = _d("monetary_policy", "IRSTCI01AUM156N", "Australia interbank overnight rate (monthly, OECD)")
+_AU_UNEMP = _d("labour_market", "LRUNTTTTAUM156S", "Australia unemployment rate (monthly, OECD harmonised)")
+_T10Y2Y = _d("financial_conditions", "T10Y2Y", "US 10-year less 2-year yield (daily)")
+_T10YIE = _d("inflation", "T10YIE", "US 10-year breakeven inflation (daily)")
+_TERMP = _d("term_premium", "THREEFYTP10", "US 10-year Treasury term premium, ACM (daily)")
+_WALCL = _d("liquidity", "WALCL", "Federal Reserve total assets (weekly)")
+_REAL10 = _d("liquidity", "DFII10", "US 10-year real yield, TIPS (daily)")
+
+CANDIDATES.update({
+    "inflation": {
+        "Australia": [{**_AU_INFLATION, "family": "expectations"}, _AU_UNEMP, _AU_RATE, {**_AU_GDP, "family": "activity"},
+                      {**_BRENT, "family": "commodities_energy"}, {**_USD, "family": "external_trade"},
+                      {**_US_RATES, "family": "global_spillover"}, {**_US_SENT, "family": "sentiment"}, _AU_10Y],
+        "*": [{**_US_CPI, "family": "expectations"}, {**_T10YIE, "family": "expectations"}, {**_US_UNEMP, "family": "labour_market"},
+              {**_US_RATES, "family": "monetary_policy"}, {**_BRENT, "family": "commodities_energy"},
+              {**_USD, "family": "external_trade"}, {**_US_IP, "family": "activity"}, {**_US_SENT, "family": "sentiment"},
+              {**_M2, "family": "financial_conditions"}],
+    },
+    "growth": {
+        "Australia": [_AU_UNEMP, _AU_RATE, {**_AU_INFLATION, "family": "inflation"}, {**_AU_CLI, "family": "activity"},
+                      {**_BRENT, "family": "commodities_energy"}, {**_CN_CLI, "family": "global_spillover"}, _AU_10Y,
+                      {**_EPU_US, "family": "geopolitics"}, {**_US_SENT, "family": "sentiment"}],
+        "*": [{**_US_IP, "family": "activity"}, {**_US_CFNAI, "family": "activity"}, {**_US_UNEMP, "family": "labour_market"},
+              {**_US_RATES, "family": "monetary_policy"}, _T10Y2Y, {**_US_CPI, "family": "inflation"},
+              {**_BRENT, "family": "commodities_energy"}, {**_EPU_US, "family": "geopolitics"},
+              {**_US_SENT, "family": "sentiment"}, {**_CN_CLI, "family": "global_spillover"}],
+    },
+    "bond_yield": {
+        "Australia": [_AU_RATE, {**_AU_INFLATION, "family": "inflation"}, {**_AU_GDP, "family": "activity"},
+                      {**_US_RATES, "family": "global_spillover"}, {**_US10Y, "family": "global_spillover"},
+                      {**_USD, "family": "financial_conditions"}, {**_EPU_US, "family": "geopolitics"},
+                      {**_VIX, "family": "sentiment"}],
+        "*": [{**_US_RATES, "family": "monetary_policy"}, {**_US_CPI, "family": "inflation"}, _T10YIE, _TERMP,
+              {**_US_IP, "family": "activity"}, _T10Y2Y, {**_VIX, "family": "sentiment"}, {**_EPU_US, "family": "geopolitics"},
+              {**_USD, "family": "global_spillover"}],
+    },
+    "housing": {
+        "Australia": [{**_AU_HOUSE, "family": "affordability_credit"}, _AU_RATE, _AU_UNEMP,
+                      {**_AU_INFLATION, "family": "inflation"}, {**_AU_10Y, "family": "financial_conditions"},
+                      {**_US_SENT, "family": "sentiment"}, {**_CN_CLI, "family": "external_trade"}],
+        "*": [{**_US_RATES, "family": "monetary_policy"}, {**_US10Y, "family": "affordability_credit"},
+              {**_US_UNEMP, "family": "labour_market"}, {**_US_CPI, "family": "inflation"}, _T10Y2Y,
+              {**_US_SENT, "family": "sentiment"}, {**_US_IP, "family": "supply_pipeline"}, {**_EPU_US, "family": "geopolitics"}],
+    },
+    "crypto": {
+        "*": [_WALCL, _REAL10, {**_USD, "family": "liquidity"}, {**_M2, "family": "liquidity"},
+              {**_US_RATES, "family": "monetary_policy"}, {**_VIX, "family": "risk_appetite"},
+              {**_BAA, "family": "financial_conditions"}, {**_EPU_US, "family": "geopolitics"}],
+    },
+})
 LAG_PERIODS = 1
 
 

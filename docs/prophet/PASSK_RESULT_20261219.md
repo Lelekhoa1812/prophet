@@ -10,6 +10,8 @@
 - Blocking checks only. The variance gate measures whether the corpus checks held, not whether the agent's answers were correct.
 - Re-verified on 2026-12-19 under the current check set `029944f2a819` (the set after commit 5e317f0d). All three runs were rescored offline, with no model call, in scratch copies; the stored result files were not changed. The clean counts, pass^k values and the 1-of-10 whole-round count are identical to the table below.
 
+- Re-verified again on 2026-12-20 under check set `2ced3c260d1b` (the set after the five new domains were added to the driver gates in `prediction_quality.py` and `goal.py`). The same three runs were rescored offline in scratch copies with no model call: 6, 6, 6 and 5 clean rounds of 10 (EPL, GOLD, SPX, AURATE), unchanged. The panel's four keys do not touch the new domains, so no change was expected.
+
 ## Result
 
 | Key | Clean rounds | pass^1 | pass^5 | pass^10 |

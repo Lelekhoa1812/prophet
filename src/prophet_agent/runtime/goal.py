@@ -1593,7 +1593,8 @@ SP500_GOAL = re.compile(r"\bS\s*&\s*P\s*500\b|\bS&P500\b|\bSPX\b|\^GSPC", re.I)
 
 GRAIN_MARK = "# harness: grain"
 GRAIN_RULE = {"monthly": ("MS", 30.4), "quarterly": ("QS", 91.3), "weekly": ("W-FRI", 7.0), "yearly": ("YS", 365.25)}
-LEVEL_DOMAINS = ("equity_index", "precious_metal", "commodity", "currency", "policy_rate")
+LEVEL_DOMAINS = ("equity_index", "precious_metal", "commodity", "currency", "policy_rate", "inflation", "growth", "bond_yield",
+                 "housing", "crypto")
 GRAIN_CODE = '''{mark}
 import json
 import prophet_lib as pl

@@ -190,7 +190,8 @@ def check_flat_centre(history: Any) -> dict | None:
 DRIVER_GOAL = re.compile(r"\bdrivers?\b|\bsignals?\b|what moves|\bfactors?\b|\bleading indicators?\b", re.I)
 
 
-DRIVEN_DOMAINS = ("policy_rate", "labour_market", "precious_metal", "equity_index", "currency", "commodity")
+DRIVEN_DOMAINS = ("policy_rate", "labour_market", "precious_metal", "equity_index", "currency", "commodity",
+                  "inflation", "growth", "bond_yield", "housing", "crypto")
 
 
 def check_signals_gathered(history: Any, goal: str = "") -> dict | None:
@@ -1543,7 +1544,7 @@ def check_newest_level(history: Any, goal: str = "") -> dict | None:
 # -------------------------------------------------------------------------------------------------------- band width
 BAND_NARROW, BAND_WIDE = 0.35, 2.5     # delivered 10-90 width as a share of the series' own h-step change spread
 BAND_SEVERITY = "warn"                 # measured on the first live rounds before it blocks (owner choice, 2026-11-27)
-_PRICE_DOMAINS = ("precious_metal", "equity_index", "commodity", "currency")
+_PRICE_DOMAINS = ("precious_metal", "equity_index", "commodity", "currency", "housing", "crypto")
 
 
 def _pack_input(run_id: Any) -> dict | None:

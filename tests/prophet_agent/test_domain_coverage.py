@@ -93,3 +93,36 @@ def test_positive_price_levels_are_modelled_in_logs_and_rates_are_candidates_for
     assert {"housing", "crypto"} <= set(cd.LEVEL_LOG_DOMAINS)
     assert {"inflation", "growth", "bond_yield"} <= set(cd.MEAN_REVERTING)
     assert "inflation" not in cd.LEVEL_LOG_DOMAINS and "bond_yield" not in cd.LEVEL_LOG_DOMAINS  # rates can be zero or negative
+
+
+NEW = ["inflation", "growth", "bond_yield", "housing", "crypto"]
+
+
+def test_new_domains_are_held_to_the_same_blocking_gates_as_the_old_ones():
+    from prophet_agent.runtime import goal as g, prediction_quality as pq
+    from prophet_agent.tools import report_tool  # noqa: F401  (imported to prove it still loads)
+    assert set(NEW) <= set(pq.DRIVEN_DOMAINS)
+    assert {"housing", "crypto"} <= set(pq._PRICE_DOMAINS)
+    assert set(NEW) <= set(g.LEVEL_DOMAINS)
+
+
+@pytest.mark.parametrize("domain", NEW)
+def test_the_harness_driver_scan_has_series_for_each_gated_domain(domain):
+    from prophet_agent.opendata import driver_series as ds
+    old_ids = {c["id"] for dom in ("labour_market", "policy_rate", "precious_metal", "equity_index", "currency", "commodity")
+               for lst in ds.CANDIDATES[dom].values() for c in lst}
+    for place in (None, "Australia", "United States"):
+        rows = ds.candidates(domain, place)
+        assert len(rows) >= 6 and len({r["id"] for r in rows}) == len(rows)
+        assert len({r["family"] for r in rows}) >= 4
+        # only series already fetched live in earlier missions: no id is added unverified
+        assert {r["id"] for r in rows} <= old_ids
+        known = {f["key"] for f in d.DOMAINS[domain]["families"]}
+        assert {r["family"] for r in rows} <= known, {r["family"] for r in rows} - known
+
+
+def test_the_report_widens_the_band_in_logs_for_housing_and_crypto():
+    import inspect
+    from prophet_agent.tools import report_tool
+    src = inspect.getsource(report_tool)
+    assert '"housing"' in src and '"crypto"' in src
