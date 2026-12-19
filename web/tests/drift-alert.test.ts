@@ -46,7 +46,7 @@ test("a tracked forecast says how many steps arrived from its source run, or why
   const { trackedReading } = await import("../src/lib/drift.ts");
   const base = { step: 1, horizon: 12, tracked: true, reason: null, drift: null };
   assert.equal(trackedReading({ ...base, new_steps: 0 }), "Tracked from the source run: no new actuals yet.");
-  assert.equal(trackedReading({ ...base, new_steps: 3 }), "3 of 12 steps have arrived from the source run.");
+  assert.equal(trackedReading({ ...base, new_steps: 3 }), "3 of 12 steps arrived from the source run.");
   assert.equal(
     trackedReading({ ...base, tracked: false, new_steps: 0, reason: "the source is shorter than the history" }),
     "Not tracked (the source is shorter than the history)",
@@ -69,4 +69,26 @@ test("the band a forecast is checked against is named in plain words, delivered 
   const { sourceLabel } = await import("../src/lib/drift.ts");
   assert.equal(sourceLabel("delivered"), "delivered band");
   assert.equal(sourceLabel("timesfm"), "TimesFM band");
+});
+
+test("a single tracked step reads as one step, with no plural left over", async () => {
+  const { trackedReading } = await import("../src/lib/drift.ts");
+  const base = { tracked: true, reason: null, horizon: 1 };
+  assert.equal(trackedReading({ ...base, new_steps: 1 }), "1 of 1 step arrived from the source run.");
+  assert.equal(trackedReading({ ...base, horizon: 12, new_steps: 3 }), "3 of 12 steps arrived from the source run.");
+});
+
+test("unchecked forecasts with different reasons each say their own reason, with a count", async () => {
+  const { uncheckedReading } = await import("../src/lib/drift.ts");
+  assert.equal(uncheckedReading([]), null);
+  assert.equal(uncheckedReading(["it has no forecast steps to check"]), "1 other stored forecast cannot be checked: it has no forecast steps to check.");
+  assert.equal(
+    uncheckedReading(["lumpy demand: its band sits on a median", "lumpy demand: its band sits on a median"]),
+    "2 other stored forecasts cannot be checked: lumpy demand: its band sits on a median.",
+  );
+  assert.equal(
+    uncheckedReading(["lumpy demand: its band sits on a median", "it has no 10 to 90 percent band"]),
+    "2 other stored forecasts cannot be checked: 1 (lumpy demand: its band sits on a median); 1 (it has no 10 to 90 percent band).",
+  );
+  assert.equal(uncheckedReading([null]), "1 other stored forecast cannot be checked: no reason recorded.");
 });

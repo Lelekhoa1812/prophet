@@ -69,7 +69,7 @@ export function trackedReading(t: {
 }): string {
   if (!t.tracked) return `Not tracked (${t.reason ?? "no reason recorded"})`;
   if (t.new_steps === 0) return "Tracked from the source run: no new actuals yet.";
-  return `${t.new_steps} of ${t.horizon} steps have arrived from the source run.`;
+  return `${t.new_steps} of ${stepCount(t.horizon)} arrived from the source run.`;
 }
 
 // Keeps only the newest request's answer. A check started before a change of forecast or actuals must not land after it
@@ -80,4 +80,19 @@ export function latestOnly(): { start(): number; current(id: number): boolean } 
     start: () => ++latest,
     current: (id: number) => id === latest,
   };
+}
+
+// The line for forecasts that cannot be checked. Each distinct reason is named with how many forecasts it applies to, so one
+// reason is never given for forecasts that failed for another. No forecasts gives no line.
+export function uncheckedReading(reasons: (string | null)[]): string | null {
+  if (reasons.length === 0) return null;
+  const counts = new Map<string, number>();
+  for (const r of reasons) {
+    const key = r ?? "no reason recorded";
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const n = reasons.length;
+  const label = `${n} other stored forecast${n === 1 ? "" : "s"} cannot be checked`;
+  if (counts.size === 1) return `${label}: ${[...counts.keys()][0]}.`;
+  return `${label}: ${[...counts].map(([r, c]) => `${c} (${r})`).join("; ")}.`;
 }

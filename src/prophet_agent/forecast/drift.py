@@ -70,8 +70,10 @@ def band_drift(actual: Sequence[float | None], q10: Sequence[float], q90: Sequen
         reading = f"{k} of {n} actuals fell outside the 80% band ({share}; 20% is expected). Consistent with the band."
     elif k / n > NOMINAL_OUTSIDE:
         verdict = "too_narrow"
-        reading = (f"{k} of {n} actuals fell outside the 80% band ({share}; 20% is expected), mostly "
-                   f"{'above' if above >= below else 'below'} it. The band is too narrow for what is happening now.")
+        side = "split evenly between above and below it" if above == below else \
+            f"mostly {'above' if above > below else 'below'} it"
+        reading = (f"{k} of {n} actuals fell outside the 80% band ({share}; 20% is expected), {side}. "
+                   "The band is too narrow for what is happening now.")
     else:
         verdict = "too_wide"
         reading = (f"Only {k} of {n} actuals fell outside the 80% band ({share}; 20% is expected). "

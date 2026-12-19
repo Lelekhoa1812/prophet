@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError, type DriftCheck, type StoredForecast, type TrackedForecast } from "../lib/api";
-import { fmtPValue, horizonLabel, latestOnly, parseActuals, sourceLabel, trackedReading, verdictLabel } from "../lib/drift";
+import { fmtPValue, horizonLabel, latestOnly, parseActuals, sourceLabel, trackedReading, uncheckedReading, verdictLabel } from "../lib/drift";
 import { Button, Card } from "./ui";
 
 // Checks a stored forecast's 80 percent band against the actuals the reader types in. Nothing is saved: the result is only
@@ -152,7 +152,7 @@ export function DriftAlert({ missionId, working, forecasts }: { missionId: strin
         {result && <DriftResult r={result} />}
         {notChecked.length > 0 && (
           <p className="text-caption text-sand-2">
-            {notChecked.length} other stored forecast{notChecked.length === 1 ? "" : "s"} cannot be checked: {notChecked[0].reason}.
+            {uncheckedReading(notChecked.map((f) => f.reason))}
           </p>
         )}
       </section>

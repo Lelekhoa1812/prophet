@@ -70,3 +70,13 @@ def test_a_forecast_with_no_steps_says_so_rather_than_no_band():
     from prophet_agent.forecast.drift import checkability
     ok, why = checkability({"point": [], "quantiles": {"0.1": [], "0.9": []}})
     assert ok is False and "no forecast steps to check" in why
+
+
+def test_a_tie_between_above_and_below_is_not_read_as_mostly_one_side():
+    # 40 steps, 10 above and 10 below the band: the breaches split evenly, so no side is named.
+    act = [2.0] * 10 + [-1.0] * 10 + [0.5] * 20
+    r = band_drift(act, [0.0] * 40, [1.0] * 40)
+    assert r["verdict"] == "too_narrow"
+    assert r["above"] == r["below"] == 10
+    assert "mostly" not in r["reading"]
+    assert "split evenly" in r["reading"]
