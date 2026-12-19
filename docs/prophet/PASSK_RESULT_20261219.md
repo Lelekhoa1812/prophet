@@ -8,6 +8,7 @@
   - `20261219-112801`: 2 rounds. The run stopped in round 3 without an error. Cause not identified.
   - `20261219-140900`: 3 rounds, run to completion.
 - Blocking checks only. The variance gate measures whether the corpus checks held, not whether the agent's answers were correct.
+- Re-verified on 2026-12-19 under the current check set `029944f2a819` (the set after commit 5e317f0d). All three runs were rescored offline, with no model call, in scratch copies; the stored result files were not changed. The clean counts, pass^k values and the 1-of-10 whole-round count are identical to the table below.
 
 ## Result
 
@@ -40,5 +41,5 @@ Where a number could be tested against its cited source, it was absent in all 20
 ## Limits
 
 - Ten rounds per key is a small sample. pass^10 = 0 is an honest reading of these rounds, not a precise rate.
-- The result depends on the current check set. A different check set could change the counts.
+- The result was measured under `95dae32f0e3b` and re-verified under `029944f2a819`. Each later check-set change (for example the warnings added in 94b52184, ff163f84 and 5e317f0d) should be re-verified the same way before these figures are quoted for a newer tree.
 - The journals are in `.goal-loop/passk.jsonl` and `.goal-loop/passk-failures.jsonl`, which are not committed.
