@@ -4340,6 +4340,41 @@ def same_point_disagreements(text: str) -> list[dict]:
     return out
 
 
+# Backtest coverage of a band, paired only within one horizon. A figure is a coverage only in a sentence that names a backtest
+# or coverage and a band; its referent is the horizon the sentence names. Figures with no horizon are not paired.
+_COVERAGE_FIGURE_RE = re.compile(r"(?:(?<![\w.])(\d{1,2}(?:\.\d+)?)\s?%\s+(?:of\s+(?:outcomes|actuals|steps|windows)|coverage))"
+                                 r"|(?:\b(?:held|covered|captured|contained|covers)\s+(\d{1,2}(?:\.\d+)?)\s?%)"
+                                 r"|(?:\bcoverage\s+(?:was\s+|is\s+|of\s+|at\s+)?(\d{1,2}(?:\.\d+)?)\s?%)", re.IGNORECASE)
+_HORIZON_RE = re.compile(r"\b(\d{1,3})[- ](?:steps?|months?|periods?)\b|\bhorizon\s+(\d{1,3})\b", re.IGNORECASE)
+_BAND_WORD_RE = re.compile(r"\b(band|range|interval|80\s?%|10\s?[-\u2013]\s?90)", re.IGNORECASE)
+
+
+def coverage_disagreements(text: str) -> list[dict]:
+    """Backtest coverage figures that one horizon is stated with two different values for. Same tolerance as the centre figures."""
+    by_horizon: dict[str, list[float]] = {}
+    for sentence in re.split(r"(?<=[.!?])\s+|\n+", text or ""):
+        if "|" in sentence or "`" in sentence:
+            continue
+        if not re.search(r"\bbacktests?\b", sentence, re.IGNORECASE):
+            continue
+        if not (re.search(r"\bcoverage\b", sentence, re.IGNORECASE) or _BAND_WORD_RE.search(sentence)):
+            continue
+        hz = _HORIZON_RE.search(sentence)
+        figures = list(_COVERAGE_FIGURE_RE.finditer(sentence))
+        if hz is None or len(figures) != 1:
+            continue  # a sentence with several figures lists models or series, not one figure stated twice
+        horizon = hz.group(1) or hz.group(2)
+        for m in figures:
+            raw = m.group(1) or m.group(2) or m.group(3)
+            if raw is None:
+                continue
+            v = float(raw)
+            values = by_horizon.setdefault(horizon, [])
+            if not any(abs(v - w) <= SAME_POINT_TOLERANCE * max(abs(v), abs(w)) for w in values):
+                values.append(v)
+    return [{"referent": f"{h} steps", "values": sorted(vs)} for h, vs in by_horizon.items() if len(vs) > 1]
+
+
 def check_answer(answer, history, *, run_root=None, goal: str = "") -> list[dict]:
     """Checks on what the written answer says against the stored output. A check is returned only for a claim the answer
     makes, so an answer with no such claim adds nothing.
@@ -4353,6 +4388,14 @@ def check_answer(answer, history, *, run_root=None, goal: str = "") -> list[dict
     text = answer if isinstance(answer, str) else ""
     obs = [h for h in history if isinstance(h, dict)] if isinstance(history, list) else []
     checks: list[dict] = []
+
+    coverage = coverage_disagreements(text)
+    if coverage:
+        worst = coverage[0]
+        checks.append(_check("answer_coverage_figures_agree", False,
+                             f"the answer states different backtest coverage figures for {worst['referent']} "
+                             f"({' and '.join(f'{v:g}%' for v in worst['values'])}); state one figure for that horizon",
+                             severity="warn"))
 
     same = same_point_disagreements(text)
     if same:

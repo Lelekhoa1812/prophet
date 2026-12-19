@@ -71,3 +71,30 @@ def test_a_range_is_not_split_into_a_centre_figure():
     text = ("The market centres on 5,312\u201310,318 (25.5% probability). "
             "The January 2027 median is 7,393.")
     assert contracts.same_point_disagreements(text) == []
+
+
+def test_coverage_at_different_horizons_is_not_a_disagreement():
+    text = ("The 12-step backtest band held 69% of outcomes.\n"
+            "The 24-step backtest band held 80% of outcomes.")
+    assert contracts.coverage_disagreements(text) == []
+
+
+def test_coverage_at_the_same_horizon_that_differs_is_flagged():
+    text = ("The 12-step backtest band held 69% of outcomes.\n"
+            "The 12-step backtest coverage was 76.6%.")
+    out = contracts.coverage_disagreements(text)
+    assert len(out) == 1
+    assert out[0]["referent"] == "12 steps"
+    assert sorted(out[0]["values"]) == [69.0, 76.6]
+
+
+def test_a_coverage_figure_without_a_horizon_is_not_paired():
+    text = "The backtest band held 69% of outcomes. The backtest coverage was 76.6%."
+    assert contracts.coverage_disagreements(text) == []
+
+
+def test_a_list_of_models_with_their_own_coverage_is_not_paired():
+    # One sentence, three models, three coverage figures at one horizon: they are not one figure stated twice.
+    text = ("- Backtest over 94 origins (24-step horizon): drift had 74% 10-90 coverage; naive had 45% coverage; "
+            "TimesFM had 59% coverage.")
+    assert contracts.coverage_disagreements(text) == []
