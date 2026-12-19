@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError, type DriftCheck, type StoredForecast, type TrackedForecast } from "../lib/api";
-import { fmtPValue, horizonLabel, latestOnly, parseActuals, sourceLabel, trackedReading, uncheckedReading, verdictLabel } from "../lib/drift";
+import { driftPanelMode, fmtPValue, horizonLabel, latestOnly, parseActuals, sourceLabel, trackedReading, uncheckedReading, verdictLabel } from "../lib/drift";
 import { Button, Card } from "./ui";
 
 // Checks a stored forecast's 80 percent band against the actuals the reader types in. Nothing is saved: the result is only
@@ -37,10 +37,21 @@ export function DriftAlert({ missionId, working, forecasts }: { missionId: strin
     setStep((cur) => (cur !== null && forecasts.some((f) => f.checkable && f.step === cur) ? cur : (forecasts.find((f) => f.checkable)?.step ?? null)));
   }, [forecasts]);
 
+  const mode = driftPanelMode(forecasts);
+  if (mode === "hidden") return null;
   const checkable = forecasts.filter((f) => f.checkable);
-  if (checkable.length === 0) return null;
-  const chosen = checkable.find((f) => f.step === step) ?? checkable[0];
   const notChecked = forecasts.filter((f) => !f.checkable);
+  if (mode === "unchecked_only") {
+    return (
+      <Card className="grid gap-3 p-4 sm:p-5">
+        <section className="grid gap-2" aria-label="Forecast drift check">
+          <h3 className="text-caption font-bold text-sand-0">Does the band still hold?</h3>
+          <p className="text-caption text-sand-1">{uncheckedReading(notChecked.map((f) => f.reason))}</p>
+        </section>
+      </Card>
+    );
+  }
+  const chosen = checkable.find((f) => f.step === step) ?? checkable[0];
 
   function pick(next: number) {
     latest.current.start();

@@ -82,6 +82,13 @@ export function latestOnly(): { start(): number; current(id: number): boolean } 
   };
 }
 
+// What the drift card shows. Hidden only when the mission holds no stored forecast. When forecasts exist but none can be
+// checked, the card stays with the reasons: silence would leave the reader unable to tell why the check is missing.
+export function driftPanelMode(forecasts: { checkable: boolean }[]): "hidden" | "check" | "unchecked_only" {
+  if (forecasts.length === 0) return "hidden";
+  return forecasts.some((f) => f.checkable) ? "check" : "unchecked_only";
+}
+
 // The line for forecasts that cannot be checked. Each distinct reason is named with how many forecasts it applies to, so one
 // reason is never given for forecasts that failed for another. No forecasts gives no line.
 export function uncheckedReading(reasons: (string | null)[]): string | null {
