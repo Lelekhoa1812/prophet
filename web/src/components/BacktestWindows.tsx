@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import { api, type BacktestWindowBlock } from "../lib/api";
-import { blocksFor, closerLabel, fmtMase, windowReading } from "../lib/backtestWindows";
+import { closerLabel, fmtMase, windowReading } from "../lib/backtestWindows";
 import { stepCount } from "../lib/drift";
 import { Card } from "./ui";
 
 // Window by window: where each accuracy check's error came from. Shown once the work has stopped, like the panel table,
 // so the table does not move under a reader.
 export function BacktestWindows({ missionId, working }: { missionId: string; working: boolean }) {
-  // Held with the mission they were read for, so a panel that moves to another mission shows nothing until its own blocks load.
-  const [held, setHeld] = useState<{ missionId: string | null; blocks: BacktestWindowBlock[] }>({ missionId: null, blocks: [] });
+  const [blocks, setBlocks] = useState<BacktestWindowBlock[]>([]);
 
   useEffect(() => {
     if (working) return;
@@ -16,17 +15,17 @@ export function BacktestWindows({ missionId, working }: { missionId: string; wor
     api
       .backtests(missionId)
       .then((r) => {
-        if (!cancelled) setHeld({ missionId, blocks: r });
+        if (!cancelled) setBlocks(r);
       })
       .catch(() => {
-        if (!cancelled) setHeld({ missionId, blocks: [] });
+        if (!cancelled) setBlocks([]);
       });
     return () => {
       cancelled = true;
     };
   }, [missionId, working]);
 
-  const shown = blocksFor(held, missionId).filter((b) => b.windows.length > 0);
+  const shown = blocks.filter((b) => b.windows.length > 0);
   if (shown.length === 0) return null;
   return (
     <Card className="grid gap-5 p-4 sm:p-5">

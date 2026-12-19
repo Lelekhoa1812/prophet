@@ -14,12 +14,6 @@ export function fmtMase(v: number | null | undefined): string {
   return v == null || !Number.isFinite(v) ? "–" : v.toFixed(3);
 }
 
-// The window blocks a panel may show for one mission: only blocks read for that same mission. A panel that keeps its last
-// blocks across a change of mission would otherwise show the previous mission's windows while the new blocks load.
-export function blocksFor<B>(held: { missionId: string | null; blocks: B[] }, missionId: string | null): B[] {
-  return missionId !== null && held.missionId === missionId ? held.blocks : [];
-}
-
 // Who was closer on one window. Equal MASEs are a tie: neither side was closer, so neither is named. A window with no
 // scored comparison gives a dash.
 export function closerLabel(timesfmMase: number | null | undefined, baselineMase: number | null | undefined, timesfmWins: boolean | null | undefined): string {
