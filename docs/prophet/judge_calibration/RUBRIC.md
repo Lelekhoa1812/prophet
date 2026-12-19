@@ -61,5 +61,5 @@ Twelve cases, drawn at random (seed 99), were re-labelled by a fresh reviewer un
 ## Owner decisions (2026-12-17)
 
 - The goal's instruction "Ask me which clubs to keep if the table has many rows" is binding: an answer that does not ask is `not_met`. This keeps the 11 ask-based disagreements, so agreement is 40% on the strict reading (24 of 60, re-checked 2026-12-18). The non-binding reading gives 58%.
-- Materiality of rounding-level same-point differences (a few cents, 0.02 percentage points) is open. The strict reading counts them.
+- Materiality of rounding-level same-point differences: decided by the owner on 2026-12-19 as a relative threshold. A difference under 0.5% of the value is not a contradiction; a larger one still is. The labels above were made under the strict reading, so they are not re-labelled here. No deterministic check implements this yet: building one changes the evaluator's checks, which needs approval.
 - The repeat run (the approved 4 missions x 3 repeats) first returned no verdicts, because the API was restarting when the rounds started. The run now waits for the API and fails when a round has no verdicts. The panel loop is paused with its `STOP` file until the run ends.

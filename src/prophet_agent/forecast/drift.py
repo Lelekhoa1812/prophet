@@ -39,7 +39,7 @@ def checkability(res: dict[str, Any]) -> tuple[bool, str | None]:
     q = res.get("quantiles") or {}
     point = res.get("point") or []
     if not point:
-        return False, "it has no steps"
+        return False, "it has no forecast steps to check"
     if not (q.get("0.1") and q.get("0.9")) or len(q["0.1"]) != len(point) or len(q["0.9"]) != len(point):
         return False, "it has no 10 to 90 percent band"
     return True, None

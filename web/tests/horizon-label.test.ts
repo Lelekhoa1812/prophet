@@ -10,5 +10,5 @@ test("a single step is singular, and several steps are plural", () => {
 });
 
 test("a forecast with no steps says so, rather than reading 0 steps ahead", () => {
-  assert.equal(horizonLabel(0), "no steps");
+  assert.equal(horizonLabel(0), "no steps ahead");
 });

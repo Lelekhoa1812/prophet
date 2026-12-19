@@ -9,9 +9,9 @@ export function stepCount(n: number): string {
   return n === 1 ? "1 step" : `${n} steps`;
 }
 
-// "3 steps ahead". A forecast with no steps says so, rather than "0 steps ahead".
+// "3 steps ahead". A forecast with no steps says so in the same form, rather than "0 steps ahead".
 export function horizonLabel(h: number): string {
-  return h === 0 ? "no steps" : `${stepCount(h)} ahead`;
+  return h === 0 ? "no steps ahead" : `${stepCount(h)} ahead`;
 }
 
 // Which band a forecast is: the delivered one, or the raw TimesFM output used when no delivered band exists. Said in the
