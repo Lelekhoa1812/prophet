@@ -20,6 +20,8 @@ export function sourceLabel(source: "delivered" | "timesfm"): string {
   return source === "delivered" ? "delivered band" : "TimesFM band";
 }
 
+const DECIMAL = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+
 export function parseActuals(text: string, horizon: number): ParsedActuals {
   const tokens = text.split(/[\n,]/).map((t) => t.trim());
   while (tokens.length > 0 && tokens[tokens.length - 1] === "") tokens.pop();
@@ -34,7 +36,8 @@ export function parseActuals(text: string, horizon: number): ParsedActuals {
       values.push(null);
       continue;
     }
-    const n = Number(t);
+    // Decimal only: Number() also reads 0x10, 0b101 and 0o17 as numbers, which would put a wrong value into the check silently.
+    const n = DECIMAL.test(t) ? Number(t) : Number.NaN;
     if (!Number.isFinite(n)) return { ok: false, error: `Step ${i + 1} is not a number: "${t}".` };
     values.push(n);
   }

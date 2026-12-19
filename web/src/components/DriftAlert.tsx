@@ -124,6 +124,7 @@ export function DriftAlert({ missionId, working, forecasts }: { missionId: strin
           )}
           <label className="grid gap-1 text-caption text-sand-1">
             Actuals, in step order
+            <span id="drift-hint" className="text-caption text-sand-2">One value per line, or separated by commas. Write 4468, not 4,468: a comma always separates two steps.</span>
             <textarea
               className="min-h-24 rounded-md border border-sand-2/30 bg-transparent px-2 py-1 font-mono text-sand-0"
               value={text}
@@ -134,7 +135,7 @@ export function DriftAlert({ missionId, working, forecasts }: { missionId: strin
                 setError(null);
               }}
               placeholder={"12.4\n11.9\n-"}
-              aria-describedby={error ? "drift-error" : undefined}
+              aria-describedby={error ? "drift-hint drift-error" : "drift-hint"}
             />
           </label>
           {error && (
