@@ -20,7 +20,9 @@ defect it could measure so far, but the owner's goal is "0 measurable gaps", whi
   checks (adding or promoting a check changes the check set), moving the 15 % bar, reading the owner's SharePoint.
 
 ## 2. Current State & Changes Made
-Pushed this session (newest first; every message has no trailer):
+Pushed 2026-12-20 (research-depth loop, journal `.goal-loop/research-depth.jsonl`): `driver_families.py` gained inflation, growth, bond_yield, housing and crypto domains, a `social_conditions` family and a commodity political family; they are in `DRIVEN_DOMAINS`, so the check set is now **`2ced3c260d1b`** and the pass^k result was re-verified (6, 6, 6, 5, unchanged). Tests: `tests/prophet_agent/test_domain_coverage.py`. Not done: a single-stock domain (the equity families hard-code S&P 500 queries), live checks of the new domains' driver-scan series (FRED refuses plain curl; only already-fetched ids were used), and a live mission on a new domain.
+
+Pushed earlier (newest first; every message has no trailer):
 - `37901fcc` removed the window-table mission guard (`blocksFor`): no user path reaches it (see Section 3).
 - `8e411129` panel heading singular for a count of one: `web/src/lib/panelText.ts`, `web/tests/panel-heading.test.ts`.
 - `72cc3180` the drift card stays, with its reasons, when forecasts exist but none is checkable (`driftPanelMode` in `web/src/lib/drift.ts`).
@@ -35,7 +37,7 @@ Pushed this session (newest first; every message has no trailer):
 
 Git/environment:
 - Branch `main`, last commit `37901fcc`, 0 ahead / 0 behind `origin/main`, nothing uncommitted.
-- Current check set: **`029944f2a819`** (`corpus_check.check_set_version()`). Any edit to `contracts.py`, `prediction_quality.py`, `grounding.py`,
+- Current check set: **`2ced3c260d1b`** (was `029944f2a819`) (`corpus_check.check_set_version()`). Any edit to `contracts.py`, `prediction_quality.py`, `grounding.py`,
   `goal.py`, `driver_quality.py` or `market_block.py` changes it, and then stored results (pass^k) must be re-verified.
 - Running: scratch API `127.0.0.1:8014` (PID 86106) and Vite `127.0.0.1:5177` (PID 86127), both for browser checks, both started
   from `/private/tmp/claude-502/s/493092167402/scratchpad/qa/` (store copy `store.sqlite`, `serve_scratch.py`). The scratch path may be cleared by a reboot.
