@@ -4293,6 +4293,53 @@ def check_answer_real_series(answer, goal: str = "") -> dict | None:
                   "it could not be found and finish as partial")
 
 
+# Same-point figures: an answer that states two different centre figures for one month. The tolerance is the owner's
+# (2026-12-19): figures within 0.5 percent of each other are not a disagreement.
+SAME_POINT_TOLERANCE = 0.005
+_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
+           "December"]
+_MONTH_YEAR_RE = re.compile(r"\b(January|February|March|April|May|June|July|August|September|October|November|December|"
+                            r"Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\.?\s+((?:19|20)\d{2})\b", re.IGNORECASE)
+_CENTRE_WORD_RE = re.compile(r"\b(centre|centres|centred|center|centers|centered|median|point forecast)\b", re.IGNORECASE)
+_FIGURE_RE = re.compile(r"(?<![\w.,\-\u2013])\$?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(?![\w%]|\.\d|,\d|\s*%|\s*[\-\u2013]\s*\d)")
+
+
+def _month_name(token: str) -> str:
+    return next(m for m in _MONTHS if m.lower().startswith(token.lower()[:3]))
+
+
+def same_point_disagreements(text: str) -> list[dict]:
+    """The months an answer gives two different centre figures for, each with its distinct values. A centre figure is the first
+    number after a centre word in the same sentence; the month it belongs to is the month-year nearest that number. Sentences
+    with no centre word, no month or no number give nothing. Two figures agree when they are within SAME_POINT_TOLERANCE."""
+    by_month: dict[str, list[float]] = {}
+    for sentence in re.split(r"(?<=[.!?])\s+|\n+", text or ""):
+        if "|" in sentence or "`" in sentence:
+            continue  # table rows and code-formatted paths are not prose claims
+        months = [(m.start(), m.end(), f"{_month_name(m.group(1))} {m.group(2)}") for m in _MONTH_YEAR_RE.finditer(sentence)]
+        if not months:
+            continue
+        masked = list(sentence)
+        for s, e, _ in months:
+            for i in range(s, e):
+                masked[i] = " "
+        masked_text = "".join(masked)
+        for cw in _CENTRE_WORD_RE.finditer(masked_text):
+            fig = _FIGURE_RE.search(masked_text, cw.end(), min(len(masked_text), cw.end() + 80))
+            if fig is None:
+                continue
+            value = float(fig.group(1).replace(",", ""))
+            referent = min(months, key=lambda mo: min(abs(mo[0] - fig.start()), abs(mo[1] - fig.start())))[2]
+            values = by_month.setdefault(referent, [])
+            if not any(abs(value - v) <= SAME_POINT_TOLERANCE * max(abs(value), abs(v)) for v in values):
+                values.append(value)
+    out = []
+    for referent, values in by_month.items():
+        if len(values) > 1:
+            out.append({"referent": referent, "values": sorted(values)})
+    return out
+
+
 def check_answer(answer, history, *, run_root=None, goal: str = "") -> list[dict]:
     """Checks on what the written answer says against the stored output. A check is returned only for a claim the answer
     makes, so an answer with no such claim adds nothing.
@@ -4306,6 +4353,14 @@ def check_answer(answer, history, *, run_root=None, goal: str = "") -> list[dict
     text = answer if isinstance(answer, str) else ""
     obs = [h for h in history if isinstance(h, dict)] if isinstance(history, list) else []
     checks: list[dict] = []
+
+    same = same_point_disagreements(text)
+    if same:
+        worst = same[0]
+        figures = " and ".join(f"{v:,.0f}" if float(v).is_integer() else f"{v:,}" for v in worst["values"])
+        checks.append(_check("answer_same_point_figures", False,
+                             f"the answer gives different centre figures for {worst['referent']} ({figures}); state one "
+                             "figure for that month, or say why the two differ", severity="warn"))
 
     periods = grounding.claimed_periods(text)
     if periods:
