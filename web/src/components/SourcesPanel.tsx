@@ -2,6 +2,7 @@ import { AlertCircle, CheckCircle2, ChevronRight, Download, FileSpreadsheet, Tra
 import { useState, type ReactNode } from "react";
 import { api, datasetFileUrl, tableDownloadUrl, type KeptTable, type Source } from "../lib/api";
 import { errorMessage, truncate } from "../lib/format";
+import { columnsLabel, rowsLabel } from "../lib/panelText";
 import type { Uploads } from "../lib/useUploads";
 import { cn, formatBytes } from "../lib/utils";
 import { IconButton, Spinner } from "./ui";
@@ -71,7 +72,7 @@ export function SourcesPanel({
                 <span className="grid min-w-0 gap-0.5">
                   <span className="text-base font-semibold text-sand-0 [overflow-wrap:anywhere]">{t.name}</span>
                   <span className="text-caption text-sand-2">
-                    Version {t.version} · {t.rows.toLocaleString("en-AU")} rows · {t.columns.length} columns
+                    Version {t.version} · {rowsLabel(t.rows)} · {columnsLabel(t.columns.length)}
                     {t.description ? ` · ${truncate(t.description, 120)}` : ""}
                   </span>
                 </span>
@@ -103,7 +104,7 @@ function SourceRow({ source: s, busy, onToggle, onRemove }: { source: Source; bu
       state = { icon: <Spinner />, text: "Checking the file", tone: "text-sand-1" };
       break;
     case "ready":
-      state = { icon: <CheckCircle2 aria-hidden="true" className="size-4" />, text: `Ready · ${rows.toLocaleString("en-AU")} rows`, tone: "text-ok" };
+      state = { icon: <CheckCircle2 aria-hidden="true" className="size-4" />, text: `Ready · ${rowsLabel(rows)}`, tone: "text-ok" };
       break;
     case "needs_attention":
       state = { icon: <AlertCircle aria-hidden="true" className="size-4" />, text: "Needs attention", tone: "text-ember" };
@@ -173,7 +174,7 @@ function SourceRow({ source: s, busy, onToggle, onRemove }: { source: Source; bu
             {s.card.sheets.map((sh, i) => (
               <div key={`${sh.sheet ?? "table"}-${i}`} className="grid gap-1">
                 <span className="font-semibold text-sand-0">
-                  {sh.sheet ? `Sheet “${sh.sheet}”` : "Table"} · {sh.rows.toLocaleString("en-AU")} rows
+                  {sh.sheet ? `Sheet “${sh.sheet}”` : "Table"} · {rowsLabel(sh.rows)}
                   {sh.header_row ? ` · header on row ${sh.header_row}` : ""}
                 </span>
                 {sh.columns.length > 0 && (

@@ -2,7 +2,7 @@ import { ArrowDownUp, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type PanelEntityPage, type PanelSummary } from "../lib/api";
 import { formatNumber } from "../lib/format";
-import { panelAriaLabel, panelHeading } from "../lib/panelText";
+import { countOf, panelAriaLabel, panelHeading } from "../lib/panelText";
 import { cn } from "../lib/utils";
 import { Button, Card } from "./ui";
 
@@ -132,7 +132,7 @@ function PanelRun({ missionId, run }: { missionId: string; run: PanelSummary }) 
             <ChevronLeft aria-hidden="true" className="size-4" />
           </Button>
           <span className="tabular-nums" aria-live="polite">
-            Page {data.page} of {data.pages} · {data.total} entities
+            Page {data.page} of {data.pages} · {countOf(data.total, "entity", "entities")}
           </span>
           <Button variant="secondary" size="sm" disabled={page >= data.pages} onClick={() => setPage(page + 1)} aria-label="Next page">
             <ChevronRight aria-hidden="true" className="size-4" />

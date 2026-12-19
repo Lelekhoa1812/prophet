@@ -178,6 +178,12 @@ CANDIDATES.update({
               {**_BAA, "family": "financial_conditions"}, {**_EPU_US, "family": "geopolitics"}],
     },
 })
+CANDIDATES["single_stock"] = {
+    "*": [{**_US10Y, "family": "monetary_policy"}, {**_US_RATES, "family": "monetary_policy"}, _T10Y2Y,
+          {**_BAA, "family": "financial_conditions"}, {**_VIX, "family": "sentiment"}, {**_USD, "family": "geopolitics"},
+          {**_US_SENT, "family": "sentiment"}, {**_US_IP, "family": "industry_cycle"}, {**_EPU_US, "family": "geopolitics"},
+          {**_US_CPI, "family": "company_earnings"}],
+}
 LAG_PERIODS = 1
 
 

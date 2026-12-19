@@ -716,7 +716,7 @@ def rba_path_candidate(y: np.ndarray, cut: list[dt.date], dates: list[str],
 
 # ---------------------------------------------------------------- assembly
 
-LEVEL_LOG_DOMAINS = ("precious_metal", "equity_index", "commodity", "currency", "housing", "crypto")
+LEVEL_LOG_DOMAINS = ("precious_metal", "equity_index", "commodity", "currency", "housing", "crypto", "single_stock")
 # inflation, growth and yields are mean-reversion candidates only: the backtest picks the model, nothing is assumed
 MEAN_REVERTING = ("labour_market", "policy_rate", "inflation", "growth", "bond_yield")
 

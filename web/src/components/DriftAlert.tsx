@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError, type DriftCheck, type StoredForecast, type TrackedForecast } from "../lib/api";
 import { driftPanelMode, fmtPValue, horizonLabel, latestOnly, parseActuals, sourceLabel, trackedReading, uncheckedReading, verdictLabel } from "../lib/drift";
+import { driftCountsLine } from "../lib/panelText";
 import { Button, Card } from "./ui";
 
 // Checks a stored forecast's 80 percent band against the actuals the reader types in. Nothing is saved: the result is only
@@ -178,7 +179,7 @@ function DriftResult({ r }: { r: DriftCheck }) {
       <p className="text-caption font-bold text-sand-0">{verdictLabel(r.verdict)}</p>
       <p className="text-caption text-sand-1">{r.reading}</p>
       <p className="text-caption tabular-nums text-sand-2">
-        {r.matured} of {r.horizon} steps have actuals · {outside} outside the band ({r.above} above, {r.below} below) · 20% is expected
+        {driftCountsLine(r.matured, r.horizon)} · {outside} outside the band ({r.above} above, {r.below} below) · 20% is expected
         {r.p_value != null && ` · ${fmtPValue(r.p_value)}`}
       </p>
     </div>

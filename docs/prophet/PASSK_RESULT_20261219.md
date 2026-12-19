@@ -12,6 +12,8 @@
 
 - Re-verified again on 2026-12-20 under check set `2ced3c260d1b` (the set after the five new domains were added to the driver gates in `prediction_quality.py` and `goal.py`). The same three runs were rescored offline in scratch copies with no model call: 6, 6, 6 and 5 clean rounds of 10 (EPL, GOLD, SPX, AURATE), unchanged. The panel's four keys do not touch the new domains, so no change was expected.
 
+- Re-verified a third time on 2026-12-20 under check set `16d65123d13b` (the set after the single-stock domain joined the driver gates). The same three runs, rescored offline in scratch copies with no model call: 6, 6, 6 and 5 clean rounds of 10, unchanged.
+
 ## Result
 
 | Key | Clean rounds | pass^1 | pass^5 | pass^10 |

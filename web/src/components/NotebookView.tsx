@@ -4,6 +4,7 @@ import { api, ApiError, datasetFileUrl, notebookDataUrl, notebookMarkdownUrl, ty
 import { clearDraft, offerDraft, peekDraft } from "../lib/checkpoint";
 import { sideTask } from "../lib/commands";
 import { errorMessage } from "../lib/format";
+import { rowsLabel } from "../lib/panelText";
 import { SKILLS } from "../lib/skills";
 import { useNotebook } from "../lib/useNotebook";
 import type { SelectableModel } from "../lib/useModels";
@@ -38,7 +39,7 @@ function chipState(s: Source): { icon: ReactNode; text: string; tone: string } {
     case "profiling":
       return { icon: <Spinner />, text: "Checking", tone: "text-sand-1" };
     case "ready":
-      return { icon: <CheckCircle2 aria-hidden="true" className="size-4" />, text: `${rows.toLocaleString("en-AU")} rows`, tone: "text-ok" };
+      return { icon: <CheckCircle2 aria-hidden="true" className="size-4" />, text: rowsLabel(rows), tone: "text-ok" };
     case "needs_attention":
       return { icon: <AlertCircle aria-hidden="true" className="size-4" />, text: "Needs attention", tone: "text-ember" };
     default:

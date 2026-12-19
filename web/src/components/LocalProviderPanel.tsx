@@ -11,6 +11,7 @@ import {
   type SettingsView,
 } from "../lib/api";
 import { errorMessage } from "../lib/format";
+import { countOf } from "../lib/panelText";
 import { cn } from "../lib/utils";
 import { Button, Spinner } from "./ui";
 
@@ -634,7 +635,7 @@ function LlmfitBrowser({ runtime, installed, version, canInstall, installing, on
           {loading && !result && <p role="status" className="flex items-center gap-2 text-base text-sand-1"><Spinner /> Asking LLMFit</p>}
           {result && (
             <p className="text-caption text-sand-2 tabular-nums" aria-live="polite">
-              {rows.length} of {result.models.length} models{loading ? " · updating" : ""} · <span className="font-mono">{result.command}</span>
+              {rows.length} of {countOf(result.models.length, "model", "models")}{loading ? " · updating" : ""} · <span className="font-mono">{result.command}</span>
             </p>
           )}
           <ul className="grid max-h-[28rem] gap-2 overflow-y-auto pr-1">

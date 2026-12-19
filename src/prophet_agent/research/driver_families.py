@@ -230,6 +230,38 @@ DOMAINS: dict[str, dict[str, Any]] = {
                        "World Gold Council outlook"],
         "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
+    "single_stock": {
+        "match": r"\b(?:stock|share) price\b|\bshare of\b|\bticker\b|\b(?:tsla|aapl|nvda|msft|amzn|googl|goog|bhp|cba)\b|tesla|nvidia|"
+                 r"microsoft|alphabet|apple inc|meta platforms|amazon\.com|amazon stock|commonwealth bank|woolworths|telstra|\bcsl\b|"
+                 r"rio tinto|fortescue",
+        "families": [
+            _f("company_earnings", "revenue, margins, guidance and the next reporting dates for the company",
+               ["quarterly results and guidance (company filings, investor relations)", "consensus EPS and revenue (FactSet)"],
+               ["{target} latest quarterly results guidance", "{target} earnings date consensus expectations"]),
+            _f("analyst_revisions", "direction of analyst estimate and price-target revisions, short interest and ratings changes",
+               ["estimate revisions", "short interest"], ["{target} analyst price target revisions latest"]),
+            _f("valuation", "multiples against the company's own history, peers and the rate environment",
+               ["forward P/E against peers", "free-cash-flow yield"], ["{target} valuation forward PE versus peers"]),
+            _f("industry_cycle", "the demand, pricing and capacity cycle of the company's industry and its supply chain",
+               ["industry sales and orders data", "input prices and supply chain constraints"],
+               ["{target} industry demand cycle outlook {year}"]),
+            _f("competition", "market share, competitor launches, pricing pressure and technology shifts",
+               ["market share data", "competitor results"], ["{target} market share competition pricing pressure"]),
+            _f("balance_sheet", "debt, refinancing needs, cash, buybacks and dividend cover",
+               ["net debt and maturity profile", "buyback and dividend announcements"], ["{target} debt refinancing buyback dividend"]),
+            _f("regulation_finance", "antitrust, tax, licensing, product safety and environmental rules that bind the company",
+               ["regulatory actions and court cases", "tax and tariff changes"], ["{target} regulation antitrust lawsuit tax {year}"]),
+            _GEOPOLITICS | {"what": "sanctions, export controls, tariffs and conflicts that hit its supply chain or its markets"},
+            _MONETARY | {"what": "the policy rate and liquidity that set the discount rate and funding costs"},
+            _FINANCIAL | {"what": "yields, credit spreads and equity market risk appetite"},
+            _f("flows_positioning", "fund flows, index inclusion, insider trades and crowding", ["insider transactions", "index changes"],
+               ["{target} institutional ownership insider selling index inclusion"]),
+            _SENTIMENT | {"what": "consumer and brand sentiment, employee and customer news tone"},
+            _SOCIAL,
+        ],
+        "benchmarks": ["analyst consensus price targets", "options-implied move and range", "company guidance"],
+        "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
+    },
     "equity_index": {
         "match": r"s&p|sp ?500|\bspx\b|nasdaq|dow jones|asx ?200|ftse|nikkei|stock index|equit|stock market|shares",
         "families": [
@@ -303,7 +335,8 @@ DIMENSION = {
     "supply": "industrial", "structural": "industrial", "concentration_themes": "industrial",
     "commodities_energy": "industrial", "central_bank_buying": "industrial", "price_and_supply": "industrial",
     "sentiment": "social", "risk_appetite": "social", "flows_positioning": "social", "investment_flows": "social",
-    "volatility": "social", "social_conditions": "social", "political_regulatory": "political",
+    "volatility": "social", "company_earnings": "economic", "analyst_revisions": "social", "industry_cycle": "industrial",
+    "competition": "industrial", "balance_sheet": "economic", "social_conditions": "social", "political_regulatory": "political",
     "etf_flows": "social", "supply_schedule": "industrial", "leverage_positioning": "social", "liquidity": "economic",
     "adoption": "industrial", "affordability_credit": "economic", "supply_pipeline": "industrial", "population_demand": "social",
     "housing_policy": "political", "expectations": "social", "term_premium": "economic",
@@ -488,7 +521,7 @@ def size_queries(domain: str) -> dict[str, str]:
     return {**SIZE_QUERIES, **SIZE_QUERIES_BY_DOMAIN.get(domain, {})}
 
 
-ORDER = ("sports_league", "crypto", "housing", "policy_rate", "labour_market", "inflation", "growth", "bond_yield", "precious_metal", "equity_index", "currency", "commodity")
+ORDER = ("sports_league", "crypto", "housing", "single_stock", "policy_rate", "labour_market", "inflation", "growth", "bond_yield", "precious_metal", "equity_index", "currency", "commodity")
 
 
 def detect(goal: str) -> str:

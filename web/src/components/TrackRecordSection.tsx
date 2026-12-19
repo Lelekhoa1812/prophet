@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, type TrackBucket, type TrackRecord } from "../lib/api";
+import { recordedLine } from "../lib/panelText";
 
 // Prophet's own record: every delivered forecast is written down when it is made and scored once its months are published.
 // A step for a month already published when the forecast was made is not scored. Measured from files on this computer;
@@ -36,7 +37,7 @@ export function TrackRecordSection() {
   return (
     <div className="grid gap-4 text-caption text-sand-1">
       <p>
-        {targets.map((t) => `${t} ${data.recorded[t]}`).join(", ")} forecasts recorded
+        {recordedLine(data.recorded)}
         {data.recorded_since ? ` since ${data.recorded_since}` : ""}.{" "}
         {data.scored_at ? `Last scored ${data.scored_at.slice(0, 16).replace("T", " ")} UTC.` : "Not scored yet."}
       </p>
