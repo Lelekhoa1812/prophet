@@ -64,6 +64,16 @@ _SENTIMENT = _f("sentiment", "consumer and business confidence, surveys of expec
                 ["consumer confidence", "business confidence", "expectations surveys"],
                 ["{place} consumer confidence latest", "{place} business confidence survey latest"])
 
+_SOCIAL = _f("social_conditions", "households and society: real-income squeeze and cost of living, household debt stress, migration and "
+             "population shifts, strikes and industrial action, public opinion and unrest",
+             ["household debt service ratio and arrears (central bank, FRED TDSP)", "net migration and population growth (statistics office)",
+              "industrial action and strikes (days lost)", "public opinion polls and cost-of-living surveys"],
+             ["{place} cost of living household stress mortgage arrears latest", "{place} migration population strikes public opinion {year}"])
+_POLICY_RISK = _f("political_regulatory", "export controls, sanctions, subsidies, licensing, environmental rules and elections that "
+                  "change supply or demand",
+                  ["export bans, quotas and tariffs", "government subsidy and licensing decisions", "election calendar"],
+                  ["{target} export ban tariff subsidy policy change latest", "{target} regulation election impact {year}"])
+
 DOMAINS: dict[str, dict[str, Any]] = {
     "sports_league": {
         "match": r"premier league|\bepl\b|la liga|bundesliga|serie a|ligue 1|\bnba\b|\bnfl\b|\bnhl\b|\bafl\b|\bnrl\b|"
@@ -97,11 +107,64 @@ DOMAINS: dict[str, dict[str, Any]] = {
                        "published model projections (Opta supercomputer, FiveThirtyEight-style ratings, ClubElo)"],
         "minimum": {"researched": 4, "tested": 0, "benchmarks": 1, "scenarios": 0},
     },
+    "crypto": {
+        "match": r"bitcoin|\bbtc\b|ethereum|\beth\b|crypto|stablecoin|\bsolana\b",
+        "families": [
+            _f("etf_flows", "spot ETF creations and redemptions, exchange balances and treasury-company buying",
+               ["spot bitcoin ETF net flows", "exchange reserves"], ["{target} spot ETF flows latest week"]),
+            _f("supply_schedule", "issuance, halving cycle, miner selling and long-term holder supply",
+               ["halving schedule", "miner reserves", "long-term holder supply"], ["{target} miner selling halving supply latest"]),
+            _f("leverage_positioning", "perpetual futures funding, open interest and options skew; liquidation cascades",
+               ["futures open interest and funding rate", "options implied volatility (DVOL)"],
+               ["{target} futures open interest funding liquidation latest"]),
+            _f("regulation_finance", "securities and stablecoin rules, enforcement, exchange and custody law",
+               ["SEC and CFTC actions", "stablecoin legislation"], ["{target} regulation SEC stablecoin law latest {year}"]),
+            _f("liquidity", "global dollar liquidity, Fed balance sheet and real yields that fund risk assets",
+               ["Fed balance sheet (FRED WALCL)", "US 10-year real yield (FRED DFII10)", "dollar index"],
+               ["global liquidity risk assets {target} outlook {year}"]),
+            _MONETARY | {"what": "the Fed's path and the market's pricing of cuts or hikes"},
+            _FINANCIAL | {"what": "equity risk appetite (Nasdaq), credit spreads and funding stress"},
+            _f("risk_appetite", "equity drawdowns, volatility and correlation with technology shares", ["VIX (FRED VIXCLS)", "Nasdaq"],
+               ["{target} correlation Nasdaq risk off"]),
+            _GEOPOLITICS | {"what": "wars, sanctions and capital controls that raise haven or settlement demand"},
+            _f("adoption", "wallet and stablecoin use, payment adoption, institutional custody and corporate treasuries",
+               ["active addresses", "stablecoin supply (DefiLlama)"], ["{target} institutional adoption stablecoin supply latest"]),
+            _SOCIAL,
+        ],
+        "benchmarks": ["futures curve and options-implied range", "bank and research-house price targets", "prediction-market odds"],
+        "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
+    },
+    "housing": {
+        "match": r"house price|home price|housing|dwelling|property price|real estate|\brents?\b|mortgage|home value",
+        "families": [
+            _f("affordability_credit", "mortgage rates, borrowing capacity, lending standards and household debt service",
+               ["mortgage rates (FRED MORTGAGE30US, RBA F5)", "housing credit growth", "serviceability buffers"],
+               ["{place} mortgage rates lending standards affordability latest"]),
+            _f("supply_pipeline", "approvals, completions, construction costs, land release and the build backlog",
+               ["building approvals (ABS 8731, FRED PERMIT)", "housing starts and completions", "construction costs"],
+               ["{place} dwelling approvals completions shortfall latest"]),
+            _f("population_demand", "net migration, household formation, vacancy rates and rents",
+               ["net overseas migration", "rental vacancy rate", "rents index"], ["{place} migration household formation rents vacancy"]),
+            _MONETARY | {"what": "the policy rate path and the market's pricing of cuts or hikes"},
+            _LABOUR | {"what": "unemployment and wages: the income that services a mortgage"},
+            _INFLATION | {"what": "inflation, construction-cost inflation and rent inflation"},
+            _FINANCIAL | {"what": "bond yields, bank funding costs and credit growth"},
+            _f("housing_policy", "first-home buyer grants, stamp duty and tax settings, foreign-buyer rules, zoning reform",
+               ["housing policy announcements", "tax settings on investors"], ["{place} housing policy stamp duty grants {year}"]),
+            _f("regulation_finance", "prudential limits on high-LVR and investor lending", ["APRA and central bank macroprudential decisions"],
+               ["{place} macroprudential housing lending limits"]),
+            _EXTERNAL | {"what": "foreign demand, trade-linked incomes and capital inflows into property"},
+            _SENTIMENT, _GEOPOLITICS,
+            _SOCIAL,
+        ],
+        "benchmarks": ["bank and agency house-price forecasts", "central bank financial-stability review", "listings and auction clearance data"],
+        "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
+    },
     "policy_rate": {
         "match": r"cash rate|policy rate|interest rate|official rate|\bocr\b|fed funds|federal funds|bank rate|"
                  r"\brba\b|\bfomc\b|\becb\b|refinancing rate",
         "families": [_MONETARY, _INFLATION, _LABOUR, _ACTIVITY, _MARKET_PATH, _GLOBAL, _FINANCIAL, _FISCAL, _EXTERNAL,
-                     _GEOPOLITICS, _COMMODITIES, _SENTIMENT],
+                     _GEOPOLITICS, _COMMODITIES, _SENTIMENT, _SOCIAL],
         "benchmarks": ["the central bank's own forecasts (Statement on Monetary Policy, dot plot)",
                        "market-implied path from rate futures or OIS (market_benchmark kind au_cash_rate for the RBA: the bank bill curve's implied path, keyless)", "economists' consensus (major banks' rate calls)"],
         "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
@@ -109,10 +172,37 @@ DOMAINS: dict[str, dict[str, Any]] = {
     "labour_market": {
         "match": r"unemploy|jobless|employment|labou?r (?:market|force)|payrolls|participation rate",
         "families": [_ACTIVITY, _LABOUR, _MONETARY, _INFLATION, _FISCAL, _EXTERNAL, _GEOPOLITICS, _STRUCTURAL,
-                     _SENTIMENT, _FINANCIAL, _GLOBAL],
+                     _SENTIMENT, _FINANCIAL, _GLOBAL, _SOCIAL],
         "benchmarks": ["official projections (central bank forecasts, treasury budget forecasts)",
                        "international projections (IMF World Economic Outlook, World Bank, ADB, OECD)",
                        "economists' consensus"],
+        "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
+    },
+    "inflation": {
+        "match": r"inflation|\bcpi\b|\bpce\b|consumer prices?|price index|wage growth|wages? price|cost of living|trimmed mean",
+        "families": [_MONETARY, _LABOUR, _COMMODITIES, _ACTIVITY, _EXTERNAL, _FISCAL, _GEOPOLITICS, _STRUCTURAL, _GLOBAL, _SENTIMENT,
+                     _FINANCIAL, _SOCIAL,
+                     _f("expectations", "household, business and market inflation expectations; wage-setting and pricing intentions",
+                        ["inflation expectations survey", "breakeven rates (FRED T5YIE)", "business pricing intentions"],
+                        ["{place} inflation expectations survey wage setting latest"])],
+        "benchmarks": ["the central bank's own inflation projection", "market-implied inflation (breakevens, swaps)", "economists' consensus"],
+        "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
+    },
+    "growth": {
+        "match": r"\bgdp\b|economic growth|\brecession\b|output growth|gross domestic|\bgnp\b|business cycle",
+        "families": [_ACTIVITY, _LABOUR, _MONETARY, _FISCAL, _EXTERNAL, _FINANCIAL, _COMMODITIES, _GEOPOLITICS, _STRUCTURAL, _GLOBAL,
+                     _INFLATION, _SENTIMENT, _SOCIAL],
+        "benchmarks": ["official projections (treasury, central bank)", "international projections (IMF WEO, OECD, World Bank)",
+                       "economists' consensus and nowcasts"],
+        "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
+    },
+    "bond_yield": {
+        "match": r"bond yield|treasur|\bgilt\b|\bbund\b|government bond|\d+-?year yield|yield curve|term premium|\bjgb\b",
+        "families": [_MONETARY, _INFLATION, _MARKET_PATH, _FISCAL, _ACTIVITY, _GLOBAL, _FINANCIAL, _GEOPOLITICS, _SENTIMENT, _STRUCTURAL,
+                     _f("term_premium", "supply of government debt, auction demand, central bank balance sheet runoff and foreign holdings",
+                        ["term premium (NY Fed ACM, FRED THREEFYTP10)", "auction tails and bid-to-cover", "foreign holdings (TIC)"],
+                        ["{place} government bond supply auction demand term premium latest"]), _SOCIAL],
+        "benchmarks": ["forward rates and the curve", "central bank projections of the policy path", "bank strategists' yield forecasts"],
         "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
     "precious_metal": {
@@ -160,6 +250,7 @@ DOMAINS: dict[str, dict[str, Any]] = {
             _GEOPOLITICS,
             _f("flows_positioning", "buybacks, fund flows, positioning and sentiment surveys", ["AAII, fund flows"],
                ["equity fund flows positioning latest", "stock buybacks {year}"]),
+            _SOCIAL,
         ],
         "benchmarks": ["strategists' year-end targets (Goldman, Morgan Stanley, JPMorgan)", "futures and options-implied range (market_benchmark kind vix with the last close; the finish check compares the band with it)"],
         "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
@@ -168,7 +259,7 @@ DOMAINS: dict[str, dict[str, Any]] = {
         "match": r"exchange rate|aud/?usd|eur/?usd|usd/?jpy|\bforex\b|\bfx\b|currency",
         "families": [_MONETARY, _f("rate_differential", "interest rate gap between the two economies",
                                    ["2-year yield spread"], ["{target} rate differential outlook"]),
-                     _COMMODITIES, _EXTERNAL, _GLOBAL, _GEOPOLITICS, _FINANCIAL, _INFLATION, _FISCAL, _SENTIMENT],
+                     _COMMODITIES, _EXTERNAL, _GLOBAL, _GEOPOLITICS, _FINANCIAL, _INFLATION, _FISCAL, _SENTIMENT, _SOCIAL],
         "benchmarks": ["bank forecasts", "forward rates"],
         "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
@@ -178,7 +269,7 @@ DOMAINS: dict[str, dict[str, Any]] = {
                         ["{target} supply OPEC inventories latest"]),
                      _f("demand", "global and Chinese demand", ["China imports", "global PMI"],
                         ["{target} demand China outlook"]),
-                     _GEOPOLITICS, _GLOBAL, _FINANCIAL, _MONETARY, _MARKET_PATH, _SENTIMENT],
+                     _GEOPOLITICS, _POLICY_RISK, _GLOBAL, _FINANCIAL, _MONETARY, _MARKET_PATH, _SENTIMENT],
         "benchmarks": ["futures curve", "agency outlooks (EIA, IEA, OPEC)", "bank forecasts"],
         "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
@@ -189,7 +280,7 @@ DOMAINS: dict[str, dict[str, Any]] = {
                      _f("price_and_supply", "prices, capacity and supply constraints", ["prices"],
                         ["{target} supply price outlook"]),
                      _f("calendar", "season, holidays, events", ["calendar"], ["{target} seasonal pattern events"]),
-                     _ACTIVITY, _MONETARY, _FISCAL, _GEOPOLITICS, _SENTIMENT],
+                     _ACTIVITY, _MONETARY, _FISCAL, _GEOPOLITICS, _SENTIMENT, _SOCIAL],
         "benchmarks": ["published outlooks or industry forecasts for the same measure"],
         "minimum": {"researched": 4, "tested": 1, "benchmarks": 1, "scenarios": 2},
     },
@@ -212,7 +303,10 @@ DIMENSION = {
     "supply": "industrial", "structural": "industrial", "concentration_themes": "industrial",
     "commodities_energy": "industrial", "central_bank_buying": "industrial", "price_and_supply": "industrial",
     "sentiment": "social", "risk_appetite": "social", "flows_positioning": "social", "investment_flows": "social",
-    "volatility": "social",
+    "volatility": "social", "social_conditions": "social", "political_regulatory": "political",
+    "etf_flows": "social", "supply_schedule": "industrial", "leverage_positioning": "social", "liquidity": "economic",
+    "adoption": "industrial", "affordability_credit": "economic", "supply_pipeline": "industrial", "population_demand": "social",
+    "housing_policy": "political", "expectations": "social", "term_premium": "economic",
     # Mission 19: a risk_regime reading of the policy-uncertainty index is the political dimension's own first data hint; the
     # Premier League's squad cost rules, ownership and sanctions are the regulatory (political) driver of a league table.
     "policy_uncertainty": "political", "regulation_finance": "political",
@@ -394,7 +488,7 @@ def size_queries(domain: str) -> dict[str, str]:
     return {**SIZE_QUERIES, **SIZE_QUERIES_BY_DOMAIN.get(domain, {})}
 
 
-ORDER = ("sports_league", "policy_rate", "labour_market", "precious_metal", "equity_index", "currency", "commodity")
+ORDER = ("sports_league", "crypto", "housing", "policy_rate", "labour_market", "inflation", "growth", "bond_yield", "precious_metal", "equity_index", "currency", "commodity")
 
 
 def detect(goal: str) -> str:
@@ -409,7 +503,10 @@ def detect(goal: str) -> str:
 
 _PLACES = (("Australia", r"australia|\brba\b|\basx\b|\bau(?:d|s)?\b"), ("Vietnam", r"viet ?nam|\bvn\b"),
            ("United States", r"united states|\bus\b|\bfed\b|s&p|nasdaq|dow"), ("United Kingdom", r"\buk\b|britain|england"),
-           ("euro area", r"euro area|eurozone|\becb\b"), ("China", r"china"), ("Japan", r"japan|\bboj\b"))
+           ("euro area", r"euro area|eurozone|\becb\b"), ("China", r"china"), ("Japan", r"japan|\bboj\b"),
+           ("Germany", r"german|bundesbank|\bdax\b"), ("Canada", r"canad|\bboc\b"), ("New Zealand", r"new zealand|\brbnz\b|\bnz\b"),
+           ("India", r"\bindia|\brbi\b"), ("South Korea", r"south korea|\bkorea|\bbok\b"), ("Brazil", r"brazil|\bbcb\b"),
+           ("Indonesia", r"indonesia"))
 
 
 def place_of(goal: str) -> str:

@@ -716,8 +716,9 @@ def rba_path_candidate(y: np.ndarray, cut: list[dt.date], dates: list[str],
 
 # ---------------------------------------------------------------- assembly
 
-LEVEL_LOG_DOMAINS = ("precious_metal", "equity_index", "commodity", "currency")
-MEAN_REVERTING = ("labour_market", "policy_rate")
+LEVEL_LOG_DOMAINS = ("precious_metal", "equity_index", "commodity", "currency", "housing", "crypto")
+# inflation, growth and yields are mean-reversion candidates only: the backtest picks the model, nothing is assumed
+MEAN_REVERTING = ("labour_market", "policy_rate", "inflation", "growth", "bond_yield")
 
 
 def regime_labels(dates: list[str], *, domain: str, place: str | None,

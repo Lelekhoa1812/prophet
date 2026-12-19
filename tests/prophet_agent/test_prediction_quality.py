@@ -223,7 +223,11 @@ def test_mission18_economic_families_alone_do_not_cover_the_drivers():
     c = pq.check_fundamentals(sources + [test1, test2, pack(MOVING), record(findings, bench), scen], GOAL)
     assert not c["ok"]
     assert "political (one of fiscal_policy)" in c["detail"] and "geopolitical (one of geopolitics)" in c["detail"]
-    assert c["detail"].index("fiscal_policy (") < c["detail"].index("global_spillover ("), "uncovered dimensions first"
+    # the list names five families; every family of an uncovered dimension (now including social_conditions) comes before an
+    # economic one, so global_spillover is either after them or cut by the cap
+    d = c["detail"]
+    assert "social_conditions (" in d
+    assert "global_spillover (" not in d or d.index("fiscal_policy (") < d.index("global_spillover ("), "uncovered dimensions first"
 
 
 def test_fundamentals_drop_evidence_no_call_produced_and_tests_that_measured_nothing():

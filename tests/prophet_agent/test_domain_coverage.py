@@ -1,0 +1,95 @@
+"""Audit 2026-12-20: 14 of 29 plausible forecast goals fell into the 'general' domain (inflation, growth, bond yields, house
+prices, crypto), a commodity forecast had no political family, 'social' meant only market sentiment (no households, demography or
+public mood), and Germany, Canada, India and others resolved to 'the economy'."""
+import pytest
+
+from prophet_agent.research import driver_families as d
+
+
+@pytest.mark.parametrize("goal,domain", [
+    ("Forecast Australian CPI inflation for the next 4 quarters", "inflation"),
+    ("Forecast UK inflation", "inflation"),
+    ("Forecast Australian wage growth", "inflation"),
+    ("Forecast Australia GDP growth 2027", "growth"),
+    ("Forecast US recession probability", "growth"),
+    ("Forecast US 10-year Treasury yield", "bond_yield"),
+    ("Forecast Australian government bond yields", "bond_yield"),
+    ("Forecast Sydney house prices", "housing"),
+    ("Forecast housing starts in the United States", "housing"),
+    ("Forecast Bitcoin price end of 2027", "crypto"),
+    ("Forecast Ethereum", "crypto"),
+    # existing routes must not move
+    ("Forecast the RBA cash rate", "policy_rate"),
+    ("Forecast Fed funds rate", "policy_rate"),
+    ("Forecast US unemployment rate", "labour_market"),
+    ("Forecast Gold price", "precious_metal"),
+    ("Forecast the S&P 500", "equity_index"),
+    ("Forecast AUD/USD", "currency"),
+    ("Forecast the Brent oil price", "commodity"),
+    ("Premier League title race", "sports_league"),
+    ("Forecast the demand for widgets", "general"),
+])
+def test_goal_is_routed_to_its_domain(goal, domain):
+    assert d.detect(goal) == domain
+
+
+@pytest.mark.parametrize("goal,place", [
+    ("Forecast the unemployment rate of Germany", "Germany"), ("Forecast Canada inflation", "Canada"),
+    ("Forecast New Zealand house prices", "New Zealand"), ("Forecast India GDP growth", "India"),
+    ("Forecast South Korea exports", "South Korea"), ("Forecast Brazil inflation", "Brazil"),
+    ("Forecast Indonesia GDP", "Indonesia"), ("Forecast Australia GDP", "Australia"),
+])
+def test_place_is_named(goal, place):
+    assert d.place_of(goal) == place
+
+
+def _strict_dimension(key):
+    if key in d.DIMENSION:
+        return d.DIMENSION[key]
+    for word, dim in d._OTHER_DIMENSION:
+        if word in key:
+            return dim
+    return None
+
+
+@pytest.mark.parametrize("domain", [n for n in d.DOMAINS if n != "sports_league"])
+def test_every_non_sports_domain_has_a_family_for_every_dimension(domain):
+    have = {_strict_dimension(f["key"]) for f in d.DOMAINS[domain]["families"]}
+    assert not [x for x in d.REQUIRED_DIMENSIONS if x not in have]
+
+
+MACRO = ("policy_rate", "labour_market", "inflation", "growth", "housing", "equity_index", "currency", "general")
+
+
+@pytest.mark.parametrize("domain", MACRO)
+def test_macro_domains_research_society_not_only_sentiment(domain):
+    keys = [f["key"] for f in d.DOMAINS[domain]["families"]]
+    assert "social_conditions" in keys
+    fam = next(f for f in d.DOMAINS[domain]["families"] if f["key"] == "social_conditions")
+    text = (fam["what"] + " ".join(fam["data"])).lower()
+    for word in ("household", "migration", "strike", "public"):
+        assert word in text
+    assert d.DIMENSION["social_conditions"] == "social"
+
+
+@pytest.mark.parametrize("domain", ["inflation", "growth", "bond_yield", "housing", "crypto"])
+def test_new_domain_is_complete(domain):
+    spec = d.DOMAINS[domain]
+    assert len(spec["families"]) >= 8 and spec["benchmarks"] and spec["minimum"]["researched"] >= 5
+    p = d.plan("Forecast " + domain, domain)
+    assert p["lanes"] and all(f["queries"] for f in p["families"])
+
+
+@pytest.mark.parametrize("goal", [
+    "Forecast Australian CPI inflation", "Forecast Australia GDP growth", "Forecast US 10-year Treasury yield",
+    "Forecast Sydney house prices", "Forecast Bitcoin price"])
+def test_goals_of_the_new_domains_are_read_as_levels_not_flows(goal):
+    from prophet_agent.runtime import contracts
+    assert contracts._level_domain(goal)
+
+
+def test_positive_price_levels_are_modelled_in_logs_and_rates_are_candidates_for_mean_reversion():
+    from prophet_agent.forecast import candidates as cd
+    assert {"housing", "crypto"} <= set(cd.LEVEL_LOG_DOMAINS)
+    assert {"inflation", "growth", "bond_yield"} <= set(cd.MEAN_REVERTING)
+    assert "inflation" not in cd.LEVEL_LOG_DOMAINS and "bond_yield" not in cd.LEVEL_LOG_DOMAINS  # rates can be zero or negative
