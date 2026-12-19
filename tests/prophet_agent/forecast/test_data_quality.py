@@ -4,6 +4,8 @@ It warns; it does not refuse. Checks: a filled stretch at the end (identical val
 and missing periods between dates. Without dates, only the values can be checked, and the profile says so."""
 from __future__ import annotations
 
+import datetime as dt
+
 from prophet_agent.forecast.data_quality import profile
 
 
@@ -94,3 +96,35 @@ def test_the_planner_view_shows_the_warning_when_there_is_one():
     clean = {"point": [1.0], "quantiles": q, "config": {}, "data_quality": {"verdict": "ok", "issues": [], "n_points": 5, "dates": "not given"}}
     assert _compact(flagged)["data_quality"]["issues"] == ["x"]
     assert "data_quality" not in _compact(clean)
+
+
+def _weekdays(n: int, start: dt.date = dt.date(2025, 1, 1), skip: frozenset = frozenset()) -> list[str]:
+    """n consecutive weekdays from start, leaving out the indices in skip."""
+    out, d, i = [], start, 0
+    while len(out) < n:
+        if d.weekday() < 5:
+            if i not in skip:
+                out.append(d.isoformat())
+            i += 1
+        d += dt.timedelta(days=1)
+    return out
+
+
+def test_a_business_day_history_with_no_gap_is_not_flagged_for_its_weekends():
+    # Trading days only: every weekend is a 3-day gap, which is the calendar, not a missing period.
+    dates = _weekdays(60)
+    r = profile([100.0 + i for i in range(60)], dates)
+    assert r["verdict"] == "ok", r["issues"]
+
+
+def test_a_missing_business_day_is_still_flagged_once():
+    dates = _weekdays(60, skip=frozenset({20}))
+    r = profile([100.0 + i for i in range(len(dates))], dates)
+    assert r["verdict"] == "warnings"
+    assert any(i == "1 period missing between dates" for i in r["issues"]), r["issues"]
+
+
+def test_a_calendar_daily_history_with_a_missing_day_is_still_flagged_once():
+    dates = [(dt.date(2025, 1, 1) + dt.timedelta(days=i)).isoformat() for i in range(30) if i != 10]
+    r = profile([1.0 + i for i in range(len(dates))], dates)
+    assert any(i == "1 period missing between dates" for i in r["issues"]), r["issues"]

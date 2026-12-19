@@ -51,6 +51,10 @@ def profile(values: Any, dates: Sequence[str] | None = None) -> dict[str, Any]:
             distinct = sorted(set(parsed))
             gaps = np.array([(b - a).days for a, b in zip(distinct, distinct[1:])], dtype=float)
             if gaps.size:
+                # A trading-day history has a 3-day gap at every weekend. Where every date is a weekday and the usual gap is
+                # a day or two, a gap is counted in business days, so a weekend is not a missing period.
+                if all(d.weekday() < 5 for d in distinct) and float(np.median(gaps)) <= 3:
+                    gaps = np.array([np.busday_count(a, b) for a, b in zip(distinct, distinct[1:])], dtype=float)
                 typical = float(np.median(gaps))
                 if typical > 0:
                     missing = int(sum(round(g / typical) - 1 for g in gaps if g > GAP_FACTOR * typical))
