@@ -98,3 +98,39 @@ def test_a_list_of_models_with_their_own_coverage_is_not_paired():
     text = ("- Backtest over 94 origins (24-step horizon): drift had 74% 10-90 coverage; naive had 45% coverage; "
             "TimesFM had 59% coverage.")
     assert contracts.coverage_disagreements(text) == []
+
+
+def test_two_probabilities_for_one_named_event_that_differ_are_flagged():
+    text = ("The Fed cut scenario carries a 15% probability.\n"
+            "The Fed cut scenario probability is 22%.")
+    out = contracts.probability_disagreements(text)
+    assert len(out) == 1
+    assert out[0]["referent"] == "fed cut scenario"
+    assert sorted(out[0]["values"]) == [15.0, 22.0]
+
+
+def test_probabilities_for_different_events_are_not_paired():
+    text = ("The rate hike scenario carries a 15% probability.\n"
+            "The recession scenario probability is 22%.")
+    assert contracts.probability_disagreements(text) == []
+
+
+def test_the_same_probability_stated_twice_is_not_a_disagreement():
+    text = ("The Fed cut scenario carries a 15% probability.\n"
+            "The Fed cut scenario probability is 15%.")
+    assert contracts.probability_disagreements(text) == []
+
+
+def test_a_sentence_with_several_probabilities_is_not_paired():
+    text = ("The Fed cut scenario carries a 15% probability and the recession scenario a 22% probability.\n"
+            "The Fed cut scenario probability is 30%.")
+    assert contracts.probability_disagreements(text) == []
+
+
+def test_a_list_of_parallel_scenarios_with_one_generic_label_is_not_paired():
+    # Three scenarios share the words "scenario shift" before their probabilities; that is a list, not one event stated thrice.
+    text = ("Scenario: +8% shift, probability 6.6% (judgement).\n"
+            "Scenario: +12% shift, probability 6.6% (judgement).\n"
+            "Scenario: +5% shift, probability 6.6% (judgement).\n"
+            "Scenario: +15% shift, probability 11.4% (model).")
+    assert contracts.probability_disagreements(text) == []

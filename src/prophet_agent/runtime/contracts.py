@@ -4375,6 +4375,53 @@ def coverage_disagreements(text: str) -> list[dict]:
     return [{"referent": f"{h} steps", "values": sorted(vs)} for h, vs in by_horizon.items() if len(vs) > 1]
 
 
+# Probabilities of a named event stated twice in one answer. The event is the words just before the probability (up to four
+# non-filler words). Only a sentence with exactly one probability is paired, so a list of scenarios is not read as one event.
+_PROB_BEFORE_RE = re.compile(r"(?<![\w.])(\d{1,2}(?:\.\d+)?)\s?%\s+probability\b", re.IGNORECASE)
+_PROB_AFTER_RE = re.compile(r"\bprobability\s+(?:of\s+|is\s+|was\s+|at\s+|=\s*|:\s*)?(\d{1,2}(?:\.\d+)?)\s?%", re.IGNORECASE)
+_PROB_FILLER = {"a", "an", "the", "of", "that", "is", "has", "have", "had", "for", "at", "on", "in", "by", "and", "with", "to",
+                "be", "was", "carries", "carry", "stated", "its", "their", "this", "that's", "as", "it"}
+
+
+def _event_before(sentence: str, pos: int) -> str:
+    words = re.findall(r"[A-Za-z][A-Za-z\-]*", sentence[:pos])
+    keep: list[str] = []
+    for w in reversed(words):
+        if w.lower() in _PROB_FILLER:
+            if keep:
+                break
+            continue
+        keep.append(w.lower())
+        if len(keep) == 4:
+            break
+    return " ".join(reversed(keep))
+
+
+def probability_disagreements(text: str) -> list[dict]:
+    """Probabilities of one named event that an answer states with two different values. A sentence with several probabilities
+    lists events, so it is not paired. Same tolerance as the centre figures."""
+    by_event: dict[str, list[float]] = {}
+    mentions: dict[str, int] = {}
+    for sentence in re.split(r"(?<=[.!?])\s+|\n+", text or ""):
+        if "|" in sentence or "`" in sentence:
+            continue
+        figures = [(m, float(m.group(1))) for m in _PROB_BEFORE_RE.finditer(sentence)]
+        figures += [(m, float(m.group(1))) for m in _PROB_AFTER_RE.finditer(sentence)]
+        if len(figures) != 1:
+            continue
+        m, v = figures[0]
+        event = _event_before(sentence, m.start())
+        if not event:
+            continue
+        mentions[event] = mentions.get(event, 0) + 1
+        values = by_event.setdefault(event, [])
+        if not any(abs(v - w) <= SAME_POINT_TOLERANCE * max(abs(v), abs(w)) for w in values):
+            values.append(v)
+    # An event named in more than two sentences is a template for a list of items, not one event stated twice.
+    return [{"referent": e, "values": sorted(vs)} for e, vs in by_event.items()
+            if len(vs) > 1 and mentions[e] <= 2]
+
+
 def check_answer(answer, history, *, run_root=None, goal: str = "") -> list[dict]:
     """Checks on what the written answer says against the stored output. A check is returned only for a claim the answer
     makes, so an answer with no such claim adds nothing.
@@ -4388,6 +4435,14 @@ def check_answer(answer, history, *, run_root=None, goal: str = "") -> list[dict
     text = answer if isinstance(answer, str) else ""
     obs = [h for h in history if isinstance(h, dict)] if isinstance(history, list) else []
     checks: list[dict] = []
+
+    probability = probability_disagreements(text)
+    if probability:
+        worst = probability[0]
+        checks.append(_check("answer_probability_figures_agree", False,
+                             f"the answer gives the probability of {worst['referent']} as "
+                             f"{' and '.join(f'{v:g}%' for v in worst['values'])}; state one figure for that event",
+                             severity="warn"))
 
     coverage = coverage_disagreements(text)
     if coverage:
