@@ -2,7 +2,7 @@ import { ArrowDownUp, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type PanelEntityPage, type PanelSummary } from "../lib/api";
 import { formatNumber } from "../lib/format";
-import { stepCount } from "../lib/drift";
+import { panelAriaLabel, panelHeading } from "../lib/panelText";
 import { cn } from "../lib/utils";
 import { Button, Card } from "./ui";
 
@@ -57,12 +57,10 @@ function PanelRun({ missionId, run }: { missionId: string; run: PanelSummary }) 
   const ariaFor = (key: string) => (sort === key ? (order === "asc" ? "ascending" : "descending") : "none");
 
   return (
-    <section aria-label={`Results for ${run.entities} entities`} className="grid gap-3">
+    <section aria-label={panelAriaLabel(run.entities)} className="grid gap-3">
       <div className="grid gap-1">
         <p className="text-base font-bold text-sand-0">
-          {run.entities} {run.entities === 1 ? "entity" : "entities"} backtested
-          {run.horizon ? `, ${stepCount(run.horizon)} ahead` : ""}
-          {run.origins ? `, ${run.origins} test windows` : ""}
+          {panelHeading(run)}
         </p>
         <p className="text-caption text-sand-1">
           Best overall: {modelName(run.best_overall)}. Measured on the saved history, not a forecast of the future.
