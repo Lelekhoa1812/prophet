@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from prophet_workflows import CHECKPOINT_STATUSES, POLL_SECONDS, ROOT, call  # noqa: E402
 
 MAX_CONTINUES = 10**9   # no boundary (owner, 2026-11-27): a mission runs until it finishes
-MAX_ANSWERS = 3
+MAX_ANSWERS = 8     # question rounds the panel answers for one mission; a mission past it is cancelled and the reason recorded
 MAX_REFUSALS = 5     # refused continues (lease still held) retried before the panel stops watching
 MAX_RESUME_TRIES = 60   # resume attempts for one interrupted mission, POLL_SECONDS apart (about two minutes), before it is recorded
 MAX_MINUTES = 10**9     # no wall-clock limit
@@ -256,6 +256,14 @@ def run_one(key: str, out_root: Path) -> dict:
                 answers += 1
                 time.sleep(POLL_SECONDS)
                 continue
+            if status == "waiting_user":
+                # Audit 2026-12-20 (planner v44 round): a mission the panel could no longer answer was left waiting_user with no
+                # reason recorded (SPX, AURATE). It is cancelled here, and the record says why.
+                record["stopped"] = (f"waiting for a person after {answers} rounds of answers (limit {MAX_ANSWERS}); "
+                                     "the panel cancelled it")
+                call("POST", f"/api/missions/{tid}/cancel")
+                mission = call("GET", f"/api/missions/{tid}?after=0")
+                break
             if status in CHECKPOINT_STATUSES and continues < MAX_CONTINUES:
                 try:
                     call("POST", f"/api/missions/{tid}/continue")

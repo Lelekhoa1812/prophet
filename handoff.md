@@ -72,6 +72,12 @@ Verification status of the latest commits:
   the change, and the rerun passed. Treated as flaky; cause not found. Unverified.
 - `driver_transmission` is open: 20 testable cited-source cases had the number absent (so the check is not too narrow), but 223 file citations
   could not be settled (113 files not in the snapshot, 110 with no testable number).
+- **Planner v44 (tool-use and research-cap prompt) reverted, 2026-12-20.** Ten rounds of EPL, GOLD, SPX and AURATE on an isolated API
+  (port 8011, separate `PROPHET_DB`): completed EPL 8/10, GOLD 1/10, SPX 0/10, AURATE 0/10. The v43 baseline is 6, 6, 6 and 5 of 10 clean.
+  The panel loop itself was not touched. Reverted to planner.v43; the prompt file was not committed. Measurement caveat: the baseline came
+  from `variance_repeats.py`, the v44 rounds from `research_panel.py`, so the two are not identical runs.
+- The UK CPI inflation mission (`INFL_UK`) stalled in three live runs before v44 (planner re-search and tool-name errors; the ONS source
+  was added and reached a backtest). Still open.
 - Shell and tooling traps:
   - `.venv/bin/python - || python3 - <<EOF` hangs: the first interpreter waits on stdin. Use one interpreter per heredoc.
   - `git add -A <path>` fails on an already-staged deletion; add the edited files by name.
@@ -84,6 +90,8 @@ Verification status of the latest commits:
 ## 5. Next Steps
 1. Surfaces not yet audited: the research answer view's headline against its body (the contracts module decides the headline), the Activity panel
    text against step data, the stored-forecast list's data-quality lines. For each: reproduce with a failing test first, fix, run the gate.
+0. The panel answer cap is now 8 and a mission still waiting for an answer past that is cancelled with a reason (`research_panel.py`).
+   This fix was validated by the ten v44 rounds: no mission was left waiting.
 2. Ask the owner (AskUserQuestion) whether to review `data/judge_calibration/review_disagreements.md` before anyone treats the labels as truth.
 3. Ask the owner whether to widen or promote any of the three warn-only checks; any change there changes the check set `029944f2a819`,
    so re-verify `docs/prophet/PASSK_RESULT_20261219.md` with `scripts/variance_repeats.py --rescore <copy of run> --repeats <n>` on a scratch copy (move the copy's `corpus/` aside first).
