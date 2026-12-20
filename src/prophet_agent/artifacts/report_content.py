@@ -129,14 +129,34 @@ def markdown_blocks(text: str, base_level: int = 2) -> list[dict]:
     return blocks
 
 
+def _paragraphs(text: str) -> list[str]:
+    """Blank-line paragraphs, except that a fenced code block is one paragraph whatever blank lines it holds. Audit 2026-12-20:
+    a blank line inside a code block split it, and a long line of code after that blank line was read as the answer's headline."""
+    out: list[str] = []
+    cur: list[str] = []
+    fenced = False
+    for line in text.split("\n"):
+        if line.strip().startswith("```"):
+            fenced = not fenced
+        if not fenced and not line.strip():
+            if cur:
+                out.append("\n".join(cur))
+                cur = []
+            continue
+        cur.append(line)
+    if cur:
+        out.append("\n".join(cur))
+    return out
+
+
 def split_headline(answer: str) -> tuple[str, str]:
     """The answer's headline (its first paragraph of real prose: not a heading, table, list or an italic note about a
     table) and the rest, with the headline taken out."""
     text = str(answer or "").strip()
-    parts = re.split(r"\n\s*\n", text)
+    parts = _paragraphs(text)
     for k, part in enumerate(parts):
         s = part.strip()
-        if not s or s.startswith(("#", "|", "- ", "* ", ">", "```")) or re.match(r"^\d+[.)]\s", s):
+        if not s or s.startswith(("#", "|", "- ", "* ", "+ ", ">", "```")) or re.match(r"^\d+[.)]\s", s):
             continue
         if re.fullmatch(r"[_*][^_*].*[_*]", s) or _BOLD_LINE.match(s) or len(s) < 60 or s.rstrip().endswith(":"):
             continue                                   # an italic note, a bold label or a fragment is not a headline
