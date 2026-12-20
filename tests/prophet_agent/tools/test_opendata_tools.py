@@ -570,3 +570,64 @@ def test_a_commodity_search_names_the_world_bank_workbook_first(monkeypatch):
     assert direct[1]["call"] == {"tool": "market_benchmark", "args": {"kind": "au_cash_rate"}}
     with pytest.raises(RuntimeError):
         catalogue.search("Viet Nam unemployment rate")
+
+
+def test_a_request_that_came_back_stale_is_not_sent_again_in_the_same_mission(served, mission, monkeypatch):
+    """Audit 2026-12-20 (INFL_UK run 3): the planner was told the OECD mirror ended 2023-12, then downloaded the same stale
+    request twice more and never tried another source. The same stale request is refused, and the refusal names the other
+    sources to try."""
+    from datetime import date
+    from prophet_agent.tools import opendata_tools as ot
+    monkeypatch.setattr(ot, "_today", lambda: date(2026, 12, 20))
+    served["content_type"] = "application/json"
+    served["body"] = _mirror_doc("GBR.CPI", ["2023-10", "2023-11", "2023-12"], [4.1, 4.2, 4.2])
+    tool = default_tools(opendata=mission.context())["download_open_data"]
+    args = {"source": "dbnomics", "params": {"provider": "OECD", "dataset": "MEI", "series": "GBR.CPALTT01.GY.M"}}
+    first = tool.fn(args, "k1")
+    assert "ends 2023-12" in first["stale"]
+    calls_after_first = served["calls"]
+    with pytest.raises(ValueError) as refused:
+        tool.fn(args, "k2")
+    assert served["calls"] == calls_after_first, "the stale request is not sent again"
+    assert "stale" in str(refused.value) and "ons_timeseries" in str(refused.value)
+
+
+def test_the_stale_hint_names_the_ons_timeseries_source_for_uk_figures(served, mission, monkeypatch):
+    from datetime import date
+    from prophet_agent.tools import opendata_tools as ot
+    monkeypatch.setattr(ot, "_today", lambda: date(2026, 12, 20))
+    served["content_type"] = "application/json"
+    served["body"] = _mirror_doc("GBR.CPI", ["2023-11", "2023-12"], [4.2, 4.2])
+    tool = default_tools(opendata=mission.context())["download_open_data"]
+    out = tool.fn({"source": "dbnomics", "params": {"provider": "OECD", "dataset": "MEI", "series": "GBR.CPALTT01.GY.M"}}, "k")
+    assert "ons_timeseries" in out["stale"]
+
+
+
+def test_a_stale_request_that_was_rerouted_to_the_provider_is_not_blocked(monkeypatch, mission):
+    """A stale ILO mirror copy is re-fetched from ILOSTAT, which returned fresh data. A repeat of the same request is not
+    refused as stale, and nothing is marked stale for it."""
+    from datetime import date
+    from prophet_agent.tools import opendata_tools as ot
+    ilostat_csv = (b"DATAFLOW,REF_AREA,FREQ,MEASURE,SEX,AGE,TIME_PERIOD,OBS_VALUE\n"
+                   b"ILO:DF_UNE_DEAP_SEX_AGE_RT(1.0),VNM,Q,UNE_DEAP_RT,SEX_T,AGE_YTHADULT_YGE15,2026-Q2,1.61\n")
+
+    def handler(request):
+        if "sdmx.ilo.org" in request.headers.get("host", "") + str(request.url):
+            return httpx.Response(200, headers={"content-type": "text/csv"}, content=ilostat_csv)
+        return httpx.Response(200, headers={"content-type": "application/json"},
+                              content=_mirror_doc("VNM.BA_1788.AGE_YTHADULT_YGE15.SEX_T.Q", ["2023-Q2", "2023-Q3"], [1.58, 1.67]))
+
+    monkeypatch.setattr(fetch, "open_client", lambda timeout_s: httpx.Client(transport=httpx.MockTransport(handler),
+                                                                              follow_redirects=False))
+    monkeypatch.setattr(netguard, "_default_resolver", lambda host, port: [PUBLIC])
+    monkeypatch.setattr(ot, "_today", lambda: date(2026, 11, 27))
+    ctx = mission.context()
+    live_before = None
+    tool = default_tools(opendata=ctx)["download_open_data"]
+    args = {"source": "dbnomics", "params": {"provider": "ILO", "dataset": "UNE_DEAP_SEX_AGE_RT",
+                                             "series": "VNM.BA_1788.AGE_YTHADULT_YGE15.SEX_T.Q"}}
+    out = tool.fn(args, "k1")
+    assert out["source"] == "ilostat_sdmx"
+    again = tool.fn(args, "k2")          # must not raise the stale refusal
+    assert again["source"] == "ilostat_sdmx"

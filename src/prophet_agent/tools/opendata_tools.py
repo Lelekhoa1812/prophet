@@ -56,6 +56,9 @@ class LiveMounts:
         # Addresses that failed for good in this mission (HTTP 401, 403, 404 or 410, or a refused type), with the reason.
         # Panel NGSTORAGE (2026-11-26): the lead and an analyst fetched the same five refused EIA addresses twelve times.
         self.failed: dict[str, str] = {}
+        # Addresses whose mirror copy came back stale (its last period is long past). Audit 2026-12-20 (INFL_UK run 3): the
+        # planner read the warning, then sent the same stale request twice more and never tried another source.
+        self.stale: dict[str, str] = {}
 
     def mounts(self) -> dict[str, Path]:
         return dict(self._mounts)
@@ -172,6 +175,10 @@ def download_open_data_tool(ctx: OpenDataContext, live: LiveMounts) -> Tool:
         store = _store(ctx)
         sources.get(source)         # an unknown key is refused before anything else is checked
         url = sources.build_url(source, params)       # validates every parameter
+        if url in live.stale:
+            raise ValueError(f"this request already came back stale in this mission ({live.stale[url]}), so it is not sent "
+                             "again. Use another source: the provider's own service, or ons_timeseries for UK official "
+                             "statistics (download_open_data with source ons_timeseries and the ONS path as uri)")
         if url in live.failed:
             raise ValueError(f"this request already failed in this mission ({live.failed[url]}), so it is not sent again. "
                              + _next_after_failure(source, params))
@@ -195,6 +202,8 @@ def download_open_data_tool(ctx: OpenDataContext, live: LiveMounts) -> Tool:
             rerouted = _from_rba(store, live, params, stale)
             if rerouted:
                 stale_meta, meta, source = meta, rerouted, "rba_cash_rate"
+        if stale and not rerouted:
+            live.stale[url] = f"the mirror's copy ends {stale['last_period']}"
         mount = _mount(ctx, live, meta)
         extra = {"source": source}
         if resolved:
@@ -212,7 +221,8 @@ def download_open_data_tool(ctx: OpenDataContext, live: LiveMounts) -> Tool:
             extra["stale"] = (f"the mirror's copy ends {stale['last_period']}, {stale['age_days']} days ago. Do not call it "
                               "the latest figure. Fetch the series from the provider's own service (search_open_data names "
                               "a direct_download for ILO series; oecd_sdmx, imf, eurostat_sdmx or a national statistics "
-                              "office for others), or say in the answer how old the data is")
+                              "office for others; ons_timeseries for UK official statistics), or say in the answer how old "
+                              "the data is")
         note = _month_file_note(source, params)
         if note:
             extra["note"] = note
