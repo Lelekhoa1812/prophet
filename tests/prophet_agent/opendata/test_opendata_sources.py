@@ -159,6 +159,7 @@ def test_every_source_names_a_licence_key():
         "oecd_sdmx": "oecd",
         "eurostat_sdmx": "eurostat",
         "abs_sdmx": "abs",
+        "ons_timeseries": "ons",
         "boe_database": "boe",
         "boc_overnight": "boc",
         "rba_cash_rate": "rba",

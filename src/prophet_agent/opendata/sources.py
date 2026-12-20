@@ -46,6 +46,7 @@ SERIES_ID = re.compile(r"[A-Za-z0-9._-]{1,80}")
 RBA_TABLE = re.compile(r"[a-j]\d{1,2}(?:\.\d{1,2})?")
 RBA_SERIES = re.compile(r"[A-Z][A-Z0-9]{2,19}")
 FRED_ID = re.compile(r"[A-Z0-9_]{1,40}")
+ONS_PATH = re.compile(r"/[a-z0-9_-]{2,40}(?:/[a-z0-9_-]{1,40}){1,8}")   # an ONS timeseries path, for example /economy/.../d7g7/mm23
 
 
 @dataclass(frozen=True)
@@ -308,6 +309,19 @@ _OPEN_METEO_COMMON = {
 }
 
 SOURCES: dict[str, Source] = {
+    # Office for National Statistics timeseries as CSV (UK CPI annual rate is /economy/inflationandpriceindices/timeseries/d7g7/mm23).
+    # The /data route returns JSON, so the generator, which returns CSV, is the one registered (added 2026-12-20).
+    "ons_timeseries": Source(
+        key="ons_timeseries",
+        title="Office for National Statistics timeseries, one path (for example the UK CPI annual rate), as CSV",
+        url_template="https://www.ons.gov.uk/generator",
+        fixed_query=(("format", "csv"),),
+        params={
+            "uri": Param("code", True, "The ONS timeseries path, for example /economy/inflationandpriceindices/timeseries/d7g7/mm23.",
+                         _code(ONS_PATH, "ONS path")),
+        },
+        licence_key="ons",
+    ),
     "open_meteo_forecast": Source(
         key="open_meteo_forecast",
         title="Open-Meteo weather forecast for a point (up to 16 days)",

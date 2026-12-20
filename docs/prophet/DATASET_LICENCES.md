@@ -12,6 +12,7 @@ this table stops the script with an error rather than writing a blank licence.
 | `uci` | CC BY 4.0 (UCI Machine Learning Repository) |
 | `fred` | FRED terms of use (St. Louis Fed). Some series carry third-party restrictions; check the series page. |
 | `ecb` | ECB reuse policy: free reuse with source attribution |
+| `ons` | Open Government Licence v3.0 (Office for National Statistics). Attribute the source. |
 | `zenodo_monash` | CC BY 4.0 (Monash Time Series Forecasting archive, Zenodo record, as checked) |
 | `owid` | CC BY 4.0 (Our World in Data; underlying sources vary by country) |
 | `gift_card` | Not verified: check the Salesforce/GiftEval dataset card |
