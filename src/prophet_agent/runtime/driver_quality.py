@@ -651,6 +651,24 @@ _SIZE_HINT = {
                       "disagrees)"),
 }
 
+# Audit 2026-12-20: the domains added since the first size hints each get their own hint, not the general text.
+_GENERAL_TAIL = ("record them in driver_map as magnitude (the figure the source prints, with its unit), lag (when it lands) and "
+                 "counter (the strongest reading the other way)")
+_SIZE_HINT.update({
+    "election": ("For an election, a size is a shift in the polls or in a seat count: a poll average's change over a stated window, "
+                 "a house-effect correction, or a seat-to-vote swing from a past election; " + _GENERAL_TAIL),
+    "tournament_sport": ("For a tournament, a size is a rating or a form shift: an Elo or world-ranking points gap, a head-to-head "
+                         "record, or a bookmaker's implied probability change; " + _GENERAL_TAIL),
+    "awards": ("For an award, a size is a precursor result or an odds move: a guild or festival win's weight in past years, or a "
+               "bookmaker's implied probability change; " + _GENERAL_TAIL),
+    "nature_health": ("For a weather, disease or fire driver, a size is a measured anomaly: rainfall or temperature departure "
+                      "from the long-run mean, case growth rate, or a published model's effect; " + _GENERAL_TAIL),
+    "business_ops": ("For a business or operations series, a size is an effect from a past event or a planned change: a past "
+                     "promotion's lift, a calendar-day effect, or a capacity limit from the source; " + _GENERAL_TAIL),
+    "public_finance": ("For a budget or debt series, a size is a policy or fiscal-rule effect: a published revenue or spending "
+                       "forecast change, or a bond-market yield move; " + _GENERAL_TAIL),
+})
+
 
 def _cell(text: Any, n: int) -> str:
     return re.sub(r"\s+", " ", str(text or "")).replace("|", "/").strip()[:n]

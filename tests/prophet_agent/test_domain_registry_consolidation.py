@@ -112,3 +112,10 @@ def test_recording_a_family_of_the_second_domain_keeps_its_own_key_and_dimension
     out = _driver_map({"action": "record", "target": goal, "domain": "policy_rate", "findings": [
         {"family": extra[0], "signal": "x", "kind": "researched", "direction": "up", "effect": "y", "evidence": "https://a.example/x"}]}, "k")
     assert out["findings"][0]["family"] == "other:" + extra[0]
+
+
+def test_the_domains_added_since_the_first_hints_have_their_own_size_hint():
+    from prophet_agent.runtime import driver_quality as q
+    added = {"election", "tournament_sport", "awards", "nature_health", "business_ops", "public_finance"}
+    assert added <= set(q._SIZE_HINT), sorted(added - set(q._SIZE_HINT))
+    assert all("counter" in q._SIZE_HINT[n] for n in added), "every hint names the counter reading"

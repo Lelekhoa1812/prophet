@@ -14,6 +14,8 @@
 
 - Re-verified a third time on 2026-12-20 under check set `16d65123d13b` (the set after the single-stock domain joined the driver gates). The same three runs, rescored offline in scratch copies with no model call: 6, 6, 6 and 5 clean rounds of 10, unchanged.
 
+- Re-verified a fourth time on 2026-12-20 under check set `cd6e5df7a61f` (the set after the size hints for the election, tournament, awards, nature, business and public-finance domains were added in `driver_quality.py`). The same three runs, rescored offline in scratch copies with no model call: 6, 6, 6 and 5 clean rounds of 10, unchanged. The panel's four keys do not use those hints.
+
 ## Result
 
 | Key | Clean rounds | pass^1 | pass^5 | pass^10 |
