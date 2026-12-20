@@ -135,7 +135,7 @@ DOMAINS: dict[str, dict[str, Any]] = {
         "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
     "housing": {
-        "match": r"house price|home price|housing|dwelling|property price|real estate|\brents?\b|mortgage|home value",
+        "match": r"giá nhà|bất động sản|house price|home price|housing|dwelling|property price|real estate|property market|\brents?\b|mortgage|home value",
         "families": [
             _f("affordability_credit", "mortgage rates, borrowing capacity, lending standards and household debt service",
                ["mortgage rates (FRED MORTGAGE30US, RBA F5)", "housing credit growth", "serviceability buffers"],
@@ -161,8 +161,9 @@ DOMAINS: dict[str, dict[str, Any]] = {
         "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
     "policy_rate": {
-        "match": r"cash rate|policy rate|interest rate|official rate|\bocr\b|fed funds|federal funds|bank rate|"
-                 r"\brba\b|\bfomc\b|\becb\b|refinancing rate",
+        "match": r"lãi suất|cash rate|policy rate|interest rate|official rate|\bocr\b|fed funds|federal funds|bank rate|"
+                 r"\brba\b|\bfomc\b|\becb\b|refinancing rate|rate (?:move|decision|hike|cut)s?|(?:cut|raise|hike|lower) rates|\bthe fed\b|\bfed's\b|"
+                 r"bank of england|\bboe\b|bank of japan|\bboj\b|reserve bank|\bsnb\b",
         "families": [_MONETARY, _INFLATION, _LABOUR, _ACTIVITY, _MARKET_PATH, _GLOBAL, _FINANCIAL, _FISCAL, _EXTERNAL,
                      _GEOPOLITICS, _COMMODITIES, _SENTIMENT, _SOCIAL],
         "benchmarks": ["the central bank's own forecasts (Statement on Monetary Policy, dot plot)",
@@ -170,7 +171,7 @@ DOMAINS: dict[str, dict[str, Any]] = {
         "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
     "labour_market": {
-        "match": r"unemploy|jobless|employment|labou?r (?:market|force)|payrolls|participation rate",
+        "match": r"thất nghiệp|unemploy|jobless|employment|labou?r (?:market|force)|payrolls|participation rate",
         "families": [_ACTIVITY, _LABOUR, _MONETARY, _INFLATION, _FISCAL, _EXTERNAL, _GEOPOLITICS, _STRUCTURAL,
                      _SENTIMENT, _FINANCIAL, _GLOBAL, _SOCIAL],
         "benchmarks": ["official projections (central bank forecasts, treasury budget forecasts)",
@@ -179,7 +180,7 @@ DOMAINS: dict[str, dict[str, Any]] = {
         "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
     "inflation": {
-        "match": r"inflation|\bcpi\b|\bpce\b|consumer prices?|price index|wage growth|wages? price|cost of living|trimmed mean",
+        "match": r"lạm phát|weekly earnings|average earnings|hourly earnings|inflation|\bcpi\b|\bpce\b|consumer prices?|price index|wage growth|wages? price|cost of living|trimmed mean",
         "families": [_MONETARY, _LABOUR, _COMMODITIES, _ACTIVITY, _EXTERNAL, _FISCAL, _GEOPOLITICS, _STRUCTURAL, _GLOBAL, _SENTIMENT,
                      _FINANCIAL, _SOCIAL,
                      _f("expectations", "household, business and market inflation expectations; wage-setting and pricing intentions",
@@ -189,7 +190,7 @@ DOMAINS: dict[str, dict[str, Any]] = {
         "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
     "growth": {
-        "match": r"\bgdp\b|economic growth|\brecession\b|output growth|gross domestic|\bgnp\b|business cycle",
+        "match": r"tăng trưởng|\bgdp\b|economic growth|\brecession\b|output growth|gross domestic|\bgnp\b|business cycle",
         "families": [_ACTIVITY, _LABOUR, _MONETARY, _FISCAL, _EXTERNAL, _FINANCIAL, _COMMODITIES, _GEOPOLITICS, _STRUCTURAL, _GLOBAL,
                      _INFLATION, _SENTIMENT, _SOCIAL],
         "benchmarks": ["official projections (treasury, central bank)", "international projections (IMF WEO, OECD, World Bank)",
@@ -206,7 +207,7 @@ DOMAINS: dict[str, dict[str, Any]] = {
         "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
     "precious_metal": {
-        "match": r"\bgold\b|silver|platinum|palladium|bullion|xau",
+        "match": r"giá vàng|\bgold\b|silver|platinum|palladium|bullion|xau",
         "families": [
             _f("real_rates", "US real yields: the opportunity cost of holding a metal that pays nothing",
                ["US 10-year TIPS yield (FRED DFII10)", "US 10-year nominal (FRED DGS10)"],
@@ -233,7 +234,7 @@ DOMAINS: dict[str, dict[str, Any]] = {
     "single_stock": {
         "match": r"\b(?:stock|share) price\b|\bshare of\b|\bticker\b|\b(?:tsla|aapl|nvda|msft|amzn|googl|goog|bhp|cba)\b|tesla|nvidia|"
                  r"microsoft|alphabet|apple inc|meta platforms|amazon\.com|amazon stock|commonwealth bank|woolworths|telstra|\bcsl\b|"
-                 r"rio tinto|fortescue",
+                 r"rio tinto|fortescue|\bprice of [\w ]{1,30}? (?:stock|shares)\b|\bstock (?:price|value)\b|\b(?:amazon|apple|google|meta) (?:stock|share price)",
         "families": [
             _f("company_earnings", "revenue, margins, guidance and the next reporting dates for the company",
                ["quarterly results and guidance (company filings, investor relations)", "consensus EPS and revenue (FactSet)"],
@@ -263,7 +264,8 @@ DOMAINS: dict[str, dict[str, Any]] = {
         "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
     "equity_index": {
-        "match": r"s&p|sp ?500|\bspx\b|nasdaq|dow jones|asx ?200|ftse|nikkei|stock index|equit|stock market|shares",
+        "match": r"chứng khoán|s&p|sp ?500|\bspx\b|nasdaq|dow jones|asx ?200|ftse|nikkei|stock index|equit|stock market|shares|\bdax\b|hang seng|"
+                 r"vn-?index|\bkospi\b|\bnifty\b|\bsensex\b|russell ?2000|\bcac ?40\b|euro ?stoxx|\btsx\b|bovespa|straits times",
         "families": [
             _f("earnings", "earnings growth, revisions and guidance", ["forward EPS and revisions (FactSet)"],
                ["S&P 500 earnings growth forecast {year}", "earnings revisions latest quarter"]),
@@ -288,7 +290,9 @@ DOMAINS: dict[str, dict[str, Any]] = {
         "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
     "currency": {
-        "match": r"exchange rate|aud/?usd|eur/?usd|usd/?jpy|\bforex\b|\bfx\b|currency",
+        "match": r"tỷ giá|\b(?:aud|usd|eur|jpy|gbp|nzd|cad|cny|vnd|chf)\b|exchange rate|aud/?usd|eur/?usd|usd/?jpy|\bforex\b|\bfx\b|currency|\b(?:australian|canadian|new zealand|hong kong|singapore|us|u\.s\.) dollar\b(?! (?:sales|revenue|spend|spending|budget|costs?|profit|turnover|takings))|"
+                 r"dollar index|\byen\b|\byuan\b|renminbi|\bbaht\b|\brupee\b|korean won|\blira\b|\bpeso\b|\brand\b|\brupiah\b|\bfranc\b|"
+                 r"\bsterling\b|brazilian real|vietnamese dong|\bdong\b",
         "families": [_MONETARY, _f("rate_differential", "interest rate gap between the two economies",
                                    ["2-year yield spread"], ["{target} rate differential outlook"]),
                      _COMMODITIES, _EXTERNAL, _GLOBAL, _GEOPOLITICS, _FINANCIAL, _INFLATION, _FISCAL, _SENTIMENT, _SOCIAL],
@@ -296,7 +300,8 @@ DOMAINS: dict[str, dict[str, Any]] = {
         "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
     "commodity": {
-        "match": r"\boil\b|brent|\bwti\b|copper|iron ore|natural gas|\blng\b|wheat|coal|lithium",
+        "match": r"\boil\b|brent|\bwti\b|copper|iron ore|natural gas|\blng\b|wheat|coal|lithium|coffee|cocoa|\bsugar\b|cotton|uranium|"
+                 r"\beggs?\b|\bmilk\b|dairy|\brice\b|\bbutter\b|petrol|gasoline|diesel|\bopec\b|nickel|\bzinc\b|alumin|\bsteel\b|soybean|\bcorn\b|palm oil|cattle|\bbeef\b|canola|barley",
         "families": [_f("supply", "production, OPEC+ decisions, outages, inventories", ["inventories (EIA)"],
                         ["{target} supply OPEC inventories latest"]),
                      _f("demand", "global and Chinese demand", ["China imports", "global PMI"],
@@ -534,12 +539,15 @@ def detect(goal: str) -> str:
     return "general"
 
 
-_PLACES = (("Australia", r"australia|\brba\b|\basx\b|\bau(?:d|s)?\b"), ("Vietnam", r"viet ?nam|\bvn\b"),
+_PLACES = (("Australia", r"australia|\brba\b|\basx\b|\bau(?:d|s)?\b|\bnsw\b|\bvictoria\b|queensland|sydney|melbourne|brisbane|perth"), ("Vietnam", r"viet ?nam|việt nam|\bvn\b|\bvnd\b|vn-?index|hà nội|hồ chí minh"),
            ("United States", r"united states|\bus\b|\bfed\b|s&p|nasdaq|dow"), ("United Kingdom", r"\buk\b|britain|england"),
-           ("euro area", r"euro area|eurozone|\becb\b"), ("China", r"china"), ("Japan", r"japan|\bboj\b"),
+           ("euro area", r"euro area|eurozone|\becb\b|\beur\b|\beuro\b"), ("China", r"china"), ("Japan", r"japan|\bboj\b"),
            ("Germany", r"german|bundesbank|\bdax\b"), ("Canada", r"canad|\bboc\b"), ("New Zealand", r"new zealand|\brbnz\b|\bnz\b"),
-           ("India", r"\bindia|\brbi\b"), ("South Korea", r"south korea|\bkorea|\bbok\b"), ("Brazil", r"brazil|\bbcb\b"),
-           ("Indonesia", r"indonesia"))
+           ("India", r"\bindia|\brbi\b|\bnifty\b|\bsensex\b"), ("South Korea", r"south korea|\bkorea|\bbok\b|\bkospi\b"), ("Brazil", r"brazil|\bbcb\b"),
+           ("Indonesia", r"indonesia"),
+           ("Thailand", r"thai"), ("Turkey", r"turkey|turkish|\blira\b"), ("Argentina", r"argentin"), ("Mexico", r"mexic"),
+           ("South Africa", r"south africa|\brand\b"), ("Nigeria", r"nigeria"), ("Hong Kong", r"hong kong|hang seng"),
+           ("Singapore", r"singapore|straits times"), ("Switzerland", r"switzerland|swiss|\bsnb\b"))
 
 
 def place_of(goal: str) -> str:
