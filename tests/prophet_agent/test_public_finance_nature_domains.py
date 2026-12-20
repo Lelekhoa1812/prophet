@@ -15,7 +15,7 @@ from prophet_agent.research import driver_families as d
     ("Forecast sovereign credit rating of Italy", "public_finance"),
     ("Forecast container shipping rates", "commodity"), ("Forecast the Baltic Dry Index", "commodity"), ("Forecast freight rates", "commodity"),
     ("Forecast the Melbourne Cup", "tournament_sport"), ("Forecast the horse race result", "tournament_sport"),
-    ("Forecast the Eurovision winner", "tournament_sport"),
+    ("Forecast the Eurovision winner", "awards"),
     ("Forecast box office for the next Avengers", "business_ops"), ("Forecast cloud computing spend", "business_ops"),
     ("Forecast the AI chip market size", "business_ops"), ("Forecast delivery times", "business_ops"),
     # football seasons stay with the league domain

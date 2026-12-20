@@ -310,6 +310,31 @@ DOMAINS: dict[str, dict[str, Any]] = {
         "benchmarks": ["futures curve", "agency outlooks (EIA, IEA, OPEC)", "bank forecasts"],
         "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
+    "awards": {
+        "match": r"\boscars?\b|academy awards?|\bgrammys?\b|\bemmys?\b|golden globes?|\bbafta\b|\bnobel\b|ballon d.or|booker prize|pulitzer|"
+                 r"eurovision|\bbest (?:picture|actor|actress|director|album|film)\b|player of the year|\bmvp\b",
+        "families": [
+            _f("precursor_results", "earlier awards, guild and festival results that the final voters have followed in past years",
+               ["guild and critics' awards results", "festival prizes", "past years' precursor-to-winner record"],
+               ["{target} precursor awards results guild frontrunner", "{target} previous winners precursor correlation"]),
+            _f("voting_body_rules", "who votes, how (preferential, jury, public vote, committee), eligibility and the rules that change results",
+               ["voting rules and electorate size", "eligibility and campaign rules"], ["{target} voting rules voters preferential ballot jury"]),
+            _f("critics_reception", "reviews, scores, audience reception and word of mouth", ["critic and audience scores", "review aggregates"],
+               ["{target} critics reviews reception buzz"]),
+            _f("campaign_publicity", "studio, label or national campaigns, screenings, lobbying and publicity spend", ["campaign reports"],
+               ["{target} awards campaign studio lobbying publicity"]),
+            _f("market_odds", "bookmaker and prediction-market odds, and how well they called past winners",
+               ["bookmaker odds", "prediction market prices"], ["{target} odds betting favourite prediction market"]),
+            _f("field_strength", "the nominees and their credentials, momentum and head-to-head standing", ["nominee list"],
+               ["{target} nominees frontrunners momentum"]),
+            _f("eligibility_geopolitics", "national and political currents behind the vote: diaspora and bloc voting, boycotts, controversies and sanctions",
+               ["controversy and boycott news", "national bloc voting patterns"], ["{target} politics controversy bloc voting boycott"]),
+            _SENTIMENT | {"what": "public mood and cultural conversation around the nominees"},
+            _SOCIAL,
+        ],
+        "benchmarks": ["bookmaker odds", "prediction markets", "published expert predictions"],
+        "minimum": {"researched": 5, "tested": 1, "benchmarks": 1, "scenarios": 2},
+    },
     "election": {
         "match": r"\belections?\b|presidential|\bprime minister\b|referendum|\bmidterms?\b|\bsenate\b|\bballot\b|\bpolling (?:average|lead)s?\b|"
                  r"\bvote share\b|general election|\bcoalition\b|\bwin the (?:presidency|premiership|leadership)\b",
@@ -344,7 +369,7 @@ DOMAINS: dict[str, dict[str, Any]] = {
     "tournament_sport": {
         "match": r"\bcricket\b|\bashes\b|\btest series\b|\bipl\b|wimbledon|grand slam|australian open|french open|roland garros|us open|"
                  r"\btennis\b|\bformula (?:1|one)\b|\bf1\b|grand prix|\bgolf\b|\bthe masters\b|ryder cup|olympic|\bworld cup\b|"
-                 r"tour de france|\bsuper bowl\b|\bufc\b|\bboxing\b|\brugby\b|\bmarathon\b|\btournament\b|\bworld champion|horse race|melbourne cup|kentucky derby|grand national|eurovision",
+                 r"tour de france|\bsuper bowl\b|\bufc\b|\bboxing\b|\brugby\b|\bmarathon\b|\btournament\b|\bworld champion|horse race|melbourne cup|kentucky derby|grand national",
         "families": [
             _f("competitor_strength", "rankings and ratings (Elo, official rankings, handicaps, points tables) over several years, not one event",
                ["official rankings and ratings", "results over the last two to three years"],
@@ -492,7 +517,9 @@ DIMENSION = {
     "supply": "industrial", "structural": "industrial", "concentration_themes": "industrial",
     "commodities_energy": "industrial", "central_bank_buying": "industrial", "price_and_supply": "industrial",
     "sentiment": "social", "risk_appetite": "social", "flows_positioning": "social", "investment_flows": "social",
-    "volatility": "social", "receipts_tax_base": "economic", "spending_commitments": "political", "debt_service_yields": "economic",
+    "volatility": "social", "market_pricing": "economic", "precursor_results": "economic", "voting_body_rules": "political",
+    "critics_reception": "social", "campaign_publicity": "industrial", "market_odds": "economic", "field_strength": "economic",
+    "eligibility_geopolitics": "geopolitical", "receipts_tax_base": "economic", "spending_commitments": "political", "debt_service_yields": "economic",
     "fiscal_rules_politics": "political", "rating_investor_sentiment": "social", "physical_drivers": "industrial", "historical_analogues": "economic",
     "monitoring_data": "economic", "intervention_policy": "political", "exposure_behaviour": "social", "system_capacity": "industrial",
     "economic_costs": "economic", "demand_drivers": "economic", "seasonality_calendar": "economic", "pricing_promotions": "economic",
@@ -686,7 +713,7 @@ def size_queries(domain: str) -> dict[str, str]:
     return {**SIZE_QUERIES, **SIZE_QUERIES_BY_DOMAIN.get(domain, {})}
 
 
-ORDER = ("sports_league", "tournament_sport", "crypto", "housing", "single_stock", "policy_rate", "labour_market", "inflation", "public_finance", "growth", "bond_yield", "precious_metal", "equity_index", "currency", "commodity", "nature_health", "business_ops", "election")
+ORDER = ("sports_league", "tournament_sport", "crypto", "housing", "single_stock", "policy_rate", "labour_market", "inflation", "public_finance", "growth", "bond_yield", "precious_metal", "equity_index", "currency", "commodity", "nature_health", "business_ops", "awards", "election")
 
 
 def detect(goal: str) -> str:
@@ -712,6 +739,13 @@ _PLACES = (("Australia", r"australia|\brba\b|\basx\b|\bau(?:d|s)?\b|\bnsw\b|\bvi
            ("Ukraine", r"ukrain"), ("Israel", r"israel"), ("Iran", r"\biran\b"), ("Philippines", r"philippine"),
            ("Malaysia", r"malaysia"), ("Pakistan", r"pakistan"), ("Poland", r"poland|polish"), ("Netherlands", r"netherlands|dutch"),
            ("Sweden", r"sweden|swedish"), ("Egypt", r"egypt"), ("Saudi Arabia", r"saudi"))
+
+
+def detect_all(goal: str) -> list[str]:
+    """Every domain whose words appear in the goal, in ORDER; 'general' alone when none does. ``detect`` is the first."""
+    text = goal or ""
+    found = [name for name in ORDER if re.search(DOMAINS[name]["match"], text, re.I)]
+    return found or ["general"]
 
 
 def place_of(goal: str) -> str:
@@ -762,7 +796,8 @@ PLACE_FAMILIES: dict[str, dict[str, tuple[list[str], list[str]]]] = {
 def plan(goal: str, domain: str | None = None, year: int | None = None) -> dict:
     """The families, benchmarks and minimums for one goal, with the search queries filled in for its place and target."""
     import datetime as dt
-    name = domain if domain in DOMAINS else detect(goal)
+    explicit = domain in DOMAINS
+    name = domain if explicit else detect(goal)
     spec = DOMAINS[name]
     place = place_of(goal)
     target = re.sub(r"\s+", " ", (goal or "").strip())[:80] or "the target"
@@ -775,8 +810,28 @@ def plan(goal: str, domain: str | None = None, year: int | None = None) -> dict:
         fams.append({"family": f["key"], "what": f["what"], "data": list(data),
                      "queries": [q.format(place=place, target=target, year=yr) for q in queries]
                      + ([size.format(place=place, target=target, year=yr)] if size else [])})
-    return {"domain": name, "place": place, "families": fams, "benchmarks": list(spec["benchmarks"]),
-            "minimum": dict(spec["minimum"]), "lanes": lane_briefs(target, fams, list(spec["benchmarks"]))}
+    benchmarks = list(spec["benchmarks"])
+    secondary: list[str] = []
+    if not explicit:
+        # A goal that names two domains is researched through both (audit 2026-12-20: only the first in ORDER was). The second
+        # domain adds up to four families the first does not have, and its first benchmark; the minimums stay the first domain's.
+        have = {f["family"] for f in fams}
+        for other in [n for n in detect_all(goal) if n not in (name, "general")][:2]:
+            added = 0
+            for f in DOMAINS[other]["families"]:
+                if f["key"] in have or added >= 4:
+                    continue
+                size = SIZE_QUERIES.get(f["key"])
+                fams.append({"family": f["key"], "what": f["what"], "data": list(f["data"]),
+                             "queries": [q.format(place=place, target=target, year=yr) for q in f["queries"]]
+                             + ([size.format(place=place, target=target, year=yr)] if size else [])})
+                have.add(f["key"])
+                added += 1
+            if added:
+                secondary.append(other)
+                benchmarks.extend(b for b in DOMAINS[other]["benchmarks"][:1] if b not in benchmarks)
+    return {"domain": name, "place": place, "families": fams, "benchmarks": benchmarks, "secondary": secondary,
+            "minimum": dict(spec["minimum"]), "lanes": lane_briefs(target, fams, benchmarks)}
 
 
 def lane_briefs(target: str, fams: list[dict], benchmarks: list[str], per_lane: int = 2) -> list[dict]:

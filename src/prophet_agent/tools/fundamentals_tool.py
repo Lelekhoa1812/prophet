@@ -99,12 +99,12 @@ def _keep_valid(items: list, parse, label: str, rejected: list | None) -> list[d
     return out
 
 
-def _findings(raw: Any, domain: str, rejected: list | None = None) -> list[dict]:
+def _findings(raw: Any, domain: str, rejected: list | None = None, extra: set[str] | None = None) -> list[dict]:
     if raw is None:
         return []
     if not isinstance(raw, list) or len(raw) > MAX_FINDINGS:
         raise ValueError(f"findings must be a list of at most {MAX_FINDINGS} objects")
-    known = set(dfam.family_keys(domain))
+    known = set(dfam.family_keys(domain)) | (extra or set())
     return _keep_valid(raw, lambda i, f: _finding(i, f, known), "finding", rejected)
 
 
@@ -313,7 +313,10 @@ def _driver_map(args: dict, _key: str) -> dict[str, Any]:
         raise ValueError("action must be plan (families, data and queries for the target) or record (the findings)")
     dom = domain or dfam.detect(target)
     rejected: list[str] = []
-    findings = _findings(args.get("findings"), dom, rejected)
+    # A goal that names two domains was planned through both (dfam.plan), so the second domain's families are known keys here too;
+    # an explicit domain is taken as given.
+    extra = {f["family"] for f in dfam.plan(target, None)["families"]} if domain is None and target else set()
+    findings = _findings(args.get("findings"), dom, rejected, extra)
     benchmarks = _benchmarks(args.get("benchmarks"), rejected)
     dropped: list[dict] = []
     scenarios = _scenario_notes(args.get("scenarios"), dropped)
@@ -322,8 +325,9 @@ def _driver_map(args: dict, _key: str) -> dict[str, Any]:
     cov = coverage(dom, findings, benchmarks, scenarios)
     from prophet_agent.artifacts.fundamentals import build_driver_map
     title = _text(args.get("title"), 110) or f"What drives {target[:70] or 'the forecast'}"
+    own = set(dfam.family_keys(dom))
     payload = {"title": title, "families": dfam.family_keys(dom) + sorted({f["family"] for f in findings
-                                                                         if f["family"].startswith("other:")}),
+                                                                         if f["family"] not in own}),
                "findings": findings, "benchmarks": benchmarks, "scenarios": scenarios}
     pack = build_driver_map(payload)
     if not pack.ok:
