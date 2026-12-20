@@ -295,8 +295,25 @@ RECORD_NOTE = (" Before you finish, record each driver of the target you found w
                "Research you do not record does not count for the forecast.")
 
 
+RESEARCH_CORE = ("web_research", "web_search", "web_fetch")
+
+
+def _with_search(spec: dict, tools: dict[str, Tool]) -> dict:
+    """A researcher lane whose named tool list has no search tool gets the first one the mission has. Audit 2026-12-20 (INFL_UK):
+    the lead named download_open_data only, and the lane's web_research and web_fetch calls were refused as unknown tools."""
+    if spec.get("agent_type") != "researcher" or not isinstance(spec.get("tools"), list):
+        return spec
+    named = [t for t in spec["tools"] if isinstance(t, str)]
+    if any(t in named for t in RESEARCH_CORE):
+        return spec
+    core = next((t for t in RESEARCH_CORE if t in tools), None)
+    return spec if core is None else {**spec, "tools": [*named, core]}
+
+
 def _with_recording(spec: dict, tools: dict[str, Tool], lane: dict) -> tuple[dict, dict]:
-    """The spec and lane brief a researcher lane runs with: driver_map among its tools, the record line in its brief."""
+    """The spec and lane brief a researcher lane runs with: a search tool among its tools, driver_map among its tools when the
+    mission has it, and the record line in its brief."""
+    spec = _with_search(spec, tools)
     if spec.get("agent_type") != "researcher" or "driver_map" not in tools:
         return spec, lane
     from prophet_agent.runtime import agents

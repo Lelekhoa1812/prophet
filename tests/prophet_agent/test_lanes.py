@@ -298,3 +298,24 @@ def test_lanes_without_driver_map_in_the_mission_are_unchanged():
     assert lanes._with_recording(spec, {"web_search": _tool("web_search")}, lane) == (spec, lane)
     analyst = {"task": "x", "agent_type": "analyst"}
     assert lanes._with_recording(analyst, {"driver_map": _tool("driver_map")}, lane) == (analyst, lane)
+
+
+def test_a_researcher_lane_named_without_a_search_tool_gets_one_from_the_mission():
+    # Audit 2026-12-20 (INFL_UK): a lead named download_open_data only for a researcher lane, so the lane's web_research and
+    # web_fetch calls were refused as unknown tools. The lane keeps the lead's list and gains one search tool.
+    spec = {"task": "angle 0", "agent_type": "researcher", "tools": ["download_open_data"]}
+    tools = {"web_research": _tool("web_research"), "web_search": _tool("web_search"), "download_open_data": _tool("download_open_data")}
+    out, _ = lanes._with_recording(spec, tools, {"brief": "b"})
+    assert out["tools"] == ["download_open_data", "web_research"]
+
+
+def test_a_researcher_lane_already_named_with_a_search_tool_is_unchanged():
+    spec = {"task": "angle 0", "agent_type": "researcher", "tools": ["web_fetch"]}
+    tools = {"web_research": _tool("web_research"), "web_fetch": _tool("web_fetch")}
+    assert lanes._with_recording(spec, tools, {"brief": "b"})[0] == spec
+
+
+def test_a_non_researcher_lane_is_not_given_search_tools():
+    spec = {"task": "x", "agent_type": "analyst", "tools": ["sandbox_python"]}
+    tools = {"web_research": _tool("web_research"), "sandbox_python": _tool("sandbox_python")}
+    assert lanes._with_recording(spec, tools, {"brief": "b"})[0] == spec
