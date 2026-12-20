@@ -77,7 +77,7 @@ _POLICY_RISK = _f("political_regulatory", "export controls, sanctions, subsidies
 DOMAINS: dict[str, dict[str, Any]] = {
     "sports_league": {
         "match": r"premier league|\bepl\b|la liga|bundesliga|serie a|ligue 1|\bnba\b|\bnfl\b|\bnhl\b|\bafl\b|\bnrl\b|"
-                 r"\bseason\b|\bleague\b|\bclubs?\b|title race|relegation|\bfixtures?\b",
+                 r"\b(?:regular|football|league|nba|nfl|nhl|afl|nrl|mlb|premier league) season\b|\b20\d\d[/-]\d{2,4} season\b|\bseason (?:standings|table|ladder|record|finish)s?\b|\bleague\b|\bclubs?\b|title race|relegation|\bfixtures?\b",
         "families": [
             _f("multi_season_strength", "club strength over earlier seasons, so a hot start is not read as strength",
                ["earlier seasons' results (football-data.co.uk/mmz4281/<YYZZ>/E0.csv, fixturedownload, openfootball)"],
@@ -301,7 +301,7 @@ DOMAINS: dict[str, dict[str, Any]] = {
     },
     "commodity": {
         "match": r"\boil\b|brent|\bwti\b|copper|iron ore|natural gas|\blng\b|wheat|coal|lithium|coffee|cocoa|\bsugar\b|cotton|uranium|"
-                 r"\beggs?\b|\bmilk\b|dairy|\brice\b|\bbutter\b|petrol|gasoline|diesel|\bopec\b|nickel|\bzinc\b|alumin|\bsteel\b|soybean|\bcorn\b|palm oil|cattle|\bbeef\b|canola|barley",
+                 r"\beggs?\b|\bmilk\b|dairy|\brice\b|\bbutter\b|petrol|gasoline|diesel|\bopec\b|nickel|\bzinc\b|alumin|\bsteel\b|soybean|\bcorn\b|palm oil|cattle|\bbeef\b|canola|barley|freight|container shipping|baltic dry|shipping rates",
         "families": [_f("supply", "production, OPEC+ decisions, outages, inventories", ["inventories (EIA)"],
                         ["{target} supply OPEC inventories latest"]),
                      _f("demand", "global and Chinese demand", ["China imports", "global PMI"],
@@ -309,6 +309,158 @@ DOMAINS: dict[str, dict[str, Any]] = {
                      _GEOPOLITICS, _POLICY_RISK, _GLOBAL, _FINANCIAL, _MONETARY, _MARKET_PATH, _SENTIMENT],
         "benchmarks": ["futures curve", "agency outlooks (EIA, IEA, OPEC)", "bank forecasts"],
         "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
+    },
+    "election": {
+        "match": r"\belections?\b|presidential|\bprime minister\b|referendum|\bmidterms?\b|\bsenate\b|\bballot\b|\bpolling (?:average|lead)s?\b|"
+                 r"\bvote share\b|general election|\bcoalition\b|\bwin the (?:presidency|premiership|leadership)\b",
+        "families": [
+            _f("polling", "poll averages, house effects, undecided share, trend and the track record of the pollsters",
+               ["poll averages (national and by district)", "pollster ratings and house effects"],
+               ["{target} latest polls polling average", "{target} pollster accuracy house effects undecided"]),
+            _f("incumbency_economy", "incumbent approval, the economy (growth, inflation, unemployment, living costs) and how they feed the vote",
+               ["approval ratings", "economic conditions before the vote", "right-track and wrong-track polling"],
+               ["{target} approval rating economy incumbent effect", "{target} cost of living voters economy"]),
+            _f("electoral_system", "voting rules, district boundaries, preferences, thresholds, the electoral college and seat conversion",
+               ["seat conversion of vote share", "district maps and swing seats", "voting rules"],
+               ["{target} electoral system seats swing districts", "{target} preference flows seat projection"]),
+            _f("turnout_demographics", "turnout, age, education, migration and regional shifts, and how groups have voted before",
+               ["turnout history", "demographic breakdown of past votes", "enrolment and registration data"],
+               ["{target} turnout demographics young voters shift", "{target} voter registration enrolment {year}"]),
+            _f("campaign_events", "candidate quality, debates, scandals, endorsements, party unity and legal challenges",
+               ["debate schedule", "scandals and court cases", "endorsements"], ["{target} campaign debate scandal endorsement latest"]),
+            _f("prediction_markets", "what betting and prediction markets and forecasting models price for each outcome",
+               ["prediction market prices", "bookmaker odds", "published forecasting models"],
+               ["{target} prediction market odds betting", "{target} forecast model probability"]),
+            _f("sector_interests", "unions, business groups, donors, industry lobbying and strikes that back or oppose a side",
+               ["donations and campaign finance filings", "union and industry positions"],
+               ["{target} campaign donations business unions industry position"]),
+            _GEOPOLITICS | {"what": "wars, trade disputes, security events and foreign interference that change what voters weigh"},
+            _SENTIMENT | {"what": "direction of the country, trust in institutions and the mood of voters"},
+            _SOCIAL,
+        ],
+        "benchmarks": ["poll averages", "prediction market prices", "published forecasting models and expert ratings"],
+        "minimum": {"researched": 5, "tested": 1, "benchmarks": 1, "scenarios": 2},
+    },
+    "tournament_sport": {
+        "match": r"\bcricket\b|\bashes\b|\btest series\b|\bipl\b|wimbledon|grand slam|australian open|french open|roland garros|us open|"
+                 r"\btennis\b|\bformula (?:1|one)\b|\bf1\b|grand prix|\bgolf\b|\bthe masters\b|ryder cup|olympic|\bworld cup\b|"
+                 r"tour de france|\bsuper bowl\b|\bufc\b|\bboxing\b|\brugby\b|\bmarathon\b|\btournament\b|\bworld champion|horse race|melbourne cup|kentucky derby|grand national|eurovision",
+        "families": [
+            _f("competitor_strength", "rankings and ratings (Elo, official rankings, handicaps, points tables) over several years, not one event",
+               ["official rankings and ratings", "results over the last two to three years"],
+               ["{target} rankings ratings favourites", "{target} previous editions results winners"]),
+            _f("recent_form", "results and performance over the last months, adjusted for opposition",
+               ["recent results", "performance statistics"], ["{target} recent form results top contenders"]),
+            _f("head_to_head", "head-to-head records and style match-ups between the likely finalists",
+               ["head-to-head records"], ["{target} head to head record rivals"]),
+            _f("conditions", "venue, surface, pitch, course, weather, altitude, equipment and technology that favour some competitors",
+               ["venue and surface history", "weather forecast", "equipment and technical regulation"],
+               ["{target} venue conditions surface weather favour"]),
+            _f("availability", "injuries, fitness, age, workload and illness among the leading competitors",
+               ["injury reports", "withdrawals and entry lists"], ["{target} injury news withdrawals fitness"]),
+            _f("draw_path", "the bracket, groupings, schedule, format and qualification route to the title",
+               ["draw and fixtures", "format and seeding rules"], ["{target} draw bracket path schedule format"]),
+            _f("market_prices", "bookmaker odds and prediction markets: everything the market knows, priced",
+               ["outright odds", "match prices"], ["{target} outright odds betting favourite"]),
+            _f("governance_rules", "federation rules, bans, doping cases, eligibility, appeals and prize-money or funding decisions",
+               ["rule changes and sanction announcements", "doping and eligibility decisions"],
+               ["{target} rules ban eligibility doping federation decision"]),
+            _f("host_geopolitics", "boycotts, sanctions, visas, security and host-country events that change who competes",
+               ["sanctions and boycott announcements", "entry lists by nation"], ["{target} sanctions boycott visa security host"]),
+            _f("crowd_support", "home advantage, crowd, travel and fan sentiment", ["home-advantage statistics"],
+               ["{target} home advantage crowd travel fatigue"]),
+        ],
+        "benchmarks": ["bookmaker outright odds", "published rating-based projections", "expert previews"],
+        "minimum": {"researched": 5, "tested": 1, "benchmarks": 1, "scenarios": 2},
+    },
+    "public_finance": {
+        "match": r"budget (?:deficit|surplus|balance)|fiscal (?:deficit|balance|position)|national debt|government debt|public debt|"
+                 r"debt[- ]to[- ]gdp|tax revenues?|tax receipts|government (?:spending|expenditure)|sovereign (?:debt|credit|rating)|"
+                 r"\bdeficit\b",
+        "families": [
+            _f("receipts_tax_base", "tax receipts by type, the base they fall on (incomes, profits, consumption, resources) and compliance",
+               ["tax receipts by type (treasury, FRED)", "company profits and wages growth"],
+               ["{place} tax receipts outlook budget revenue forecast", "{place} corporate tax profits receipts {year}"]),
+            _f("spending_commitments", "programme spending, entitlements, defence, health, ageing and legislated increases",
+               ["spending by function", "forward estimates", "legislated commitments"],
+               ["{place} government spending forward estimates commitments", "{place} ageing health spending pressure"]),
+            _f("debt_service_yields", "interest costs, bond yields, maturity profile, auction demand and the central bank's balance sheet",
+               ["government bond yields", "debt maturity profile", "interest bill"], ["{place} government bond yields debt interest costs outlook"]),
+            _f("fiscal_rules_politics", "fiscal rules, budget timetable, elections, coalition deals, shutdown and debt-ceiling risk",
+               ["budget calendar", "legislative votes", "fiscal rules"], ["{place} budget politics fiscal rules election {year}"]),
+            _ACTIVITY | {"what": "growth and the output gap: the largest swing factor in receipts and welfare spending"},
+            _INFLATION | {"what": "inflation that lifts nominal receipts and spending and indexed payments"},
+            _MONETARY | {"what": "the policy rate and central bank bond holdings that set financing costs"},
+            _f("structural", "ageing, migration, productivity and resource dependence that set the long-run balance",
+               ["population projections", "productivity growth"], ["{place} intergenerational report ageing fiscal sustainability"]),
+            _GEOPOLITICS | {"what": "wars, defence build-ups, sanctions and trade shocks that change spending and receipts"},
+            _f("rating_investor_sentiment", "credit rating agencies, investor demand for the debt and market confidence", ["rating actions", "CDS spreads"],
+               ["{place} sovereign credit rating outlook investor demand"]),
+            _SOCIAL,
+        ],
+        "benchmarks": ["the treasury's own budget forecasts", "independent fiscal bodies and IMF Fiscal Monitor", "economists' consensus"],
+        "minimum": {"researched": 5, "tested": 1, "benchmarks": 1, "scenarios": 2},
+    },
+    "nature_health": {
+        "match": r"rainfall|\bdrought\b|\bflood|bushfire|wildfire|cyclone|hurricane|heatwave|el ni[nñ]o|la ni[nñ]a|climate|"
+                 r"temperature anomal|global warming|\bcovid|coronavirus|\binfluenza\b|\bflu\b|pandemic|epidemic|outbreak|\bdengue\b|measles|"
+                 r"\bsnowfall\b|sea level|air quality|earthquake",
+        "families": [
+            _f("physical_drivers", "the climate and disease drivers: ocean and atmosphere indices, pathogen variants, immunity and the wave cycle",
+               ["ENSO, IOD and SAM indices (Bureau of Meteorology, NOAA)", "variant and immunity surveillance"],
+               ["{target} seasonal outlook climate drivers", "{target} outlook drivers variant immunity {year}"]),
+            _f("historical_analogues", "past episodes and their size: the closest years, return periods and how far the record runs",
+               ["long-run record", "past peak sizes and timing"], ["{target} historical record previous years comparison"]),
+            _f("monitoring_data", "the official surveillance or gauge series, how fast it is published and how often it is revised",
+               ["official surveillance (health department, Bureau of Meteorology, WHO)", "reporting delays"],
+               ["{target} latest official data surveillance"]),
+            _f("seasonality_calendar", "the seasonal cycle and the calendar of school terms, travel and events", ["seasonal profile"],
+               ["{target} seasonal timing peak"]),
+            _f("intervention_policy", "public health rules, emergency declarations, vaccination, water and land management that bend the outcome",
+               ["policy announcements", "vaccination or mitigation coverage"], ["{target} government response policy vaccination mitigation {year}"]),
+            _f("exposure_behaviour", "mobility, density, travel, gatherings, land use and behaviour that set exposure",
+               ["mobility and travel data", "population density"], ["{target} mobility travel behaviour exposure"]),
+            _f("system_capacity", "hospital, emergency, power, water and fire-fighting capacity that decide how severe the impact is",
+               ["capacity and occupancy data"], ["{target} hospital emergency capacity strain"]),
+            _f("economic_costs", "costs, insurance claims, lost output and supply chain effects", ["insurance claims", "lost output"],
+               ["{target} economic cost insurance impact"]),
+            _GEOPOLITICS | {"what": "cross-border spread, conflict, displacement and international agreements that change exposure"},
+            _SOCIAL,
+        ],
+        "benchmarks": ["official seasonal or epidemic outlooks (Bureau of Meteorology, health agencies, WHO)", "model ensembles"],
+        "minimum": {"researched": 5, "tested": 1, "benchmarks": 1, "scenarios": 2},
+    },
+    "business_ops": {
+        "match": r"\bsales\b|\brevenue\b|\bdemand\b|\borders\b|inventory|\bsku\b|footfall|\btraffic\b|call (?:centre|center) volumes?|\bmrr\b|"
+                 r"recurring revenue|\bchurn\b|\bsubscribers?\b|\bbookings?\b|passenger|enrol?ments?|admissions|attendance|arrivals|"
+                 r"\bshipments\b|installations|\bvolumes?\b|\bqueues?\b|utili[sz]ation|\belectricity\b|\bsold\b|\bsignups?\b|"
+                 r"\bheadcount\b|\bretail trade\b|box office|market size|cloud (?:computing )?spend|\b(?:delivery|lead|wait|response) times?\b",
+        "families": [
+            _f("demand_drivers", "what moves demand for the measured thing: price, product mix, marketing, income, customer base size",
+               ["own history by product, channel and region", "marketing and pricing calendar"],
+               ["{target} demand drivers what moves it", "{target} industry demand trend {year}"]),
+            _f("seasonality_calendar", "trading days, holidays, paydays, school terms, events and the day-of-week and month pattern",
+               ["calendar of holidays and events", "own seasonal profile"], ["{target} seasonal pattern holidays events calendar"]),
+            _f("pricing_promotions", "price changes, discounts, promotions, launches and their lift and pull-forward",
+               ["price and promotion history"], ["{target} price change promotion effect on volume"]),
+            _f("macro_consumer", "consumer confidence, real incomes, cost of living and credit that set how much customers spend",
+               ["consumer confidence", "retail spending", "wages and household budgets"],
+               ["{place} consumer spending confidence cost of living latest"]),
+            _f("capacity_supply", "stock-outs, capacity, lead times, staffing and supply chain limits that cap what can be sold or served",
+               ["stock and capacity records", "lead times and supplier delays"], ["{target} capacity constraint supply chain lead times"]),
+            _f("competition", "competitor launches, pricing, entry and exit, and shifts in market share",
+               ["competitor announcements", "market share data"], ["{target} competitors market share pricing"]),
+            _f("regulation_policy", "rules, taxes, licensing, subsidies and standards that change demand or cost",
+               ["regulatory announcements", "tax and subsidy changes"], ["{target} regulation tax subsidy change {year}"]),
+            _GEOPOLITICS | {"what": "tariffs, shipping disruption, sanctions and border rules that move input costs or demand"},
+            _f("customer_behaviour", "shifts in how customers buy: channels, demographics, trends, reviews and habits",
+               ["customer segments", "channel mix", "reviews and search interest"], ["{target} customer behaviour trend demographics"]),
+            _f("weather_conditions", "temperature, rain and extreme events that move foot traffic, energy use and delivery",
+               ["weather history and seasonal outlook (Bureau of Meteorology, NOAA)"], ["{place} seasonal weather outlook {year}"]),
+            _SOCIAL,
+        ],
+        "benchmarks": ["the plan, budget or last year's actuals", "industry or regulator outlooks for the same measure"],
+        "minimum": {"researched": 4, "tested": 1, "benchmarks": 1, "scenarios": 2},
     },
     "general": {
         "match": r"",
@@ -340,7 +492,15 @@ DIMENSION = {
     "supply": "industrial", "structural": "industrial", "concentration_themes": "industrial",
     "commodities_energy": "industrial", "central_bank_buying": "industrial", "price_and_supply": "industrial",
     "sentiment": "social", "risk_appetite": "social", "flows_positioning": "social", "investment_flows": "social",
-    "volatility": "social", "company_earnings": "economic", "analyst_revisions": "social", "industry_cycle": "industrial",
+    "volatility": "social", "receipts_tax_base": "economic", "spending_commitments": "political", "debt_service_yields": "economic",
+    "fiscal_rules_politics": "political", "rating_investor_sentiment": "social", "physical_drivers": "industrial", "historical_analogues": "economic",
+    "monitoring_data": "economic", "intervention_policy": "political", "exposure_behaviour": "social", "system_capacity": "industrial",
+    "economic_costs": "economic", "demand_drivers": "economic", "seasonality_calendar": "economic", "pricing_promotions": "economic",
+    "macro_consumer": "economic", "capacity_supply": "industrial", "customer_behaviour": "social", "weather_conditions": "industrial", "polling": "social", "incumbency_economy": "economic", "electoral_system": "political",
+    "turnout_demographics": "social", "campaign_events": "political", "prediction_markets": "economic", "sector_interests": "industrial",
+    "competitor_strength": "economic", "recent_form": "economic", "head_to_head": "economic", "conditions": "industrial",
+    "availability": "social", "draw_path": "economic", "market_prices": "economic", "governance_rules": "political",
+    "host_geopolitics": "geopolitical", "crowd_support": "social", "company_earnings": "economic", "analyst_revisions": "social", "industry_cycle": "industrial",
     "competition": "industrial", "balance_sheet": "economic", "social_conditions": "social", "political_regulatory": "political",
     "etf_flows": "social", "supply_schedule": "industrial", "leverage_positioning": "social", "liquidity": "economic",
     "adoption": "industrial", "affordability_credit": "economic", "supply_pipeline": "industrial", "population_demand": "social",
@@ -526,7 +686,7 @@ def size_queries(domain: str) -> dict[str, str]:
     return {**SIZE_QUERIES, **SIZE_QUERIES_BY_DOMAIN.get(domain, {})}
 
 
-ORDER = ("sports_league", "crypto", "housing", "single_stock", "policy_rate", "labour_market", "inflation", "growth", "bond_yield", "precious_metal", "equity_index", "currency", "commodity")
+ORDER = ("sports_league", "tournament_sport", "crypto", "housing", "single_stock", "policy_rate", "labour_market", "inflation", "public_finance", "growth", "bond_yield", "precious_metal", "equity_index", "currency", "commodity", "nature_health", "business_ops", "election")
 
 
 def detect(goal: str) -> str:
@@ -547,7 +707,11 @@ _PLACES = (("Australia", r"australia|\brba\b|\basx\b|\bau(?:d|s)?\b|\bnsw\b|\bvi
            ("Indonesia", r"indonesia"),
            ("Thailand", r"thai"), ("Turkey", r"turkey|turkish|\blira\b"), ("Argentina", r"argentin"), ("Mexico", r"mexic"),
            ("South Africa", r"south africa|\brand\b"), ("Nigeria", r"nigeria"), ("Hong Kong", r"hong kong|hang seng"),
-           ("Singapore", r"singapore|straits times"), ("Switzerland", r"switzerland|swiss|\bsnb\b"))
+           ("Singapore", r"singapore|straits times"), ("Switzerland", r"switzerland|swiss|\bsnb\b"),
+           ("France", r"france|french|\bcac ?40\b"), ("Italy", r"ital(?:y|ian)"), ("Spain", r"spain|spanish"), ("Russia", r"russia"),
+           ("Ukraine", r"ukrain"), ("Israel", r"israel"), ("Iran", r"\biran\b"), ("Philippines", r"philippine"),
+           ("Malaysia", r"malaysia"), ("Pakistan", r"pakistan"), ("Poland", r"poland|polish"), ("Netherlands", r"netherlands|dutch"),
+           ("Sweden", r"sweden|swedish"), ("Egypt", r"egypt"), ("Saudi Arabia", r"saudi"))
 
 
 def place_of(goal: str) -> str:

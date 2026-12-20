@@ -32,7 +32,7 @@ from prophet_agent.research import driver_families as d
     ("Forecast AUD/USD", "currency"),
     ("Forecast the Brent oil price", "commodity"),
     ("Premier League title race", "sports_league"),
-    ("Forecast the demand for widgets", "general"),
+    ("Forecast the meta game of chess", "general"),
 ])
 def test_goal_is_routed_to_its_domain(goal, domain):
     assert d.detect(goal) == domain

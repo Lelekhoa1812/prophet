@@ -30,7 +30,7 @@ def test_routed_to(goal, domain):
     "Forecast US dollar revenue of the subsidiary",
 ])
 def test_ordinary_business_goals_are_not_taken_for_markets(goal):
-    assert d.detect(goal) == "general", goal
+    assert d.detect(goal) in ("general", "business_ops"), goal
 
 
 @pytest.mark.parametrize("goal,place", [

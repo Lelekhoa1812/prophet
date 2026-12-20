@@ -17,7 +17,8 @@ from prophet_agent.tools.fundamentals_tool import _driver_map
     ("Research who can win the English Premier League in the 2026/27 season", "sports_league"),
     ("Forecast the gold price month by month", "precious_metal"),
     ("Find the S&P 500 index and forecast it", "equity_index"),
-    ("Forecast weekly umbrella sales", "general"),
+    ("Forecast weekly umbrella sales", "business_ops"),
+    ("Forecast the popularity of a new chess opening", "general"),
 ])
 def test_domains_are_read_from_the_goal(goal, domain):
     assert dfam.detect(goal) == domain
