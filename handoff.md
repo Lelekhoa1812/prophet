@@ -76,6 +76,11 @@ Verification status of the latest commits:
   (port 8011, separate `PROPHET_DB`): completed EPL 8/10, GOLD 1/10, SPX 0/10, AURATE 0/10. The v43 baseline is 6, 6, 6 and 5 of 10 clean.
   The panel loop itself was not touched. Reverted to planner.v43; the prompt file was not committed. Measurement caveat: the baseline came
   from `variance_repeats.py`, the v44 rounds from `research_panel.py`, so the two are not identical runs.
+- **Judge calibration, 2026-12-22 (60 labelled cases, answer route).** The original judge model (nemotron-3-ultra) returned HTTP 404 after
+  being DEGRADED for about 8 hours, so the re-run moved to nemotron-3.5-super-vl-120b-a12b (approved). Results against the labels:
+  stored v16 verdicts 24/60 agree (40%); v16 prompt on the 120b model 38/60 (63%); v18 prompt on the 120b model 41/60 (68%).
+  Most of the gain is the model. v18 adds 3 agreements and removes 3 false passes on 60 cases, which is too small to show a prompt gain.
+  v18 (`src/prophet_agent/prompts/evaluator.v18.md`) is a draft and is NOT active; `CURRENT` stays on evaluator.v16.
 - The UK CPI inflation mission (`INFL_UK`) stalled in three live runs before v44 (planner re-search and tool-name errors; the ONS source
   was added and reached a backtest). Still open.
 - Shell and tooling traps:
