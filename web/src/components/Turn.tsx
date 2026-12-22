@@ -24,6 +24,7 @@ import { announcementFor } from "../lib/announce";
 import { readableStep } from "../lib/format";
 import { BUDGET_SPENT_CAUSE, BUDGET_SPENT_HINT, budgetSpent } from "../lib/budgetChoices";
 import { noteEditable, noteStatusLine } from "../lib/noteStatus";
+import { noteToSave } from "../lib/runNote";
 import { fetchedAsOf } from "../lib/fetchedFile";
 import { snapshotAsOf } from "../lib/sourceSnapshot";
 import { recordedModelOf, type SelectableModel } from "../lib/useModels";
@@ -528,6 +529,8 @@ function CheckpointCard({ mission, onChanged, models }: { mission: Mission; onCh
   // A note for the next part: sent before Continue, read at the first planning step after it (the same channel as a note
   // sent while the run works). Pausing is when a person reviews the work, so it is when they most want to redirect it.
   const [note, setNote] = useState("");
+  // The text of the note already saved by an earlier Continue attempt that failed afterwards.
+  const savedNote = useRef<string | null>(null);
   const noteId = useId();
   const which = [...mission.events].reverse().find((e) => e.kind === "mission.checkpoint")?.payload.which;
   const reason = mission.outcome?.reasons.find((r) => r.which === which);
@@ -550,8 +553,14 @@ function CheckpointCard({ mission, onChanged, models }: { mission: Mission; onCh
     setError(null);
     try {
       if (kind === "continue") {
-        if (note.trim()) await api.addRunNote(mission.id, note.trim());
+        // If Continue failed after the note was saved, the retry does not save the same note again.
+        const text = noteToSave(note, savedNote.current);
+        if (text) {
+          await api.addRunNote(mission.id, text);
+          savedNote.current = text;
+        }
         await api.continueMission(mission.id, model);
+        savedNote.current = null;
         setNote("");
       } else await api.answerNow(mission.id);
       onChanged();

@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowUp, FileText, Folder, Paperclip, Plus, Sparkles, Square, Wrench, X } from "lucide-react";
+import { AlertCircle, ArrowUp, FileText, Folder, Paperclip, Plus, RotateCcw, Sparkles, Square, Wrench, X } from "lucide-react";
 import Document from "@tiptap/extension-document";
 import HardBreak from "@tiptap/extension-hard-break";
 import Paragraph from "@tiptap/extension-paragraph";
@@ -21,6 +21,7 @@ import { usePlaybooks } from "../lib/catalog";
 import { mentionExtensions, type EditorHost, type PickOption, type Trigger } from "../lib/mentionEditor";
 import { docFromGoal, goalFromDoc, plainFromDoc } from "../lib/mentions";
 import { composerSubmission } from "../lib/commands";
+import { localStore, readFrom, removeFrom, writeTo } from "../lib/storage";
 import { SKILLS, type Skill } from "../lib/skills";
 import { cn } from "../lib/utils";
 import { ActionMenu } from "./ActionMenu";
@@ -36,7 +37,8 @@ function isTouchPointer(): boolean {
 }
 
 // A file added to a quick forecast. Ready files are sent with the question as data sets.
-export type Attachment = { key: string; name: string; status: "uploading" | "ready" | "failed"; datasetId?: string; message?: string };
+// The file is kept so a failed upload can be tried again without the person attaching it once more.
+export type Attachment = { key: string; name: string; status: "uploading" | "ready" | "failed"; datasetId?: string; message?: string; file?: File };
 
 // Everything the "+" menu, "@" and "/" add on top of the plain message box. Quick forecasts and notebooks both use it.
 export type ComposerQuick = {
@@ -49,6 +51,8 @@ export type ComposerQuick = {
   skills?: Skill[];
   allowSide?: boolean;
   onRemoveAttachment?: (key: string) => void;
+  // Tries a failed file again. Its chip shows a retry button when given.
+  onRetryAttachment?: (key: string) => void;
   onAddFiles: (files: File[]) => void;
   onOpenFiles: () => void;
   onOpenFolder: () => void;
@@ -103,7 +107,7 @@ export function Composer({
   const [active, setActive] = useState(0);
   const [dragging, setDragging] = useState(false);
   const draftStore = draftKey ? `prophet.draft.${draftKey}` : null;
-  const startText = initial || (draftStore ? localStorage.getItem(draftStore) : null) || "";
+  const startText = initial || (draftStore ? readFrom(localStore, draftStore) : null) || "";
   const [doc, setDoc] = useState<Parameters<typeof goalFromDoc>[0]>(() => docFromGoal(startText));
   const listId = useId();
   const playbooks = usePlaybooks();
@@ -195,8 +199,8 @@ export function Composer({
   useEffect(() => {
     if (!draftStore) return;
     const t = window.setTimeout(() => {
-      if (draftText) localStorage.setItem(draftStore, draftText);
-      else localStorage.removeItem(draftStore);
+      if (draftText) writeTo(localStore, draftStore, draftText);
+      else removeFrom(localStore, draftStore);
     }, 250);
     return () => window.clearTimeout(t);
   }, [draftText, draftStore]);
@@ -348,6 +352,16 @@ export function Composer({
                   {a.name}
                 </span>
                 <span className="sr-only">{a.status === "uploading" ? "uploading" : a.status === "failed" ? `failed: ${a.message ?? "could not add"}` : "ready"}</span>
+                {a.status === "failed" && quick.onRetryAttachment && (
+                  <button
+                    type="button"
+                    onClick={() => quick.onRetryAttachment?.(a.key)}
+                    aria-label={`Try again with ${a.name}`}
+                    className="grid size-7 shrink-0 place-items-center rounded-md text-sand-2 hover:bg-night-3 hover:text-sand-0"
+                  >
+                    <RotateCcw aria-hidden="true" className="size-3.5" />
+                  </button>
+                )}
                 {removable && (
                   <button
                     type="button"

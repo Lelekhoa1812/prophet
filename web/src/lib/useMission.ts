@@ -36,6 +36,8 @@ function mergeRows<T>(shown: T[], fresh: T[], key: (row: T) => number): T[] {
 export function useMission(id: string | null) {
   const [mission, setMission] = useState<Mission | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // True once the round is gone (deleted): polling has stopped for good, so the console must not say it is retrying.
+  const [gone, setGone] = useState(false);
   const [nonce, setNonce] = useState(0);
   // The cursor is only set after a load that filled the mission state, and cleared whenever that state is cleared.
   const cursorRef = useRef<Cursor>({ id: null, seq: 0, step: -1 });
@@ -47,12 +49,14 @@ export function useMission(id: string | null) {
       loadedRef.current = false;
       setMission(null);
       setError(null);
+      setGone(false);
       return;
     }
     if (cursorRef.current.id !== id) {
       cursorRef.current = { id, seq: 0, step: -1 };
       loadedRef.current = false;
       setMission(null);
+      setGone(false);
     }
 
     let cancelled = false;
@@ -89,6 +93,7 @@ export function useMission(id: string | null) {
       } catch (err) {
         if (cancelled) return;
         if (isGone(err)) {
+          setGone(true);
           setError("This round no longer exists.");
           return;
         }
@@ -104,5 +109,5 @@ export function useMission(id: string | null) {
     };
   }, [id, nonce]);
 
-  return { mission, error, refresh: () => setNonce((n) => n + 1) };
+  return { mission, error, gone, refresh: () => setNonce((n) => n + 1) };
 }

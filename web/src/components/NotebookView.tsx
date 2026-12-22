@@ -4,6 +4,8 @@ import { api, ApiError, datasetFileUrl, notebookDataUrl, notebookMarkdownUrl, ty
 import { clearDraft, offerDraft, peekDraft } from "../lib/checkpoint";
 import { sideTask } from "../lib/commands";
 import { errorMessage } from "../lib/format";
+import { workingBlockReason } from "../lib/queueBlock";
+import { localStore, readFrom, removeFrom, writeTo } from "../lib/storage";
 import { rowsLabel } from "../lib/panelText";
 import { SKILLS } from "../lib/skills";
 import { useNotebook } from "../lib/useNotebook";
@@ -123,10 +125,10 @@ export function NotebookView({
   }, [notebookId]);
 
   // Quick answer (one web search and a cited reply; the notebook's files are not read). Shared with the quick-forecast box.
-  const [quickAnswer, setQuickAnswerState] = useState(() => localStorage.getItem("prophet.quickAnswer") === "1");
+  const [quickAnswer, setQuickAnswerState] = useState(() => readFrom(localStore, "prophet.quickAnswer") === "1");
   const setQuickAnswer = (on: boolean) => {
     setQuickAnswerState(on);
-    localStorage.setItem("prophet.quickAnswer", on ? "1" : "0");
+    writeTo(localStore, "prophet.quickAnswer", on ? "1" : "0");
   };
 
   // A saved prompt chosen in the palette goes into this notebook's box.
@@ -137,13 +139,13 @@ export function NotebookView({
   // works, "Tell Prophet now" sends it to that run as a note instead, read at the run's next step.
   // Kept in the browser per notebook, so a reload or a switch to another notebook does not lose it.
   const queueKey = `prophet.queued.${notebookId}`;
-  const [queued, setQueuedState] = useState<string | null>(() => localStorage.getItem(queueKey));
+  const [queued, setQueuedState] = useState<string | null>(() => readFrom(localStore, queueKey));
   const setQueued = (text: string | null) => {
     setQueuedState(text);
-    if (text === null) localStorage.removeItem(queueKey);
-    else localStorage.setItem(queueKey, text);
+    if (text === null) removeFrom(localStore, queueKey);
+    else writeTo(localStore, queueKey, text);
   };
-  useEffect(() => setQueuedState(localStorage.getItem(`prophet.queued.${notebookId}`)), [notebookId]);
+  useEffect(() => setQueuedState(readFrom(localStore, `prophet.queued.${notebookId}`)), [notebookId]);
   // Another tab with this notebook open shares the queue: its change shows here, so both tabs agree on what is queued.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
@@ -158,8 +160,8 @@ export function NotebookView({
     const text = queued;
     // Gap analysis 2026-12-11, D7: every open tab sent the queued question, making duplicate turns. The tab that still finds
     // it in storage takes it; a tab that finds it gone or changed sends nothing.
-    if (localStorage.getItem(queueKey) !== text) {
-      setQueuedState(localStorage.getItem(queueKey));
+    if (readFrom(localStore, queueKey) !== text) {
+      setQueuedState(readFrom(localStore, queueKey));
       return;
     }
     setQueued(null);
@@ -187,8 +189,9 @@ export function NotebookView({
   const last = notebook.turns[notebook.turns.length - 1] ?? null;
   const working = last !== null && isWorking(last.status);
   const waiting = last?.status === "waiting_user";
+  // With a question already queued, a second one is not taken: the reason says so and the text stays in the box.
   const blockedReason = working
-    ? "Prophet is working. Press Enter to queue your next question, then send it now as a note to this run if you like, or Stop to interrupt."
+    ? workingBlockReason(queued !== null)
     : waiting
       ? "Answer the question above to continue."
       : null;

@@ -33,6 +33,10 @@ import { plainGoal } from "./lib/mentions";
 import { askNotifyPermission } from "./lib/notify";
 import { useFinishNotices } from "./lib/useFinishNotices";
 import { onInsert } from "./lib/insert";
+import { attachmentSendBlock } from "./lib/attachments";
+import { isQuickRun } from "./lib/quickRun";
+import { pollBanner } from "./lib/pollBanner";
+import { localStore, readFrom, sessionStore, writeTo } from "./lib/storage";
 
 // One notice slot above the main column. Errors are never swallowed: they land here until dismissed.
 type Notice = { id: number; message: string; tone: "error" | "info"; action?: { label: string; run: () => void }; ttlMs?: number };
@@ -55,14 +59,14 @@ export default function App() {
   // Desktop sidebar can be collapsed out of the way; the choice is remembered per browser (best effort).
   const [sidebarHidden, setSidebarHidden] = useState<boolean>(() => {
     try {
-      return localStorage.getItem("prophet.sidebarHidden") === "1";
+      return readFrom(localStore, "prophet.sidebarHidden") === "1";
     } catch {
       return false;
     }
   });
   useEffect(() => {
     try {
-      localStorage.setItem("prophet.sidebarHidden", sidebarHidden ? "1" : "0");
+      writeTo(localStore, "prophet.sidebarHidden", sidebarHidden ? "1" : "0");
     } catch {
       /* storage unavailable: the sidebar simply starts open next time */
     }
@@ -73,14 +77,14 @@ export default function App() {
   const right = useResizable("prophet.rightWidth", { initial: 340, min: 260, max: 640, side: "right" });
   const [activityHidden, setActivityHidden] = useState<boolean>(() => {
     try {
-      return localStorage.getItem("prophet.activityHidden") === "1";
+      return readFrom(localStore, "prophet.activityHidden") === "1";
     } catch {
       return false;
     }
   });
   useEffect(() => {
     try {
-      localStorage.setItem("prophet.activityHidden", activityHidden ? "1" : "0");
+      writeTo(localStore, "prophet.activityHidden", activityHidden ? "1" : "0");
     } catch {
       /* storage unavailable: the panel simply starts open next time */
     }
@@ -104,7 +108,7 @@ export default function App() {
     const timer = window.setTimeout(() => setNotice((n) => (n?.id === noticeId ? null : n)), noticeTtl);
     return () => window.clearTimeout(timer);
   }, [noticeId, noticeTtl]);
-  const { mission, error: pollError, refresh } = useMission(selectedId);
+  const { mission, error: pollError, gone: pollGone, refresh } = useMission(selectedId);
   useFinishNotices(selectedId, selectedNotebookId);
   // The composer's model belongs to the session on screen. A choice made there is kept for that session; otherwise the
   // session uses the model it was started with. A blank new session starts on the last model used.
@@ -290,22 +294,34 @@ export default function App() {
     const usable = files.filter((f) => f.name && !f.name.startsWith("."));
     if (usable.length === 0) return;
     const items = usable.map((file) => ({ key: `att-${++attachSeq.current}`, file }));
-    setAttachments((prev) => [...prev, ...items.map(({ key, file }) => ({ key, name: file.name, status: "uploading" as const }))]);
+    setAttachments((prev) => [...prev, ...items.map(({ key, file }) => ({ key, name: file.name, status: "uploading" as const, file }))]);
     let next = 0;
     const worker = async () => {
       while (next < items.length) {
         const { key, file } = items[next++];
-        try {
-          const meta = await api.uploadDataset(file);
-          setAttachments((prev) => prev.map((a) => (a.key === key ? { ...a, status: "ready" as const, datasetId: meta.id } : a)));
-        } catch (err) {
-          const message = errorMessage(err, "Couldn't add this file.");
-          setAttachments((prev) => prev.map((a) => (a.key === key ? { ...a, status: "failed" as const, message } : a)));
-        }
+        await uploadAttachment(key, file);
       }
     };
     // Three at a time: quick enough for folders with many files, and gentle on the local server.
     void Promise.all([worker(), worker(), worker()]);
+  };
+
+  const uploadAttachment = async (key: string, file: File) => {
+    try {
+      const meta = await api.uploadDataset(file);
+      setAttachments((prev) => prev.map((a) => (a.key === key ? { ...a, status: "ready" as const, datasetId: meta.id } : a)));
+    } catch (err) {
+      const message = errorMessage(err, "Couldn't add this file.");
+      setAttachments((prev) => prev.map((a) => (a.key === key ? { ...a, status: "failed" as const, message } : a)));
+    }
+  };
+
+  // Tries a failed file again with the same file the person attached. The send stays blocked until it is ready or removed.
+  const retryAttachment = (key: string) => {
+    const file = attachments.find((a) => a.key === key)?.file;
+    if (!file) return;
+    setAttachments((prev) => prev.map((a) => (a.key === key ? { ...a, status: "uploading" as const, message: undefined } : a)));
+    void uploadAttachment(key, file);
   };
 
   const removeAttachment = (key: string) => setAttachments((prev) => prev.filter((a) => a.key !== key));
@@ -364,29 +380,29 @@ export default function App() {
   };
 
   // Temporary chat: the next quick forecast is not kept in the history or search. Lasts for this browser session.
-  const [temporary, setTemporaryState] = useState(() => sessionStorage.getItem("prophet.temporary") === "1");
+  const [temporary, setTemporaryState] = useState(() => readFrom(sessionStore, "prophet.temporary") === "1");
   const setTemporary = (on: boolean) => {
     setTemporaryState(on);
-    sessionStorage.setItem("prophet.temporary", on ? "1" : "0");
+    writeTo(sessionStore, "prophet.temporary", on ? "1" : "0");
   };
 
   // Tools turned off for the next forecast. Kept for this browser session, like the temporary switch.
-  const [offTools, setOffToolsState] = useState<string[]>(() => parseOffTools(sessionStorage.getItem(OFF_TOOLS_KEY)));
+  const [offTools, setOffToolsState] = useState<string[]>(() => parseOffTools(readFrom(sessionStore, OFF_TOOLS_KEY)));
   const setOffTools = (list: string[]) => {
     setOffToolsState(list);
-    sessionStorage.setItem(OFF_TOOLS_KEY, JSON.stringify(list));
+    writeTo(sessionStore, OFF_TOOLS_KEY, JSON.stringify(list));
   };
   // Plan first: the person approves a plan before the first tool runs. Kept for this browser session.
-  const [planFirst, setPlanFirstState] = useState(() => sessionStorage.getItem("prophet.planFirst") === "1");
+  const [planFirst, setPlanFirstState] = useState(() => readFrom(sessionStore, "prophet.planFirst") === "1");
   const setPlanFirst = (on: boolean) => {
     setPlanFirstState(on);
-    sessionStorage.setItem("prophet.planFirst", on ? "1" : "0");
+    writeTo(sessionStore, "prophet.planFirst", on ? "1" : "0");
   };
   // Approve actions: a step that saves or sends something waits for the person. Kept for this browser session.
-  const [approveActions, setApproveActionsState] = useState(() => sessionStorage.getItem("prophet.approveActions") === "1");
+  const [approveActions, setApproveActionsState] = useState(() => readFrom(sessionStore, "prophet.approveActions") === "1");
   const setApproveActions = (on: boolean) => {
     setApproveActionsState(on);
-    sessionStorage.setItem("prophet.approveActions", on ? "1" : "0");
+    writeTo(sessionStore, "prophet.approveActions", on ? "1" : "0");
   };
 
   const start = async (goal: string, datasetIds: string[] = [], modelId?: string) => {
@@ -412,10 +428,10 @@ export default function App() {
   useEffect(() => (selectedNotebookId === null ? onInsert((text) => setDraft(text)) : undefined), [selectedNotebookId]);
 
   // Quick answer: one web search and one cited reply, for a current figure or fact. Remembered across visits.
-  const [quickAnswer, setQuickAnswerState] = useState(() => localStorage.getItem("prophet.quickAnswer") === "1");
+  const [quickAnswer, setQuickAnswerState] = useState(() => readFrom(localStore, "prophet.quickAnswer") === "1");
   const setQuickAnswer = (on: boolean) => {
     setQuickAnswerState(on);
-    localStorage.setItem("prophet.quickAnswer", on ? "1" : "0");
+    writeTo(localStore, "prophet.quickAnswer", on ? "1" : "0");
   };
   const startQuick = async (goal: string, modelId?: string) => {
     askNotifyPermission();
@@ -507,20 +523,20 @@ export default function App() {
   };
 
   const noKeys = health !== null && !health.nim_keys_configured;
-  const apiDown = health === null && pollError !== null;
+  const pollState = pollBanner({ error: pollError, gone: pollGone });
+  const apiDown = health === null && pollState === "retrying";
   const current = mission && mission.id === selectedId ? mission : null;
   const inNotebook = selectedNotebookId !== null;
   const waitingOnYou = current?.status === "waiting_user";
-  const uploading = attachments.some((a) => a.status === "uploading");
+  // A file still uploading, or one that failed, is not sent with the question: the send waits, or the person removes or retries it.
+  const attachmentBlock = attachmentSendBlock(attachments);
   const blockedReason = noKeys
     ? "Prophet needs a model key before it can start."
     : waitingOnYou
       ? "Answer the question above to continue."
       : current && isWorking(current.status)
         ? "Prophet is working. Press Stop to interrupt it."
-        : uploading
-          ? "Adding your files. You can ask once they are done."
-          : null;
+        : attachmentBlock;
 
   const sidebar = (
     <Sidebar
@@ -651,11 +667,13 @@ export default function App() {
           </div>
         )}
 
-        {pollError && (
+        {pollState !== null && (
           <div className="px-4 pt-4 sm:px-6">
             <Card role="alert" className="mx-auto grid w-full max-w-3xl gap-1 border-bad/40 p-4">
               <p className="text-caption text-sand-0">
-                Lost contact with Prophet. Retrying every few seconds. Progress will update when the connection is back.
+                {pollState === "gone"
+                  ? "This round no longer exists. Choose another from the list."
+                  : "Lost contact with Prophet. Retrying every few seconds. Progress will update when the connection is back."}
               </p>
             </Card>
           </div>
@@ -735,7 +753,12 @@ export default function App() {
                   tools={tools}
                   runs={runs}
                   onAnswered={refresh}
-                  onRetry={(g, ids) => void start(g, ids).catch((err) => showError(errorMessage(err, "Couldn't start the forecast. Try again.")))}
+                  // A failed quick answer is tried again as a quick answer, not as a full forecast run.
+                  onRetry={(g, ids) =>
+                    void (isQuickRun(current.budget) ? startQuick(g) : start(g, ids)).catch((err) =>
+                      showError(errorMessage(err, "Couldn't start the forecast. Try again.")),
+                    )
+                  }
                   checkpoint={{
                     onFork: () => forkForecast(current),
                     onRewind: () => rewindForecast(current),
@@ -744,7 +767,7 @@ export default function App() {
                   models={catalog.selectable}
                   onRerun={(modelId) =>
                     void (
-                      current.budget?.mode === "quick"
+                      isQuickRun(current.budget)
                         ? startQuick(current.goal, modelId ?? undefined)
                         : start(current.goal, (current.datasets ?? []).map((d) => d.id), modelId ?? undefined)
                     ).catch((err) =>
@@ -789,6 +812,7 @@ export default function App() {
                   tools: Object.values(tools),
                   skills: SKILLS,
                   onRemoveAttachment: removeAttachment,
+                  onRetryAttachment: retryAttachment,
                   onAddFiles: addAttachments,
                   onOpenFiles: () => fileInput.current?.click(),
                   onOpenFolder: () => folderInput.current?.click(),
