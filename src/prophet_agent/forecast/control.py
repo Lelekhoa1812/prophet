@@ -26,7 +26,9 @@ CONTROL_ARGS = {"context_points", "ignore_ranges", "past_covariates", "future_co
                 "covariate_padding"}
 
 CONTROL_HELP = {
-    "context_points": "optional integer, use only the most recent N points of history (default: all, up to the model's cap)",
+    "context_points": "optional integer, use only the most recent N points of history (default: all, up to the model's cap "
+                      "of the latest 15,360 points; aggregate a longer series). The model cannot repeat a cycle it has not "
+                      "seen about three times, so a short window can turn a seasonal series into a flat line",
     "ignore_ranges": "optional list of [start, end) index pairs into the history (0 = first point) that the model should "
                      "treat as missing: keying errors, stock-outs, one-off events. The values there are not used.",
     "past_covariates": "optional, drivers known only up to now: {name: list as long as the history} or a list of names "

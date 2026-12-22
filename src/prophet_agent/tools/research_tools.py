@@ -742,7 +742,9 @@ WEB_FETCH_SPEC = {
                    "set and only a short preview is returned: call download_web_data with the same url for the full file, "
                    "and do not paste the preview into sandbox code. A page that is an adblock notice, consent screen, bot "
                    "check, CAPTCHA, login wall or paywall returns ok false with the kind in note; it is not read, and it "
-                   "is not a source. Each passage and table carries a span; when a scenario rests on one, put that span in its "
+                   "is not a source. When the Internet Archive holds a copy of such a page, that copy is returned instead, "
+                   "marked archived with its snapshot date: its figures are as of that date, so cite the original address "
+                   "and the date. Each passage and table carries a span; when a scenario rests on one, put that span in its "
                    "evidence (for example 'a1b2c3d4e5f6:120-480') so the figure can be checked against this page.",
     "args": {"url": "the page address from a search hit",
              "queries": "optional list of 1 to 8 strings: what you want from the page",

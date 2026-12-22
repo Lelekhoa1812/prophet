@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
-SAME = (("to", "recipient"), ("limit", "max_results", "n_results", "num_results", "top_k"), ("query", "q", "search"), ("url", "link", "address"))
+SAME = (("to", "recipient"), ("limit", "max_results", "n_results", "num_results", "top_k"), ("query", "q", "search", "question"), ("url", "link", "address"))
 
 
 def settle(args: dict, allowed: set[str]) -> dict:
@@ -21,8 +21,13 @@ def settle(args: dict, allowed: set[str]) -> dict:
     if "queries" not in allowed and "query" in allowed and "query" not in out and isinstance(out.get("queries"), list) \
             and len(out["queries"]) == 1:
         out["query"] = out.pop("queries")[0]
-    if "query" not in allowed and "queries" in allowed and "queries" not in out and isinstance(out.get("query"), str):
-        out["queries"] = [out.pop("query")]
+    if "symbol" in allowed and "symbol" not in out and "symbols" not in allowed and isinstance(out.get("symbols"), list) \
+            and len(out["symbols"]) == 1:
+        out["symbol"] = out.pop("symbols")[0]
+    if "query" not in allowed and "queries" in allowed and "queries" not in out:
+        asked = next((n for n in ("query", "question", "q", "search") if n not in allowed and isinstance(out.get(n), str)), None)
+        if asked:
+            out["queries"] = [out.pop(asked)]
     return out
 
 

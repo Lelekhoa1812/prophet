@@ -86,6 +86,10 @@ def test_a_name_another_tool_uses_for_the_same_argument_is_understood():
     assert settle({"queries": ["cpi"]}, {"query"}) == {"query": "cpi"}
     assert settle({"query": "cpi"}, {"queries"}) == {"queries": ["cpi"]}
     assert settle({"recipient": "lead"}, {"to"}) == {"to": "lead"}
+    assert settle({"question": "cpi"}, {"query"}) == {"query": "cpi"}
+    assert settle({"question": "cpi"}, {"queries"}) == {"queries": ["cpi"]}
+    assert settle({"symbols": ["GC=F"]}, {"symbol"}) == {"symbol": "GC=F"}
+    assert settle({"symbols": ["GC=F", "SI=F"]}, {"symbol"}) == {"symbols": ["GC=F", "SI=F"]}    # which one is not ours to pick
     assert settle({"limit": 3, "max_results": 5}, {"limit"}) == {"limit": 3, "max_results": 5}, "two values: the tool refuses"
     assert settle({"colour": 1}, {"limit"}) == {"colour": 1}
 
@@ -150,3 +154,15 @@ def test_a_wrong_abs_request_names_the_exact_next_call():
     assert "dataset 'ABS/LF'" in _next_after_failure("abs_sdmx", {"flow": "LF"})
     with pytest.raises(ValueError, match="dataset 'ABS/LF' lists its series"):
         sources.get("ABS/LF")
+
+
+def test_every_accepted_forecast_argument_is_described():
+    """The planner learns a tool from its description: `tilt` was accepted but never described (2026-12-22)."""
+    from prophet_agent.tools.report_tool import ALLOWED_ARGS, FORECAST_REPORT_SPEC
+    assert ALLOWED_ARGS <= set(FORECAST_REPORT_SPEC["args"])
+
+
+def test_a_researcher_has_the_tools_its_downloads_point_it_to():
+    """download_web_data sends a page without a data file to extract_page_tables, which a researcher did not have."""
+    from prophet_agent.runtime import agents
+    assert {"extract_page_tables", "extract_text_figures"} <= set(agents.get("researcher").tools)
