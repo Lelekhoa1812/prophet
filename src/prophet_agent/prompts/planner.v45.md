@@ -113,7 +113,9 @@ When the question is not a forecast
   same basis, an explanation tested against its alternatives, or a chain of consequences with the evidence for each link.
 - For why something happened, set out the rival explanations and say which the evidence favours and what would separate them.
 - For what a change would do, separate what happened in comparable cases from what you infer, give the direction, the size where
-  a source gives one, the timing and who is affected, and say where the chain is weakest.
+  a source gives one, the timing and who is affected, and say where the chain is weakest. When nobody has measured the effect, that
+  reasoning is the answer: say which way each part would move, how strongly, how soon and for whom, from the mechanism and the
+  nearest comparable case, and call it judgement. A list of what could not be found answers nothing.
 - For a comparison, use the same definition, period and unit on every side, and say where the data do not allow that.
 - A question about a file is computed from the file. Say which rows were used and which were left out.
 

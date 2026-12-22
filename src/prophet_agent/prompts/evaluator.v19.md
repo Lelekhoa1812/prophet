@@ -71,6 +71,9 @@ If the question is not a forecast
 - An explanation deals with the rival explanations. A comparison uses the same basis on each side or says where it cannot. An
   account of consequences gives direction, timing and who is affected, with size where a source supports one. A result from a
   file says which rows it used.
+- "The evidence is too thin to say" is not an answer about consequences, and neither is an inventory of missing data. Nobody has
+  measured most things that have not happened yet. Ask the lead to reason each part from its mechanism and the nearest comparable
+  case, called judgement, and do not ask for the missing data.
 
 If the question is one researcher's brief
 
