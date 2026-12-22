@@ -22,9 +22,12 @@ def _ledger(tmp_path, stages, run_id="r1"):
 
 
 def test_the_checklist_starts_with_everything_to_do_and_marks_the_first_item_next(tmp_path):
+    # Owner decision, 2026-12-22: the scan, ledger and outside context are the lead's judgement, so they start "optional".
     items = contracts.progress([], run_root=tmp_path)
-    assert [it["status"] for it in items] == ["todo"] * len(items)
-    assert [it.get("next") for it in items].count(True) == 1 and items[0].get("next")
+    assert all(it["status"] in ("todo", "optional") for it in items)
+    assert items[0]["status"] == "todo" and items[0].get("next")
+    assert [it.get("next") for it in items].count(True) == 1
+    assert not any(it.get("next") for it in items if it["status"] == "optional")
 
 
 def test_the_checklist_ticks_items_from_the_evidence_and_counts_ledger_stages(tmp_path):
@@ -33,11 +36,11 @@ def test_the_checklist_ticks_items_from_the_evidence_and_counts_ledger_stages(tm
     items = {it["item"].split(" (")[0].split(":")[0]: it for it in contracts.progress(history, run_root=tmp_path)}
     assert items["inspect the data"]["status"] == "done"
     ledger = next(it for k, it in items.items() if k.startswith("analysis ledger"))
-    assert ledger["status"] == "todo" and ledger["detail"].startswith(f"2 of {contracts.MIN_LEDGER_STAGES} recorded")
+    assert ledger["status"] == "optional" and ledger["detail"].startswith(f"2 of {contracts.MIN_LEDGER_STAGES} recorded")
     # Panel round 3 NGSTORAGE (2026-11-26): with no scan id open, the detail names the missing stages and the cell to add them.
     assert "Missing: zeros and censoring, outliers and level shifts" in ledger["detail"]
     assert "led.add('zeros and censoring'" in ledger["detail"]
-    assert ledger.get("next"), "the first undone item is the next one"
+    assert not ledger.get("next"), "an optional item is never the next step"
 
 
 def test_a_flat_unexpected_forecast_leaves_the_health_item_undone(tmp_path):
@@ -107,7 +110,8 @@ def test_the_planner_sees_the_checklist_for_a_forecast_goal_and_status_events_ar
     events = [e for e in store.events(mid) if e["kind"] == "mission.progress"]
     assert len(events) >= 2
     payload = events[0]["payload"]
-    assert payload["checklist_total"] >= 3 and payload["next"]
+    # The total counts the items the lead must do (optional ones are not counted): inspect the data and the series.
+    assert payload["checklist_total"] == 2 and payload["next"]
     assert "backtest_series" not in payload["next"]
 
 
@@ -188,11 +192,14 @@ def test_a_forecast_whose_data_was_never_scanned_is_blocked(tmp_path):
     _ledger(tmp_path, ["a", "b", "c", "d"])
     fc = {"kind": "tool", "tool": "timesfm_forecast", "args": {}, "result": {"health": {"verdict": "ok"}, "point": [1.0],
                                                                           "config": {"horizon": 1}}}
+    # Owner decision, 2026-12-22: an unscanned series is a judgement for the evaluator, so it is noted and does not block.
     no_scan = [_sandbox_ok(outputs=("out/ledger.json",)), fc]
-    blocked = {c["name"] for c in contracts.blocking(contracts.check_evidence(no_scan, run_root=tmp_path))}
-    assert "data_scanned" in blocked
+    checks = contracts.check_evidence(no_scan, run_root=tmp_path)
+    failing = {c["name"]: c for c in checks if not c["ok"]}
+    assert "data_scanned" in failing and failing["data_scanned"]["severity"] == "note"
+    assert "data_scanned" not in {c["name"] for c in contracts.blocking(checks)}
     with_scan = [_sandbox_ok(outputs=("out/ledger.json", "out/scan.json (900 bytes)")), fc]
-    assert "data_scanned" not in {c["name"] for c in contracts.blocking(contracts.check_evidence(with_scan, run_root=tmp_path))}
+    assert "data_scanned" not in {c["name"] for c in contracts.check_evidence(with_scan, run_root=tmp_path) if not c["ok"]}
 
 
 def test_compaction_folds_in_batches_not_one_observation_per_step():
@@ -224,10 +231,11 @@ def test_compaction_folds_in_batches_not_one_observation_per_step():
 def test_external_series_checklist_asks_for_outside_context_until_a_researcher_or_web_tool_ran(tmp_path):
     items = contracts.progress([], run_root=tmp_path, external=True)
     ctx = next(it for it in items if it["item"].startswith("outside context"))
-    assert ctx["status"] == "todo"
+    assert ctx["status"] == "optional" and not ctx.get("next")
     assert not any(it["item"].startswith("outside context") for it in contracts.progress([], run_root=tmp_path))
     # Changed by round 3 (A3-02, live WTI rep4): an attempt no longer ticks the item. A researcher's briefing must be non-empty,
-    # and a web call must return content. A failed or empty attempt leaves it to do, so the planner researches again or says why.
+    # and a web call must return content. Owner decision, 2026-12-22: an attempt that gave nothing stays open as "optional"
+    # (the lead's judgement); the planner may research again or say why research was not possible.
     for done in ({"kind": "subagent", "agent_type": "researcher", "answer": "OPEC+ meets on 29 November"},
                  {"kind": "tool", "tool": "web_search", "args": {}, "result": {"ok": True, "results": [{"title": "EIA"}]}}):
         items = contracts.progress([done], run_root=tmp_path, external=True)
@@ -235,7 +243,7 @@ def test_external_series_checklist_asks_for_outside_context_until_a_researcher_o
     for attempt in ({"kind": "subagent", "agent_type": "researcher", "answer": ""},
                     {"kind": "tool", "tool": "web_search", "args": {}, "error": "offline"}):
         items = contracts.progress([attempt], run_root=tmp_path, external=True)
-        assert next(it for it in items if it["item"].startswith("outside context"))["status"] == "todo"
+        assert next(it for it in items if it["item"].startswith("outside context"))["status"] == "optional"
     assert contracts.researched([{"kind": "subagent", "agent_type": "analyst"}]) is False
 
 
@@ -309,8 +317,8 @@ def test_a_baseline_that_won_the_backtest_asks_for_its_centre_line_in_the_pack(t
 
 def test_short_calls_name_the_open_checklist_items():
     from prophet_agent.runtime.goal import GoalConfig, _short_calls_note
-    items = [{"item": "inspect the data", "status": "done"}, {"item": "compare with baselines (backtest_series)", "status": "open"},
-             {"item": "build the pack (forecast_report)", "status": "open"}]
+    items = [{"item": "inspect the data", "status": "done"}, {"item": "compare with baselines (backtest_series)", "status": "todo"},
+             {"item": "build the pack (forecast_report)", "status": "todo"}]
     calls = [{"kind": "tool", "tool": "sandbox_python"}] * 17
     note = _short_calls_note(GoalConfig(tool_budget=20), calls, items)
     assert "3 left" in note and note.index("backtest_series") < note.index("forecast_report")

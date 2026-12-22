@@ -211,19 +211,23 @@ def test_a_report_figure_no_tool_printed_is_flagged_to_the_lead_agent(store):
     assert any(f.startswith("7.77") for f in out["result"]["evidence"][0]["unverified"])    # "7.77 percent": the unit stays on the token
 
 
-def test_the_harness_starts_a_researcher_for_a_market_goal_and_a_replay_asks_the_model_nothing(store):
+def test_a_research_delegation_the_lead_makes_is_replayed_without_asking_the_model(store):
+    # Owner decision, 2026-12-22: the harness starts no researcher; the lead delegates one itself. The stored delegation and
+    # its calls must still replay with no model call on resume.
     inspect = {"file": "wti.csv", "profile": {"columns": [{"kind": "time", "name": "date", "duplicate_timestamps": 0},
                                                           {"kind": "number", "name": "price"}]}}
     tools = {"inspect_data": _tool("inspect_data", lambda a, k: inspect), "web_research": _tool("web_research")}
     goal = "Forecast the WTI spot price for 20 trading days"
     brain = KeyedBrain([{"action": "call_tool", "tool": "inspect_data", "args": {"file": "wti.csv"}, "rationale": "look"},
+                        {"action": "delegate", "task": "OPEC and EIA context for the WTI series", "agent_type": "researcher",
+                         "rationale": "outside context the history cannot show"},
                         {"action": "finish", "rationale": "done"}],
-                       {"sub-agent a1": [{"action": "call_tool", "tool": "web_research", "args": {"queries": ["opec"]}, "rationale": "r"},
-                                         {"action": "finish", "rationale": "done"}]})
+                       {"OPEC and EIA context": [{"action": "call_tool", "tool": "web_research", "args": {"queries": ["opec"]},
+                                                  "rationale": "r"}, {"action": "finish", "rationale": "done"}]})
     mid, out = _run(store, goal_program(goal, tools, brain))
     subs = [h for h in out["result"]["evidence"] if h.get("kind") == "subagent"]
-    assert len(subs) == 1 and subs[0]["agent_type"] == "researcher" and subs[0]["auto"] == "research"
-    assert "Do not forecast" in brain.briefs[0]
+    assert len(subs) == 1 and subs[0]["agent_type"] == "researcher" and not subs[0].get("auto"), "only the lead's delegation"
+    assert any("OPEC and EIA context" in b for b in brain.briefs)
     calls = brain.calls
     replay = KeyedBrain([], {})
     store.set_status(mid, "running")
@@ -232,22 +236,24 @@ def test_the_harness_starts_a_researcher_for_a_market_goal_and_a_replay_asks_the
     assert calls > 0
 
 
-def test_harness_sub_agents_do_not_spend_the_lead_agents_allowance(store):
+def test_sub_agents_do_not_spend_the_lead_agents_allowance(store):
     inspect = {"file": "wti.csv", "profile": {"columns": [{"kind": "time", "name": "date", "duplicate_timestamps": 0},
                                                           {"kind": "number", "name": "price"}]}}
     tools = {"inspect_data": _tool("inspect_data", lambda a, k: inspect), "web_research": _tool("web_research"),
              "backtest_series": _tool("backtest_series")}
     goal = "Forecast the WTI spot price for 20 trading days"
     brain = KeyedBrain([{"action": "call_tool", "tool": "inspect_data", "args": {"file": "wti.csv"}, "rationale": "look"},
+                        {"action": "delegate", "task": "OPEC, EIA and Fed context", "agent_type": "researcher", "rationale": "r"},
                         {"action": "call_tool", "tool": "backtest_series", "args": {"horizon": 20}, "rationale": "score"},
                         {"action": "finish", "rationale": "done"}],
-                       {"sub-agent a1": [{"action": "call_tool", "tool": "web_research", "args": {"queries": [q]}, "rationale": "r"}
-                                         for q in ("opec", "eia", "fed")] + [{"action": "finish", "rationale": "done"}]})
+                       {"OPEC, EIA and Fed context": [{"action": "call_tool", "tool": "web_research", "args": {"queries": [q]},
+                                                       "rationale": "r"} for q in ("opec", "eia", "fed")]
+                                                      + [{"action": "finish", "rationale": "done"}]})
     mid = store.create_mission(goal, {"max_tool_calls": 2})
     out = Runtime(store).run(mid, goal_program(goal, tools, brain))
     tools_used = [h.get("tool") for h in out["result"]["evidence"] if h.get("kind") == "tool"]
     assert "backtest_series" in tools_used, out        # the lead's second call still fits its own allowance of 2
-    assert store.count_tool_calls(mid) == 5            # 2 by the lead, 3 by the harness's researcher
+    assert store.count_tool_calls(mid) == 5            # 2 by the lead, 3 by the delegated researcher
 
 
 def test_the_first_stall_hands_the_next_item_to_a_fresh_analyst_before_stopping(store):

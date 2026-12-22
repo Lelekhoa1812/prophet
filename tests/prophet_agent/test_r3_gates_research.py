@@ -20,8 +20,10 @@ def _researcher(answer, evidence=None):
 def test_an_empty_researcher_briefing_does_not_tick_the_research_item():
     # Before the fix: any researcher run ticked the item, so an empty answer passed.
     assert contracts.researched([_researcher("")]) is False
-    assert _research_item([_researcher("")])["status"] == "todo"
+    # Owner decision, 2026-12-22: outside context is the lead's judgement, so an empty briefing leaves the item "optional", not "todo".
+    assert _research_item([_researcher("")])["status"] == "optional"
     assert contracts.researched([_researcher("   ")]) is False
+    assert _research_item([_researcher("   ")])["status"] == "optional"
 
 
 def test_a_researcher_with_a_briefing_ticks_the_research_item():

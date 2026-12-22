@@ -245,6 +245,10 @@ def test_the_prompt_asks_for_the_sourced_inputs_of_a_calculation_not_the_result(
 def test_a_stream_cut_before_its_final_message_is_tried_once_more_and_explained(monkeypatch):
     from prophet_agent.nim import transport
     from prophet_agent.nim.errors import NimError
+    # model_asker(None) reads the planner's chain from the machine's real settings.json and .env, which a clean checkout lacks
+    # (NotConfigured). Pin the chain so this test does not depend on the machine it runs on.
+    monkeypatch.setattr("prophet_agent.settings.Settings.planner_choice",
+                        lambda self, model=None, environ=None: ("nim", ("nim/test-model",)))
     calls = []
 
     class Cut:

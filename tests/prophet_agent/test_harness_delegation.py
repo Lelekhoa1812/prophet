@@ -1,4 +1,5 @@
-"""The harness starts sub-agents itself in three situations the planner left alone live: market research, panels, repeat failures."""
+"""The harness starts sub-agents itself in two situations the planner left alone live: panels and repeat failures. It starts no
+researcher (owner decision, 2026-12-22): which factors to research is the model's decision."""
 from prophet_agent.runtime import contracts
 from prophet_agent.runtime.goal import _harness_plan
 
@@ -15,12 +16,10 @@ def test_nothing_happens_before_the_data_is_looked_at():
     assert _harness_plan("Forecast the WTI spot price", [], TOOLS) is None
 
 
-def test_a_market_goal_gets_a_researcher_once():
-    plan = _harness_plan("Forecast the WTI spot price for 20 trading days", [FLAT], TOOLS)
-    assert plan["action"] == "delegate" and plan["agent_type"] == "researcher" and plan["auto"] == "research"
-    done = [FLAT, {"kind": "subagent", "agent_type": "researcher", "auto": "research"}]
-    assert _harness_plan("Forecast the WTI spot price", done, TOOLS) is None
-    assert _harness_plan("Forecast daily sales", [FLAT], TOOLS) is None          # not a market series
+def test_a_market_goal_gets_no_researcher_from_the_harness():
+    # Owner decision, 2026-12-22: which factors to research, and with how many lanes, is the model's decision. The harness starts none.
+    assert _harness_plan("Forecast the WTI spot price for 20 trading days", [FLAT], TOOLS) is None
+    assert _harness_plan("Forecast the WTI spot price", [FLAT, {"kind": "subagent", "agent_type": "researcher"}], TOOLS) is None
 
 
 def test_a_panel_gets_parallel_analysts_on_slices_before_any_forecast():
@@ -34,8 +33,9 @@ def test_a_panel_gets_parallel_analysts_on_slices_before_any_forecast():
     assert _harness_plan("Forecast sensor readings for every station", done, TOOLS) is None
 
 
-def test_a_pollution_panel_is_researched_first_then_sliced():
-    assert _harness_plan("Forecast PM2.5 for every station", [INSPECT], TOOLS)["auto"] == "research"
+def test_a_pollution_panel_goes_straight_to_the_slices_with_no_harness_research():
+    # Owner decision, 2026-12-22: no research step is started before the slices; the panel rule is the first the harness starts.
+    assert _harness_plan("Forecast PM2.5 for every station", [INSPECT], TOOLS)["auto"] == "panel"
     researched = [INSPECT, {"kind": "subagent", "agent_type": "researcher", "auto": "research"}]
     assert _harness_plan("Forecast PM2.5 for every station", researched, TOOLS)["auto"] == "panel"
 

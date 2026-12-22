@@ -63,9 +63,11 @@ def _saved_scan(tmp_path, scan=SCAN) -> list[dict]:
     ("No gaps flagged in the series.", "missing values or gaps"),
 ])
 def test_an_answer_may_not_deny_a_scan_finding(tmp_path, answer, topic):
+    # Owner decision, 2026-12-22: wording checks are advisory. The contradiction is still detected and named, as a note.
     checks = contracts._scan_contradictions(answer, _saved_scan(tmp_path), tmp_path)
     bad = [c for c in checks if not c["ok"]]
-    assert bad and bad[0]["severity"] == "block" and f"no {topic}" in bad[0]["detail"]
+    assert bad and bad[0]["severity"] == "note" and f"no {topic}" in bad[0]["detail"]
+    assert contracts.blocking(bad) == []
 
 
 @pytest.mark.parametrize("answer", [
@@ -95,11 +97,12 @@ def test_a_shift_date_near_a_break_passes(tmp_path):
         assert all(c["ok"] for c in contracts._scan_contradictions(answer, _saved_scan(tmp_path), tmp_path)), answer
 
 
-# GISTEMP "7 level shifts" against 4: a warning did not stop it.
-def test_a_wrong_shift_count_blocks_for_one_series(tmp_path):
+# GISTEMP "7 level shifts" against 4. Owner decision, 2026-12-22: a count is wording, so it is a note; the mismatch is still named.
+def test_a_wrong_shift_count_is_noted_for_one_series(tmp_path):
     checks = contracts.check_answer("The scan found 7 level shifts.", _saved_scan(tmp_path), run_root=tmp_path)
     bad = [c for c in checks if c["name"] == "answer_shift_count_matches"]
-    assert bad and not bad[0]["ok"] and bad[0]["severity"] == "block"
+    assert bad and not bad[0]["ok"] and bad[0]["severity"] == "note" and "4" in bad[0]["detail"]
+    assert "answer_shift_count_matches" not in {c["name"] for c in contracts.blocking(checks)}
 
 
 # EPL: expected clubs from memory (last season's) made the claim, the planner and the evaluator reject this season's files.
