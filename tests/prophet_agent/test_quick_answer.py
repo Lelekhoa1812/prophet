@@ -258,6 +258,9 @@ def test_a_stream_cut_before_its_final_message_is_tried_once_more_and_explained(
             if len(calls) == 2:
                 yield ("done", type("R", (), {"text": "Gold settled at $4,212.40 [1]."})())
 
+    # The reply is scripted, so the test must not depend on a key in .env: it failed in every clean checkout.
+    from prophet_agent.settings import Settings
+    monkeypatch.setattr(Settings, "planner_choice", lambda self, *a, **k: ("nim", ("a-model",)))
     monkeypatch.setattr(transport, "shared_client", lambda provider: Cut())
     monkeypatch.setattr(qa, "RETRY_PAUSE_S", 0.0)
     drafts = []
