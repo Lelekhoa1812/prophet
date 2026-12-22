@@ -33,7 +33,7 @@ def test_the_domain_is_complete_and_leaves_out_central_bank_noise():
     assert {"demand_drivers", "seasonality_calendar", "pricing_promotions", "capacity_supply", "competition", "customer_behaviour",
             "weather_conditions"} <= keys
     assert "monetary_policy" not in keys and "fiscal_policy" not in keys
-    assert set(d.REQUIRED_DIMENSIONS) <= {d.dimension_of(k) for k in keys}
+    assert set(("economic", "political", "geopolitical", "industrial", "social")) <= {d.dimension_of(k) for k in keys}
     p = d.plan("Forecast weekly orders for the bakery", "business_ops")
-    assert p["lanes"] and all(f["queries"] for f in p["families"])
+    assert "lanes" not in p and "minimum" not in p and all(f["queries"] for f in p["families"])
     assert "central bank" not in " ".join(q for f in p["families"] for q in f["queries"]).lower()

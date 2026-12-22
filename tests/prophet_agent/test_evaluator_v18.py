@@ -17,5 +17,7 @@ def test_v18_is_drafted_from_v16_and_adds_the_two_rules_only():
     assert 0 < len(v18) - len(v16) < 1500, "only the two rules are added"
 
 
-def test_v16_stays_the_active_evaluator():
-    assert prompts.CURRENT["evaluator"] == "evaluator.v16"
+def test_the_active_evaluator_carries_both_rules():
+    text = " ".join(prompts.current("evaluator").text.split())
+    assert prompts.CURRENT["evaluator"] == "evaluator.v19"
+    assert "contradict" in text

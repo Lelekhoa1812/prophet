@@ -1167,7 +1167,9 @@ def progress(history, *, run_root=None, wants_files: bool = False, external: boo
     Motivation: a model that sees only what it has done tends to finish when it has done something. Showing the whole list on
     every step, with the next undone item named, is the same device as a feature list a long-running agent works down. The
     list is derived, never stored: it cannot drift from the evidence, and a resumed run reads the same list.
-    Logic: items are ordered as an analyst would do them. ``status`` is "done" or "todo"; ``next`` marks the first todo."""
+    Logic: items are ordered as an analyst would do them. ``status`` is "done", "todo", or "optional" for work whose need is the
+    lead's judgement (owner decision, 2026-12-22): an optional item is never the next step and never hands work to an analyst.
+    ``next`` marks the first todo."""
     obs = [h for h in history if isinstance(h, dict)] if isinstance(history, list) else []
     forecasts = [(i, r) for i, h in enumerate(obs) if (r := _forecast_record(h)) is not None]
     # Round 20261211-065938 (SPX): an analyst inspected, scanned and prepared the series, the lead forecast from the analyst's
@@ -1208,18 +1210,17 @@ def progress(history, *, run_root=None, wants_files: bool = False, external: boo
         return items
     if run_root is not None:
         items.append({"item": "scan the data and save it (prophet_scan: sc.scan(...) then sc.write_scan(r))",
-                      "status": "done" if scan_ran(obs) else "todo"})
+                      "status": "done" if scan_ran(obs) else "optional"})
     if stages is not None:
         items.append({"item": f"analysis ledger: at least {MIN_LEDGER_STAGES} stages with a finding and a decision "
                               "(time index, coverage, zeros and censoring, outliers and level shifts, seasonality)",
-                      "status": "done" if stages >= MIN_LEDGER_STAGES else "todo",
+                      "status": "done" if stages >= MIN_LEDGER_STAGES else "optional",
                       "detail": f"{stages} of {MIN_LEDGER_STAGES} recorded" + (_ledger_recipe(obs, run_root)
                                                                                 if stages < MIN_LEDGER_STAGES else "")})
     if external:
-        items.append({"item": "outside context: the series is driven by things its history cannot show, so delegate a researcher "
-                              "(agent_type researcher) for the regime, scheduled events in the horizon and the main risks, or say "
-                              "plainly why web research could not be used",
-                      "status": "done" if researched(obs) else "todo"})
+        items.append({"item": "outside context: what the research plan names and the history cannot show, researched by you or by "
+                              "sub-agents",
+                      "status": "done" if researched(obs) else "optional"})
     ready = numeric_series_ready(obs, run_root)
     items.append({"item": SERIES_ITEM, "status": "done" if ready else "todo",
                   **({} if ready else {"detail": series_item_detail(obs, run_root)})})
@@ -1274,10 +1275,11 @@ def render_progress(items: list[dict]) -> str:
         return ""
     lines = []
     for it in items:
-        mark = "[x]" if it["status"] == "done" else "[ ]"
+        mark = {"done": "[x]", "optional": "[?]"}.get(it["status"], "[ ]")
         tail = f" ({it['detail']})" if it.get("detail") else ""
         lines.append(f"{mark} {it['item']}{tail}" + ("   <- next" if it.get("next") else ""))
-    return "Mission checklist (derived from the evidence; finish only when every box is ticked, or say plainly why one cannot be):\n" + "\n".join(lines)
+    return ("Mission checklist (derived from the evidence: [x] done, [ ] a forecast needs it, [?] do it if this question needs it):\n"
+            + "\n".join(lines))
 
 
 RULE_TOLERANCE = 0.02   # a rule centre within 2 percent of the best rule's MASE counts as the best (2026-11-22)

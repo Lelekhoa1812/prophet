@@ -141,20 +141,12 @@ def test_the_cash_rate_path_needs_no_saved_series_and_sport_gets_nothing():
     assert goal._market_driver_step("Australia unemployment rate monthly forecast", [], TOOLS) is None
 
 
-def test_a_scan_counts_as_drivers_tested_and_a_matching_benchmark_counts():
+def test_a_scan_counts_as_drivers_tested():
     scan = {"kind": "tool", "tool": "driver_scan", "args": {},
             "result": {"drivers": ["..."], "scored": [{"family": "real_rates", "id": "DFII10", "url": "u", "decision": "no evidence"},
                                                      {"family": "us_dollar", "id": "DTWEXBGS", "url": "u", "decision": "adopt"}]}}
     assert contracts._signal_searched([scan])
     assert prediction_quality._scanned_families([scan]) == {"real_rates", "us_dollar"}
-    fc = {"kind": "tool", "tool": "timesfm_forecast", "args": {}, "result": {"forecast": [1.0]}}
-    gvz = {"kind": "tool", "tool": "market_benchmark", "args": {"kind": "gvz"}, "result": {"implied_vol_pct": 30}}
-    vix = {**gvz, "args": {"kind": "vix"}}
-    g = "Forecast the gold price monthly"
-    with_gvz = prediction_quality.check_fundamentals([fc, scan, gvz], g)
-    with_vix = prediction_quality.check_fundamentals([fc, scan, vix], g)
-    assert "tested: 2 of 2" not in with_gvz["detail"] and "benchmark forecast" not in with_gvz["detail"]
-    assert "benchmark forecast" in with_vix["detail"]
 
 
 def test_fred_is_sent_the_library_name_with_the_application():
@@ -164,21 +156,6 @@ def test_fred_is_sent_the_library_name_with_the_application():
     assert h["User-Agent"].startswith("python-httpx/") and "ProphetOpenData" in h["User-Agent"]
     assert "user-agent" not in h and h["Accept"] == "text/csv"
     assert netguard.agent_headers("https://www.rba.gov.au/x.csv", {"User-Agent": "A"}) == {"User-Agent": "A"}
-
-
-def test_two_refusals_for_a_driver_check_focus_the_planner_on_the_tools_that_close_it():
-    tools = {n: object() for n in ("web_research", "web_fetch", "driver_scan", "control_lab", "driver_map", "forecast_report",
-                                   "scenario_forecast", "read_observation", "market_benchmark", "inspect_data")}
-    once = [{"kind": "evaluation", "verdict": "not_met", "contract": ["signals_gathered"]}]
-    assert goal._focus_tools(once, tools) == (tools, "")
-    twice = once + [{"kind": "tool", "tool": "web_research"},
-                    {"kind": "evaluation", "verdict": "not_met", "contract": ["fundamentals_covered", "answer_claims"]}]
-    offered, note = goal._focus_tools(twice, tools)
-    assert set(offered) == {"driver_map", "scenario_forecast", "market_benchmark", "driver_scan", "web_research", "web_fetch",
-                            "forecast_report", "read_observation"}
-    assert "refused 2 times for fundamentals_covered" in note
-    lifted = twice + [{"kind": "evaluation", "verdict": "not_met", "missing": "figures"}]
-    assert goal._focus_tools(lifted, tools) == (tools, "")
 
 
 def test_an_adopted_driver_is_handed_over_as_a_past_covariate_file(saved, monkeypatch):

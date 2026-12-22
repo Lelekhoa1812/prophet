@@ -193,8 +193,7 @@ def test_ask_pauses_then_resumes_from_the_answer(store):
     question = {"action": "ask_user", "rationale": "high-risk: the horizon sets every delivered number and the data cannot say it", "questions": [
         {"question": "How far ahead should I forecast?", "header": "Horizon", "multiSelect": False,
          "options": [{"label": "4 weeks", "description": "short"}, {"label": "12 weeks", "description": "quarter"}]}]}
-    # Round 3, A5-04: the two premature finishes of a forecast are refused before the evaluator, which sees the third.
-    brain = ScriptedBrain(plans=[question, finish(), finish(), finish()], evals=[met("12-week forecast")])
+    brain = ScriptedBrain(plans=[question, finish()], evals=[met("12-week forecast")])
     program = goal_program("forecast demand", {}, brain)
 
     mid, first = run(store, program)
@@ -205,7 +204,7 @@ def test_ask_pauses_then_resumes_from_the_answer(store):
     done = Runtime(store, owner="r2").run(mid, program)
     assert done["status"] == "completed"
     assert done["result"]["status"] == "met"
-    assert brain.calls == {"plan": 4, "eval": 1}, "plan:0 is not asked again after the answer"
+    assert brain.calls == {"plan": 2, "eval": 1}, "plan:0 is not asked again after the answer"
     assert len(store.open_questions(mid)) == 0
 
 
@@ -276,8 +275,8 @@ def test_prompt_contracts_are_versioned_files_and_recorded_in_the_ledger(tmp_pat
     recorded = next(s for s in store.steps(mid) if s["name"] == "contracts")["output"]
     assert recorded["planner"]["version"] == prompts.CURRENT["planner"]
     text = prompts.current("evaluator").text
-    assert "A verdict of check is not flat_expected" in text
-    assert "finish rationale" in text and "centre line is a level" in text
+    assert "flat_unexpected" in text and "not met" in text
+    assert "A level with a range is acceptable when the evidence shows direction was looked for" in " ".join(text.split())
 
 
 def test_a_figure_missing_from_the_evidence_is_gathered_before_it_is_repaired(store):
@@ -874,21 +873,18 @@ def _gate_tools():
 
 
 def test_a_forecast_never_compared_with_baselines_is_sent_back_before_it_counts_as_met(store, monkeypatch):
-    monkeypatch.setattr("prophet_agent.runtime.prediction_quality.check_fundamentals", lambda *a, **k: None)   # its own tests
-    # Round 3, A5-04: the first two finishes are refused for the checklist (the backtest is still to do), so the third reaches
-    # the evaluator, whose "met" the contract check sends back; the backtest then runs and the last finish is met.
+    # The evaluator's "met" is sent back by the contract check, a fact code can prove: no backtest was run. It then runs.
     brain = ScriptedBrain(
-        plans=[call("sandbox_python"), call("timesfm_forecast"), finish(), finish(), finish(), call("backtest_series"), finish()],
+        plans=[call("sandbox_python"), call("timesfm_forecast"), finish(), call("backtest_series"), finish()],
         evals=[met("forecast 1, 2, 3"), met("forecast 1, 2, 3")])
     _, out = run(store, goal_program("forecast", _gate_tools(), brain))
     assert out["result"]["status"] == "met"
-    assert brain.calls["plan"] == 7, "the first finishes were refused and a backtest was run before the last"
+    assert brain.calls["plan"] == 5, "the first finish was sent back and a backtest was run before the last"
     refusals = [h for h in out["result"]["evidence"] if h.get("contract")]
     assert refusals and "baseline_compared" in refusals[0]["contract"]
 
 
 def test_a_check_that_keeps_failing_leaves_the_answer_labelled_partial(store):
-    # Round 3, A5-04: two refusals first; the rest are finishes the contract check keeps sending back.
     brain = ScriptedBrain(plans=[call("sandbox_python"), call("timesfm_forecast")] + [finish()] * 12,
                           evals=[met("forecast 1, 2, 3")] * 12)
     _, out = run(store, goal_program("forecast", _gate_tools(), brain))
@@ -897,28 +893,17 @@ def test_a_check_that_keeps_failing_leaves_the_answer_labelled_partial(store):
     assert out["result"]["answer"], "the answer is still delivered, labelled"
 
 
-def test_a_forecast_before_any_data_inspection_is_blocked_until_it_is_run_again_after_inspection(store, monkeypatch):
-    monkeypatch.setattr("prophet_agent.runtime.prediction_quality.check_fundamentals", lambda *a, **k: None)   # its own tests
-    # Round 3, A5-04: the data inspection is still to do, so the first two finishes are refused before the evaluator.
-    brain = ScriptedBrain(
-        plans=[call("timesfm_forecast"), call("backtest_series"), finish(), finish(), finish(), call("sandbox_python"),
-               call("timesfm_forecast"), finish()],
-        evals=[met("forecast 1, 2, 3"), met("forecast 1, 2, 3")])
-    _, out = run(store, goal_program("forecast", _gate_tools(), brain))
-    assert out["result"]["status"] == "met"
-    refusals = [h for h in out["result"]["evidence"] if h.get("contract")]
-    assert refusals and "data_inspected" in refusals[0]["contract"]
-
-
-def test_a_forecast_without_the_analysis_ledger_is_sent_back_until_one_is_saved(store, tmp_path, monkeypatch):
-    monkeypatch.setattr("prophet_agent.runtime.prediction_quality.check_fundamentals", lambda *a, **k: None)   # its own tests
+def test_skipping_the_scan_or_the_ledger_is_noted_for_the_evaluator_not_refused(store, tmp_path, monkeypatch):
+    """Owner decision, 2026-12-22: how the data was prepared is the evaluator's judgement; it is told what was skipped."""
     monkeypatch.setattr("prophet_agent.runtime.goal.SANDBOX_ROOT", tmp_path / "nowhere")      # no ledger anywhere
-    # Round 3, A5-04: two refusals for the open checklist items, then the contract check sends each finish back.
-    brain = ScriptedBrain(plans=[call("sandbox_python"), call("backtest_series"), call("timesfm_forecast")] + [finish()] * 12,
-                          evals=[met("forecast 1, 2, 3")] * 12)
+    brain = ScriptedBrain(plans=[call("backtest_series"), call("timesfm_forecast"), finish()], evals=[met("forecast 1, 2, 3")])
+    seen = []
+    decide = brain.decide
+    brain.decide = lambda messages, schema, name: (seen.append(messages[-1]["content"]) if name == "eval" else None,
+                                                   decide(messages, schema, name))[1]
     _, out = run(store, goal_program("forecast", _gate_tools(), brain))
-    assert out["result"]["status"] == "partial"
-    assert out["result"]["contract_failures"] == ["analysis_ledger"]
+    assert out["result"]["status"] == "met" and brain.calls["eval"] == 1
+    assert "inspect the data" in seen[0]
 
 
 def test_a_figure_marked_as_approximate_matches_a_printed_one_within_one_percent_and_an_unmarked_one_does_not():
@@ -992,7 +977,6 @@ def test_a_sub_agent_gets_the_step_budget_its_type_declares(store, monkeypatch):
 
 
 def test_a_blocked_answer_meeting_a_spent_tool_budget_gets_one_repair_allowance(store, monkeypatch):
-    monkeypatch.setattr("prophet_agent.runtime.prediction_quality.check_fundamentals", lambda *a, **k: None)   # its own tests
     # Live (WTI rep2, retail rep1, 2026-11-22): the answer was blocked after the 20-call allowance was spent, so the fix
     # never ran and the answer left partial. One repair allowance lets the planner make the missing call and finish.
     # The spent budget forces a finish without asking the planner, so the scripted planner is first asked after the

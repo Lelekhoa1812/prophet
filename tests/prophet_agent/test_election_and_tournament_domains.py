@@ -37,9 +37,9 @@ def test_domain_is_complete_and_all_five_dimensions_are_researched(domain):
     spec = d.DOMAINS[domain]
     assert len(spec["families"]) >= 8 and spec["benchmarks"]
     dims = {d.dimension_of(f["key"]) for f in spec["families"]}
-    assert set(d.REQUIRED_DIMENSIONS) <= dims, set(d.REQUIRED_DIMENSIONS) - dims
+    assert set(("economic", "political", "geopolitical", "industrial", "social")) <= dims
     p = d.plan("Forecast " + domain, domain)
-    assert p["lanes"] and all(f["queries"] for f in p["families"])
+    assert "lanes" not in p and "minimum" not in p and all(f["queries"] for f in p["families"])
 
 
 def test_an_election_is_researched_through_polls_and_markets_not_a_policy_rate():
@@ -59,8 +59,3 @@ def test_a_tournament_is_researched_through_strength_form_and_conditions():
                                         ("Forecast Philippines inflation", "Philippines"), ("Forecast Poland GDP", "Poland")])
 def test_more_places(goal, place):
     assert d.place_of(goal) == place
-
-
-def test_each_tournament_family_with_no_dimension_rule_is_a_gap_of_its_own_like_a_league():
-    gaps = d.dimension_gaps("tournament_sport", [])
-    assert len(gaps) == len(d.DOMAINS["tournament_sport"]["families"]) or {g[0] for g in gaps} == set(d.REQUIRED_DIMENSIONS)

@@ -14,6 +14,6 @@ Use simulate_season, not timesfm_forecast, for a league table.
 6. **Compare with the market.** Pass bookmakers' outright prices as `outright` with `outright_source`. Explain any club you name where the model and the market differ by 10 points or more.
 7. **Deliver.** Quote points, places and chances from the result, and name the charts it writes (league_forecast and league_paths). Never add ranges across teams.
 
-The clubs are those in this season's data, not those you remember. A table is complete only when it holds every club: check it with state_table_claim and validate_table.
+The clubs are those in this season's data, not those you remember. A table is complete only when it holds every club: check it with state_table_claim (table_kind league, and expected_rows) and validate_table.
 
 For a tournament, a race or a knockout with no simulation here, work from ratings, form, the draw, conditions and betting prices, and say that the chances are a judgement anchored on the market.

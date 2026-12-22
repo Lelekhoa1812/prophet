@@ -25,9 +25,9 @@ def test_forecast_with_a_chart_passes():
     assert c["ok"]
 
 
-def test_numbers_only_forecast_is_blocked_with_how_to_chart():
+def test_numbers_only_forecast_is_noted_with_how_to_chart():
     c = pq.check_prediction_chart([call("timesfm_forecast", point=MOVING)])
-    assert not c["ok"] and c["severity"] == "block" and "forecast_report" in c["detail"]
+    assert not c["ok"] and c["severity"] == "note" and "forecast_report" in c["detail"]
 
 
 def test_league_simulation_without_a_picture_asks_for_a_club_compared_chart():
@@ -59,9 +59,9 @@ def test_a_line_that_moves_is_not_held():
     assert pq.check_flat_centre([pack(MOVING)]) is None
 
 
-def test_flat_line_is_blocked_and_names_the_untried_strategies():
+def test_flat_line_is_noted_and_names_the_untried_strategies():
     c = pq.check_flat_centre([pack(FLAT)])
-    assert not c["ok"] and c["severity"] == "block"
+    assert not c["ok"] and c["severity"] == "note"
     assert "0 of 4" in c["detail"] and "steps" in c["detail"] and "drivers" in c["detail"]
 
 
@@ -85,13 +85,13 @@ def test_three_strategies_is_not_enough():
 
 def test_prediction_checks_collects_both_and_never_raises():
     out = pq.prediction_checks([pack(FLAT, files=())])
-    assert {c["name"] for c in out} == {"prediction_charted", "centre_not_flat", "signals_gathered", "fundamentals_covered"}
+    assert {c["name"] for c in out} == {"prediction_charted", "centre_not_flat", "signals_gathered"}
     assert pq.prediction_checks([None, "x", {"kind": "tool"}]) == []
 
 
 def test_signals_gathered_warns_without_blocking_and_clears_with_a_driver_test():
     warn = pq.check_signals_gathered([pack(MOVING)])
-    assert not warn["ok"] and warn["severity"] == "warn"
+    assert not warn["ok"] and warn["severity"] == "note"
     with_driver = [call("control_lab", {"with_covariates": True, "past_covariates": [[1.0]]}), pack(MOVING)]
     assert pq.check_signals_gathered(with_driver) is None
     assert pq.check_signals_gathered([call("sandbox_python")]) is None
@@ -131,12 +131,12 @@ def test_an_answer_range_that_is_not_the_delivered_one_is_blocked():
     assert pq.check_answer_band("The centre stays near 4.9%.", [p]) is None
 
 
-def test_a_goal_that_asks_for_drivers_blocks_until_one_is_tested():
+def test_a_goal_that_asks_for_drivers_is_noted_until_one_is_tested():
     # Round 22 (GOLD, AURATE): "Search for the signals that move it" and no driver was ever tested.
     goal = "Forecast gold monthly over the next year. Search for the signals that move it."
     researched = [call("web_research", {"query": "gold drivers"}), pack(MOVING)]
     c = pq.check_signals_gathered(researched, goal)
-    assert not c["ok"] and c["severity"] == "block" and "control_lab" in c["detail"]
+    assert not c["ok"] and c["severity"] == "note" and "control_lab" in c["detail"]
     tested = [call("control_lab", {"with_covariates": True, "past_covariates": ["dxy"]}), pack(MOVING)]
     assert pq.check_signals_gathered(tested, goal)["ok"]
 
@@ -174,72 +174,14 @@ def F(family, kind, evidence, signal=None):
             "effect": "e", "evidence": evidence}
 
 
-def test_fundamentals_block_without_a_driver_map_and_name_the_families():
-    c = pq.check_fundamentals([pack(MOVING)], GOAL)
-    assert not c["ok"] and "no driver map" in c["detail"] and "monetary_policy" in c["detail"]
-    assert pq.check_fundamentals([call("web_search", {"query": "x"})], GOAL) is None
-
-
-def test_fundamentals_pass_when_every_finding_is_traced_and_scenarios_applied():
-    # A benchmark's value must be written on the page it cites (round 232627): the SMP page states the 3.85 it records.
-    sources = [call("web_fetch", {"url": f"https://www.rba.gov.au/{k}"},
-                    text="The cash rate is assumed to be 3.85 per cent in 2027." if k == "smp" else "x") for k in
-               ("smp", "cpi", "labour", "gdp", "asx-tracker", "budget", "gpr", "confidence", "energy")]
-    test1 = call("control_lab", {"with_covariates": True, "past_covariates": [[1.0]]}, run_id="a" * 32)
-    test2 = call("sandbox_python", {"code": "import statsmodels.api as sm; m = sm.OLS(y, X).fit(); print(m.params)"},
-                 run_id="b" * 32)
-    findings = [F("monetary_policy", "researched", "https://www.rba.gov.au/smp"),
-                F("inflation", "tested", "a" * 32), F("labour_market", "tested", "b" * 32),
-                F("activity", "researched", "rba.gov.au/gdp"),
-                F("market_pricing", "researched", "https://www.rba.gov.au/asx-tracker"),
-                # Mission 18: the political, geopolitical and social dimensions are covered too
-                F("fiscal_policy", "researched", "https://www.rba.gov.au/budget"),
-                F("geopolitics", "researched", "https://www.rba.gov.au/gpr"),
-                F("sentiment", "researched", "https://www.rba.gov.au/confidence"),
-                # Depth audit (2026-12-07): industrial and social are each required, not either
-                F("commodities_energy", "researched", "https://www.rba.gov.au/energy")]
-    bench = [{"source": "RBA SMP", "value": "3.85", "what": "cash rate 2027", "evidence": "https://www.rba.gov.au/smp"}]
-    scen = call("scenario_forecast", {"pack": "c" * 32, "scenarios": [{"name": "a"}, {"name": "b"}]},
-                end={"q10": 3.1, "q90": 4.6}, files=["out/scenario_forecast.png"])
-    hist = sources + [test1, test2, pack(MOVING), record(findings, bench), scen]
-    c = pq.check_fundamentals(hist, GOAL)
-    assert c["ok"], c["detail"]
-
-
-def test_mission18_economic_families_alone_do_not_cover_the_drivers():
-    sources = [call("web_fetch", {"url": f"https://www.rba.gov.au/{k}"},
-                    text="The cash rate is assumed to be 3.85 per cent in 2027." if k == "smp" else "x") for k in
-               ("smp", "cpi", "labour", "gdp", "asx-tracker")]
-    test1 = call("control_lab", {"with_covariates": True, "past_covariates": [[1.0]]}, run_id="a" * 32)
-    test2 = call("sandbox_python", {"code": "import statsmodels.api as sm; m = sm.OLS(y, X).fit(); print(m.params)"},
-                 run_id="b" * 32)
-    findings = [F("monetary_policy", "researched", "https://www.rba.gov.au/smp"),
-                F("inflation", "tested", "a" * 32), F("labour_market", "tested", "b" * 32),
-                F("activity", "researched", "rba.gov.au/gdp"),
-                F("market_pricing", "researched", "https://www.rba.gov.au/asx-tracker")]
-    bench = [{"source": "RBA SMP", "value": "3.85", "what": "cash rate 2027", "evidence": "https://www.rba.gov.au/smp"}]
-    scen = call("scenario_forecast", {"pack": "c" * 32, "scenarios": [{"name": "a"}, {"name": "b"}]},
-                end={"q10": 3.1, "q90": 4.6}, files=["out/scenario_forecast.png"])
-    c = pq.check_fundamentals(sources + [test1, test2, pack(MOVING), record(findings, bench), scen], GOAL)
-    assert not c["ok"]
-    assert "political (one of fiscal_policy)" in c["detail"] and "geopolitical (one of geopolitics)" in c["detail"]
-    # the list names five families; every family of an uncovered dimension (now including social_conditions) comes before an
-    # economic one, so global_spillover is either after them or cut by the cap
-    d = c["detail"]
-    assert "social_conditions (" in d
-    assert "global_spillover (" not in d or d.index("fiscal_policy (") < d.index("global_spillover ("), "uncovered dimensions first"
-
-
 def test_fundamentals_drop_evidence_no_call_produced_and_tests_that_measured_nothing():
     src = call("web_fetch", {"url": "https://www.rba.gov.au/smp"})
     plain = call("sandbox_python", {"code": "print(df.tail())"}, run_id="d" * 32)
     findings = [F("monetary_policy", "researched", "https://www.rba.gov.au/smp"),
                 F("inflation", "tested", "d" * 32),                            # a print is not a test
                 F("geopolitics", "researched", "https://made-up.example.com/war")]
-    c = pq.check_fundamentals([src, plain, pack(MOVING), record(findings)], GOAL)
-    assert not c["ok"]
-    assert "made-up.example.com" in c["detail"] and "tested against the target: 0 of 2" in c["detail"]
-    assert "researched with traced evidence: 2 of 5" in c["detail"]
+    state = pq.driver_state([src, plain, pack(MOVING), record(findings)], GOAL)
+    assert not state["tested"] and "geopolitics" not in state["researched"] and "monetary_policy" in state["researched"]
 
 
 def test_scenario_forecast_end_is_the_delivered_band():
@@ -247,17 +189,6 @@ def test_scenario_forecast_end_is_the_delivered_band():
     hist = [pack([4.0] * 12), scen]
     assert not pq.check_answer_band("The range by 2030 is 3.5% to 4.2%.", hist)["ok"]
     assert pq.check_answer_band("The 10-90 range by 2030 is 3.1% to 4.6%.", hist)["ok"]
-
-
-def test_fundamentals_warn_by_default_and_block_when_switched(monkeypatch):
-    # Owner choice (2026-11-27): warn on the first live rounds, block once PROPHET_FUNDAMENTALS_GATE=block.
-    from prophet_agent.runtime import contracts
-    c = pq.check_fundamentals([pack(MOVING)], GOAL)
-    assert not c["ok"] and c["severity"] == pq.FUNDAMENTALS_SEVERITY
-    monkeypatch.setattr(pq, "FUNDAMENTALS_SEVERITY", "warn")
-    assert contracts.blocking([pq.check_fundamentals([pack(MOVING)], GOAL)]) == []
-    monkeypatch.setattr(pq, "FUNDAMENTALS_SEVERITY", "block")
-    assert contracts.blocking([pq.check_fundamentals([pack(MOVING)], GOAL)])
 
 
 def rate_pack(first, last=4.6, end="2026-10-31"):
@@ -334,7 +265,7 @@ def test_band_width_is_judged_against_the_series_own_moves(monkeypatch):
     ok = pq.check_band_width([band_pack(5 - spread / 2, 5 + spread / 2)], "Forecast the unemployment rate")
     assert ok["ok"] and "ratio 1.00" in ok["detail"]
     narrow = pq.check_band_width([band_pack(4.9, 5.1)], "Forecast the unemployment rate")
-    assert not narrow["ok"] and "far narrower" in narrow["detail"] and narrow["severity"] == pq.BAND_SEVERITY
+    assert not narrow["ok"] and "far narrower" in narrow["detail"] and narrow["severity"] == "note"
     wide = pq.check_band_width([band_pack(0.5, 15.0)], "Forecast the unemployment rate")
     assert not wide["ok"] and "far wider" in wide["detail"]
     monkeypatch.setattr(pq, "_pack_input", lambda run_id: None)
@@ -345,10 +276,10 @@ def test_a_market_target_needs_a_tested_driver_whatever_the_wording():
     # Round 20261128-063203 (SPX): "compare against the simple rules" delivered a drift line with no driver tested.
     goal = "Find the S&P 500 index from public sources and forecast it month by month over the next 2 years with a range."
     c = pq.check_signals_gathered([pack(MOVING)], goal)
-    assert not c["ok"] and c["severity"] == "block"
+    assert not c["ok"] and c["severity"] == "note"
     with_driver = [call("control_lab", {"with_covariates": True, "past_covariates": [[1.0]]}), pack(MOVING)]
     assert pq.check_signals_gathered(with_driver, goal)["ok"]
-    assert pq.check_signals_gathered([pack(MOVING)], "forecast weekly units for store 4")["severity"] == "warn"
+    assert pq.check_signals_gathered([pack(MOVING)], "forecast weekly units for store 4")["severity"] == "note"
 
 
 def _season(xg=0, market=0):
@@ -360,7 +291,7 @@ def test_an_answer_cannot_claim_xg_the_fit_did_not_have():
     # Live EPL (round 20261128-063203): "the ratings use xG and market weights" with 0 xG pairs and 0 priced fixtures.
     claim = "Arsenal lead the title race. The ratings use xG and market weights from the last two seasons."
     c = pq.check_league_claims(claim, [_season()])
-    assert not c["ok"] and c["severity"] == "block" and "xg" in c["detail"]
+    assert not c["ok"] and c["severity"] == "note" and "xg" in c["detail"]
     assert pq.check_league_claims(claim, [_season(xg=500, market=400)]) is None
     honest = "No xG columns were available, so the ratings are fitted on goals and two earlier seasons only."
     assert pq.check_league_claims(honest, [_season()]) is None
@@ -433,15 +364,3 @@ def test_a_level_a_page_gives_for_an_earlier_meeting_is_not_the_newest_level():
     # and a sentence naming no month, or the series' own last month, is read as before
     assert pq.check_newest_level([news("2026-12-03", "The RBA held the cash rate at 3.60 percent."), pack_], GOAL)["ok"] is False
     assert pq.check_newest_level([news("2026-12-03", "The RBA held the cash rate at 3.60 percent in November."), pack_], GOAL)["ok"] is False
-
-
-def test_industrial_and_social_are_each_required_when_the_domain_has_families_for_them():
-    """Depth audit (round 20261207-120912, GOLD): one of industrial or social was enough, so a forecast with industrial and no
-    social row passed. Each dimension with families in the domain now needs its own traced research."""
-    from prophet_agent.research import driver_families as dfam
-    have_industrial_only = ["inflation", "commodities_energy"]
-    gaps = [dim for dim, _ in dfam.dimension_gaps("policy_rate", have_industrial_only)]
-    assert "industrial" not in gaps, "industrial is covered"
-    assert "social" in gaps, "social is required on its own, even with industrial covered"
-    # a sports table has no dimensions: each of its uncovered families is a gap of its own (live EPL b0949248)
-    assert all(fams == [dim] for dim, fams in dfam.dimension_gaps("sports_league", []))

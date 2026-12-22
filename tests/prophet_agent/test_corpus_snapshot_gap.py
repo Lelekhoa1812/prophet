@@ -13,9 +13,9 @@ def _check(name: str, ok: bool = False) -> dict:
 
 
 def test_a_missing_snapshot_moves_the_report_check_aside_and_keeps_other_blocks():
-    found = [_check("deliverable_exists"), _check("driver_transmission")]
+    found = [_check("deliverable_exists"), _check("figures_grounded")]
     kept, unverifiable = split_snapshot_gap(found, {"sandbox_missing": ["run-1"]})
-    assert [c["name"] for c in kept] == ["driver_transmission"]
+    assert [c["name"] for c in kept] == ["figures_grounded"]
     assert unverifiable == ["deliverable_exists"]
 
 

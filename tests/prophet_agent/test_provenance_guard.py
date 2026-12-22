@@ -178,8 +178,12 @@ def test_values_passed_in_a_call_are_checked_the_same_way():
 def test_the_planner_prompt_forbids_representing_data_for_a_named_source():
     from prophet_agent import prompts
     planner = prompts.current("planner")
+    from pathlib import Path
+
+    from prophet_agent import skills
     text = planner.text.lower()
-    assert planner.version == "planner.v43"
-    assert "never generate, simulate" in text and "represent" in text
-    assert "not retrieved" in text
-    assert "provenance" in text and "origin" in text
+    book = (Path(skills.__file__).parent / "data_sources.md").read_text(encoding="utf-8").lower()
+    assert planner.version == "planner.v45"
+    assert "never generate, simulate" in text and "present them as a real source's data" in " ".join(text.split())
+    assert "say so and name what is missing" in " ".join(text.split())
+    assert "provenance" in book and "origin" in book

@@ -1856,7 +1856,7 @@ def _idle_note(idle: int, items: list[dict]) -> str:
     """After IDLE_CALLS calls with no new checklist item ticked, name the next item. Live (Beijing): about 35 profiling cells
     in a row, each re-checking the last, and the ledger and backtest never ran."""
     nxt = next((it["item"] for it in items if it.get("next")), None) or \
-        next((it["item"] for it in items if it.get("status") != "done"), None)
+        next((it["item"] for it in items if it.get("status") == "todo"), None)
     if not nxt and items and idle >= DONE_IDLE_CALLS:
         # Every item ticked and the run goes on (live retail round 9: 7 of 7, then calls until the budget ran out).
         return (f"Every checklist item is ticked and {idle} calls have passed since. Finish now with what is established; "
@@ -1876,7 +1876,7 @@ def _short_calls_note(cfg: "GoalConfig", history: list[dict], items: list[dict])
     if cfg.tool_budget is None:
         return ""
     left = cfg.tool_budget - _calls_used(history)
-    open_items = [it["item"] for it in items if it.get("status") != "done"]
+    open_items = [it["item"] for it in items if it.get("status") == "todo"]
     if not open_items or left > len(open_items) + SHORT_CALLS_SLACK:
         return ""
     return (f"Calls are short: {max(left, 0)} left in this part and {len(open_items)} checklist item(s) open. Spend them on "
@@ -2917,7 +2917,7 @@ def _status(ctx: Ctx, i: int, history: list[dict], items: list[dict], started: f
         ctx.store.append_event(ctx.mission_id, "mission.progress", {
             "step": i + 1, "tool_calls": _calls_used(history), "delegated_calls": _delegated_calls(history),
             "elapsed_s": round(time.time() - started, 1),
-            "checklist_done": done, "checklist_total": len(items), "next": nxt})
+            "checklist_done": done, "checklist_total": sum(1 for it in items if it["status"] != "optional"), "next": nxt})
     except Exception:
         pass
 
@@ -4859,7 +4859,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             if _wants_forecast(goal, plan_of_record):
                 items = contracts.progress(history, run_root=SANDBOX_ROOT, wants_files=bool(FILES_GOAL.search(goal)),
                                            external=_wants_outside(goal, plan_of_record), asks=bool(ASKED_TO_ASK.search(goal)))
-                left = [it["item"] for it in items if it.get("status") != "done"]
+                left = [it["item"] for it in items if it.get("status") == "todo"]
                 if left:
                     notes = [*notes, {"name": "checklist", "detail": "usual steps not seen in the evidence: " + "; ".join(left)}]
             advice = advice_block(notes)

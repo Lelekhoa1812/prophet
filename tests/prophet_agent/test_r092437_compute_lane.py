@@ -45,16 +45,3 @@ def test_a_brief_that_only_names_where_a_series_lives_is_not_refused():
     latest = {"agent_type": "researcher", "task": "Use the ABS labour force file (6202001.xlsx) to report the latest published "
                                                   "unemployment rate with its release date and URL"}
     assert "cannot compute" not in str(_run(latest))
-
-
-def test_no_harness_brief_is_refused():
-    goals = {"sports_league": "Research who can win the English Premier League in the 2026/27 season"}
-    for dom in ("commodity", "currency", "equity_index", "general", "labour_market", "policy_rate", "precious_metal",
-                "sports_league"):
-        goal = goals.get(dom, "Forecast the target")
-        plan = dfam.plan(goal, dom, 2026)
-        briefs = list(dfam.lane_briefs(goal, plan["families"], plan.get("benchmarks") or []))
-        briefs += [dfam.dimension_brief(goal, dom, d) for d, _ in dfam.dimension_gaps(dom, [])]
-        briefs.append(dfam.size_brief(goal, dom, dfam.family_keys(dom)))
-        for b in filter(None, briefs):
-            assert not lanes._computes_from_file(b), (dom, b.get("name"))

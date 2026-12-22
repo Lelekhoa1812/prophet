@@ -31,12 +31,6 @@ def test_a_size_the_cited_step_does_not_print_still_does_not_count():
     assert t["families_sized"] == [] and t["untraced_sizes"] == ["availability"]
 
 
-def test_the_league_remedy_names_the_simulation_output_not_a_policy_rule():
-    c = dq.check_transmission(_history(), GOAL)
-    assert not c["ok"] and "simulate_season" in c["detail"] and "availability adjustment" in c["detail"]
-    assert "policy rule" not in c["detail"]
-
-
 def test_a_band_only_scenario_is_refused_with_what_to_do_instead():
     # Round 20261212-054142 (SPX 1be29e39): shift_pct 0 with band_scale 1.3 was re-sent unchanged and the run ended stalled.
     import pytest
@@ -84,32 +78,3 @@ def test_a_stated_zero_count_of_xg_is_not_a_claim_of_use():
     assert pq.check_league_claims(ok, [sim]) is None
     bad = "- The ratings were fitted with expected goals and bookmaker prices."
     assert pq.check_league_claims(bad, [sim])["ok"] is False
-
-
-def _sizing_setup(monkeypatch, sized):
-    from prophet_agent.research import driver_families as dfam
-    from prophet_agent.runtime import driver_quality as dq, goal
-    from prophet_agent.runtime import prediction_quality as pq
-    monkeypatch.setattr(dfam, "dimension_gaps", lambda domain, researched: [])
-    monkeypatch.setattr(pq, "driver_state", lambda h, g, d=None: {"researched": ["valuation", "earnings", "geopolitics",
-                                                                                 "volatility"]})
-    monkeypatch.setattr(dq, "transmission", lambda h, g="": {"families_sized": sized, "need": {"sized": 3, "countered": 2}})
-    tools = {t: object() for t in ("driver_map", "web_research", "web_search", "web_fetch")}
-    history = [{"kind": "tool", "tool": "web_fetch", "result": {"ok": True}} for _ in range(goal.DIMENSION_AFTER_CALLS)]
-    return goal, tools, history
-
-
-def test_a_sizing_researcher_is_sent_once_when_too_few_families_are_sized(monkeypatch):
-    # Round 20261212-084019 (SPX 2c365f82): 2 of 3 families sized, the lead tried to finish five times and ended partial.
-    goal, tools, history = _sizing_setup(monkeypatch, ["volatility"])
-    step = goal._sizing_step("S&P 500 monthly forecast, next 2 years", history, tools)
-    assert step["action"] == "delegate" and step["auto"] == "sizing" and "driver_map" in step["tools"]
-    assert "earnings" in step["task"] and "geopolitics" in step["task"] and "magnitude" in step["task"]
-    assert "volatility" not in step["rationale"].split("sizes of ")[1]
-    history.append({"kind": "subagent", "auto": "sizing", "evidence": []})
-    assert goal._sizing_step("S&P 500 monthly forecast, next 2 years", history, tools) is None
-
-
-def test_no_sizing_researcher_when_enough_families_are_sized(monkeypatch):
-    goal, tools, history = _sizing_setup(monkeypatch, ["volatility", "valuation", "earnings"])
-    assert goal._sizing_step("S&P 500 monthly forecast, next 2 years", history, tools) is None

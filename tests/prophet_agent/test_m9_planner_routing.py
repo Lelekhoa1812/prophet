@@ -11,109 +11,87 @@ from prophet_agent import prompts
 
 
 def _text() -> str:
-    return " ".join(prompts.current("planner").text.split())
+    """Everything the lead can read about its craft: the core prompt and the playbooks it loads when it needs them. Since
+    planner.v45 (2026-12-22) the source, forecast and league detail lives in the playbooks, not in every step's prompt."""
+    from pathlib import Path
+
+    from prophet_agent import skills
+    books = [p.read_text(encoding="utf-8") for p in sorted(Path(skills.__file__).parent.glob("*.md"))]
+    return " ".join(" ".join([prompts.current("planner").text, *books]).split())
 
 
-def test_planner_v27_is_the_current_planner_and_keeps_its_rules():
+def test_the_core_prompt_is_short_and_keeps_the_honesty_rules():
     planner = prompts.current("planner")
-    assert planner.version == "planner.v43"
-    assert "never generate, simulate" in planner.text.lower() and "A. The operating procedure" in planner.text
+    assert planner.version == "planner.v45"
+    assert "never generate, simulate" in planner.text.lower() and "Never type a figure from memory" in " ".join(planner.text.split())
+    assert len(planner.text) < 12_000 and "http" not in planner.text, "series codes and addresses belong in a playbook"
 
 
-def test_daily_prices_are_routed_to_the_price_tool_with_the_clock_rule():
+def test_every_playbook_the_core_names_exists():
+    import re
+    from pathlib import Path
+
+    from prophet_agent import skills
+    named = set(re.findall(r"^\s+- `([a-z_]+)`:", prompts.current("planner").text, re.M))
+    have = {p.stem for p in Path(skills.__file__).parent.glob("*.md")}
+    assert len(named) >= 6 and named <= have, named - have
+
+
+def test_prices_statistics_tables_and_pages_each_have_a_named_route():
     text = _text()
-    assert "Daily prices for a ticker or index: call download_market_prices with symbol, start and end" in text
-    assert "a data end is never later than it" in text
+    for fact in ("download_market_prices with symbol, start and end", "End no later than today", "extract_page_tables lists the tables",
+                 "extract_page_charts reads the data embedded in a chart", "Set `render` for a page whose text needs JavaScript",
+                 "Never save one entity's data under another's name", "do not try to pass a login, a paywall or a bot check",
+                 "Call search_open_data first", "Look a code up, never guess it", "`ilostat_sdmx`"):
+        assert fact in text, fact
 
 
-def test_tables_and_charts_on_a_page_have_their_own_tools():
+def test_a_league_has_its_own_route():
     text = _text()
-    assert "call download_web_data on the page URL" in text and "`table` argument" in text
-    assert "extract_page_tables when you need to choose the table" in text
-    assert "extract_page_charts reads the chart's embedded data" in text
+    for fact in ("simulate_season with sport `football`, or `win_loss` where there are no draws", "Never add ranges across teams",
+                 "https://fixturedownload.com/download/epl-2026-GMTStandardTime.csv", "Compare the last match date with today",
+                 "`history` the earlier seasons only", "table_kind league, and expected_rows"):
+        assert fact in text, fact
 
 
-def test_javascript_pages_are_rendered_and_entities_keep_their_names():
-    text = _text()
-    assert "web_fetch with render true" in text
-    assert "Never save one entity's data under another entity's name" in text
-
-
-def test_blocked_interstitials_are_not_refetched():
-    text = _text()
-    assert "adblock, cookie consent, bot check, CAPTCHA, login wall" in text
-    assert "Do not refetch it, and do not try to pass it" in text
-
-
-def test_v28_routes_leagues_pdfs_cached_pages_and_indexes():
-    """Batch 2 (2026-11-26): the planner is told the tools that now exist for these sources."""
-    text = _text()
-    assert "call simulate_season (sport football, or win_loss for no draws)" in text
-    assert "never add ranges across teams" in text
-    assert "download_web_data on the PDF URL" in text and "find_in_page searches it" in text
-    assert "download_open_data with source `fred` (SP500" in text
-    assert "table_kind league and expected_rows" in text
-    assert "never offer invented, simulated or approximate numbers as an option" in text
-
-
-def test_every_tool_v28_names_is_registered():
+def test_every_tool_the_playbooks_name_is_registered():
     from prophet_agent.tools import default_tools
     from prophet_agent.tools.opendata_tools import OpenDataContext
     names = set(default_tools(opendata=OpenDataContext(store=None, attach=None)))
     for tool in ("simulate_season", "find_in_page", "download_web_data", "download_market_prices", "download_open_data",
-                 "extract_page_charts", "state_table_claim", "validate_table", "backtest_series"):
+                 "extract_page_charts", "extract_text_figures", "state_table_claim", "validate_table", "backtest_series",
+                 "control_lab", "calibrate_intervals", "panel_backtest", "forecast_report", "scenario_forecast", "driver_scan"):
         assert tool in names, tool
 
 
-def test_v29_routes_fred_full_season_results_and_copied_figures():
-    """Panel round 2 (2026-11-26): CPI asked for an unknown source "fred"; EPL read a football.json that stopped on 20
-    September; EPL passed the current season as history; NBA retyped standings that disagreed with the downloaded table."""
+def test_the_codes_in_the_data_playbook_build_a_real_address():
     from prophet_agent.opendata import sources
     text = _text()
-    assert "download_open_data with source `fred` and params {\"id\": code}" in text and "CPIAUCSL" in text
-    assert sources.get("fred").licence_key == "fred"
-    assert "https://fixturedownload.com/download/epl-2026-GMTStandardTime.csv" in text
-    assert "compare its last match date with today and prefer the fuller file" in text
-    assert "`history` names earlier seasons' files only, never the current season's file" in text
-    assert "or with `source` {run_id, file} for a results file a sandbox run wrote" in text
-    assert "copied from a tool result, not typed from memory" in text
-
-
-def test_v30_gives_sdmx_keys_without_guessing():
-    """Panel AUUNEMP (2026-11-26): the model wrote an ABS key as "M.1.1.1..." until it was cut off, four times."""
-    from prophet_agent.opendata import sources
-    text = _text()
-    assert "never build one by repeating a code" in text
+    assert sources.get("fred").licence_key == "fred" and "CPIAUCSL" in text
     assert "flow ABS,LF,1.0.0, key M13.3.1599.20.AUS.M" in text
     url = sources.build_url("abs_sdmx", {"flow": "ABS,LF,1.0.0", "key": "M13.3.1599.20.AUS.M"})
     assert url.endswith("/ABS,LF,1.0.0/M13.3.1599.20.AUS.M?format=csv")
 
 
-def test_planner_v36_checks_the_published_grain_and_looks_codes_up():
-    from prophet_agent.prompts import current
-    text = current("planner").text
-    assert "search_open_data" in text and "ilostat_sdmx" in text
-    assert "never guessed" in text
-    assert "An unpublished grain is never answered by interpolating" in text
-    assert "a long gap is interpolated" not in text
+def test_a_coarser_grain_is_used_and_said_never_interpolated():
+    text = _text()
+    assert "If the source is published at a coarser grain, forecast at that grain and say so" in text
+    assert "never an invented series" in text
 
 
-def test_composer_v8_gives_hypotheses_and_the_published_grain_a_place_in_the_answer():
-    from prophet_agent.prompts import current
-    text = current("composer").text
-    assert current("composer").version == "composer.v13"
-    assert 'stage "hypothesis"' in text and "confirmed, refuted or not tested" in text
-    assert "published at another grain" in text and "snapshot date" in text
+def test_the_composer_keeps_tested_read_and_inferred_apart():
+    text = " ".join(prompts.current("composer").text.split())
+    assert prompts.current("composer").version == "composer.v14"
+    assert '"Tested" is only for something the analysis tested' in text
+    assert "a coarser published grain" in text and "an archived source" in text
 
 
-def test_planner_v37_names_mean_reversion_and_asks_for_the_season():
-    """Owner, 2026-11-27 ("look too flat"): the VN quarterly chart was drawn flat over a seasonal history."""
-    text = prompts.current("planner").text
+def test_direction_is_looked_for_before_a_level():
+    text = _text()
     assert "mean reversion" in text and "Pass `season`" in text
 
 
-def test_planner_v38_offers_research_lanes_scaled_to_the_question():
-    """Owner, 2026-11-27: up to 50 research lanes, each with its own loop and context, talking on a board."""
+def test_the_size_of_a_fan_out_follows_the_question():
     text = _text()
-    assert "lanes (a fan-out of 2 to 50 research lanes)" in text
-    assert "a single fact needs no lanes" in text and "research board" in text
+    assert "lanes (2 to 50 researchers at once, sharing a board)" in text
+    assert "The size of the fan-out follows the question" in text

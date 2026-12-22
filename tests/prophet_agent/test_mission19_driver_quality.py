@@ -31,7 +31,7 @@ GOLD = "gold_9fd7fbd6"
 def test_gold_9fd7fbd6_won_claims_contradict_the_stored_scan_and_are_rewritten_to_it():
     h, text = hist(GOLD), "\n".join(lines(GOLD))
     c = dq.check_driver_test_claims(text, h)
-    assert not c["ok"] and c["severity"] == "block"
+    assert not c["ok"] and c["severity"] == "note"
     assert "DFII10" in c["detail"] and "no evidence" in c["detail"] and "DTWEXBGS" in c["detail"] and "harmful" in c["detail"]
     fixed = dq.fix_driver_test_claims(text, h)
     assert "Won: MASE gain 0.12" not in fixed and "correlation –0.31" not in fixed
@@ -146,23 +146,12 @@ def test_not_retrieved_records_of_368e2665_are_gaps_not_research():
     assert not dq.is_quantified_finding(F("activity", "GDP grew 0.5%"))     # no date: a figure with no date is not a reading
 
 
-def test_depth_gaps_need_four_quantified_families_and_one_dated_political_or_geopolitical_driver():
-    gaps = dq.depth_gaps("policy_rate", {"inflation", "labour_market"}, ["inflation", "labour_market"])
-    assert any("2 of 4" in g for g in gaps) and any("political or geopolitical" in g for g in gaps)
-    assert dq.depth_gaps("policy_rate", {"inflation", "labour_market", "activity", "geopolitics"}, []) == []
-    assert dq.depth_gaps("policy_rate", {"inflation", "labour_market", "activity", "policy_uncertainty"}, []) == []
-    sports = dq.depth_gaps("sports_league", {"multi_season_strength", "market_prices"}, [])
-    assert any("2 of 3" in g for g in sports) and not any("political" in g for g in sports)
-
-
 def test_dimension_of_reads_other_family_names():
     assert dfam.dimension_of("other:geopolitical_risk") == "geopolitical"
     assert dfam.dimension_of("other:trade_commodities") == "industrial"
     assert dfam.dimension_of("other:global_spillovers") == "economic"
     assert dfam.dimension_of("policy_uncertainty") == "political" and dfam.dimension_of("regulation_finance") == "political"
     assert "regulation_finance" in dfam.family_keys("sports_league")
-    # the earlier gate still names a missing dimension
-    assert dfam.dimension_gaps("policy_rate", ["inflation", "activity"])[0][0] == "political"
 
 
 def test_a_pass_with_unretrieved_families_no_longer_counts_them_as_researched():
@@ -180,10 +169,8 @@ def test_a_pass_with_unretrieved_families_no_longer_counts_them_as_researched():
     pack = {"kind": "tool", "tool": "forecast_report", "args": {}, "result": {"ok": True, "files": ["out/f.png (1 KB)"],
                                                                               "forecast": {"point": [1.0, 2.0]}},
             "full": {"forecast": {"point": [1.0, 2.0], "quantiles": {"0.1": [0.0, 1.0], "0.9": [2.0, 3.0]}}}}
-    c = pq.check_fundamentals(src + [pack, rec], "RBA cash rate forecast for the next 5 years")
-    assert not c["ok"]
-    assert "researched with traced evidence: 4 of 5" in c["detail"]
-    assert "political or geopolitical driver with a dated figure" in c["detail"]
+    state = pq.driver_state(src + [pack, rec], "RBA cash rate forecast for the next 5 years")
+    assert set(state["researched"]) == {"monetary_policy", "inflation", "labour_market", "activity"}
 
 
 # ------------------------------------------------------------------------------------------------------- scenarios
@@ -193,7 +180,7 @@ def test_scenario_depth_counts_judgement_probabilities_without_an_outside_view()
     assert d["n"] == 3 and d["sources"] == {"market": 0, "model": 1, "judgement": 2}
     assert len(d["judgement_without_base_rate"]) == 2
     c = dq.check_scenario_depth(h)
-    assert not c["ok"] and c["severity"] == "warn" and "2 of 3" in c["detail"]
+    assert not c["ok"] and c["severity"] == "note" and "2 of 3" in c["detail"]
     h2 = copy.deepcopy(h)
     for s in h2[-1]["args"]["scenarios"]:
         if s["probability_source"] == "judgement":
@@ -245,9 +232,9 @@ def test_the_new_checks_are_in_the_prediction_checks_and_the_mechanical_fixes():
 
 def test_the_composer_prompt_asks_for_the_validity_fields():
     from prophet_agent import prompts
-    text = prompts.current("composer").text
-    assert prompts.current("composer").version == "composer.v13"
-    for phrase in ("stored driver scan", "outside view before a judgement", "what would change the view", "percentile and regime"):
+    text = " ".join(prompts.current("composer").text.split())
+    assert prompts.current("composer").version == "composer.v14"
+    for phrase in ("whether its effect was tested", "whether it comes from a market, a model or judgement", "what would change the view"):
         assert phrase in text, phrase
 
 
@@ -256,9 +243,9 @@ def test_driver_map_keeps_the_optional_validity_fields():
     got = ft._findings([{"family": "inflation", "signal": "trimmed mean 3.8% Sep 2026", "kind": "researched", "direction": "up",
                          "effect": "keeps the bank restrictive", "evidence": "https://www.rba.gov.au/x",
                          "magnitude": "+0.25 pp per 0.5 pp of trimmed mean", "lag": "2 quarters",
-                         "counter": "wages 3.5% below 4%", "trigger": "ABS CPI 2027-01-28 below 3.5%"}], "policy_rate")
+                         "counter": "wages 3.5% below 4%", "trigger": "ABS CPI 2027-01-28 below 3.5%"}])
     assert got[0]["lag"] == "2 quarters" and got[0]["trigger"].startswith("ABS CPI")
-    plain = ft._findings([{"family": "inflation", "signal": "s", "kind": "researched", "evidence": "https://www.rba.gov.au/x"}], "policy_rate")
+    plain = ft._findings([{"family": "inflation", "signal": "s", "kind": "researched", "evidence": "https://www.rba.gov.au/x"}])
     assert set(plain[0]) == {"family", "signal", "kind", "direction", "effect", "evidence"}
 
 

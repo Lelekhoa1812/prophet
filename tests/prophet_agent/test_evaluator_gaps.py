@@ -41,11 +41,10 @@ def test_a_refusal_without_gaps_or_a_met_verdict_is_left_alone():
         assert goal.drop_settled_gaps(v, {"figures"}) == (v, [])
 
 
-def test_v17_prompt_explains_gaps_and_v16_stays_current_until_its_replay():
+def test_v17_prompt_explains_gaps():
     text = prompts.load("evaluator.v17").text
     assert "Gaps." in text and "refers_to" in text and "Settled by the checks" in text
-    assert prompts.CURRENT["evaluator"] == "evaluator.v16"
-    assert goal.evaluator_names_gaps("evaluator.v17") and not goal.evaluator_names_gaps()
+    assert goal.evaluator_names_gaps("evaluator.v17")
 
 
 def test_settled_facts_is_the_formatted_settled_checks(monkeypatch):

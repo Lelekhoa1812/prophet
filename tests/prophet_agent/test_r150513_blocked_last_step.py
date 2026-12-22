@@ -14,7 +14,6 @@ def _brain(n_finishes=3):
 
 
 def test_a_check_blocking_the_last_step_of_a_part_is_a_checkpoint(store, monkeypatch):
-    monkeypatch.setattr("prophet_agent.runtime.prediction_quality.check_fundamentals", lambda *a, **k: None)   # its own tests
     for steps in range(3, 8):
         _, out = run(store, goal_program("forecast", _gate_tools(), _brain(steps), GoalConfig(max_iterations=steps)))
         res = out["result"]
@@ -26,7 +25,6 @@ def test_a_check_blocking_the_last_step_of_a_part_is_a_checkpoint(store, monkeyp
 
 
 def test_a_person_who_asked_to_finish_now_still_gets_the_partial_answer(store, monkeypatch):
-    monkeypatch.setattr("prophet_agent.runtime.prediction_quality.check_fundamentals", lambda *a, **k: None)
     _, out = run(store, goal_program("forecast", _gate_tools(), _brain(12),
                                      replace(GoalConfig(max_iterations=14), finish_now=True)))
     assert out["result"]["status"] == "partial"           # never a checkpoint: the person chose to stop here

@@ -24,24 +24,24 @@ def test_domains_are_read_from_the_goal(goal, domain):
     assert dfam.detect(goal) == domain
 
 
-def test_plan_fills_queries_for_the_place_and_names_minimums():
+def test_plan_fills_queries_for_the_place_and_sets_no_quota():
     p = _driver_map({"action": "plan", "target": "Vietnam unemployment rate, next 2 years"}, "k")
     assert p["domain"] == "labour_market" and p["place"] == "Vietnam"
     assert any("Vietnam" in q for f in p["families"] for q in f["queries"])
-    assert p["minimum"]["tested"] == 2 and "geopolitics" in [f["family"] for f in p["families"]]
+    assert "minimum" not in p and "geopolitics" in [f["family"] for f in p["families"]]
 
 
-def test_record_refuses_findings_without_evidence_or_with_an_unknown_family():
+def test_record_refuses_findings_without_evidence_and_keeps_any_factor_name():
     base = {"action": "record", "target": "RBA cash rate"}
     with pytest.raises(ValueError, match="evidence"):
         _driver_map({**base, "findings": [{"family": "inflation", "signal": "CPI 3%", "kind": "researched",
                                            "evidence": ""}]}, "k")
-    # Round 232627: an unknown family is kept as other:<name>, and one that extends a known key is that key.
+    # 2026-12-22: the lead names its own factors, so a name outside the catalogue is stored as it was given.
     out = _driver_map({**base, "findings": [{"family": "astrology", "signal": "x", "kind": "researched",
                                              "evidence": "https://a.example/x"},
                                             {"family": "inflation_wages", "signal": "WPI 3.4%", "kind": "researched",
                                              "evidence": "https://a.example/y"}]}, "k")
-    assert [f["family"] for f in out["findings"]] == ["other:astrology", "inflation"]
+    assert [f["family"] for f in out["findings"]] == ["astrology", "inflation_wages"]
 
 
 def test_scenarios_shift_the_distribution_by_their_probability():
@@ -174,15 +174,6 @@ def test_club_adjustments_move_the_remaining_matches_and_outright_prices_are_com
     assert out["left_out"] == ["title: Spurs"] and "Arsenal" in out["market"]["title"] and "left out" in out["note"]
 
 
-def test_plan_gives_ready_lane_briefs_that_cover_every_family_once():
-    p = dfam.plan("Forecast the RBA cash rate target over the next 5 years")
-    lanes = p["lanes"]
-    covered = [f["family"] for f in p["families"] if sum(f["family"] + ":" in ln["task"] for ln in lanes) == 1]
-    assert covered == [f["family"] for f in p["families"]]
-    assert all(len(ln["name"].split()) <= 4 and ln["deliverable"] and ln["agent_type"] == "researcher" for ln in lanes)
-    assert "market pricing" in lanes[-1]["task"] and "The other lanes cover" in lanes[0]["task"]
-
-
 def test_record_draws_the_map_when_benchmark_values_hold_two_dollar_amounts():
     """Round 20261202-095821 (GOLD): "$4,650/oz by end-2027; $5,600/oz by end-2028" was read as mathtext (ParseException), so the
     driver map was never built and the answer finished for want of one."""
@@ -210,20 +201,6 @@ def test_a_shift_written_as_signed_text_is_a_number_and_a_placeholder_is_not():
     with pytest.raises(ValueError, match="must be a number"):
         sc.validate([{"name": "a", "probability": 0.2, "shift_pct": "<signed per cent>", "start": 1,
                       "evidence": "recession_probability step 8"}], 12, None)
-
-
-def test_the_scenario_hint_leaves_the_shift_empty_not_as_text():
-    import json
-    from prophet_agent.runtime import prediction_quality as pq
-    flat = [{"kind": "tool", "tool": "forecast_report", "result": {"ok": True, "run_id": "r1"}},
-            {"kind": "tool", "tool": "driver_map", "args": {"action": "record", "scenarios": [
-                {"name": "Recession", "probability": 0.1, "probability_source": "model", "evidence": "recession_probability step 5",
-                 "impact": "-10%"}]}, "result": {"ok": True}}]
-    text = pq._scenario_skeleton(flat)
-    assert text, "a recorded scenario and a pack give the next call"
-    body = json.loads(text.split("scenario_forecast ", 1)[1].split(" (shift_pct", 1)[0])
-    assert body["scenarios"][0]["shift_pct"] is None
-    assert "signed number" in text
 
 
 def test_the_map_reads_a_scenarios_impact_from_its_shift_when_none_is_given():

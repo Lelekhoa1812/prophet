@@ -60,7 +60,7 @@ def _strict_dimension(key):
 @pytest.mark.parametrize("domain", [n for n in d.DOMAINS if n != "sports_league"])
 def test_every_non_sports_domain_has_a_family_for_every_dimension(domain):
     have = {_strict_dimension(f["key"]) for f in d.DOMAINS[domain]["families"]}
-    assert not [x for x in d.REQUIRED_DIMENSIONS if x not in have]
+    assert not [x for x in ("economic", "political", "geopolitical", "industrial", "social") if x not in have]
 
 
 MACRO = ("single_stock", "policy_rate", "labour_market", "inflation", "growth", "housing", "equity_index", "currency", "general")
@@ -80,9 +80,9 @@ def test_macro_domains_research_society_not_only_sentiment(domain):
 @pytest.mark.parametrize("domain", ["inflation", "growth", "bond_yield", "housing", "crypto", "single_stock"])
 def test_new_domain_is_complete(domain):
     spec = d.DOMAINS[domain]
-    assert len(spec["families"]) >= 8 and spec["benchmarks"] and spec["minimum"]["researched"] >= 5
+    assert len(spec["families"]) >= 8 and spec["benchmarks"]
     p = d.plan("Forecast " + domain, domain)
-    assert p["lanes"] and all(f["queries"] for f in p["families"])
+    assert "lanes" not in p and "minimum" not in p and all(f["queries"] for f in p["families"])
 
 
 @pytest.mark.parametrize("goal", [

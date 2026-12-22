@@ -138,17 +138,6 @@ def test_a_source_reference_column_label_is_not_a_figure():
     assert "4,105" in " ".join(grounding.figures(text))
 
 
-def test_the_missing_scenarios_item_carries_the_call_to_make():
-    from prophet_agent.runtime import prediction_quality as pq
-    flat = [{"kind": "tool", "tool": "forecast_report", "result": {"run_id": "a" * 32, "forecast": {}}},
-            {"kind": "tool", "tool": "driver_map", "args": {"action": "record", "scenarios": [
-                {"name": "US recession", "probability": 0.109, "probability_source": "model", "evidence": "recession_probability step 5"}]},
-             "result": {}}]
-    out = pq._scenario_skeleton(flat)
-    assert "scenario_forecast" in out and "a" * 32 in out and "0.109" in out and "recession_probability step 5" in out
-    assert pq._scenario_skeleton([]) == ""
-
-
 def test_the_complement_of_a_printed_probability_is_not_a_new_figure():
     from prophet_agent.runtime import grounding
     hist = [{"kind": "tool", "tool": "scenario_forecast", "result": {"base_case_probability": 0.39}}]

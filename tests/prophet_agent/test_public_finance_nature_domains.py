@@ -30,9 +30,9 @@ def test_routed_to(goal, domain):
 def test_domain_is_complete_and_covers_all_five_dimensions(domain):
     spec = d.DOMAINS[domain]
     assert len(spec["families"]) >= 8 and spec["benchmarks"]
-    assert set(d.REQUIRED_DIMENSIONS) <= {d.dimension_of(f["key"]) for f in spec["families"]}
+    assert set(("economic", "political", "geopolitical", "industrial", "social")) <= {d.dimension_of(f["key"]) for f in spec["families"]}
     p = d.plan("Forecast " + domain, domain)
-    assert p["lanes"] and all(f["queries"] for f in p["families"])
+    assert "lanes" not in p and "minimum" not in p and all(f["queries"] for f in p["families"])
 
 
 def test_a_weather_or_epidemic_goal_is_not_researched_through_a_central_bank():

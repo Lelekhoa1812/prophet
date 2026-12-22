@@ -46,23 +46,17 @@ def test_every_family_has_an_explicit_dimension_except_a_leagues_own():
     assert not missing, missing
 
 
-def test_every_family_is_in_the_dimension_table_the_gate_reads():
-    # 2026-12-22: business_ops' regulation_policy passed the word-match check above ("regulat") but was not in DIMENSION, which
-    # dimension_gaps reads with no fallback, so a business goal was never asked for its political dimension.
+def test_every_family_is_in_the_dimension_table():
+    # 2026-12-22: business_ops' regulation_policy passed the word-match check above ("regulat") but was not in DIMENSION.
     missing = {(n, f["key"]) for n, s in d.DOMAINS.items() for f in s["families"]
                if f["key"] not in d.DIMENSION and f["key"] not in LEAGUE_KEYS}
     assert not missing, missing
 
 
-def test_a_business_goal_with_no_political_reading_has_a_political_gap():
-    gaps = dict(d.dimension_gaps("business_ops", ["demand_drivers", "capacity_supply", "geopolitics", "customer_behaviour"]))
-    assert gaps.get("political") == ["regulation_policy"]
-
-
 def test_every_domain_but_a_league_covers_the_five_dimensions():
     for n, s in d.DOMAINS.items():
         if n != "sports_league":
-            assert set(d.REQUIRED_DIMENSIONS) <= {d.dimension_of(f["key"]) for f in s["families"]}, n
+            assert set(("economic", "political", "geopolitical", "industrial", "social")) <= {d.dimension_of(f["key"]) for f in s["families"]}, n
 
 
 def test_family_keys_are_unique_inside_a_domain():
@@ -86,7 +80,7 @@ def test_a_goal_naming_two_domains_researches_both(goal, primary, secondary):
     assert 1 <= len(added) <= 8
     assert len({f["family"] for f in p["families"]}) == len(p["families"])
     assert all(f["queries"] for f in p["families"])
-    assert p["minimum"] == d.DOMAINS[primary]["minimum"]
+    assert "minimum" not in p, "the catalogue is ideas, not a quota"
 
 
 def test_a_goal_naming_one_domain_is_unchanged_and_an_explicit_domain_is_not_widened():
@@ -121,14 +115,7 @@ def test_recording_a_family_of_the_second_domain_keeps_its_own_key_and_dimension
     out = _driver_map({"action": "record", "target": goal, "findings": [
         {"family": extra[0], "signal": "x", "kind": "researched", "direction": "up", "effect": "y", "evidence": "https://a.example/x"}]}, "k")
     assert out["findings"][0]["family"] == extra[0], out["findings"][0]["family"]
-    # an explicit domain does not widen what is accepted
+    # any factor name is accepted, whatever the domain (2026-12-22)
     out = _driver_map({"action": "record", "target": goal, "domain": "policy_rate", "findings": [
         {"family": extra[0], "signal": "x", "kind": "researched", "direction": "up", "effect": "y", "evidence": "https://a.example/x"}]}, "k")
-    assert out["findings"][0]["family"] == "other:" + extra[0]
-
-
-def test_the_domains_added_since_the_first_hints_have_their_own_size_hint():
-    from prophet_agent.runtime import driver_quality as q
-    added = {"election", "tournament_sport", "awards", "nature_health", "business_ops", "public_finance"}
-    assert added <= set(q._SIZE_HINT), sorted(added - set(q._SIZE_HINT))
-    assert all("counter" in q._SIZE_HINT[n] for n in added), "every hint names the counter reading"
+    assert out["findings"][0]["family"] == extra[0]

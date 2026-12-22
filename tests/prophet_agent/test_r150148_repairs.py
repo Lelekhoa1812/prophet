@@ -98,9 +98,9 @@ def test_d_market_sentence_is_written_from_stored_figures():
 
 
 def test_e_evaluator_accepts_rounding_and_counts_the_horizon_from_today():
-    text = current("evaluator").text
-    assert current("evaluator").version in ("evaluator.v15", "evaluator.v16")   # v16 keeps both rules
-    assert "Rounding." in text and "2.877" in text and "25 steps" in text
+    text = " ".join(current("evaluator").text.split())
+    assert "A rounded figure that rounds to the stored value is right" in text
+    assert "it reaches the end of the period asked for, counted from today" in text
 
 
 # ---------------------------------------------------------------- F: the cash rate's current month

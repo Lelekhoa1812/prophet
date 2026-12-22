@@ -251,36 +251,6 @@ def _research_tools():
     return {n: object() for n in names}
 
 
-def test_a_researcher_that_recorded_nothing_is_offered_only_recording_tools_near_its_end():
-    from prophet_agent.runtime import goal as g
-    reads = [{"kind": "tool", "tool": "web_research", "args": {}, "result": {}} for _ in range(6)]
-    cfg = _cfg(20)
-    tools, note = g._record_focus(reads, _research_tools(), cfg, 5)
-    assert note == "" and "web_research" in tools                     # early on, nothing changes
-    tools, note = g._record_focus(reads, _research_tools(), cfg, cfg.end - 3)
-    assert set(tools) <= set(g.RECORD_TOOLS) and "driver_map" in tools and note.startswith("Record now: 3 steps")
-    refused = reads + [{"kind": "evaluation", "verdict": "not_met"}]
-    assert "web_fetch" not in g._record_focus(refused, _research_tools(), cfg, 5)[0]     # a refused finish narrows at once
-    recorded = reads + [{"kind": "tool", "tool": "driver_map", "args": {"action": "record"}, "result": {"ok": True}}]
-    assert "web_research" in g._record_focus(recorded, _research_tools(), cfg, cfg.end - 1)[0]
-    seeded = [{**h, "seeded": True} for h in refused]                  # the lead's history seeded in does not count
-    assert "web_research" in g._record_focus(seeded, _research_tools(), cfg, 5)[0]
-
-
-def test_a_retry_researcher_gets_no_search_or_fetch_tool():
-    from prophet_agent.runtime import goal as g
-    from prophet_agent.research import driver_families as dfam
-    goal = "Find the S&P 500 index from public sources and forecast it month by month over the next 2 years"
-    tools = {n: object() for n in (*dfam.DIMENSION_TOOLS, "read_observation", "sandbox_python")}
-    calls = [{"kind": "tool", "tool": "official_series", "args": {}, "result": {}} for _ in range(g.DIMENSION_AFTER_CALLS)]
-    first = g._dimension_step(goal, calls, tools, set())
-    assert first and "web_research" in first["tools"]
-    lane = {"kind": "subagent", "auto": first["auto"], "evidence": []}          # it recorded nothing
-    retry = g._dimension_step(goal, calls + [lane], tools, set())
-    assert retry["auto"] == first["auto"] + "#retry"
-    assert not set(retry["tools"]) & set(g.FETCH_TOOLS) and {"driver_map", "read_observation"} <= set(retry["tools"])
-
-
 def test_driver_scan_lines_carry_the_last_value_and_a_halved_horizon():
     import importlib
     dst = importlib.import_module("prophet_agent.tools.driver_scan_tool")
@@ -329,28 +299,6 @@ def test_a_refitted_scenario_keeps_what_was_stated():
     assert '"stated_probability": s["stated_probability"]' in src
 
 
-def test_uncovered_dimensions_start_together_each_with_its_own_tag():
-    from prophet_agent.runtime import goal as g
-    from prophet_agent.research import driver_families as dfam
-    goal = "Find the S&P 500 index from public sources and forecast it month by month over the next 2 years"
-    tools = {n: object() for n in (*dfam.DIMENSION_TOOLS, "read_observation", "sandbox_python")}
-    calls = [{"kind": "tool", "tool": "official_series", "args": {}, "result": {}} for _ in range(g.DIMENSION_AFTER_CALLS)]
-    plan = g._dimension_step(goal, calls, tools, set())
-    assert plan["action"] == "delegate" and len(plan["tasks"]) == g.DIMENSION_PARALLEL
-    autos = [t["auto"] for t in plan["tasks"]]
-    assert len(set(autos)) == len(autos) and all(a.startswith("dimension:") for a in autos) and plan["auto"] == autos[0]
-    specs = g._specs(plan)
-    assert len(specs) == len(autos) and all(sp["agent_type"] == "researcher" and "driver_map" in sp["tools"] for sp in specs)
-    delegated = [{"kind": "subagent", "agent_id": f"a{k}"} for k in range(len(autos))] + [{"kind": "delegate"}]
-    g._tag_auto(delegated, plan)
-    assert [d.get("auto") for d in delegated[:-1]] == autos and "auto" not in delegated[-1]
-    # after that step the dimensions are sent; the next gaps start, not the same ones again
-    sent = [{"kind": "subagent", "auto": a, "evidence": [{"kind": "tool", "tool": "driver_map",
-                                                         "args": {"action": "record"}, "result": {"ok": True}}]} for a in autos]
-    nxt = g._dimension_step(goal, calls + sent, tools, set())
-    assert nxt is None or not set(t["auto"] for t in nxt.get("tasks", [nxt])) & set(autos)
-
-
 def test_the_dead_host_count_is_exact_when_researchers_fetch_side_by_side():
     from concurrent.futures import ThreadPoolExecutor
     import pytest
@@ -380,28 +328,6 @@ def test_a_per_cent_bound_on_probability_mass_is_not_a_withheld_total():
         assert grounding.claimed_totals(line) == [], line
     assert grounding.claimed_totals("Total demand over the horizon is 4,820 units.")      # a real total is still claimed
 
-
-def test_driver_transmission_names_the_numbers_and_evidence_it_could_not_trace():
-    from prophet_agent.runtime import driver_quality as dq
-    t = {"untraced_sizes": ["commodities_energy"],
-         "untraced_detail": [{"family": "commodities_energy", "numbers": ["0.25", "0.5"],
-                              "evidence": "sub-agent a16 report, source S115"}]}
-    text = dq._untraced_text(t)
-    assert "commodities_energy" in text and "0.25, 0.5 is not in the text of 'sub-agent a16 report, source S115'" in text
-    assert "URL or step" in text
-    assert dq._untraced_text({"untraced_sizes": ["a", "b"]}) == "a, b"       # records without detail keep the old wording
-
-
-
-def test_a_magnitude_with_no_figure_is_named_as_unsized_not_untraced():
-    """Round 20261210-234611 (AURATE): "Not quantified in source" read back as "no figure is not in the text of ..."."""
-    from prophet_agent.runtime import driver_quality as dq
-    t = {"untraced_sizes": ["commodities_energy"],
-         "untraced_detail": [{"family": "commodities_energy", "numbers": [], "size": "Not quantified in source",
-                              "evidence": "https://www.rba.gov.au/publications/smp/2026/nov/"}]}
-    text = dq._untraced_text(t)
-    assert "no figure is not in the text" not in text
-    assert "magnitude 'Not quantified in source' gives no figure" in text and "size another family" in text
 
 def test_the_end_of_horizon_range_is_replaced_not_the_first_step_range(monkeypatch):
     from prophet_agent.runtime import prediction_quality as pq
@@ -473,13 +399,6 @@ def test_a_series_length_in_years_is_a_difference_of_two_stored_dates():
     assert "155" not in grounding.unverified("The series is non-stationary, trending upward over 155 years.", hist, "g")
     assert "99" in grounding.unverified("The series is non-stationary, trending upward over 99 years.", hist, "g")
     assert "155" in grounding.unverified("The series is non-stationary, trending upward over 155 years.", [], "g")
-
-
-def test_a_dimension_researcher_is_told_how_many_files_it_may_download():
-    """Round 20261210-085241 (SPX): one researcher took five of the mission's ten files; the lead's and the others' were refused."""
-    from prophet_agent.research import driver_families as dfam
-    brief = dfam.dimension_brief("Find the S&P 500 index from the series", "equity_index", "economic")
-    assert brief is not None and "at most two files" in brief["constraints"] and "ten files" in brief["constraints"]
 
 
 def test_a_page_that_came_back_unchanged_three_times_is_not_fetched_again():

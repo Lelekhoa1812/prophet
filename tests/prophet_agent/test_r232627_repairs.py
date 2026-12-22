@@ -121,18 +121,6 @@ def test_d_ground_benchmarks_drops_made_up_and_stale_figures_before_the_call():
     assert none == [] and same == {"action": "plan", "target": "gold"}
 
 
-def test_d_the_fundamentals_check_counts_only_traced_benchmarks():
-    h = _history()
-    rec = {"kind": "tool", "tool": "driver_map", "result": {"ok": True},
-           "args": {"action": "record", "target": "gold price", "domain": "precious_metal",
-                    "findings": [{"family": "real_rates", "signal": "10y TIPS", "kind": "researched", "direction": "down",
-                                  "effect": "x", "evidence": "https://example.org/gold-goldman"}],
-                    "benchmarks": [{"source": "JPMorgan", "value": "$3,400/oz by mid-2027", "evidence": "web_research step 9, S7"}]}}
-    check = pq.check_fundamentals(h + [rec], "forecast the gold price")
-    assert check is not None and check["ok"] is False
-    assert "Benchmarks not counted: JPMorgan $3,400/oz by mid-2027 (value not found)" in check["detail"]
-
-
 # ---------------------------------------------------------------- E: pages older than the data are marked and listed last
 
 

@@ -19,7 +19,7 @@ The order below is a good default. Skip what this series does not need, go back 
 **Which centre line**
 - If a simple rule beat TimesFM, build the report with `centre` set to that rule. If they cannot be told apart, say so.
 - `blend` averages TimesFM with the best rule, and `combination` weights several candidates by their past error. The report checks both and says whether to keep them: follow its check and quote the comparison with its sign.
-- Before settling on a level, look for direction: a cycle, a calendar effect, a leading series, a known event. forecast_report also tests trend rules by itself and explains the result in tilt_check. If nothing holds up on past windows, deliver the level and its range and say what was tried. That is a finding, not a failure.
+- Before settling on a level, look for direction: a cycle, a calendar effect, a pull back towards a long-run level (mean reversion), a leading series, a known event. forecast_report also tests trend rules by itself and explains the result in tilt_check. If nothing holds up on past windows, deliver the level and its range and say what was tried. That is a finding, not a failure.
 - A series that moves in decisions, such as a policy rate, is a path of holds and dated steps, not a smooth line.
 - For intermittent demand, report expected demand beside the median, because the median understates volume.
 

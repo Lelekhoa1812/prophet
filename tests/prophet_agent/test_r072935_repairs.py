@@ -60,9 +60,9 @@ def test_a_call_whose_items_are_all_bad_is_still_refused():
         ft._driver_map({"action": "record", "target": "gold", "findings": [GOLD_RECORD["findings"][2]]}, "k")
 
 
-def test_the_fundamentals_check_reads_the_valid_items_of_a_mixed_record():
+def test_the_record_keeps_the_valid_items_of_a_mixed_record():
     from prophet_agent.tools.fundamentals_tool import _findings
-    got = _findings(GOLD_RECORD["findings"], "precious_metal", [])
+    got = _findings(GOLD_RECORD["findings"], [])
     assert [f["family"] for f in got] == ["central_bank_buying", "supply"]
 
 
@@ -215,28 +215,15 @@ def test_a_size_printed_by_the_cited_page_counts_and_one_from_memory_does_not():
     assert t["families_sized"] == [] and t["untraced_sizes"] == ["inflation"]
 
 
-def test_the_transmission_check_warns_with_what_is_missing_and_the_table_shows_stored_fields():
-    c = dq.check_transmission(_depth_history(), "RBA cash rate, next 5 years")
-    assert c["name"] == "driver_transmission" and c["severity"] == "block" and not c["ok"]
-    assert "1 of 3 families have a sized and timed push" in c["detail"]
+def test_the_transmission_table_shows_the_stored_fields():
     table = "\n".join(dq.transmission_table(_depth_history(), "RBA cash rate, next 5 years"))
     assert "+25 to 50 bp per 1 pp" in table and "within 2 to 3 quarters" in table and "unemployment has risen" in table
 
 
-def test_driver_map_record_says_which_depth_is_missing():
-    cov = ft.coverage("policy_rate", [{"family": "inflation", "kind": "researched", "magnitude": "+25 bp", "lag": "2 quarters",
-                                       "counter": "unemployment rising argues for cuts"}], [], [])
-    assert cov["families_sized"] == ["inflation"] and cov["families_countered"] == ["inflation"]
-    assert any("size and timing for 2 more families" in m for m in cov["missing"])
-    assert any("counter-evidence for 1 more families" in m for m in cov["missing"])
-
-
-def test_research_briefs_ask_for_magnitude_lag_counter_and_trigger():
-    from prophet_agent.research import driver_families as dfam
-    lanes = dfam.plan("RBA cash rate, next 5 years")["lanes"]
-    assert all("magnitude" in lane["deliverable"] and "counter" in lane["deliverable"] for lane in lanes[:-1])
-    brief = dfam.dimension_brief("gold price", "precious_metal", "industrial")
-    assert brief and "lag" in brief["task"] and "trigger" in brief["task"]
+def test_driver_map_record_counts_depth_and_demands_nothing():
+    cov = ft.coverage([{"family": "inflation", "kind": "researched", "magnitude": "+25 bp", "lag": "2 quarters",
+                        "counter": "unemployment rising argues for cuts"}], [], [])
+    assert cov["sized_and_timed"] == ["inflation"] and cov["with_counter_evidence"] == ["inflation"] and "missing" not in cov
 
 
 # SPX 4f531250: the scenario shifts reached the forecast as fractions of an index point.
