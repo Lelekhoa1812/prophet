@@ -28,7 +28,7 @@ from typing import Any
 
 from prophet_agent.research.events import dated_events, iso_day
 from prophet_agent.research.fetch import HTML_MEDIA, Page, fetch_page, looks_like_data_table, store_abstract, stored_page
-from prophet_agent.research.passages import best_passages, select_passages, stated_date, with_spans
+from prophet_agent.research.passages import Passage, best_passages, score_passages, select_passages, stated_date, with_spans
 from prophet_agent.research.primary import (REGIONAL_FAMILIES, detect_family, family_names, is_us_grid_query,
                                             is_us_region, registry_pages, resolve_family)
 from prophet_agent.research.rank import credibility, host_of, parse_date, rank_hits, rank_report
@@ -57,7 +57,7 @@ PASSAGE_SEEN_CHARS = 500
 OBSERVE_CHARS = 9000
 RECENCY = {"day": ("d", 1), "week": ("w", 7), "month": ("m", 31), "year": ("y", 366)}
 SEARCH_ARGS = {"query", "kind", "max_results", "recency"}
-FETCH_ARGS = {"url", "queries", "max_chars", "render"}
+FETCH_ARGS = {"url", "queries", "max_chars", "start", "render"}
 RESEARCH_ARGS = {"queries", "kind", "recency", "fetch_top", "passages_per_page", "exclude_urls", "family", "region",
                  "units", "data_end", "horizon_end"}
 MAX_EXCLUDE = 200
@@ -69,6 +69,8 @@ MAX_FIND_PASSAGES = 6    # passages find_in_page returns, for queries or for reg
 MAX_REGEX_CHARS = 200    # the longest regex find_in_page accepts
 REGEX_CONTEXT = 350      # characters of page text on each side of a regex match
 MAX_REGEX_SCAN = 500     # matches looked at before find_in_page stops scanning a page
+FETCH_PASSAGES = 4       # passages web_fetch returns when no size is asked for
+LINKS_LISTED = 8         # links of a page's own text listed on a page read, the ones nearest the queries first
 TABLES_LISTED = 8        # data tables listed on a page result; the rest are counted
 TABLE_HEADER_COLUMNS = 8 # header names listed per table
 TABLE_NAME_CHARS = 40    # characters kept per header name
@@ -412,6 +414,27 @@ def _table_view(tables: list, sha256: str = "") -> list[dict]:
     return listed
 
 
+def _with_links(out: dict, page: Page, queries: list[str] | None) -> dict:
+    """The links in the page's own text, nearest to what was asked first, so "see the full table here" can be followed."""
+    files = {link["url"] for link in page.file_links}
+    links = [link for link in page.links if link["url"] not in files]
+    if queries and links:
+        scores = score_passages([Passage(f"{link['text']} {link['around']}", 0) for link in links], queries)
+        links = [link for _, link in sorted(zip(scores, links), key=lambda pair: -pair[0])]
+    if links:
+        out["links"] = [{k: v for k, v in link.items() if v} for link in links[:LINKS_LISTED]]
+    return out
+
+
+def _running_text(out: dict, page: Page, start: int, max_chars: int) -> dict:
+    """``max_chars`` of the page's text from ``start``, and where to read on."""
+    text = page.text[start:start + max_chars]
+    out.update(text=text, start=start, text_truncated=start + len(text) < len(page.text))
+    if out["text_truncated"]:
+        out["next_start"] = start + len(text)
+    return out
+
+
 def web_fetch_tool(args: Any, _key: str) -> dict:
     args = _allow(args, FETCH_ARGS)
     url = args.get("url")
@@ -426,6 +449,7 @@ def web_fetch_tool(args: Any, _key: str) -> dict:
         clamp = f"max_chars {requested} clamped to {MAX_CHARS_LIMIT} (the schema limit)"   # A3-07 (e)
         requested = MAX_CHARS_LIMIT
     max_chars = _int({"max_chars": requested}, "max_chars", 6000, 500, MAX_CHARS_LIMIT)
+    start = None if args.get("start") is None else _int(args, "start", 0, 0, 10 ** 9)
     page = fetch_page(url.strip(), render=args.get("render") is True)
     out = _page_view(page, url.strip())
     if clamp:
@@ -444,13 +468,16 @@ def web_fetch_tool(args: Any, _key: str) -> dict:
         out["text_truncated"] = "clipped" in (page.note or "")
         out["note"] = "; ".join(part for part in (out.get("note"), _DATA_FILE_NOTE) if part)
         return out
-    if queries:
-        passages = select_passages(page, queries, k=4)
-        out["passages"] = with_spans(passages, page.sha256)
+    out = _with_links(out, page, queries)
+    if queries and start is None:
+        # Mission ELECTION (2026-12-22): 20,000 characters were asked of a 12,962-character page and four passages came back, three times.
+        k = FETCH_PASSAGES if args.get("max_chars") is None else max(FETCH_PASSAGES, max_chars // PASSAGE_SEEN_CHARS)
+        out["passages"] = with_spans(select_passages(page, queries, k=k), page.sha256)
+        if sum(len(p["text"]) for p in out["passages"]) < 0.9 * len(page.text):
+            out["read_on"] = ("these are the passages nearest the queries; for the running text, call web_fetch with start 0 and then "
+                              "each next_start")
         return out
-    out["text"] = page.text[:max_chars]
-    out["text_truncated"] = len(page.text) > max_chars
-    return out
+    return _running_text(out, page, start or 0, max_chars)
 
 
 def _regex(value: Any) -> re.Pattern:
@@ -702,6 +729,8 @@ def observe(result: dict) -> dict:
     original = size()
     clipped = _clip_passages(data)
     dropped: dict[str, int] = {}
+    if size() > OBSERVE_CHARS and isinstance(data.get("links"), list):
+        del data["links"][LINKS_LISTED // 2:]
     while size() > OBSERVE_CHARS:
         if _drop_last_passage(data):
             dropped["passages"] = dropped.get("passages", 0) + 1
@@ -721,6 +750,8 @@ def observe(result: dict) -> dict:
             excess = size() - OBSERVE_CHARS
             data["text"] = data["text"][:max(len(data["text"]) - excess - 200, 500)]
             dropped["text_chars"] = dropped.get("text_chars", 0) + excess
+            if isinstance(data.get("start"), int):         # reading on starts where the shown text ends, so nothing is skipped
+                data.update(next_start=data["start"] + len(data["text"]), text_truncated=True)
             break
         else:
             break
@@ -760,7 +791,8 @@ WEB_FETCH_SPEC = {
     "activity": "Reading a web page",
     "description": "Read one web page (http or https only; no forms). Returns title, date, final_url, tier and "
                    "sha256 of the text. With queries, returns the best-matching quotable passages (each with start offset "
-                   "and score); without them, the first max_chars of the text. When the page is a data table, data_file is "
+                   "and score); without them, max_chars of the running text, with next_start to read on. links are the links in the "
+                   "page's own text, so a table or report it points to can be opened. When the page is a data table, data_file is "
                    "set and only a short preview is returned: call download_web_data with the same url for the full file, "
                    "and do not paste the preview into sandbox code. A page that is an adblock notice, consent screen, bot "
                    "check, CAPTCHA, login wall or paywall returns ok false with the kind in note; it is not read, and it "
@@ -770,8 +802,9 @@ WEB_FETCH_SPEC = {
                    "evidence (for example 'a1b2c3d4e5f6:120-480') so the figure can be checked against this page.",
     "args": {"url": "the page address from a search hit",
              "queries": "optional list of 1 to 8 strings: what you want from the page",
-             "max_chars": "whole number 500 to 20000 (default 6000; a larger value is clamped and reported), used when "
-                          "no passage is asked for",
+             "max_chars": "whole number 500 to 20000 (default 6000; a larger value is clamped and reported): how much of "
+                          "the page to return. With queries, more passages",
+             "start": "optional whole number: read the running text from this character on (0, then each next_start)",
              "render": "optional true to draw the page in a headless browser first, for a page whose table or text is "
                        "built by JavaScript (slower; default false). A JavaScript-looking page is drawn without it"},
 }

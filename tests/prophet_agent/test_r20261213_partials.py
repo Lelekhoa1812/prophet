@@ -210,7 +210,7 @@ def test_a_tiny_page_that_changes_and_a_page_with_no_length_keep_the_old_rule():
     run2 = tools.refuse_walled_hosts(unsized)
     for _ in range(tools.SAME_PAGE_FETCHES):
         run2({"url": "https://example.org/x"}, "k")
-    with pytest.raises(ValueError, match="same page"):
+    with pytest.raises(ValueError, match="brought nothing new"):
         run2({"url": "https://example.org/x"}, "k")
 
 

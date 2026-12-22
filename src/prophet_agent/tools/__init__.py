@@ -136,7 +136,8 @@ def refuse_walled_hosts(fn):
     walled: dict[str, str] = {}
     failed: dict[str, str] = {}
     timeouts: dict[str, int] = {}
-    same: dict[str, list] = {}    # address -> [sha256 of the page last returned, times in a row it came back unchanged]
+    same: dict[str, list] = {}    # address -> [sha256 of the page last returned, reads in a row that showed nothing new, its length]
+    shown: dict[str, set] = {}    # address -> the passages and text positions already handed over
     guard = threading.Lock()      # researchers run side by side (audit D5); the counters below are read, changed and written
 
     def archived(args, key, address, why):
@@ -173,14 +174,15 @@ def refuse_walled_hosts(fn):
             raise ValueError(f"this address already answered {failed[address]} in this mission; do not fetch it again. "
                              "Choose another page or source")
         seen = same.get(address, [None, 0, 10 ** 9]) if address else [None, 0, 10 ** 9]
-        if address and seen[1] >= (EMPTY_PAGE_FETCHES if seen[2] < EMPTY_PAGE_CHARS else SAME_PAGE_FETCHES):
+        further = isinstance(args.get("start") if isinstance(args, dict) else None, int) and args["start"] not in shown.get(address, ())
+        if address and not further and seen[1] >= (EMPTY_PAGE_FETCHES if seen[2] < EMPTY_PAGE_CHARS else SAME_PAGE_FETCHES):
             if seen[2] < EMPTY_PAGE_CHARS:
                 raise ValueError(f"this address returned the same {seen[2]} characters {seen[1]} times in this "
                                  "mission: a page script or an empty shell, not the document. Fetching it again returns the same "
                                  "text. Get the figure another way: web_research with the figure's own words, the press release or "
                                  "an HTML page about it instead of the PDF, or search_open_data")
-            raise ValueError(f"this address returned the same page {same[address][1]} times in this mission; fetching it again "
-                             "returns the same text. Use what it gave, or choose another page or source")
+            raise ValueError(f"the last {same[address][1]} reads of this page brought nothing new. What was asked for is not in the parts "
+                             "matching those queries: read on with start, follow one of its links, or choose another source")
         if host and timeouts.get(host, 0) >= DEAD_HOST_TIMEOUTS:
             raise ValueError(f"{host} did not answer {timeouts[host]} times in this mission; do not fetch it again. Choose "
                              "another source for the same figures (search_open_data, an official statistics table, or a "
@@ -191,8 +193,14 @@ def refuse_walled_hosts(fn):
         if address and isinstance(sha, str):
             with guard:
                 last = same.get(address)
+                if last and last[0] != sha:
+                    shown.pop(address, None)
+                parts = {p.get("start") for p in out.get("passages") or [] if isinstance(p, dict)} | (
+                    {out["start"]} if isinstance(out.get("start"), int) else set())
+                fresh = parts - shown.setdefault(address, set())
+                shown[address] |= parts
                 chars = out.get("chars")
-                same[address] = [sha, last[1] + 1 if last and last[0] == sha else 1,
+                same[address] = [sha, last[1] + 1 if last and last[0] == sha and not fresh else 1,
                                  chars if isinstance(chars, int) and not isinstance(chars, bool) else 10 ** 9]
         if host and dead.search(note):
             with guard:

@@ -84,6 +84,7 @@ class Page:
     cached: bool = False
     media: str = ""
     file_links: list = field(default_factory=list)
+    links: list = field(default_factory=list)
     tables: list = field(default_factory=list)
 
 
@@ -192,6 +193,42 @@ def data_file_links(html: str, base_url: str, *, limit: int = 12) -> list[dict]:
             continue
         seen.add(absolute)
         found.append({"url": absolute, "text": " ".join(tag.get_text(" ", strip=True).split())[:120]})
+        if len(found) >= limit:
+            break
+    return found
+
+
+_CHROME = ("nav", "header", "footer", "aside", "form")
+LINK_WORDS_CHARS = 160
+
+
+def article_links(html: str, base_url: str, *, limit: int = 60) -> list[dict]:
+    """The links inside the page's own text, each with the words around it, in reading order.
+
+    Mission ELECTION (2026-12-22): a poll article said "see the full breakdown here", the text kept the words and not the address, and
+    the researcher read the same article five times looking for the table behind it. Menus, headers and footers are left out."""
+    if not html or limit < 1:
+        return []
+    soup = BeautifulSoup(html, "lxml")
+    root = soup.find("article") or soup.find("main") or soup.body or soup
+    here, found, seen = base_url.split("#")[0], [], set()
+    for tag in root.find_all("a", href=True):
+        href = str(tag.get("href") or "").strip()
+        if not href or href.startswith(("#", "javascript:", "mailto:", "tel:")) or tag.find_parent(_CHROME):
+            continue
+        url = urljoin(base_url, href).split("#")[0]
+        if urlsplit(url).scheme not in ("http", "https") or url == here or url in seen:
+            continue
+        text = " ".join(tag.get_text(" ", strip=True).split())
+        around = tag.find_parent(["p", "li", "td", "figcaption", "h2", "h3"])
+        words = " ".join(around.get_text(" ", strip=True).split()) if around else text
+        if len(words) > LINK_WORDS_CHARS:                # a long paragraph: the part the link stands in
+            at = max(words.find(text), 0)
+            words = words[max(0, at - LINK_WORDS_CHARS // 2):at + LINK_WORDS_CHARS // 2]
+        if not words:
+            continue
+        seen.add(url)
+        found.append({"url": url, "text": text[:80], "around": words if words != text else ""})
         if len(found) >= limit:
             break
     return found
@@ -678,7 +715,8 @@ def _read_response(url: str, final_url: str, response: httpx.Response, *, max_by
     page = Page(url=url, final_url=final_url, title=" ".join(title.split())[:300], date=date,
                 date_source=date_source, text=text,
                 sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(), fetched_at=_now(), status=status,
-                note="; ".join(notes), ok=True, media=media or "", file_links=links, tables=tables)
+                note="; ".join(notes), ok=True, media=media or "", file_links=links, tables=tables,
+                links=article_links(decoded, final_url) if (media or "") in HTML_MEDIA else [])
     if use_cache:
         write_cache(path, asdict(page))
     return page

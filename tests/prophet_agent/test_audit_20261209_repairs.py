@@ -415,7 +415,7 @@ def test_a_page_that_came_back_unchanged_three_times_is_not_fetched_again():
     run = tools.refuse_walled_hosts(fetch)
     for _ in range(tools.SAME_PAGE_FETCHES):
         run({"url": "a"}, "k")
-    with pytest.raises(ValueError, match="same page"):
+    with pytest.raises(ValueError, match="brought nothing new"):
         run({"url": "a"}, "k")
     assert calls.count("a") == tools.SAME_PAGE_FETCHES
     pages["b"] = {"ok": True, "sha256": "z" * 64, "chars": 950}          # a page that changes between fetches is still fetched
