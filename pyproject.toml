@@ -19,6 +19,7 @@ dependencies = [
   "reportlab",
   "pyphen",         # hyphenation for justified report text (ReportLab hyphenationLang); LGPL/MPL tri-licence
   "pdfplumber",     # reads tables from PDFs for download_web_data (opendata/pdf_landing.py); MIT
+  "pypdfium2",      # reads a PDF's text for web_fetch (research/pdf_text.py); Apache-2.0/BSD-3
   "jsonschema",
   "httpx",
   "ddgs",           # self-hosted web search (DuckDuckGo, Bing, Google, Yahoo backends) for the research tools; MIT
@@ -39,7 +40,7 @@ build-backend = "hatchling.build"
 packages = ["src/prophet_agent"]
 
 [project.optional-dependencies]
-dev = ["pytest", "pillow"]
+dev = ["pytest", "pytest-xdist", "pillow"]   # xdist: scripts/check.sh runs the test files four at a time
 datasets = ["pyarrow"]   # scripts/fetch_datasets.py writes Parquet
 browser = ["playwright>=1.65"]   # research/render.py draws JavaScript pages; then run: python -m playwright install chromium
 

@@ -10,7 +10,10 @@ cd "$(dirname "$0")/.."
 PY=".venv/bin/python"
 export PYTHONPATH=src
 
-"$PY" -m pytest -q -m "not timesfm"
+# Test files run four at a time when pytest-xdist is installed (a dev dependency); PROPHET_TEST_WORKERS=0 runs them in order.
+SPREAD=()
+if "$PY" -c "import xdist" 2>/dev/null; then SPREAD=(-n "${PROPHET_TEST_WORKERS:-4}" --dist loadfile); fi
+"$PY" -m pytest -q -m "not timesfm" ${SPREAD[@]+"${SPREAD[@]}"}
 (cd web && node --experimental-strip-types --test tests/*.test.ts && npm run --silent typecheck)
 "$PY" -m prophet_agent.corpus_check
 
