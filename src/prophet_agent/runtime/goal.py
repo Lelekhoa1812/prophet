@@ -62,6 +62,8 @@ from prophet_agent.tools.sandbox_tool import stand_in_reason
 
 log = logging.getLogger(__name__)
 
+CONCLUSION_CHARS = 6000
+
 PLAN_SCHEMA: dict[str, Any] = {
     "type": "object",
     "required": ["action", "rationale"],
@@ -105,6 +107,11 @@ PLAN_SCHEMA: dict[str, Any] = {
                            **a2a.BRIEF_FIELDS,
                            "tools": {"type": "array", "items": {"type": "string"}, "maxItems": 12}}}},
         "rationale": {"type": "string", "maxLength": 400},
+        # Missions HOUSING and GOLD (2026-12-22): the lead put its conclusion in the rationale, which is cut at 400 characters
+        # ("The key drivers most likely to move gold are"), and the writer never saw which forces it had weighed, or how.
+        "conclusion": {"type": "string", "maxLength": CONCLUSION_CHARS,
+                       "description": "With finish: what you conclude, for the writer to work from. The answer, how the main forces "
+                                      "add up and which carries most weight, the evidence against, how sure you are, what is missing."},
     },
     # A call_tool plan names the tool and its arguments. Without this a plan with no tool passed the check, ran nothing and
     # stalled the mission (seen live: Matilda sent three such plans in a row on the electricity scenario).
@@ -282,7 +289,8 @@ def as_question_action(plan: dict) -> dict:
     # Round 7 (CO2): the planner also sent finish as a tool call; "unknown tool 'finish'" repeated until the run stalled.
     if plan.get("action") == "call_tool" and plan.get("tool") == "finish":
         return {**{k: v for k, v in plan.items() if k not in ("tool", "args")}, "action": "finish",
-                "rationale": plan.get("rationale") or str(args.get("rationale") or "")}
+                "rationale": plan.get("rationale") or str(args.get("rationale") or ""),
+                **({"conclusion": c[:CONCLUSION_CHARS]} if isinstance(c := plan.get("conclusion") or args.get("conclusion"), str) else {})}
     if plan.get("action") == "call_tool" and plan.get("tool") == "ask_user" and "questions" in args:
         return {**{k: v for k, v in plan.items() if k not in ("tool", "args")}, "action": "ask_user",
                 "questions": args["questions"]}
@@ -2573,6 +2581,11 @@ def _compose(ctx: Ctx, brain: Any, step: str, goal: str, history: list[dict], me
     return ctx.step(step, run)
 
 
+def _conclusion(plan: dict) -> str:
+    """What the agent concluded when it finished: its own words, a draft for the writer and never evidence for a figure."""
+    return str(plan.get("conclusion") or "").strip() if plan.get("action") == "finish" else ""
+
+
 def _prewrite(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, history: list[dict], memo: Memo, context: str, draft: str,
               today: str | None) -> str | None:
     """The answer written before the evaluator judges a finish.
@@ -3680,8 +3693,9 @@ def _brief(spec: dict, agent: agents.AgentType, agent_id: str, resumed: bool,
                 siblings.append(f"- {label + ': ' if label else ''}{task[:200]}")
         if siblings:
             parts.append("Other lanes cover:\n" + "\n".join(siblings))
-    parts.append("Your final verdict lists findings (each a short statement) and figures (a name and the value a tool "
-                 "printed). Give only figures a tool printed; list the ones you could not establish in the answer.")
+    parts.append("When you finish, write the whole report in conclusion: it goes to the lead as you wrote it. Answer the task "
+                 "first, then what supports it and what speaks against it, then what you could not establish, what you tried and the "
+                 "nearest substitute. Give only figures a tool printed.")
     parts.append("Put each claim you rely on on its own line, in this form: CLAIM | value=<the value as the page prints it> | "
                  "unit=<unit> | as_of=<date the source gives> | entity=<what it is about> | source_id=<the S-id of the source> | "
                  "quote=\"<the words of the page around the value, copied exactly>\". Add locator=<a label next to the quote> only "
@@ -4725,6 +4739,8 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         bench_notes: list[str] = []
         if plan["action"] == "finish":
             obs = {"kind": "finish", "rationale": plan["rationale"]}
+            if _conclusion(plan):
+                obs["conclusion"] = _conclusion(plan)
         elif plan["action"] == "ask_user" and (cfg.lane or cfg.depth > 0):
             # Round 20261202-164831 (EPL): four delegated sub-agents (not lanes) asked about date parsing, the calendar and the
             # value column seven times; the panel's three automatic answers ran out and the mission ended waiting_user after 16
@@ -4980,8 +4996,10 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         forecast = bool(_stored_health_verdict(history)) and not season
         if plan["action"] == "finish" and cfg.depth == 0 and (forecast or season or _own_progress(history) > 0
                                                              or any(h.get("kind") == "subagent" for h in history)):
-            draft = (_answer_channel(history).split(": ", 1)[-1].strip() if forecast
-                     else str(plan.get("rationale") or "").strip() or "The work is complete.")
+            # The health verdict is stated beside the conclusion, since a rationale once misread it (SciRes-20261124-124543).
+            draft = _conclusion(plan) or ("" if forecast else str(plan.get("rationale") or "").strip() or "The work is complete.")
+            if forecast:
+                draft = (draft + "\n\n" + _answer_channel(history).split(": ", 1)[-1].strip()).strip()
             prewritten = _prewrite(ctx, brain, tag, i, goal, history, memo, context, draft, run_today)
             if prewritten and prewritten.strip():
                 settled_map, notes = judge_facts(prewritten, history, goal, run_today, pages=_web_evidence(ctx))
@@ -4990,6 +5008,11 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                            if settled_map else "")
                 judge_context = (((context + "\n\n") if context else "") + (settled + "\n\n" if settled else "")
                                  + "Written answer to judge:\n" + prewritten.strip())
+        elif cfg.depth > 0 and _conclusion(plan):
+            # 2026-12-22: a researcher was asked for a report with a claim line per source and had 400 characters to finish in, so the
+            # judge wrote the report from the evidence, or refused it for not being there. The report is now the researcher's own.
+            prewritten = _conclusion(plan)
+            judge_context = ((context + "\n\n") if context else "") + "Written answer to judge:\n" + prewritten
         if plan["action"] == "finish" and cfg.depth == 0:
             # What the checks and the checklist still show as open goes to the evaluator as advice; it decides if it matters.
             if _wants_forecast(goal, plan_of_record):
@@ -5055,7 +5078,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 # A verdict can say "met" and carry no answer (a reply cut short, or a model that only gave its reason).
                 # The writer then works from the reason and the evidence; "met" with nothing to read is never returned.
                 written = _compose(ctx, brain, f"compose:{tag}:{i}", goal, history, memo, judge_context,
-                                   answer or verdict.get("reason", ""))
+                                   answer or _conclusion(plan) or verdict.get("reason", ""))
                 if written is not None:
                     answer = written
             if not answer.strip():
@@ -5274,7 +5297,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 # blank, and the lead was handed none of them. What it wrote down before stands until something replaces it.
                 return {"status": "partial", "iterations": i + 1, "evidence": history,
                         "answer": partial_report(history, "its finish was judged short of the brief twice",
-                                                 verdict.get("reason", ""), verdict.get("answer") or stated.get("answer", "")),
+                                                 verdict.get("reason", ""), _conclusion(plan) or verdict.get("answer") or stated.get("answer", "")),
                         "findings": verdict.get("findings") or stated.get("findings") or [],
                         "figures": verdict.get("figures") or stated.get("figures") or [],
                         "criteria": verdict.get("criteria") or [],

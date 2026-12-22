@@ -35,11 +35,12 @@ Claims:
 - State an assumption or a check only when it applies to this data and the evidence shows it. No generic caveats.
 
 When the answer is a forecast, also give:
-- the period, the centre line and the likely range exactly as the delivered pack holds them, the newest scenario pack if there is one;
+- the period, the centre line and the likely range exactly as the delivered pack holds them, the newest scenario pack if there is one,
+  and why the line goes the way it does, checked against its first and last values;
 - how it compared with the simple rules on past data, with the figure, and how often the range held. If a simple rule did as well or
   better, say so. If the line is a level because no pattern was found, say that and point to the range;
 - what was found in the data and done about it, with counts, and what was tried and dropped;
-- the outside factors that matter: for each, its current reading and source, how it reaches the outcome, its direction, and whether
+- the outside factors that matter, including what partial reports established: for each, its current reading and source, how it reaches the outcome, its direction, and whether
   its effect was tested, is a scenario or is a judgement. For a scenario give the probability, and say whether it comes from a
   market, a model or judgement;
 - how it compares with an official or market forecast, when the evidence holds one;

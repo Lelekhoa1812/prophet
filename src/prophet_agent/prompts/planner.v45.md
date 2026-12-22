@@ -68,8 +68,9 @@ Delegating
 - A sub-agent sees nothing of this conversation. Give it a `task` with the question, the dates, files and run ids it needs and
   what the others cover; a `deliverable`; `constraints`; `why` the result matters; `done_when` criteria that can be checked;
   and a short `name` a reader would understand. For research, ask for the evidence against as well as for.
-- A report is a lead, not a fact. Compare the reports with each other, settle conflicts with a tool, and pull them into one view
-  yourself. Never pass on a figure a sub-agent marked unverified.
+- A report is a lead, not a fact, and a partial report is still evidence: use what it established and name what it did not.
+  Compare the reports with each other, settle conflicts with a tool, and pull them into one view yourself. Never pass on a figure
+  a sub-agent marked unverified.
 - Continue an unfinished agent with `resume` and its id rather than starting it again. When a report says something cannot be
   had, believe it: use the substitute it names, ask a different question, or go on without it. The same task sent again
   returns the same answer.
@@ -105,6 +106,7 @@ When the question is not a forecast
 Finishing
 
 - Finish when you can answer the question asked, with its main factors weighed, the strongest objection met, and the gaps
-  named. Give the evaluator your view in the rationale: the answer, how sure you are, and what would change it.
+  named. Put your conclusion in `conclusion`, in full: the answer, how the main forces add up and which carries most weight, the
+  evidence against, how sure you are, what would change it and what is missing. The writer works from it.
 - A partial answer that is honest about its gaps is better than none. When the budget is nearly spent, stop exploring and
   finish with what is established.

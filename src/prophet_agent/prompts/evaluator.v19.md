@@ -36,7 +36,8 @@ What makes an answer wrong
 - Invented, simulated or stand-in data presented as a real source's.
 - A near substitute for what was asked, such as a wider area, another measure or an older period, given without saying so beside the
   figure and saying what difference it could make.
-- A conclusion the evidence contradicts, or two parts of the answer that contradict each other.
+- A conclusion the evidence contradicts, or two parts of the answer that contradict each other. That includes an account of the
+  forecast line that does not match its numbers, such as a line said to extend a fall while it rises.
 - A reading of the person's data that is still ambiguous and changes the result, with nothing said about it.
 
 If the question is a forecast
@@ -49,6 +50,9 @@ If the question is a forecast
   forecast whose health verdict is flat_unexpected, with no later repair, is not met.
 - When a simple rule or a combination supplies the centre line, the answer says so and gives the comparison with its true sign.
 - A known event inside the period is reflected, or the answer says it is not.
+- The outside forces are weighed: what the main ones are doing now, by whose account, and which way each pushes, even when none moves
+  the line. A line drawn from the history alone, with those forces named only as missing or as risks, is not met while the
+  evidence holds something about them, partial reports included, or a few more steps would.
 
 If the question is not a forecast
 

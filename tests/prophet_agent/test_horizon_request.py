@@ -212,8 +212,8 @@ def test_no_forecast_or_no_request_leaves_the_check_out():
     assert goal_mod.horizon_checks("Forecast the demand.", _forecast_history(6)) == []
 
 
-def test_warning_reaches_the_answer(store):
-    """A calendar request with no recorded step: the answer leaves met, and carries the computed note the person reads."""
+def test_a_check_that_could_not_be_made_is_told_to_the_agent_and_not_to_the_reader(store):
+    """A calendar request with no recorded step: "the series step is not recorded" tells the reader of an answer nothing."""
     brain = ScriptedBrain(
         plans=[call("sandbox_python"), call("backtest_series", {"horizon": 14}),
                call("timesfm_forecast", {"horizon": 14}), finish()],
@@ -222,5 +222,6 @@ def test_warning_reaches_the_answer(store):
     out = _run(store, "Forecast the next 14 days of the sales series.", brain)
     result = out["result"]
     assert result["status"] == "met"
-    assert "Horizon check (computed)" in result["answer"]
-    assert "horizon_matches_request" in result["answer"]
+    assert "Horizon check (computed)" not in result["answer"]
+    note = goal_mod.horizon_note("Forecast the next 14 days of the sales series.", result["evidence"])
+    assert note.startswith("Horizon check (computed)") and "horizon_matches_request" in note
