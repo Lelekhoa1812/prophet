@@ -3553,6 +3553,28 @@ def _tag_auto(delegated: list[dict], plan: dict) -> None:
             d["auto"] = own or plan["auto"]
 
 
+def new_work_ids(plan: dict, history: list[dict]) -> dict:
+    """A delegation whose ``resume`` holds an id no sub-agent was ever given is new work, so the id is dropped.
+
+    Mission SOCIALBAN (2026-12-22): the lead numbered its first four researchers a1 to a4 in ``resume``. Nothing existed to
+    resume, all four were refused, and the mission went on with one researcher. A label that matches no id while sub-agents
+    exist stays: the lead may mean one of them, and the refusal lists them. An earlier turn's id (t2.a1) is looked up later."""
+    if plan.get("action") != "delegate":
+        return plan
+    issued = {str(h.get("agent_id")) for h in history if isinstance(h, dict) and h.get("kind") == "subagent"}
+
+    def clean(spec: Any) -> Any:
+        ident = str(spec.get("resume") or "") if isinstance(spec, dict) else ""
+        if not ident or ident in issued or TURN_AGENT.fullmatch(ident) or (issued and not re.fullmatch(r"a\d+", ident)):
+            return spec
+        return {k: v for k, v in spec.items() if k != "resume"}
+
+    plan = clean(plan)
+    if isinstance(plan.get("tasks"), list):
+        plan = {**plan, "tasks": [clean(t) for t in plan["tasks"]]}
+    return plan
+
+
 def _specs(plan: dict) -> list[dict]:
     """The delegations in a plan: ``tasks`` (parallel) or the single ``task`` with its optional fields."""
     keys = ("task", "agent_type", "deliverable", "constraints", "tools", "resume", "name", "why", "done_when")
@@ -4575,10 +4597,11 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             exhausted = cfg.depth == 0 and lanes_exhausted(history)
             if exhausted:
                 note += ("\n\n" + LANES_EXHAUSTED_NOTE)
-            plan = ctx.step(f"plan:{tag}:{i}", lambda c: {**_decide_plan(brain, goal, tools, history, memo, context, note,
-                                                                        finish_now=cfg.finish_now, out_of_calls=out_of_calls,
-                                                                        nested=cfg.depth > 0 or exhausted),
-                                                          "out_of_calls": out_of_calls})
+            # new_work_ids runs inside the step, so a stored plan replays as it was stored.
+            plan = ctx.step(f"plan:{tag}:{i}", lambda c: {
+                **new_work_ids(_decide_plan(brain, goal, tools, history, memo, context, note, finish_now=cfg.finish_now,
+                                            out_of_calls=out_of_calls, nested=cfg.depth > 0 or exhausted), history),
+                "out_of_calls": out_of_calls})
         spent = bool(plan.get("out_of_calls", out_of_calls))
         plan = as_question_action(plan)
         needs_swarm = cfg.orchestrate and cfg.depth == 0 and not any(h.get("kind") == "subagent" for h in history)

@@ -122,3 +122,18 @@ def test_purge_removes_child_sessions_context_and_search_indexes(tmp_path):
                  "context_files_fts", "context_files_trigram", "context_mutations"):
         if name in tables:
             assert store.conn.execute(f"SELECT count(*) FROM {name}").fetchone()[0] == 0, name
+
+
+def test_every_sub_agent_role_starts_with_its_contracts_in_full():
+    """Missions FOURDAY and SOCIALBAN: each researcher spent its first step loading contracts for tools it already had."""
+    from prophet_agent.runtime import agents, capabilities
+    from prophet_agent.tools import default_tools
+    tools = default_tools()
+    assert "[deferred contract]" in capabilities.tool_lines(tools, []) or "names only below" in capabilities.tool_lines(tools, [])
+    for name, role in agents.TYPES.items():
+        if role.tools == ("*",):
+            continue
+        own = agents.allowed(role, tools)
+        listing = capabilities.tool_lines(own, [])
+        assert "deferred" not in listing and "nothing to load" in listing, name
+        assert all(t.doc in listing for t in own.values()), name

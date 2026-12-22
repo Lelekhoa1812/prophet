@@ -80,7 +80,7 @@ def test_mission17_tool_listing_is_bounded_and_unknown_names_get_suggestions():
     from prophet_agent.runtime import capabilities
     from prophet_agent.runtime.runner import Tool
     tools = {f"tool_{k}_x": Tool(f"tool_{k}_x", lambda a, key: {}, idempotent=True,
-                                 doc=f"Does thing number {k} with a long description that keeps going. More text.") for k in range(200)}
+                                 doc=f"Does thing number {k} with a long description that keeps going. {'More text. ' * 12}") for k in range(200)}
     tools["load_tools"] = capabilities.load_tools_tool(tools)
     text = capabilities.tool_lines(tools, [])
     assert len(text) < 6000 and "names only below" in text and "Does thing number 7" not in text

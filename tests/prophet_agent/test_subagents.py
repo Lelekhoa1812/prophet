@@ -153,28 +153,46 @@ def test_resume_continues_an_earlier_sub_agent_with_its_history(store):
     assert roster == ["a1"] and "resumed" in events and sessions.get(mid, "a1")["status"] == "completed"
 
 
-def test_unknown_type_resume_and_limit_are_refused_with_the_fix(store):
-    brain = KeyedBrain([{"action": "delegate", "task": "t", "agent_type": "general", "resume": "a9", "rationale": "r"},
-                        {"action": "finish", "rationale": "d"}], {})
+def test_ids_never_issued_are_new_work_and_a_wrong_label_is_still_refused():
+    from prophet_agent.runtime.goal import new_work_ids
+    plan = {"action": "delegate", "rationale": "r", "tasks": [{"task": "timeline", "resume": "a1"}, {"task": "platforms", "resume": "a2"}]}
+    assert [t.get("resume") for t in new_work_ids(plan, [])["tasks"]] == [None, None], "nothing exists to resume"
+    ran = [{"kind": "subagent", "agent_id": "a1"}]
+    assert [t.get("resume") for t in new_work_ids(plan, ran)["tasks"]] == ["a1", None]
+    assert new_work_ids({"action": "delegate", "task": "t", "resume": "the tariff one"}, ran)["resume"] == "the tariff one"
+    assert new_work_ids({"action": "delegate", "task": "t", "resume": "t2.a1"}, [])["resume"] == "t2.a1", "an earlier turn's agent"
+
+
+def test_the_first_researchers_run_when_the_lead_numbers_them_in_resume(store):
+    brain = KeyedBrain([{"action": "delegate", "rationale": "r", "tasks": [{"task": "first column", "resume": "a1"},
+                                                                          {"task": "second column", "resume": "a2"}]},
+                        {"action": "finish", "rationale": "d"}],
+                       {"first column": [{"action": "finish", "rationale": "d"}], "second column": [{"action": "finish", "rationale": "d"}]})
     _, out = _run(store, goal_program("g", {"sandbox_python": _tool("sandbox_python")}, brain))
-    err = out["result"]["evidence"][0]["error"]
-    assert "no earlier sub-agent 'a9'" in err
+    assert [h["agent_id"] for h in out["result"]["evidence"] if h.get("kind") == "subagent"] == ["a1", "a2"]
+
+
+def test_unknown_type_resume_and_limit_are_refused_with_the_fix(store):
+    brain = KeyedBrain([{"action": "delegate", "task": "first column", "rationale": "r"},
+                        {"action": "delegate", "task": "t", "agent_type": "general", "resume": "the tariff one", "rationale": "r"},
+                        {"action": "finish", "rationale": "d"}], {"first column": [{"action": "finish", "rationale": "d"}]})
+    _, out = _run(store, goal_program("g", {"sandbox_python": _tool("sandbox_python")}, brain))
+    err = next(h["error"] for h in out["result"]["evidence"] if h.get("kind") == "delegate" and h.get("error"))
+    assert "no earlier sub-agent 'the tariff one'" in err
     assert "exact existing agent ID" in err
     assert "omit resume or set it to an empty string" in err
     assert "readable label in name" in err
 
 
-def test_unknown_resume_refusal_guides_retry_then_records_new_children(store):
+def test_labels_in_resume_start_new_children_when_no_sub_agent_exists(store):
     tasks = [
         {"task": "Canary alpha: invoke probe_echo with label alpha", "name": "alpha", "agent_type": "general",
          "tools": ["probe_echo"], "resume": "alpha"},
         {"task": "Canary beta: invoke probe_echo with label beta", "name": "beta", "agent_type": "general",
          "tools": ["probe_echo"], "resume": "beta"},
     ]
-    corrected = [{k: v for k, v in task.items() if k != "resume"} for task in tasks]
     brain = KeyedBrain(
         [{"action": "delegate", "tasks": tasks, "rationale": "new independent tasks"},
-         {"action": "delegate", "tasks": corrected, "rationale": "resume IDs were labels; retry as new work"},
          {"action": "finish", "rationale": "both receipts are recorded"}],
         {"Canary alpha": [{"action": "call_tool", "tool": "probe_echo", "args": {"task": "alpha"}, "rationale": "verify alpha"},
                            {"action": "finish", "rationale": "alpha receipt recorded"}],
@@ -189,7 +207,7 @@ def test_unknown_resume_refusal_guides_retry_then_records_new_children(store):
     mid, out = _run(store, goal_program("g", {"probe_echo": _tool("probe_echo", echo)}, brain))
     delegate_errors = [h["error"] for h in out["result"]["evidence"] if h.get("kind") == "delegate" and h.get("error")]
     subs = [h for h in out["result"]["evidence"] if h.get("kind") == "subagent"]
-    assert any("omit resume or set it to an empty string" in error for error in delegate_errors)
+    assert not delegate_errors
     assert {sub["name"].casefold() for sub in subs} == {"alpha", "beta"}
     assert {row["task"] for row in receipts} == {"alpha", "beta"}
     from prophet_agent.runtime.agent_sessions import AgentSessions

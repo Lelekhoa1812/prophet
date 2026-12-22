@@ -132,6 +132,7 @@ def load_tools_tool(tools: dict[str, Tool]) -> Tool:
                     "limit?: 1..30): load full contracts before use. Discovery includes only this agent's permitted tools.")
 
 
+FULL_BUDGET = 25_000     # characters of full contracts below which nothing is deferred (every sub-agent role fits; the lead does not)
 DEFERRED_BUDGET = 3500   # characters of one-line deferred entries before the listing falls back to names by group
 
 
@@ -151,10 +152,17 @@ def tool_lines(tools: dict[str, Tool], history: list[dict]) -> str:
             if obs.get("tool") == "load_tools":
                 active.update(row["name"] for row in (obs.get("result") or {}).get("tools", []))
     rows = sorted(tool_catalogue(tools.values()), key=lambda r: (r["group"], r["name"]))
+    if sum(len(tools[r["name"]].doc or "") for r in rows) <= FULL_BUDGET:
+        # Missions FOURDAY and SOCIALBAN (2026-12-22): each researcher spent the first of its 20 steps loading contracts for
+        # the few tools its role has.
+        active = {r["name"] for r in rows}
     deferred = {r["name"]: one_line(r["summary"] or tools[r["name"]].doc or "") for r in rows if r["name"] not in active}
     compact = sum(len(n) + len(d) + 4 for n, d in deferred.items()) > DEFERRED_BUDGET
-    lines = ["Use load_tools to read a deferred tool's complete arguments before calling it"
-             + (" (names only below; load_tools with query= finds a tool by what it does)." if compact else ".")]
+    if deferred:
+        lines = ["Use load_tools to read a deferred tool's complete arguments before calling it"
+                 + (" (names only below; load_tools with query= finds a tool by what it does)." if compact else ".")]
+    else:
+        lines = ["Every tool is listed with its complete arguments: call it directly, there is nothing to load."]
     group = None
     for row in rows:
         if row["group"] != group:
