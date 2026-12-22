@@ -33,11 +33,7 @@ from prophet_agent.runtime.contracts import _check, _ok_result
 
 FLAT_STRATEGIES = 4
 CHART_SUFFIXES = (".png", ".svg")
-# Owner choice (2026-11-27): the fundamentals check warns on the first live rounds, so what missions reach on their own is
-# measured before it blocks. PROPHET_FUNDAMENTALS_GATE=block makes it a hard block.
-# Measured (round 20261128-063203, warn mode): SPX, EPL and GOLD never called driver_map, and SPX delivered a drift line that
-# the evaluator judged met. The check blocks by default now; PROPHET_FUNDAMENTALS_GATE=warn turns it back into a warning.
-FUNDAMENTALS_SEVERITY = "warn" if os.environ.get("PROPHET_FUNDAMENTALS_GATE", "block").strip().lower() == "warn" else "block"
+
 
 PREDICTION_TOOLS = ("forecast_report", "timesfm_forecast", "simulate_season", "scenario_forecast")
 
@@ -1104,43 +1100,6 @@ def _liquid_market_read(flat: list[dict]) -> bool:
     return False
 
 
-def _scenario_skeleton(flat: list[dict]) -> str:
-    """The scenario_forecast call the driver map's recorded scenarios already describe, written out for the planner.
-
-    Motivation (live round 20261130-204224, SPX): the lead recorded three scenarios in the driver map (a recession at a model
-    probability, a Fed surprise, a tariff truce) and finished four times without running scenario_forecast; the check named
-    "scenarios applied 0 of 2" among five gaps and the lead answered the others. Logic: with a delivered pack and recorded
-    scenarios, the missing item carries the call to make, each scenario with its probability, label and evidence, and the
-    one field only the lead can fill, a shift it can trace. Empty without a pack or recorded scenarios."""
-    pack = next((h.get("result", {}).get("run_id") for h in reversed(flat)
-                 if isinstance(_ok_result(h, "forecast_report"), dict) and isinstance(h["result"].get("run_id"), str)), None)
-    rec = None
-    for h in reversed(flat):
-        a = h.get("args") if h.get("tool") == "driver_map" and isinstance(h.get("args"), dict) and not h.get("error") else None
-        if a and a.get("action") == "record" and isinstance(a.get("scenarios"), list) and a["scenarios"]:
-            rec = a["scenarios"]
-            break
-    if not pack or not rec:
-        return ""
-    rows = []
-    for x in rec[:6]:
-        if not isinstance(x, dict) or not isinstance(x.get("probability"), (int, float)):
-            continue
-        rows.append({"name": str(x.get("name"))[:60], "probability": x["probability"],
-                     "probability_source": x.get("probability_source") or "judgement",
-                     "evidence": str(x.get("evidence"))[:60], "shift_pct": None})
-    if not rows:
-        return ""
-    # Mission 20: the suggested call carries judgement probabilities already within the caps, so it is not refused for them.
-    from prophet_agent.forecast import scenarios as sc
-    fitted = sc.fitted_probabilities(rows)
-    for r, f in zip(rows, fitted or []):
-        r["probability"] = f
-    return (". Next call, with your own shift for each: scenario_forecast " + json.dumps({"pack": pack, "scenarios": rows})
-            + " (shift_pct is a signed number, per cent of the base median, for example -8, each read from a tool output; "
-            "probabilities together at most 0.5, judgement ones at most 0.10 each and 0.25 together)")
-
-
 def _finding_traced(evidence: str, texts: list[str], history: Any) -> bool:
     """A driver finding's evidence traces to this mission: its text is in a call's output, it cites a step or sub-agent whose
     successful calls are in the history ("sub-agent a1, step 5", "web_fetch step 71"), or it names a source id a call read (S2).
@@ -1174,11 +1133,10 @@ def driver_state(history: Any, goal: str = "", domain: str | None = None) -> dic
         a = h["args"]
         if a.get("action") != "record":
             continue
-        dom = a.get("domain") if a.get("domain") in dfam.DOMAINS else dfam.detect(str(a.get("target") or goal))
         try:
             # A record call keeps its valid items when others are refused (round 20261209-072935); the stored arguments may
             # still hold the refused ones, so they are read the same way here.
-            for f in _findings(a.get("findings"), dom, []):
+            for f in _findings(a.get("findings"), []):
                 findings[(f["family"], f["signal"].lower())] = f
             for b in _benchmarks(a.get("benchmarks"), []):
                 benches[b["source"].lower()] = b
@@ -1200,89 +1158,6 @@ def driver_state(history: Any, goal: str = "", domain: str | None = None) -> dic
     return {"domain": domain, "flat": flat, "calls": calls, "texts": texts, "test_texts": test_texts,
             "findings": findings, "benches": benches, "untraced": untraced, "good": good, "scanned": scanned,
             "read": read, "researched": researched, "tested": tested}
-
-
-def check_fundamentals(history: Any, goal: str = "") -> dict | None:
-    """The forecast accounts for the fundamentals that drive the target, each traced to a call in the mission.
-
-    Owner review (2026-11-27): "the predictions on most missions haven't accounted for other fundamental factors, such as
-    political and geopolitical, economical, and other factors that could drive the final decision". Logic: the goal's domain
-    (research.driver_families) sets the minimum: driver families researched, families tested against the target, an
-    official or market benchmark, and scenarios applied with scenario_forecast. Findings come from driver_map record calls
-    (their arguments, newest per family and signal). A finding counts only when its evidence (URL, file or run id) appears
-    in a successful call of this mission; a tested finding only when that call measured a driver against the target
-    (covariates scored, a driver file built, a regression or lead-lag cell, or a season fitted on its signals). Blocks with
-    what is missing and the uncovered families' queries. None when no prediction stands."""
-    from prophet_agent.research import driver_families as dfam
-    flat = _flatten(history)
-    if not any(_ok_result(h, t) is not None for h in flat for t in PREDICTION_TOOLS):
-        return None
-    domain = dfam.detect(goal or "")
-    minimum = dfam.DOMAINS[domain]["minimum"]
-    st = driver_state(history, goal, domain)
-    calls, texts, test_texts = st["calls"], st["texts"], st["test_texts"]
-    findings, benches, good = st["findings"], st["benches"], st["good"]
-    untraced, scanned, read = st["untraced"], st["scanned"], st["read"]
-    researched, tested = st["researched"], st["tested"]
-    end = data_end(history)
-    bench_status = {k: trace_benchmark(b, history, end)["status"] for k, b in benches.items()}
-    dropped_bench = [f"{b['source'][:40]} {b['value'][:30]} ({bench_status[k].replace('_', ' ')})"
-                     for k, b in benches.items() if bench_status[k] in ("value_not_found", "older_than_data")]
-    n_bench = sum(1 for k, b in benches.items() if bench_status[k] in ("traced", "traced_elsewhere")
-                  or (bench_status[k] == "no_value" and _traced(b["evidence"], texts))) + \
-        sum(1 for f in good if f["kind"] == "benchmark") + \
-        (1 if any(_ok_result(h, "market_benchmark") is not None and isinstance(h.get("args"), dict)
-                  and h["args"].get("kind") == BENCHMARK_KIND.get(domain) for h in flat) else 0) + \
-        (1 if domain in OUTLOOK_DOMAINS and any(isinstance(_ok_result(h, "official_outlook"), dict) for h in flat) else 0) + \
-        (1 if _liquid_market_read(flat) else 0) + \
-        (1 if domain == "sports_league" and _outright_read(flat, calls, texts) else 0)
-    applied = 0
-    for h in flat:
-        if isinstance(_ok_result(h, "scenario_forecast"), dict) and isinstance(h.get("args"), dict):
-            applied = max(applied, len(h["args"].get("scenarios") or []))
-    missing = []
-    if not findings:
-        missing.append("no driver map: call driver_map action plan with the target, work through its families, then "
-                       "driver_map action record with each finding and its evidence")
-    if len(researched) < minimum["researched"]:
-        missing.append(f"driver families researched with traced evidence: {len(researched)} of {minimum['researched']}")
-    if len(tested) < minimum["tested"]:
-        missing.append(f"families tested against the target: {len(tested)} of {minimum['tested']} (score the driver "
-                       "series as covariates with control_lab with_covariates or backtest_series, or a lead-lag or "
-                       "regression cell, and give that call's run id as the evidence)")
-    missing.extend(driver_quality.depth_gaps(domain, driver_quality.quantified_families(good, scanned, read), researched))
-    gaps = dfam.dimension_gaps(domain, researched)
-    if gaps and domain == "sports_league":
-        missing.append("driver families with no traced research: " + "; ".join(dim for dim, _fams in gaps)
-                       + ". Research each, say how it acts on the target and through what channel, and record it in driver_map")
-    elif gaps:
-        missing.append("driver dimensions with no traced research: " + "; ".join(
-            f"{dim} (one of {', '.join(fams)})" for dim, fams in gaps)
-            + ". A forecast moves on political, geopolitical, industrial and social drivers too, not only the economic ones: "
-            "research each, say how it acts on the target and through what channel, and record it in driver_map")
-    if n_bench < minimum["benchmarks"]:
-        missing.append("an official or market benchmark forecast of the target, with its value and the URL it was read "
-                       "from (" + "; ".join(dfam.DOMAINS[domain]["benchmarks"][:2]) + ")")
-    if applied < minimum["scenarios"]:
-        missing.append(f"scenarios applied to the forecast: {applied} of {minimum['scenarios']} (state the political, "
-                       "policy and geopolitical risks with a probability and a shift, and run scenario_forecast on the "
-                       "pack)" + _scenario_skeleton(flat))
-    if not missing:
-        dims = sorted({dfam.dimension_of(k) for k in researched})
-        return _check("fundamentals_covered", True,
-                      f"{len(researched)} driver families researched across {', '.join(dims) or 'no tagged dimension'}, {len(tested)} tested, {n_bench} benchmarks, "
-                      f"{applied} scenarios applied ({domain})", FUNDAMENTALS_SEVERITY)
-    plan = dfam.plan(goal or "", domain)
-    gap_keys = {k for _d, fams in dfam.dimension_gaps(domain, researched) for k in fams}
-    todo = sorted([f for f in plan["families"] if f["family"] not in researched],
-                  key=lambda f: f["family"] not in gap_keys)[:5]      # the uncovered dimensions first
-    hint = "; ".join(f"{f['family']} ({f['data'][0]}; search '{f['queries'][0]}')" for f in todo if f["data"] and f["queries"])
-    detail = (f"the forecast does not yet account for the fundamentals that drive it ({domain}). Missing: "
-              + "; ".join(missing) + ". " + (f"Families not covered yet: {hint}. " if hint else "")
-              + (f"Evidence not found in any call of this mission (dropped): {', '.join(untraced[:4])}. " if untraced else "")
-              + (f"Benchmarks not counted: {'; '.join(dropped_bench[:4])}. " if dropped_bench else "")
-              + "Search broadly (research lanes per family), then measure, then record.")
-    return _check("fundamentals_covered", False, detail, FUNDAMENTALS_SEVERITY)
 
 
 # The market_benchmark kind that benchmarks a target of each domain (a VIX range is the S&P 500's, GVZ is gold's).
@@ -3949,7 +3824,7 @@ def prediction_checks(history: Any, goal: str = "", answer: str = "") -> list[di
              lambda: check_answer_ranges(answer, history),
              lambda: check_market_ranges(answer, history), lambda: check_current_rate(answer, history),
              lambda: check_signals_gathered(history, goal), lambda: check_league_signals(history),
-             lambda: check_fundamentals(history, goal), lambda: check_newest_level(history, goal),
+             lambda: check_newest_level(history, goal),
              lambda: check_band_width(history, goal), lambda: check_market_band(history, goal),
              lambda: check_league_claims(answer, history), lambda: check_league_chances_stated(answer, history),
              lambda: check_market_stated(answer, history),
@@ -3966,7 +3841,6 @@ def prediction_checks(history: Any, goal: str = "", answer: str = "") -> list[di
              lambda: driver_quality.check_risk_readings(answer, history),
              lambda: driver_quality.check_release_figures(answer, history),
              lambda: driver_quality.check_scenario_depth(history),
-             lambda: driver_quality.check_transmission(history, goal),
              lambda: check_members_stated(answer, history), lambda: check_newest_series(history),
              lambda: check_series_column(history, goal), lambda: check_forecast_table(answer, history))
     for fn in calls:

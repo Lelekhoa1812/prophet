@@ -17,8 +17,8 @@ Logic: everything here reads the ledger only (no model call) and is replay-stabl
    risk_regime reading, and an "event study" claim needs a measured study.
 3. ``check_release_figures``: a figure written for a release the event calendar read (unemployment, the cash rate decision)
    must be the calendar's.
-4. ``quantified_families`` / ``QUANTIFIED_MINIMUM``: a family counts as quantified only with a traced finding that has a figure
-   and a date, a scan row, or a reading a data tool took from its source. ``is_empty_finding`` drops "not retrieved" records.
+4. ``is_empty_finding`` drops "not retrieved" records. How many drivers an answer needs is the evaluator's judgement against the
+   research plan (owner decision, 2026-12-22); nothing here counts them.
 5. ``scenario_depth``: how many scenario probabilities are market, model or judgement, and how many judgement ones carry an outside
    view (a base rate) in their evidence. Advisory.
 6. ``view_block``: a block written by code after grounding: the evidence grade of each family, the stored outside view and the
@@ -501,29 +501,6 @@ def is_quantified_finding(f: dict) -> bool:
     return (not is_empty_finding(f)) and bool(_FIGURE.search(sig)) and bool(_DATE.search(sig))
 
 
-def quantified_families(good: list[dict], scanned: set[str], read: set[str]) -> set[str]:
-    """Families with a traced dated figure, a scored scan row, or a reading a data tool took from its source."""
-    return {f["family"] for f in good if is_quantified_finding(f)} | set(scanned) | set(read)
-
-
-def depth_gaps(domain: str, quantified: set[str], researched: list[str]) -> list[str]:
-    """What the fundamentals check adds to its missing list: families quantified against the domain's minimum, and one traced
-    political or geopolitical driver (a dated figure, not a mention)."""
-    from prophet_agent.research import driver_families as dfam
-    need = dfam.QUANTIFIED_MINIMUM.get(domain, dfam.QUANTIFIED_MINIMUM["general"])
-    out = []
-    if len(quantified) < need:
-        out.append(f"driver families quantified (a traced reading with a figure and a date, a scan row, or a data tool's reading): "
-                   f"{len(quantified)} of {need}; a family recorded as not retrieved is a gap, not a reading")
-    if domain != "sports_league" and domain in dfam.DOMAINS:
-        keys = {f["key"] for f in dfam.DOMAINS[domain]["families"]}
-        pol = [k for k in keys if dfam.dimension_of(k) in ("political", "geopolitical")]
-        if pol and not any(dfam.dimension_of(k) in ("political", "geopolitical") for k in quantified):
-            out.append("a political or geopolitical driver with a dated figure traced to a call (a risk_regime reading of the "
-                       "geopolitical risk or policy-uncertainty index, an event_calendar entry, or a researched figure with its date)")
-    return out
-
-
 # ---------------------------------------------------------------------------------------------------- transmission
 # Mission 20 (round 20261209-072935, live on 2664800): 6 of 113 recorded findings carried a magnitude, none a lag, none
 # counter-evidence. A driver that names a direction and a channel but no size, no timing and nothing against it cannot be weighed
@@ -567,107 +544,21 @@ def countered(f: dict) -> bool:
 
 
 def transmission(history: Any, goal: str = "") -> dict | None:
-    """The traced findings that are sized and timed, and those with counter-evidence, against the domain's minimum."""
-    from prophet_agent.research import driver_families as dfam
+    """The traced findings that are sized and timed, and those with counter-evidence."""
     from prophet_agent.runtime.prediction_quality import driver_state
     st = driver_state(history, goal)
     good = [f for f in st["good"] if not is_empty_finding(f)]
     if not good:
         return None
-    domain = st["domain"]
-    need = dfam.TRANSMISSION_MINIMUM.get(domain, dfam.TRANSMISSION_MINIMUM["general"])
     size_ok = [f for f in good if sized(f, st["texts"], history)]
     counter_ok = [f for f in good if countered(f)]
-    return {"domain": domain, "need": need, "findings": len(good), "sized": size_ok, "countered": counter_ok,
+    return {"domain": st["domain"], "findings": len(good), "sized": size_ok, "countered": counter_ok,
             "families_sized": sorted({f["family"] for f in size_ok}),
             "families_countered": sorted({f["family"] for f in counter_ok}),
             "untraced_sizes": [f["family"] for f in good if _size_text(f) and not sized(f, st["texts"], history)],
             "untraced_detail": [{"family": f["family"], "numbers": _size_numbers(f)[:4],
                                  "evidence": str(f.get("evidence") or "")[:90], "size": _size_text(f)[:80]}
                                 for f in good if _size_text(f) and not sized(f, st["texts"], history)]}
-
-
-def _untraced_text(t: dict) -> str:
-    """Each family whose size the cited evidence does not print, with the numbers looked for and the evidence given, so the
-    record can be corrected in one call. Round 20261209-192833 (AURATE): the check named commodities_energy and sentiment, the
-    lead re-recorded twice with "sub-agent a16 report, source S115" as the evidence, and the run ended partial after 91 minutes."""
-    seen, out = set(), []
-    for d in t.get("untraced_detail") or []:
-        if d["family"] in seen:
-            continue
-        seen.add(d["family"])
-        if not d["numbers"]:
-            # Round 20261210-234611 (AURATE): the record said "Not quantified in source", the check read it as "no figure is not
-            # in the text of ...", and the lead never sized a third family in three more rounds.
-            out.append(f"{d['family']} (its magnitude '{d.get('size') or ''}' gives no figure, so it is not a size; record a size "
-                       "the cited page prints, or size another family from a page that prints one)")
-            continue
-        nums = ", ".join(d["numbers"])
-        out.append(f"{d['family']} ({nums} is not in the text of '{d['evidence'] or 'no evidence'}'; give the URL or step of the "
-                   "page that prints the size, and a size that page prints)")
-    return "; ".join(out) or ", ".join(dict.fromkeys(t["untraced_sizes"]))
-
-
-# Measured first (as scenario_depth was). Round 20261209-160027 on 79cfa36 met it in 4 of 4 missions (SPX 5 families sized and 8
-# countered, AURATE 4/9, GOLD 8/8, EPL 3/7; baseline 0 of 4 on 105307), so it blocks, per the Mission 20 rule (owner, 2026-12-09:
-# promote after one measured round in which at least half the missions meet it).
-TRANSMISSION_SEVERITY = "block"
-
-
-def check_transmission(history: Any, goal: str = "") -> dict | None:
-    """Driver families whose push on the target is sized, timed and traced, and families with counter-evidence."""
-    t = transmission(history, goal)
-    if t is None:
-        return None
-    gaps = []
-    if len(t["families_sized"]) < t["need"]["sized"]:
-        gaps.append(f"{len(t['families_sized'])} of {t['need']['sized']} families have a sized and timed push traced to the page "
-                    f"they cite ({', '.join(t['families_sized']) or 'none'})"
-                    + (f"; sizes not found in their cited page: {_untraced_text(t)}" if t["untraced_sizes"] else ""))
-    if len(t["families_countered"]) < t["need"]["countered"]:
-        gaps.append(f"{len(t['families_countered'])} of {t['need']['countered']} families state the strongest evidence against "
-                    f"them ({', '.join(t['families_countered']) or 'none'})")
-    if not gaps:
-        return _check("driver_transmission", True,
-                      f"{len(t['families_sized'])} families sized and timed from their sources, {len(t['families_countered'])} "
-                      "with counter-evidence", TRANSMISSION_SEVERITY)
-    return _check("driver_transmission", False,
-                  "the drivers name directions and channels without enough size, timing or evidence against them: "
-                  + "; ".join(gaps) + ". " + _SIZE_HINT.get(t["domain"], _SIZE_HINT["general"]), TRANSMISSION_SEVERITY)
-
-
-# Round 20261212-033325 (EPL ca923a4c): the remedy named an elasticity and a policy rule; the lead re-recorded eight league families
-# twice without one magnitude and the run ended partial. A league's sizes are mostly in its own season simulation's output.
-_SIZE_HINT = {
-    "general": ("Read the size of each main driver's push from a source (an elasticity, a policy rule, a past episode), with "
-                "when it lands, and the strongest reading that argues the other way; record them in driver_map as magnitude, lag "
-                "and counter"),
-    "sports_league": ("For a league, a size can be read from the season simulation's own output: a club's availability "
-                      "adjustment (log goals per match) and the matchdays it covers, or a club's points against its expected-goals "
-                      "difference from the finishing list; or from a study of the family's effect (points per match after a "
-                      "manager change). Record it in driver_map as magnitude (the figure that output or page prints, with its "
-                      "unit), lag (when it lands, for example 'next six matchdays'), evidence citing the call ('simulate_season "
-                      "step 7') or the page, and counter (the strongest reading the other way, for example a market price that "
-                      "disagrees)"),
-}
-
-# Audit 2026-12-20: the domains added since the first size hints each get their own hint, not the general text.
-_GENERAL_TAIL = ("record them in driver_map as magnitude (the figure the source prints, with its unit), lag (when it lands) and "
-                 "counter (the strongest reading the other way)")
-_SIZE_HINT.update({
-    "election": ("For an election, a size is a shift in the polls or in a seat count: a poll average's change over a stated window, "
-                 "a house-effect correction, or a seat-to-vote swing from a past election; " + _GENERAL_TAIL),
-    "tournament_sport": ("For a tournament, a size is a rating or a form shift: an Elo or world-ranking points gap, a head-to-head "
-                         "record, or a bookmaker's implied probability change; " + _GENERAL_TAIL),
-    "awards": ("For an award, a size is a precursor result or an odds move: a guild or festival win's weight in past years, or a "
-               "bookmaker's implied probability change; " + _GENERAL_TAIL),
-    "nature_health": ("For a weather, disease or fire driver, a size is a measured anomaly: rainfall or temperature departure "
-                      "from the long-run mean, case growth rate, or a published model's effect; " + _GENERAL_TAIL),
-    "business_ops": ("For a business or operations series, a size is an effect from a past event or a planned change: a past "
-                     "promotion's lift, a calendar-day effect, or a capacity limit from the source; " + _GENERAL_TAIL),
-    "public_finance": ("For a budget or debt series, a size is a policy or fiscal-rule effect: a published revenue or spending "
-                       "forecast change, or a bond-market yield move; " + _GENERAL_TAIL),
-})
 
 
 def _cell(text: Any, n: int) -> str:
@@ -687,7 +578,7 @@ def transmission_table(history: Any, goal: str = "") -> list[str]:
             continue
         seen.add(key)
         size = _cell(_size_text(f), 90) if f in t["sized"] else "not sized from a source"
-        rows.append(f"| {f['family'].replace('_', ' ')} | {dfam.dimension_of(f['family'])} | {f['direction']} | {size} | "
+        rows.append(f"| {f['family'].replace('_', ' ')} | {f.get('lens') or dfam.dimension_of(f['family'])} | {f['direction']} | {size} | "
                     f"{_cell(f.get('lag'), 50) or '-'} | {_cell(f.get('counter'), 110) or '-'} | {_cell(f['evidence'], 60)} |")
     if not rows:
         return []

@@ -1,4 +1,4 @@
-"""The driver families a forecast of each kind of target has to account for, and what counts as covering them.
+"""A catalogue of driver families, data series and search queries for common kinds of target: suggestions, never a quota.
 
 Motivation vs Logic
 Motivation (owner review, 2026-11-27): the panel forecasts were built from each series' own history with, at most, one
@@ -8,13 +8,15 @@ fit. The EPL mission rated Brighton the title favourite from eleven matches of g
 Logic: a target is matched to a domain (policy rate, labour market, precious metal, equity index, currency, commodity, sports
 league, or general). Each domain lists its driver families: what the family is, the data that measures it (named series or
 sites to fetch), and search queries for the news and official commentary that move it. It also lists the benchmarks a
-forecast is compared with (official projections, market-implied paths, consensus) and the minimum coverage: families
-researched, families tested against the target, benchmarks quoted, and scenarios applied. ``runtime.prediction_quality``
-holds a finish until the coverage is met, with every finding traced to a call in the ledger.
+forecast is compared with (official projections, market-implied paths, consensus). Which factors matter for a question, and
+whether they were covered, is the model's judgement (runtime/research_plan.py; owner decision, 2026-12-22): this file sets no
+minimum and starts no research. The catalogue is chosen by the model with the plan; the keyword match is the fallback for a
+mission stored without one.
 """
 from __future__ import annotations
 
 import re
+from contextvars import ContextVar
 from typing import Any
 
 
@@ -105,7 +107,6 @@ DOMAINS: dict[str, dict[str, Any]] = {
         ],
         "benchmarks": ["bookmaker outright odds (title, top four, relegation), overround removed",
                        "published model projections (Opta supercomputer, FiveThirtyEight-style ratings, ClubElo)"],
-        "minimum": {"researched": 4, "tested": 0, "benchmarks": 1, "scenarios": 0},
     },
     "crypto": {
         "match": r"bitcoin|\bbtc\b|ethereum|\beth\b|crypto|stablecoin|\bsolana\b",
@@ -132,7 +133,6 @@ DOMAINS: dict[str, dict[str, Any]] = {
             _SOCIAL,
         ],
         "benchmarks": ["futures curve and options-implied range", "bank and research-house price targets", "prediction-market odds"],
-        "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
     "housing": {
         "match": r"giá nhà|bất động sản|house price|home price|housing|dwelling|property price|real estate|property market|\brents?\b|mortgage|home value",
@@ -158,7 +158,6 @@ DOMAINS: dict[str, dict[str, Any]] = {
             _SOCIAL,
         ],
         "benchmarks": ["bank and agency house-price forecasts", "central bank financial-stability review", "listings and auction clearance data"],
-        "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
     "policy_rate": {
         "match": r"lãi suất|cash rate|policy rate|interest rate|official rate|\bocr\b|fed funds|federal funds|bank rate|"
@@ -168,7 +167,6 @@ DOMAINS: dict[str, dict[str, Any]] = {
                      _GEOPOLITICS, _COMMODITIES, _SENTIMENT, _SOCIAL],
         "benchmarks": ["the central bank's own forecasts (Statement on Monetary Policy, dot plot)",
                        "market-implied path from rate futures or OIS (market_benchmark kind au_cash_rate for the RBA: the bank bill curve's implied path, keyless)", "economists' consensus (major banks' rate calls)"],
-        "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
     "labour_market": {
         "match": r"thất nghiệp|unemploy|jobless|employment|labou?r (?:market|force)|payrolls|participation rate",
@@ -177,7 +175,6 @@ DOMAINS: dict[str, dict[str, Any]] = {
         "benchmarks": ["official projections (central bank forecasts, treasury budget forecasts)",
                        "international projections (IMF World Economic Outlook, World Bank, ADB, OECD)",
                        "economists' consensus"],
-        "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
     "inflation": {
         "match": r"lạm phát|weekly earnings|average earnings|hourly earnings|inflation|\bcpi\b|\bpce\b|consumer prices?|price index|wage growth|wages? price|cost of living|trimmed mean",
@@ -187,7 +184,6 @@ DOMAINS: dict[str, dict[str, Any]] = {
                         ["inflation expectations survey", "breakeven rates (FRED T5YIE)", "business pricing intentions"],
                         ["{place} inflation expectations survey wage setting latest"])],
         "benchmarks": ["the central bank's own inflation projection", "market-implied inflation (breakevens, swaps)", "economists' consensus"],
-        "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
     "growth": {
         "match": r"tăng trưởng|\bgdp\b|economic growth|\brecession\b|output growth|gross domestic|\bgnp\b|business cycle",
@@ -195,7 +191,6 @@ DOMAINS: dict[str, dict[str, Any]] = {
                      _INFLATION, _SENTIMENT, _SOCIAL],
         "benchmarks": ["official projections (treasury, central bank)", "international projections (IMF WEO, OECD, World Bank)",
                        "economists' consensus and nowcasts"],
-        "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
     "bond_yield": {
         "match": r"bond yield|treasur|\bgilt\b|\bbund\b|government bond|\d+-?year yield|yield curve|term premium|\bjgb\b",
@@ -204,7 +199,6 @@ DOMAINS: dict[str, dict[str, Any]] = {
                         ["term premium (NY Fed ACM, FRED THREEFYTP10)", "auction tails and bid-to-cover", "foreign holdings (TIC)"],
                         ["{place} government bond supply auction demand term premium latest"]), _SOCIAL],
         "benchmarks": ["forward rates and the curve", "central bank projections of the policy path", "bank strategists' yield forecasts"],
-        "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
     "precious_metal": {
         "match": r"giá vàng|\bgold\b|silver|platinum|palladium|bullion|xau",
@@ -229,7 +223,6 @@ DOMAINS: dict[str, dict[str, Any]] = {
         "benchmarks": ["bank forecasts (Goldman Sachs, JPMorgan, UBS price targets)", "futures curve",
                        "options-implied range (market_benchmark kind gvz with the last price; the finish check compares the band with it)",
                        "World Gold Council outlook"],
-        "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
     "single_stock": {
         "match": r"\b(?:stock|share) price\b|\bshare of\b|\bticker\b|\b(?:tsla|aapl|nvda|msft|amzn|googl|goog|bhp|cba)\b|tesla|nvidia|"
@@ -261,7 +254,6 @@ DOMAINS: dict[str, dict[str, Any]] = {
             _SOCIAL,
         ],
         "benchmarks": ["analyst consensus price targets", "options-implied move and range", "company guidance"],
-        "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
     "equity_index": {
         "match": r"chứng khoán|s&p|sp ?500|\bspx\b|nasdaq|dow jones|asx ?200|ftse|nikkei|stock index|equit|stock market|shares|\bdax\b|hang seng|"
@@ -287,7 +279,6 @@ DOMAINS: dict[str, dict[str, Any]] = {
             _SOCIAL,
         ],
         "benchmarks": ["strategists' year-end targets (Goldman, Morgan Stanley, JPMorgan)", "futures and options-implied range (market_benchmark kind vix with the last close; the finish check compares the band with it)"],
-        "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
     "currency": {
         "match": r"tỷ giá|\b(?:aud|usd|eur|jpy|gbp|nzd|cad|cny|vnd|chf)\b|exchange rate|aud/?usd|eur/?usd|usd/?jpy|\bforex\b|\bfx\b|currency|\b(?:australian|canadian|new zealand|hong kong|singapore|us|u\.s\.) dollar\b(?! (?:sales|revenue|spend|spending|budget|costs?|profit|turnover|takings))|"
@@ -297,7 +288,6 @@ DOMAINS: dict[str, dict[str, Any]] = {
                                    ["2-year yield spread"], ["{target} rate differential outlook"]),
                      _COMMODITIES, _EXTERNAL, _GLOBAL, _GEOPOLITICS, _FINANCIAL, _INFLATION, _FISCAL, _SENTIMENT, _SOCIAL],
         "benchmarks": ["bank forecasts", "forward rates"],
-        "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
     "commodity": {
         "match": r"\boil\b|brent|\bwti\b|copper|iron ore|natural gas|\blng\b|wheat|coal|lithium|coffee|cocoa|\bsugar\b|cotton|uranium|"
@@ -308,7 +298,6 @@ DOMAINS: dict[str, dict[str, Any]] = {
                         ["{target} demand China outlook"]),
                      _GEOPOLITICS, _POLICY_RISK, _GLOBAL, _FINANCIAL, _MONETARY, _MARKET_PATH, _SENTIMENT],
         "benchmarks": ["futures curve", "agency outlooks (EIA, IEA, OPEC)", "bank forecasts"],
-        "minimum": {"researched": 5, "tested": 2, "benchmarks": 1, "scenarios": 2},
     },
     "awards": {
         "match": r"\boscars?\b|academy awards?|\bgrammys?\b|\bemmys?\b|golden globes?|\bbafta\b|\bnobel\b|ballon d.or|booker prize|pulitzer|"
@@ -333,7 +322,6 @@ DOMAINS: dict[str, dict[str, Any]] = {
             _SOCIAL,
         ],
         "benchmarks": ["bookmaker odds", "prediction markets", "published expert predictions"],
-        "minimum": {"researched": 5, "tested": 1, "benchmarks": 1, "scenarios": 2},
     },
     "election": {
         "match": r"\belections?\b|presidential|\bprime minister\b|referendum|\bmidterms?\b|\bsenate\b|\bballot\b|\bpolling (?:average|lead)s?\b|"
@@ -364,7 +352,6 @@ DOMAINS: dict[str, dict[str, Any]] = {
             _SOCIAL,
         ],
         "benchmarks": ["poll averages", "prediction market prices", "published forecasting models and expert ratings"],
-        "minimum": {"researched": 5, "tested": 1, "benchmarks": 1, "scenarios": 2},
     },
     "tournament_sport": {
         "match": r"\bcricket\b|\bashes\b|\btest series\b|\bipl\b|wimbledon|grand slam|australian open|french open|roland garros|us open|"
@@ -396,7 +383,6 @@ DOMAINS: dict[str, dict[str, Any]] = {
                ["{target} home advantage crowd travel fatigue"]),
         ],
         "benchmarks": ["bookmaker outright odds", "published rating-based projections", "expert previews"],
-        "minimum": {"researched": 5, "tested": 1, "benchmarks": 1, "scenarios": 2},
     },
     "public_finance": {
         "match": r"budget (?:deficit|surplus|balance)|fiscal (?:deficit|balance|position)|national debt|government debt|public debt|"
@@ -424,7 +410,6 @@ DOMAINS: dict[str, dict[str, Any]] = {
             _SOCIAL,
         ],
         "benchmarks": ["the treasury's own budget forecasts", "independent fiscal bodies and IMF Fiscal Monitor", "economists' consensus"],
-        "minimum": {"researched": 5, "tested": 1, "benchmarks": 1, "scenarios": 2},
     },
     "nature_health": {
         "match": r"rainfall|\bdrought\b|\bflood|bushfire|wildfire|cyclone|hurricane|heatwave|el ni[nñ]o|la ni[nñ]a|climate|"
@@ -453,7 +438,6 @@ DOMAINS: dict[str, dict[str, Any]] = {
             _SOCIAL,
         ],
         "benchmarks": ["official seasonal or epidemic outlooks (Bureau of Meteorology, health agencies, WHO)", "model ensembles"],
-        "minimum": {"researched": 5, "tested": 1, "benchmarks": 1, "scenarios": 2},
     },
     "business_ops": {
         "match": r"\bsales\b|\brevenue\b|\bdemand\b|\borders\b|inventory|\bsku\b|footfall|\btraffic\b|call (?:centre|center) volumes?|\bmrr\b|"
@@ -485,7 +469,6 @@ DOMAINS: dict[str, dict[str, Any]] = {
             _SOCIAL,
         ],
         "benchmarks": ["the plan, budget or last year's actuals", "industry or regulator outlooks for the same measure"],
-        "minimum": {"researched": 4, "tested": 1, "benchmarks": 1, "scenarios": 2},
     },
     "general": {
         "match": r"",
@@ -496,17 +479,10 @@ DOMAINS: dict[str, dict[str, Any]] = {
                      _f("calendar", "season, holidays, events", ["calendar"], ["{target} seasonal pattern events"]),
                      _ACTIVITY, _MONETARY, _FISCAL, _GEOPOLITICS, _SENTIMENT, _SOCIAL],
         "benchmarks": ["published outlooks or industry forecasts for the same measure"],
-        "minimum": {"researched": 4, "tested": 1, "benchmarks": 1, "scenarios": 2},
     },
 }
 
-# Which kind of driver each family is (Mission 18, owner 2026-12-06: "predictions still haven't deeply accounted for the
-# indirect factors: political and geopolitical, economic, industrial, social"). The family minimum alone could be met
-# with five direct economic families; a forecast now also covers every dimension its domain has families for: economic,
-# political and geopolitical, industrial and social. A sports table has its own families and no dimension rule.
-# Depth audit (round 20261207-120912, GOLD 676956b6): the answer covered economic, political, geopolitical and industrial,
-# and had no social row at all, because one of industrial or social was enough. The owner asked for social factors explicitly
-# (2026-12-07), so each dimension that has families in the domain is now required on its own.
+# Which kind of driver each catalogue family is, shown beside a finding in the driver table when the finding names no lens itself.
 DIMENSION = {
     "monetary_policy": "economic", "inflation": "economic", "labour_market": "economic", "activity": "economic",
     "financial_conditions": "economic", "rate_differential": "economic", "real_rates": "economic", "earnings": "economic",
@@ -535,7 +511,7 @@ DIMENSION = {
     # Mission 19: a risk_regime reading of the policy-uncertainty index is the political dimension's own first data hint; the
     # Premier League's squad cost rules, ownership and sanctions are the regulatory (political) driver of a league table.
     "policy_uncertainty": "political", "regulation_finance": "political",
-    # 2026-12-22: business_ops' rules, taxes and licensing family; dimension_gaps reads this table with no word-match fallback.
+    # 2026-12-22: business_ops' rules, taxes and licensing family.
     "regulation_policy": "political",
 }
 _OTHER_DIMENSION = (("geopolit", "geopolitical"), ("sanction", "geopolitical"), ("tariff", "geopolitical"), ("war", "geopolitical"),
@@ -546,7 +522,7 @@ _OTHER_DIMENSION = (("geopolit", "geopolitical"), ("sanction", "geopolitical"), 
 
 
 def dimension_of(family: str) -> str:
-    """The dimension of a family key; an 'other:<name>' key is read by the words in its name, economic when none matches."""
+    """The dimension of a family; a name the catalogue does not hold is read by the words in it, economic when none matches."""
     if family in DIMENSION:
         return DIMENSION[family]
     name = family.split(":", 1)[-1].lower()
@@ -557,119 +533,6 @@ def dimension_of(family: str) -> str:
             return dim
     return "economic"
 
-
-# Families a finished answer must have quantified (a traced reading with a figure and a date, a scan row, or a reading a data
-# tool took from its source), by domain. Mission 11's ship gate asks for four; a league table is held to three.
-QUANTIFIED_MINIMUM = {"policy_rate": 4, "labour_market": 4, "precious_metal": 4, "equity_index": 4, "currency": 4, "commodity": 4,
-                      "sports_league": 3, "general": 3}
-REQUIRED_DIMENSIONS = ("economic", "political", "geopolitical", "industrial", "social")
-# Mission 20 (round 20261209-072935, measured live on 2664800): 6 of 113 recorded findings carried a magnitude, none a lag and
-# none counter-evidence, although composer.v13 asked for all three. Families whose push on the target is sized (a figure with its
-# basis, traced to the page cited) and timed, and families with the strongest evidence against them, per domain.
-TRANSMISSION_MINIMUM = {"sports_league": {"sized": 2, "countered": 1}, "general": {"sized": 3, "countered": 2}}
-DEPTH_FIELDS = ("magnitude: the size of the push on the target with its basis, read from the source (for example '+25 to 50 bp of "
-                "cash rate per 1 pp of trimmed-mean inflation above target, RBA SMP Nov 2026'), lag: when it lands (for example "
-                "'within 2 to 3 quarters'), counter: the strongest reading or source that argues the other way, and trigger: the "
-                "dated observable and level that would change the view")
-
-
-def dimension_gaps(domain: str, researched: list[str] | set[str]) -> list[tuple[str, list[str]]]:
-    """The driver dimensions a forecast in ``domain`` has not covered yet, each with the domain's families that would cover
-    it. Empty when every dimension the domain has families for is covered. A sports table has no dimensions, so each of its
-    uncovered families is its own gap (the fundamentals check asks for every family, and the harness sends a lane per gap).
-    Live (EPL b0949248, round 20261207-193654): the check named four sports families as uncovered, and no lane was sent for
-    any of them, because a sports table gave no gaps here."""
-    if domain not in DOMAINS:
-        return []
-    if domain == "sports_league":
-        have = set(researched)
-        return [(f["key"], [f["key"]]) for f in DOMAINS[domain]["families"] if f["key"] not in have]
-    keys = [f["key"] for f in DOMAINS[domain]["families"]]
-    have = {dimension_of(k) for k in researched}
-    gaps: list[tuple[str, list[str]]] = []
-    for dim in REQUIRED_DIMENSIONS:
-        fams = [k for k in keys if DIMENSION.get(k) == dim]
-        if fams and dim not in have:
-            gaps.append((dim, fams))
-    return gaps
-
-
-# Tools a researcher sent to one dimension gets: the web and open-data readers, the market reads, and driver_map so the lane
-# records its own findings (a researcher type has no driver_map, and a finding counts only when its record call is in the mission).
-DIMENSION_TOOLS = ("web_research", "web_search", "web_fetch", "find_in_page", "download_web_data", "search_open_data",
-                   "download_open_data", "event_calendar", "prediction_markets", "market_benchmark", "official_outlook",
-                   "driver_map")
-
-
-def gap_families(goal: str, domain: str, dim: str) -> list[dict]:
-    """The families of ``plan(goal)`` that cover one dimension gap, with their queries filled in for the goal's place and target
-    (``dimension_gaps`` names the gap). Empty when the domain has no family for it."""
-    if domain not in DOMAINS:
-        return []
-    if domain == "sports_league":
-        return [f for f in plan(goal, domain)["families"] if f["family"] == dim]
-    return [f for f in plan(goal, domain)["families"] if DIMENSION.get(f["family"]) == dim]
-
-
-# Round 20261210-085241 (SPX 586122d2): three dimension researchers ran at once and one downloaded five Geopolitical Risk CSVs; the
-# mission holds ten files for every agent (the request allows ten), so the lead's own download, a later dimension's and the pack's
-# own files were refused and the run ended partial. A researcher reads a table with web_fetch or find_in_page and downloads only a
-# file whose rows it must keep.
-FILE_BUDGET = ("Download at most two files in all: the mission holds ten files for every researcher and the lead together, and a "
-               "file added here can stop another dimension, the chart or the pack from being saved. Read a table with web_fetch or "
-               "find_in_page, and download a file only when its rows must be kept.")
-
-
-def dimension_brief(goal: str, domain: str, dim: str) -> dict | None:
-    """The task, deliverable and constraints of a researcher that covers one uncovered dimension. Each family is named with
-    its what, data and first queries (the same material the lanes get), and the record call it must make, in the words the
-    driver_map tool takes. None when the domain has no family for the dimension."""
-    fams = gap_families(goal, domain, dim)
-    if not fams:
-        return None
-    target = re.sub(r"\s+", " ", (goal or "").strip())[:80] or "the target"
-    covers = " ".join(f"{f['family']}: {f['what']} Data: {'; '.join(f['data'][:3])}. Start with: "
-                      f"{'; '.join(repr(q) for q in f['queries'][:3])}." for f in fams)
-    return {"task": (f"Driver research for {target}, the {dim} dimension only. Cover these families and no others: {covers} "
-                     f"Then record each family you read with the driver_map tool, action record, domain '{domain}', the target, "
-                     "and findings, one per family: family (the key above), signal (the series or fact read), kind ('researched' "
-                     "when read in a source; 'benchmark' for an official or market forecast of the target), direction (up, down or "
-                     "none), effect (how it acts on the target, through what channel), evidence (the URL you read it from), "
-                     f"and {DEPTH_FIELDS}."),
-            "deliverable": "for each family: its dated facts and figures, each with the URL it came from; the driver_map record's "
-                           "run id; and the families you could not find, with what you searched",
-            "constraints": "Do not forecast and do not analyse data files. Record only figures a fetched passage contains. Stop "
-                           "when each family has two dated findings or its sources are exhausted. " + FILE_BUDGET}
-
-
-
-def size_brief(goal: str, domain: str, families: list[str]) -> dict | None:
-    """The task of a researcher that finds a published size of each named family's push on the target: the size search for the
-    family (SIZE_QUERIES), the page that prints it, and the driver_map record with magnitude, lag, counter and the page's URL.
-    None when no named family has a size search.
-
-    Round 20261212-084019 (SPX 2c365f82): coverage was complete and two families were sized; earnings, geopolitics and fiscal
-    policy were recorded as "not quantified", the lead tried to finish five times, and the run ended partial on
-    driver_transmission. No researcher was ever sent after a size."""
-    place, target = place_of(goal), re.sub(r"\s+", " ", (goal or "").strip())[:80] or "the target"
-    import datetime as dt
-    queries = size_queries(domain)
-    fams = [f for f in families if f in queries]
-    if not fams:
-        return None
-    each = " ".join(f"{f}: search {queries[f].format(place=place, target=target, year=dt.date.today().year)!r}." for f in fams)
-    return {"task": (f"Driver sizes for {target}. For each of these families, find a page that prints the size of its push on "
-                     f"the target (an estimate, an elasticity, a regression, or the move in a past episode): {each} Read the "
-                     "page, then call driver_map with action record, domain "
-                     f"'{domain}', the target, and one finding per family you sized: family, signal (what the page measured), "
-                     "kind 'researched', direction, effect, evidence (the URL of the page that prints the size), and "
-                     f"{DEPTH_FIELDS}. The magnitude must be a figure that page prints, with its unit. A central bank research paper, a "
-                     "staff working paper or an IMF or BIS note prints sizes; a news article or a speech rarely does. Give a "
-                     "family at most two pages, then report it not sized and go on to the next."),
-            "deliverable": "for each family: the size, its unit and timing, the URL that prints it, and the driver_map record's "
-                           "run id; and the families no page sized, with what you searched",
-            "constraints": "Do not forecast and do not analyse data files. Record only a size a fetched passage prints; a family "
-                           "no page sizes is reported as not sized, never given a figure from memory. " + FILE_BUDGET}
 
 # Mission 20: a search that surfaces a published size of each family's push on the target, per family. The phrasings are those
 # that surfaced sourced sizes in the research note research_notes/driver_magnitudes_2026-12-09.md (for example RBA RDP 2026-06 on
@@ -718,9 +581,26 @@ def size_queries(domain: str) -> dict[str, str]:
 ORDER = ("sports_league", "tournament_sport", "crypto", "housing", "single_stock", "policy_rate", "labour_market", "inflation", "public_finance", "growth", "bond_yield", "precious_metal", "equity_index", "currency", "commodity", "nature_health", "business_ops", "awards", "election")
 
 
+# The model's choice for the goal of the mission running in this context (runtime/research_plan.py). It wins over the words of
+# the goal; the keyword match below only serves a mission stored without a plan and text other than the goal.
+_CHOSEN: ContextVar[tuple[str, str, str] | None] = ContextVar("chosen_catalogue", default=None)
+
+
+def choose(goal: str, domain: str | None, place: str = "") -> None:
+    """Set the catalogue and place for ``goal`` in this context; ``domain`` None forgets the choice."""
+    _CHOSEN.set((goal, domain, place.strip()) if domain in DOMAINS else None)
+
+
+def _chosen(goal: str) -> tuple[str, str] | None:
+    held = _CHOSEN.get()
+    return held[1:] if held is not None and goal and held[0] == goal else None
+
+
 def detect(goal: str) -> str:
-    """The domain whose words appear in the goal, in a fixed order (a league before a rate, a rate before a labour market);
-    'general' when none does."""
+    """The catalogue for a goal: the model's choice when the mission has one, else the domain whose words appear in it, in a
+    fixed order (a league before a rate, a rate before a labour market); 'general' when none does."""
+    if (held := _chosen(goal)) is not None:
+        return held[0]
     text = goal or ""
     for name in ORDER:
         if re.search(DOMAINS[name]["match"], text, re.I):
@@ -745,16 +625,20 @@ _PLACES = (("Australia", r"australia|\brba\b|\basx\b|\bau(?:d|s)?\b|\bnsw\b|\bvi
 
 def detect_all(goal: str) -> list[str]:
     """Every domain whose words appear in the goal, in ORDER; 'general' alone when none does. ``detect`` is the first."""
+    if (held := _chosen(goal)) is not None:
+        return [held[0]]
     text = goal or ""
     found = [name for name in ORDER if re.search(DOMAINS[name]["match"], text, re.I)]
     return found or ["general"]
 
 
 def place_of(goal: str) -> str:
+    held = _chosen(goal)
+    text = held[1] if held is not None else goal or ""
     for name, rx in _PLACES:
-        if re.search(rx, goal or "", re.I):
+        if re.search(rx, text, re.I):
             return name
-    return "the economy"
+    return (held[1] if held is not None else "") or "the economy"
 
 
 # Data hints and queries written for Australia and the United States name ABS, RBA, FRED and "trimmed mean". Round 20261130-221938
@@ -796,7 +680,7 @@ PLACE_FAMILIES: dict[str, dict[str, tuple[list[str], list[str]]]] = {
 
 
 def plan(goal: str, domain: str | None = None, year: int | None = None) -> dict:
-    """The families, benchmarks and minimums for one goal, with the search queries filled in for its place and target."""
+    """The families and benchmarks the catalogue suggests for one goal, with the search queries filled in for its place and target."""
     import datetime as dt
     explicit = domain in DOMAINS
     name = domain if explicit else detect(goal)
@@ -816,7 +700,7 @@ def plan(goal: str, domain: str | None = None, year: int | None = None) -> dict:
     secondary: list[str] = []
     if not explicit:
         # A goal that names two domains is researched through both (audit 2026-12-20: only the first in ORDER was). The second
-        # domain adds up to four families the first does not have, and its first benchmark; the minimums stay the first domain's.
+        # domain adds up to four families the first does not have, and its first benchmark.
         have = {f["family"] for f in fams}
         for other in [n for n in detect_all(goal) if n not in (name, "general")][:2]:
             added = 0
@@ -832,44 +716,7 @@ def plan(goal: str, domain: str | None = None, year: int | None = None) -> dict:
             if added:
                 secondary.append(other)
                 benchmarks.extend(b for b in DOMAINS[other]["benchmarks"][:1] if b not in benchmarks)
-    return {"domain": name, "place": place, "families": fams, "benchmarks": benchmarks, "secondary": secondary,
-            "minimum": dict(spec["minimum"]), "lanes": lane_briefs(target, fams, benchmarks)}
-
-
-def lane_briefs(target: str, fams: list[dict], benchmarks: list[str], per_lane: int = 2) -> list[dict]:
-    """Ready research-lane briefs for the families, two per lane, plus one lane for the benchmarks and the market-priced
-    scenario probabilities, in the shape the planner's ``lanes`` action takes.
-
-    Owner review (2026-11-27): search broadly, then surgically. Each lane covers its families only, is told what the others
-    cover, returns dated figures with their source URLs, and stops when its families are covered."""
-    groups = [fams[i:i + per_lane] for i in range(0, len(fams), per_lane)]
-    names_all = [", ".join(f["family"] for f in g) for g in groups] + ["benchmarks and market-priced scenarios"]
-    out = []
-    for k, g in enumerate(groups):
-        others = "; ".join(n for j, n in enumerate(names_all) if j != k)
-        fam_text = " ".join(f"{f['family']}: {f['what']} Data: {'; '.join(f['data'][:3])}. Start with: "
-                            f"{'; '.join(repr(q) for q in f['queries'][:2])}."
-                            + (f" For its size: {f['queries'][-1]!r}." if f["family"] in SIZE_QUERIES and len(f["queries"]) > 2 else "")
-                            for f in g)
-        word = lambda key: max(key.split("_"), key=len)
-        out.append({"name": " and ".join(word(f["family"]) for f in g).capitalize() + " research",
-                    "agent_type": "researcher",
-                    "task": f"Driver research for {target}. Cover only these families. {fam_text} The other lanes cover: "
-                            f"{others}.",
-                    "deliverable": "for each family: the newest dated facts and figures that push the target up or down, "
-                                   "each with its date and source URL; the series that measures it (where to download it); "
-                                   "the direction of its effect and, read from a source and cited, its " + DEPTH_FIELDS,
-                    "constraints": "newest first, nothing older than three years unless it is the long-run series; no figure "
-                                   "without its source URL; stop when each family has two solid dated findings"})
-    out.append({"name": "benchmarks and scenario odds", "agent_type": "researcher",
-                "task": f"Benchmarks for {target}: " + "; ".join(benchmarks[:4]) + ". Also find market pricing for the "
-                        "events that could move the target (rate futures or a rate tracker, outright odds, prediction "
-                        f"markets), so scenario probabilities come from markets where a market exists. Other lanes cover: "
-                        + "; ".join(names_all[:-1]) + ".",
-                "deliverable": "each benchmark's forecast value of the target with its date and URL; each priced event "
-                               "with its market probability, date and URL",
-                "constraints": "official and market sources first; say where no market prices an event"})
-    return out
+    return {"domain": name, "place": place, "families": fams, "benchmarks": benchmarks, "secondary": secondary}
 
 
 def family_keys(domain: str) -> list[str]:

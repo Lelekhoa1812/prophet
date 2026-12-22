@@ -35,7 +35,28 @@ FORECAST_TOOLS = ("timesfm_forecast", "forecast_report")
 INSPECTION_TOOLS = ("sandbox_python", "inspect_data")
 
 
+# Motivation vs Logic
+# Motivation: owner decision, 2026-12-22. Over 1,013 stored missions, checks refused a finish the evaluator had accepted in 760, mostly
+# on topic quotas, and ten wording checks were shown to reject correct answers. Matching words cannot judge meaning.
+# Logic: a check blocks only when stored data proves the fault (a figure, a file, a range, a horizon, a date). The names below read
+# wording, topic coverage, counts or process; when one fails it becomes a note the evaluator weighs (goal.advice_block). This is
+# the one place that decides it, whatever severity the check itself asks for.
+ADVISORY_CHECKS = frozenset({
+    "analysis_ledger", "answer_average_range", "answer_benchmark_matches", "answer_blend_described_right", "answer_causes_cited",
+    "answer_centre_named_right", "answer_cycle_matches_health", "answer_flat_claim_after_tilt", "answer_level_not_summed",
+    "answer_level_sentence", "answer_metric_named", "answer_scan_consistent", "answer_shift_count_matches",
+    "answer_signal_search", "answer_total_range_named", "answer_total_withheld", "answer_treatment_applied", "band_vs_market",
+    "band_width_sane", "calibration_stated", "centre_not_flat", "combination_stated", "controls_tested", "data_end_stated",
+    "data_inspected", "data_scanned", "driver_claims_match_scan", 
+    "league_backtest_stated", "league_claims_match_fit", "league_signals", "market_probability_traced", "market_stated",
+    "members_stated", "model_probability_traced", "prediction_charted", "risk_stated", "scan_decisions_recorded",
+    "scenario_depth", "scenario_label_consistent", "scenario_sign_consistent", "scenarios_traced", "signals_gathered",
+})
+
+
 def _check(name: str, ok: bool, detail: str, severity: str = "block") -> dict:
+    if name in ADVISORY_CHECKS:
+        severity = "note"
     return {"name": name, "ok": bool(ok), "severity": severity, "detail": str(detail)}
 
 

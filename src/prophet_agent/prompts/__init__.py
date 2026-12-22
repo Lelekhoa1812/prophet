@@ -14,7 +14,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 HERE = Path(__file__).parent
-CURRENT = {"planner": "planner.v43", "evaluator": "evaluator.v16", "composer": "composer.v13", "compactor": "compactor.v2"}
+CURRENT = {"planner": "planner.v45", "evaluator": "evaluator.v19", "composer": "composer.v14", "compactor": "compactor.v2",
+           "strategist": "strategist.v1"}
 
 
 @dataclass(frozen=True)

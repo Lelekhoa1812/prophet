@@ -1,4 +1,4 @@
-"""driver_map and scenario_forecast: the fundamentals layer a forecast is held to before it is delivered.
+"""driver_map and scenario_forecast: what moves the outcome, recorded with its evidence, and scenarios mixed into a forecast.
 
 Motivation vs Logic
 Motivation (owner review, 2026-11-27): "the predictions on most missions haven't accounted for other fundamental factors,
@@ -7,11 +7,12 @@ for the series and, at most, one covariate; nothing made it map the drivers, mea
 forecasts, or carry an event risk into the delivered range.
 Logic:
 - ``driver_map`` action ``plan`` returns the driver families for the target's domain (research.driver_families): what each
-  family is, the data that measures it and search queries, the benchmarks to compare with, and the minimum coverage.
+  family is, the data that measures it and search queries, and the benchmarks to compare with. They are suggestions.
   Action ``record`` takes the findings (family, signal, kind researched / tested / benchmark, direction, effect, evidence),
   the benchmarks (source, value, evidence) and the scenarios (name, probability, impact), and writes driver_map.csv, .json,
   .png and .svg. Evidence is a URL, a dataset or file name, or a run id that a call in this mission used or returned; the
-  finish check (runtime.prediction_quality.check_fundamentals) traces each one to that call and drops what it cannot trace.
+  driver table (runtime.driver_quality) traces each one to that call and drops what it cannot trace. A finding may name any
+  factor: which factors matter is the model's decision (owner, 2026-12-22), so no name is preferred and nothing is counted.
 - ``scenario_forecast`` takes the run id of a forecast_report pack and up to six scenarios (probability, shift in units or
   per cent, start, ramp, end), mixes them into the pack's distribution (forecast.scenarios) and writes the scenario chart,
   table and JSON. The mixed quantiles are the delivered range when this is the newest prediction.
@@ -35,23 +36,12 @@ DIRECTIONS = ("up", "down", "mixed", "none")
 DIRECTION_SYNONYMS = {"positive": "up", "higher": "up", "rising": "up", "negative": "down", "lower": "down", "falling": "down",
                       "neutral": "none", "flat": "none", "uncertain": "mixed", "unclear": "mixed"}
 MAX_FINDINGS = 60
-OPTIONAL_FIELDS = ("magnitude", "lag", "counter", "trigger")
+OPTIONAL_FIELDS = ("lens", "magnitude", "lag", "counter", "trigger")
 RUN_ID = re.compile(r"^[0-9a-f]{32}$")
 
 
 def _text(v: Any, n: int) -> str:
     return re.sub(r"\s+", " ", str(v if v is not None else "")).strip()[:n]
-
-
-def _family_key(fam: str, known: set[str]) -> str:
-    """A finding's family: a known key, the known key it extends ('inflation_wages' is inflation, 'structural_migration' is
-    structural), or 'other:<name>'. Round 20261129-232627 (AUUNEMP): three record calls were refused for such names and the
-    findings were only stored on the fourth."""
-    if fam in known or fam.startswith("other:"):
-        return fam
-    parts = [p for p in re.split(r"[_\-/]+", fam) if p]
-    near = [k for k in known if fam.startswith(k + "_") or k in parts or (len(fam) >= 5 and k.startswith(fam))]
-    return max(near, key=len) if near else f"other:{fam}"
 
 
 KIND_SYNONYMS = {"model": "researched", "modelled": "researched", "modeled": "researched", "source": "researched",
@@ -99,19 +89,20 @@ def _keep_valid(items: list, parse, label: str, rejected: list | None) -> list[d
     return out
 
 
-def _findings(raw: Any, domain: str, rejected: list | None = None, extra: set[str] | None = None) -> list[dict]:
+def _findings(raw: Any, rejected: list | None = None) -> list[dict]:
     if raw is None:
         return []
     if not isinstance(raw, list) or len(raw) > MAX_FINDINGS:
         raise ValueError(f"findings must be a list of at most {MAX_FINDINGS} objects")
-    known = set(dfam.family_keys(domain)) | (extra or set())
-    return _keep_valid(raw, lambda i, f: _finding(i, f, known), "finding", rejected)
+    return _keep_valid(raw, _finding, "finding", rejected)
 
 
-def _finding(i: int, f: Any, known: set[str]) -> dict:
+def _finding(i: int, f: Any) -> dict:
     if not isinstance(f, dict):
         raise ValueError(f"finding {i} must be an object {{family, signal, kind, direction, effect, evidence}}")
-    fam = _family_key(_text(f.get("family"), 40).lower().replace(" ", "_"), known)
+    fam = re.sub(r"[\s-]+", "_", _text(f.get("family"), 60).lower().removeprefix("other:"))
+    if not fam:
+        raise ValueError(f"finding {i}: family must name the factor in a few words (for example 'childcare cost')")
     kind = _text(f.get("kind"), 12).lower()
     # Round 20261201-221845 (SPX): two record calls failed whole on one finding with kind "model" (a model's probability, read
     # from a call), and the mission ended partial with "no driver map". A word that names one of the three kinds is read as
@@ -250,36 +241,13 @@ def _scenario_notes(raw: Any, dropped: list | None = None) -> list[dict]:
     return out
 
 
-def coverage(domain: str, findings: list[dict], benchmarks: list[dict], scenarios: list[dict]) -> dict:
-    """Counts against the domain's minimum, before the evidence is traced."""
-    minimum = dfam.DOMAINS.get(domain, dfam.DOMAINS["general"])["minimum"]
-    researched = sorted({f["family"] for f in findings})
-    tested = sorted({f["family"] for f in findings if f["kind"] == "tested"})
-    bench = len(benchmarks) + sum(1 for f in findings if f["kind"] == "benchmark")
-    missing = []
-    if len(researched) < minimum["researched"]:
-        missing.append(f"{minimum['researched'] - len(researched)} more driver families researched")
-    if len(tested) < minimum["tested"]:
-        missing.append(f"{minimum['tested'] - len(tested)} more families tested against the target")
-    if bench < minimum["benchmarks"]:
-        missing.append("an official or market benchmark forecast with its value")
-    if len(scenarios) < minimum["scenarios"]:
-        missing.append(f"{minimum['scenarios'] - len(scenarios)} more scenarios with probability and impact")
-    untouched = [k for k in dfam.family_keys(domain) if k not in researched]
-    # Mission 20: the depth of each driver, counted from the fields as given; the finish check also traces each size to the
-    # page its finding cites.
-    need = dfam.TRANSMISSION_MINIMUM.get(domain, dfam.TRANSMISSION_MINIMUM["general"])
-    sized = sorted({f["family"] for f in findings if re.search(r"\d", f.get("magnitude", "")) and f.get("lag")})
-    countered = sorted({f["family"] for f in findings if len(f.get("counter", "")) >= 15})
-    if len(sized) < need["sized"]:
-        missing.append(f"size and timing for {need['sized'] - len(sized)} more families: give each finding a magnitude (the push "
-                       "on the target with its basis, read from the source cited) and a lag (when it lands)")
-    if len(countered) < need["countered"]:
-        missing.append(f"counter-evidence for {need['countered'] - len(countered)} more families: counter, the strongest reading or "
-                       "source that argues the other way")
-    return {"families_researched": researched, "families_tested": tested, "benchmarks": bench,
-            "scenarios": len(scenarios), "minimum": {**minimum, **need}, "missing": missing, "families_not_covered": untouched,
-            "families_sized": sized, "families_countered": countered}
+def coverage(findings: list[dict], benchmarks: list[dict], scenarios: list[dict]) -> dict:
+    """What the record holds, as counts and names; whether that is enough for the question is not decided here."""
+    fams = lambda keep: sorted({f["family"] for f in findings if keep(f)})
+    return {"factors": fams(lambda f: True), "tested": fams(lambda f: f["kind"] == "tested"),
+            "sized_and_timed": fams(lambda f: bool(re.search(r"\d", f.get("magnitude", "")) and f.get("lag"))),
+            "with_counter_evidence": fams(lambda f: bool(f.get("counter"))),
+            "benchmarks": len(benchmarks) + sum(1 for f in findings if f["kind"] == "benchmark"), "scenarios": len(scenarios)}
 
 
 def _driver_map(args: dict, _key: str) -> dict[str, Any]:
@@ -301,33 +269,22 @@ def _driver_map(args: dict, _key: str) -> dict[str, Any]:
         if not target:
             raise ValueError("plan needs target: the forecast asked for, in words (for example 'RBA cash rate, next 5 years')")
         p = dfam.plan(target, domain)
-        return {**p, "next": ("Research the families broadly: pass `lanes` from this result to the plan action lanes as they "
-                              "are (one research lane per two families and one for the benchmarks and scenario odds; edit "
-                              "them if the goal needs it), fetch the "
-                              "data each one names, and test the measurable ones against the target (control_lab "
-                              "with_covariates, backtest_series with covariates, or a lead-lag or regression cell). Read the "
-                              "benchmarks and note their values. State two or more scenarios for the political, policy and "
-                              "geopolitical risks, apply them with scenario_forecast, then record everything with "
-                              "driver_map action record. Every finding names its evidence: the URL, file or run id.")}
+        return {**p, "next": ("These are suggestions from a catalogue: use what fits this question, leave the rest, and add the "
+                              "factors it does not list. Record what you find with driver_map action record.")}
     if action != "record":
         raise ValueError("action must be plan (families, data and queries for the target) or record (the findings)")
     dom = domain or dfam.detect(target)
     rejected: list[str] = []
-    # A goal that names two domains was planned through both (dfam.plan), so the second domain's families are known keys here too;
-    # an explicit domain is taken as given.
-    extra = {f["family"] for f in dfam.plan(target, None)["families"]} if domain is None and target else set()
-    findings = _findings(args.get("findings"), dom, rejected, extra)
+    findings = _findings(args.get("findings"), rejected)
     benchmarks = _benchmarks(args.get("benchmarks"), rejected)
     dropped: list[dict] = []
     scenarios = _scenario_notes(args.get("scenarios"), dropped)
     if not findings:
         raise ValueError("record needs findings: at least one {family, signal, kind, direction, effect, evidence}")
-    cov = coverage(dom, findings, benchmarks, scenarios)
+    cov = coverage(findings, benchmarks, scenarios)
     from prophet_agent.artifacts.fundamentals import build_driver_map
     title = _text(args.get("title"), 110) or f"What drives {target[:70] or 'the forecast'}"
-    own = set(dfam.family_keys(dom))
-    payload = {"title": title, "families": dfam.family_keys(dom) + sorted({f["family"] for f in findings
-                                                                         if f["family"] not in own}),
+    payload = {"title": title, "families": list(dict.fromkeys(f["family"] for f in findings)),
                "findings": findings, "benchmarks": benchmarks, "scenarios": scenarios}
     pack = build_driver_map(payload)
     if not pack.ok:
@@ -335,7 +292,7 @@ def _driver_map(args: dict, _key: str) -> dict[str, Any]:
     return {"domain": dom, "coverage": cov, "findings": findings, "benchmarks": benchmarks, "scenarios": scenarios,
             "run_id": pack.run_id, "manifest": f"{pack.workdir}/manifest.json",
             "files": [{"path": o.path, "sha256": o.sha256, "bytes": o.bytes} for o in pack.outputs],
-            "note": "the finish check traces each evidence to a call in this mission and drops what it cannot trace"} | (
+            "note": "each evidence is traced to a call in this mission; what cannot be traced is left out of the answer's driver table"} | (
         {"scenarios_not_recorded": [f"{x['name']} {x['probability']:g}" for x in dropped],
          "scenarios_note": "these scenarios were left out because the probabilities of all scenarios must add to at most 1 "
                            "(they are branches of one future); record a risk that can happen alongside the others as a finding "
@@ -556,24 +513,24 @@ DRIVER_MAP_SPEC = {
     "name": "driver_map",
     "title": "Driver map",
     "activity": "Mapping what drives the forecast",
-    "description": "The fundamentals a forecast must account for. action plan, with target (the forecast in words): the "
-                   "driver families for its domain (policy rate, labour market, precious metal, equity index, currency, "
-                   "commodity, sports league, or general), each with what it is, the data that measures it and search "
-                   "queries for the news and official commentary that move it (political, geopolitical, economic), plus "
-                   "the benchmarks to compare with (official projections, market-implied paths, consensus) and the "
-                   "minimum coverage the finish check holds the mission to. action record writes the driver map "
-                   "(driver_map.csv, .json, .png, .svg): findings, benchmarks and scenarios, each with its evidence (the "
-                   "URL, file or run id of the call that found or tested it). Record again as findings arrive; the "
-                   "newest entry per family and signal counts.",
+    "description": "What moves an outcome, with evidence. action record writes the driver map (driver_map.csv, .json, .png, "
+                   ".svg) from findings, benchmarks and scenarios, each with its evidence (the URL, file or run id of the call "
+                   "that found or tested it). A finding can name any factor, economic, political, social or otherwise. Record "
+                   "again as findings arrive; the newest entry per family and signal counts. action plan, with target (the "
+                   "question in words), looks up a catalogue for common targets (interest rates, jobs, inflation, metals, "
+                   "shares, currencies, housing, elections, sport and others): suggested driver families, the data series that "
+                   "measure them, search queries, and benchmark forecasts to compare with.",
     "args": {
         "action": "plan (default) or record",
         "target": "the forecast asked for, in words (for example 'RBA cash rate, next 5 years')",
         "domain": "optional domain name, to override the one read from the target",
-        "findings": "record: list of {family (a key from plan, or 'other:<name>'), signal (what was found, with its figure "
+        "findings": "record: list of {family (the factor, in a few words), signal (what was found, with its figure "
                     "and date), kind ('researched' read in a source, 'tested' measured against the target by a covariate "
                     "backtest, lead-lag or regression, 'benchmark'), direction ('up', 'down', 'mixed', 'none': its push "
                     "on the target), effect (size and timing in words or numbers), evidence (URL, file name or run id); "
-                    "optional magnitude, lag, counter (evidence against it), trigger (the dated observable that would change the view)}",
+                    "optional lens (economic, political, social or any word that fits), magnitude (the size of the push, as the source "
+                    "states it), lag (when it lands), counter (evidence against it), trigger (the dated observable that would "
+                    "change the view)}",
         "benchmarks": "record: list of {source (for example 'RBA SMP November 2026'), value (its forecast of the target, "
                       "the figures exactly as the page writes them), what (measure and date), evidence (the URL, or the "
                       "call's tool, step and source id such as 'web_research step 8, source S7')}. A value whose figures "

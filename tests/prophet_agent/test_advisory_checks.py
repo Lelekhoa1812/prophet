@@ -1,0 +1,81 @@
+"""Owner decision, 2026-12-22: only facts code can prove refuse a finish. Checks on wording, topic coverage or counts are notes
+the evaluator reads and weighs.
+
+Why: of 1,013 stored missions, 760 had a finish refused by a check after the evaluator had said met, mostly for coverage
+quotas, and ten wording checks were shown to reject correct answers."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from prophet_agent.runtime import contracts, goal as g, prediction_quality
+from prophet_agent.runtime.goal import GoalConfig, goal_program
+from prophet_agent.runtime.runner import Runtime, Tool
+from prophet_agent.runtime.store import Store
+
+RUNTIME = Path(contracts.__file__).parent
+FACTS = ("forecast_finite", "deliverable_exists", "health_repaired", "baseline_compared", "answer_ranges_match_pack",
+         "newest_level_used", "grain_matches_request", "answer_current_rate", "answer_real_series", "league_chances_match_sim",
+         "release_figures_match_calendar", "risk_readings_match")
+
+
+@pytest.mark.parametrize("name", ["fundamentals_covered", "driver_transmission", "market_stated", "answer_metric_named",
+                                  "analysis_ledger", "scenario_depth", "market_probability_traced"])
+def test_a_check_on_wording_coverage_or_counts_never_blocks(name):
+    c = contracts._check(name, False, "missing")
+    assert c["severity"] == "note" and not contracts.blocking([c])
+
+
+@pytest.mark.parametrize("name", FACTS)
+def test_a_check_code_can_prove_still_blocks(name):
+    assert contracts.blocking([contracts._check(name, False, "wrong")]), name
+
+
+def test_every_advisory_name_is_a_real_check():
+    source = "".join((RUNTIME / f).read_text() for f in ("contracts.py", "prediction_quality.py", "driver_quality.py", "grounding.py"))
+    start = source.index("ADVISORY_CHECKS = frozenset({")
+    source = source[:start] + source[source.index("})", start):]      # the list itself does not count as a use
+    unknown = {n for n in contracts.ADVISORY_CHECKS if f'"{n}"' not in source}
+    assert not unknown, unknown
+    assert not contracts.ADVISORY_CHECKS & set(FACTS)
+
+
+def test_notes_reach_the_evaluator_as_advice_and_facts_stay_settled(monkeypatch):
+    found = [contracts._check("fundamentals_covered", False, "no research on fiscal policy"),
+             contracts._check("answer_ranges_match_pack", True, "the ranges match")]
+    monkeypatch.setattr(prediction_quality, "prediction_checks", lambda *a, **k: found)
+    monkeypatch.setattr(contracts, "check_answer", lambda *a, **k: [])
+    monkeypatch.setattr(contracts, "check_evidence", lambda *a, **k: [])
+    settled, notes = g.judge_facts("the answer", [], "forecast gold", "2026-12-22")
+    assert "answer_ranges_match_pack" in settled and "fundamentals_covered" not in settled
+    text = g.advice_block(notes)
+    assert "no research on fiscal policy" in text and "advice" in text.lower()
+    assert g.advice_block([]) == ""
+
+
+class Scripted:
+    def __init__(self, plans, evals):
+        self.plans, self.evals, self.eval_inputs = list(plans), list(evals), []
+
+    def decide(self, messages, schema, name):
+        if name == "eval":
+            self.eval_inputs.append(messages[-1]["content"])
+        return (self.plans if name == "plan" else self.evals).pop(0)
+
+
+@pytest.fixture()
+def store(tmp_path):
+    s = Store(tmp_path / "advice.sqlite")
+    yield s
+    s.close()
+
+
+def test_an_early_finish_goes_to_the_evaluator_with_the_open_items_named(store):
+    goal = "forecast the daily sales for the next 30 days"
+    tool = Tool("inspect_data", lambda args, key: {"ok": True, "columns": ["day", "sales"]}, idempotent=True)
+    brain = Scripted([{"action": "finish", "rationale": "done"}], [{"verdict": "met", "reason": "enough", "answer": "ok"}])
+    mid = store.create_mission(goal, {"max_tool_calls": 20})
+    out = Runtime(store, owner="r1").run(mid, goal_program(goal, {"inspect_data": tool}, brain, GoalConfig(max_iterations=10)))
+    assert not [h for h in out["result"]["evidence"] if h.get("kind") == "finish_refused"]
+    assert "inspect the data" in brain.eval_inputs[0], "the evaluator is told what the checklist still shows as open"

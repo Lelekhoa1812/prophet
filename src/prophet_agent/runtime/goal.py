@@ -31,6 +31,7 @@ import functools
 import hashlib
 import io
 import json
+import logging
 import re
 from urllib.parse import urlsplit
 import time
@@ -49,7 +50,7 @@ from . import driver_quality
 from . import grounding
 from .grounding import snap, snap_note, unverified
 from . import a2a, agents
-from . import lanes, names
+from . import lanes, names, research_plan
 from . import claims as claim_checks
 from .questions import QUESTIONS_SCHEMA, expected_shape, repair_questions, validate_for_goal
 from .runner import READ_ONLY, UNCHARGED, ArgumentRejected, BudgetExceeded, Cancelled, Ctx, Paused, Tool
@@ -57,6 +58,8 @@ from .store import LeaseLost, OutcomeUnknown, canonical
 
 from prophet_agent.sandbox.runner import OUT_DIR, SANDBOX_ROOT
 from prophet_agent.tools.sandbox_tool import stand_in_reason
+
+log = logging.getLogger(__name__)
 
 PLAN_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -241,8 +244,6 @@ REPAIR_CALLS = 8          # one extra allowance, granted once, when a blocked an
 # lacking a "high-risk:" rationale. A request that asks to be asked is the person's own decision that the question is worth it.
 ASKED_TO_ASK = re.compile(r"\bask me\b|\bcheck with me\b|\bconfirm with me\b", re.I)
 CLAIM_REWRITES = 2       # composer rewrites for an answer claim the stored output does not support
-MAX_STANDING_REFUSALS = 4   # finishes refused while the fundamentals check, already sent back once, still fails on the stored evidence
-MAX_PREMATURE_FINISHES = 2  # round 3, A5-04: finishes refused for checklist items still to do, per run, before the evaluator judges
 MAX_REJECTED_FINISHES = 5  # finishes the evaluator may reject in a row before the work is written up as it stands
 PIVOT_AFTER_REJECTIONS = 3  # rejections in a row that first turn into a change of strategy
 # Decision R1 (the person, 2026-11-22): no fixed number of questions. A question reaches the person only when the planner
@@ -328,6 +329,7 @@ class GoalConfig:
     agent_scope: str = "main"
     done_when: tuple[str, ...] = ()         # Mission 17: a sub-agent's done-when criteria, from its brief (runtime/a2a.py)
     report_document: bool = True           # write report.docx and report.pdf from the final answer (artifacts/report_content.py)
+    research_plan: bool = False              # one stored model decision on what the question turns on (runtime/research_plan.py)
     orchestrate: bool = False                # /agents requires a planned fan-out before ordinary work
     child_segments: int | None = None       # explicit cap only; productive children otherwise keep checkpointing
 
@@ -1159,10 +1161,10 @@ def _agent_for(item: str) -> str:
 
 
 def _harness_plan(goal: str, history: list[dict], tools: dict[str, Tool],
-                  full: Callable[[str], list] | None = None, stuck: tuple | None = None) -> dict | None:
-    """Delegations the harness starts itself instead of hoping the planner will. Live, the planner delegated once in 1,983
-    decisions although its rules ask for it, so three situations are routed deterministically:
-    1. a market or macro series with no outside research yet, once the data has been looked at: a researcher;
+                  full: Callable[[str], list] | None = None, stuck: tuple | None = None, forecast: bool = True) -> dict | None:
+    """Repairs and preparations the harness starts itself. It starts no research: which factors to research, and with how many
+    lanes, is the model's decision (runtime/research_plan.py; owner decision, 2026-12-22). Four situations are delegated:
+    1. a failed or HTML download whose page is already stored: the table is claimed and extracted;
     2. a long panel (several entities sharing dates), once inspected and before any forecast: analysts on slices in parallel;
     3. the same failure five times in a row: a fresh-context analyst gets the failing cell and the error;
     4. ``stuck`` = (checklist item, idle calls): no item ticked for STUCK_CALLS calls, so a fresh analyst does that item.
@@ -1226,6 +1228,8 @@ def _harness_plan(goal: str, history: list[dict], tools: dict[str, Tool],
                             "Do not invent an address that no page listed.",
                     "deliverable": "The claim, each signal, and any candidate dataset id. Say when the series is still unbound.",
                     "constraints": "Do not forecast. Do not call bind_series."}
+    if not forecast:
+        return None                       # what follows prepares a forecast; the research plan says this question needs none
     # Official series and the league backtest need no file of the mission's own, so they run before any inspection: the
     # VNUNEMP missions never found the statistics office's quarterly rate on their own (Mission 10).
     if (step := _official_series_step(goal, history, tools)) is not None:
@@ -1234,28 +1238,6 @@ def _harness_plan(goal: str, history: list[dict], tools: dict[str, Tool],
         return step
     if not inspected:
         return None
-    if "research" not in kinds and EXTERNAL_GOAL.search(goal) and "web_research" in tools and not contracts.researched(history):
-        facts = _data_facts(history, full)
-        scope = ("\nThe data: file " + (", ".join(facts["files"]) or "unknown")
-                 + (", last observed date " + facts["data_end"] if facts["data_end"] else "") + ". Pass to every "
-                 "web_research call: region (the place the data covers, from the goal, the file name or the entity names; "
-                 "for electricity, retail, weather, prices or pollution a call without a region runs no search), units, "
-                 + ("data_end='" + facts["data_end"] + "', " if facts["data_end"] else "")
-                 + "and horizon_end (the last date the forecast covers). Its events list says which dated events fall "
-                 "inside the data and which inside the horizon.")
-        return {"action": "delegate", "auto": "research", "agent_type": "researcher",
-                "rationale": "a market or macro series is driven by things its history cannot show",
-                "task": "Research what is driving the series in this goal now, and what is scheduled inside the forecast "
-                        "horizon. Goal: " + goal + scope + "\nToday is " + time.strftime("%Y-%m-%d") + ". Plan four to six angles "
-                        "first (current regime and level, policy path and the next decision dates, scheduled data releases, "
-                        "supply or demand shocks, consensus or market-implied levels, the case against the consensus), "
-                        "search them together, read primary sources first, then follow up on gaps.",
-                "deliverable": "A dated briefing: (1) the current regime and level, each with source id, site and date; "
-                               "(2) scheduled events inside the horizon with dates; (3) up to three upside and three "
-                               "downside risks with the mechanism; (4) published consensus or market-implied levels with "
-                               "source. Every number must appear in a fetched passage and carry its source id.",
-                "constraints": "Do not forecast and do not analyse the data file. Primary sources (central banks, "
-                               "statistics offices, EIA, OPEC, IEA) before news; report only figures a fetched passage contains."}
     if (step := _grain_step(goal, history, tools)) is not None:
         return step
     if (step := _market_driver_step(goal, history, tools)) is not None:
@@ -1273,10 +1255,6 @@ def _harness_plan(goal: str, history: list[dict], tools: dict[str, Tool],
     if (step := _combination_step(goal, history, tools)) is not None:
         return step
     if (step := _risk_regime_step(goal, history, tools)) is not None:
-        return step
-    if (step := _dimension_step(goal, history, tools, kinds)) is not None:
-        return step
-    if (step := _sizing_step(goal, history, tools)) is not None:
         return step
     panel = _panel_hint(history, full)
     forecast_done = any(contracts._forecast_record(h) for h in history)
@@ -1305,120 +1283,6 @@ def _harness_plan(goal: str, history: list[dict], tools: dict[str, Tool],
         return {"action": "delegate", "auto": "panel", "tasks": tasks,
                 "rationale": f"{n} entities share dates; slices are analysed in parallel before modelling"}
     return None
-
-
-DIMENSION_PARALLEL = 3      # dimension researchers started together by one harness step
-DIMENSION_AFTER_CALLS = 8   # successful calls of the lead before an uncovered driver dimension gets a researcher of its own
-
-
-def _lane_recorded(lane: dict) -> bool:
-    """True when a sub-agent lane made at least one driver_map record of its own that the mission accepted."""
-    return any(isinstance(e, dict) and e.get("kind") == "tool" and e.get("tool") == "driver_map"
-               and isinstance(e.get("args"), dict) and e["args"].get("action") == "record" and not e.get("error")
-               and not e.get("rejected") for e in (lane.get("evidence") or []))
-
-
-SIZING_FAMILIES = 3   # families one sizing researcher is sent after
-
-
-def _sizing_step(goal: str, history: list[dict], tools: dict[str, Tool]) -> dict | None:
-    """Once per mission, when every driver dimension is covered but fewer families carry a traced size than driver_transmission
-    asks for, a researcher is sent after published sizes of the unsized families that have a size search.
-
-    Round 20261212-084019 (SPX 2c365f82): two families were sized, three were recorded "not quantified", the lead tried to finish
-    five times and the run ended partial on driver_transmission. Decided from the stored history only, so a replay sends the
-    same researcher."""
-    if "driver_map" not in tools or not any(t in tools for t in ("web_research", "web_search")):
-        return None
-    if any(h.get("kind") == "subagent" and h.get("auto") == "sizing" for h in history):
-        return None
-    if sum(1 for h in history if h.get("kind") == "tool" and not h.get("error") and not h.get("seeded")) < DIMENSION_AFTER_CALLS:
-        return None
-    from prophet_agent.research import driver_families as dfam
-    from prophet_agent.runtime import driver_quality as dq
-    from prophet_agent.runtime import prediction_quality as pq
-    domain = dfam.detect(goal or "")
-    researched = pq.driver_state(history, goal, domain)["researched"]
-    if dfam.dimension_gaps(domain, researched):
-        return None
-    t = dq.transmission(history, goal)
-    if t is None or len(t["families_sized"]) >= t["need"]["sized"]:
-        return None
-    unsized = [f for f in dict.fromkeys(researched) if f not in t["families_sized"] and f in dfam.size_queries(domain)]
-    brief = dfam.size_brief(goal, domain, unsized[:SIZING_FAMILIES])
-    if brief is None:
-        return None
-    allowed = [x for x in dfam.DIMENSION_TOOLS if x in tools]
-    return {"action": "delegate", "auto": "sizing", "agent_type": "researcher", "tools": allowed,
-            "rationale": f"{len(t['families_sized'])} of {t['need']['sized']} driver families carry a size traced to a page; a "
-                         f"researcher looks for published sizes of {', '.join(unsized[:SIZING_FAMILIES])}", **brief}
-
-
-def _dimension_step(goal: str, history: list[dict], tools: dict[str, Tool], kinds: set) -> dict | None:
-    """A driver dimension the forecast has no traced research in gets a researcher of its own, once per dimension.
-
-    Mission 19 (SPX 1648cba0, 2026-12-07): the lead spent its allowance on the economic and market reads, the fundamentals check
-    named fiscal policy as having no traced research, and the mission ended partial with that dimension never researched. The
-    planner was only told at the finish; here the harness sends the researcher as soon as the lead has made its first calls and
-    the gap is still there. A researcher gets driver_map so it records its own findings (its record must be in the mission to
-    count). Decided from the stored history only, so a replay sends the same researcher."""
-    if "driver_map" not in tools or not any(t in tools for t in ("web_research", "web_search")):
-        return None
-    if sum(1 for h in history if h.get("kind") == "tool" and not h.get("error") and not h.get("seeded")) < DIMENSION_AFTER_CALLS:
-        return None
-    from prophet_agent.research import driver_families as dfam
-    from prophet_agent.runtime import prediction_quality as pq
-    domain = dfam.detect(goal or "")
-    researched = pq.driver_state(history, goal, domain)["researched"]
-    lanes: dict[str, list[dict]] = {}
-    for h in history:
-        if h.get("kind") == "subagent" and str(h.get("auto", "")).startswith("dimension:"):
-            lanes.setdefault(h["auto"], []).append(h)
-    batch: list[dict] = []
-    for dim, _fams in dfam.dimension_gaps(domain, researched):
-        key = "dimension:" + dim
-        sent, retried = lanes.get(key, []), lanes.get(key + "#retry", [])
-        note = ""
-        if not sent:
-            auto = key
-        elif not retried and not _lane_recorded(sent[-1]):
-            # Live (SPX 89d0cf62, round 20261207-193654): four dimension researchers ended "completed" with no driver_map record.
-            # One of them said it would record each family and stopped. One retry per dimension, when its lane recorded nothing.
-            auto = key + "#retry"
-            note = ("Your earlier researcher for this dimension finished without recording any finding. Read what it already "
-                    "gathered in this mission, then call driver_map with action record, one finding per family you read, each "
-                    "with its evidence URL. Searching and fetching are closed for you: a family the earlier researcher found no "
-                    "source for is reported as missing.")
-        else:
-            continue
-        brief = dfam.dimension_brief(goal, domain, dim)
-        if brief is None:
-            continue
-        if note:
-            brief["task"] = note + " " + brief["task"]
-        # A retry records what the first researcher gathered; it is given no search or fetch tool (SPX 0a04c609: each retry
-        # was told not to search and fetched eight pages, then ran out of steps unrecorded).
-        allowed = [t for t in dfam.DIMENSION_TOOLS if t in tools and not (note and t in FETCH_TOOLS)]
-        if note:
-            allowed += [t for t in ("read_observation", "sandbox_python") if t in tools and t not in allowed]
-        batch.append({"auto": auto, "agent_type": "researcher", "tools": allowed, "dim": dim, **brief})
-        if len(batch) >= DIMENSION_PARALLEL:
-            break
-    if not batch:
-        return None
-    first = batch[0]
-    plan = {"action": "delegate", "auto": first["auto"], "agent_type": "researcher", "tools": first["tools"],
-            "rationale": f"the forecast has no traced research in its {first['dim']} dimension after {DIMENSION_AFTER_CALLS} "
-                         "calls; a researcher of its own covers it and records what it finds",
-            **{k: v for k, v in first.items() if k not in ("auto", "agent_type", "tools", "dim")}}
-    if len(batch) > 1:
-        # Audit 2026-12-09 (D5): the dimension researchers ran one after another, 45 minutes of a 70 to 90 minute run before the
-        # lead's own analysis began. Up to DIMENSION_PARALLEL start together; each keeps its own tag so each fires once.
-        plan["tasks"] = [{k: v for k, v in b.items() if k != "dim"} for b in batch]
-        plan["rationale"] = (f"the forecast has no traced research in its {', '.join(b['dim'] for b in batch)} dimensions after "
-                             f"{DIMENSION_AFTER_CALLS} calls; a researcher of its own for each runs at the same time and "
-                             "records what it finds")
-    return plan
 
 
 TARGET_TOOLS = ("backtest_series", "timesfm_forecast", "control_lab", "forecast_report")
@@ -1808,39 +1672,6 @@ def _risk_regime_step(goal: str, history: list[dict], tools: dict[str, Tool]) ->
                          "past risk spikes"}
 
 
-# The checks a refused finish names, and the tools that close each one (owner decision 2026-11-28, "Both": live AUUNEMP refused
-# 17 finishes for these checks and spent its calls on 33 web_research and 20 web_fetch calls, never on the test they asked for).
-FOCUS_CHECKS: dict[str, tuple[str, ...]] = {
-    "signals_gathered": ("driver_scan", "control_lab", "download_open_data", "download_market_prices", "backtest_series"),
-    "answer_signal_search": ("driver_scan", "control_lab", "download_open_data", "download_market_prices", "backtest_series"),
-    "centre_not_flat": ("driver_scan", "control_lab", "backtest_series", "scenario_forecast"),
-    "fundamentals_covered": ("driver_map", "scenario_forecast", "market_benchmark", "official_outlook", "driver_scan",
-                             "web_research", "web_fetch"),
-    "band_vs_market": ("market_benchmark", "calibrate_intervals"),
-    "market_stated": ("market_benchmark",),
-}
-FOCUS_ALWAYS = ("forecast_report", "read_observation", "sandbox_python", "notes")
-FOCUS_AFTER = 2
-
-
-def _focus_tools(history: list[dict], tools: dict[str, Tool]) -> tuple[dict[str, Tool], str]:
-    """After FOCUS_AFTER finishes refused for a driver, fundamentals or market check, and while the newest refusal still names
-    one, the planner is offered only the tools that close the named checks (plus the pack, paging and analysis tools). A
-    later evaluation that names none of them lifts the focus. Derived from the history alone, so a replay sees the same."""
-    evals = [h for h in history if isinstance(h, dict) and h.get("kind") == "evaluation"]
-    refused = [h for h in evals if set(h.get("contract") or ()) & FOCUS_CHECKS.keys()]
-    if len(refused) < FOCUS_AFTER or evals[-1] is not refused[-1]:
-        return tools, ""
-    open_checks = [c for c in refused[-1]["contract"] if c in FOCUS_CHECKS]
-    keep = set(FOCUS_ALWAYS) | {t for c in open_checks for t in FOCUS_CHECKS[c]}
-    offered = {n: t for n, t in tools.items() if n in keep}
-    if not offered:
-        return tools, ""
-    return offered, (f"The finish was refused {len(refused)} times for {', '.join(open_checks)}. Until those checks pass, only "
-                     f"the tools that close them are offered: {', '.join(sorted(offered))}. Do that work (read each refusal "
-                     "for what is missing), rebuild the pack if the forecast changed, then finish.")
-
-
 def _state_card(history: list[dict]) -> str:
     """A short card of where the work stands, rebuilt from the evidence on every step so compaction can never drop it: the
     newest file of each kind with the run that wrote it (to pass in carry), the backtest verdict, and the sub-agents' reports.
@@ -1898,7 +1729,7 @@ def _tool_saved_series(history: list[dict]) -> list[str]:
 
 
 FOLDED_PLAYBOOKS = 2        # playbooks restated after compaction folded their text out of view
-FOLDED_PLAYBOOK_CHARS = 3000
+FOLDED_PLAYBOOK_CHARS = 4500
 
 
 def _folded_playbooks(history: list[dict], memo: Memo) -> str:
@@ -2068,37 +1899,6 @@ def _hand_parsed_file_hint(history: list[dict]) -> str:
                     "pl.load_series('in/carried/<file name>') after carry=[{'run_id': ..., 'file': 'out/<file name>'}] in the "
                     "sandbox call; its keys are 'series' and 'dates', so a KeyError on another name is the hand parse.")
     return ""
-
-
-RECORD_BY_LEFT = 5          # steps left at which a researcher that recorded nothing is offered only the recording tools
-RECORD_TOOLS = ("driver_map", "read_observation", "find_in_page", "sandbox_python", "notes", "context_files")
-FETCH_TOOLS = ("web_research", "web_search", "web_fetch", "download_web_data")
-
-
-def _record_focus(history: list[dict], tools: dict, cfg: "GoalConfig", i: int) -> tuple[dict, str]:
-    """A researcher that has read sources but recorded nothing is offered only the tools that record, near its budget's end.
-
-    Round 20261209-174751 (SPX 0a04c609): all five dimension researchers spent their 20 steps on searches and fetches and none
-    called driver_map; one wrote "Findings recorded via driver_map" with a run id that does not exist. Each retry was told
-    not to search again and fetched eight more pages. The lead then called finish ten times against the fundamentals check.
-    Decided from the stored history and the step number, so a replay offers the same tools."""
-    if "driver_map" not in tools or not any(t in tools for t in FETCH_TOOLS):
-        return tools, ""
-    own = [h for h in history if h.get("kind") == "tool" and not h.get("seeded")]
-    if any(h.get("tool") == "driver_map" and not h.get("error") and (h.get("args") or {}).get("action") == "record"
-           for h in own):
-        return tools, ""
-    read = sum(1 for h in own if h.get("tool") in FETCH_TOOLS + ("read_observation",) and not h.get("error"))
-    left = cfg.end - i
-    tried_finish = any(h.get("kind") == "finish_refused" or (h.get("kind") == "evaluation" and h.get("verdict") == "not_met")
-                       for h in history if not h.get("seeded"))
-    if read < 2 or (left > RECORD_BY_LEFT and not tried_finish):
-        return tools, ""
-    kept = {k: v for k, v in tools.items() if k in RECORD_TOOLS}
-    return kept, (f"Record now: {max(left, 0)} steps are left and you have recorded no finding. Call driver_map with action "
-                  "record, one finding per family you read, each with the URL you read it from (a figure you computed from "
-                  "a downloaded file names that file and its run id). Searching and fetching are closed for the rest of "
-                  "this research. A family you found no source for is reported as missing, not recorded.")
 
 
 def _budget_note(i: int, cfg: "GoalConfig", history: list[dict]) -> str:
@@ -2340,6 +2140,23 @@ def settled_checks(draft: str, history: list[dict], goal: str, today: str | None
     A rule in the prompt did not bind it, so the measured outcome goes in its input. Only blocking checks that passed on
     every call are listed (a failed one is the planner's work, given to it by the loop), plus the figure check and the
     sections code appends after the verdict. A check that raises lists nothing for itself."""
+    return judge_facts(draft, history, goal, today, run_root=run_root, pages=pages)[0]
+
+
+ADVICE_HEADER = ("Notes from automatic checks (advice, not findings). Each reads wording, topic coverage or counts by rule and can be "
+                 "wrong. Decide for yourself whether it matters for what was asked; it is no reason to refuse on its own:")
+
+
+def advice_block(notes: list[dict]) -> str:
+    """The failing advisory checks as the block the evaluator weighs, or "" when there are none."""
+    lines = [f"- {' '.join(str(c.get('detail') or '').split())[:420]} [{c.get('name')}]" for c in notes]
+    return ADVICE_HEADER + "\n" + "\n".join(lines) if lines else ""
+
+
+def judge_facts(draft: str, history: list[dict], goal: str, today: str | None = None, *, run_root: Any = SANDBOX_ROOT,
+                pages: list[dict] | None = None) -> tuple[dict[str, str], list[dict]]:
+    """(settled facts, advisory notes) from one run of the checks on a written answer: see ``settled_checks`` and
+    contracts.ADVISORY_CHECKS."""
     checks: list[dict] = []
     for run in (lambda: prediction_quality.prediction_checks(history, goal, draft),
                 lambda: contracts.check_answer(draft, history, run_root=run_root, goal=goal),
@@ -2364,8 +2181,11 @@ def settled_checks(draft: str, history: list[dict], goal: str, today: str | None
     sections = _code_sections(history, goal)
     if sections:
         out["written by code after your verdict, from the stored results, so not to be asked for"] = "; ".join(sections)
-    return out
-
+    notes: dict[str, dict] = {}
+    for c in checks:
+        if not c.get("ok") and c.get("severity") == "note":
+            notes.setdefault(str(c.get("name")), c)
+    return out, list(notes.values())
 
 
 def _eval_messages(goal: str, history: list[dict], memo: Memo, context: str = "", sub: bool = False) -> list[dict]:
@@ -4533,10 +4353,34 @@ TOOL_ALIASES = {"list_open_data_sources": "open_data_sources"}
 WITHDRAW_EXEMPT = ("notes", "board", "read_observation", "context_files", "agent_messages", "load_tools")
 
 
+def _research_plan(ctx: Ctx, brain: Any, goal: str, context: str, tools: dict[str, Tool], today: str | None) -> dict:
+    """The stored research plan, or {} when the model gave none: the mission then runs without one."""
+    def ask(_c: Ctx) -> dict:
+        try:
+            return research_plan.clean(brain.decide(research_plan.messages(goal, context, sorted(tools), today),
+                                                    research_plan.SCHEMA, "research_plan"))
+        except (BudgetExceeded, Cancelled, Paused, LeaseLost):
+            raise
+        except Exception as exc:                 # noqa: BLE001 - a plan helps; its absence must not end a mission
+            log.warning("no research plan: %s", type(exc).__name__)
+            return {}
+    return ctx.step("research_plan", ask) or {}
+
+
+def _wants_forecast(goal: str, plan: dict) -> bool:
+    """The research plan says whether the question asks for future values; the words of the goal decide without one."""
+    return plan["question_type"] == "forecast" if plan else bool(FORECAST_GOAL.search(goal))
+
+
+def _wants_outside(goal: str, plan: dict) -> bool:
+    return bool(plan.get("outside_research")) if plan else bool(EXTERNAL_GOAL.search(goal))
+
+
 def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfig, context: str,
          history: list[dict], memory: Memo | None = None) -> dict:
     """The loop itself. Used for the goal and, recursively with depth 1, for a delegated sub-agent."""
     memo = memory if memory is not None else Memo()
+    plan_of_record: dict = {}
     if cfg.depth > 0:
         # Batch 97: tools withdrawn by a pivot stay withdrawn in a resumed part or run. Read from the stored history,
         # so a replay makes the same decision; a copy, so the caller's tool dict is not changed.
@@ -4560,6 +4404,8 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 recorded["orchestrate"] = True
             if cfg.selections:
                 recorded["capabilities"] = list(cfg.selections)
+            if cfg.research_plan:
+                recorded["research_plan"] = True        # a mission stored without it replays without the step
             return recorded
         stored = ctx.step("contracts", record)
         cfg = replace(cfg, collaboration=bool(isinstance(stored, dict) and stored.get("collaboration_version")))
@@ -4585,6 +4431,11 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             cfg = replace(cfg, selections=tuple(selected))
         context = _dated(context, stored.get("today") if isinstance(stored, dict) else None)
         run_today = stored.get("today") if isinstance(stored, dict) else None
+        if isinstance(stored, dict) and stored.get("research_plan"):
+            plan_of_record = _research_plan(ctx, brain, goal, context, tools, run_today)
+        research_plan.choose(goal, plan_of_record)
+        if plan_of_record:
+            context = (context + "\n\n" if context else "") + research_plan.block(plan_of_record)
     else:
         run_today = None
     from prophet_agent.runtime.capabilities import load_tools_tool, pending_tools
@@ -4634,10 +4485,10 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             note += "\n\n" + repeat_note
         if (card := _state_card(history)):
             note += "\n\n" + card
-        if cfg.depth == 0 and FORECAST_GOAL.search(goal):
+        if cfg.depth == 0 and _wants_forecast(goal, plan_of_record):
             # The checklist is derived from the evidence on every step, so it cannot drift and a resumed run sees the same one.
             items = contracts.progress(history, run_root=SANDBOX_ROOT, wants_files=bool(FILES_GOAL.search(goal)),
-                                       external=bool(EXTERNAL_GOAL.search(goal)), asks=bool(ASKED_TO_ASK.search(goal)))
+                                       external=_wants_outside(goal, plan_of_record), asks=bool(ASKED_TO_ASK.search(goal)))
             note += "\n\n" + contracts.render_progress(items)
             if (asked := _asked_block(goal, "planner")):
                 note += "\n\n" + asked
@@ -4681,7 +4532,8 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         # A resumed run follows the decision the ledger holds at this position: the harness's choice depends on the call
         # allowance, which grows when a run continues, so recomputing it could take the other path (live retail: "replay
         # diverged at step 48: the ledger has plan:d0:21, the program asked for auto:d0:21", and the mission failed).
-        auto = (_harness_plan(goal, history, tools, lambda t: ctx.store.tool_results(ctx.mission_id, t), stuck)
+        auto = (_harness_plan(goal, history, tools, lambda t: ctx.store.tool_results(ctx.mission_id, t), stuck,
+                               _wants_forecast(goal, plan_of_record) or not plan_of_record)
                 if cfg.depth == 0 and not cfg.finish_now and not out_of_calls and cfg.auto_delegate
                 and not (cfg.orchestrate and not any(h.get("kind") == "subagent" for h in history))
                 and not (stored or "").startswith("plan:") else None)
@@ -4692,13 +4544,10 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         else:
             # The allowance decision is stored with the plan (A5-07). A resumed run after a top-up recomputes out_of_calls as
             # False, but the stored plan was made when the allowance was spent, so the gates below read the stored value.
-            plan_tools, focus = _focus_tools(history, tools) if cfg.depth == 0 else _record_focus(history, tools, cfg, i)
-            if focus:
-                note += "\n\n" + focus
             exhausted = cfg.depth == 0 and lanes_exhausted(history)
             if exhausted:
                 note += ("\n\n" + LANES_EXHAUSTED_NOTE)
-            plan = ctx.step(f"plan:{tag}:{i}", lambda c: {**_decide_plan(brain, goal, plan_tools, history, memo, context, note,
+            plan = ctx.step(f"plan:{tag}:{i}", lambda c: {**_decide_plan(brain, goal, tools, history, memo, context, note,
                                                                         finish_now=cfg.finish_now, out_of_calls=out_of_calls,
                                                                         nested=cfg.depth > 0 or exhausted),
                                                           "out_of_calls": out_of_calls})
@@ -4952,35 +4801,6 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         # The gate must judge a step the same way in every part: `last` moves with cfg.end, so a finish that ended part 1 was
         # judged by the evaluator then but refused on resume (replay diverged). at_part_end is fixed by the step index.
         at_part_end = (i + 1) % seg_len == 0
-        if plan["action"] == "finish" and cfg.depth == 0 and FORECAST_GOAL.search(goal) and not (at_part_end or spent or cfg.finish_now):
-            # Round 3, A5-04: live, a forecast was finished with the checklist's data scan and forecast still undone, and the
-            # evaluator wrote a verdict on it. A finish with items still to do is refused here, before the evaluator is asked,
-            # and the refusal names the next item. Decided from the stored history, so a resumed run refuses the same finish.
-            refused = sum(1 for h in history if h.get("kind") == "finish_refused" and not h.get("standing"))
-            items = contracts.progress(history, run_root=SANDBOX_ROOT, wants_files=bool(FILES_GOAL.search(goal)),
-                                       external=bool(EXTERNAL_GOAL.search(goal)), asks=bool(ASKED_TO_ASK.search(goal)))
-            nxt = next((it["item"] for it in items if it.get("status") != "done"), None)
-            if nxt and refused < MAX_PREMATURE_FINISHES:
-                history.append({"kind": "finish_refused", "rationale": plan.get("rationale", ""), "next": nxt,
-                                "note": f"the work is not finished: '{nxt}' is still to do. Do it before finishing."})
-                continue
-        # Round 20261202-133559 (AUUNEMP, GOLD, SPX, VNUNEMP): after the fundamentals check had sent a finish back, the planner
-        # finished again with the driver map only planned or the scenario call refused. Each finish cost a written answer and an
-        # evaluation, and each one the check refused used up one of the blocks; the answer left partial with the map never
-        # recorded and the scenarios never run. A finish while that check still stands on the stored evidence is refused here,
-        # before the answer is written, with what is missing and the call to make. A few times only: a planner that cannot
-        # act on it leaves through the checks below, as before.
-        if (plan["action"] == "finish" and cfg.depth == 0 and FORECAST_GOAL.search(goal)
-                and not (at_part_end or spent or cfg.finish_now or last)):
-            standing = contracts.blocking([c for c in [prediction_quality.check_fundamentals(history, goal)] if c])
-            if standing and sum(1 for h in history if h.get("kind") == "finish_refused" and h.get("standing")) < MAX_STANDING_REFUSALS \
-                    and any(h.get("kind") == "evaluation" and "fundamentals_covered" in (h.get("contract") or []) for h in history):
-                history.append({"kind": "finish_refused", "standing": True, "rationale": plan.get("rationale", ""),
-                                "next": "the fundamentals check",
-                                "note": "the finish is refused: the fundamentals check still fails on the stored evidence, and "
-                                        "finishing again does not change it. " + contracts.summarise(standing)
-                                        + " Make that call now."})
-                continue
         # The evaluator is a judgement on a finished piece of work, so it runs when the planner says it is done, or on the
         # last step of this run to turn whatever was found into an answer or a checkpoint. Between those, it only costs time.
         # The evaluator also runs at the end of each part. The stored evaluation then replays at the same position when
@@ -4990,7 +4810,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         # A finish with a stored forecast is written before it is judged. SciRes-20261124-124543 refused the
         # 400-character rationale. The evaluator now sees the written answer. A resume replays the same step.
         judge_context, settled_map = context, {}
-        prewritten = None
+        prewritten, notes = None, []
         # A sub-agent starts with the lead's results, so its history holds the lead's forecast verdict too. Its pre-written
         # finish then came out as the lead's forecast (SPX a5, AUUNEMP a14 in round 20261201-122033: "The forecast for the
         # S&P 500 index over the next 24 months...") and was judged against the research brief. A sub-agent is judged on its
@@ -5008,12 +4828,23 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                      else str(plan.get("rationale") or "").strip() or "The season simulation is complete.")
             prewritten = _prewrite(ctx, brain, tag, i, goal, history, memo, context, draft, run_today)
             if prewritten and prewritten.strip():
-                settled_map = (settled_checks(prewritten, history, goal, run_today, pages=_web_evidence(ctx))
-                               if evaluator_reads_settled() else {})
+                settled_map, notes = judge_facts(prewritten, history, goal, run_today, pages=_web_evidence(ctx))
+                settled_map = settled_map if evaluator_reads_settled() else {}
                 settled = (SETTLED_HEADER + "\n" + "\n".join(f"- {k}: {v}" for k, v in settled_map.items())
                            if settled_map else "")
                 judge_context = (((context + "\n\n") if context else "") + (settled + "\n\n" if settled else "")
                                  + "Written answer to judge:\n" + prewritten.strip())
+        if plan["action"] == "finish" and cfg.depth == 0:
+            # What the checks and the checklist still show as open goes to the evaluator as advice; it decides if it matters.
+            if _wants_forecast(goal, plan_of_record):
+                items = contracts.progress(history, run_root=SANDBOX_ROOT, wants_files=bool(FILES_GOAL.search(goal)),
+                                           external=_wants_outside(goal, plan_of_record), asks=bool(ASKED_TO_ASK.search(goal)))
+                left = [it["item"] for it in items if it.get("status") != "done"]
+                if left:
+                    notes = [*notes, {"name": "checklist", "detail": "usual steps not seen in the evidence: " + "; ".join(left)}]
+            advice = advice_block(notes)
+            if advice:
+                judge_context = advice + ("\n\n" + judge_context if judge_context else "")
         eval_schema = sub_eval_schema(cfg) if cfg.depth else eval_schema_for()
         verdict = ctx.step(f"eval:{tag}:{i}", lambda c: brain.decide(_eval_messages(goal, history, memo, judge_context, bool(cfg.depth)),
                                                                  eval_schema, "eval"))
