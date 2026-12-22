@@ -36,6 +36,8 @@ CONSENT_HTML = ("cookiebot", "onetrust", "consentmanager", "sp_message", "qc-cmp
 CONSENT_PHRASES = ("accept all", "reject all", "manage preferences", "manage cookies", "cookie settings",
                    "cookie preferences", "we use cookies", "we value your privacy", "before you continue",
                    "consent to cookies", "accept cookies")
+NO_COOKIE_TITLES = ("no cookies", "cookies required", "cookies are required", "cookies disabled", "please enable cookies",
+                    "enable cookies")          # the whole title of a page that only explains how to turn cookies on
 LOGIN_PHRASES = ("sign in to continue", "log in to continue", "login to continue", "sign in to view",
                  "log in to view", "login required", "you must log in", "you must be logged in",
                  "please sign in to continue", "sign in to read", "members only")
@@ -105,14 +107,18 @@ def classify_page(title: str = "", text: str = "", status: int | None = None, ht
         if evidence:
             return Verdict("captcha", tuple(evidence))
 
-    # 4. Consent screen: a consent manager, or two consent phrases, on a short page.
+    # 4. A page about cookies in place of the article, whatever its length (theaustralian.com.au, 2,044 characters, 2026-12-22).
+    if title_l in NO_COOKIE_TITLES:
+        return Verdict("consent_wall", (f"title: {title_l!r}",))
+
+    # 5. Consent screen: a consent manager, or two consent phrases, on a short page.
     if short:
         evidence = _hits(html_l, CONSENT_HTML, "html")
         phrases = _hits(text_l + " " + title_l, CONSENT_PHRASES, "text")
         if evidence or len(phrases) >= 2:
             return Verdict("consent_wall", tuple(evidence + phrases))
 
-    # 5. Login wall: a sign-in phrase on a short page, or a password form with a sign-in heading on a short page.
+    # 6. Login wall: a sign-in phrase on a short page, or a password form with a sign-in heading on a short page.
     if short:
         evidence = _hits(title_l + " " + text_l, LOGIN_PHRASES, "text")
         if not evidence and 'type="password"' in html_l and ("sign in" in text_l or "log in" in text_l
@@ -121,7 +127,7 @@ def classify_page(title: str = "", text: str = "", status: int | None = None, ht
         if evidence:
             return Verdict("login_wall", tuple(evidence))
 
-    # 6. Paywall: a subscription phrase on a page that shows only a teaser.
+    # 7. Paywall: a subscription phrase on a page that shows only a teaser.
     if len(text_l) < PAYWALL_TEXT:
         evidence = _hits(title_l, PAYWALL_PHRASES, "title") or _hits(text_l, PAYWALL_PHRASES, "text")
         if evidence:

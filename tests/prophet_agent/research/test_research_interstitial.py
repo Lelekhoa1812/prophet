@@ -196,3 +196,10 @@ def test_a_cached_wall_from_an_older_version_is_not_served(tmp_path, monkeypatch
 
 def test_fetch_module_still_exposes_the_page_fields():
     assert fetch_mod.Page(url="u", final_url="u").ok is False
+
+
+def test_a_page_that_only_explains_cookies_is_a_consent_wall_at_any_length():
+    from prophet_agent.research.interstitial import classify_page
+    body = "To enable cookies, follow the instructions for your browser below. " * 60
+    assert classify_page(title="No Cookies", text=body).kind == "consent_wall"
+    assert not classify_page(title="No cookies left: Girl Guides sell out", text=body).blocked
