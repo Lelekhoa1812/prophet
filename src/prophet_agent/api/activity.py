@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from pathlib import Path
 from typing import Any
 
@@ -314,6 +315,10 @@ def mission_activity(service, mission_ids: list[str], sandbox_root: Path, merge)
                                  "ORDER BY seq DESC LIMIT 1", (current_id,)).fetchone()
     if row:
         progress = {**json.loads(row["payload_json"] or "{}"), "ts": row["ts"]}
+    if progress and status == "running" and isinstance(progress.get("elapsed_s"), (int, float)):
+        # The figure is as of the lead's last step. While researchers work that step can be many minutes old, and the panel stood
+        # still at 0:00 (election run, 2026-12-22).
+        progress["elapsed_s"] = round(progress["elapsed_s"] + max(0.0, time.time() - float(progress["ts"])), 1)
     lead_steps = [s for s in steps if _agent_of(s["name"]) == "lead" and s["name"].startswith(("act:", "plan:"))]
     last = lead_steps[-1] if lead_steps else None
     doing = None

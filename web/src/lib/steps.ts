@@ -1,5 +1,6 @@
 import type { Mission, StepRow, ToolInfo } from "./api";
 import { formatNumber, humanise, truncate } from "./format";
+import { handedOut, handOverTitle, workingLine } from "./handOver";
 import { isWorking } from "./utils";
 
 // Turns the raw plan / act / ask / eval records into rows a person can read. Code names and JSON stay behind "Details".
@@ -110,14 +111,14 @@ export function buildSteps(mission: Mission, tools: Record<string, ToolInfo>): S
       });
     } else if (plan.action === "finish") {
       views.push({ key: `f${group.key}`, title: "Wrapped up", note, state: "done", facts: [], raw: plan });
-    } else if (plan.action === "delegate") {
-      const task = typeof plan.task === "string" ? plan.task : "";
+    } else if (plan.action === "delegate" || plan.action === "lanes") {
+      const sent = handedOut(plan);
       views.push({
         key: `d${group.key}`,
-        title: "Asked a specialist",
-        note: note || task,
-        state: "done",
-        facts: [],
+        title: handOverTitle(plan),
+        note: note || (sent[0] ?? ""),
+        state: working && !later ? "running" : "done",
+        facts: sent.length > 1 ? sent.map((s, k): [string, string] => [`${k + 1}`, truncate(s, 160)]) : [],
         followUp,
         raw: plan,
       });
@@ -158,6 +159,6 @@ export function currentActivity(mission: Mission, tools: Record<string, ToolInfo
     return tools[name]?.activity || `${toolTitle(name, tools)}…`;
   }
   if (plan.action === "ask_user") return "Waiting for your answer";
-  if (plan.action === "delegate") return "A specialist is working on one part";
+  if (plan.action === "delegate" || plan.action === "lanes") return workingLine(plan);
   return "Wrapping up";
 }

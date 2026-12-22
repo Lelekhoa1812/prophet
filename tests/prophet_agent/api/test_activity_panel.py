@@ -144,3 +144,20 @@ def test_mission17_the_session_view_shows_the_structured_report_status_and_messa
     assert s["session_status"] in ("completed", "partial")
     assert s["messages"] == [{**s["messages"][0], "from": "a1", "to": "a2",
                               "text": "I have the May decision; take market pricing"}]
+
+
+def test_the_elapsed_time_moves_while_researchers_work(tmp_path):
+    """The lead's last step can be minutes old while its researchers work; the panel showed 0:00 all that time (2026-12-22)."""
+    client, service = _client(tmp_path)
+    store = service.store
+    mid = store.create_mission("Who will win?", {})
+    store.append_event(mid, "mission.progress", {"step": 1, "tool_calls": 0, "elapsed_s": 5.0, "next": None})
+    with store.lock:
+        store.conn.execute("UPDATE events SET ts=ts-300 WHERE mission_id=? AND kind='mission.progress'", (mid,))
+        store.conn.execute("UPDATE missions SET status='running' WHERE id=?", (mid,))
+        store.conn.commit()
+    assert 304 <= client.get(f"/api/missions/{mid}/activity").json()["main"]["elapsed_s"] < 340
+    with store.lock:
+        store.conn.execute("UPDATE missions SET status='cancelled' WHERE id=?", (mid,))
+        store.conn.commit()
+    assert client.get(f"/api/missions/{mid}/activity").json()["main"]["elapsed_s"] == 5.0, "a finished run keeps its figure"

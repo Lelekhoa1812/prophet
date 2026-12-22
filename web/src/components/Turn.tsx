@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { api, datasetFileUrl, reproBundleUrl, sessionDataUrl, type AnsweredQuestion, type ArtifactRun, type DatasetRef, type FetchedFile, type Mission, type RunNote, type RunUsage as RunUsageT, type ToolInfo } from "../lib/api";
 import { errorMessage, formatDuration, plainAnswer, truncate } from "../lib/format";
 import { plainGoal } from "../lib/mentions";
+import { planSummary, reachWord, researchPlanOf, type ResearchPlan } from "../lib/handOver";
 import { buildSteps, currentActivity, type StepView } from "../lib/steps";
 import { cn, formatBytes, isCheckpoint, isWorking } from "../lib/utils";
 import { Markdown } from "./Markdown";
@@ -154,6 +155,43 @@ function StepsPanel({ steps, working, startOpen }: { steps: StepView[]; working:
           <StepRow key={s.key} step={s} />
         ))}
       </ol>
+    </details>
+  );
+}
+
+// What the agent decided the question turns on, before it started: each factor and how it reaches the outcome, and what it left
+// out and why. Closed by default; the answer comes first.
+function ResearchPlanPanel({ plan }: { plan: ResearchPlan }) {
+  return (
+    <details>
+      <summary className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg pr-3 text-caption text-sand-2 transition-colors hover:text-sand-0">
+        <ChevronRight aria-hidden="true" className="size-4 transition-transform [details[open]>summary_&]:rotate-90" />
+        {planSummary(plan)}
+      </summary>
+      <div className="mt-1 ml-1.5 grid gap-3 border-l border-sand-2/25 pl-4">
+        {plan.decision && <p className="text-caption text-sand-1 [overflow-wrap:anywhere]">{plan.decision}</p>}
+        <ul aria-label="Factors to research" className="grid gap-2.5">
+          {plan.factors.map((f) => (
+            <li key={f.name} className="grid gap-0.5">
+              <p className="text-base font-semibold text-sand-0 [overflow-wrap:anywhere]">
+                {f.name}{" "}
+                <span className="text-caption font-normal text-sand-2">{[f.lens, reachWord(f.order)].filter(Boolean).join(" · ")}</span>
+              </p>
+              {f.mechanism && <p className="text-caption text-sand-1 [overflow-wrap:anywhere]">{f.mechanism}</p>}
+            </li>
+          ))}
+        </ul>
+        {plan.set_aside.length > 0 && (
+          <ul aria-label="Set aside" className="grid gap-1">
+            {plan.set_aside.map((s) => (
+              <li key={s.name} className="text-caption text-sand-2 [overflow-wrap:anywhere]">
+                Set aside: {s.name}
+                {s.why && `. ${s.why}`}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </details>
   );
 }
@@ -721,6 +759,7 @@ export function Turn({
   const answerBox = useRef<HTMLDivElement>(null);
   const askAbout = onQuote ?? (onFollowUp ? (q: string) => onFollowUp(`About this passage of the answer: “${q}”\n\n`) : undefined);
   const steps = buildSteps(mission, tools);
+  const researchPlan = researchPlanOf(mission.steps);
   const datasets = mission.datasets ?? [];
   const startedAt = mission.events[0]?.ts ?? Date.now() / 1000;
   const [now, setNow] = useState(() => Date.now() / 1000);
@@ -823,7 +862,13 @@ export function Turn({
 
         {isCheckpoint(mission.status) && <CheckpointCard mission={mission} onChanged={onAnswered} models={models} />}
 
+        {researchPlan && <ResearchPlanPanel plan={researchPlan} />}
+
         <StepsPanel steps={steps} working={working} startOpen={working || mission.status === "interrupted"} />
+
+        {mission.events.some((e) => e.kind === "mission.carried") && (
+          <p className="text-caption text-sand-2">Prophet was updated since this run began, so it carried on from the results already stored.</p>
+        )}
 
         {working && (
           <div className="flex items-center gap-2.5 text-base text-sand-0">
