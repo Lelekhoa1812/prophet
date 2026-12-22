@@ -47,9 +47,9 @@ HONOUR_ROBOTS = False
 CSV_MAX_TEXT_CHARS = 180_000
 CSV_MEDIA = ("text/csv", "application/csv")
 CACHE_TTL_S = 24 * 3600
-ALLOWED_MEDIA = ("text/html", "application/xhtml+xml", "text/plain", "text/csv", "application/csv", "application/json")
+ALLOWED_MEDIA = ("text/html", "application/xhtml+xml", "text/plain", "text/markdown", "text/x-markdown", "text/csv", "application/csv", "application/json")
 HTML_MEDIA = ("text/html", "application/xhtml+xml")
-PLAIN_MEDIA = ("text/plain", "text/csv", "application/csv")   # kept as written, never run through the article extractor
+PLAIN_MEDIA = ("text/plain", "text/markdown", "text/x-markdown", "text/csv", "application/csv")   # kept as written, never run through the article extractor
 # A server that labels every file a download (octet-stream) says nothing about whether it is text. Panel round 20261212-112146
 # (AURATE): rba.gov.au serves its statistical tables (statistics/tables/csv/f2-data.csv) as application/octet-stream, so two
 # researcher lanes were refused every table and re-tried the addresses until they stalled. An address whose path names a text

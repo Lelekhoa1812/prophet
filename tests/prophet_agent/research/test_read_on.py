@@ -58,3 +58,16 @@ def test_only_reads_that_bring_nothing_new_count_towards_the_refusal(page):
         for i in range(3):
             fetch(ask, f"r{i}")
     assert fetch({"url": page.url, "start": 9000}, "s")["text"], "the rest of the page can still be read"
+
+
+@pytest.mark.parametrize("note,tries", [("HTTP 502", 2), ("HTTP 404", 1), ("HTTP 403", 1)])
+def test_a_server_error_is_given_a_second_try_and_a_missing_page_is_not(monkeypatch, note, tries):
+    """ONS answered 502 once (2026-12-22) and its wages page was closed to every researcher for the rest of the mission."""
+    asked = []
+    monkeypatch.setattr(rt, "fetch_page", lambda url, **kw: asked.append(url) or Page(url=url, final_url=url, note=note, ok=False))
+    fetch = refuse_walled_hosts(rt.web_fetch_tool)
+    for i in range(tries):
+        fetch({"url": "https://stats.test/wages"}, f"k{i}")
+    with pytest.raises(ValueError, match=f"already answered {note}"):
+        fetch({"url": "https://stats.test/wages"}, "last")
+    assert len(asked) == tries

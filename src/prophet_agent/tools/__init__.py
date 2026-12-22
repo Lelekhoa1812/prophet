@@ -138,6 +138,7 @@ def refuse_walled_hosts(fn):
     timeouts: dict[str, int] = {}
     same: dict[str, list] = {}    # address -> [sha256 of the page last returned, reads in a row that showed nothing new, its length]
     shown: dict[str, set] = {}    # address -> the passages and text positions already handed over
+    errors: dict[str, int] = {}   # address -> failed answers so far
     guard = threading.Lock()      # researchers run side by side (audit D5); the counters below are read, changed and written
 
     def archived(args, key, address, why):
@@ -211,7 +212,11 @@ def refuse_walled_hosts(fn):
             if copy is not None:
                 return copy
         elif address and (m := gone.match(note)):
-            failed[address] = m.group(1)
+            with guard:
+                errors[address] = errors.get(address, 0) + 1
+                # A server error passes (ONS answered 502 once, 2026-12-22, and its wages page was closed for the mission).
+                if not m.group(1).startswith("HTTP 5") or errors[address] > 1:
+                    failed[address] = m.group(1)
         return out
     return run
 

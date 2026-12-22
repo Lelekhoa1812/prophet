@@ -183,6 +183,7 @@ def test_a_consent_wall_blocks_the_host_and_a_server_error_the_address(monkeypat
     with pytest.raises(ValueError, match="consent wall"):
         guarded({"url": "https://www.asx.com.au/other"}, "k2")
     guarded({"url": "https://www.cbo.gov/y"}, "k3")
+    guarded({"url": "https://www.cbo.gov/y"}, "k3b")      # one server error passes; the second closes the address
     with pytest.raises(ValueError, match="already answered HTTP 503"):
         guarded({"url": "https://www.cbo.gov/y"}, "k4")
 

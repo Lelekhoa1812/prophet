@@ -44,6 +44,13 @@ def test_a_json_suffix_is_read_as_json(tmp_path, monkeypatch):
     assert "4.4" in page.text
 
 
+def test_a_markdown_page_is_read_as_written(tmp_path, monkeypatch):
+    page = _fetch(tmp_path, monkeypatch, "https://flows.example.org/md/2026-12", b"# Flows\n\n| day | net |\n|---|---|\n| 2026-12-21 | 214.5 |\n" * 4,
+                  "text/markdown; charset=utf-8")
+    assert page.ok is True, page.note
+    assert "| 2026-12-21 | 214.5 |" in page.text
+
+
 def test_other_media_types_are_still_not_text(tmp_path, monkeypatch):
     page = _fetch(tmp_path, monkeypatch, "https://api.example.org/data", b"\x89PNG....", "image/png")
     assert page.ok is False and page.note.startswith("content type image/png is not text")
