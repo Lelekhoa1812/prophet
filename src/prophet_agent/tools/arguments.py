@@ -28,6 +28,9 @@ def settle(args: dict, allowed: set[str]) -> dict:
         asked = next((n for n in ("query", "question", "q", "search") if n not in allowed and isinstance(out.get(n), str)), None)
         if asked:
             out["queries"] = [out.pop(asked)]
+    if "queries" in allowed and isinstance(out.get("queries"), list):
+        # Mission BTC (2026-12-22): [{"query": "...", "recency": "month"}] was refused as "each query must be a non-empty string".
+        out["queries"] = [q["query"] if isinstance(q, dict) and isinstance(q.get("query"), str) else q for q in out["queries"]]
     return out
 
 

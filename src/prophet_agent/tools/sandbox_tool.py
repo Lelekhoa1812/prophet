@@ -343,6 +343,10 @@ def _error_hint(result: dict) -> str | None:
         return NETWORK_HINT
     if "Invalid frequency" in err or ("is no longer supported" in err and "freq" in err.lower()):
         return FREQ_HINT
+    # Audit 2026-12-22: pandas reports a missing key on a dated series as a chain that starts with "Unknown datetime string format"
+    # and ends in KeyError, so the date hint was given for at least 18 of the 19 failures it matched and the same cell was sent
+    # again. A hint speaks to the error that stopped the cell, which is the last traceback.
+    err = err.rsplit("Traceback (most recent call last):", 1)[-1]
     # Round 20261203-200750 (EPL): format="%d/%m/%Y" on fixturedownload's "21/08/2026 20:00" failed in 12 cells over 60 minutes with the
     # answer in the last line of the error ("unconverted data remains ... ' 20:00'"), and the run stopped as a stall.
     if "unconverted data remains" in err or ("time data" in err and "doesn't match format" in err) or "Unknown datetime string format" in err:

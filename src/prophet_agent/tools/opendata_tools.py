@@ -747,7 +747,10 @@ def _market_file(name, symbol: str) -> str:
 
 def _market_refusal(symbol: str, failed: list[dict]) -> str:
     reasons = "; ".join(f"{item['source']}: {item['reason']}" for item in failed) or "no endpoint was tried"
-    return f"no keyless endpoint returned a matching table for {symbol} ({reasons}); nothing was stored"
+    # Missions GOLD and BTC (2026-12-22): DFII10 and T10YIE, which are FRED codes, and VIX without its index sign were asked for here.
+    return (f"no keyless endpoint returned a matching table for {symbol} ({reasons}); nothing was stored. An index is written with "
+            "its sign or suffix (^VIX, ^GSPC, ^TNX, DX-Y.NYB). An economic series such as a yield, a rate or a spread is not a market "
+            "symbol: use download_open_data with source fred and its code as id")
 
 
 def _existing_market(store: DatasetStore, symbol: str, start: str, end: str) -> dict | None:

@@ -166,3 +166,37 @@ def test_a_researcher_has_the_tools_its_downloads_point_it_to():
     """download_web_data sends a page without a data file to extract_page_tables, which a researcher did not have."""
     from prophet_agent.runtime import agents
     assert {"extract_page_tables", "extract_text_figures"} <= set(agents.get("researcher").tools)
+
+
+def test_queries_given_as_objects_are_read_as_their_text():
+    """Mission BTC (2026-12-22): web_research was refused for [{"query": "...", "recency": "month"}]."""
+    given = {"queries": [{"query": "Tether reserves", "recency": "month"}, "Circle reserves", {"text": "no query here"}]}
+    assert settle(given, {"queries"}) == {"queries": ["Tether reserves", "Circle reserves", {"text": "no query here"}]}
+
+
+def test_a_backtest_pointed_at_the_downloaded_table_is_told_to_save_a_series(run_dir):
+    (run_dir / "in" / "dwellings.csv").write_text("TIME_PERIOD,OBS_VALUE\n2026-Q1,5\n")
+    with pytest.raises(ValueError, match="is a table run .* read, not a series it wrote.*pl.save_series"):
+        series_io.source_path({"source": {"run_id": RUN, "file": "in/dwellings.csv"}})
+    with pytest.raises(ValueError, match="that run wrote no files"):
+        series_io.source_path({"source": {"run_id": RUN, "file": "in/never_there.csv"}})
+
+
+def test_a_refused_market_symbol_says_where_an_economic_series_comes_from():
+    from prophet_agent.opendata.sources import SOURCES
+    from prophet_agent.tools.opendata_tools import _market_refusal
+    text = _market_refusal("DFII10", [])
+    assert "source fred and its code as id" in text and "^VIX" in text
+    assert "id" in SOURCES["fred"].params
+
+
+def test_a_hint_answers_the_error_that_stopped_the_cell():
+    """Mission BTC (2026-12-22): pandas reports a missing key on a dated series through its date parser, and the hint spoke of dates."""
+    from prophet_agent.tools.sandbox_tool import DATE_HINT, SERIES_SHAPE_HINT, _error_hint
+    chain = ("Traceback (most recent call last):\n  File x, in _parse_with_reso\nValueError: Unknown datetime string format, unable to "
+             "parse: values\n\nThe above exception was the direct cause of the following exception:\n\n"
+             "Traceback (most recent call last):\n  File program.py, line 37\nKeyError: 'values'\n")
+    assert _error_hint({"stderr": chain, "stdout": ""}) == SERIES_SHAPE_HINT
+    assert _error_hint({"stderr": chain.replace("KeyError: 'values'", "KeyError: 'close'"), "stdout": ""}) is None
+    dates = "Traceback (most recent call last):\n  File program.py\nValueError: unconverted data remains when parsing: ' 20:00'\n"
+    assert _error_hint({"stderr": dates, "stdout": ""}) == DATE_HINT

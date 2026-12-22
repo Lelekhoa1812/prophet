@@ -66,6 +66,11 @@ def missing_output(run_id: str, rel: str) -> str:
         return (f"no run {run_id} exists. A run id is the run_id a sandbox_python result returned; copy it from that "
                 "result, or re-run the step that writes the file")
     out = base / OUT_DIR
+    if rel.startswith("in/") and (base / rel).is_file():
+        # Mission HOUSING (2026-12-22): a backtest was pointed at the downloaded table itself.
+        return (f"{rel!r} is a table run {run_id} read, not a series it wrote. In a sandbox_python cell read the table, pick the rows and "
+                "the value column, and save them with pl.save_series(..., path='out/series.json'); then pass that run's id and "
+                "out/series.json")
     wrote = sorted(str(f.relative_to(base)) for f in out.rglob("*") if f.is_file())[:12] if out.is_dir() else []
     return (f"no file {rel!r} in the outputs of run {run_id}; that run wrote "
             + (", ".join(wrote) if wrote else "no files") + ". Name one of those, or the run that saved this file")
