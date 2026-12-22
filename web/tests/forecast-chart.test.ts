@@ -34,6 +34,12 @@ test("a combination's band says how often it held, and is not called a raw Times
   assert.equal(bandLabel({ band_source: "combination" }), "model range");
 });
 
+test("a band that was checked and kept says how often it held", () => {
+  const config = { band_source: "checked", band_coverage: 0.76, band_windows: 4 };
+  assert.equal(bandSource(config), "TimesFM band (held 76.0% of outcomes over 4 past windows, aim 80%)");
+  assert.equal(bandLabel(config), "model range");
+});
+
 test("a band moved to a simple rule's line is not called checked", () => {
   assert.match(bandSource({ band_source: "recentred" }), /moved to the simple rule's line, not checked/);
   assert.equal(bandLabel({ band_source: "recentred" }), "model range");

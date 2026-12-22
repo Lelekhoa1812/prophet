@@ -1707,6 +1707,10 @@ def trust_facts(history) -> dict | None:
     if cal is not None:
         facts.update(heldout_raw=cal.get("heldout_coverage_raw"), heldout_calibrated=cal.get("heldout_coverage_calibrated"),
                      calibration=cal.get("recommend"))
+    rep = next((r for h in reversed(obs) if isinstance(r := _ok_result(h, "forecast_report"), dict)), None)
+    cfg = (rep.get("forecast") or {}).get("config") if isinstance(rep, dict) and isinstance(rep.get("forecast"), dict) else None
+    if isinstance(cfg, dict):
+        facts["drawn_band"] = {k: cfg.get(k) for k in ("band_source", "band_coverage", "band_windows")}
     if facts["verdict"] is None and isinstance(facts["gain_pct"], (int, float)):
         g = facts["gain_pct"]
         facts["verdict"] = "timesfm_better" if g > HEADLINE_MARGIN else ("baseline_better" if g < -HEADLINE_MARGIN else "no_clear_difference")
@@ -2362,10 +2366,27 @@ def trust_statement(history) -> str:
         # Round 20261130-232113 (VNUNEMP): "held 100% of outcomes" over two windows of a 27-quarter series is two outcomes' record.
         rng += (f" That is {int(f['origins'])} window{'s' if f['origins'] != 1 else ''} of a short series, too few to tell "
                 "whether the range is the right width.")
-    if f.get("heldout_raw") is not None:
-        used = "the calibrated range is used" if f.get("calibration") == "use_calibrated" else "the raw range is kept"
-        rng += (f" On later held-out windows it held {_pct(f['heldout_raw'])} raw and {_pct(f.get('heldout_calibrated'))} "
-                f"after calibration; {used}.")
+    checked = f.get("drawn_band")
+    if checked and checked["band_source"] in ("calibrated", "checked") and isinstance(checked["band_coverage"], (int, float)):
+        n = checked["band_windows"]
+        rng += (f" The range drawn was also checked around its own centre line on {f'{n} ' if _is_int(n) else ''}later windows and held "
+                f"{_pct(checked['band_coverage'])} there")
+        rng += (", after being widened; that figure is optimistic, because the widening was chosen on the same windows."
+                if checked["band_source"] == "calibrated" else ", so it was kept as it is.")
+    elif f.get("heldout_raw") is not None:
+        # Audit 2026-12-22 (gold): "held 82% after calibration; the calibrated range is used" described TimesFM's own line while the
+        # chart drew the drift line with an unchecked range. On UK inflation the two differ by 92 against 62 per cent.
+        measured = f"{_pct(f['heldout_raw'])} raw and {_pct(f.get('heldout_calibrated'))} after calibration"
+        if drawn == "combination":
+            rng += f" On later held-out windows TimesFM's own range held {measured}."
+        elif drawn not in (None, "timesfm"):
+            rng += (f" On later held-out windows TimesFM's range held {measured}, around its own line. The range drawn is that range moved "
+                    f"to {CENTRE_WORDS.get(drawn, drawn)}, and how often it holds there was not measured.")
+        elif f.get("calibration") == "use_calibrated" and checked:
+            rng += f" On later held-out windows it held {measured}; the range drawn is the raw one."
+        else:
+            used = "the calibrated range is used" if f.get("calibration") == "use_calibrated" else "the raw range is kept"
+            rng += f" On later held-out windows it held {measured}; {used}."
     return "**Accuracy check (computed from the stored backtest):** " + head + call + rng + extra
 
 

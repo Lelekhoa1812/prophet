@@ -11,7 +11,7 @@ rt = sys.modules["prophet_agent.tools.report_tool"]
 def _fake_calibrate(recommend):
     def calibrate(values, horizon, engine=None, control=None):
         return {"recommend": recommend, "heldout_coverage_raw": 0.62, "heldout_coverage_calibrated": 0.79,
-                "scales_by_horizon_third": [1.2, 1.3, 1.4], "reason": "test",
+                "scales_by_horizon_third": [1.2, 1.3, 1.4], "reason": "test", "tested_on": 4,
                 "calibrated": {"quantiles": {"0.1": [1.0], "0.9": [3.0]}}}
     return calibrate
 
@@ -31,9 +31,11 @@ def test_a_calibrated_band_says_so_in_its_config(monkeypatch):
     assert out["config"]["horizon"] == 1
 
 
-def test_a_raw_band_keeps_its_config(monkeypatch):
+def test_a_band_that_was_checked_and_kept_says_how_often_it_held(monkeypatch):
+    """Audit 2026-12-22: it was captioned "not yet checked against past forecasts" right after being checked."""
     out = _run(monkeypatch, "keep_raw")
-    assert "band_source" not in out["config"]
+    assert out["config"] == {"horizon": 1, "band_source": "checked", "band_coverage": 0.62, "band_windows": 4}
+    assert out["quantiles"] == {"0.1": [1.5], "0.9": [2.5]}
 
 
 def test_the_chart_caption_is_told_where_a_combination_or_rule_band_came_from():

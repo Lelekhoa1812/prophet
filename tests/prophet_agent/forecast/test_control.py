@@ -295,19 +295,37 @@ def test_report_forwards_controls_to_the_forecast(tool_engine, monkeypatch):
     assert "promo" in seen["note"]
 
 
-def test_calibrate_on_another_centre_does_not_label_the_band_calibrated(tool_engine, monkeypatch):
-    """Audit of round 20261128-173823 (SPX): a drift band was called calibrated; calibrate true and false gave one output."""
+def test_calibrate_checks_the_band_around_the_line_that_is_drawn(tool_engine, monkeypatch):
+    """Audit of round 20261128-173823 (SPX): a drift band was called calibrated after a check around TimesFM's own line."""
     import importlib
     rt = importlib.import_module("prophet_agent.tools.report_tool")
-    monkeypatch.setattr(rt, "_calibrated", lambda fc, values, args: {
-        **fc, "interval_calibration": {"applied": True}, "config": {**(fc.get("config") or {}), "band_source": "calibrated",
-                                                                    "band_coverage": 0.8}})
+    import numpy as np
+    from prophet_agent.forecast import calibrate as cal
+    lines = []
+
+    def fake(values, horizon, *, engine, control=None, line=None):
+        lines.append(None if line is None else np.asarray(line(np.asarray(values, dtype=float), np.full(horizon, 7.0))))
+        mid = lines[-1] if line is not None else np.full(horizon, 100.0)
+        return {"recommend": "use_calibrated", "heldout_coverage_raw": 0.6, "heldout_coverage_calibrated": 0.8, "tested_on": 4,
+                "scales_by_horizon_third": [2.0], "reason": "", "calibrated": {"quantiles": {
+                    f"{i / 10:.1f}": [float(v) + i - 5 for v in mid] for i in range(1, 10)}}}
+    monkeypatch.setattr(cal, "calibrate", fake)
     monkeypatch.setattr(rt, "build_forecast_pack", lambda **kw: type(
         "P", (), {"ok": True, "run_id": "r", "workdir": "w", "outputs": [], "stderr": ""})())
     vals = [100 + 0.5 * i + (i % 5) for i in range(80)]
     out = rt._run({"values": vals, "horizon": 6, "title": "t", "centre": "drift", "calibrate": True}, "k")
     fc = out["forecast"]
-    assert fc["config"].get("band_source") != "calibrated" and fc["interval_calibration"]["applied"] is False
-    assert "do not call it calibrated" in fc["interval_calibration"]["reason"] and "its own band" not in fc["interval_calibration"]["reason"]
+    assert len(lines) == 1 and np.allclose(lines[0], fc["point"], atol=1e-3) and fc["point"][-1] > vals[-1]
+    assert fc["config"]["band_source"] == "calibrated" and fc["quantiles"]["0.9"] == pytest.approx([p + 4 for p in fc["point"]], abs=1e-3)
     kept = rt._run({"values": vals, "horizon": 6, "title": "t", "calibrate": True}, "k")["forecast"]
     assert kept["config"]["band_source"] == "calibrated"
+    # A flat line moved onto a trend after the check: the check is made again around the trend.
+    lines.clear()
+    from prophet_agent.forecast import direction
+    trend = [v + 0.5 * i for i, v in enumerate(kept["point"], 1)]
+    monkeypatch.setattr(direction, "tilt", lambda f, v, p=None: {**f, "point": trend, "centre": {"rule": "damped_trend", "reason": "r"},
+                                                                  "tilt_check": {"adopt": True, "rule": "damped_trend"}})
+    monkeypatch.setattr(direction, "_path", lambda rule, x, h, period: np.asarray(trend))
+    moved = rt._run({"values": vals, "horizon": 6, "title": "t", "calibrate": True}, "k")["forecast"]
+    assert lines[0] is None and np.allclose(lines[1], trend) and len(lines) == 2
+    assert moved["quantiles"]["0.5"] == pytest.approx(trend)

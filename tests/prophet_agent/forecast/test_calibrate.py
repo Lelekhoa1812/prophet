@@ -236,3 +236,26 @@ def test_two_held_out_windows_never_recommend_a_new_band():
     assert out["tested_on"] < cal.MIN_HELD_WINDOWS
     assert out["recommend"] == "keep_raw"
     assert any("raw band is kept" in c for c in out["caveats"])
+
+
+def test_the_band_is_checked_around_the_line_that_is_drawn():
+    """Audit 2026-12-22 (gold): a drift line was drawn with TimesFM's band moved onto it, and no check around that line."""
+    x = 100 + 2.0 * np.arange(300) + np.random.default_rng(4).normal(0, 1.0, 300)      # a steady climb the model misses
+    seen = []
+
+    def drift(hist, median):
+        seen.append(len(hist))
+        return hist[-1] + (hist[-1] - hist[0]) / (len(hist) - 1) * np.arange(1, len(median) + 1)
+
+    own = cal.calibrate(x, 6, engine=Engine(sd=2.0), n_origins=12)
+    out = cal.calibrate(x, 6, engine=Engine(sd=2.0), n_origins=12, line=drift)
+    assert own["heldout_coverage_raw"] < 0.4 and out["heldout_coverage_raw"] > 0.7
+    assert out["point"] == [round(float(v), 4) for v in drift(x, np.zeros(6))]
+    assert out["calibrated"]["quantiles"]["0.5"] == out["point"]
+    past = [n for n in seen if n < len(x)]
+    assert len(past) == 12 and max(past) == len(x) - 6, "each past line is drawn from what was known then"
+
+
+def test_a_line_that_cannot_be_drawn_in_the_past_is_refused_not_guessed():
+    with pytest.raises(ValueError, match="past"):
+        cal.calibrate(_series(1.0), 8, engine=Engine(sd=1.0), line=lambda hist, median: None if len(hist) < 350 else median)

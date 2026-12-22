@@ -249,7 +249,7 @@ def _short_series_band(fc: dict, values: list[float], args: dict) -> dict:
     cfg = fc.get("config") or {}
     centre = fc.get("centre") if isinstance(fc.get("centre"), dict) else {}
     if (len(values) > SHORT_SERIES_POINTS or not isinstance(q, dict) or "0.5" not in q
-            or cfg.get("band_source") == "calibrated" or centre.get("rule") in ("combination", "blend")):
+            or cfg.get("band_source") in ("calibrated", "checked") or centre.get("rule") in ("combination", "blend")):
         return fc
     import numpy as np
     from prophet_agent.research import driver_families as dfam
@@ -295,9 +295,26 @@ def band_config(fc: dict) -> dict | None:
     return cfg
 
 
-def _calibrated(fc: dict, values: list[float], args: dict) -> dict:
+def _drawn_line(fc: dict, args: dict, period: int | None = None) -> Any:
+    """How to redraw the delivered centre line from an earlier history, for calibration; None when the line is TimesFM's own."""
+    import numpy as np
+
+    from prophet_agent.forecast import direction
+    centre = fc.get("centre") if isinstance(fc.get("centre"), dict) else {}
+    rule, season = centre.get("rule"), _season_arg(args)
+    if rule == "blend":
+        return lambda hist, median: equal_blend(median, _rule_line(hist, len(median), centre["with"], season)[0])
+    if rule in ("naive", "seasonal_naive", "mean_last_season", "drift"):
+        return lambda hist, median: _rule_line(hist, len(median), rule, season)[0]
+    if rule:
+        return lambda hist, median: direction._path(rule, np.asarray(hist, dtype=float), len(median), period)
+    return None
+
+
+def _calibrated(fc: dict, values: list[float], args: dict, period: int | None = None) -> dict:
     """The forecast with its band replaced by the calibrated one when the held-out test says that is closer to 80 percent.
-    The point forecast is never changed. When calibration cannot run (too short a series) the raw band stays and says so."""
+    The point forecast is never changed. When calibration cannot run (too short a series) the raw band stays and says so.
+    The check is made around the line that is drawn, whichever rule drew it."""
     from prophet_agent.forecast.calibrate import calibrate
     from prophet_agent.forecast.control import build_control
     from prophet_agent.forecast.timesfm import TimesFMEngine
@@ -307,17 +324,22 @@ def _calibrated(fc: dict, values: list[float], args: dict) -> dict:
         control = build_control(args, len(values), horizon, source_covariates(args))
         if control.future or control.past:
             raise ValueError("calibration with covariates is not supported")
-        res = calibrate(values, horizon, engine=TimesFMEngine.get(), control=control)
+        line = _drawn_line(fc, args, period)
+        res = calibrate(values, horizon, engine=TimesFMEngine.get(), control=control, **({"line": line} if line else {}))
     except ValueError as exc:
         return {**fc, "interval_calibration": {"applied": False, "reason": str(exc)[:200]}}
     info = {"applied": res["recommend"] == "use_calibrated", "raw_heldout_coverage": res["heldout_coverage_raw"],
             "calibrated_heldout_coverage": res["heldout_coverage_calibrated"], "scales": res["scales_by_horizon_third"],
             "reason": res["reason"]}
     if not info["applied"]:
-        return {**fc, "interval_calibration": info}
+        if info["raw_heldout_coverage"] is None:          # intermittent demand: its own band, which this check does not score
+            return {**fc, "interval_calibration": info}
+        return {**fc, "interval_calibration": info, "config": {
+            **(fc.get("config") or {}), "band_source": "checked", "band_coverage": info["raw_heldout_coverage"],
+            "band_windows": res.get("tested_on")}}
     # The chart caption says the band is calibrated only when the config says so (A7-13, web Results.tsx bandSource).
     config = {**(fc.get("config") or {}), "band_source": "calibrated",
-              "band_coverage": info["calibrated_heldout_coverage"]}
+              "band_coverage": info["calibrated_heldout_coverage"], "band_windows": res.get("tested_on")}
     return {**fc, "quantiles": res["calibrated"]["quantiles"], "interval_calibration": info, "config": config}
 
 
@@ -635,40 +657,37 @@ def _run(args: dict, key: str) -> dict[str, Any]:
     if "series" in fc:
         fc = next(iter(fc["series"].values()))
     values = [float(v) for v in named[0][1]]
-    if args.get("calibrate") is True:
-        fc = _calibrated(fc, values, args)
     if centre == "combination":
         fc = _combination_centre(fc, values, args, named[0][0])
     elif centre == "blend":
         fc = _blend_centre(fc, values, args)
     elif centre != "timesfm":
         fc = _centre(fc, values, centre, _season_arg(args))
-    if args.get("calibrate") is True and centre != "timesfm":
-        # The combination draws its own band. A simple rule's band is the model's, moved to the rule's line. Neither is the band whose
-        # coverage calibration measured, so the label must go.
-        # Audit of round 20261128-173823 (SPX): drift and combination bands were called calibrated, and calibrate true and
-        # false gave the same output.
-        cfg = dict(fc.get("config") or {})
-        if cfg.get("band_source") == "calibrated":
-            cfg.pop("band_source", None)
-            cfg.pop("band_coverage", None)
-        fc = {**fc, "config": cfg,
-              "interval_calibration": {"applied": False,
-                                       "reason": ("the combination draws its own band, scored on past windows; its coverage is "
-                                                  "under centre.band" if centre == "combination" else
-                                                  f"the band is the model's, moved to the {centre} line. Its coverage was not "
-                                                  "measured around that line, so do not call it calibrated")}}
+    unchecked = fc
+    if args.get("calibrate") is True:
+        # Audit of round 20261128-173823 (SPX): the band was checked around TimesFM's line and then moved to the rule's, so the label
+        # was wrong and was removed. The check now runs on the line that is drawn. The combination scores its own band.
+        fc = _calibrated(fc, values, args) if (fc.get("centre") or {}).get("rule") != "combination" else {
+            **fc, "interval_calibration": {"applied": False, "reason": "the combination draws its own band, scored on past windows; "
+                                                                       "its coverage is under centre.band"}}
     fc = _short_series_band(fc, values, args)
     combined = (fc.get("centre") or {}).get("rule") == "combination"
     if args.get("tilt", True) is not False and not fc.get("median_point") and not combined:
         # A flat line over a repeating history used to skip this step and was drawn flat with a warning (owner, VN quarterly
         # unemployment, 2026-11-27: "look too flat"). The seasonal period now goes to the rules that carry the cycle.
-        from prophet_agent.forecast.direction import tilt
+        import numpy as np
+
+        from prophet_agent.forecast.direction import _shifted, tilt
         health = fc.get("health") or {}
         period = _season_arg(args)
         if not period or period < 2:
             period = health.get("period") if isinstance(health.get("period"), int) else None
         fc = tilt(fc, values, period)          # a flat centre gets the best-supported direction, or says why it has none
+        if args.get("calibrate") is True and (fc.get("tilt_check") or {}).get("adopt"):
+            # The line moved after the band was checked, so the check is made again, on the unchecked band around the new line.
+            fc = _calibrated({**fc, "config": unchecked.get("config"), "quantiles": _shifted(
+                unchecked["quantiles"], np.asarray(unchecked["point"], dtype=float), np.asarray(fc["point"], dtype=float))},
+                values, args, period)
         if health.get("verdict") == "flat_unexpected" and (fc.get("tilt_check") or {}).get("adopt"):
             rule = fc["tilt_check"]["rule"]
             fc = {**fc, "health": {**fc["health"], "verdict": "check", "causes": [

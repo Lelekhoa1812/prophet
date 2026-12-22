@@ -14,15 +14,23 @@ export function bandSource(config: BandConfig): string {
     return "TimesFM band moved to the simple rule's line, not checked around that line";
   }
   if (config?.band_source === "combination") {
-    const held = share(config.band_coverage);
-    if (held === null) return "band of the weighted combination";
-    const n = config.band_windows;
-    const over = typeof n === "number" && n > 0 ? ` over ${n} past window${n === 1 ? "" : "s"}` : " in past windows";
-    return `band of the weighted combination (held ${held}% of outcomes${over}, aim 80%)`;
+    return `band of the weighted combination${heldText(config)}`;
+  }
+  if (config?.band_source === "checked" && share(config.band_coverage) !== null) {
+    return `TimesFM band${heldText(config)}`;
   }
   if (config?.band_source !== "calibrated") return "raw TimesFM band, not yet checked against past forecasts";
   const c = share(config.band_coverage);
   return c === null ? "calibrated band" : `calibrated band (held-out coverage ${c}%)`;
+}
+
+// How often the band held on past windows, or nothing when that was not measured.
+function heldText(config: BandConfig): string {
+  const held = share(config?.band_coverage);
+  if (held === null) return "";
+  const n = config?.band_windows;
+  const over = typeof n === "number" && n > 0 ? ` over ${n} past window${n === 1 ? "" : "s"}` : " in past windows";
+  return ` (held ${held}% of outcomes${over}, aim 80%)`;
 }
 
 function share(c: unknown): string | null {

@@ -287,10 +287,24 @@ def _intermittent_result(x: np.ndarray, horizon: int, target: float) -> dict:
     }
 
 
+def _onto_line(q: np.ndarray, hist: np.ndarray, line: Any) -> np.ndarray:
+    """The quantiles (horizon, 9) moved so that their median is the line drawn from ``hist``; unchanged without a line."""
+    if line is None:
+        return q
+    drawn = line(hist, q[:, Q_MID])
+    if drawn is None:
+        raise ValueError("the centre line cannot be drawn at an early past window, so the band cannot be checked around it")
+    return q + (np.asarray(drawn, dtype=float) - q[:, Q_MID])[:, None]
+
+
 def calibrate(values: Any, horizon: int, *, engine: Any, control: Any = None, n_origins: int = 12,
-              target: float = TARGET) -> dict:
+              target: float = TARGET, line: Any = None) -> dict:
     """Calibrate the band of a TimesFM forecast of ``values``. Raises ValueError with the fix when the series is too short.
-    For intermittent demand the delivered TSB object is returned unchanged (see _intermittent_result)."""
+    For intermittent demand the delivered TSB object is returned unchanged (see _intermittent_result).
+
+    ``line(history, median)`` draws another centre line than the model's own (a simple rule, a blend, a trend). It is redrawn at each
+    past window from the values known then, and the band is moved onto it before it is scored, so the coverage and the scales
+    belong to the line the person sees."""
     x = np.asarray(values, dtype=float)
     if not np.isfinite(x).all():
         raise ValueError("series contains NaN or infinite values; fill or drop them first")
@@ -311,7 +325,7 @@ def calibrate(values: Any, horizon: int, *, engine: Any, control: Any = None, n_
         # Each past origin sees only the covariates known at that origin, never the full series' future values (audit).
         f = engine.forecast_controlled(hist, horizon, control.at_origin(o, horizon)) if control is not None \
             and not control.is_default else engine.forecast(hist, horizon)
-        qs.append(np.asarray(f.q, dtype=float))
+        qs.append(_onto_line(np.asarray(f.q, dtype=float), hist, line))
         acts.append(x[o:o + horizon])
     actual, q, sig = np.stack(acts), np.stack(qs), np.asarray(sigs)
     split = max(MIN_ORIGINS // 2, int(round(k * 2 / 3)))
@@ -362,7 +376,7 @@ def calibrate(values: Any, horizon: int, *, engine: Any, control: Any = None, n_
     cal_gap = abs(cal_cov - target)
     final = engine.forecast_controlled(x, horizon, control.at_origin(n, horizon)) if control is not None \
         and not control.is_default else engine.forecast(x, horizon)
-    raw_q = np.asarray(final.q, dtype=float)
+    raw_q = _onto_line(np.asarray(final.q, dtype=float), x, line)
     if method == "ewma_volatility":
         scales = fit_vol_scales(actual, q, sig, target)
         cal_q = vol_band(raw_q, ewma_sigma(x), scales)
