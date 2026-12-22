@@ -434,6 +434,9 @@ def _observed(history: list):
         kind = h.get("kind")
         if pos in stale:
             continue
+        if kind == "tool" and h.get("tool") == "agent_messages":
+            yield from _handed_over(h.get("full", h.get("result")))
+            continue
         if kind == "tool" and "result" in h:
             scrub = typed if h.get("tool") == "sandbox_python" else None
             echo = h.get("tool") in _ECHO_TOOLS
@@ -453,6 +456,26 @@ def _observed(history: list):
             yield _as_text(h["answers"])
         elif kind == "subagent":
             yield from _observed(h.get("evidence") or [])
+
+
+def _handed_over(result: Any):
+    """What another agent's report or transcript proves to the agent that read it.
+
+    Motivation: any agent may read another's report (tools/agent_messages_tool.py), and a report is a model's words. Taken whole,
+    a figure one agent made up would be "observed" by the next. Logic: a report yields its text without the figures its own
+    check found no tool had printed; a transcript yields the results of the tool calls in it; messages, plans and rosters
+    yield nothing."""
+    if not isinstance(result, dict):
+        return
+    if "answer" in result:
+        text = _as_text([result.get(k) for k in ("answer", "findings", "figures") if result.get(k)])
+        yield _scrubbed(text, {str(u) for u in result.get("unverified") or [] if str(u)})
+        return
+    for item in result.get("items") or []:
+        payload = item.get("payload") if isinstance(item, dict) and item.get("kind") == "step" else None
+        value = payload.get("value") if isinstance(payload, dict) else None
+        if isinstance(value, dict) and value.get("kind") == "tool":
+            yield from _observed([value])
 
 
 def evidence_text(history: list, goal: str) -> str:

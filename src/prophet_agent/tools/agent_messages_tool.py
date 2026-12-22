@@ -39,8 +39,8 @@ def agent_messages_tool(sessions: AgentSessions, mission_id: str, scope: str) ->
         if extra:
             raise ValueError(f"unknown arguments {extra}; allowed: {', '.join(sorted(ALLOWED))}")
         action = args.get("action") or "inbox"
-        if action not in ("roster", "list", "send", "inbox", "transcript"):
-            raise ValueError("action must be roster, list, send, inbox, or transcript")
+        if action not in ("roster", "list", "send", "inbox", "report", "transcript"):
+            raise ValueError("action must be roster, list, send, inbox, report, or transcript")
 
         if action in ("roster", "list"):
             limit = _integer(args.get("limit", 100), "limit", 1, ROSTER_PAGE)
@@ -97,10 +97,23 @@ def agent_messages_tool(sessions: AgentSessions, mission_id: str, scope: str) ->
                         item["read"] = True
             return bounded
 
-        raise ValueError("transcript requires agent_id")
+        raise ValueError(f"{action} requires agent_id")
 
-    # Keep the public schema strict while supporting agent_id only for transcript.
+    # Keep the public schema strict while supporting agent_id only for a report or a transcript.
+    #
+    # Any agent of the mission may read what another one did. Only the lead could until 2026-12-22, when 111 of 122 tries by
+    # sub-agents were refused in one comparison: a seat projection never got the polls another agent had compiled, and every
+    # agent sent to build on earlier reports came back empty. They all work for one person on one mission, and another
+    # mission stays out of reach. Which figures of a report count as evidence is settled in runtime/grounding.py.
     def checked_run(args: dict, key: str) -> dict:
+        if isinstance(args, dict) and args.get("action") == "report" and "agent_id" in args:
+            permitted = {"action", "agent_id"}
+            if extra := sorted(set(args) - ALLOWED - permitted):
+                raise ValueError(f"unknown arguments {extra}; allowed: {', '.join(sorted(permitted))}")
+            agent_id = args.get("agent_id")
+            if not isinstance(agent_id, str) or not agent_id:
+                raise ValueError("agent_id must be non-empty text")
+            return _report(sessions, mission_id, agent_id)
         if isinstance(args, dict) and args.get("action") == "transcript" and "agent_id" in args:
             # The transcript action has one additional, explicitly scoped argument.
             permitted = ALLOWED | {"agent_id"}
@@ -110,9 +123,7 @@ def agent_messages_tool(sessions: AgentSessions, mission_id: str, scope: str) ->
             agent_id = args.get("agent_id")
             if not isinstance(agent_id, str) or not agent_id:
                 raise ValueError("agent_id must be non-empty text")
-            if scope != "main" and agent_id != scope:
-                raise ValueError("you may read only your own transcript; main may read any agent transcript")
-            sessions.get(mission_id, agent_id)
+            _known(sessions, mission_id, agent_id)
             after = _integer(args.get("after_seq", 0), "after_seq", 0, 2**63 - 1)
             limit = _integer(args.get("limit", 100), "limit", 1, TRANSCRIPT_PAGE)
             page = sessions.transcript(mission_id, agent_id, after_seq=after, limit=limit)
@@ -121,6 +132,25 @@ def agent_messages_tool(sessions: AgentSessions, mission_id: str, scope: str) ->
 
     return Tool("agent_messages", checked_run, idempotent=True, title="Agent messages",
                 activity="Checking agent messages")
+
+
+REPORT_FIELDS = ("agent_id", "name", "status", "task", "answer", "findings", "figures", "files", "limits", "unverified")
+
+
+def _known(sessions: AgentSessions, mission_id: str, agent_id: str) -> dict:
+    try:
+        return sessions.get(mission_id, agent_id)
+    except KeyError:
+        raise ValueError(f"unknown agent {agent_id!r} in this mission; action=roster lists them") from None
+
+
+def _report(sessions: AgentSessions, mission_id: str, agent_id: str) -> dict:
+    """The last report an agent handed over, with the figures in it no tool printed. Its raw evidence stays in the transcript."""
+    status = _known(sessions, mission_id, agent_id)["status"]
+    last = sessions.last_event(mission_id, agent_id, "report")
+    if last is None:
+        return {"agent_id": agent_id, "status": status, "answer": "", "note": "this agent has not handed over a report yet"}
+    return {k: last[k] for k in REPORT_FIELDS if last.get(k)}
 
 
 def _integer(value: Any, name: str, low: int, high: int) -> int:
@@ -167,15 +197,15 @@ AGENT_MESSAGES_SPEC = {
     "name": "agent_messages",
     "title": "Agent messages",
     "activity": "Checking agent messages",
-    "description": "Read the mission's child-agent roster and durable transcripts, send a message to a sibling or the lead, "
+    "description": "Read another agent's finished report, the mission's roster and transcripts, send a message to a sibling or the lead, "
                    "and read your inbox. Sender and mission are fixed by the runtime. Inbox reads do not mark messages read "
                    "unless requested, so replay returns the same observations.",
     "args": {
-        "action": "roster (or list), send, inbox (default), or transcript",
+        "action": "report, roster (or list), send, inbox (default), or transcript",
         "to": "recipient child agent id, or main (send only)",
         "text": "message text (send only)",
         "kind": "optional message kind, defaults to message",
-        "agent_id": "transcript target; only main can read other agents' transcripts",
+        "agent_id": "whose report or transcript to read; report is what the agent handed over, transcript is every step it took",
         "after_agent_id": "roster cursor from next_cursor",
         "after_seq": "message or transcript cursor, defaults to 0",
         "limit": "page size, from 1 to 1000",

@@ -55,7 +55,7 @@ def test_inbox_is_replay_safe_and_deduplicated_read_state_is_optional(tmp_path):
     store.close()
 
 
-def test_roster_is_compact_paginated_and_transcript_visibility_is_scoped(tmp_path):
+def test_roster_is_compact_paginated_and_transcript_is_open_to_the_mission(tmp_path):
     store, mission, sessions = setup(tmp_path / "state.db")
     child = agent_messages_tool(sessions, mission, "a1")
     parent = agent_messages_tool(sessions, mission, "main")
@@ -69,8 +69,7 @@ def test_roster_is_compact_paginated_and_transcript_visibility_is_scoped(tmp_pat
     assert a1["task"] == "Find sources."
     created_seq = sessions.transcript(mission, "a2")["items"][0]["seq"]
     sessions.append(mission, "a2", "partial_report", {"report": "R" * 40_000})
-    with pytest.raises(ValueError, match="read only your own transcript"):
-        call(child, {"action": "transcript", "agent_id": "a2"})
+    assert call(child, {"action": "transcript", "agent_id": "a2"}) == call(parent, {"action": "transcript", "agent_id": "a2"})
     bounded = call(parent, {"action": "transcript", "agent_id": "a2", "after_seq": created_seq, "max_chars": 512})
     assert bounded["items"][0]["truncated"] is True
     assert len(json.dumps(bounded, ensure_ascii=False, separators=(",", ":"))) <= 512
@@ -105,4 +104,50 @@ def test_clipped_mark_read_page_does_not_ack_messages_that_were_not_delivered(tm
     unread = call(parent, {"action": "inbox", "unread_only": True, "limit": 10})
     assert len(unread["items"]) == 2
     assert all(item["read"] is False for item in unread["items"])
+    store.close()
+
+
+def _hand_over(sessions, mission, **over):
+    sessions.append(mission, "a2", "report", {
+        "kind": "subagent", "agent_id": "a2", "name": "Polls", "status": "met", "answer": "A leads on 31.4%. B may take 212 seats.",
+        "figures": [{"name": "A share", "value": "31.4%", "sourced": True}], "evidence": [{"kind": "tool", "result": "x" * 9_000}],
+        "unverified": ["212"], **over})
+
+
+def test_an_agent_can_build_on_a_finished_report_of_another(tmp_path):
+    """Comparison runs, 2026-12-22: 111 of 122 tries to read another agent's work were refused, and a seat projection never got
+    the polls another agent had compiled."""
+    store, mission, sessions = setup(tmp_path / "state.db")
+    child = agent_messages_tool(sessions, mission, "a1")
+    waiting = call(child, {"action": "report", "agent_id": "a2"})
+    assert waiting["answer"] == "" and "not handed over" in waiting["note"]
+    _hand_over(sessions, mission, answer="An earlier draft.")
+    _hand_over(sessions, mission)
+    got = call(child, {"action": "report", "agent_id": "a2"})
+    assert got["answer"].startswith("A leads on 31.4%") and got["unverified"] == ["212"] and "evidence" not in got
+    foreign = store.create_mission("other", {})
+    sessions.create(foreign, "b1", agent_type="analyst", brief="other mission")
+    for action in ("report", "transcript"):
+        with pytest.raises(ValueError, match="unknown agent"):
+            call(child, {"action": action, "agent_id": "b1"})
+    with pytest.raises(ValueError, match="requires agent_id"):
+        call(child, {"action": "report"})
+    store.close()
+
+
+def test_a_figure_another_agent_could_not_source_does_not_become_evidence(tmp_path):
+    from prophet_agent.runtime.grounding import unverified
+    store, mission, sessions = setup(tmp_path / "state.db")
+    _hand_over(sessions, mission)
+    sessions.append(mission, "a2", "step", {"index": 1, "name": "plan:d1.a2:0", "value": {"action": "finish", "conclusion": "B on 477 seats."}})
+    sessions.append(mission, "a2", "step", {"index": 2, "name": "act:d1.a2:0", "value": {
+        "kind": "tool", "tool": "web_fetch", "args": {}, "result": {"text": "C polled 18.6%"}}})
+    sessions.send(mission, "a2", "a1", {"text": "I think 555 seats."}, idem_key="m")
+    child = agent_messages_tool(sessions, mission, "a1")
+    def read(args):
+        return [{"kind": "tool", "tool": "agent_messages", "args": args, "result": call(child, args)}]
+    said = "A 31.4%, B 212 seats, B 477 seats, C 18.6%, 555 seats."
+    assert unverified(said, read({"action": "report", "agent_id": "a2"}), "") == ["212", "477", "18.6%", "555"]
+    assert unverified(said, read({"action": "transcript", "agent_id": "a2"}), "") == ["31.4%", "212", "477", "555"]
+    assert "555" in unverified(said, read({"action": "inbox"}), "")
     store.close()

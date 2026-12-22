@@ -44,7 +44,7 @@ def test_planner_schema_check_passes_when_the_vendor_takes_the_schema(tmp_path):
     def handler(request):
         body = json.loads(request.content)
         seen.append(body.get("response_format", {}).get("type"))
-        return sse('{"action": "finish", "rationale": "done"}' if body.get("response_format") else "ok")
+        return sse('{"action": "finish", "rationale": "done", "conclusion": "Gold rises."}' if body.get("response_format") else "ok")
     doc, _ = run(tmp_path, handler, planner_schema=True)
     row = doc["models"]["matilda"]
     assert row["status"] == "verified" and row["planner_schema"]["status"] == "verified"

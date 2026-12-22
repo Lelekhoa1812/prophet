@@ -1161,6 +1161,16 @@ def _sports_band_expansion_status(obs: list[dict]) -> dict | None:
                        + applied_text)}
 
 
+def _holds_data(obs) -> bool:
+    """True once the lead itself has downloaded, opened or saved a data file. A researcher that opened a table to answer its own
+    brief does not make the mission a modelling one."""
+    for h in obs:
+        r = h.get("result") if isinstance(h, dict) else None
+        if isinstance(r, dict) and (r.get("dataset_id") or r.get("outputs") or h.get("tool") in INSPECTION_TOOLS and not h.get("error")):
+            return True
+    return False
+
+
 def progress(history, *, run_root=None, wants_files: bool = False, external: bool = False, asks: bool = False) -> list[dict]:
     """The mission checklist: what a finished forecast needs, each item done or still to do, from the evidence alone.
 
@@ -1183,7 +1193,10 @@ def progress(history, *, run_root=None, wants_files: bool = False, external: boo
     # run, this item stayed todo and the same panel_backtest was sent twice more until the run stalled).
     backtested = any(isinstance(_ok_result(h, t), dict) for h in obs for t in ("backtest_series", "panel_backtest"))
     stages = ledger_stages(obs, run_root)
-    items: list[dict] = [{"item": "inspect the data (sandbox_python or inspect_data)", "status": "done" if inspected else "todo"}]
+    # A question researched from the web may need no series at all. ELECTION (2026-12-22) was told for forty minutes that its next
+    # step was to save a numeric series. Until the lead takes up data itself, whether it needs any is the lead's judgement.
+    need = "optional" if external and not _holds_data(obs) else "todo"
+    items: list[dict] = [{"item": "inspect the data (sandbox_python or inspect_data)", "status": "done" if inspected else need}]
     if asks:
         # Panel round 11 (EPL): the request said "Ask me which clubs to keep", the planner never asked, and the evaluator
         # held the answer back for it. A question the person asked to be asked is an item of its own.
@@ -1222,7 +1235,7 @@ def progress(history, *, run_root=None, wants_files: bool = False, external: boo
                               "sub-agents",
                       "status": "done" if researched(obs) else "optional"})
     ready = numeric_series_ready(obs, run_root)
-    items.append({"item": SERIES_ITEM, "status": "done" if ready else "todo",
+    items.append({"item": SERIES_ITEM, "status": "done" if ready else need,
                   **({} if ready else {"detail": series_item_detail(obs, run_root)})})
     if not ready:
         # A scan and a ledger are not the series the model tools read. Asking for a backtest here sends a modeler

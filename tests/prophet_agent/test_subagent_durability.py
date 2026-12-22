@@ -196,6 +196,12 @@ def test_what_a_sub_agent_wrote_down_survives_a_blank_last_assessment(store):
     assert "Draft findings:\nS1 states the decision." in obs["answer"]
 
 
+def test_a_partial_report_gives_its_findings_before_what_is_missing():
+    """The lead sees the first part of a long report. BTC, 2026-12-22: more than half of that part was the list of gaps."""
+    text = goal.partial_report([], "its budget ran out", assessment="No ETF table.", draft="Hash rate fell 4%.")
+    assert text.startswith("PARTIAL REPORT:") and text.index("Hash rate fell 4%.") < text.index("No ETF table.")
+
+
 def test_a_sub_agent_finish_is_judged_without_the_lead_forecast_write_up(store, monkeypatch):
     # Round 20261201-122033: a lane's pre-written finish came out as the lead's forecast and was judged against its brief.
     monkeypatch.setattr(goal, "_stored_health_verdict", lambda history: "ok")     # the lead's forecast sits in the seed

@@ -15,7 +15,7 @@ import pytest
 from prophet_agent.sandbox import prophet_lib as pl
 from prophet_agent.sandbox import prophet_scan as sc
 from prophet_agent.sandbox import prophet_stats as ps
-from prophet_agent.sandbox.prophet_pair import ExplainedArray, ReportDict
+from prophet_agent.sandbox.prophet_pair import ReportDict
 
 
 def _spiky(n: int = 120) -> np.ndarray:
@@ -87,7 +87,8 @@ def test_giving_an_alias_and_its_real_name_together_is_refused():
 
 def test_get_on_a_returned_array_raises_the_same_explanation_as_a_text_key():
     flags, _ = ps.hampel(_spiky())
-    assert isinstance(flags, ExplainedArray)
+    # By name: another file's reload of prophet_stats can load the same class a second time under the sandbox's own path.
+    assert "ExplainedArray" in [c.__name__ for c in type(flags).__mro__]
     with pytest.raises(TypeError, match=r"hampel\(\) returned a boolean array of flags.*report keys"):
         flags.get("outlier_indices")
     with pytest.raises(TypeError, match=r"hampel\(\) returned a boolean array of flags"):

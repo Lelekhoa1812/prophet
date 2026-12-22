@@ -31,7 +31,7 @@ def test_many_long_reports_share_the_space_and_say_how_to_read_the_rest():
     seen = g._folded_reports(history, 30)
     assert all(f"report {n} " in seen for n in range(1, 31))
     assert "read_observation with step 30 pages the rest" in seen
-    assert len(seen) < 30 * (g.REPORT_MIN_CHARS + 300)
+    assert len(seen) < max(g.REPORTS_CHARS, 30 * g.REPORT_MIN_CHARS) + 30 * 300          # the shared space, plus a heading each
 
 
 def test_a_short_report_leaves_its_space_to_a_long_one():

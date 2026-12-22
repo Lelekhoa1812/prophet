@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+from prophet_agent.runtime import goal as goal_mod
 from prophet_agent import prompts
 from prophet_agent.runtime import contracts
 from prophet_agent.runtime.goal import ASKS_KEEP_CHARS, GoalConfig, goal_program
@@ -85,6 +86,20 @@ def test_files_are_on_the_list_only_when_the_goal_asks_for_them(tmp_path):
     ready = [_sandbox_ok(outputs=("out/series.json",))]
     assert any("charts" in it["item"] for it in contracts.progress(ready, run_root=tmp_path, wants_files=True))
     assert not any("charts" in it["item"] for it in contracts.progress(ready, run_root=tmp_path))
+
+
+def test_a_question_researched_from_the_web_is_not_told_to_save_a_series_until_the_lead_holds_data(tmp_path):
+    """ELECTION, 2026-12-22: "who will win and what could change it" was told on every step that its next step was a series."""
+    def series(history):
+        return next(it for it in contracts.progress(history, run_root=tmp_path, external=True) if it["item"] == contracts.SERIES_ITEM)
+    researcher = {"kind": "subagent", "agent_id": "a1", "status": "met", "answer": "Polls put A ahead.",
+                  "evidence": [_sandbox_ok(outputs=("out/polls.csv",))]}
+    for history in ([], [researcher]):
+        items = contracts.progress(history, run_root=tmp_path, external=True)
+        assert series(history)["status"] == "optional" and not any(it.get("next") for it in items)
+        assert goal_mod._idle_note(20, items) == ""          # and it is not told that everything is ticked, so finish
+    held = series([researcher, _sandbox_ok(outputs=("out/table.csv",))])
+    assert held["status"] == "todo" and held["next"]
 
 
 def test_render_progress_marks_boxes_and_next(tmp_path):

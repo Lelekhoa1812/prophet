@@ -13,7 +13,8 @@ Think about this question, not about a category it resembles. Work out:
   this outcome. An unexpected factor with a clear mechanism is worth more than a familiar one with none.
 - What you considered and set aside, and why. Leaving a factor out on purpose is a finding.
 - Where the evidence would disagree: the strongest case against the obvious answer belongs among the factors.
-- How to split the work, if splitting helps. A narrow question needs no split.
+- How to split the work, if splitting helps. A workstream is something to find out that stands on its own, since whoever takes it
+  sees none of the others. Combining them, the scenarios and the final view stay with the lead. A narrow question needs no split.
 
 The person's question says what a finished answer is. Add no deliverable, model, table or dashboard they did not ask for.
 

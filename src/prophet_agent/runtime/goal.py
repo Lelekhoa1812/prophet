@@ -65,6 +65,11 @@ log = logging.getLogger(__name__)
 CONCLUSION_CHARS = 12_000
 PLAN_TOKENS = 6_144          # one reply: a full conclusion with figures runs to about 2.3 characters a token, and one cut off is written twice
 
+# BTC and ELECTION, 2026-12-22: with the research back, the lead sent agents to fetch earlier reports or write the "final synthesis".
+# The lead already holds every report, so those rounds added nothing.
+NEW_WORK = ("New things to find out or check, one each. A sub-agent sees only its own brief. If it must build on earlier work, give "
+            "the ids of the agents whose reports it should read. Bringing the reports together into the final view is your work.")
+
 PLAN_SCHEMA: dict[str, Any] = {
     "type": "object",
     "required": ["action", "rationale"],
@@ -86,7 +91,7 @@ PLAN_SCHEMA: dict[str, Any] = {
         "resume": {"type": "string", "maxLength": 12,
                     "description": "Exact ID of an earlier existing sub-agent whose work should continue: a1 for one in this turn, "
                                    "t2.a1 for one an earlier turn of this notebook lists. For new work, omit this field or use an empty string. Put a readable label in name, never in resume."},
-        "tasks": {"type": "array", "maxItems": agents.MAX_PARALLEL, "items": {
+        "tasks": {"type": "array", "maxItems": agents.MAX_PARALLEL, "description": NEW_WORK, "items": {
             "type": "object", "required": ["task"], "additionalProperties": False,
             "properties": {"task": {"type": "string", "maxLength": 1200},
                            "name": {"type": "string", "maxLength": 60},
@@ -98,7 +103,7 @@ PLAN_SCHEMA: dict[str, Any] = {
                            "resume": {"type": "string", "maxLength": 12,
                                        "description": "Exact ID of an earlier existing sub-agent whose work should continue: a1 in this turn, t2.a1 "
                                                       "from an earlier turn of this notebook. For a new child task, omit this field or use an empty string. Put its readable label in name, not resume."}}}},
-        "lanes": {"type": "array", "minItems": 1, "maxItems": lanes.MAX_LANES, "items": {
+        "lanes": {"type": "array", "minItems": 1, "maxItems": lanes.MAX_LANES, "description": NEW_WORK, "items": {
             "type": "object", "required": ["task"], "additionalProperties": False,
             "properties": {"name": {"type": "string", "maxLength": 60},
                            "task": {"type": "string", "maxLength": 1200},
@@ -556,13 +561,13 @@ def _season_delivered(obs: dict) -> dict:
 
 
 LANE_VIEW_CHARS = 3_000   # a lane report's answer as the lead's planner sees it
-REPORTS_CHARS = 16_000    # the folded sub-agent reports kept in their own words, shared between them
+REPORTS_CHARS = 40_000    # the folded sub-agent reports kept in their own words, shared between them
 REPORT_MIN_CHARS = 700    # the least one of them gets, however many there are
 
 
 def _clip(obj: Any, step: int | None = None) -> str:
     s = canonical(obj)
-    limit = PAGE_VIEW_CHARS if isinstance(obj, dict) and obj.get("tool") == "read_observation" else OBS_CHARS
+    limit = PAGE_VIEW_CHARS if isinstance(obj, dict) and obj.get("tool") in ("read_observation", "agent_messages") else OBS_CHARS
     if len(s) <= limit:
         return s
     if isinstance(obj, dict) and isinstance(obj.get("error"), str) and obj["error"]:
@@ -735,7 +740,8 @@ def _evidence_block(history: list[dict], memo: Memo) -> str:
         parts.append("Memory of earlier steps (compacted; every figure is as a tool printed it):\n" + memo.text)
     if reports := _folded_reports(history, memo.covered):
         parts.append("What your sub-agents reported earlier, in their words (a report marked partial or not_met still established "
-                     "what it states):\n" + reports)
+                     "what it states). You hold them all here, so nobody needs to fetch them for you; agent_messages action=report "
+                     "gives one in full:\n" + reports)
     parts.append("Evidence so far (oldest first):\n" + _evidence_lines(history[memo.covered:], start=memo.covered + 1))
     return "\n\n".join(parts)
 
@@ -1906,6 +1912,8 @@ def _idle_note(idle: int, items: list[dict]) -> str:
     in a row, each re-checking the last, and the ledger and backtest never ran."""
     nxt = next((it["item"] for it in items if it.get("next")), None) or \
         next((it["item"] for it in items if it.get("status") == "todo"), None)
+    if any(it["item"] == contracts.SERIES_ITEM and it.get("status") == "optional" for it in items):
+        return ""       # a question researched from the web: the list says nothing about whether the research is finished
     if not nxt and items and idle >= DONE_IDLE_CALLS:
         # Every item ticked and the run goes on (live retail round 9: 7 of 7, then calls until the budget ran out).
         return (f"Every checklist item is ticked and {idle} calls have passed since. Finish now with what is established; "
@@ -3586,10 +3594,12 @@ def partial_report(history: list[dict], why: str, assessment: str = "", draft: s
                 failed.append(f"{str(f['url'])[:120]}: {str(f.get('why') or '')[:80]}")
     tools = sorted({str(h.get("tool")) for h in own})
     parts = [f"PARTIAL REPORT: this sub-agent stopped before meeting its brief because {why}. Treat it as incomplete."]
-    if str(assessment).strip():
-        parts.append("Last assessment of what is missing: " + str(assessment).strip())
+    # What it found comes first: with twenty reports side by side each is cut to about a thousand characters, and the reading of
+    # what was missing took more than half of that (BTC, 2026-12-22: the lead sent new researchers after findings it already had).
     if str(draft).strip():
         parts.append("Draft findings:\n" + str(draft).strip())
+    if str(assessment).strip():
+        parts.append("Last assessment of what is missing: " + str(assessment).strip())
     if read:
         parts.append(f"Sources its own calls read ({len(read)}):\n" + "\n".join(f"- {v}" for v in list(read.values())[:PARTIAL_SOURCES]))
     elif not files:
@@ -3749,7 +3759,7 @@ def _brief(spec: dict, agent: agents.AgentType, agent_id: str, resumed: bool,
                  "figures a tool printed. The lead agent reads your final report and nothing else; it can read your notes.")
     parts.append("Use context_files for durable Markdown findings and decisions in folders; list and search it after "
                  "compaction. Your own scope and shared are writable. Use agent_messages action=roster to discover "
-                 "siblings and send findings or questions to their IDs or main. Keep working while awaiting replies.")
+                 "siblings, action=report to read what a finished one handed over, and send findings or questions to their IDs or main. Keep working while awaiting replies.")
     if resumed:
         parts.append("You are continuing earlier work: your earlier steps are in the evidence. Build on them.")
     return "\n\n".join(parts)

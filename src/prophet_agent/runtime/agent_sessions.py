@@ -267,6 +267,13 @@ class AgentSessions:
                  for r in rows[:limit]]
         return {"items": items, "next_cursor": items[-1]["seq"] if more and items else None}
 
+    def last_event(self, mission_id: str, agent_id: str, kind: str) -> Any | None:
+        """The payload of the agent's newest event of this kind, or None."""
+        with self.store.lock:
+            row = self.store.conn.execute("SELECT payload_json FROM child_agent_events WHERE mission_id=? AND agent_id=? "
+                                          "AND kind=? ORDER BY seq DESC LIMIT 1", (mission_id, agent_id, kind)).fetchone()
+        return json.loads(row["payload_json"]) if row else None
+
     def send(self, mission_id: str, sender: str, recipient: str, body: Any, *, kind: str = "message",
              idem_key: str) -> dict:
         """Send within one mission's child-agent namespace; retries return the original message."""

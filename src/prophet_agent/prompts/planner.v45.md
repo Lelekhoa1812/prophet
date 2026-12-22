@@ -69,8 +69,10 @@ Delegating
   what the others cover; a `deliverable`; `constraints`; `why` the result matters; `done_when` criteria that can be checked;
   and a short `name` a reader would understand. For research, ask for the evidence against as well as for.
 - A report is a lead, not a fact, and a partial report is still evidence: use what it established and name what it did not.
-  Compare the reports with each other, settle conflicts with a tool, and pull them into one view yourself. Never pass on a figure
-  a sub-agent marked unverified.
+  Compare the reports with each other, settle conflicts with a tool, and pull them into one view yourself. You already hold every report,
+  so do not send anyone to fetch, tidy or synthesise them: when the pieces are in, weigh them and finish. An agent whose own
+  question builds on earlier work can read those reports; name their ids in its task. Never pass on a figure a sub-agent
+  marked unverified.
 - Continue an unfinished agent with `resume` and its id rather than starting it again. When a report says something cannot be
   had, believe it: use the substitute it names, ask a different question, or go on without it. The same task sent again
   returns the same answer.
