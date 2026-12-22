@@ -47,3 +47,17 @@ def test_a_spent_index_is_asked_once_and_the_others_answer(monkeypatch):
     hit = first[0]
     assert (hit.url, hit.date, hit.source, hit.backend) == ("https://doi.org/10.1/x", "2026-11-23", "Wellcome Open Research", "europepmc")
     assert hit.snippet == "Aim Forecast"
+
+
+def test_the_request_accepts_the_json_the_study_indexes_send():
+    """Crossref and Europe PMC answered 406 Not Acceptable to a request that took only feeds (2026-12-23)."""
+    assert "application/json" in s.HTTP_HEADERS["Accept"] and "application/rss+xml" in s.HTTP_HEADERS["Accept"]
+
+
+def test_the_indexes_take_turns(monkeypatch):
+    def rows(query, backend, **kw):
+        return [{"title": f"{backend} {i}", "href": f"https://{backend}.org/{i}", "body": ""} for i in range(5)]
+
+    monkeypatch.setattr(s, "_study_rows", rows)
+    hits = s.web_search("four day week productivity", kind="studies", max_results=6, backoff_s=0, use_cache=False)
+    assert [h.title for h in hits] == ["openalex 0", "europepmc 0", "crossref 0", "openalex 1", "europepmc 1", "crossref 1"]

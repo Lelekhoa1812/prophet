@@ -24,6 +24,7 @@ fbclid, gclid) and fragments are removed before a URL is stored or compared.
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -52,7 +53,7 @@ from prophet_agent.research.queryplan import MAX_VARIANTS, plan_query
 # question. So the news feed goes second, every web engine's rows are checked against the question (_on_topic), and the study
 # indexes answer a web search that is still thin.
 DEFAULT_BACKENDS = ("bingweb", "bingnews", "yahoo", "openalex", "bing", "google", "auto", "brave", "mojeek", "crossref")
-STUDY_BACKENDS = ("openalex", "crossref", "europepmc")
+STUDY_BACKENDS = ("openalex", "europepmc", "crossref")
 KEYED_BACKENDS = ("exa", "tavily", "firecrawl")   # real indexes on the owner's own keys (research/keyed.py), asked first
 NATIVE_BACKENDS = ("bingweb", "bingnews", "freerouter", *KEYED_BACKENDS, *STUDY_BACKENDS)   # answered by this module over HTTP, not by ddgs
 OPENALEX = "https://api.openalex.org/works"
@@ -68,6 +69,7 @@ FREEROUTER_BACKEND = "freerouter"
 BING_NEWS_RSS = "https://www.bing.com/news/search"
 BING_WEB_RSS = "https://www.bing.com/search"
 NATIVE_TIMEOUT_S = 15.0
+HTTP_HEADERS = {"User-Agent": "Mozilla/5.0", "Accept": "application/json, application/rss+xml, text/xml, */*;q=0.5"}   # feeds and indexes
 NATIVE_MAX_BYTES = 2_000_000
 TIMELIMIT_DAYS = {"d": 1, "w": 7, "m": 31, "y": 366}
 KINDS = ("text", "news", "studies")
@@ -321,7 +323,7 @@ def reset_backend_health() -> None:
 def _http_get(url: str) -> bytes:
     """GET a fixed search endpoint with a browser user agent; at most NATIVE_MAX_BYTES are read."""
     import urllib.request
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/rss+xml, text/xml"})
+    req = urllib.request.Request(url, headers=HTTP_HEADERS)
     with urllib.request.urlopen(req, timeout=NATIVE_TIMEOUT_S) as resp:     # noqa: S310 - fixed https endpoint
         return resp.read(NATIVE_MAX_BYTES)
 
@@ -626,9 +628,14 @@ def _web_search(query: str, *, kind: str = "text", max_results: int = 8, timelim
         else:
             _record(backend, "quiet" if backend in NATIVE_BACKENDS else "empty")
             diagnostics.append(f"{backend}: " + (f"{len(rows)} results, none about the question" if rows else "no results"))
+        if kind == "studies":
+            return None                 # every index is asked: one covers health, another policy, and neither says it is weak on a question
         return done() if len(gathered) >= min(ENOUGH_HITS, max_results) else None
 
     def done() -> SearchResult:
+        if kind == "studies":           # turn about, so that no index crowds out the others
+            by_index = [[h for h in gathered if h.backend == b] for b in tried]
+            gathered[:] = [h for turn in itertools.zip_longest(*by_index) for h in turn if h is not None]
         if use_cache:
             write_cache(path, {"query": query, "kind": kind, "backend": gathered[0].backend, "hits": [asdict(h) for h in gathered]})
         return SearchResult(gathered[:max_results], backend=gathered[0].backend, diagnostics=diagnostics, tried=tried,
