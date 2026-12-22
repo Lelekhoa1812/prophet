@@ -25,7 +25,7 @@ import re
 import threading
 import time
 from collections import deque
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -135,7 +135,7 @@ class _Shape:
 
 @dataclass
 class _Outcome:
-    kind: str                          # ok | key | retire | reshape | model | budget | cut
+    kind: str                          # ok | key | account | retire | reshape | model | budget | cut
     reason: str = ""
     reply: Reply | None = None
     demote: bool = False
@@ -405,6 +405,10 @@ _DAILY = re.compile(r"per[ _-]?day|daily|free-models-per-day|requests?_per_day",
 _BILLING = re.compile(r"enforced_spend_limit|insufficient_quota|billing|spend[ _]limit", re.I)
 # Google answers a bad key with HTTP 400 ("Please pass a valid API key", reason API_KEY_INVALID), not 401. That is the key's
 # fault, not the model's or the request's, so the key is retired and the next one serves.
+# NIM runs each hosted model as a function per account. "Not found for account" and "DEGRADED function" describe that function, not
+# the request. From 2026-12-20 the 550B planner went in and out of service this way; missions planned mostly on the 120B fallback
+# finished 21% of the time against 72%, so the preferred model is worth asking for on every key.
+_ACCOUNT_UNREACHABLE = re.compile(r"not found for account|DEGRADED function", re.I)
 _BAD_KEY = re.compile(r"valid api key|api[_ ]key[_ ]?(not valid|invalid)|API_KEY_INVALID", re.I)
 _RETRY_DELAY = re.compile(r'"retryDelay"\s*:\s*"([0-9.]+)s"')
 
@@ -690,6 +694,7 @@ class NimClient:
                 server_errors = 0
                 reshapes, tried, key, reuse, repairs, truncations, loops, shrinks = 0, 0, None, False, 0, 0, 0, 0
                 number_lists = 0
+                unreachable: set[str] = set()     # keys whose account cannot reach this model
                 repair: list[dict] = []   # the model's last reply and the reason it was refused, when repairing
                 while tried < MAX_KEYS_PER_MODEL and dispatched < MAX_DISPATCH:
                     if self.clock() >= deadline:
@@ -697,7 +702,8 @@ class NimClient:
                     if checkpoint is not None:
                         checkpoint()
                     try:
-                        key = self._acquire(model, deadline, only=key if reuse else None, checkpoint=checkpoint)
+                        key = self._acquire(model, deadline, only=key if reuse else None, checkpoint=checkpoint,
+                                            skip=unreachable)
                     except _AllBusy as busy:
                         last, waitable = str(busy), True      # try the next model, then wait for the soonest key (see _rate_wait)
                         break
@@ -830,6 +836,19 @@ class NimClient:
                                         "asking in plain JSON mode (the reply is still checked against the schema)",
                                         model, server_errors, schema_name)
                             shape = _Shape("json_object", shape.drop)
+                    if out.kind == "account":
+                        # The keys belong to different accounts, so another key may still reach the preferred model. Every key is
+                        # asked once before a weaker model answers; only a refusal on all of them rests the model.
+                        unreachable.add(key)
+                        with self.lock:
+                            left = [k for k in self.keys if k not in unreachable and self.bad.get(k, 0.0) <= self.clock()]
+                        if left:
+                            tried -= 1
+                            dispatched -= 1
+                            continue
+                        self._demote(model)
+                        dead.add(model)
+                        break
                     if out.kind == "model":
                         if out.demote:
                             self._demote(model)
@@ -1014,13 +1033,14 @@ class NimClient:
         return max(self.cool.get((key, model), 0.0), window)
 
     def _acquire(self, model: str, deadline: float, only: str | None = None,
-                 checkpoint: Callable[[], None] | None = None) -> str:
+                 checkpoint: Callable[[], None] | None = None, skip: Collection[str] = ()) -> str:
         """Pick a key that has window capacity and no cooldown for this model. Waits only if every candidate is busy, and
         the wait calls the checkpoint between slices so a cancel or a spent allowance can stop it (T6a)."""
         while True:
             with self.lock:
                 now = self.clock()
-                pool = [only] if only is not None else [k for k in self.keys if self.bad.get(k, 0.0) <= now]
+                pool = [only] if only is not None else [k for k in self.keys
+                                                              if k not in skip and self.bad.get(k, 0.0) <= now]
                 if not pool:
                     raise Exhausted("no usable key: every key was rejected (401/403) and none is re-admitted yet")
                 self.rng.shuffle(pool)
@@ -1241,6 +1261,8 @@ class NimClient:
         if status == 503:
             self._demote(model, self._overload_duration(model))      # repeated overloads rest the model longer each time
             return _Outcome("model", note)
+        if status in (400, 404) and _ACCOUNT_UNREACHABLE.search(raw or ""):
+            return _Outcome("account", note)
         if status in (404, 410):
             return _Outcome("model", note, demote=True)
         if status == 413:                        # this request is too large for this model's limit, not the model's health

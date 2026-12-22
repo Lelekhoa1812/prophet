@@ -226,6 +226,38 @@ def test_model_errors_demote_the_model_and_move_on(code, rest):
     assert client.demoted[M1] - 1000.0 == pytest.approx(rest)
 
 
+GONE = '{"status":404,"title":"Not Found","detail":"Function \'8c5526a6\': Not found for account \'abc\'"}'
+DEGRADED_BODY = '{"status":400,"title":"Bad Request","detail":"Function id \'8c55\': DEGRADED function cannot be invoked"}'
+
+
+@pytest.mark.parametrize("code, body", [(404, GONE), (400, DEGRADED_BODY)])
+def test_a_model_one_account_cannot_reach_is_tried_on_every_other_key_first(code, body):
+    script = Script()
+    for slot in range(1, len(KEYS)):
+        script.on(status(code, body), slot=slot, model=M1)
+    client, _ = make(script)
+    reply = client.complete([M1, M2], MSGS)
+    assert reply.model == M1 and reply.key_slot == len(KEYS), "the last key's account still serves the preferred model"
+    assert M1 not in client.demoted
+
+
+def test_a_model_no_account_can_reach_is_tried_once_per_key_then_rested_and_tried_again():
+    script = Script().on(status(404, GONE), model=M1)
+    client, clock = make(script)
+    assert client.complete([M1, M2], MSGS).model == M2
+    assert script.sequence() == [*((n, M1) for n in range(1, len(KEYS) + 1)), (1, M2)]
+    assert client.demoted[M1] - 1000.0 == pytest.approx(DEMOTE_S)
+    script.routes.pop((None, M1))
+    clock.t += DEMOTE_S + 1
+    assert client.complete([M1, M2], MSGS).model == M1, "the preferred model leads again as soon as its rest is over"
+
+
+def test_the_nim_default_chain_starts_on_the_550b_model():
+    from prophet_agent.nim.providers import CATALOG, NIM_DEFAULT_CHAIN
+    assert NIM_DEFAULT_CHAIN[0] == "nvidia/nemotron-3-ultra-550b-a55b"
+    assert list(NIM_DEFAULT_CHAIN) == [m.id for m in CATALOG if m.provider == "nim"], "one order for missions and side tasks"
+
+
 def test_repeated_overloads_rest_a_model_longer_each_time_and_one_success_resets_it():
     client, clock = make(Script())
     assert [client._overload_duration(M1) for _ in range(6)] == [30.0, 60.0, 120.0, 240.0, 300.0, 300.0]
