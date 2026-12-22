@@ -1,0 +1,81 @@
+"""The first accepted answer is read once by a critic; its objections are work for the lead, never a verdict."""
+import pytest
+
+from prophet_agent.runtime import goal as g
+from prophet_agent.runtime.goal import GoalConfig, goal_program
+from prophet_agent.runtime.runner import Runtime, Tool
+from prophet_agent.runtime.store import Store
+
+GOAL = "Why did the town's bus use fall last year?"
+WRONG = {"problem": "The range is far too narrow.", "effect": "They would under-insure.", "changes_decision": True,
+         "settle_by": "Measure past yearly moves."}
+
+
+@pytest.fixture()
+def store(tmp_path):
+    s = Store(tmp_path / "m.sqlite")
+    yield s
+    s.close()
+
+
+class Brain:
+    def __init__(self, objections):
+        self.objections, self.asked, self.plans = objections, [], []
+
+    def decide(self, messages, schema, name):
+        self.asked.append(name)
+        if name == "review":
+            if isinstance(self.objections, Exception):
+                raise self.objections
+            return {"objections": self.objections}
+        if name == "eval":
+            return {"verdict": "met", "reason": "enough", "answer": "Fares rose."}
+        self.plans.append(messages[-1]["content"])
+        n = len(self.plans)
+        if n in (1, 3):
+            return {"action": "call_tool", "tool": "look", "args": {"n": n}, "rationale": "look"}
+        return {"action": "finish", "rationale": "done", "conclusion": "Fares rose."}
+
+    def write(self, messages):
+        return "Fares rose."
+
+
+def _run(store, brain, mid=None, **cfg):
+    mid = mid or store.create_mission(GOAL, {"max_tool_calls": 20})
+    tool = Tool("look", lambda args, key: {"ok": args.get("n")}, idempotent=True)
+    cfg = {"reader_review": True, **cfg}
+    return mid, Runtime(store, owner="r1").run(mid, goal_program(GOAL, {"look": tool}, brain, GoalConfig(max_iterations=8, **cfg)))
+
+
+def test_objections_reach_the_lead_once_and_the_judge_still_decides(store):
+    brain = Brain([WRONG])
+    mid, _ = _run(store, brain)
+    assert brain.asked.count("review") == 1 and brain.asked.count("eval") == 2
+    assert "far too narrow" in brain.plans[2] and "not orders" in brain.plans[2]
+    assert store.mission(mid)["status"] == "completed", "the same objections do not hold the second finish"
+
+
+def test_an_objection_that_changes_nothing_does_not_send_the_work_back(store):
+    brain = Brain([{**WRONG, "changes_decision": False}])
+    mid, _ = _run(store, brain)
+    assert brain.asked.count("eval") == 1 and store.mission(mid)["status"] == "completed"
+
+
+def test_a_failed_review_never_costs_an_accepted_answer(store):
+    mid, _ = _run(store, Brain(RuntimeError("model down")))
+    assert store.mission(mid)["status"] == "completed"
+
+
+def test_a_mission_stored_without_the_review_replays_without_it(store):
+    mid, _ = _run(store, Brain([WRONG]), reader_review=False)
+    again = Brain([WRONG])
+    _run(store, again, mid)
+    assert "review" not in again.asked
+
+
+def test_the_writer_never_sees_an_agent_id():
+    history = [{"kind": "subagent", "agent_id": "a1", "name": "Stocks and basis", "status": "met"},
+               {"kind": "subagent", "agent_id": "a12", "task": "Find frost risk in Minas Gerais.", "status": "met"}]
+    got = g._agents_by_name("Stocks fell (a1). [a12, met] sub-agent a12 says so. Paper sizes a4 and a123, file out/a12/x.csv stay.", history)
+    assert '(our research on "Stocks and basis")' in got and '[our research on "Find frost risk in Minas Gerais", met]' in got
+    assert "a4 and a123, file out/a12/x.csv" in got and "sub-agent our" not in got

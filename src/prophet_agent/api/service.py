@@ -595,7 +595,7 @@ class MissionService:
                       segment=int(budget.get("segment", 0)), finish_now=bool(budget.get("finish_now", False)),
                       selections=tuple(budget.get("capability_selections", [])),
                       plan_first=bool(budget.get("plan_first", False)),
-                      research_plan=True)
+                      research_plan=True, reader_review=True)
         # A mission with a chosen model gets a brain for that model alone; without one the factory is called as before.
         model = budget.get("model")
         brain = self.brain_factory(model) if model else self.brain_factory()

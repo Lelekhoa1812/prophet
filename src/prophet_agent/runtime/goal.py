@@ -354,6 +354,7 @@ class GoalConfig:
     done_when: tuple[str, ...] = ()         # Mission 17: a sub-agent's done-when criteria, from its brief (runtime/a2a.py)
     report_document: bool = True           # write report.docx and report.pdf from the final answer (artifacts/report_content.py)
     research_plan: bool = False              # one stored model decision on what the question turns on (runtime/research_plan.py)
+    reader_review: bool = False             # the first accepted answer is read once by a critic, whose objections the lead answers
     orchestrate: bool = False                # /agents requires a planned fan-out before ordinary work
     child_segments: int | None = None       # explicit cap only; productive children otherwise keep checkpointing
 
@@ -2243,6 +2244,40 @@ def _eval_messages(goal: str, history: list[dict], memo: Memo, context: str = ""
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
 
+REVIEW_SCHEMA: dict[str, Any] = {
+    "type": "object", "additionalProperties": False, "required": ["objections"],
+    "properties": {"objections": {"type": "array", "minItems": 1, "maxItems": 4, "items": {
+        "type": "object", "additionalProperties": False, "required": ["problem", "effect", "changes_decision", "settle_by"],
+        "properties": {
+            "problem": {"type": "string", "maxLength": 500},
+            "effect": {"type": "string", "maxLength": 300, "description": "what a person acting on the answer would get wrong"},
+            "changes_decision": {"type": "boolean"},
+            "settle_by": {"type": "string", "maxLength": 300, "description": "the one piece of work that would settle it"}}}}}}
+REVIEW_NOTE = ("The answer was good enough to accept, and a critical reader then raised the objections below. They come once and are "
+               "not orders. Check each against the evidence. Where it is right, do the work that settles it and change the answer. "
+               "Where it is wrong, leave the answer as it is on that point. Then finish.")
+
+
+def _reader_review(ctx: Ctx, brain: Any, step: str, goal: str, history: list[dict], memo: Memo, context: str) -> str:
+    """The objections that would change a decision made on the accepted answer, as text for the lead; "" when there are none.
+
+    Motivation (coffee mission f16fc1e9, 2026-12-23): the evaluator accepted a year-ahead price range of 4 per cent either way,
+    where past years moved -32 to +61 per cent. Told that in its own prompt and in the evidence it still accepted, 39 times in 40
+    over two models. The same models, asked for the strongest objections, named the range every time. They object to every
+    answer, though, so an objection cannot be a verdict: it is work for the lead, given once, and the evaluator still decides."""
+    def ask(_c: Ctx) -> list[dict]:
+        messages = _eval_messages(goal, history, memo, context)
+        try:
+            out = brain.decide([{"role": "system", "content": prompts.current("reviewer").text}, messages[1]], REVIEW_SCHEMA, "review")
+        except Exception as exc:                 # noqa: BLE001 - a review helps; its absence must not cost an accepted answer
+            log.warning("no reader review: %s", type(exc).__name__)
+            return []
+        found = out.get("objections") if isinstance(out, dict) else None
+        return [o for o in found or [] if isinstance(o, dict)]
+    return "\n".join(f"- {o.get('problem')} Effect: {o.get('effect')} To settle it: {o.get('settle_by')}"
+                     for o in ctx.step(step, ask) or [] if o.get("changes_decision"))
+
+
 def _repair_messages(goal: str, history: list[dict], memo: Memo, answer: str, bad: list[str],
                      context: str = "") -> list[dict]:
     system = prompts.current("evaluator").text
@@ -2368,7 +2403,23 @@ def _compose_messages(goal: str, history: list[dict], memo: Memo, context: str, 
     if fixes:
         user += (f"\n\nThese statements in the draft disagree with the stored analysis output: {fixes}. Rewrite each one to say "
                  "what the output says, or take it out. Keep everything else.")
+    user = _agents_by_name(user, history)
     return [{"role": "system", "content": system}, {"role": "user", "content": user + "\n\nWrite the final answer in Markdown."}]
+
+
+def _agents_by_name(text: str, history: list[dict]) -> str:
+    """``text`` with this mission's sub-agent ids replaced by what each was asked about.
+
+    Coffee mission f16fc1e9 (2026-12-23): the answer cited "a5" and "a12" as sources, 14 to 25 times in ten rewrites, whatever the
+    writer was told. An id it never sees is one it cannot cite."""
+    names: dict[str, str] = {}
+    for h in history:
+        if h.get("kind") == "subagent" and h.get("agent_id"):
+            names[str(h["agent_id"])] = " ".join(str(h.get("name") or h.get("task") or "a sub-task").split())[:60].strip(" .:;,")
+    if not names:
+        return text
+    ids = "|".join(sorted(map(re.escape, names), key=len, reverse=True))
+    return re.sub(rf"(?<![\w./-])(?:(?:sub-agent|agent|lane)s? )?({ids})(?![\w/-])", lambda m: f'our research on "{names[m.group(1)]}"', text)
 
 
 # A sub-agent (depth 1) cannot start lanes or delegate: those plans were refused every time and planned again. Live round
@@ -4617,10 +4668,13 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 recorded["capabilities"] = list(cfg.selections)
             if cfg.research_plan:
                 recorded["research_plan"] = True        # a mission stored without it replays without the step
+            if cfg.reader_review:
+                recorded["reader_review"] = True
             return recorded
         stored = ctx.step("contracts", record)
         cfg = replace(cfg, collaboration=bool(isinstance(stored, dict) and stored.get("collaboration_version")))
-        cfg = replace(cfg, orchestrate=bool(isinstance(stored, dict) and stored.get("orchestrate")))
+        cfg = replace(cfg, orchestrate=bool(isinstance(stored, dict) and stored.get("orchestrate")),
+                      reader_review=bool(isinstance(stored, dict) and stored.get("reader_review")))
         if cfg.collaboration:
             from prophet_agent.runtime.agent_sessions import AgentSessions
             sessions = AgentSessions(ctx.store)
@@ -5196,6 +5250,13 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 return {"status": "partial", "iterations": i + 1, "answer": answer, "evidence": history,
                         "reason": "This answer did not pass every required check: " + contracts.summarise(blocked),
                         "contract_failures": [c["name"] for c in blocked]}
+            if (cfg.reader_review and cfg.depth == 0 and prewritten and not last and not out_of_calls and not cfg.finish_now
+                    and not any(h.get("review") for h in history)):
+                objections = _reader_review(ctx, brain, f"review:{tag}:{i}", goal, history, memo, judge_context)
+                if objections:
+                    history.append({"kind": "evaluation", "verdict": "not_met", "review": True,
+                                    "missing": REVIEW_NOTE + "\n" + objections})
+                    continue
             answer, fixed = snap(answer, history, goal)          # a copying slip in a large figure is corrected, not argued over
             # ...and a copying slip in a station table's day cell, set to the forecast's own value for that station and day.
             answer, table_fixed = contracts.snap_tables(answer, history)
