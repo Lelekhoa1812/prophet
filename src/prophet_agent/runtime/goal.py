@@ -3220,8 +3220,28 @@ def _outcome_line(obs: dict) -> str:
     return RUN_ID_ANY.sub("<run>", lines[-1] if last else lines[0])[:120]
 
 
+def _stalled_on(history: list[dict], window: int) -> list[dict]:
+    """The entries that made the run stall, newest first, for the message a person and the planner read. The sandbox run only
+    counts when it reached the window; before, one lone cell was named when two other calls took turns, and a refused delegation
+    was reported as the last tool call (audit 2026-12-22)."""
+    if _delegate_loop(history):
+        return history[-DELEGATE_REFUSALS_STALL:][::-1]
+    same = _run_of_same_result(history)
+    if len(same) >= window:
+        return same
+    calls = [h for h in history if h.get("kind") == "tool" and not h.get("rejected")][-window:][::-1]
+    keys = [_progress_key(h) for h in calls]
+    if window >= 3 and len(calls) == window and len(set(keys)) == 2 and all(a == b for a, b in zip(keys, keys[2:])):
+        return calls
+    return same
+
+
 def _stall_label(run: list[dict]) -> str:
-    """Names the repeated step: its tool, the step it first ran at, and what that call gave (a run is newest first)."""
+    """Names the repeated step: its tool, the step it first ran at, and what that call gave (a run is newest first). Two calls
+    that took turns are both named."""
+    kinds = list(dict.fromkeys(str(h.get("tool") or h.get("kind")) for h in run))
+    if len(run) >= 3 and len(kinds) == 2:
+        return f"{kinds[1]} and {kinds[0]} taking turns, last at step {run[0].get('step', '?')}, each giving what it gave before"
     src = next((h for h in reversed(run) if "result" in h or "error" in h), run[-1])
     line = _outcome_line(src)
     return f"{src.get('tool') or src.get('kind')} at step {src.get('step', '?')}" + (f", which gave: {line}" if line else "")
@@ -4721,14 +4741,14 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 # stops the run (live retail: four identical diagnostics cells ended the mission at 11 calls, no forecast).
                 history.append({"kind": "stall_rescue", "note": "the same step repeated with the same result; the next "
                                 "checklist item (" + stuck[0] + ") goes to a fresh analyst. Build on its report.",
-                                "repeated": _stall_label(_run_of_same_result(history) or [obs])})
+                                "repeated": _stall_label(_stalled_on(history, cfg.stall_window) or [obs])})
                 rescue = True
                 continue
             if (cfg.depth == 0 and not cfg.finish_now and not out_of_calls and i < cfg.end - 1
-                    and _pivot(history, "stall", _stall_label(_run_of_same_result(history) or [obs]))):
+                    and _pivot(history, "stall", _stall_label(_stalled_on(history, cfg.stall_window) or [obs]))):
                 continue
             if (cfg.depth > 0 and not out_of_calls and i < cfg.end - 1
-                    and _pivot(history, "stall", _stall_label(_run_of_same_result(history) or [obs]), note=SUB_PIVOT_NOTE,
+                    and _pivot(history, "stall", _stall_label(_stalled_on(history, cfg.stall_window) or [obs]), note=SUB_PIVOT_NOTE,
                                limit=MAX_SUB_PIVOTS, since_progress=True)):
                 # Mission 16: batch 97 withdrew the re-sent tool here. The lane survey found 36 of 40 repeat-stopped lanes
                 # re-sent the withdrawn tool, 71 unknown-tool errors in all, so a pivot no longer removes tools. Histories
@@ -4741,7 +4761,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             if cfg.depth > 0:
                 # A sub-agent's report goes to the lead, not to the person: the lead's answer writer turned a stalled research
                 # lane into an S&P 500 forecast (round 20261201-100524, SPX a3). Its report is what it found, marked partial.
-                why = ("it kept repeating the same step (" + _stall_label(_run_of_same_result(history) or [obs]) + ")")
+                why = ("it kept repeating the same step (" + _stall_label(_stalled_on(history, cfg.stall_window) or [obs]) + ")")
                 settled = _stall_settles(verdict, history)
                 if settled is not None:
                     return {"status": "met", "iterations": i + 1, "evidence": history, "answer": settled,
@@ -4762,7 +4782,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 if fixed is not None and fixed.strip():
                     text = fixed
             # Round 7: the reason names the repeated step, and keeps the words the outcome mapping reads as reason "stalled".
-            reason = ("The analysis kept repeating the same step (" + _stall_label(_run_of_same_result(history) or [obs])
+            reason = ("The analysis kept repeating the same step (" + _stall_label(_stalled_on(history, cfg.stall_window) or [obs])
                       + "), so this answer rests on what was found before that.")
             failures: list[str] = []
             if text.strip() and verdict["verdict"] != "impossible" and cfg.depth == 0:
