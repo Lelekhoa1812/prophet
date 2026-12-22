@@ -332,13 +332,17 @@ def test_ollama_start_restarts_its_own_server_for_another_window(tmp_path, monke
 
 def test_expand_conditionals_turns_the_planner_if_then_into_whole_branches():
     from prophet_agent.nim.schema import expand_conditionals, validate
-    from prophet_agent.runtime.goal import PLAN_SCHEMA
+    from prophet_agent.runtime.goal import PLAN_SCHEMA, _without_finish
     out = expand_conditionals(PLAN_SCHEMA)
     assert set(out) == {"anyOf"}                                   # nothing beside anyOf: llama.cpp ignores siblings
     call = [b for b in out["anyOf"] if b["properties"]["action"] == {"const": "call_tool"}]
     assert {tuple(b["required"]) for b in call} == {("action", "args", "rationale", "tool")}   # "name" stays off the wire
     assert all("properties" in b and b["additionalProperties"] is False for b in out["anyOf"])
-    assert any(b["properties"]["action"].get("enum") == ["ask_user", "delegate", "finish"] for b in out["anyOf"])
+    assert any(b["properties"]["action"].get("enum") == ["ask_user", "delegate"] for b in out["anyOf"])
+    done = [b for b in out["anyOf"] if b["properties"]["action"] == {"const": "finish"}]
+    assert [tuple(b["required"]) for b in done] == [("action", "conclusion", "rationale")]
+    withheld = expand_conditionals(_without_finish(PLAN_SCHEMA))
+    assert "finish" not in str([b["properties"]["action"] for b in withheld["anyOf"]])
     # an unrecognised shape is returned untouched
     odd = {"type": "object", "allOf": [{"if": {"required": ["a"]}, "then": {}}]}
     assert expand_conditionals(odd) is odd

@@ -106,7 +106,8 @@ PLAN_SCHEMA: dict[str, Any] = {
                            "constraints": {"type": "string", "maxLength": 600},
                            **a2a.BRIEF_FIELDS,
                            "tools": {"type": "array", "items": {"type": "string"}, "maxItems": 12}}}},
-        "rationale": {"type": "string", "maxLength": 400},
+        "rationale": {"type": "string", "maxLength": 400,
+                      "description": "Why this step, in a sentence or two. With finish, the report itself goes in conclusion."},
         # Missions HOUSING and GOLD (2026-12-22): the lead put its conclusion in the rationale, which is cut at 400 characters
         # ("The key drivers most likely to move gold are"), and the writer never saw which forces it had weighed, or how.
         "conclusion": {"type": "string", "maxLength": CONCLUSION_CHARS,
@@ -121,7 +122,11 @@ PLAN_SCHEMA: dict[str, Any] = {
     "allOf": [{"if": {"properties": {"action": {"const": "call_tool"}}, "required": ["action"]},
                "then": {"required": ["args"], "anyOf": [{"required": ["tool"]}, {"required": ["name"]}]}},
               {"if": {"properties": {"action": {"const": "lanes"}}, "required": ["action"]},
-               "then": {"required": ["lanes"]}}],
+               "then": {"required": ["lanes"]}},
+              # Asked again on the same messages (2026-12-22), the 550B left the conclusion blank in 5 of 6 finishes while it was
+              # optional and in none of 10 when a finish without one is sent back.
+              {"if": {"properties": {"action": {"const": "finish"}}, "required": ["action"]},
+               "then": {"required": ["conclusion"], "properties": {"conclusion": {"minLength": 1}}}}],
 }
 
 EVAL_SCHEMA: dict[str, Any] = {
@@ -2359,10 +2364,13 @@ def _compose_messages(goal: str, history: list[dict], memo: Memo, context: str, 
 
 # A sub-agent (depth 1) cannot start lanes or delegate: those plans were refused every time and planned again. Live round
 # 20261128-063203: 924 "lanes" decisions in VNUNEMP, 126 of 166 in AUUNEMP, 14 in a row in SPX and in EPL lane a5. The
-# nested planner is not offered them.
+# nested planner is not offered them, nor the fields that only describe work handed on: while they were offered (comparison run,
+# 2026-12-22) researchers finished with their own brief copied into tasks and lanes, their report cut off in the rationale and
+# the conclusion blank, in 9 of 14 finishes.
+_HANDS_ON = {"task", "tasks", "lanes", "agent_type", "tools", "deliverable", "constraints", "resume", *a2a.BRIEF_FIELDS}
 PLAN_SCHEMA_NESTED: dict[str, Any] = {
     **PLAN_SCHEMA,
-    "properties": {**PLAN_SCHEMA["properties"],
+    "properties": {**{k: v for k, v in PLAN_SCHEMA["properties"].items() if k not in _HANDS_ON},
                    "action": {"type": "string", "enum": ["call_tool", "ask_user", "finish"]}},
     **({"allOf": [c for c in PLAN_SCHEMA["allOf"] if c.get("if", {}).get("properties", {}).get("action", {}).get("const")
                   not in ("lanes", "delegate")]} if "allOf" in PLAN_SCHEMA else {}),
@@ -2485,6 +2493,8 @@ def _without_finish(schema: dict) -> dict:
     import copy
     out = copy.deepcopy(schema)
     out["properties"]["action"]["enum"] = [a for a in out["properties"]["action"]["enum"] if a != "finish"]
+    # A rule about finishing would still offer it to a local model, whose schema has one branch for each rule.
+    out["allOf"] = [c for c in out.get("allOf", []) if c["if"]["properties"]["action"].get("const") != "finish"]
     return out
 
 

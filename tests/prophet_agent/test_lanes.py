@@ -187,6 +187,9 @@ def test_a_nested_planner_is_not_offered_lanes_or_delegate():
     assert validate(_fan_out(2), PLAN_SCHEMA_NESTED) is not None
     assert validate({"action": "call_tool", "tool": "web_search", "args": {}, "rationale": "r"}, PLAN_SCHEMA_NESTED) is None
     assert "lanes" in PLAN_SCHEMA["properties"]["action"]["enum"], "the lead keeps them"
+    offered = set(PLAN_SCHEMA_NESTED["properties"])
+    assert not offered & {"task", "tasks", "lanes", "resume", "agent_type", "deliverable", "done_when"}, "fields only a lead can use"
+    assert {"tool", "name", "args", "rationale", "conclusion", "questions"} <= offered
 
 
 def test_the_same_briefs_are_not_started_again(store):

@@ -249,7 +249,9 @@ def test_a_call_tool_plan_without_its_tool_or_args_is_refused_by_the_plan_schema
     assert validate({"action": "call_tool", "tool": "", "args": {}, "rationale": "x"}, PLAN_SCHEMA) is not None
     assert validate({"action": "call_tool", "tool": "timesfm_forecast", "args": {"horizon": 48}, "rationale": "x"},
                     PLAN_SCHEMA) is None
-    assert validate({"action": "finish", "rationale": "done"}, PLAN_SCHEMA) is None
+    assert validate({"action": "finish", "rationale": "done", "conclusion": "Prices rise."}, PLAN_SCHEMA) is None
+    for blank in ({}, {"conclusion": ""}):       # the report goes in the conclusion, or the plan is asked for again
+        assert "conclusion" in validate({"action": "finish", "rationale": "done", **blank}, PLAN_SCHEMA)
 
 
 def test_resume_schema_defines_existing_agent_id_and_new_task_behavior():
