@@ -3583,6 +3583,23 @@ def one_handover(plan: dict, history: list[dict]) -> dict:
             "tasks": tasks + [{**t, "agent_type": t.get("agent_type") or "researcher"} for t in extra]}
 
 
+def also_handed_out(plan: dict) -> dict | None:
+    """The research a tool call was sent together with, as the delegation it stands for, or None.
+
+    Housing, 2026-12-22: the lead called a tool and listed five researchers in the same step ("in parallel, I'm launching 5
+    research lanes"). The call ran, the researchers were dropped without a word, and it took three such steps before any
+    started. One task beside a call only describes the call, so it takes two to count."""
+    if plan.get("action") != "call_tool":
+        return None
+    for key in ("lanes", "tasks"):
+        raw = plan.get(key)
+        briefs = [t for t in raw if isinstance(t, dict) and str(t.get("task") or "").strip()] if isinstance(raw, list) else []
+        if len(briefs) > 1:
+            return {"action": "lanes" if key == "lanes" else "delegate", key: briefs,
+                    "rationale": str(plan.get("rationale") or "sent together with the last tool call")}
+    return None
+
+
 def new_work_ids(plan: dict, history: list[dict]) -> dict:
     """A delegation whose ``resume`` holds an id no sub-agent was ever given is new work, so the id is dropped.
 
@@ -4540,6 +4557,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
     rejected_finishes = 0     # consecutive finishes the evaluator turned down
     best_done, calls_at_best = -1, 0   # most checklist items ticked so far, and the call count when that was reached
     stuck = None                       # (next checklist item, calls since the last newly ticked item)
+    owed: dict | None = None           # research sent beside a tool call: it starts on the next step
     rescue = False                     # set by the first stall: the next step hands the stuck item to a fresh analyst
     contract_blocks = 0       # times a deterministic check sent a "met" answer back for more work
     repair_granted = False    # the one repair allowance, granted when a blocked answer met a spent tool budget
@@ -4635,6 +4653,10 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             auto = ctx.store.step_record(ctx.mission_id, ctx.step_idx + 1)["v"]      # the stored harness plan, replayed
         if auto is not None:
             plan = ctx.step(f"auto:{tag}:{i}", lambda c: auto)
+        elif owed is not None:
+            due, owed = owed, None
+            plan = ctx.step(f"plan:{tag}:{i}", lambda c: {**new_work_ids(one_handover(due, history), history),
+                                                          "out_of_calls": out_of_calls})
         else:
             # The allowance decision is stored with the plan (A5-07). A resumed run after a top-up recomputes out_of_calls as
             # False, but the stored plan was made when the allowance was spent, so the gates below read the stored value.
@@ -4649,6 +4671,8 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 "out_of_calls": out_of_calls})
         spent = bool(plan.get("out_of_calls", out_of_calls))
         plan = as_question_action(plan)
+        if cfg.depth == 0 and not spent and not cfg.finish_now:
+            owed = also_handed_out(plan) or owed
         needs_swarm = cfg.orchestrate and cfg.depth == 0 and not any(h.get("kind") == "subagent" for h in history)
         if needs_swarm:
             from prophet_agent.runtime.commands import validate_orchestration_plan

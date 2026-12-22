@@ -193,6 +193,24 @@ def test_resuming_an_agent_without_a_task_continues_its_brief():
     assert one_handover(plan, []) == plan, "nothing to continue: the refusal explains it"
 
 
+def test_research_sent_beside_a_tool_call_starts_on_the_next_step(store):
+    """Housing, 2026-12-22: three steps in a row called a tool and listed researchers; the researchers were dropped."""
+    done = [{"action": "finish", "rationale": "d"}]
+    brain = KeyedBrain([{"action": "call_tool", "tool": "sandbox_python", "args": {"code": "1"}, "rationale": "r",
+                         "tasks": [{"task": "the rates"}, {"task": "the prices"}]}, *done], {"the rates": done, "the prices": done})
+    _, out = _run(store, goal_program("g", {"sandbox_python": _tool("sandbox_python")}, brain))
+    kinds = [h["kind"] for h in out["result"]["evidence"] if h.get("kind") in ("tool", "subagent")]
+    assert out["status"] == "completed" and kinds == ["tool", "subagent", "subagent"]
+
+
+def test_one_task_beside_a_tool_call_only_describes_it():
+    from prophet_agent.runtime.goal import also_handed_out
+    call = {"action": "call_tool", "tool": "t", "args": {}, "rationale": "r"}
+    assert also_handed_out({**call, "tasks": [{"task": "a"}]}) is None and also_handed_out({**call, "task": "a"}) is None
+    assert also_handed_out({**call, "lanes": [{"task": "a"}, {"task": "b"}]})["action"] == "lanes"
+    assert also_handed_out({"action": "delegate", "tasks": [{"task": "a"}, {"task": "b"}], "rationale": "r"}) is None
+
+
 def test_tools_named_in_a_brief_are_added_to_the_agents_own(store):
     """A lead that named one tool left the researcher without search (seven missions, 2026-12-22)."""
     done = [{"action": "finish", "rationale": "d"}]
