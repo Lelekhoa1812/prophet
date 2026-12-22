@@ -100,7 +100,8 @@ def block(plan: dict) -> str:
            f"- Kind of question: {plan['question_type']}. It serves: {plan.get('decision') or 'not stated'}"]
     if what := measured(plan):
         out.append(f"- Being forecast: {what}. Its past values are published"
-                   + (f" ({plan['measured'].get('where')})" if plan["measured"].get("where") else "")
+                   + (f" (from memory: {plan['measured'].get('where')}; it may have moved, ended or been replaced since)"
+                      if plan["measured"].get("where") else "")
                    + ": where it stands now and how it has moved come before the forces acting on it")
     for f in plan.get("factors") or []:
         out.append(f"- Factor: {f.get('name')} ({f.get('lens')}, {str(f.get('order')).replace('_', ' ')}): {f.get('mechanism')} "

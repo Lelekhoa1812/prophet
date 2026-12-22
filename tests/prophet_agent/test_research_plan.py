@@ -70,6 +70,7 @@ def test_a_number_with_a_history_is_looked_up_before_the_forces(store):
     brain = Brain(SHARE)
     _run(store, brain)
     assert "Being forecast: Electric share of new car sales" in brain.seen["plan"][0]
+    assert "from memory: monthly sales reports; it may have moved, ended or been replaced" in brain.seen["plan"][0]
     items = contracts.progress([], external=True, measured=rp.measured(SHARE))
     assert items[0]["item"].startswith("look up where this stands now") and items[0]["next"]
     assert not any(it["status"] == "todo" for it in items[1:]), "whether a full series is needed is the lead's judgement"

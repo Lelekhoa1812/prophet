@@ -47,6 +47,7 @@ def test_quarterly_data_has_a_longer_allowance():
     assert _named(fresh, "data_is_current") is None
     old = g.horizon_checks("Forecast over the next 2 years.", _history(8, "2024-12-31", step=92.0), TODAY)
     assert _named(old, "data_is_current")["ok"] is False
+    assert "ended and replaced" in _named(old, "data_is_current")["detail"], "RETAIL 2026-12-23: a ceased series was sought six times"
 
 
 def test_the_end_of_data_falls_back_to_the_forecast_window():

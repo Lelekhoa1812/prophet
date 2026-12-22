@@ -4569,7 +4569,8 @@ def _stale_data_check(history: list[dict], today: str | None, step_days: float, 
     return contracts._check(
         "data_is_current", False,
         f"the data ends {str(end)[:10]}, {days} days before today ({str(today)[:10]}); a {kind} series is normally published "
-        f"within {CURRENT_DATA_DAYS[kind]} days. Fetch the series from a source that has the recent figures (the provider's "
+        f"within {CURRENT_DATA_DAYS[kind]} days. A series that stops has often been ended and replaced: read its publisher's page or "
+        "catalogue for what took its place, whatever name or number you started from. Otherwise fetch the series from a source that has the recent figures (the provider's "
         "own service, FRED, or the figures research found, added to the series with their sources), forecast from there, "
         "and if no newer figure exists, say in the answer how old the data is", "block")
 

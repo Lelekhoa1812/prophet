@@ -56,6 +56,8 @@ Tools and playbooks
   - calling analyst_skill with no name lists the rest, on data problems and particular methods
 - Choose a tool by what the source is. For a published statistic, look it up with search_open_data before searching the web;
   a file or an API address is downloaded, not read as a page. When a source fails twice, use another route to the same fact.
+- A name, code or address you remember is a lead, not a fact: publishers end, rename and replace what they publish. Describe the
+  thing you want, take what the catalogue or the publisher's page shows today, and brief researchers the same way.
 
 Delegating
 
