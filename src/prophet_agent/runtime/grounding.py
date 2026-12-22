@@ -190,7 +190,13 @@ def _blank_year_span_tail(text: str) -> str:
     return _YEAR_SPAN_TAIL.sub(blank, text)
 
 
+# Mission BTC (2026-12-22): "retrieved 2026-12-22T10:32:35Z" left "32" and "35" as figures no tool had printed, so a complete and
+# correct data report was refused three times and handed to the lead as partial. The time inside a timestamp is a label like its date.
+_CLOCK = re.compile(r"(?<=\d{4}-\d\d-\d\d)[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|\s?UTC|[+-]\d\d:?\d\d)?")
+
+
 def _drop_reference_labels(text: str) -> str:
+    text = _CLOCK.sub(lambda m: " " * len(m.group(0)), text)
     text = _DATE_DAY_RANGE.sub(lambda m: m.group(1) + " " * (len(m.group(0)) - len(m.group(1))), text)
     for pattern in (_SOURCE_REF, _HTTP_STATUS, _HTTP_STATUS_VERB, _CITATION):
         text = pattern.sub(lambda m: " " * len(m.group(0)), text)

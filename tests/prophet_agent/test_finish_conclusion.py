@@ -77,6 +77,25 @@ def test_a_report_judged_short_twice_still_reaches_the_lead(run):
     assert sub["status"] == "partial" and REPORT in sub["answer"]
 
 
+def test_a_later_finish_with_no_conclusion_keeps_the_report_already_written(run):
+    """Half of the finishes in the runs of 2026-12-22 left it blank the second time, and the report was gone."""
+    short = {"verdict": "not_met", "reason": "rates are missing", "answer": "a thin line", "findings": [],
+             "untried_step": {"tool": "web_search", "what": "policy rate path"}}
+    brain = Brain([{"action": "delegate", "task": "migration", "agent_type": "researcher", "rationale": "r"}, _finish("ok")],
+                  sub=[LOOK, _finish(REPORT), _finish()], verdicts=[short, short])
+    sub = next(h for h in run(brain)["evidence"] if h.get("kind") == "subagent")
+    assert REPORT in sub["answer"]
+
+
+@pytest.mark.parametrize("stamp", ["2026-12-22T10:32:35Z", "2026-12-22 10:32:35 UTC", "2026-12-22T10:32:35.123+00:00", "2026-12-22 10:32"])
+def test_the_time_a_file_was_read_is_not_a_figure(stamp):
+    assert unverified(f"Yahoo Finance, retrieved {stamp}.", [], "g") == []
+
+
+def test_figures_beside_a_timestamp_are_still_checked():
+    assert unverified("Retrieved 2026-12-22T10:32:35Z: 4,374 rows. Rose 32 points, then 35.", [], "g") == ["4,374", "32", "35"]
+
+
 def test_a_conclusion_never_supports_its_own_figures():
     history = [{"kind": "finish", "rationale": "x", "conclusion": "Prices rise 4,321 points."}]
     assert unverified("Prices rise 4,321 points.", history, "g") == ["4,321"]

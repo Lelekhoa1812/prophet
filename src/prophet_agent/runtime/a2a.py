@@ -24,8 +24,14 @@ CRITERION_CHARS = 240
 
 # Fields the lead may add to a delegation, a parallel task or a lane (all optional, so an older plan stays valid).
 BRIEF_FIELDS: dict[str, Any] = {
-    "why": {"type": "string", "maxLength": 300},
-    "done_when": {"type": "array", "maxItems": MAX_CRITERIA, "items": {"type": "string", "maxLength": CRITERION_CHARS}},
+    "why": {"type": "string", "maxLength": 300,
+            "description": "What this decides in your answer: what you would say differently if it came back one way or the other."},
+    # Comparison runs of 2026-12-22: nearly every criterion was a collection target ("monthly table complete", "profiles for all 10+
+    # players"). Part of each was not public, so useful reports came back partial and the same checklist was sent out again.
+    "done_when": {"type": "array", "maxItems": MAX_CRITERIA, "items": {"type": "string", "maxLength": CRITERION_CHARS},
+                  "description": "What will be known, each as a question answered: 'whether net migration is rising or falling, by "
+                                 "roughly how much, and why'. Not a table, a list or a source to complete: part of it may not be "
+                                 "published. Two or three are enough."},
 }
 
 # What the sub-agent's evaluator returns for each criterion.

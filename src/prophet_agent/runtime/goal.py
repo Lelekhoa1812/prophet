@@ -62,7 +62,7 @@ from prophet_agent.tools.sandbox_tool import stand_in_reason
 
 log = logging.getLogger(__name__)
 
-CONCLUSION_CHARS = 6000
+CONCLUSION_CHARS = 12_000
 
 PLAN_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -549,7 +549,9 @@ def _season_delivered(obs: dict) -> dict:
     return out
 
 
-LANE_VIEW_CHARS = 1_500   # a lane report's answer as the lead's planner sees it
+LANE_VIEW_CHARS = 3_000   # a lane report's answer as the lead's planner sees it
+REPORTS_CHARS = 16_000    # the folded sub-agent reports kept in their own words, shared between them
+REPORT_MIN_CHARS = 700    # the least one of them gets, however many there are
 
 
 def _clip(obj: Any, step: int | None = None) -> str:
@@ -692,6 +694,30 @@ def _decisions(history: list[dict]) -> list[str]:
     return lines
 
 
+def _folded_reports(history: list[dict], covered: int) -> str:
+    """What the sub-agents reported, in their own words, once their steps are folded into the memory.
+
+    Motivation vs Logic
+    Motivation: a folded report became one memory line of 240 characters. The lead, the judge and the writer all read the same
+    memory, so by the time an answer was written the research it had commissioned was gone from sight (comparison run HOUSING,
+    2026-12-22: eleven researchers, and an answer that called itself "purely extrapolative"; reports ran to 2,200 characters at
+    the median). Logic: every folded report that was not replaced by a later one is kept from its start, the space shared
+    between them, with the step that pages the rest."""
+    kept = [(n, h) for n, h in enumerate(history[:covered], start=1)
+            if h.get("kind") == "subagent" and not h.get("superseded_by") and str(h.get("answer") or "").strip()]
+    if not kept:
+        return ""
+    room, blocks = REPORTS_CHARS, []
+    for left, (n, h) in zip(range(len(kept), 0, -1), sorted(kept, key=lambda k: len(str(k[1]["answer"])))):
+        text = str(h["answer"]).strip()
+        share = max(REPORT_MIN_CHARS, room // left)          # shortest first, so what a short report leaves goes to the longer ones
+        if len(text) > share:
+            text = text[:share] + f"...[read_observation with step {h.get('step') or n} pages the rest]"
+        room -= min(len(text), share)
+        blocks.append((n, f"[{h.get('agent_id')}, {h.get('status')}] {' '.join(str(h.get('task') or '').split())[:160]}\n{text}"))
+    return "\n\n".join(b for _, b in sorted(blocks))
+
+
 def _evidence_block(history: list[dict], memo: Memo) -> str:
     parts = []
     decided = _decisions(history)
@@ -700,6 +726,9 @@ def _evidence_block(history: list[dict], memo: Memo) -> str:
                      + "\n".join(decided))
     if memo.text:
         parts.append("Memory of earlier steps (compacted; every figure is as a tool printed it):\n" + memo.text)
+    if reports := _folded_reports(history, memo.covered):
+        parts.append("What your sub-agents reported earlier, in their words (a report marked partial or not_met still established "
+                     "what it states):\n" + reports)
     parts.append("Evidence so far (oldest first):\n" + _evidence_lines(history[memo.covered:], start=memo.covered + 1))
     return "\n\n".join(parts)
 
@@ -2557,7 +2586,8 @@ def _usable_questions(verdict: dict, goal: str = "") -> list[dict] | None:
 
 def _missing_figures_text(bad: list[str]) -> str:
     return (f"The draft answer states figures that no tool output printed: {', '.join(bad)}. Either compute them with a "
-            "tool and print the exact numbers, or remove them. Do not restate them without a source.")
+            "tool and print the exact numbers, or remove them. Do not restate them without a source. A probability or weight that "
+            "is your own judgement is stated in words with its reason, or computed from base rates you found.")
 
 
 def _compose(ctx: Ctx, brain: Any, step: str, goal: str, history: list[dict], memo: Memo, context: str, draft: str,
@@ -4602,6 +4632,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
     started = time.time()
     rejected_finishes = 0     # consecutive finishes the evaluator turned down
     stated: dict = {}         # a sub-agent's last assessment that wrote something down
+    report_written = ""       # the last conclusion this agent wrote, kept when a later finish leaves it blank
     best_done, calls_at_best = -1, 0   # most checklist items ticked so far, and the call count when that was reached
     stuck = None                       # (next checklist item, calls since the last newly ticked item)
     owed: dict | None = None           # research sent beside a tool call: it starts on the next step
@@ -4979,6 +5010,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         # 400-character rationale. The evaluator now sees the written answer. A resume replays the same step.
         judge_context, settled_map = context, {}
         prewritten, notes = None, []
+        report_written = _conclusion(plan) or report_written     # a finish that leaves it blank does not undo the one before
         # A sub-agent starts with the lead's results, so its history holds the lead's forecast verdict too. Its pre-written
         # finish then came out as the lead's forecast (SPX a5, AUUNEMP a14 in round 20261201-122033: "The forecast for the
         # S&P 500 index over the next 24 months...") and was judged against the research brief. A sub-agent is judged on its
@@ -5078,7 +5110,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 # A verdict can say "met" and carry no answer (a reply cut short, or a model that only gave its reason).
                 # The writer then works from the reason and the evidence; "met" with nothing to read is never returned.
                 written = _compose(ctx, brain, f"compose:{tag}:{i}", goal, history, memo, judge_context,
-                                   answer or _conclusion(plan) or verdict.get("reason", ""))
+                                   answer or report_written or verdict.get("reason", ""))
                 if written is not None:
                     answer = written
             if not answer.strip():
@@ -5271,7 +5303,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             # is a checkpoint, not a failure: the person continues from here, and the stored steps replay before the loop
             # goes on. The draft is kept so "answer now" can still write what is established.
             out = {"status": "checkpoint", "iterations": i + 1, "segment": cfg.segment, "reason": verdict["reason"],
-                   "draft": verdict.get("answer", ""), "evidence": history, "memory": memo.text}
+                   "draft": verdict.get("answer") or report_written, "evidence": history, "memory": memo.text}
             if cfg.depth:
                 out["findings"], out["figures"] = verdict.get("findings") or [], verdict.get("figures") or []
                 out["criteria"] = verdict.get("criteria") or []
@@ -5297,7 +5329,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 # blank, and the lead was handed none of them. What it wrote down before stands until something replaces it.
                 return {"status": "partial", "iterations": i + 1, "evidence": history,
                         "answer": partial_report(history, "its finish was judged short of the brief twice",
-                                                 verdict.get("reason", ""), _conclusion(plan) or verdict.get("answer") or stated.get("answer", "")),
+                                                 verdict.get("reason", ""), report_written or verdict.get("answer") or stated.get("answer", "")),
                         "findings": verdict.get("findings") or stated.get("findings") or [],
                         "figures": verdict.get("figures") or stated.get("figures") or [],
                         "criteria": verdict.get("criteria") or [],
