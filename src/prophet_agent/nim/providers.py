@@ -20,7 +20,6 @@ from ..config import load_dotenv_values
 
 NIM_BASE_URL = "https://integrate.api.nvidia.com/v1"
 NIM_DEFAULT_CHAIN: tuple[str, ...] = (
-    "nvidia/nemotron-3-ultra-550b-a55b",
     "nvidia/nemotron-3.5-super-vl-120b-a12b",
     "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
     "poolside/laguna-xs-2.1",
