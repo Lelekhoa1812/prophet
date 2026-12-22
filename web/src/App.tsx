@@ -36,6 +36,7 @@ import { onInsert } from "./lib/insert";
 import { attachmentSendBlock } from "./lib/attachments";
 import { isQuickRun } from "./lib/quickRun";
 import { pollBanner } from "./lib/pollBanner";
+import { followTop } from "./lib/followTop";
 import { localStore, readFrom, sessionStore, writeTo } from "./lib/storage";
 
 // One notice slot above the main column. Errors are never swallowed: they land here until dismissed.
@@ -216,9 +217,14 @@ export default function App() {
   }, [selectedId, mission?.status, eventCount]);
 
   // Follow the work down the page, unless the person has scrolled up to read. (Notebooks follow their own thread.)
+  // Another item starts afresh: the start page at its top, a run at its newest line.
+  useEffect(() => {
+    stick.current = true;
+  }, [selectedId]);
   useEffect(() => {
     const el = scroller.current;
-    if (el && stick.current) el.scrollTo({ top: el.scrollHeight });
+    const top = el && followTop({ onStartPage: selectedId === null, stick: stick.current, scrollHeight: el.scrollHeight });
+    if (el && top !== null) el.scrollTo({ top });
   }, [eventCount, mission?.status, runs.length, selectedId]);
 
   useEffect(() => {
