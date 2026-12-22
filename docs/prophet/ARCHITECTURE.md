@@ -313,8 +313,16 @@ by less than 0.5 % in 84 % of cases, and the findings added were visible in the 
 5. **Delegation follows the model's intent.** Work runs whichever field the lead writes it in (`task`, `tasks`, `lanes`), also when it is sent
    beside a tool call. Tools named in a brief are added to the sub-agent's own. A sub-agent's evaluator accepts a brief with an
    honest gap: a criterion shown to be unavailable does not hold the report back.
+   Every finish carries its whole conclusion. The lead sees each report in full while there is room, and any agent of the mission can
+   read a finished report by its id (`agent_messages`, `action=report`). A figure the author marked unverified is not evidence.
 6. **Older missions carry on.** When the stored steps of a paused mission no longer replay on the current code, the mission continues
    from its stored evidence (`runtime/carry.py`, event `mission.carried`). No finished tool call is run again.
+7. **Search on the owner's keys first.** `research/keyed.py` asks Exa, Tavily and Firecrawl (keys numbered 1 to 9 in `.env`), then the free
+   engines. A refused or spent key rests and the next is asked. `PROPHET_KEYED_PER_DAY` caps the calls of a day (400 unless set);
+   `PROPHET_KEYED_SEARCH=0` turns them off. Measured 2026-12-22: a research mission asks about 60 different questions in its first five
+   minutes, so 400 a day covers one or two missions.
+8. **Codes keep their names.** ABS, OECD and ILO downloads carry a `<CODE>_NAME` column beside each code, and the reply lists what the codes
+   that hold for every row mean, so a series is reported under the publisher's own label.
 
 What did not change: the ledger and replay rules, idempotency, budgets, the sandbox, key handling, the figure checks, and the rule that
 synthetic numbers are never presented as observed.

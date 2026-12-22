@@ -16,7 +16,14 @@
 
 - Re-verified a fourth time on 2026-12-20 under check set `cd6e5df7a61f` (the set after the size hints for the election, tournament, awards, nature, business and public-finance domains were added in `driver_quality.py`). The same three runs, rescored offline in scratch copies with no model call: 6, 6, 6 and 5 clean rounds of 10, unchanged. The panel's four keys do not use those hints.
 
-## Result
+- Rescored on 2026-12-23 under check set `9d6bac01b5c3`, after the owner's decision of 2026-12-22 that only facts block. The same 40 stored
+  answers give 9, 8, 9 and 8 clean rounds of 10 (EPL, GOLD, SPX, AURATE), 34 of 40, with all four keys clean in 5 of 10 rounds. The old
+  checks, rerun the same day on the same files, still give 6, 6, 6 and 5. **No mission was run again, so this measures fewer refusals and
+  not better answers.** What still blocks is a figure that contradicts a tool: `answer_ranges_match_pack`, `combination_claims`,
+  `risk_readings_match`, `answer_data_end` and `answer_team_probability`. A first rescore in a second worktree was discarded: that folder lacked the stored
+  sandbox files, which made two correct AURATE answers look refused.
+
+## Result (checks of 2026-12-19)
 
 | Key | Clean rounds | pass^1 | pass^5 | pass^10 |
 | --- | --- | --- | --- | --- |
