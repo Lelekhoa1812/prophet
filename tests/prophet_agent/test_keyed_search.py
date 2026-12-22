@@ -158,8 +158,8 @@ def test_a_data_question_is_one_paid_search_unless_it_finds_too_little(keys, mon
 
 def test_official_pages_picked_by_keyword_do_not_join_a_search_that_worked(monkeypatch):
     from prophet_agent.tools import research_tools
-    hits = [search.Hit(title=f"RBA cash rate {i}", url=f"https://bank{i}.test/cash-rate", snippet="cash rate", source="", backend="exa") for i in range(6)]
-    for found, registry in ((hits, False), (hits[:1], True)):
+    hits = [search.Hit(title=f"RBA cash rate {i}", url=f"https://bank{i}.test/cash-rate", snippet="cash rate", source="", backend="exa") for i in range(2)]
+    for found, registry in ((hits, False), ([], True)):
         monkeypatch.setattr(research_tools, "web_search", lambda q, **k: search.SearchResult(found, backend="exa"))
         out = research_tools.web_search_tool({"query": "RBA cash rate decision"}, "k")
         assert any(h["source"] == "registry" for h in out["hits"]) is registry

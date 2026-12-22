@@ -93,17 +93,18 @@ def test_web_search_tool_returns_ranked_hits_with_tiers(monkeypatch):
     tool, _ = tools_by_name()["web_search"]
     out = tool.fn({"query": "oil outlook"}, "key")
     assert out["backend"] == "bing"
-    # Mission 9 (M9-5): registry web pages are labelled and follow the search hits; they are never listed as search hits.
-    assert [h["tier"] for h in out["hits"][:3]] == [1, 2, 4]
-    assert all(h.get("source") != "registry" for h in out["hits"][:3])
-    tail = out["hits"][3:]
-    assert tail and all(h["source"] == "registry" for h in tail)
-    assert {h["url"] for h in tail} <= {page["url"] for page in registry_pages("oil")}
+    # 2026-12-22: official pages picked by a word in the query are listed only when the search found nothing.
+    assert [h["tier"] for h in out["hits"]] == [1, 2, 4]
+    assert all(h.get("source") != "registry" for h in out["hits"])
     assert [h["rank"] for h in out["hits"]] == list(range(1, len(out["hits"]) + 1))
     assert "diagnostics" not in out
+    monkeypatch.setattr(rt, "web_search", lambda q, **kw: SearchResult([], backend=None))
+    bare = tool.fn({"query": "oil outlook"}, "key")["hits"]
+    assert bare and {h["url"] for h in bare} <= {page["url"] for page in registry_pages("oil")}
+    assert all(h["source"] == "registry" for h in bare)
 
 
-def test_web_search_puts_unrelated_registry_pages_after_search_hits(monkeypatch):
+def test_web_search_leaves_out_unrelated_registry_pages(monkeypatch):
     """NVDA on 2026-11-26: SEC and Federal Reserve registry pages were listed first for a price-file query."""
     monkeypatch.setattr(rt, "discover", lambda q, **kw: SearchResult([
         Hit(title="NVDA historical prices", url="https://www.nasdaq.com/market-activity/stocks/nvda/historical",
@@ -112,19 +113,17 @@ def test_web_search_puts_unrelated_registry_pages_after_search_hits(monkeypatch)
     out = tool.fn({"query": "NVDA historical stock price CSV download"}, "key")
     searched = [h for h in out["hits"] if h.get("source") != "registry"]
     assert searched and searched[0]["url"].startswith("https://www.nasdaq.com/")
-    nasdaq = out["hits"].index(searched[0])
-    pages = [h for h in out["hits"] if h.get("source") == "registry" and "sec.gov" in h["url"]]
-    assert pages and out["hits"].index(pages[0]) > nasdaq       # a registry web page follows the search hits
+    assert searched == out["hits"][:1] and not [h for h in out["hits"] if "sec.gov" in h["url"]]
 
 
-def test_web_search_lists_the_noaa_daily_file_before_other_hits(monkeypatch):
+def test_web_search_lists_the_noaa_daily_file_search_did_not_return(monkeypatch):
     monkeypatch.setattr(rt, "web_search", lambda q, **kw: SearchResult([
         Hit(title="finder", url="https://gml.noaa.gov/ccgg/trends/data.html", snippet="s", rank=1, backend="bing")],
         backend="bing"))
     tool, _ = tools_by_name()["web_search"]
     out = tool.fn({"query": "Mauna Loa daily CO2"}, "key")
-    assert out["hits"][0]["url"].endswith("/co2_daily_mlo.txt")
-    assert out["hits"][0]["source"] == "registry"
+    assert out["hits"][1]["url"].endswith("/co2_daily_mlo.txt")
+    assert out["hits"][1]["source"] == "registry"
 
 
 def test_web_search_tool_reports_diagnostics_when_nothing_came_back(monkeypatch):

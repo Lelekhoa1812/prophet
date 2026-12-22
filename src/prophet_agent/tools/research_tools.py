@@ -34,7 +34,7 @@ from prophet_agent.research.primary import (REGIONAL_FAMILIES, detect_family, fa
 from prophet_agent.research.rank import credibility, host_of, parse_date, rank_hits, rank_report
 from prophet_agent.research.queryplan import is_data_seeking
 from prophet_agent.research import keyed
-from prophet_agent.research.search import (ENOUGH_HITS, KINDS, REGISTRY_SOURCE, STUDY_BACKENDS, TRANSIENT_TEXT, Hit, discover,
+from prophet_agent.research.search import (KINDS, REGISTRY_SOURCE, STUDY_BACKENDS, TRANSIENT_TEXT, Hit, discover,
                                            normalise_url, web_search)
 from prophet_agent.runtime.runner import Tool
 from prophet_agent.tools.arguments import settle
@@ -315,21 +315,21 @@ def _web_search_tool(args: Any, _key: str) -> dict:
         result = web_search(query, kind=kind, max_results=max_results, timelimit=timelimit)
     found = [h for h in result if h.source != REGISTRY_SOURCE]
     hits = [_hit_view(h) for h in rank_hits(found, recency_days=days, queries=[query], kind=kind)]
-    # A registry entry that is itself the data file (the NOAA daily CO2 file) leads, because search did not return it and
-    # the planner then invented an address. A registry web page follows the search hits. Both stay labelled registry.
+    # A registry entry that is itself the data file (the NOAA daily CO2 file) is always listed, because search did not return it and
+    # the planner then invented an address. It follows the search hits: an S&P 500 file led the results for Nvidia's price.
     registry = _registry_hits(query)
     files = [h for h in registry if _is_data_file_url(h["url"])]
     # The family is read from words in the query, so for "RBA cash rate" these were the US, European, UK and Japanese central banks
-    # (2026-12-22). They are a fallback for a search that found little, not an addition to one that worked.
-    pages = [h for h in registry if not _is_data_file_url(h["url"])] if len(hits) < ENOUGH_HITS else []
-    ordered = files + hits + pages
+    # (2026-12-22). They are for a search that found nothing, not an addition to one that worked.
+    pages = [h for h in registry if not _is_data_file_url(h["url"])] if not hits else []
+    ordered = hits + files + pages
     out: dict[str, Any] = {"query": query, "kind": kind, "backend": result.backend, "cached": result.cached,
                            "hits": [dict(h, rank=i + 1) for i, h in enumerate(ordered)]}
     if not hits:
         out["diagnostics"] = result.diagnostics or ["no results"]
     if files or pages:
-        out["note"] = ("registry entries are labelled source registry: a registry data file is listed first, registry "
-                       "pages follow the search hits")
+        out["note"] = ("registry entries are labelled source registry: they are official addresses matched on a word in "
+                       "the query, so check that each one is about the question")
     return out
 
 
