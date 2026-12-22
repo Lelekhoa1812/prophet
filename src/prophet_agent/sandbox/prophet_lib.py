@@ -892,7 +892,8 @@ def profile(path: str | Path, sheet: str | int | None = None, block: int | None 
 def _outlier_facts(out: dict, nums: dict[str, pd.Series], ts: pd.Series) -> None:
     """Values far from their neighbours in a single time-ordered series, reported as a fact. They may be entry errors or
     real events; the caller decides. Skipped when so many points qualify that 'unusual' stops meaning anything."""
-    stamps = ts.to_numpy(dtype="datetime64[ns]")
+    # Days, not nanoseconds: a year such as 0001 or 9999 in a public file does not fit in nanoseconds and stopped the profile.
+    stamps = ts.dt.tz_localize(None).to_numpy().astype("datetime64[us]") if ts.dt.tz is not None else ts.to_numpy().astype("datetime64[us]")
     order = np.argsort(stamps, kind="stable")
     dated = ~np.isnat(stamps[order])           # a row with no readable date (a total, a footer) is not part of the series
     by_name = {c["name"]: c for c in out["columns"]}

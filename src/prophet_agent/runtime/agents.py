@@ -43,12 +43,13 @@ TYPES: dict[str, AgentType] = {t.name: t for t in (
         "policy, weather or news.",
         tools=("web_research", "web_search", "web_fetch", "find_in_page", "extract_page_charts", "download_web_data",
                "download_market_prices", "search_open_data", "download_open_data", "market_benchmark", "official_outlook",
-               "event_calendar", "recession_probability", "prediction_markets", "inspect_data", *_COMMON),
+               "event_calendar", "recession_probability", "prediction_markets", "inspect_data", "sandbox_python", *_COMMON),
         skills=("research_playbook",), steps=20,
         role="You are a research sub-agent. Plan several different angles first, search them together, read the best "
              "passages, follow up on what is missing, and stop when new searches add nothing. Every claim you report has "
              "a source id, a date and a quote that appears in the fetched text. Say what you could not find. Never put a "
-             "number in your report that a tool did not print."),
+             "number in your report that a tool did not print. Use a sandbox cell to read a file you downloaded, work out a "
+             "figure from it or save a series, not to search: the sandbox has no network."),
     AgentType(
         "analyst",
         "Takes one slice of the data (one column, entity, period or defect) and analyses it down to the atomic level with "

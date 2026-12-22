@@ -51,7 +51,7 @@ def test_the_plan_schema_takes_a_name_on_tasks_and_lanes():
 def test_the_planner_prompt_asks_for_names():
     from prophet_agent.prompts import current
     text = current("planner").text
-    assert "26c. Names" in text and "sandbox_python call a `name` of 1 to 4 words" in text
+    assert "a short `name` a reader would understand" in text
 
 
 def test_the_panel_shows_each_agents_name_and_each_code_runs_name(tmp_path):

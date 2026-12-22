@@ -268,33 +268,11 @@ def test_a_lane_that_stops_on_its_own_allowance_keeps_what_it_read(store):
         "Goldman's end-2027 target is $4,800.", out["result"]["evidence"], "")
 
 
-def test_a_researcher_lane_is_not_asked_to_write_the_series():
-    """Gold round 20261204-093648: four plans sent researcher lanes to deliver "out/series.json"; a researcher has no sandbox, both
-    lanes reported the values were never printed, and the mission ended partial after 61 minutes with no series."""
-    class Cfg:
-        depth = 0
-    brief = {"action": "lanes", "rationale": "series not available",
-             "lanes": [{"agent_type": "researcher", "name": "Gold price series open",
-                        "task": "Search for gold price series in open data sources", "deliverable": "out/series.json with gold price series",
-                        "tools": ["search_open_data", "download_open_data"]}]}
-    out = lanes.run_lanes(None, None, brief, {}, Cfg(), "", [], None, 100_000)
-    assert len(out) == 1 and "cannot write files" in out[0]["error"] and "pl.save_series" in out[0]["error"]
-    briefing = {"action": "lanes", "rationale": "events", "lanes": [
-        {"agent_type": "researcher", "task": "Find the latest news on central bank gold buying",
-         "deliverable": "A dated briefing: the current regime and level, each with source id, site and date"}]}
-    # a reading brief is not refused (it proceeds to the checks after this one; with no store it fails there, not here)
-    try:
-        res = lanes.run_lanes(None, None, briefing, {}, Cfg(), "", [], None, 100_000)
-        assert "cannot write files" not in str(res)
-    except AttributeError:
-        pass
-    analyst = {"action": "lanes", "rationale": "x", "lanes": [{"agent_type": "analyst", "task": "Extract the gold column",
-                                                              "deliverable": "out/series.json"}]}
-    try:
-        res = lanes.run_lanes(None, None, analyst, {}, Cfg(), "", [], None, 100_000)
-        assert "cannot write files" not in str(res)
-    except AttributeError:
-        pass
+def test_a_researcher_can_read_a_file_it_downloaded_and_save_a_series():
+    """A researcher had no sandbox, so a brief that needed a file read, a table worked out or a series saved was refused by its
+    wording (Gold 20261204-093648, EPL 20261212-092437). It has one now, and no brief is refused for how it is written."""
+    from prophet_agent.runtime import agents
+    assert "sandbox_python" in agents.TYPES["researcher"].tools
 
 
 def test_a_researcher_lane_gets_driver_map_and_is_told_to_record_what_it_finds(store):
@@ -322,22 +300,7 @@ def test_lanes_without_driver_map_in_the_mission_are_unchanged():
     assert lanes._with_recording(analyst, {"driver_map": _tool("driver_map")}, lane) == (analyst, lane)
 
 
-def test_a_researcher_lane_named_without_a_search_tool_gets_one_from_the_mission():
-    # Audit 2026-12-20 (INFL_UK): a lead named download_open_data only for a researcher lane, so the lane's web_research and
-    # web_fetch calls were refused as unknown tools. The lane keeps the lead's list and gains one search tool.
-    spec = {"task": "angle 0", "agent_type": "researcher", "tools": ["download_open_data"]}
-    tools = {"web_research": _tool("web_research"), "web_search": _tool("web_search"), "download_open_data": _tool("download_open_data")}
-    out, _ = lanes._with_recording(spec, tools, {"brief": "b"})
-    assert out["tools"] == ["download_open_data", "web_research"]
-
-
-def test_a_researcher_lane_already_named_with_a_search_tool_is_unchanged():
-    spec = {"task": "angle 0", "agent_type": "researcher", "tools": ["web_fetch"]}
-    tools = {"web_research": _tool("web_research"), "web_fetch": _tool("web_fetch")}
-    assert lanes._with_recording(spec, tools, {"brief": "b"})[0] == spec
-
-
-def test_a_non_researcher_lane_is_not_given_search_tools():
+def test_another_type_of_lane_keeps_its_brief():
     spec = {"task": "x", "agent_type": "analyst", "tools": ["sandbox_python"]}
     tools = {"web_research": _tool("web_research"), "sandbox_python": _tool("sandbox_python")}
     assert lanes._with_recording(spec, tools, {"brief": "b"})[0] == spec

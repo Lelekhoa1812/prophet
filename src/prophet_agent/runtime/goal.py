@@ -1172,7 +1172,8 @@ def _harness_plan(goal: str, history: list[dict], tools: dict[str, Tool],
     1. a failed or HTML download whose page is already stored: the table is claimed and extracted;
     2. a long panel (several entities sharing dates), once inspected and before any forecast: analysts on slices in parallel;
     3. the same failure five times in a row: a fresh-context analyst gets the failing cell and the error;
-    4. ``stuck`` = (checklist item, idle calls): no item ticked for STUCK_CALLS calls, so a fresh analyst does that item.
+    4. ``stuck`` = (checklist item, repeated, detail): the lead repeated a call whose result it already had, so a fresh
+       analyst does the next open item. Many calls without a ticked item are not a reason: research ticks nothing.
     Each fires at most once per mission (or once per failure signature or item), and the decision is stored as a step."""
     inspected = any(h.get("kind") == "tool" and h.get("tool") in contracts.INSPECTION_TOOLS and not h.get("error") for h in history)
     auto = [h for h in history if h.get("kind") == "subagent" and h.get("auto")]
@@ -1191,11 +1192,11 @@ def _harness_plan(goal: str, history: list[dict], tools: dict[str, Tool],
                     "deliverable": "The claim and each candidate dataset id. Say when the series is still unbound.",
                     "constraints": "Do not call web_fetch. Do not call download_web_data on those urls. "
                                    "Do not bind the series. Do not forecast."}
-    if stuck and stuck[1] >= STUCK_CALLS and "sandbox_python" in tools and ("stuck:" + stuck[0]) not in kinds:
+    if stuck and stuck[1] and "sandbox_python" in tools and ("stuck:" + stuck[0]) not in kinds:
         card = _state_card(history)
         return {"action": "delegate", "auto": "stuck:" + stuck[0], "agent_type": _agent_for(stuck[0]),
-                "rationale": f"no checklist item was ticked in {stuck[1]} calls; a fresh context does the next one",
-                "task": "A lead agent working on this goal has gone " + str(stuck[1]) + " calls without finishing one step: "
+                "rationale": "the same call was repeated with nothing new; a fresh context does the next open step",
+                "task": "A lead agent working on this goal repeated a call that taught it nothing new: "
                         + goal + "\n\nThe step to do now: " + stuck[0]
                         + (f" ({stuck[2]})" if len(stuck) > 2 and stuck[2] else "") + "\n\nWhat already exists (pass files in carry and "
                         "open them at in/carried/<file name>; do not redo this work):\n" + (card or "nothing saved yet")
@@ -1853,7 +1854,6 @@ def _failure_streak(history: list[dict]) -> tuple[int, str, str]:
 
 
 IDLE_CALLS = 8     # calls without a newly ticked checklist item before the planner is told which item to do next
-STUCK_CALLS = 16   # ... and before the harness hands that item to a fresh analyst
 DONE_IDLE_CALLS = 4  # calls after the last item was ticked before the planner is told to finish
 
 
@@ -1868,8 +1868,8 @@ def _idle_note(idle: int, items: list[dict]) -> str:
                 "only a figure the answer needs that no tool has printed justifies one more cell (print it as RESULT).")
     if idle < IDLE_CALLS or not nxt:
         return ""
-    return (f"No checklist item has been ticked in the last {idle} calls. What is established is enough to move on: do this "
-            f"next, in one call: {nxt}. Re-running or re-checking an earlier analysis is not progress.")
+    return (f"No checklist item has been ticked in the last {idle} calls. If those calls taught you something the answer needs, "
+            f"carry on. If not, move on; the next open item is: {nxt}. Re-running or re-checking an earlier analysis is not progress.")
 
 
 SHORT_CALLS_SLACK = 3    # calls beyond one per open checklist item before the run is told to stop exploring
@@ -3547,6 +3547,42 @@ def _tag_auto(delegated: list[dict], plan: dict) -> None:
             d["auto"] = own or plan["auto"]
 
 
+def one_handover(plan: dict, history: list[dict]) -> dict:
+    """The work a plan hands out, whichever field the lead wrote it in: ``task``, ``tasks`` or ``lanes``.
+
+    Comparison run, 2026-12-22: 21 of 31 delegations filled ``lanes`` beside ``tasks`` or instead of it. Lanes sent as a
+    delegate were refused, and a lane beside a task was dropped without a word, so the lead lost the step or the work. What is
+    meant is clear, so it runs: up to four pieces side by side as tasks, more than that (or lanes alone) as lanes. A piece
+    written in two fields runs once. A resume with no task means the agent goes on with the brief it had."""
+    if plan.get("action") not in ("delegate", "lanes"):
+        return plan
+
+    def pieces(key: str) -> list[dict]:
+        raw = plan.get(key)
+        return [t for t in raw if isinstance(t, dict) and str(t.get("task") or "").strip()] if isinstance(raw, list) else []
+
+    def text(piece: dict) -> str:
+        return " ".join(str(piece["task"]).split()).lower()
+
+    single, ident = str(plan.get("task") or "").strip(), str(plan.get("resume") or "")
+    tasks, spread = pieces("tasks"), pieces("lanes")
+    if not single and not tasks and not spread and ident:
+        earlier = next((h for h in reversed(history) if isinstance(h, dict) and h.get("kind") == "subagent"
+                        and str(h.get("agent_id")) == ident and str(h.get("task") or "").strip()), None)
+        return {**plan, "action": "delegate", "task": str(earlier["task"])} if earlier else plan
+    if not spread or (plan["action"] == "lanes" and not tasks):
+        return plan
+    if single and not tasks and len(spread) == 1:      # with several lanes, a lone task is the heading over them
+        tasks = [{k: plan[k] for k in SPEC_KEYS if plan.get(k)}]
+    known = {text(t) for t in tasks}
+    extra = [t for t in spread if text(t) not in known]
+    rest = {k: v for k, v in plan.items() if k not in ("tasks", "lanes", *SPEC_KEYS)}
+    if not tasks and len(extra) > 1 or len(tasks) + len(extra) > agents.MAX_PARALLEL:
+        return {**rest, "action": "lanes", "lanes": [{k: v for k, v in t.items() if k != "resume"} for t in tasks] + extra}
+    return {**rest, "action": "delegate",
+            "tasks": tasks + [{**t, "agent_type": t.get("agent_type") or "researcher"} for t in extra]}
+
+
 def new_work_ids(plan: dict, history: list[dict]) -> dict:
     """A delegation whose ``resume`` holds an id no sub-agent was ever given is new work, so the id is dropped.
 
@@ -3579,13 +3615,15 @@ def new_work_ids(plan: dict, history: list[dict]) -> dict:
     return plan
 
 
+SPEC_KEYS = ("task", "agent_type", "deliverable", "constraints", "tools", "resume", "name", "why", "done_when")
+
+
 def _specs(plan: dict) -> list[dict]:
     """The delegations in a plan: ``tasks`` (parallel) or the single ``task`` with its optional fields."""
-    keys = ("task", "agent_type", "deliverable", "constraints", "tools", "resume", "name", "why", "done_when")
     raw = plan.get("tasks")
     if isinstance(raw, list) and raw:
-        return [{k: t.get(k) for k in keys} for t in raw if isinstance(t, dict)][: agents.MAX_PARALLEL]
-    return [{k: plan.get(k) for k in keys}]
+        return [{k: t.get(k) for k in SPEC_KEYS} for t in raw if isinstance(t, dict)][: agents.MAX_PARALLEL]
+    return [{k: plan.get(k) for k in SPEC_KEYS}]
 
 
 def _brief(spec: dict, agent: agents.AgentType, agent_id: str, resumed: bool,
@@ -3788,7 +3826,9 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
     # is not available" because the analyst type has no download tools.
     asked = [n for n in (spec.get("tools") or []) if isinstance(n, str) and n in tools and n not in ("notes", "board")]
     if asked:
-        sub_tools = {n: tools[n] for n in asked}
+        # The named tools are added to the type's own. They used to replace them, so a lead that named one tool left a researcher
+        # without search: a dozen calls refused as unknown tools in seven missions (2026-12-22).
+        sub_tools = {**sub_tools, **{n: tools[n] for n in asked}}
     elif agent.tools != ("*",) and not sub_tools:
         # Mission 17 (audit): a type whose tools exist only with a data context (verifier, data scientist) ran with none
         # and could only report that nothing was available. Refused here, with the fix, before any step is spent.
@@ -4567,7 +4607,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                     f"The lead stalled repeating {last.get('repeated', 'one step')}. That result already exists: do not "
                     "re-read or re-parse it. Take a different route (another source, find_in_page on a page already "
                     "fetched, or a complete table), or report what is missing.")
-            stuck = (nxt, STUCK_CALLS if rescue else calls_now - calls_at_best, detail) if nxt else None
+            stuck = (nxt, rescue, detail) if nxt else None
             rescue = False
             _status(ctx, i, history, items, started)
         if (stall_note := _stall_notice(history, stuck[0] if stuck else None)):
@@ -4601,10 +4641,11 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             exhausted = cfg.depth == 0 and lanes_exhausted(history)
             if exhausted:
                 note += ("\n\n" + LANES_EXHAUSTED_NOTE)
-            # new_work_ids runs inside the step, so a stored plan replays as it was stored.
+            # one_handover and new_work_ids run inside the step, so a stored plan replays as it was stored.
             plan = ctx.step(f"plan:{tag}:{i}", lambda c: {
-                **new_work_ids(_decide_plan(brain, goal, tools, history, memo, context, note, finish_now=cfg.finish_now,
-                                            out_of_calls=out_of_calls, nested=cfg.depth > 0 or exhausted), history),
+                **new_work_ids(one_handover(
+                    _decide_plan(brain, goal, tools, history, memo, context, note, finish_now=cfg.finish_now,
+                                 out_of_calls=out_of_calls, nested=cfg.depth > 0 or exhausted), history), history),
                 "out_of_calls": out_of_calls})
         spent = bool(plan.get("out_of_calls", out_of_calls))
         plan = as_question_action(plan)

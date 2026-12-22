@@ -54,9 +54,9 @@ def _run(store, program):
 
 
 def test_agent_types_scope_the_tools_and_never_widen_them():
-    available = {n: _tool(n) for n in ("sandbox_python", "web_search", "notes", "timesfm_forecast")}
+    available = {n: _tool(n) for n in ("sandbox_python", "web_search", "notes", "timesfm_forecast", "ask_owner")}
     researcher = agents.allowed(agents.TYPES["researcher"], available)
-    assert set(researcher) == {"web_search", "notes"}, "only the tools the mission has, and only the type's own"
+    assert set(researcher) == {"web_search", "sandbox_python", "notes"}, "only the tools the mission has, and only the type's own"
     assert set(agents.allowed(agents.TYPES["general"], available)) == set(available)
     assert agents.get("nope") is None and agents.get(None).name == "general"
     assert "researcher" in agents.describe()
@@ -67,11 +67,11 @@ def test_the_brief_reaches_the_sub_agent_and_its_tools_are_scoped(store):
         [{"action": "delegate", "task": "find the policy rate path", "agent_type": "researcher",
           "deliverable": "three dated findings", "constraints": "central banks only", "rationale": "r"}, {"action": "finish", "rationale": "d"}],
         {"sub-agent a1": [{"action": "finish", "rationale": "nothing to search"}]})
-    tools = {"web_search": _tool("web_search"), "sandbox_python": _tool("sandbox_python")}
+    tools = {"web_search": _tool("web_search"), "timesfm_forecast": _tool("timesfm_forecast")}
     _, out = _run(store, goal_program("g", tools, brain))
     sub = out["result"]["evidence"][0]
     assert sub["agent_id"] == "a1" and sub["agent_type"] == "researcher"
-    assert "web_search" in sub["tools"] and "notes" in sub["tools"] and "sandbox_python" not in sub["tools"]
+    assert "web_search" in sub["tools"] and "notes" in sub["tools"] and "timesfm_forecast" not in sub["tools"]
     brief = brain.briefs[0]
     assert "three dated findings" in brief and "central banks only" in brief and "find the policy rate path" in brief
 
@@ -161,6 +161,55 @@ def test_ids_never_issued_are_new_work_and_a_wrong_label_is_still_refused():
     assert [t.get("resume") for t in new_work_ids(plan, ran)["tasks"]] == ["a1", None]
     assert new_work_ids({"action": "delegate", "task": "t", "resume": "the tariff one"}, ran)["resume"] == "the tariff one"
     assert new_work_ids({"action": "delegate", "task": "t", "resume": "t2.a1"}, [])["resume"] == "t2.a1", "an earlier turn's agent"
+
+
+def test_work_runs_whichever_field_the_lead_wrote_it_in():
+    """Comparison run, 2026-12-22: 21 of 31 delegations put the work in ``lanes`` beside or instead of ``tasks``; it was refused or
+    dropped without a word."""
+    from prophet_agent.runtime.goal import one_handover
+    base = {"action": "delegate", "rationale": "r"}
+    lane = [{"task": f"player {k}", "name": f"p{k}"} for k in range(5)]
+    spread = one_handover({**base, "lanes": lane}, [])
+    assert spread["action"] == "lanes" and spread["lanes"] == lane
+    twice = one_handover({**base, "task": "Get prices", "tasks": [{"task": "Get prices"}], "lanes": [{"task": "get  prices"}]}, [])
+    assert twice["action"] == "delegate" and [t["task"] for t in twice["tasks"]] == ["Get prices"] and "lanes" not in twice
+    both = one_handover({**base, "tasks": [{"task": "polls", "agent_type": "analyst"}], "lanes": [{"task": "seats"}]}, [])
+    assert [(t["task"], t["agent_type"]) for t in both["tasks"]] == [("polls", "analyst"), ("seats", "researcher")]
+    many = one_handover({**base, "tasks": [{"task": "polls", "resume": "a1"}], "lanes": lane}, [])
+    assert many["action"] == "lanes" and len(many["lanes"]) == 6 and "resume" not in many["lanes"][0]
+    heading = one_handover({**base, "task": "profile everyone", "lanes": lane}, [])
+    assert heading["action"] == "lanes" and heading["lanes"] == lane and "task" not in heading
+    alone = {"action": "lanes", "rationale": "r", "lanes": lane}
+    assert one_handover(alone, [])["lanes"] == lane
+    assert one_handover({**base, "task": "one"}, []) == {**base, "task": "one"}
+    assert one_handover({"action": "finish", "rationale": "r"}, []) == {"action": "finish", "rationale": "r"}
+
+
+def test_resuming_an_agent_without_a_task_continues_its_brief():
+    from prophet_agent.runtime.goal import one_handover
+    ran = [{"kind": "subagent", "agent_id": "a1", "task": "read the budget"}]
+    plan = {"action": "delegate", "rationale": "r", "resume": "a1"}
+    assert one_handover(plan, ran)["task"] == "read the budget" and one_handover(plan, ran)["resume"] == "a1"
+    assert one_handover(plan, []) == plan, "nothing to continue: the refusal explains it"
+
+
+def test_tools_named_in_a_brief_are_added_to_the_agents_own(store):
+    """A lead that named one tool left the researcher without search (seven missions, 2026-12-22)."""
+    done = [{"action": "finish", "rationale": "d"}]
+    brain = KeyedBrain([{"action": "delegate", "rationale": "r", "task": "find it", "agent_type": "researcher",
+                         "tools": ["timesfm_forecast"]}, *done], {"find it": done})
+    tools = {n: _tool(n) for n in ("web_search", "timesfm_forecast", "sandbox_python", "driver_scan")}
+    _, out = _run(store, goal_program("g", tools, brain))
+    sub = next(h for h in out["result"]["evidence"] if h.get("kind") == "subagent")
+    assert {"web_search", "sandbox_python", "timesfm_forecast"} <= set(sub["tools"]) and "driver_scan" not in sub["tools"]
+
+
+def test_lanes_sent_as_a_delegate_are_run(store):
+    done = [{"action": "finish", "rationale": "d"}]
+    brain = KeyedBrain([{"action": "delegate", "rationale": "r", "lanes": [{"task": "the rates"}, {"task": "the prices"}]}, *done],
+                       {"the rates": done, "the prices": done})
+    _, out = _run(store, goal_program("g", {"sandbox_python": _tool("sandbox_python")}, brain))
+    assert [h["agent_id"] for h in out["result"]["evidence"] if h.get("kind") == "subagent"] == ["a1", "a2"]
 
 
 def test_the_first_researchers_run_when_the_lead_numbers_them_in_resume(store):

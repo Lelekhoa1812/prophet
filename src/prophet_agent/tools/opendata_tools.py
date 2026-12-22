@@ -31,6 +31,7 @@ from prophet_agent.opendata.csvlines import table_lines
 from prophet_agent.opendata.store import REUSE_S, download_to_dataset, preview
 from prophet_agent.runtime.runner import ArgumentRejected, Tool
 from prophet_agent.source_table.validate import GENERIC, validate_table
+from prophet_agent.tools.arguments import settle
 from prophet_agent.tools.sandbox_tool import SANDBOX_PYTHON_SPEC, make_run, sandbox_python_tool
 
 # The most files one mission may hold, uploaded or downloaded. It was ten: 22 of 85 stored missions reached it (128 refused
@@ -92,6 +93,7 @@ def live_sandbox_tool(live: LiveMounts) -> Tool:
 def _arguments(args: Any, allowed: set[str], required: set[str]) -> dict:
     if not isinstance(args, dict):
         raise ArgumentRejected("the arguments must be an object")
+    args = settle(args, allowed)
     extra = sorted(set(args) - allowed)
     if extra:
         raise ArgumentRejected(f"unknown arguments {extra}; allowed: {', '.join(sorted(allowed)) or 'none'}")

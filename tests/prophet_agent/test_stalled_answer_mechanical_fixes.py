@@ -31,7 +31,9 @@ def store(tmp_path):
 
 
 @pytest.mark.usefixtures("old_stop_gate")
-def test_a_stalled_answer_keeping_an_uncited_cause_has_it_taken_out(store):
+def test_a_stalled_answer_is_not_reworded_by_code_for_an_uncited_cause(store):
+    """Whether a cause is supported is the judge's to weigh, from a note (owner decision, 2026-12-22). Code used to rewrite the
+    sentence by pattern."""
     plans = [{"action": "call_tool", "tool": "a", "args": {}, "rationale": "gather"}] * 3
     evals = [{"verdict": "not_met", "reason": "stuck", "answer": CAUSE}]
     brain = Brain(plans, evals, writes=[CAUSE, CAUSE])      # the composer's rewrite keeps the cause
@@ -39,7 +41,7 @@ def test_a_stalled_answer_keeping_an_uncited_cause_has_it_taken_out(store):
     mid = store.create_mission("forecast", {})
     out = Runtime(store, owner="r1").run(mid, program)["result"]
     assert out["status"] == "partial" and "repeating" in out["reason"]
-    assert "cause not established" in out["answer"] and "genuine policy moves" not in out["answer"]
+    assert "genuine policy moves" in out["answer"] and "cause not established" not in out["answer"]
     assert not out.get("contract_failures"), out.get("reason")
 
 

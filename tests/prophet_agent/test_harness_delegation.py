@@ -122,11 +122,11 @@ def test_newest_data_outputs_are_carried_into_every_sandbox_run():
 def test_a_stuck_checklist_item_goes_to_a_fresh_analyst_once_and_its_ledger_counts(tmp_path):
     import json
     from prophet_agent.runtime import contracts
-    plan = _harness_plan("Forecast daily sales", [FLAT], TOOLS, stuck=("analysis ledger: at least 4 stages", 16))
+    plan = _harness_plan("Forecast daily sales", [FLAT], TOOLS, stuck=("analysis ledger: at least 4 stages", True))
     assert plan["auto"] == "stuck:analysis ledger: at least 4 stages" and "Do exactly this step" in plan["task"]
-    assert _harness_plan("Forecast daily sales", [FLAT], TOOLS, stuck=("analysis ledger: at least 4 stages", 15)) is None
+    assert _harness_plan("Forecast daily sales", [FLAT], TOOLS, stuck=("analysis ledger: at least 4 stages", False)) is None
     done = [FLAT, {"kind": "subagent", "agent_type": "analyst", "auto": plan["auto"]}]
-    assert _harness_plan("Forecast daily sales", done, TOOLS, stuck=("analysis ledger: at least 4 stages", 30)) is None
+    assert _harness_plan("Forecast daily sales", done, TOOLS, stuck=("analysis ledger: at least 4 stages", True)) is None
     run = "c" * 32
     (tmp_path / run / "out").mkdir(parents=True)
     (tmp_path / run / "out" / "ledger.json").write_text(json.dumps(

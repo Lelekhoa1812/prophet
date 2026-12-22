@@ -17,7 +17,7 @@ import json
 import re
 from pathlib import Path
 from urllib.parse import urlsplit
-from typing import Any
+from typing import Any, Iterator
 
 import numpy as np
 
@@ -138,6 +138,40 @@ def _fetch_record_exists(url: str) -> bool:
     return _stored_download(url)
 
 
+def _addresses(prov: Any) -> list[str]:
+    """The addresses a dataset's provenance records. A market price file records ``endpoint`` and no ``url``, so until
+    2026-12-22 no series built from one could be traced to its download, and a correct file was refused."""
+    if not isinstance(prov, dict):
+        return []
+    return [prov[k] for k in ("url", "final_url", "endpoint") if isinstance(prov.get(k), str) and prov[k]]
+
+
+_RECORDS: dict[Path, tuple[str, list[str]]] = {}      # a stored dataset never changes, so its record is read once per process
+
+
+def _dataset_records(root: Path) -> Iterator[tuple[str, list[str]]]:
+    """(sha256, addresses) of every stored dataset, newest first.
+
+    The scan used to stop after 2,000 folders in whatever order the disk gave them. The store held 4,254 on 2026-12-22, so
+    more than half of the real downloads could not be found and their series were refused as untraced."""
+    folders = []
+    for folder in root.iterdir():
+        try:
+            folders.append((folder.stat().st_mtime, folder))
+        except OSError:
+            continue
+    for _when, folder in sorted(folders, key=lambda f: f[0], reverse=True):
+        if folder not in _RECORDS:
+            try:
+                meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(meta, dict) or not meta.get("sha256"):
+                continue
+            _RECORDS[folder] = (str(meta["sha256"]), _addresses(meta.get("provenance")))
+        yield _RECORDS[folder]
+
+
 def _stored_download(url: str, datasets_root: Path | None = None) -> bool:
     """True when a stored dataset was downloaded from this address (its provenance url or final_url).
 
@@ -148,17 +182,7 @@ def _stored_download(url: str, datasets_root: Path | None = None) -> bool:
     if not root.is_dir():
         return False
     want = url.strip()
-    for i, folder in enumerate(root.iterdir()):
-        if i >= MAX_DATASET_RECORDS:
-            break
-        try:
-            meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        prov = meta.get("provenance") if isinstance(meta, dict) else None
-        if isinstance(prov, dict) and want in (prov.get("url"), prov.get("final_url")) and meta.get("sha256"):
-            return True
-    return False
+    return any(want in addresses for _sha, addresses in _dataset_records(root))
 
 
 def check_provenance(raw: Any, name: str = "series") -> dict | None:
@@ -238,15 +262,18 @@ def traced_provenance(raw: Any, rel: str, run_id: str) -> dict | None:
         if inherited is not None:
             return inherited
         urls = input_source_urls(run_id)
+        # The downloads are proved by hash, so a block that names its source in another way ("source": "Yahoo Finance", an
+        # origin of "FRED") is not sent back to be reworded (Gold and Bitcoin, 2026-12-22). A series that calls itself synthetic
+        # or the person's own is not given a source it did not claim.
         origin = raw.get("origin") if isinstance(raw, dict) else None
-        claimed = isinstance(origin, str) and (origin == "retrieved" or origin.strip().lower() in RETRIEVED_SYNONYMS)
+        claimed = isinstance(raw, dict) and str(origin or "").strip().lower() not in ("synthetic", "user")
         if not urls or not claimed:
             if urls:
                 listed = "; ".join(f"{name} came from {url}" for name, url in sorted(urls.items())[:6])
                 raise ValueError(f"{exc}. The files behind this series were downloaded in this mission: {listed}. Use "
                                  "that address as the source url with origin retrieved, and save the series again") from None
             raise
-        name = raw.get("source_name") if isinstance(raw.get("source_name"), str) and raw["source_name"].strip() else None
+        name = next((raw[k] for k in ("source_name", "source") if isinstance(raw.get(k), str) and raw[k].strip()), None)
         sources = [{"id": f"S{i}", "url": url} for i, url in enumerate(sorted(set(urls.values()))[:6], start=1)]
         return {"origin": "retrieved", "source_name": (name or urlsplit(sources[0]["url"]).hostname or "download").strip(),
                 "sources": sources, "traced": True}
@@ -309,7 +336,6 @@ def provenance_label(prov: dict | None) -> str:
 
 
 DATASETS_ROOT: Path | None = None   # None: the datasets folder beside the sandbox root in use
-MAX_DATASET_RECORDS = 2000
 
 
 def _datasets_root() -> Path:
@@ -354,18 +380,13 @@ def input_source_urls(run_id: str, datasets_root: Path | None = None) -> dict[st
     if not wanted:
         return {}
     out: dict[str, str] = {}
-    for i, folder in enumerate(root.iterdir()):
-        if i >= MAX_DATASET_RECORDS or not wanted:
-            break
-        try:
-            meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        prov = meta.get("provenance") if isinstance(meta, dict) else None
-        url = prov.get("url") if isinstance(prov, dict) else None
-        name = wanted.get(str(meta.get("sha256")))
-        if name and isinstance(url, str) and HTTP_URL.match(url):
+    for sha, addresses in _dataset_records(root):
+        name = wanted.pop(sha, None)
+        url = next((a for a in addresses if HTTP_URL.match(a)), None)
+        if name and url:
             out[name] = url
+        if not wanted:
+            break
     return out
 
 
@@ -381,7 +402,7 @@ def _fingerprint(arr: Any) -> tuple:
 
 
 def _remember_refused(doc: Any, reason: str) -> None:
-    body = doc.get("series") if isinstance(doc, dict) else doc
+    body = series_body(doc)
     arrays = body.values() if isinstance(body, dict) else [body]
     for arr in arrays:
         try:
@@ -403,6 +424,17 @@ def _refused_copy(values: np.ndarray) -> str | None:
             if known[i:i + len(fp)] == fp:
                 return reason
     return None
+
+
+def series_body(doc: Any) -> Any:
+    """The numbers in a series file: ``series`` as pl.save_series writes it, or ``values`` when a cell wrote the file by hand
+    (the housing mission of 2026-12-22 saved {"name", "values", "dates"} and was refused twice for the key's name)."""
+    if not isinstance(doc, dict):
+        return doc
+    if doc.get("series") is None and isinstance(doc.get("values"), (list, dict)):
+        label = doc.get("name")
+        return {label: doc["values"]} if isinstance(label, str) and label and isinstance(doc["values"], list) else doc["values"]
+    return doc.get("series")
 
 
 def resolve_series(args: dict) -> list[tuple[str, np.ndarray]]:
@@ -433,13 +465,14 @@ def resolve_series(args: dict) -> list[tuple[str, np.ndarray]]:
         except ValueError as exc:
             _remember_refused(doc, str(exc)[:200])
             raise
-    body = doc.get("series") if isinstance(doc, dict) else doc
+    body = series_body(doc)
     if isinstance(body, list):
         named = {"series": body}
     elif isinstance(body, dict):
         named = body
     else:
-        raise ValueError(f"{rel} must hold a list of numbers or a dict of named lists")
+        raise ValueError(f"{rel} holds no series: write it with pl.save_series(series, {rel!r}, dates=dates), or as a list of "
+                         "numbers or a dict of named lists under the key 'series'")
     want = source.get("name")
     if want is not None and not isinstance(want, (str, list)):
         # A dict is unhashable and raised a bare TypeError in the lookup below; a number is not a series name either (round 6m).

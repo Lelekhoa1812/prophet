@@ -25,7 +25,7 @@ BASE = "https://data.api.abs.gov.au/rest"
 FLOWS_URL = f"{BASE}/dataflow/ABS?format=json-structure-2.0.0"
 KEEP_S = 7 * 24 * 3600
 FLOWS_BYTES = 16 * 1024 * 1024
-SERIES_BYTES = 24 * 1024 * 1024
+SERIES_BYTES = 64 * 1024 * 1024     # building approvals (112,000 series) was 37 MB on 2026-12-22
 _FLOWS: list[dict] | None = None
 _SERIES: dict[str, list[dict]] = {}
 

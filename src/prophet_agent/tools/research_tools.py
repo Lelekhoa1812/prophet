@@ -36,6 +36,7 @@ from prophet_agent.research.queryplan import is_data_seeking
 from prophet_agent.research.search import (KINDS, REGISTRY_SOURCE, STUDY_BACKENDS, TRANSIENT_TEXT, Hit, discover, normalise_url,
                                            web_search)
 from prophet_agent.runtime.runner import Tool
+from prophet_agent.tools.arguments import settle
 
 WORKERS = 4
 # Eleven panel rounds (2026-11-30): 524 of 2,374 web_research calls returned no source; 472 of them because every backend
@@ -75,6 +76,7 @@ TABLE_NAME_CHARS = 40    # characters kept per header name
 def _allow(args: Any, allowed: set[str]) -> dict:
     if not isinstance(args, dict):
         raise ValueError("arguments must be an object")
+    args = settle(args, allowed)
     extra = sorted(set(args) - allowed)
     if extra:
         raise ValueError(f"unknown arguments {extra}; allowed: {sorted(allowed)}")

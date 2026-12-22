@@ -134,25 +134,6 @@ def specs(plan: dict) -> list[dict]:
     return [{k: t.get(k) for k in keys} for t in raw if isinstance(t, dict) and str(t.get("task") or "").strip()][:MAX_LANES]
 
 
-_WANTS_FILE = re.compile(r"\bout/[\w./-]+|\bseries\.json\b|\bwrites?\s+(?:the\s+)?(?:series|file|csv|json)\b|\bsave[sd]?\s+(?:the\s+)?(?:series|file|csv|json)\b", re.I)
-# A brief that tells the lane to use a raw data file and asks for figures computed from its rows needs a sandbox, not a reader.
-# A brief that only names the file where a series lives ("Data: results (football-data.co.uk/.../E0.csv)") is not one.
-_DATA_FILE = re.compile(r"(?:(?:^|[.;:]\s+|\band\s+)(?:use|read|load|parse|open)\b|\busing\b)(?:(?!\.\s).){0,120}?"
-                        r"\.(?:csv|xlsx?|parquet)\b", re.I)
-_COMPUTES = re.compile(r"\bper\s+(?:match|game|fixture|club|team|entity|month|quarter|year|day|week)\b|\baggregat\w*|\baverages?\b"
-                       r"|\bmeans?\s+(?:of|per|for)\b|\bmedians?\b|\bcomput\w*|\bcalculat\w*|\bgroup(?:ed)?\s+by\b"
-                       r"|\b(?:sum|total)s?\s+(?:of|per|for|by)\b", re.I)
-
-
-def _computes_from_file(spec: dict) -> bool:
-    text = _brief_text(spec)
-    return bool(_DATA_FILE.search(text) and _COMPUTES.search(text))
-
-
-def _brief_text(spec: dict) -> str:
-    return " ".join(str(spec.get(k) or "") for k in ("task", "deliverable"))
-
-
 def brief_key(spec: dict) -> str:
     """A short id for everything a brief asks and how: two briefs with the same id are the same work. Kept on the lane's stored
     record, which holds the task but not the method."""
@@ -271,32 +252,12 @@ RECORD_NOTE = (" Before you finish, record each driver of the target you found w
                "Research you do not record does not count for the forecast.")
 
 
-RESEARCH_CORE = ("web_research", "web_search", "web_fetch")
-
-
-def _with_search(spec: dict, tools: dict[str, Tool]) -> dict:
-    """A researcher lane whose named tool list has no search tool gets the first one the mission has. Audit 2026-12-20 (INFL_UK):
-    the lead named download_open_data only, and the lane's web_research and web_fetch calls were refused as unknown tools."""
-    if spec.get("agent_type") != "researcher" or not isinstance(spec.get("tools"), list):
-        return spec
-    named = [t for t in spec["tools"] if isinstance(t, str)]
-    if any(t in named for t in RESEARCH_CORE):
-        return spec
-    core = next((t for t in RESEARCH_CORE if t in tools), None)
-    return spec if core is None else {**spec, "tools": [*named, core]}
-
-
 def _with_recording(spec: dict, tools: dict[str, Tool], lane: dict) -> tuple[dict, dict]:
-    """The spec and lane brief a researcher lane runs with: a search tool among its tools, driver_map among its tools when the
-    mission has it, and the record line in its brief."""
-    spec = _with_search(spec, tools)
+    """The spec and lane brief a researcher lane runs with: driver_map added to its tools when the mission has it, and the
+    record line in its brief."""
     if spec.get("agent_type") != "researcher" or "driver_map" not in tools:
         return spec, lane
-    from prophet_agent.runtime import agents
-    named = [t for t in (spec.get("tools") or []) if isinstance(t, str)]
-    base = named or [t for t in agents.get("researcher").tools if t in tools and t not in ("notes", "board")]
-    if "driver_map" not in base:
-        base = [*base, "driver_map"]
+    base = [*(t for t in (spec.get("tools") or []) if isinstance(t, str) and t != "driver_map"), "driver_map"]
     return {**spec, "tools": base}, {**lane, "brief": lane["brief"] + RECORD_NOTE}
 
 
@@ -312,31 +273,6 @@ def run_lanes(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Any
     unknown = [sp["agent_type"] for sp in lane_specs if sp.get("agent_type") and agents.get(sp["agent_type"]) is None]
     if unknown:
         return [{"kind": "lanes", "error": f"unknown agent_type {unknown}; types: {', '.join(agents.TYPES)}"}]
-    no_files = [sp for sp in lane_specs if agents.get(sp.get("agent_type") or "researcher") is not None
-                and "sandbox_python" not in agents.get(sp.get("agent_type") or "researcher").tools
-                and "*" not in agents.get(sp.get("agent_type") or "researcher").tools and _WANTS_FILE.search(_brief_text(sp))]
-    if no_files:
-        # Gold round 20261204-093648: the lead sent four plans of researcher lanes whose deliverable was "out/series.json". A researcher
-        # has search and download tools and no sandbox, so neither lane could write it, both reported "values never printed", the lead
-        # finished seven times on the same gap and the mission ended partial after 61 minutes with no series, scan or forecast.
-        names_ = "; ".join(str(sp.get("name") or sp.get("task"))[:60] for sp in no_files[:3])
-        return [{"kind": "lanes", "error": f"a {no_files[0].get('agent_type') or 'researcher'} lane cannot write files (it has no sandbox): "
-                 f"{names_}. The series and every file under out/ are yours to build: call sandbox_python, read the downloaded file "
-                 "(print its columns, then the target column's first and last rows), and save it with "
-                 "pl.save_series(series, 'out/series.json'). Use lanes for outside reading, or agent_type analyst for a slice of "
-                 "the data."}]
-    no_compute = [sp for sp in lane_specs if agents.get(sp.get("agent_type") or "researcher") is not None
-                  and "sandbox_python" not in agents.get(sp.get("agent_type") or "researcher").tools
-                  and "*" not in agents.get(sp.get("agent_type") or "researcher").tools and _computes_from_file(sp)]
-    if no_compute:
-        # EPL round 20261212-092437: the lead sent a researcher lane to read football-data's E0.csv and return xG, shots and goals
-        # per match for each club. A researcher has no sandbox: lane a1 repeated a fetch until it stalled, its successor a5 reported
-        # "no computation tool", and the two spent 45 calls on a table one sandbox cell computes from a file the mission held.
-        names_ = "; ".join(str(sp.get("name") or sp.get("task"))[:60] for sp in no_compute[:3])
-        return [{"kind": "lanes", "error": f"a {no_compute[0].get('agent_type') or 'researcher'} lane cannot compute figures from a "
-                 f"data file (it has no sandbox): {names_}. Send it as agent_type analyst, which reads the mission's files with "
-                 "sandbox_python, or compute it yourself with sandbox_python; download the file first if the mission does not "
-                 "hold it. Keep researcher lanes for pages to read."}]
     started = sum(1 for h in history if h.get("kind") == "subagent")
     if started + len(lane_specs) > MAX_LANE_AGENTS:
         return [{"kind": "lanes", "error": f"this mission already started {started} sub-agents; at most {MAX_LANE_AGENTS}. "
