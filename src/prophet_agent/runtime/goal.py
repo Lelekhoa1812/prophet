@@ -63,6 +63,7 @@ from prophet_agent.tools.sandbox_tool import stand_in_reason
 log = logging.getLogger(__name__)
 
 CONCLUSION_CHARS = 12_000
+PLAN_TOKENS = 6_144          # one reply: a full conclusion with figures runs to about 2.3 characters a token, and one cut off is written twice
 
 PLAN_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -5946,7 +5947,7 @@ class NimBrain:
     """Adapter from the goal loop to the NIM transport. Output is schema-bound and parsed here."""
 
     def __init__(self, client: Any, models: list[str] | None = None, *, thinking: bool = False,
-                 max_tokens: int = 4096, write_tokens: int = 3000):
+                 max_tokens: int = PLAN_TOKENS, write_tokens: int = 3000):
         self.write_tokens = write_tokens
         self.client = client
         self.models = models

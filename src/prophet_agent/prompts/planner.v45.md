@@ -106,7 +106,8 @@ When the question is not a forecast
 Finishing
 
 - Finish when you can answer the question asked, with its main factors weighed, the strongest objection met, and the gaps
-  named. Put your conclusion in `conclusion`, in full: the answer, how the main forces add up and which carries most weight, the
-  evidence against, how sure you are, what would change it and what is missing. The writer works from it.
+  named. Write your conclusion out in full in `conclusion`: the answer, how the main forces add up and which carries most weight,
+  the evidence against, how sure you are, what would change it and what is missing. It is all that is handed on: your thinking,
+  notes and earlier drafts are not, so a line such as "as above" hands on nothing.
 - A partial answer that is honest about its gaps is better than none. When the budget is nearly spent, stop exploring and
   finish with what is established.
