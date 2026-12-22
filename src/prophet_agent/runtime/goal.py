@@ -3511,6 +3511,7 @@ def partial_report(history: list[dict], why: str, assessment: str = "", draft: s
            and "result" in h and not h.get("repeat_of") and not str(h.get("note") or "").startswith("this call was already")]
     read: dict[str, str] = {}
     failed: list[str] = []
+    files: list[str] = []
     for h in own:
         res = h.get("result") if isinstance(h.get("result"), dict) else {}
         for src in res.get("sources") or []:
@@ -3522,6 +3523,9 @@ def partial_report(history: list[dict], why: str, assessment: str = "", draft: s
             sid = str(res.get("source_id") or res.get("id") or res.get("url"))
             read.setdefault(sid, f"{sid if sid != res.get('url') else ''} {str(res.get('title') or '')[:100]} "
                                  f"{res.get('final_url') or res.get('url')}".strip())
+        if res.get("dataset_id"):
+            files.append(f"{res.get('name') or res.get('file') or res['dataset_id']} from "
+                         f"{res.get('source') or res.get('url') or h.get('tool')}"[:200])
         for f in res.get("failed") or []:
             if isinstance(f, dict) and f.get("url"):
                 failed.append(f"{str(f['url'])[:120]}: {str(f.get('why') or '')[:80]}")
@@ -3533,8 +3537,10 @@ def partial_report(history: list[dict], why: str, assessment: str = "", draft: s
         parts.append("Draft findings:\n" + str(draft).strip())
     if read:
         parts.append(f"Sources its own calls read ({len(read)}):\n" + "\n".join(f"- {v}" for v in list(read.values())[:PARTIAL_SOURCES]))
-    else:
+    elif not files:
         parts.append("Its own calls read no source." if own else "It made no tool call of its own.")
+    if files:
+        parts.append("Data files it downloaded:\n" + "\n".join(f"- {f}" for f in list(dict.fromkeys(files))[:PARTIAL_SOURCES]))
     if failed:
         parts.append("Pages it could not read:\n" + "\n".join(f"- {f}" for f in list(dict.fromkeys(failed))[:8]))
     if tools:
@@ -4457,9 +4463,10 @@ def calendar_months_per_step(step_days: float) -> int | None:
     return 1 if 27 <= step_days <= 31.5 else 3 if 85 <= step_days <= 93 else 12 if 360 <= step_days <= 367 else None
 
 
-def horizon_note(goal: str, history: list[dict], today: str | None = None) -> str | None:
-    """The failing horizon checks as one sentence for the person, or None when every check holds or none applies."""
-    failing = [c for c in horizon_checks(goal, history, today) if not c["ok"]]
+def horizon_note(goal: str, history: list[dict], today: str | None = None, for_person: bool = False) -> str | None:
+    """The failing horizon checks in one sentence, or None when every check holds or none applies. ``for_person`` leaves out a check
+    that could not be made: "the series step is not recorded" tells the reader of a house price forecast nothing (2026-12-22)."""
+    failing = [c for c in horizon_checks(goal, history, today) if not c["ok"] and (not for_person or c["severity"] == "block")]
     return ("Horizon check (computed): " + contracts.summarise(failing)) if failing else None
 
 
@@ -4580,6 +4587,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
     seg_len = cfg.max_iterations
     started = time.time()
     rejected_finishes = 0     # consecutive finishes the evaluator turned down
+    stated: dict = {}         # a sub-agent's last assessment that wrote something down
     best_done, calls_at_best = -1, 0   # most checklist items ticked so far, and the call count when that was reached
     stuck = None                       # (next checklist item, calls since the last newly ticked item)
     owed: dict | None = None           # research sent beside a tool call: it starts on the next step
@@ -5215,6 +5223,8 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             return out
         if verdict["verdict"] == "impossible":
             return {"status": "impossible", "iterations": i + 1, "reason": verdict["reason"], "evidence": history}
+        if cfg.depth and (str(verdict.get("answer") or "").strip() or verdict.get("findings")):
+            stated = verdict
         if cfg.depth == 0 and verdict["verdict"] == "not_met":
             # Round 20261202-055502 (AURATE): the evaluator said the scan's blockers had no ledger decision; its reason named the
             # ids and no way to record them. The lead read scan["blockers"] (a key that is not there), found nothing and finished
@@ -5260,10 +5270,13 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 # Round 20261201-122033 (EPL): three of five lanes finished, were judged short, finished again and ran out of
                 # steps with no report. The lead judges a sub-agent's report (as Claude Code's parent does); the sub-agent
                 # hands back what it found, marked partial, with the evaluator's reading of what is missing.
+                # Mission HOUSING (2026-12-22): a researcher had found the state's migration figures, its last assessment left the draft
+                # blank, and the lead was handed none of them. What it wrote down before stands until something replaces it.
                 return {"status": "partial", "iterations": i + 1, "evidence": history,
                         "answer": partial_report(history, "its finish was judged short of the brief twice",
-                                                 verdict.get("reason", ""), verdict.get("answer", "")),
-                        "findings": verdict.get("findings") or [], "figures": verdict.get("figures") or [],
+                                                 verdict.get("reason", ""), verdict.get("answer") or stated.get("answer", "")),
+                        "findings": verdict.get("findings") or stated.get("findings") or [],
+                        "figures": verdict.get("figures") or stated.get("figures") or [],
                         "criteria": verdict.get("criteria") or [],
                         "reason": "The sub-agent finished short of its brief: " + str(verdict.get("reason") or "")[:300]}
             if rejected_finishes >= MAX_REJECTED_FINISHES:
@@ -5699,7 +5712,7 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
         result = _ground_result(result, history + _web_evidence(ctx), goal,
                                 brief.get("today") if isinstance(brief, dict) else None)
         # A horizon the plan did not use is a note the answer carries, whatever the status: a partial answer names it too.
-        hz_note = horizon_note(goal, history, brief.get("today") if isinstance(brief, dict) else None)
+        hz_note = horizon_note(goal, history, brief.get("today") if isinstance(brief, dict) else None, for_person=True)
         if hz_note and isinstance(result.get("answer"), str) and result["answer"].strip() and hz_note not in result["answer"]:
             result = {**result, "answer": result["answer"].rstrip() + "\n\n" + hz_note}
         from prophet_agent.runtime import league_table

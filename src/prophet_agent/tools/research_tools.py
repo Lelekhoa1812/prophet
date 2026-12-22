@@ -33,8 +33,9 @@ from prophet_agent.research.primary import (REGIONAL_FAMILIES, detect_family, fa
                                             is_us_region, registry_pages, resolve_family)
 from prophet_agent.research.rank import credibility, host_of, parse_date, rank_hits, rank_report
 from prophet_agent.research.queryplan import is_data_seeking
-from prophet_agent.research.search import (KINDS, REGISTRY_SOURCE, STUDY_BACKENDS, TRANSIENT_TEXT, Hit, discover, normalise_url,
-                                           web_search)
+from prophet_agent.research import keyed
+from prophet_agent.research.search import (ENOUGH_HITS, KINDS, REGISTRY_SOURCE, STUDY_BACKENDS, TRANSIENT_TEXT, Hit, discover,
+                                           normalise_url, web_search)
 from prophet_agent.runtime.runner import Tool
 from prophet_agent.tools.arguments import settle
 
@@ -281,7 +282,26 @@ def _with_file_links(out: dict, page: Page) -> dict:
     return out
 
 
-def web_search_tool(args: Any, _key: str) -> dict:
+SPENT_NOTE = ("today's allowance on the full web index is used up, so only free news-heavy engines were searched and official pages are "
+              "often missed. Go to the publisher directly (search_open_data, download_open_data, or web_fetch on its address), and say in "
+              "the report that search was limited")
+
+
+def _limits(out: dict) -> dict:
+    """The result, saying so when the owner's search keys have reached today's cap. Without it a researcher read thin results as
+    "nothing is published" (mission HOUSING, 2026-12-22)."""
+    return {**out, "search_limit": SPENT_NOTE} if keyed.spent() else out
+
+
+def web_search_tool(args: Any, key: str) -> dict:
+    return _limits(_web_search_tool(args, key))
+
+
+def web_research_tool(args: Any, key: str) -> dict:
+    return _limits(_web_research_tool(args, key))
+
+
+def _web_search_tool(args: Any, _key: str) -> dict:
     args = _allow(args, SEARCH_ARGS)
     query = _query(args.get("query"))
     kind = _kind(args)
@@ -299,13 +319,15 @@ def web_search_tool(args: Any, _key: str) -> dict:
     # the planner then invented an address. A registry web page follows the search hits. Both stay labelled registry.
     registry = _registry_hits(query)
     files = [h for h in registry if _is_data_file_url(h["url"])]
-    pages = [h for h in registry if not _is_data_file_url(h["url"])]
+    # The family is read from words in the query, so for "RBA cash rate" these were the US, European, UK and Japanese central banks
+    # (2026-12-22). They are a fallback for a search that found little, not an addition to one that worked.
+    pages = [h for h in registry if not _is_data_file_url(h["url"])] if len(hits) < ENOUGH_HITS else []
     ordered = files + hits + pages
     out: dict[str, Any] = {"query": query, "kind": kind, "backend": result.backend, "cached": result.cached,
                            "hits": [dict(h, rank=i + 1) for i, h in enumerate(ordered)]}
     if not hits:
         out["diagnostics"] = result.diagnostics or ["no results"]
-    if registry:
+    if files or pages:
         out["note"] = ("registry entries are labelled source registry: a registry data file is listed first, registry "
                        "pages follow the search hits")
     return out
@@ -532,7 +554,7 @@ def _reranker():
     return lambda query, docs: freerouter.rerank(query, docs, interactive=True)
 
 
-def web_research_tool(args: Any, _key: str) -> dict:
+def _web_research_tool(args: Any, _key: str) -> dict:
     # An interactive question (api/quick_answer.py) asks FreeRouter's search first; a mission keeps it as the last backend, because
     # its daily quota is small and shared. The flag is set by code, never by the model: _allow refuses unknown arguments.
     premium = isinstance(args, dict) and args.get("_premium_search") is True

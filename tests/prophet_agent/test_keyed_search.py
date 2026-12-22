@@ -126,3 +126,40 @@ def test_switched_off_or_without_keys_nothing_is_sent(keys):
     with pytest.raises(keyed.KeyedError):
         keyed.search("exa", "a")
     assert not keys.calls
+
+
+def test_a_spent_cap_is_said_plainly_and_is_not_an_engine_cooling_down(keys, monkeypatch, tmp_path):
+    """Mission HOUSING (2026-12-22): every researcher read "cooling down" and reported that nothing could be found."""
+    from prophet_agent.tools import research_tools
+    monkeypatch.setenv("PROPHET_RESEARCH_CACHE", str(tmp_path / "cache"))
+    keys.env_["PROPHET_KEYED_PER_DAY"] = "1"
+    rows = [{"title": "RBA holds the cash rate", "href": f"https://x.test/{i}", "body": "rba cash rate"} for i in range(5)]
+    monkeypatch.setattr(search, "_bing_news", lambda q, **k: rows)
+    search.reset_backend_health()
+    assert "search_limit" not in research_tools._limits({})
+    keyed.search("exa", "a")
+    assert keyed.spent() and keyed.configured() == ()
+    out = research_tools.web_search_tool({"query": "RBA cash rate", "kind": "news"}, "k")
+    assert "allowance" in out["search_limit"] and len(keys.calls) == 1
+    assert not {"exa", "tavily", "firecrawl"} & set(search.backend_health())
+
+
+def test_a_data_question_is_one_paid_search_unless_it_finds_too_little(keys, monkeypatch, tmp_path):
+    monkeypatch.setenv("PROPHET_RESEARCH_CACHE", str(tmp_path / "cache"))
+    many = [{"title": f"House prices {i}", "url": f"https://stats{i}.test/house-prices"} for i in range(8)]
+    keys.answer = staticmethod(lambda url, key, body: {"results": many, "data": {"web": many}})
+    search.reset_backend_health()
+    assert len(search.discover("Sydney house price index quarterly data csv", backoff_s=0)) >= 4
+    assert len(keys.calls) == 1
+    keys.answer = staticmethod(lambda url, key, body: {"results": many[:1], "data": {"web": many[:1]}})
+    search.discover("Melbourne house price index quarterly data csv", backoff_s=0, backends=keyed.ENGINES)
+    assert len(keys.calls) > 4, "a thin answer still gets the other wordings"
+
+
+def test_official_pages_picked_by_keyword_do_not_join_a_search_that_worked(monkeypatch):
+    from prophet_agent.tools import research_tools
+    hits = [search.Hit(title=f"RBA cash rate {i}", url=f"https://bank{i}.test/cash-rate", snippet="cash rate", source="", backend="exa") for i in range(6)]
+    for found, registry in ((hits, False), (hits[:1], True)):
+        monkeypatch.setattr(research_tools, "web_search", lambda q, **k: search.SearchResult(found, backend="exa"))
+        out = research_tools.web_search_tool({"query": "RBA cash rate decision"}, "k")
+        assert any(h["source"] == "registry" for h in out["hits"]) is registry

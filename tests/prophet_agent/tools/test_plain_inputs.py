@@ -200,3 +200,17 @@ def test_a_hint_answers_the_error_that_stopped_the_cell():
     assert _error_hint({"stderr": chain.replace("KeyError: 'values'", "KeyError: 'close'"), "stdout": ""}) is None
     dates = "Traceback (most recent call last):\n  File program.py\nValueError: unconverted data remains when parsing: ' 20:00'\n"
     assert _error_hint({"stderr": dates, "stdout": ""}) == DATE_HINT
+
+
+def test_periods_saved_by_hand_date_the_series(run_dir):
+    """Mission HOUSING (2026-12-22): 61 quarters saved under "periods" were ignored, so the age of the data was never checked."""
+    args = _series(run_dir, {"name": "NSW", "values": [1.0, 2.0, 3.0], "periods": ["2025-Q4", "2026-Q1", "2026-Q2"], "notes": ["a", "b", "c"]})
+    assert series_io.run_dates(args, "NSW") == ["2025-10-01", "2026-01-01", "2026-04-01"]
+    args = _series(run_dir, {"series": [1.0, 2.0], "dates": ["2026Q1", "2026Q2"]})
+    assert series_io.run_dates(args, "series") == ["2026-01-01", "2026-04-01"]
+    args = _series(run_dir, {"values": [1.0, 2.0], "month": ["2026-05", "2026-06"]})
+    assert series_io.run_dates(args, "series") == ["2026-05-01", "2026-06-01"]
+    two = _series(run_dir, {"values": [1.0, 2.0], "start": ["2026-05", "2026-06"], "end": ["2026-06", "2026-07"]})
+    assert series_io.run_dates(two, "series") is None, "which of two lists dates the series is not ours to pick"
+    plain = _series(run_dir, {"series": [1.0, 2.0], "dates": ["2026-03-31", "2026-06-30 12:00"]})
+    assert series_io.run_dates(plain, "series") == ["2026-03-31", "2026-06-30 12:00"]

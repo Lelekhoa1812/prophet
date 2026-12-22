@@ -442,6 +442,46 @@ def series_body(doc: Any) -> Any:
     return doc.get("series")
 
 
+_QUARTER = re.compile(r"(\d{4})[- ]?Q([1-4])", re.I)
+
+
+def iso_period(label: Any) -> str | None:
+    """A date or a period label ("2026-Q3", "2026-07", "2026") as an ISO date, a period by its first day. None for anything else."""
+    import datetime as _dt
+    text = str(label).strip() if isinstance(label, str) else ""
+    if m := _QUARTER.fullmatch(text):
+        return f"{m.group(1)}-{3 * int(m.group(2)) - 2:02d}-01"
+    if re.fullmatch(r"\d{4}-\d{2}", text):
+        text += "-01"
+    elif re.fullmatch(r"\d{4}", text):
+        text += "-01-01"
+    try:
+        _dt.date.fromisoformat(text[:10])
+    except ValueError:
+        return None
+    return text
+
+
+def series_dates(doc: Any) -> Any:
+    """The dates in a series file: ``dates`` as pl.save_series writes it, or the one other list of dates or periods as long as the
+    values when a cell wrote the file by hand.
+
+    Mission HOUSING (2026-12-22) saved 61 quarters under "periods" ("2011-Q3"). They were not read, so the forecast had no dates, the
+    age of the data was never checked, and the answer told the person that "the series step is not recorded"."""
+    if not isinstance(doc, dict):
+        return None
+    given = doc.get("dates")
+    if isinstance(given, list):
+        iso = [iso_period(d) for d in given]
+        return iso if all(iso) else given
+    body = doc.get("series") if doc.get("series") is not None else doc.get("values")
+    if given is not None or not isinstance(body, list) or not body:
+        return given
+    found = [iso for k, v in doc.items() if k not in ("series", "values") and isinstance(v, list) and len(v) == len(body)
+             and all(iso := [iso_period(d) for d in v])]
+    return found[0] if len(found) == 1 else None
+
+
 def resolve_series(args: dict) -> list[tuple[str, np.ndarray]]:
     values, source = args.get("values"), args.get("source")
     if (values is None) == (source is None):
@@ -498,7 +538,7 @@ def resolve_series(args: dict) -> list[tuple[str, np.ndarray]]:
         named = {want: named[want]}
     if len(named) > MAX_NAMED:
         raise ValueError(f"{len(named)} series in the file; the limit per call is {MAX_NAMED}. Pick some with source.name")
-    dates = doc.get("dates") if isinstance(doc, dict) else None
+    dates = series_dates(doc)
     for k in named:
         d = dates.get(k) if isinstance(dates, dict) else dates
         why = irregular_dates(d) if isinstance(d, list) else None
@@ -570,7 +610,7 @@ def run_dates(args: dict, name: str) -> list[str] | None:
         doc = json.loads(target.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    d = doc.get("dates") if isinstance(doc, dict) else None
+    d = series_dates(doc)
     if isinstance(d, dict):
         d = d.get(name)
     return d if isinstance(d, list) else None

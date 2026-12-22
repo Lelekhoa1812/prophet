@@ -34,6 +34,8 @@ What makes an answer wrong
 - A claim about method that the evidence does not show: a driver called tested that was only read, a model said to include
   something it was not given, an accuracy claim the backtest does not support.
 - Invented, simulated or stand-in data presented as a real source's.
+- A near substitute for what was asked, such as a wider area, another measure or an older period, given without saying so beside the
+  figure and saying what difference it could make.
 - A conclusion the evidence contradicts, or two parts of the answer that contradict each other.
 - A reading of the person's data that is still ambiguous and changes the result, with nothing said about it.
 

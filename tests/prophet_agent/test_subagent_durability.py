@@ -69,6 +69,14 @@ def test_partial_report_lists_only_the_sub_agents_own_sources():
     assert "https://example.org/blocked" in text and "the November minutes were not read" in text
 
 
+def test_partial_report_names_the_data_files_that_were_downloaded():
+    """Mission HOUSING (2026-12-22): a researcher that had downloaded two statistics files was said to have read no source."""
+    got = {"kind": "tool", "tool": "download_open_data", "args": {}, "result": {
+        "dataset_id": "c5b7", "name": "abs_sdmx_NIM.csv", "source": "abs_sdmx", "row_count": 61}}
+    text = partial_report([got], "it ran out of steps")
+    assert "abs_sdmx_NIM.csv from abs_sdmx" in text and "read no source" not in text
+
+
 def test_partial_report_says_when_nothing_was_called():
     assert "made no tool call of its own" in partial_report([], "it ended without writing a report")
 
@@ -174,6 +182,18 @@ def test_a_sub_agent_whose_finish_is_judged_short_twice_hands_back_what_it_found
     assert obs["answer"].startswith("PARTIAL REPORT:") and "judged short of the brief twice" in obs["answer"]
     assert "the November minutes were not read" in obs["answer"] and "S1 (2026-11-05)" in obs["answer"]
     assert "write" not in brain.asked
+
+
+def test_what_a_sub_agent_wrote_down_survives_a_blank_last_assessment(store):
+    """Mission HOUSING (2026-12-22): the state's migration figures were in one assessment, the next was blank, and the lead got none."""
+    call = {"action": "call_tool", "tool": "web_research", "args": ARGS, "rationale": "search"}
+    finish = {"action": "finish", "rationale": "done"}
+    todo = {"untried_step": {"tool": "web_fetch", "what": "the visa report"}}
+    first = {"verdict": "not_met", "answer": "S1 states the decision.", "findings": ["decision read"], "figures": [], "reason": "visas missing", **todo}
+    blank = {"verdict": "not_met", "answer": "", "findings": [], "figures": [], "reason": "visas still missing", **todo}
+    obs, _ = _run(store, [call, finish, dict(finish), dict(finish)], [first, blank, dict(blank)])
+    assert obs["status"] == "partial" and obs["findings"] == ["decision read"]
+    assert "Draft findings:\nS1 states the decision." in obs["answer"]
 
 
 def test_a_sub_agent_finish_is_judged_without_the_lead_forecast_write_up(store, monkeypatch):

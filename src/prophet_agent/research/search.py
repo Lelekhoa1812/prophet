@@ -640,6 +640,12 @@ def _web_search(query: str, *, kind: str = "text", max_results: int = 8, timelim
     return SearchResult([], backend=None, diagnostics=diagnostics, tried=tried, answered=answered)
 
 
+def _own_index(backends: tuple[str, ...] | list[str] | None) -> bool:
+    """True when the engines about to be asked start with one on the owner's own keys."""
+    names = tuple(backends) if backends else configured_backends()
+    return bool(names) and names[0] in KEYED_BACKENDS
+
+
 def discover(query: str, *, kind: str = "text", max_results: int = 8, timelimit: str | None = None,
              region: str = "wt-wt", backends: tuple[str, ...] | list[str] | None = None,
              backoff_s: float = 0.5, use_cache: bool = True, max_variants: int = MAX_VARIANTS,
@@ -661,11 +667,17 @@ def discover(query: str, *, kind: str = "text", max_results: int = 8, timelimit:
     run = search or web_search      # a caller (the web_search tool) may pass its own search function
     plan = plan_query(query)
     variants = list(plan.variants[:LOADED_VARIANTS if under_load() else max_variants])
+
+    def ask(v: str) -> SearchResult:
+        return run(v, kind=kind, max_results=max(max_results, VARIANT_FETCH), timelimit=timelimit,
+                   region=region, backends=backends, backoff_s=backoff_s, use_cache=use_cache)
+    # An index that matches by meaning gets the agent's own words. The rewordings are for the free engines, which match words; on
+    # the owner's keys each one was a paid search for the same thing (2026-12-22: 2,000 calls went in one afternoon).
+    first = [ask(variants[0])] if _own_index(backends) else []
+    if first and len(first[0]) >= min(ENOUGH_HITS, max_results):
+        variants = variants[:1]
     with ThreadPoolExecutor(max_workers=max(1, min(DISCOVER_WORKERS, len(variants)))) as pool:
-        results = list(pool.map(
-            lambda v: run(v, kind=kind, max_results=max(max_results, VARIANT_FETCH), timelimit=timelimit,
-                          region=region, backends=backends, backoff_s=backoff_s, use_cache=use_cache),
-            variants))
+        results = first + list(pool.map(ask, variants[len(first):]))
 
     diagnostics: list[str] = []
     answered_by: dict[str, str] = {}

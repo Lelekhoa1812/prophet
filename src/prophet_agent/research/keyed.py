@@ -57,8 +57,9 @@ def _keys(engine: str) -> list[str]:
 
 
 def configured() -> tuple[str, ...]:
-    """The engines that have a key, starting with a different one each time so their monthly credits run down together."""
-    have, first = tuple(e for e in ENGINES if _keys(e)), next(_FIRST)
+    """The engines that can be asked, starting with a different one each time so their monthly credits run down together. None once
+    today's cap is spent: the refusal used to count as three bad answers, so every engine was reported as "cooling down"."""
+    have, first = () if spent() else tuple(e for e in ENGINES if _keys(e)), next(_FIRST)
     return have[first % len(have):] + have[:first % len(have)] if have else ()
 
 
@@ -86,6 +87,11 @@ def used_today() -> int:
         return int(data["used"]) if data.get("date") == freerouter._today() else 0
     except (OSError, ValueError, KeyError, TypeError):
         return 0
+
+
+def spent() -> bool:
+    """True when there are keys and today's cap on them is used up."""
+    return any(_keys(e) for e in ENGINES) and used_today() >= per_day()
 
 
 def _spend() -> None:
