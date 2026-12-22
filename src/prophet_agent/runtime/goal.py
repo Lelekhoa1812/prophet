@@ -4317,26 +4317,30 @@ def horizon_checks(goal: str, history: list[dict], today: str | None = None) -> 
     the past and the check passed. When the data ends more than one step before today, the periods between them are added to
     the request.
     """
+    plan = _plan_horizon(history)
+    # Mission BTC (2026-12-22): "where is Bitcoin likely to be in 3 months" is not a phrasing requested_horizon reads, so the age
+    # of the data was never checked, and a forecast to June 2024 was accepted three times in December 2026. How old the data is
+    # does not depend on how the question is worded, so it is checked for every forecast.
+    stale = _stale_data_check(history, today, step, plan[1]) if plan and (step := _step_days(plan[1])) else None
+    checks_before: list[dict] = [stale] if stale else []
     window = window_checks(goal, history)
     request = requested_horizon(goal)
-    plan = _plan_horizon(history)
     if window:
-        return window          # a calendar month asked for by name is the span; "next month" counted in days is not
+        return checks_before + window          # a calendar month asked for by name is the span; "next month" counted in days is not
     if request is None or plan is None:
-        return []
+        return checks_before
     count, unit = request
     horizon, rec = plan
-    checks_before: list[dict] = []
     label = HORIZON_LABELS[unit] if count != 1 else HORIZON_LABELS[unit].rstrip("s")
     asked = f"the request asks for {count} {label}"
     if (dated := _dated_span_check(asked, count, unit, rec, history)) is not None:
-        return [dated]
+        return checks_before + [dated]
     if unit == "period":
         expected, slack = float(count), 0.5
     else:
         step = _series_step(rec)
         if step is None:
-            return [contracts._check("horizon_matches_request", False,
+            return checks_before + [contracts._check("horizon_matches_request", False,
                                      f"{asked}, but the series step is not recorded, so the request cannot be converted into "
                                      f"periods; the forecast runs {horizon} periods", "warn")]
         step_days, calendar = step
@@ -4346,8 +4350,6 @@ def horizon_checks(goal: str, history: list[dict], today: str | None = None) -> 
             expected = count * UNIT_DAYS[unit] / step_days
         # A calendar step lines up with the calendar; a fixed-length step cannot, since month lengths vary by a day or two.
         slack = 0.5 if calendar or unit not in ("month", "quarter", "year") else 1.0
-        if (stale := _stale_data_check(history, today, step_days, rec)) is not None:
-            checks_before.append(stale)
         if (gap := _periods_before_today(history, today, step_days, rec)) is not None:
             expected += gap[0]
             asked += (f" from today ({today}); the data ends {gap[1]}, {gap[0]} periods earlier, so the forecast must also "
@@ -4357,6 +4359,24 @@ def horizon_checks(goal: str, history: list[dict], today: str | None = None) -> 
     if not ok:
         detail += ", so the plan must forecast the requested span"
     return checks_before + [contracts._check("horizon_matches_request", ok, detail, "block")]
+
+
+def _step_days(rec: dict) -> float | None:
+    """The days between two points of the forecast that stands: its recorded step, else the spacing of its own future dates."""
+    import datetime as dt
+    if (step := _series_step(rec)) is not None:
+        return step[0]
+    try:
+        days = [dt.date.fromisoformat(str(d)[:10]) for d in (rec.get("future_dates") or [])]
+    except ValueError:
+        return None
+    return (days[-1] - days[0]).days / (len(days) - 1) if len(days) > 1 and days[-1] > days[0] else None
+
+
+def _forecast_from(plan: dict, today: str | None) -> str | None:
+    """The date a forecast must reach forward from: today for a question about the world. None when the research plan says the
+    person's own files are enough: what comes next in their file follows the file's last row, however old it is."""
+    return None if plan and plan.get("outside_research") is False else today
 
 
 def _series_end(history: list[dict], rec: dict | None, step_days: float) -> str | None:
@@ -4609,7 +4629,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             note += "\n\n" + contracts.render_progress(items)
             if (asked := _asked_block(goal, "planner")):
                 note += "\n\n" + asked
-            if (horizon_line := horizon_note(goal, history, run_today)):
+            if (horizon_line := horizon_note(goal, history, _forecast_from(plan_of_record, run_today))):
                 note += "\n\n" + horizon_line       # the planner sees a mismatch while it can still forecast the right span
             if (short := _short_calls_note(cfg, history, items)):
                 note += "\n\n" + short
@@ -5041,7 +5061,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             # planner as work to do, at most MAX_CONTRACT_BLOCKS times, then the answer leaves labelled partial.
             # The horizon check is the goal's own (the request is in the goal text), so it runs for the goal and not for a
             # delegated sub-agent, whose brief may name a span of its own.
-            horizon = horizon_checks(goal, history, run_today) if cfg.depth == 0 else []
+            horizon = horizon_checks(goal, history, _forecast_from(plan_of_record, run_today)) if cfg.depth == 0 else []
             if cfg.depth == 0:                       # the lead's prediction is drawn, and its centre line is not flat
                 # Round 20261129-203444 (AUUNEMP, SPX): a range copied wrong and a missing sentence of stored figures were
                 # sent to the planner as "fix the cause with a tool call", and both missions ended partial on them. The

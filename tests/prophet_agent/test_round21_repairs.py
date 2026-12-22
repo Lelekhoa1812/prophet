@@ -3,6 +3,8 @@ older than a fresh release is blocked. GOLD forecast 2017-10 to 2018-09 from a s
 AURATE forecast from 2024. AURATE's month-end dates gave a 31-day step, so 5 years never matched the 60 months it ran."""
 from __future__ import annotations
 
+import pytest
+
 from prophet_agent.runtime import goal as g
 
 TODAY = "2026-11-27"
@@ -115,3 +117,24 @@ def test_options_that_name_a_league_position_need_computed_standings():
     plain = [{"question": "Which grain?", "header": "Grain", "multiSelect": False,
               "options": [{"label": "Quarterly", "description": "As published"}, {"label": "Monthly", "description": "Derived"}]}]
     assert g._option_figure_problems(plain, fixtures, "Forecast unemployment") == []
+
+
+@pytest.mark.parametrize("goal", ["Where is Bitcoin likely to be in 3 months, and what would change that view?",
+                                  "How far could Bitcoin fall?", "Forecast Bitcoin for the next 90 days."])
+def test_old_data_is_refused_however_the_question_is_worded(goal):
+    """Mission BTC (2026-12-22): prices to March 2024, a forecast to June 2024, asked in December 2026 and accepted."""
+    import datetime as dt
+    days = [(dt.date(2024, 3, 25) + dt.timedelta(days=i)).isoformat() for i in range(90)]
+    for cfg in ({"horizon": 90, "series_step": 1.0}, {"horizon": 90}):          # with the step recorded, and without
+        hist = [{"kind": "tool", "tool": "timesfm_forecast", "args": {"horizon": 90},
+                 "result": {"ok": True, "point": [1.0] * 90, "config": cfg, "future_dates": days,
+                            "last_observed": {"date": "2024-03-24", "value": 67212.0}}}]
+        stale = _named(g.horizon_checks(goal, hist, "2026-12-22"), "data_is_current")
+        assert stale and stale["ok"] is False and stale["severity"] == "block" and "2024-03-24" in stale["detail"], (goal, cfg)
+        assert _named(g.horizon_checks(goal, hist, "2024-03-26"), "data_is_current") is None
+
+
+def test_a_persons_own_older_file_is_not_refused_for_its_age():
+    assert g._forecast_from({"question_type": "forecast", "outside_research": False}, "2026-12-22") is None
+    assert g._forecast_from({"question_type": "forecast", "outside_research": True}, "2026-12-22") == "2026-12-22"
+    assert g._forecast_from({}, "2026-12-22") == "2026-12-22"
