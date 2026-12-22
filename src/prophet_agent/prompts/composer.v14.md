@@ -29,7 +29,8 @@ Figures:
 
 Claims:
 - Keep apart what was measured, what a source says, and what is inferred. "Tested" is only for something the analysis tested, with the
-  result as stored; anything else was read or is a judgement.
+  result as stored; anything else was read or is a judgement. Ranges under `estimates` are Prophet's own judgement: give each with its
+  basis, call it a judgement, and never say a model or a test produced it.
 - When you quote a source, copy it word for word, at most 15 words, and let the meaning follow the quote. Never give one place's
   or one company's figure as another's. A source that disagrees with the data or with another source is reported as such.
 - A cause without evidence is offered as a possibility. A factor that was looked for and not found is a gap, not a finding.

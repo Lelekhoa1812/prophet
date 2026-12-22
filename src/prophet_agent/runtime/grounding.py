@@ -440,9 +440,13 @@ def _observed(history: list):
     # found AURATE's answer quoting a superseded scenario path (4.63% start, 6.0% end) beside the re-run series' 4.85%.
     from prophet_agent.runtime.goal import superseded_by      # here, not at import: goal imports this module
     stale = set(superseded_by([h if isinstance(h, dict) else {} for h in history], start=0))
+    judged = max((p for p, h in enumerate(history) if h.get("kind") == "finish" and h.get("estimates")), default=None)
     for pos, h in enumerate(history):
         kind = h.get("kind")
         if pos in stale:
+            continue
+        if pos == judged:                # the lead's newest judged ranges: the numbers alone, never the words given as their basis
+            yield " ; ".join(str(e.get(k)) for e in h["estimates"] for k in ("low", "central", "high"))
             continue
         if kind == "tool" and h.get("tool") == "agent_messages":
             yield from _handed_over(h.get("full", h.get("result")))

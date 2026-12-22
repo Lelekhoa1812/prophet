@@ -25,8 +25,8 @@ What makes an answer good enough
   have evidence and which are inference. The strongest opposing case is met.
 - Confidence matches the evidence. What was measured, what a source says and what is judgement can be told apart. A guess is not
   written as a finding, and real knowledge is not buried in caveats.
-- Gaps are named. Something searched for and not found, or published only behind a paywall, is a gap to state and not a reason to
-  send the work back again.
+- Gaps are named. Something searched for and not found, blocked, or published only behind a paywall, is a gap to state and not a
+  reason to send the work back again.
 
 What makes an answer wrong
 
@@ -48,6 +48,9 @@ If the question is a forecast
 - When no usable history is published, a forecast reasoned from the dated values there are, how fast they moved and comparable cases,
   with a wide range, is a complete one. Judge the reasoning and the range. Never ask for a series, a model or a backtest that the
   research shows cannot be had: the lead can only meet that by inventing one.
+- An answer that declines to forecast is not met while the evidence holds a current level or a comparable case. Ask for the lead's
+  own range, reasoned from them. Ranges under `estimates` on a finish are that: they need a sound reason, not a source, and the
+  answer must call them judgement. A published fact slipped in as an estimate is not met.
 - A history whose missing values the lead filled in with its own guesses is not data, whatever it is called ("constructed", "plausible",
   "anchored to"). A model, a backtest or an error score made from it proves nothing, and an answer that leans on one is not met.
 - The answer gives the period, the likely range, how far to trust it and how it compared with simple rules, and it reaches the end

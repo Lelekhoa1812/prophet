@@ -1360,6 +1360,8 @@ def save_series(series: pd.Series | list[float] | dict[str, Any] | None = None, 
         raise ValueError("save_series needs the numbers: pl.save_series(series_or_list, 'out/series.json', dates=dates, name='x')")
     if name is not None and isinstance(series, dict):
         raise ValueError("name= labels one series; for a dict of series, the dict keys are the names")
+    if isinstance(provenance, str):      # EVSHARE (2026-12-23): a plain sentence here crashed eight runs in a row
+        provenance = {"origin": provenance}
     if (measure or unit) and provenance is not None:
         provenance = {**provenance, **({"measure": str(measure)} if measure else {}), **({"unit": str(unit)} if unit else {})}
     elif measure or unit:

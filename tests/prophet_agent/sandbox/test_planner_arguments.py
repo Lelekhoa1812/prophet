@@ -68,6 +68,12 @@ def test_save_series_name_labels_the_series_and_load_series_returns_it(tmp_path)
     assert list(pl.load_series(path, name="Beijing").values) == [1.0, 2.0, 3.5]
 
 
+def test_save_series_takes_a_plain_sentence_as_the_provenance(tmp_path):
+    path = tmp_path / "s.json"
+    pl.save_series([0.1, 0.2, 0.3], str(path), provenance="monthly figures read from the industry body", measure="share")
+    assert "monthly figures read" in path.read_text() and list(pl.load_series(str(path)).values) == [0.1, 0.2, 0.3]
+
+
 def test_save_series_name_with_a_dict_is_refused(tmp_path):
     with pytest.raises(ValueError, match="dict keys are the names"):
         pl.save_series({"a": [1.0, 2.0]}, str(tmp_path / "x.json"), name="b")

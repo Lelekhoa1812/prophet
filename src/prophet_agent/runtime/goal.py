@@ -31,6 +31,7 @@ import functools
 import hashlib
 import io
 import json
+import math
 import logging
 import re
 from urllib.parse import urlsplit
@@ -119,6 +120,13 @@ PLAN_SCHEMA: dict[str, Any] = {
         "conclusion": {"type": "string", "maxLength": CONCLUSION_CHARS,
                        "description": "With finish: what you conclude, for the writer to work from. The answer, how the main forces "
                                       "add up and which carries most weight, the evidence against, how sure you are, what is missing."},
+        "estimates": {"type": "array", "maxItems": 12, "items": {
+            "type": "object", "required": ["what", "low", "central", "high", "basis"], "additionalProperties": False,
+            "properties": {"what": {"type": "string", "maxLength": 200}, "low": {"type": "number"}, "central": {"type": "number"},
+                           "high": {"type": "number"}, "unit": {"type": "string", "maxLength": 40},
+                           "basis": {"type": "string", "maxLength": 600}}},
+            "description": "With finish: ranges that are your own judgement because no tool could compute them. Each is recorded and "
+                           "shown as judgement. Never a published or measured figure, which needs its source."},
     },
     # A call_tool plan names the tool and its arguments. Without this a plan with no tool passed the check, ran nothing and
     # stalled the mission (seen live: Matilda sent three such plans in a row on the electricity scenario).
@@ -301,6 +309,7 @@ def as_question_action(plan: dict) -> dict:
     if plan.get("action") == "call_tool" and plan.get("tool") == "finish":
         return {**{k: v for k, v in plan.items() if k not in ("tool", "args")}, "action": "finish",
                 "rationale": plan.get("rationale") or str(args.get("rationale") or ""),
+                **({"estimates": e} if isinstance(e := plan.get("estimates") or args.get("estimates"), list) else {}),
                 **({"conclusion": c[:CONCLUSION_CHARS]} if isinstance(c := plan.get("conclusion") or args.get("conclusion"), str) else {})}
     if plan.get("action") == "call_tool" and plan.get("tool") == "ask_user" and "questions" in args:
         return {**{k: v for k, v in plan.items() if k not in ("tool", "args")}, "action": "ask_user",
@@ -2699,7 +2708,8 @@ def _usable_questions(verdict: dict, goal: str = "") -> list[dict] | None:
 def _missing_figures_text(bad: list[str]) -> str:
     return (f"The draft answer states figures that no tool output printed, or that the research cited beside them does not hold: "
             f"{', '.join(bad)}. Compute them with a tool and print the exact numbers, name the source that does hold them, or remove them. Do not restate them without a source. A probability or weight that "
-            "is your own judgement is stated in words with its reason, or computed from base rates you found.")
+            "is your own judgement is stated in words with its reason, or computed from base rates you found. A range that is your own "
+            "judgement goes in `estimates` when you finish, and may then be stated.")
 
 
 def _compose(ctx: Ctx, brain: Any, step: str, goal: str, history: list[dict], memo: Memo, context: str, draft: str,
@@ -2726,6 +2736,31 @@ def _compose(ctx: Ctx, brain: Any, step: str, goal: str, history: list[dict], me
 def _conclusion(plan: dict) -> str:
     """What the agent concluded when it finished: its own words, a draft for the writer and never evidence for a figure."""
     return str(plan.get("conclusion") or "").strip() if plan.get("action") == "finish" else ""
+
+
+FORECAST_OWED = ("Not finished yet: the question asks what will happen, and there is neither a stored forecast nor a range of your own. "
+                 "When there is a history, run forecast_report on it. When there is none, finish again with estimates: your low, central "
+                 "and high, as wide as the evidence is thin, each with its basis.")
+
+
+def _forecast_owed(plan: dict, finish: dict, history: list[dict]) -> bool:
+    """A forecast was asked for and nothing holds one. Said once: a lead that still declines is left to the judge.
+
+    DENGUE (2026-12-23): the lead had this year's cases and finished with no forecast, and the judge accepted that 8 times out of 8."""
+    if plan.get("question_type") != "forecast" or finish.get("estimates") or any(h.get("kind") == "forecast_owed" for h in history):
+        return False
+    return not any(isinstance(h, dict) and h.get("kind") == "tool" and h.get("tool") in OUTLOOK_TOOLS and "result" in h and not h.get("error")
+                   for h in contracts.with_delegated(history))
+
+
+def _estimates(plan: dict) -> list[dict]:
+    """The lead's own judged ranges from a finish: complete, finite and in order, or left out."""
+    out = []
+    for e in (plan.get("estimates") or []) if plan.get("action") == "finish" else []:
+        ends = [e.get(k) for k in ("low", "central", "high")] if isinstance(e, dict) else [None]
+        if all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in ends) and ends == sorted(ends):
+            out.append(e)
+    return out
 
 
 def _prewrite(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, history: list[dict], memo: Memo, context: str, draft: str,
@@ -3990,6 +4025,13 @@ def earlier_turn_report(store: Any, mission_id: str, ref: str) -> dict | str | N
     return report if isinstance(report, dict) else None
 
 
+def _tools_in_brief(spec: dict, tools: dict[str, Tool]) -> list[str]:
+    """The mission's tools the brief itself names. RETAIL (2026-12-23): four briefs said "run backtest_series … then forecast_report" and
+    set no type, so they went to researchers without either, who wrote a forecast by hand that no check could read."""
+    words = set(re.findall(r"[a-z0-9]+(?:_[a-z0-9]+)+", " ".join(str(spec.get(k) or "") for k in ("task", "deliverable"))))
+    return [n for n in tools if n in words]
+
+
 def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, Tool], cfg: GoalConfig, context: str,
                history: list[dict], lane: dict | None = None) -> dict:
     """Runs one sub-agent with its own history, memo, notes and a tool list scoped by its type. ``lane`` (from
@@ -4021,6 +4063,7 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
     # (round 20261128-063203) sent twenty analyst lanes to download and test drivers, and each reported "download_open_data
     # is not available" because the analyst type has no download tools.
     asked = [n for n in (spec.get("tools") or []) if isinstance(n, str) and n in tools and n not in ("notes", "board")]
+    asked += [n for n in _tools_in_brief(spec, tools) if n not in asked]
     if asked:
         # The named tools are added to the type's own. They used to replace them, so a lead that named one tool left a researcher
         # without search: a dozen calls refused as unknown tools in seven missions (2026-12-22).
@@ -4915,6 +4958,12 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             obs = {"kind": "finish", "rationale": plan["rationale"]}
             if _conclusion(plan):
                 obs["conclusion"] = _conclusion(plan)
+            if cfg.depth == 0 and _estimates(plan):
+                obs["estimates"] = _estimates(plan)
+            if (cfg.depth == 0 and not spent and not cfg.finish_now and i + 1 < cfg.end
+                    and _forecast_owed(plan_of_record, obs, history)):
+                history += [obs, {"kind": "forecast_owed", "note": FORECAST_OWED}]
+                continue
         elif plan["action"] == "ask_user" and (cfg.lane or cfg.depth > 0):
             # Round 20261202-164831 (EPL): four delegated sub-agents (not lanes) asked about date parsing, the calendar and the
             # value column seven times; the panel's three automatic answers ran out and the mission ended waiting_user after 16
@@ -5998,6 +6047,7 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
 
 
 REPORT_TOOLS = ("forecast_report", "scenario_forecast", "simulate_season")   # a forecast deliverable the report is built on
+OUTLOOK_TOOLS = (*REPORT_TOOLS, "timesfm_forecast", "forecast")              # a result that holds future values
 
 
 def _report_document(ctx: Ctx, goal: str, result: dict, history: list[dict], cfg: GoalConfig, brief: Any) -> dict | None:

@@ -91,8 +91,10 @@ When the question is a forecast
 - Begin with the thing itself: where it stands now, from its latest published value, and how it has moved. Forces are weighed
   against that, so get it before you send anyone to study them. Researchers have no forecasting tools; the forecast is yours.
 - A few dated values are a usable history. When a second round has not found a fuller one, forecast from those: the latest
-  value, how fast it has moved, comparable cases, and a range as wide as so little data deserves. State how thin it is. Never fill the months between them with values
-  of your own to get a series: a model fitted to those has learned your guess.
+  value, how fast it has moved, comparable cases, and a range as wide as so little data deserves. State how thin it is. Never fill
+  the months between them with values of your own to get a series: a model fitted to those has learned your guess.
+- A forecast that was asked for is owed. Thin evidence widens the range; it does not excuse you from giving one. When no tool can
+  compute it, reason it out and put your own low, central and high in `estimates` as you finish, each with its basis.
 - Read `forecast_procedure` first. In short: look at the data, prepare it, compare TimesFM with simple rules on the same past
   windows, forecast with what won, check the range, and deliver one forecast_report whose numbers and chart the answer quotes.
 - The history is one view of the future. Bring in outside factors as tested drivers, as dated scenarios with a probability and
