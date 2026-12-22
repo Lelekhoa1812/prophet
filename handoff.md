@@ -81,8 +81,14 @@ Verification status of the latest commits:
   stored v16 verdicts 24/60 agree (40%); v16 prompt on the 120b model 38/60 (63%); v18 prompt on the 120b model 41/60 (68%).
   Most of the gain is the model. v18 adds 3 agreements and removes 3 false passes on 60 cases, which is too small to show a prompt gain.
   v18 (`src/prophet_agent/prompts/evaluator.v18.md`) is a draft and is NOT active; `CURRENT` stays on evaluator.v16.
-- The UK CPI inflation mission (`INFL_UK`) stalled in three live runs before v44 (planner re-search and tool-name errors; the ONS source
-  was added and reached a backtest). Still open.
+- The UK CPI inflation mission (`INFL_UK`): runs 1 to 3 stalled (tool-name errors, FRED 403, a stale OECD copy ending 2023-12). Run 4
+  (2026-12-22, current model chain) ended `partial`: eight `ons_timeseries` guesses were each refused with no hint. The refusal now
+  states the accepted path and a pasted www.ons.gov.uk page address is reduced to its path (commit 00f0272d). Run 5 on that code
+  ended `completed`, `done_verified`, in 40 minutes, with data to 2026-11, read from the ONS series page (d7bt/mm23) through
+  download_web_data, not through ons_timeseries. One run each is not a rate: the 10 to 90 per cent range at 12 months was wide
+  (0.0 to 6.28 per cent around 2.9), which is worth a calibration look.
+- Model chain (2026-12-22): nemotron-3-ultra was removed (HTTP 404 at the provider); the planner and judge now start on
+  nemotron-3.5-super-vl-120b-a12b. Judge agreement with the 60 labels: 63 per cent under v16, 68 per cent under v18 (draft, not active).
 - Shell and tooling traps:
   - `.venv/bin/python - || python3 - <<EOF` hangs: the first interpreter waits on stdin. Use one interpreter per heredoc.
   - `git add -A <path>` fails on an already-staged deletion; add the edited files by name.
