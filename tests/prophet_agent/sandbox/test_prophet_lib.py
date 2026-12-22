@@ -1,3 +1,17 @@
+from pathlib import Path
+
+import pytest
+
+from prophet_agent.sandbox import runner
+
+
+@pytest.fixture(autouse=True)
+def helpers_by_bare_name(monkeypatch):
+    """The helpers import one another by bare name, as they do inside a run. This file passed only after another test file had
+    put their folder on the path."""
+    monkeypatch.syspath_prepend(str(Path(runner.__file__).parent))
+
+
 
 
 def test_carried_paths_resolve_by_file_name_and_load_series_round_trips(tmp_path, monkeypatch):
