@@ -20,7 +20,7 @@ def store(tmp_path):
 
 class Brain:
     def __init__(self, objections):
-        self.objections, self.asked, self.plans = objections, [], []
+        self.objections, self.asked, self.plans, self.judged = objections, [], [], []
 
     def decide(self, messages, schema, name):
         self.asked.append(name)
@@ -29,6 +29,7 @@ class Brain:
                 raise self.objections
             return {"objections": self.objections}
         if name == "eval":
+            self.judged.append(messages[-1]["content"])
             return {"verdict": "met", "reason": "enough", "answer": "Fares rose."}
         self.plans.append(messages[-1]["content"])
         n = len(self.plans)
@@ -52,6 +53,7 @@ def test_objections_reach_the_lead_once_and_the_judge_still_decides(store):
     mid, _ = _run(store, brain)
     assert brain.asked.count("review") == 1 and brain.asked.count("eval") == 2
     assert "far too narrow" in brain.plans[2] and "not orders" in brain.plans[2]
+    assert "not your reasons" not in brain.judged[0] and "not your reasons" in brain.judged[1]
     assert store.mission(mid)["status"] == "completed", "the same objections do not hold the second finish"
 
 
@@ -59,6 +61,12 @@ def test_an_objection_that_changes_nothing_does_not_send_the_work_back(store):
     brain = Brain([{**WRONG, "changes_decision": False}])
     mid, _ = _run(store, brain)
     assert brain.asked.count("eval") == 1 and store.mission(mid)["status"] == "completed"
+
+
+def test_the_lead_answers_a_review_with_work_however_many_refusals_came_before():
+    refused = [{"kind": "evaluation", "verdict": "not_met"}] * (g.FORCED_AFTER_REFUSAL + 1)
+    assert not g._finish_refused_now(refused)
+    assert g._finish_refused_now([*refused, {"kind": "evaluation", "verdict": "not_met", "review": "- too narrow"}])
 
 
 def test_a_failed_review_never_costs_an_accepted_answer(store):

@@ -2246,7 +2246,7 @@ def _eval_messages(goal: str, history: list[dict], memo: Memo, context: str = ""
 
 REVIEW_SCHEMA: dict[str, Any] = {
     "type": "object", "additionalProperties": False, "required": ["objections"],
-    "properties": {"objections": {"type": "array", "minItems": 1, "maxItems": 4, "items": {
+    "properties": {"objections": {"type": "array", "minItems": 1, "maxItems": 2, "items": {
         "type": "object", "additionalProperties": False, "required": ["problem", "effect", "changes_decision", "settle_by"],
         "properties": {
             "problem": {"type": "string", "maxLength": 500},
@@ -2256,6 +2256,10 @@ REVIEW_SCHEMA: dict[str, Any] = {
 REVIEW_NOTE = ("The answer was good enough to accept, and a critical reader then raised the objections below. They come once and are "
                "not orders. Check each against the evidence. Where it is right, do the work that settles it and change the answer. "
                "Where it is wrong, leave the answer as it is on that point. Then finish.")
+REVIEWED_NOTE = ("You accepted an earlier version of this answer, and a critical reader then raised the objections below. They are not "
+                 "findings and not your reasons. For each, look at the answer as it is now: accept it when the point is dealt with, is "
+                 "wrong, or cannot be settled with the tools and is stated as a limit. Refuse only for a point that is right, still "
+                 "stands and could be settled:")
 
 
 def _reader_review(ctx: Ctx, brain: Any, step: str, goal: str, history: list[dict], memo: Memo, context: str) -> str:
@@ -2539,6 +2543,8 @@ def _finish_refused_now(history: list[dict]) -> bool:
     last = history[-1] if history else None
     if not (isinstance(last, dict) and last.get("kind") == "evaluation" and last.get("verdict") == "not_met"):
         return False
+    if last.get("review"):
+        return True         # the reader's objections come once and are answered with work, however many refusals came before
     refused = sum(1 for h in history if isinstance(h, dict) and h.get("kind") == "evaluation" and h.get("verdict") == "not_met")
     return refused <= FORCED_AFTER_REFUSAL
 
@@ -5134,6 +5140,8 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             advice = advice_block(notes)
             if advice:
                 judge_context = advice + ("\n\n" + judge_context if judge_context else "")
+            if raised := next((h["review"] for h in history if h.get("review")), None):
+                judge_context = REVIEWED_NOTE + "\n" + raised + "\n\n" + judge_context
         eval_schema = sub_eval_schema(cfg) if cfg.depth else eval_schema_for()
         verdict = ctx.step(f"eval:{tag}:{i}", lambda c: brain.decide(_eval_messages(goal, history, memo, judge_context, bool(cfg.depth)),
                                                                  eval_schema, "eval"))
@@ -5254,7 +5262,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                     and not any(h.get("review") for h in history)):
                 objections = _reader_review(ctx, brain, f"review:{tag}:{i}", goal, history, memo, judge_context)
                 if objections:
-                    history.append({"kind": "evaluation", "verdict": "not_met", "review": True,
+                    history.append({"kind": "evaluation", "verdict": "not_met", "review": objections,
                                     "missing": REVIEW_NOTE + "\n" + objections})
                     continue
             answer, fixed = snap(answer, history, goal)          # a copying slip in a large figure is corrected, not argued over
