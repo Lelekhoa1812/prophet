@@ -320,7 +320,7 @@ class GoalConfig:
     keep_recent: int = KEEP_RECENT    # newest observations that are never folded
     memory_chars: int = MEMORY_CHARS  # cap on the folded memory
     tag: str = ""                     # names this loop's steps: "d0" for the goal, "d1.a2" for sub-agent a2
-    auto_delegate: bool = True        # the harness starts a researcher, panel analysts or a repair analyst itself (see _harness_plan)
+    auto_delegate: bool = True        # the harness starts panel analysts or a repair analyst itself (see _harness_plan)
     lane: str = ""                    # this loop's lane id when it runs as a research lane: it reads the board before each plan
     lane_workers: int = lanes.DEFAULT_WORKERS   # lanes that run at once in a fan-out
     selections: tuple[dict, ...] = ()          # explicit capability snapshots, captured before mission creation
@@ -2414,14 +2414,16 @@ def _decide_plan(brain: Any, goal: str, tools: dict[str, Tool], history: list[di
     if out_of_calls:
         # No tool call is left, so planning another would only end the run with nothing to show.
         return {"action": "finish", "rationale": "tool budget used"}
-    if not nested and _finish_refused_now(history):
+    if _finish_refused_now(history) and (not nested or _named_step(history)):
         # Round 20261210-134749 (GOLD 7146650a, AURATE db274956) and the two rounds before it: after a refused finish the lead
         # planner answered finish again with the same rationale, three to six times, whatever the refusal said or carried
         # (GOLD sent no scenario_forecast after the refusals named the call). The plan that follows a refusal is asked without
         # finish on offer, one plan per refusal and at most FORCED_AFTER_REFUSAL of them; the plan after that call may finish.
+        # A sub-agent does the same when the refusal named a call it has not tried: in mission FOURDAY (2026-12-22) all five
+        # researchers finished twice in a row past the call the evaluator had named, and handed back nothing.
         return brain.decide(_plan_messages(goal, tools, history, memo, context,
                                            (note + " " if note else "") + FINISH_REFUSED_NOTE),
-                            _without_finish(PLAN_SCHEMA), "plan")
+                            _without_finish(PLAN_SCHEMA_NESTED if nested else PLAN_SCHEMA), "plan")
     return brain.decide(_plan_messages(goal, tools, history, memo, context, note),
                         PLAN_SCHEMA_NESTED if nested else PLAN_SCHEMA, "plan")
 
@@ -2439,6 +2441,12 @@ def _finish_refused_now(history: list[dict]) -> bool:
         return False
     refused = sum(1 for h in history if isinstance(h, dict) and h.get("kind") == "evaluation" and h.get("verdict") == "not_met")
     return refused <= FORCED_AFTER_REFUSAL
+
+
+def _named_step(history: list[dict]) -> bool:
+    """Whether the newest refusal named a call this agent has not made yet."""
+    last = history[-1] if history else None
+    return isinstance(last, dict) and bool(last.get("untried_step"))
 
 
 def _without_finish(schema: dict) -> dict:
@@ -5160,7 +5168,8 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                     return out
                 return {"status": "stalled", "iterations": i + 1, "evidence": history}
             nxt = _untried_step(verdict, history) if cfg.depth else None
-            history.append({"kind": "evaluation", "verdict": "not_met", "missing": verdict["reason"]
+            history.append({"kind": "evaluation", "verdict": "not_met", **({"untried_step": nxt} if nxt else {}),
+                            "missing": verdict["reason"]
                             + (f" The step still to try: {nxt['tool']}: {nxt['what']}." if nxt else "")
                             + " Your last finish was refused. Call a tool that closes this gap; if no tool can, finish again and "
                               "say plainly what is established and what is not." + _market_hint(history)})

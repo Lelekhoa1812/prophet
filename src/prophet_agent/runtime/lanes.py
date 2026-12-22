@@ -28,6 +28,7 @@ Logic:
 """
 from __future__ import annotations
 
+import hashlib
 import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -152,64 +153,39 @@ def _brief_text(spec: dict) -> str:
     return " ".join(str(spec.get(k) or "") for k in ("task", "deliverable"))
 
 
-def _lane_keys(spec: dict) -> set[str]:
-    task = " ".join(str(spec.get("task") or "").lower().split())[:200]
-    name = " ".join(str(spec.get("name") or "").lower().split())
-    return {k for k in (f"task:{task}" if task else "", f"name:{name}" if name else "") if k}
+def brief_key(spec: dict) -> str:
+    """A short id for everything a brief asks and how: two briefs with the same id are the same work. Kept on the lane's stored
+    record, which holds the task but not the method."""
+    text = "\n".join(" ".join(str(spec.get(k) or "").lower().split())
+                     for k in ("task", "deliverable", "constraints", "agent_type", "tools"))
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
-# Words that every brief carries ("find the latest ... return each finding with its date and URL"), years and quarters.
-_GENERIC = frozenset("""find search return each finding findings with its for and the of to in on or any from latest newest new
-whether check now state that still more than over this these those their there what which who when where how dated date dates
-quote quotes quoted exact url urls source sources value values unit units period periods figure figures list give report
-reports only not use do does did be is are was were has have had an by at as it if no""".split())
-MIN_TASK_WORDS = 5
-SIMILAR_TASK = 0.5   # Jaccard of content words at which a reworded brief counts as one that already ran
-
-
-def _task_words(task: str) -> frozenset[str]:
-    ws = re.findall(r"[a-z][a-z0-9_.-]+", str(task or "").lower())
-    return frozenset(w for w in ws if len(w) > 2 and w not in _GENERIC
-                     and not re.fullmatch(r"(?:19|20)\d\d(?:-q\d)?|q\d", w))
-
-
-def _similar(a: frozenset[str], b: frozenset[str]) -> float:
-    # Briefs of a few words ("angle 2") say too little to call two of them the same task.
-    return len(a & b) / len(a | b) if len(a) >= MIN_TASK_WORDS and len(b) >= MIN_TASK_WORDS else 0.0
+MAX_BRIEF_RUNS = 3   # times one task may be sent in a mission, however its method is worded
 
 
 def _not_run_before(lane_specs: list[dict], history: list[dict]) -> tuple[list[dict], list[str]]:
-    """The briefs that did not run before in this mission, and a line for each one left out.
+    """The briefs worth starting, and a line for each one left out.
 
-    Motivation: live AURATE (round 20261128-063203) planned lanes fifteen times in a row and re-sent the same six briefs
-    ("RBA policy path" five times, "Risk scenarios" six times); VNUNEMP repeated briefs up to 140 times. Each re-run read the
-    same pages and reported the same gaps. Logic: a brief whose task or name matches an earlier lane is left out when that
-    lane wrote a report (met, partial or not met), or after two earlier attempts of any status. Read from the stored history,
-    so a replay leaves out the same briefs."""
-    earlier: dict[str, list[str]] = {}
-    for h in history:
-        if isinstance(h, dict) and h.get("kind") == "subagent" and h.get("lane"):
-            for key in _lane_keys({"task": h.get("task"), "name": h.get("name")}):
-                earlier.setdefault(key, []).append(str(h.get("status") or ""))
-    reported = [(_task_words(h.get("task")), str(h.get("name") or h.get("task") or "")[:40], str(h.get("status") or ""))
-                for h in history if isinstance(h, dict) and h.get("kind") == "subagent" and h.get("lane")
-                and h.get("status") in ("met", "partial", "not_met")]
+    Motivation: live AURATE (round 20261128-063203) sent the same six briefs fifteen times and each run read the same pages. The
+    first rule compared names and counted shared words, and in mission FOURDAY (2026-12-22) it refused, three times, a lead that
+    had read why its five lanes failed and sent them again with another method.
+    Logic: whether a changed brief is worth running is the lead's judgement. Code leaves out only what cannot help: a brief sent
+    word for word again after it reported, a task an earlier lane met, and a task already sent MAX_BRIEF_RUNS times. Read from
+    the stored history, so a replay leaves out the same briefs."""
+    ran = [h for h in history if isinstance(h, dict) and h.get("kind") == "subagent" and h.get("lane")]
+    task = lambda s: " ".join(str(s.get("task") or "").lower().split())  # noqa: E731
     keep, skipped = [], []
     for sp in lane_specs:
-        seen = [st for key in _lane_keys(sp) for st in earlier.get(key, [])]
-        if any(st in ("met", "partial", "not_met") for st in seen) or len(seen) >= 2:
-            skipped.append(f"{str(sp.get('name') or sp.get('task'))[:60]}: {seen[-1] or 'ran'}")
-            continue
-        # Live VNUNEMP (round 20261128-173823): the same statistics-office search ran as lanes a2, a16 and a20 under new
-        # names and new year ranges, each ending "DNS error"; its briefs shared 54 to 100 per cent of their content words,
-        # while distinct topics shared at most 44 per cent.
-        words = _task_words(sp.get("task"))
-        twin = next(((nm, st) for w, nm, st in reported if _similar(words, w) >= SIMILAR_TASK), None)
-        if twin:
-            skipped.append(f"{str(sp.get('name') or sp.get('task'))[:60]}: the same task as the earlier lane '{twin[0]}' "
-                           f"({twin[1]})")
-            continue
-        keep.append(sp)
+        same = [h for h in ran if task(h) == task(sp)]
+        reported = [h for h in same if h.get("status") in ("met", "partial", "not_met")]
+        why = ("met" if any(h.get("status") == "met" for h in same) else
+               f"sent {len(same)} times" if len(same) >= MAX_BRIEF_RUNS else
+               "the same brief word for word" if any(h.get("brief") == brief_key(sp) for h in reported) else "")
+        if why:
+            skipped.append(f"{str(sp.get('name') or sp.get('task'))[:60]}: {why}")
+        else:
+            keep.append(sp)
     return keep, skipped
 
 
@@ -365,14 +341,13 @@ def run_lanes(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Any
     if started + len(lane_specs) > MAX_LANE_AGENTS:
         return [{"kind": "lanes", "error": f"this mission already started {started} sub-agents; at most {MAX_LANE_AGENTS}. "
                  "Start fewer lanes or do the step yourself."}]
+    for sp in lane_specs:
+        sp["agent_type"] = sp.get("agent_type") or "researcher"
     lane_specs, skipped = _not_run_before(lane_specs, history)
     if not lane_specs:
         return [{"kind": "lanes", "error": "every lane in this plan already ran in this mission ("
-                 + "; ".join(skipped[:8]) + "). Do not start them again: read their reports (kind subagent) and take the "
-                 "next step yourself (download and test the drivers they found, forecast, record the driver map), or start "
-                 "lanes with new tasks for what is still missing"}]
-    for sp in lane_specs:
-        sp["agent_type"] = sp.get("agent_type") or "researcher"
+                 + "; ".join(skipped[:8]) + "). Read their reports (kind subagent), then take the next step yourself or start "
+                 "lanes that go about it another way: other sources, another method or a narrower task"}]
     ids = [f"a{started + 1 + k}" for k in range(len(lane_specs))]
     # Each lane draws on the delegated allowance; a fan-out adds its share for this part, the same on every replay.
     budget = ctx.rt.budget
@@ -414,7 +389,7 @@ def run_lanes(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Any
                    "agent_type": lane_specs[k]["agent_type"],
                    "task": str(lane_specs[k]["task"]).strip(), "status": "failed", "answer": "",
                    "reason": f"{type(exc).__name__}: {str(exc)[:300]}", "evidence": []}
-        obs = {**obs, "lane": True}
+        obs = {**obs, "lane": True, "brief": brief_key(lane_specs[k])}
         results[k] = ctx.branch(end_idx).step(f"lane:{ids[k]}:end", lambda _c: obs)
 
     with ThreadPoolExecutor(max_workers=max(1, min(workers, len(lane_specs)))) as pool:
@@ -466,7 +441,8 @@ def run_lanes(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Any
                        "agent_type": spec["agent_type"], "task": str(lane_specs[k]["task"]).strip(), "status": "failed",
                        "answer": "", "reason": f"{type(exc).__name__}: {str(exc)[:300]}", "evidence": []}
             # The brief shown for the successor is the lead's own, not the handoff text.
-            obs = {**obs, "lane": True, "successor_of": ids[k], "task": str(lane_specs[k]["task"]).strip()}
+            obs = {**obs, "lane": True, "successor_of": ids[k], "task": str(lane_specs[k]["task"]).strip(),
+                   "brief": brief_key(lane_specs[k])}
             results[n + slot] = ctx.branch(end_idx).step(f"lane:{sid}:end", lambda _c: obs)
 
         with ThreadPoolExecutor(max_workers=max(1, min(workers, len(succ)))) as pool:

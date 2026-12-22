@@ -31,22 +31,22 @@ SCHEMA: dict[str, Any] = {
     "required": ["question_type", "decision", "outside_research", "factors", "set_aside", "complete_when", "catalogue", "place"],
     "properties": {
         "question_type": {"type": "string", "enum": list(QUESTION_TYPES)},
-        "decision": _s(300, "what the answer is for"),
+        "decision": _s(500, "what the answer is for, in one sentence"),
         "outside_research": {"type": "boolean", "description": "true when sources beyond the person's own files are needed"},
         "factors": {"type": "array", "maxItems": 16, "items": {
             "type": "object", "additionalProperties": False, "required": ["name", "lens", "order", "mechanism", "look_for"],
             "properties": {"name": _s(60, "short and distinct"),
                            "lens": _s(30, "economic, political, social or any other word that fits"),
                            "order": {"type": "string", "enum": list(ORDERS)},
-                           "mechanism": _s(260, "how it reaches the outcome"),
-                           "look_for": _s(220, "the evidence that would show it, for or against")}}},
+                           "mechanism": _s(480, "how it reaches the outcome, in one or two short sentences"),
+                           "look_for": _s(400, "the evidence that would show it, for or against, in one short sentence")}}},
         "set_aside": {"type": "array", "maxItems": 10, "items": {
             "type": "object", "additionalProperties": False, "required": ["name", "why"],
-            "properties": {"name": _s(60), "why": _s(200)}}},
+            "properties": {"name": _s(60), "why": _s(300)}}},
         "workstreams": {"type": "array", "maxItems": 8, "items": {
             "type": "object", "additionalProperties": False, "required": ["name", "question"],
-            "properties": {"name": _s(40), "question": _s(300)}}},
-        "complete_when": {"type": "array", "maxItems": 6, "items": _s(240)},
+            "properties": {"name": _s(40), "question": _s(450)}}},
+        "complete_when": {"type": "array", "maxItems": 6, "items": _s(400)},
         "catalogue": {"type": "string", "enum": list(CATALOGUES),
                       "description": "the ready-made data catalogue closest to the thing being measured, or none"},
         "place": _s(60, "the country or region the outcome is measured in, or an empty string"),
@@ -67,10 +67,6 @@ def clean(plan: Any) -> dict:
     if not isinstance(plan, dict) or plan.get("question_type") not in QUESTION_TYPES or not isinstance(plan.get("factors"), list):
         return {}
     return plan
-
-
-def names(plan: dict) -> list[str]:
-    return [str(f["name"]) for f in plan.get("factors") or [] if isinstance(f, dict) and f.get("name")]
 
 
 def block(plan: dict) -> str:

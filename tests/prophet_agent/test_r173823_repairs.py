@@ -40,20 +40,42 @@ def test_combination_claims_follow_the_sign_of_the_backtest():
     assert pq.check_combination_claims("x", [_fr(60, "timesfm", [1.0])]) is None
 
 
-def test_a_reworded_lane_brief_that_already_reported_is_left_out():
+def _lane(status, **spec):
     from prophet_agent.runtime import lanes
-    hist = [{"kind": "subagent", "lane": True, "status": "not_met", "name": "GSO labour releases",
-             "task": "Find Vietnam's General Statistics Office (GSO) quarterly Labour Force Survey releases for 2025-Q1 "
-                     "through 2026-Q2. Search 'Vietnam GSO labour force survey 2025 Q1 Q2 Q3 Q4'. Return each finding "
-                     "with its period, unemployment rate value, unit, exact quote and URL."}]
-    again = {"name": "GSO 2025-26 LFS",
-             "task": "Find Vietnam's General Statistics Office (GSO) quarterly Labour Force Survey releases for 2025-Q1 "
-                     "through 2026-Q4. Search 'Vietnam GSO labour force survey 2026 Q1 Q2 Q3 Q4'. Return each finding "
-                     "with its period, unemployment rate value, unit, exact quote and URL."}
-    other = {"name": "Vietnam GDP", "task": "Find Vietnam's latest quarterly GDP growth and the manufacturing PMI for 2025 "
-                                            "and 2026 from the statistics office and S&P Global."}
-    keep, skipped = lanes._not_run_before([again, other], hist)
-    assert keep == [other] and "same task as the earlier lane" in skipped[0]
+    return {"kind": "subagent", "lane": True, "status": status, "task": spec["task"], "brief": lanes.brief_key(spec)}
+
+
+def test_only_a_brief_that_cannot_help_is_left_out():
+    """Mission FOURDAY (2026-12-22): a word-count rule refused, three times, a lead that sent failed lanes with a new method."""
+    from prophet_agent.runtime import lanes
+    task = "Find the productivity results of the Australian four-day week pilots and who ran them"
+    first = {"name": "Pilots", "task": task, "constraints": "use web_research"}
+    ran = [_lane("partial", **first)]
+    changed = {**first, "constraints": "read the publisher's own report with web_fetch"}
+    assert lanes._not_run_before([changed], ran) == ([changed], []), "a new method is the lead's call"
+    keep, skipped = lanes._not_run_before([first], ran)
+    assert keep == [] and "word for word" in skipped[0]
+    assert lanes._not_run_before([changed], [_lane("met", **first)])[0] == [], "a task already met is not sent again"
+    assert lanes._not_run_before([first], [_lane("failed", **first)])[0] == [first], "a crash with no report may be retried"
+    thrice = [_lane("partial", **{**first, "constraints": f"method {k}"}) for k in range(lanes.MAX_BRIEF_RUNS)]
+    assert "sent 3 times" in lanes._not_run_before([changed], thrice)[1][0]
+
+
+def test_a_refused_sub_agent_must_try_the_step_the_evaluator_named():
+    from prophet_agent.runtime import goal as g
+    asked = []
+
+    class Brain:
+        def decide(self, messages, schema, kind):
+            asked.append(schema["properties"]["action"]["enum"])
+            return {"action": "call_tool", "tool": "web_fetch", "args": {}, "rationale": "r"}
+
+    def plan(last):
+        g._decide_plan(Brain(), "g", {}, [last], g.Memo(), "", "", finish_now=False, out_of_calls=False, nested=True)
+        return asked[-1]
+    refused = {"kind": "evaluation", "verdict": "not_met", "missing": "x"}
+    assert "finish" not in plan({**refused, "untried_step": {"tool": "web_fetch", "what": "the pilot report"}})
+    assert "finish" in plan(refused), "with nothing left to try it may hand back what it has"
 
 
 def test_every_team_of_the_simulation_is_appended_in_order():

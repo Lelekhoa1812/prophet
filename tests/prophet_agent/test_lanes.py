@@ -202,6 +202,28 @@ def test_the_same_briefs_are_not_started_again(store):
     assert "already ran" in digests[2]["error"]
 
 
+def test_a_lane_that_fell_short_can_be_sent_again_with_another_method(store):
+    """Run through the ledger, because the stored record is what the next plan is compared with (FOURDAY, 2026-12-22)."""
+    def plan(method):
+        p = _fan_out(1)
+        p["lanes"][0]["constraints"] = method
+        return p
+    short = {"angle 0": [{"action": "finish", "rationale": "d"}] * 8}
+    brain = LaneBrain([plan("search"), plan("search"), plan("read the report"), {"action": "finish", "rationale": "d"}], short)
+    judge = brain.decide
+
+    def decide(messages, schema, name):
+        out = judge(messages, schema, name)
+        lane = "research lane" in messages[1]["content"].split("Available tools")[0]
+        return {"verdict": "not_met", "reason": "nothing found", "answer": ""} if name == "eval" and lane else out
+    brain.decide = decide
+    out = Runtime(store).run(store.create_mission("g", {}), goal_program("g", {"web_search": _tool("web_search")}, brain))
+    ev = out["result"]["evidence"]
+    ran = [h for h in ev if h.get("kind") == "subagent" and h.get("lane")]
+    assert [h["status"] != "met" for h in ran] == [True, True], "the changed method ran, the word-for-word repeat did not"
+    assert "word for word" in [h for h in ev if h.get("kind") == "lanes"][1]["error"]
+
+
 def test_a_brief_can_name_mission_tools_outside_its_type(store):
     """Live AURATE: analyst lanes sent to download drivers reported "download_open_data is not available"."""
     plan = {"action": "lanes", "rationale": "drivers",
