@@ -274,6 +274,7 @@ class MissionService:
             budget["capability_selections"] = selected_capabilities(expanded, allowed_tools)
         budget["side_parent_context"] = self._side_context(parent, root)
         budget.pop("auto_continue", None)
+        budget.pop("carry", None)              # the parent's own place in its ledger (runtime/carry.py)
         side_id = self.store.create_mission(stored_goal, budget, side_parent_id=parent_mission_id,
                                             side_root_id=root_id, side_request_key=request_key)
         return side_id

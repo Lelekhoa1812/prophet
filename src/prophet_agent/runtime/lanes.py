@@ -34,7 +34,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from typing import Any, Callable
 
-from prophet_agent.runtime.runner import BudgetExceeded, Cancelled, Ctx, OutcomeUnknown, Paused, Tool
+from prophet_agent.runtime.runner import BudgetExceeded, Cancelled, Ctx, OutcomeUnknown, Paused, ReplayDiverged, Tool
 from prophet_agent.runtime import names
 from prophet_agent.usage import carry_run
 from prophet_agent.runtime.store import LeaseLost
@@ -371,7 +371,7 @@ def run_lanes(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Any
         try:
             spec, lane = _with_recording(lane_specs[k], tools, lane)
             obs = one_agent(lane_ctx, brain, spec, started + 1 + k, tools, cfg, context, history, lane=lane)
-        except (Cancelled, LeaseLost, OutcomeUnknown, Paused) as exc:
+        except (Cancelled, LeaseLost, OutcomeUnknown, Paused, ReplayDiverged) as exc:
             stops[k] = exc
             return
         except BudgetExceeded as exc:
@@ -394,7 +394,7 @@ def run_lanes(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Any
 
     with ThreadPoolExecutor(max_workers=max(1, min(workers, len(lane_specs)))) as pool:
         list(pool.map(carry_run(work), range(len(lane_specs))))
-    for kind in (Cancelled, LeaseLost, OutcomeUnknown, Paused, BudgetExceeded):
+    for kind in (Cancelled, LeaseLost, OutcomeUnknown, Paused, ReplayDiverged, BudgetExceeded):
         for exc in stops:
             if isinstance(exc, kind):
                 raise exc
@@ -426,7 +426,7 @@ def run_lanes(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Any
             try:
                 spec, lane = _with_recording(spec, tools, lane)
                 obs = one_agent(lane_ctx, brain, spec, started + n + 1 + slot, tools, cfg, context, history, lane=lane)
-            except (Cancelled, LeaseLost, OutcomeUnknown, Paused) as exc:
+            except (Cancelled, LeaseLost, OutcomeUnknown, Paused, ReplayDiverged) as exc:
                 stops[n + slot] = exc
                 return
             except BudgetExceeded as exc:
@@ -452,7 +452,7 @@ def run_lanes(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Any
             if isinstance(done, dict) and done.get("status") == "met":
                 _supersede(ctx, ids[k], sid)
                 results[k] = {**results[k], "superseded_by": sid}
-    for kind in (Cancelled, LeaseLost, OutcomeUnknown, Paused, BudgetExceeded):
+    for kind in (Cancelled, LeaseLost, OutcomeUnknown, Paused, ReplayDiverged, BudgetExceeded):
         for exc in stops:
             if isinstance(exc, kind):
                 raise exc

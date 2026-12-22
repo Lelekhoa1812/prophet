@@ -177,6 +177,10 @@ def to_json_value(obj: Any, path: str = "result") -> Any:
                     "None, lists, tuples or dicts")
 
 
+class ReplayDiverged(RuntimeError):
+    """The program asked for another step than the one the ledger holds at that position (see runtime/carry.py)."""
+
+
 class Ctx:
     def __init__(self, runtime: "Runtime", mission_id: str):
         self.rt = runtime
@@ -230,8 +234,8 @@ class Ctx:
             # A replay must ask for the same step at the same position. A different name here means the program took
             # another path than the one stored, and returning the stored value would answer a different question.
             if rec["name"] != name:
-                raise RuntimeError(f"replay diverged at step {idx}: the ledger has {rec['name']!r}, the program asked "
-                                   f"for {name!r}")
+                raise ReplayDiverged(f"replay diverged at step {idx}: the ledger has {rec['name']!r}, the program asked "
+                                     f"for {name!r}")
             if self.on_step is not None:
                 self.on_step(idx, name, rec["v"])
             return rec["v"]
@@ -404,4 +408,4 @@ class Runtime:
         return {"status": mission_status, "result": result}
 
 
-__all__ = ["Runtime", "Ctx", "Tool", "Paused", "BudgetExceeded", "Cancelled", "ArgumentRejected", "LeaseHeld"]
+__all__ = ["Runtime", "Ctx", "Tool", "Paused", "BudgetExceeded", "Cancelled", "ArgumentRejected", "LeaseHeld", "ReplayDiverged"]

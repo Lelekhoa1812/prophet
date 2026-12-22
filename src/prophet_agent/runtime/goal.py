@@ -49,11 +49,12 @@ from .code_sections import code_sections as _code_sections  # the name tests pat
 from . import driver_quality
 from . import grounding
 from .grounding import snap, snap_note, unverified
-from . import a2a, agents
+from . import a2a, agents, carry
+from .agent_sessions import SessionConflict
 from . import lanes, names, research_plan
 from . import claims as claim_checks
 from .questions import QUESTIONS_SCHEMA, expected_shape, repair_questions, validate_for_goal
-from .runner import READ_ONLY, UNCHARGED, ArgumentRejected, BudgetExceeded, Cancelled, Ctx, Paused, Tool
+from .runner import READ_ONLY, UNCHARGED, ArgumentRejected, BudgetExceeded, Cancelled, Ctx, Paused, ReplayDiverged, Tool
 from .store import LeaseLost, OutcomeUnknown, canonical
 
 from prophet_agent.sandbox.runner import OUT_DIR, SANDBOX_ROOT
@@ -5495,10 +5496,29 @@ def drop_stale_outside(answer: str, today: str | None) -> tuple[str, int]:
 
 def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfig | None = None,
                  context: str = "") -> Callable[[Ctx], dict]:
-    cfg = cfg or GoalConfig()
+    base = cfg or GoalConfig()
 
     def program(ctx: Ctx) -> dict:
+        try:
+            return attempt(ctx)
+        except (ReplayDiverged, SessionConflict) as exc:
+            # The loop changed since these steps were stored. The evidence still stands, so the mission carries on from it.
+            made = carry.mark(ctx.store, ctx.mission_id, base.segment * base.max_iterations, BRANCH_BLOCK)
+            if made is None:
+                raise
+            log.warning("mission %s carries on from its stored evidence: %s", ctx.mission_id[:8], exc)
+            ctx.store.set_budget(ctx.mission_id, {**ctx.store.mission(ctx.mission_id)["budget"], "carry": made})
+            ctx.store.append_event(ctx.mission_id, "mission.carried", {"after_step": made["idx"]})
+        return attempt(Ctx(ctx.rt, ctx.mission_id))
+
+    def attempt(ctx: Ctx) -> dict:
         history: list[dict] = []
+        cfg, first = base, 0             # first: the ledger position of the contracts step of this run
+        if carried := (ctx.store.mission(ctx.mission_id)["budget"] or {}).get("carry"):
+            history = carry.history(ctx.store, ctx.mission_id, carried,
+                                    lambda read: partial_report(read, "its report was not stored"))
+            ctx.step_idx, first = int(carried["idx"]), int(carried["idx"]) + 1
+            cfg = replace(base, start=int(carried["start"]), plan_first=False)
         bind = getattr(brain, "bind", None)
         if bind is not None:
             # A provider that is busy is waited out inside a step. The checkpoint lets that wait feel a cancel or a spent
@@ -5537,6 +5557,8 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
             raise
         except (Paused, LeaseLost):
             raise                       # waiting for the person, or another runtime owns the lead now: it stays running
+        except (ReplayDiverged, SessionConflict):
+            raise                       # program() above decides: carry on from the stored evidence, or fail
         except Exception:
             _close_main(ctx, "failed")
             raise
@@ -5548,7 +5570,7 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
         _close_main(ctx, result.get("status"))      # after the final status is decided (Mission 17 review)
         # Outside claims are checked against the pages first (lines whose figures no page holds are removed), then the whole
         # answer is grounded against the analysis evidence plus the text of the pages that were read.
-        stored = ctx.store.step_output(ctx.mission_id, 0)         # the contracts step ({"v": ...}): the run's stored date
+        stored = ctx.store.step_output(ctx.mission_id, first)     # the contracts step ({"v": ...}): the run's stored date
         brief = stored.get("v") if isinstance(stored, dict) else None
         if isinstance(result.get("answer"), str):
             checked, removed = _check_outside(ctx, result["answer"])

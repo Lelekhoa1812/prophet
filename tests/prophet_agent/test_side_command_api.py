@@ -35,6 +35,8 @@ def test_side_api_finishes_and_reports_while_lead_runs(tmp_path):
         def decide(self, messages, schema, name):
             if name == "eval":
                 return {"verdict": "met", "reason": "checked", "answer": "Finding checked."}
+            if name == "research_plan":
+                return {}
             self.plans += 1
             if self.plans == 1 and self.lead:
                 return {"action": "call_tool", "tool": "hold", "args": {}, "rationale": "wait"}
