@@ -2753,13 +2753,18 @@ def _forecast_owed(plan: dict, finish: dict, history: list[dict]) -> bool:
                    for h in contracts.with_delegated(history))
 
 
-def _estimates(plan: dict) -> list[dict]:
-    """The lead's own judged ranges from a finish: complete, finite and in order, or left out."""
+def _estimates(plan: dict, history: list[dict] = ()) -> list[dict]:
+    """The lead's own judged ranges from a finish: complete, finite and in order, or left out.
+
+    One that stands on the stored forecast's own centre is left out as well: it is that forecast, and its range is stored. RETAIL
+    (2026-12-23) gave the model's line as an estimate with a wider range of its own, and the answer called that the 80% interval."""
+    centres = [r["point"] for r in prediction_quality.delivered_rows(list(history)) or []]
     out = []
     for e in (plan.get("estimates") or []) if plan.get("action") == "finish" else []:
         ends = [e.get(k) for k in ("low", "central", "high")] if isinstance(e, dict) else [None]
         if all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in ends) and ends == sorted(ends):
-            out.append(e)
+            if not any(abs(e["central"] - c) <= 0.001 * abs(c) for c in centres):
+                out.append(e)
     return out
 
 
@@ -4958,8 +4963,8 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             obs = {"kind": "finish", "rationale": plan["rationale"]}
             if _conclusion(plan):
                 obs["conclusion"] = _conclusion(plan)
-            if cfg.depth == 0 and _estimates(plan):
-                obs["estimates"] = _estimates(plan)
+            if cfg.depth == 0 and (judged := _estimates(plan, history)):
+                obs["estimates"] = judged
             if (cfg.depth == 0 and not spent and not cfg.finish_now and i + 1 < cfg.end
                     and _forecast_owed(plan_of_record, obs, history)):
                 history += [obs, {"kind": "forecast_owed", "note": FORECAST_OWED}]

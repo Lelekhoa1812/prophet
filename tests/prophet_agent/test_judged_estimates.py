@@ -6,6 +6,7 @@ import pytest
 
 from prophet_agent.runtime import goal as g
 from prophet_agent.runtime import grounding as gr
+from prophet_agent.runtime import prediction_quality as pq
 from prophet_agent.runtime.goal import GoalConfig, goal_program
 from prophet_agent.runtime.runner import Runtime, Tool
 from prophet_agent.runtime.store import Store
@@ -91,3 +92,31 @@ def test_a_brief_that_names_a_tool_gets_it():
     spec = {"task": "Run backtest_series on the saved series, then board the result.", "deliverable": "the forecast_report run id"}
     assert g._tools_in_brief(spec, tools) == ["backtest_series", "forecast_report"]
     assert g._tools_in_brief({"task": "Search the web for a forecast"}, tools) == []
+
+
+def _pack(point=(39825.468, 40458.875), low=(39455.69, 39797.152), high=(40188.839, 41013.355)):
+    forecast = {"point": list(point), "quantiles": {"0.1": list(low), "0.9": list(high)}, "future_dates": ["2026-11-30", "2027-05-31"]}
+    return {"kind": "tool", "tool": "forecast_report", "result": {"ok": True, "forecast": forecast}, "full": {"forecast": forecast}}
+
+
+def test_the_stored_forecast_cannot_come_back_as_an_estimate_with_another_range():
+    again = {**RANGE, "what": "retail turnover", "low": 39100, "central": 40459, "high": 41800}
+    own = {**again, "low": 41000, "central": 42000, "high": 43500}
+    assert g._estimates({"action": "finish", "estimates": [again, own]}, [_pack()]) == [own]
+
+
+HEAD = "The 80% prediction interval for May 2027 is **$39,100 million to $41,800 million**."
+TAIL = "\n\n**Accuracy check (computed from the stored backtest):** 80% range of the 7-step total: 279,963 to 282,027."
+
+
+def test_a_range_with_its_unit_twice_is_read_and_repaired_and_the_computed_total_is_left_alone():
+    check = pq.check_answer_ranges(HEAD, [_pack()])
+    assert check and not check["ok"]
+    fixed = pq.replace_band(HEAD + TAIL, [_pack()])
+    assert "$39,797 million to $41,013 million" in fixed and "279,963 to 282,027" in fixed
+    assert pq.replace_band("The outlook is mixed." + TAIL, [_pack()]).endswith("279,963 to 282,027.")
+
+
+def test_a_range_in_another_unit_is_not_overwritten():
+    text = "The likely range is $39.1 billion to $41.8 billion."
+    assert pq.replace_band(text, [_pack()]) == text

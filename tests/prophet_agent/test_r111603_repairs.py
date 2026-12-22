@@ -248,7 +248,7 @@ def test_a_misquoted_range_is_replaced_by_the_packs_own():
     out = pq.replace_band(text, [pack])
     assert "$3,670 to $5,824" in out and "5.5 to 4.0" in out and "$4,105" in out
     assert pq.check_answer_band(out, [pack])["ok"] is True
-    assert pq.replace_band("A range of 1.5 to 2.25.", [pack]) == "A range of 3670.5 to 5824.41."
+    assert pq.replace_band("A range of 3621.5 to 4653.25.", [pack]) == "A range of 3670.5 to 5824.41."
     assert pq.replace_band(text, []) == text
 
 

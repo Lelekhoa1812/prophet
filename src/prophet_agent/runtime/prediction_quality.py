@@ -262,7 +262,7 @@ def check_grain(goal: str, history: Any) -> dict | None:
 
 
 _NUMBER = re.compile(r"(?<![\w.])-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|(?<![\w.])-?\d+(?:\.\d+)?")
-_RANGE_PAIR = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*%?\s*(?:to|–|—|-|and)\s*\$?(\d[\d,]*(?:\.\d+)?)", re.I)
+_RANGE_PAIR = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(?:%|per ?cent|thousand|million|billion|trillion|bn|mn?|k)?\s*(?:to|–|—|-|and)\s*\$?(\d[\d,]*(?:\.\d+)?)", re.I)
 _PERCENTILE_PAIRS = {("10", "90"), ("5", "95"), ("20", "80"), ("25", "75"), ("2.5", "97.5")}   # names of a band, not values
 _RANGE_WORD = re.compile(r"\brange\b|\bband\b|\binterval\b|\b10(?:th)?\s*(?:–|-|to)\s*90|\bp10\b", re.I)
 
@@ -358,9 +358,16 @@ def replace_band(answer: str, history: Any) -> str:
     if band is None:
         return text
     lo, hi = band
-    for m in re.finditer(r"(?:[^.\n]|\.(?=\d))+[.\n]?", text):          # a decimal point does not end a sentence
+
+    def of_the_pack(p: Any) -> bool:
+        # RETAIL (2026-12-23): "$39,100 million to $41,800 million" was not read as a pair, so the next range, the total's in the
+        # paragraph code appends, was overwritten with the last month's. Another unit's range is not the pack's either.
+        size = max(abs(float(g.replace(",", ""))) for g in p.groups())
+        return not _first_step(p.string, p) and 0.2 <= size / (max(abs(lo), abs(hi)) or 1.0) <= 5
+
+    for m in re.finditer(r"(?:[^.\n]|\.(?=\d))+[.\n]?", _lead_text(text)):          # a decimal point does not end a sentence
         sent = m.group(0)
-        pair = next((p for p in _value_pairs(sent) if not _first_step(sent, p)), None) if _RANGE_WORD.search(sent) else None
+        pair = next((p for p in _value_pairs(sent) if of_the_pack(p)), None) if _RANGE_WORD.search(sent) else None
         if not pair:
             continue
         a, b = pair.span(1), pair.span(2)
