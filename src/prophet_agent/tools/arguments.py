@@ -4,7 +4,10 @@ Near-identical tools name one thing differently (``limit`` in one search, ``max_
 just used one calls the next the same way. The call is unambiguous, so it runs instead of being sent back to be reworded."""
 from __future__ import annotations
 
-SAME = (("limit", "max_results", "n_results", "num_results", "top_k"), ("query", "q", "search"), ("url", "link", "address"))
+from dataclasses import replace
+from typing import Any
+
+SAME = (("to", "recipient"), ("limit", "max_results", "n_results", "num_results", "top_k"), ("query", "q", "search"), ("url", "link", "address"))
 
 
 def settle(args: dict, allowed: set[str]) -> dict:
@@ -18,4 +21,27 @@ def settle(args: dict, allowed: set[str]) -> dict:
     if "queries" not in allowed and "query" in allowed and "query" not in out and isinstance(out.get("queries"), list) \
             and len(out["queries"]) == 1:
         out["query"] = out.pop("queries")[0]
+    if "query" not in allowed and "queries" in allowed and "queries" not in out and isinstance(out.get("query"), str):
+        out["queries"] = [out.pop("query")]
     return out
+
+
+def forgiving(tool: Any, allowed: set[str]) -> Any:
+    """A tool that only looks something up or fetches it, run without the arguments it does not have; the result says which.
+
+    Motivation vs Logic
+    Motivation (2026-12-22): a search or a download was refused for an extra word such as ``interval`` or ``max_passages``, and the
+    planner sent the same call again reworded. 160 calls in the stored missions were spent on that.
+    Logic: nothing is changed by such a call, so the useful part runs and the note lets the planner see what had no effect. A tool
+    that models or simulates keeps its refusal: there an ignored argument would change what the figure means."""
+    def run(args: Any, key: str) -> Any:
+        if not isinstance(args, dict):
+            return tool.fn(args, key)
+        args = settle(args, allowed)
+        ignored = sorted(str(n) for n in set(args) - allowed)
+        out = tool.fn({k: v for k, v in args.items() if k in allowed}, key)
+        if ignored and isinstance(out, dict):
+            out = {**out, "ignored_arguments": f"{', '.join(ignored)}: not an argument of {tool.name}, so it had no effect. "
+                                               f"It takes: {', '.join(sorted(allowed))}"}
+        return out
+    return replace(tool, fn=run)

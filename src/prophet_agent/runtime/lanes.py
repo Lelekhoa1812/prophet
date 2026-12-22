@@ -38,6 +38,7 @@ from prophet_agent.runtime.runner import BudgetExceeded, Cancelled, Ctx, Outcome
 from prophet_agent.runtime import names
 from prophet_agent.usage import carry_run
 from prophet_agent.runtime.store import LeaseLost
+from prophet_agent.tools.arguments import settle
 
 MAX_LANES = 50              # lanes one plan may start
 MAX_LANE_AGENTS = 150       # sub-agents of every kind one mission may start, lanes included
@@ -62,15 +63,17 @@ BOARD_DOC = ("The research board shared by the lanes of this mission. action=pos
              "you and every claimed topic. New messages for you also arrive before each of your steps.")
 
 
+BOARD_ARGS = {"action", "to", "kind", "text", "topic", "after"}
+
+
 def board_tool(ctx: Ctx, sender: str, roster: list[str]) -> Tool:
     """The board for one lane (or the lead, sender "lead"): post, read and claim."""
     store, mission = ctx.store, ctx.mission_id
     targets = set(roster) | {"all", "lead"}
 
     def run(args: dict, key: str) -> dict:
-        extra = sorted(set(args) - {"action", "to", "kind", "text", "topic", "after"})
-        if extra:
-            raise ValueError(f"unknown arguments {extra}; allowed: action, to, kind, text, topic, after")
+        # A lane signs its message (lane, by, agent); the sender is already known from the run, so the extra word changes nothing.
+        args = {k: v for k, v in settle(args, BOARD_ARGS).items() if k in BOARD_ARGS}
         action = args.get("action") or "read"
         if action == "read":
             after = args.get("after", 0)

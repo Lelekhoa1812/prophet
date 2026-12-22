@@ -764,6 +764,9 @@ def get(source_key: str) -> Source:
     if not isinstance(source_key, str) or source_key not in SOURCES:
         close = difflib.get_close_matches(str(source_key).lower(), list(SOURCES), n=2, cutoff=0.5)
         hint = f" Did you mean {' or '.join(repr(c) for c in close)}?" if close else ""
+        if isinstance(source_key, str) and "/" in source_key:
+            hint = (f" That is a dataset, not a source: search_open_data with dataset {source_key!r} lists its series, each with "
+                    "the exact download call.")
         raise ValueError(f"unknown source key {source_key!r}.{hint} Known keys: {', '.join(SOURCES)}. To find a series "
                          "whose source you do not know, call search_open_data")
     return SOURCES[source_key]

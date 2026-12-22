@@ -3,6 +3,7 @@ import threading
 from dataclasses import replace
 from pathlib import Path
 
+from .arguments import forgiving
 from .data_tools import BACKTEST_SPEC, INSPECT_DATA_SPEC, backtest_tool, inspect_data_tool, make_inspect
 from .calibrate_tool import CALIBRATE_SPEC, calibrate_tool
 from .chart_tools import chart_tool_pair
@@ -104,8 +105,16 @@ def default_tools(datasets: dict[str, Path] | None = None, binding: NotebookBind
         for name in ("web_fetch", "web_research"):
             tool, spec = specs[name]
             specs[name] = (replace(tool, fn=_fetch_lands_the_file(tool.fn, download[0].fn)), spec)
+    for name in LOOKUPS & set(specs):
+        tool, spec = specs[name]
+        specs[name] = (forgiving(tool, set(spec["args"])), spec)
     return {name: replace(tool, doc=spec_doc(spec), title=spec["title"], activity=spec["activity"])
             for name, (tool, spec) in specs.items()}
+
+
+# Tools that look something up or fetch it; see arguments.forgiving.
+LOOKUPS = {"web_search", "web_fetch", "web_research", "find_in_page", "search_open_data", "download_web_data",
+           "download_market_prices", "inspect_data"}
 
 
 def refuse_walled_hosts(fn):

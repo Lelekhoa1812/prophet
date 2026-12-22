@@ -107,12 +107,16 @@ def load_tools_tool(tools: dict[str, Tool]) -> Tool:
         names = args.get("names")
         if names is not None and (not isinstance(names, list) or not names or any(not isinstance(n, str) for n in names)):
             raise ValueError("names must be a non-empty list of tool names")
+        missing = None
         if names and any(n not in tools for n in names):
             import difflib
             bad = [n for n in names if n not in tools]
             hints = {n: difflib.get_close_matches(n, list(tools), n=2, cutoff=0.6) for n in bad}
             said = "; ".join(f"{n} (did you mean {', '.join(h)}?)" if h else n for n, h in hints.items())
-            raise ValueError(f"unknown tool {said}. This agent's tools: {', '.join(sorted(tools))}")
+            missing = f"unknown tool {said}. This agent's tools: {', '.join(sorted(tools))}"
+            names = [n for n in names if n in tools]
+            if not names:
+                raise ValueError(missing)
         query = args.get("query", "")
         group = args.get("group")
         if not isinstance(query, str) or (group is not None and not isinstance(group, str)):
@@ -124,7 +128,7 @@ def load_tools_tool(tools: dict[str, Tool]) -> Tool:
                    and (group is None or row["group"] == group)
                    and (not query or query.casefold() in (row["name"] + row["title"] + row["summary"]).casefold())]
         page = matches[offset:offset + limit]
-        return {"tools": [{"name": r["name"], "group": r["group"], "contract": tools[r["name"]].doc} for r in page],
+        return {**({"not_loaded": missing} if missing else {}), "tools": [{"name": r["name"], "group": r["group"], "contract": tools[r["name"]].doc} for r in page],
                 "total": len(matches), "next_offset": offset + len(page) if offset + len(page) < len(matches) else None}
 
     return Tool("load_tools", load, idempotent=True, title="Load tools", activity="Loading tool contracts",

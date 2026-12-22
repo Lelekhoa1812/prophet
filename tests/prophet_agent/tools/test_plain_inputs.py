@@ -8,7 +8,8 @@ import pandas as pd
 import pytest
 
 from prophet_agent.tools import series_io
-from prophet_agent.tools.arguments import settle
+from prophet_agent.runtime.runner import Tool
+from prophet_agent.tools.arguments import forgiving, settle
 
 RUN = "a" * 32
 ENDPOINT = "https://query1.finance.yahoo.com/v8/finance/chart/GC%3DF?interval=1d"
@@ -83,6 +84,8 @@ def test_a_name_another_tool_uses_for_the_same_argument_is_understood():
     assert settle({"query": "cpi", "max_results": 5}, {"query", "limit"}) == {"query": "cpi", "limit": 5}
     assert settle({"q": "cpi"}, {"query", "limit"}) == {"query": "cpi"}
     assert settle({"queries": ["cpi"]}, {"query"}) == {"query": "cpi"}
+    assert settle({"query": "cpi"}, {"queries"}) == {"queries": ["cpi"]}
+    assert settle({"recipient": "lead"}, {"to"}) == {"to": "lead"}
     assert settle({"limit": 3, "max_results": 5}, {"limit"}) == {"limit": 3, "max_results": 5}, "two values: the tool refuses"
     assert settle({"colour": 1}, {"limit"}) == {"colour": 1}
 
@@ -95,3 +98,55 @@ def test_a_file_with_a_date_far_outside_the_usual_range_is_profiled(tmp_path):
     pl._outlier_facts(out, {"v": values}, dates.astype("datetime64[s]"))
     pl._outlier_facts(out, {"v": values}, dates.astype("datetime64[s]").dt.tz_localize("UTC"))
     assert out['columns'][0]['name'] == 'v'
+
+
+def test_a_lookup_runs_without_an_argument_it_does_not_have_and_says_so():
+    seen = []
+    tool = forgiving(Tool("download_market_prices", lambda a, k: seen.append(a) or {"file": "x.csv"}), {"symbol", "start"})
+    out = tool.fn({"symbol": "SPY", "start": "2026-01-01", "interval": "1wk"}, "k")
+    assert seen == [{"symbol": "SPY", "start": "2026-01-01"}] and out["file"] == "x.csv"
+    assert "interval" in out["ignored_arguments"] and "had no effect" in out["ignored_arguments"]
+    assert "ignored_arguments" not in tool.fn({"symbol": "SPY"}, "k")
+
+
+def test_only_lookups_are_forgiving():
+    """A modelling tool keeps its refusal: an ignored argument there would change what the figure means."""
+    from prophet_agent import tools
+    offered = tools.default_tools()
+    with pytest.raises(ValueError, match="unknown arguments"):
+        offered["timesfm_forecast"].fn({"values": [1.0] * 40, "horizon": 3, "combine": "median"}, "k")
+    assert not {"backtest_series", "scenario_forecast", "control_lab", "sandbox_python", "simulate_season"} & tools.LOOKUPS
+
+
+def test_loading_tools_loads_the_known_ones_and_names_the_rest():
+    from prophet_agent.runtime.capabilities import load_tools_tool
+    offered = {n: Tool(n, lambda a, k: {}, doc=f"{n}()", title=n) for n in ("web_fetch", "board")}
+    load = load_tools_tool(offered).fn
+    got = load({"names": ["web_fetch", "save_series"]}, "k")
+    assert [t["name"] for t in got["tools"]] == ["web_fetch"] and "save_series" in got["not_loaded"]
+    with pytest.raises(ValueError, match="unknown tool save_series"):
+        load({"names": ["save_series"]}, "k")
+
+
+@pytest.mark.parametrize("name, kept", [("BTC-USD_daily.csv", True), ("BTCUSD.csv", True), ("btc.csv", True), ("ETH_daily.csv", False)])
+def test_a_price_file_is_named_for_the_symbol_that_was_downloaded(tmp_path, monkeypatch, name, kept):
+    from prophet_agent.datasets import DatasetStore
+    from prophet_agent.tools import opendata_tools as od
+    monkeypatch.setattr(od.market, "fetch_daily_prices", lambda s, a, b: {
+        "ok": True, "csv": b"date,close\n2026-01-01,1.0\n2026-01-02,2.0\n", "endpoint": "https://x.test/BTC-USD", "source": "yahoo",
+        "retrieved_at": 1.0, "returned_symbol": s, "entity_check": "ok", "currency": "USD", "exchange": "CCC", "failed": [],
+        "row_count": 2, "first_date": a, "last_date": b})
+    tool = od.download_market_prices_tool(od.OpenDataContext(DatasetStore(tmp_path), None), od.LiveMounts(None))
+    out = tool.fn({"symbol": "BTC-USD", "start": "2026-01-01", "end": "2026-01-02", "name": name}, "k")
+    assert ("name_note" in out) is not kept
+    assert "ETH" not in str({k: v for k, v in out.items() if k != "name_note"})
+
+
+def test_a_wrong_abs_request_names_the_exact_next_call():
+    from prophet_agent.opendata import sources
+    from prophet_agent.tools.opendata_tools import _next_after_failure
+    said = _next_after_failure("abs_sdmx", {"flow": "ABS,ERP_COMP_SA_ASGS2021,1.0.0", "key": "9.GCCSA"})
+    assert "dataset 'ABS/ERP_COMP_SA_ASGS2021'" in said
+    assert "dataset 'ABS/LF'" in _next_after_failure("abs_sdmx", {"flow": "LF"})
+    with pytest.raises(ValueError, match="dataset 'ABS/LF' lists its series"):
+        sources.get("ABS/LF")

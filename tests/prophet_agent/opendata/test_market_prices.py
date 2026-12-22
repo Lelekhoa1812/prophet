@@ -335,12 +335,12 @@ def test_download_market_prices_lands_the_file_with_its_provenance_and_a_repeat_
     assert again["dataset_id"] == out["dataset_id"] and len(net.calls) == calls
 
 
-def test_download_market_prices_refuses_a_name_for_another_ticker_and_stores_nothing(net, tmp_path):
+def test_a_name_for_another_ticker_is_not_used_for_the_file(net, tmp_path):
+    """The file never carries another ticker's name, and the planner is told so; the download itself is kept (2026-12-22)."""
     _all_yahoo_limited(net, **{NQ: (200, "application/json", NASDAQ_BYTES)})
-    tool = _market_tool(tmp_path, [])
-    with pytest.raises(ValueError, match="AAPL"):
-        tool.fn({"symbol": "NVDA", "start": START, "end": END, "name": "AAPL_daily.csv"}, "k")
-    assert not (tmp_path / "datasets").exists() or list((tmp_path / "datasets").iterdir()) == []
+    out = _market_tool(tmp_path, []).fn({"symbol": "NVDA", "start": START, "end": END, "name": "AAPL_daily.csv"}, "k")
+    assert out["symbol"] == "NVDA" and "AAPL" not in out["name"] and "NVDA" in out["name"]
+    assert "AAPL_daily.csv" in out["name_note"] and "NVDA" in out["name_note"]
 
 
 def test_download_market_prices_names_every_failed_endpoint_and_stores_nothing(net, tmp_path):

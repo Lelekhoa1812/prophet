@@ -108,12 +108,21 @@ def test_invalid_source_key_and_parameters_are_clear_tool_errors_before_any_requ
         tool.fn({"source": "open_meteo_forecast", "params": {**FORECAST, "latitude": 200}}, "k")
     with pytest.raises(ValueError, match="missing required parameter"):
         tool.fn({"source": "open_meteo_archive", "params": {"latitude": 1, "longitude": 1}}, "k")
-    with pytest.raises(ArgumentRejected, match="unknown arguments"):
-        tool.fn({"source": "ecb_sdmx", "params": {}, "extra": 1}, "k")
+    with pytest.raises(ValueError, match="extra"):
+        tool.fn({"source": "open_meteo_forecast", "params": FORECAST, "extra": 1}, "k")
     with pytest.raises(ArgumentRejected, match="params must be an object"):
         tool.fn({"source": "ecb_sdmx", "params": "flow=EXR"}, "k")
     assert served["calls"] == 0
     assert mission.ids == []
+
+
+def test_a_parameter_written_beside_the_source_is_used_and_checked(served, mission):
+    tool = default_tools(opendata=mission.context())["download_open_data"]
+    first = tool.fn({"source": "open_meteo_forecast", "params": FORECAST}, "k1")
+    beside = tool.fn({"source": "open_meteo_forecast", "name": "weather.csv", **FORECAST}, "k2")
+    assert beside["dataset_id"] == first["dataset_id"] and served["calls"] == 1
+    with pytest.raises(ValueError, match="latitude"):
+        tool.fn({"source": "open_meteo_forecast", **FORECAST, "latitude": 200}, "k3")
 
 
 def test_the_file_limit_refuses_a_download_once_the_mission_is_full(served, mission, monkeypatch):

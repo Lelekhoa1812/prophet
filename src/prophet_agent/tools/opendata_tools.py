@@ -171,6 +171,11 @@ def search_open_data_tool() -> Tool:
 
 def download_open_data_tool(ctx: OpenDataContext, live: LiveMounts) -> Tool:
     def run(args: dict, _key: str) -> dict:
+        if isinstance(args, dict) and isinstance(args.get("params", {}), dict):
+            # A source's own parameter written beside ``source`` belongs in params, where it is checked. A file name is not a
+            # parameter: the file is named for its series.
+            beside = {k: v for k, v in args.items() if k not in ("source", "params", "name")}
+            args = {**{k: args[k] for k in ("source",) if k in args}, "params": {**beside, **args.get("params", {})}}
         args = _arguments(args, {"source", "params"}, {"source"})
         params = args.get("params", {})
         if not isinstance(params, dict):
@@ -328,6 +333,10 @@ def _next_after_failure(source: str, params: dict) -> str:
         return (f"FRED has no series {params.get('id')!r}. FRED codes cannot be guessed: find the code with search_open_data "
                 "or web_search (site:fred.stlouisfed.org and the topic). FRED holds few series for countries outside the "
                 "US; for national statistics use ilostat_sdmx (labour), world_bank (annual indicators) or dbnomics.")
+    if source == "abs_sdmx":
+        flow = next((p for p in str(params.get("flow") or "").split(",") if p and p.upper() != "ABS" and not p[0].isdigit()), "<id>")
+        return (f"The ABS has no data for that dataflow and key. Do not write the key yourself: search_open_data with dataset "
+                f"'ABS/{flow}' and the words of the series lists its series, each with the exact download call.")
     if source.endswith("_sdmx"):
         return (f"{source} has no data for that dataflow and key. An SDMX key lists one code per dimension in the "
                 "dataflow's order; OECD covers its members and a few partners only. Find the series with "
@@ -789,12 +798,12 @@ def download_market_prices_tool(ctx: OpenDataContext, live: LiveMounts) -> Tool:
                           "last_date": got["last_date"], "format": "csv",
                           "sha256": hashlib.sha256(body).hexdigest(), "bytes": len(body),
                           "series_bound": False}
-        if isinstance(name, str) and name.strip():
-            claimed = _name_ticker(name)
-            if claimed is not None and claimed != symbol.lstrip("^"):
-                raise ValueError(f"the name {name!r} names {claimed}, but the download is {symbol}; refused, nothing "
-                                 "was stored")
-        _guard_name(name, body, endpoint)
+        # The symbol is what was downloaded, so a name with another ticker in it is not used: the file gets its own symbol's
+        # name. The whole call used to be refused, and "BTC-USD_daily.csv" counted as another ticker for BTC-USD (2026-12-22).
+        renamed = None
+        claimed = _name_ticker(name)
+        if claimed is not None and claimed not in re.findall(r"[A-Z0-9]+", symbol) and claimed != re.sub(r"[^A-Z0-9]", "", symbol):
+            renamed, name = name, None
         if meta is None:
             meta = store.add(_market_file(name, symbol), body, provenance=provenance)
         provenance = meta["provenance"]
@@ -803,7 +812,8 @@ def download_market_prices_tool(ctx: OpenDataContext, live: LiveMounts) -> Tool:
         extra = {"source": "market", "symbol": symbol, "endpoint": provenance["endpoint"],
                  "endpoint_source": provenance["endpoint_source"], "entity_check": provenance["entity_check"],
                  "currency": provenance["currency"], "exchange": provenance["exchange"], "series_bound": False,
-                 "provenance": provenance}
+                 "provenance": provenance,
+                 **({"name_note": f"{renamed!r} names another ticker, so the file is stored under {symbol}"} if renamed else {})}
         return _result(meta, mount, extra)
     return Tool("download_market_prices", run, idempotent=True)
 
