@@ -535,6 +535,8 @@ DIMENSION = {
     # Mission 19: a risk_regime reading of the policy-uncertainty index is the political dimension's own first data hint; the
     # Premier League's squad cost rules, ownership and sanctions are the regulatory (political) driver of a league table.
     "policy_uncertainty": "political", "regulation_finance": "political",
+    # 2026-12-22: business_ops' rules, taxes and licensing family; dimension_gaps reads this table with no word-match fallback.
+    "regulation_policy": "political",
 }
 _OTHER_DIMENSION = (("geopolit", "geopolitical"), ("sanction", "geopolitical"), ("tariff", "geopolitical"), ("war", "geopolitical"),
                     ("fiscal", "political"), ("budget", "political"), ("election", "political"), ("regulat", "political"),

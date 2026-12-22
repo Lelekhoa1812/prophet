@@ -46,6 +46,19 @@ def test_every_family_has_an_explicit_dimension_except_a_leagues_own():
     assert not missing, missing
 
 
+def test_every_family_is_in_the_dimension_table_the_gate_reads():
+    # 2026-12-22: business_ops' regulation_policy passed the word-match check above ("regulat") but was not in DIMENSION, which
+    # dimension_gaps reads with no fallback, so a business goal was never asked for its political dimension.
+    missing = {(n, f["key"]) for n, s in d.DOMAINS.items() for f in s["families"]
+               if f["key"] not in d.DIMENSION and f["key"] not in LEAGUE_KEYS}
+    assert not missing, missing
+
+
+def test_a_business_goal_with_no_political_reading_has_a_political_gap():
+    gaps = dict(d.dimension_gaps("business_ops", ["demand_drivers", "capacity_supply", "geopolitics", "customer_behaviour"]))
+    assert gaps.get("political") == ["regulation_policy"]
+
+
 def test_every_domain_but_a_league_covers_the_five_dimensions():
     for n, s in d.DOMAINS.items():
         if n != "sports_league":
