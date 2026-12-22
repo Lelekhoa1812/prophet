@@ -513,3 +513,12 @@ def test_a_refused_market_label_that_is_a_complement_names_the_event_it_prices()
     assert "Name the scenario 'Fed funds rate at or below 4.25% after the Jan 2027 meeting'" in hint
     assert pq._complement_hint({"name": "x", "probability": 0.54}, quotes) == ""        # a thin quote is not offered
     assert pq._complement_hint({"name": "x", "probability": 0.40}, quotes) == ""        # no stored price it complements
+
+
+def test_an_event_count_outside_the_limits_is_the_nearest_one_allowed():
+    from prophet_agent.runtime.runner import ArgumentRejected
+    from prophet_agent.tools.prediction_markets_tool import MAX_EVENTS, _events_wanted
+    assert [_events_wanted({"max_events": n}, 5) for n in (0, 3, 50)] == [1, 3, MAX_EVENTS]
+    assert _events_wanted({}, 5) == 5
+    with _pytest_relabel.raises(ArgumentRejected):
+        _events_wanted({"max_events": "many"}, 5)

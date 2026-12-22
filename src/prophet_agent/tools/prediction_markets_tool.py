@@ -29,6 +29,14 @@ THIN_GAP = 0.05          # a bid-ask gap wider than this is a price nobody stand
 COHERENT = 0.12          # prices of exclusive outcomes should sum to 1 within this
 
 
+def _events_wanted(args: dict, default: int) -> int:
+    """How many events to list. An allowance, so a count outside the limits is read as the nearest one allowed."""
+    n = args.get("max_events", default)
+    if not isinstance(n, int) or isinstance(n, bool):
+        raise ArgumentRejected(f"max_events must be a whole number from 1 to {MAX_EVENTS}")
+    return max(1, min(MAX_EVENTS, n))
+
+
 def _fetch(url: str) -> bytes:
     return market._get(url, timeout_s=market.DEFAULT_TIMEOUT_S, resolver=None, headers={"User-Agent": "Mozilla/5.0",
                                                                                        "Accept": "application/json"})[0]
@@ -101,9 +109,7 @@ def _run_kalshi(args: dict, get, now: date) -> dict[str, Any]:
     topic = str(args.get("query") or "").strip().lower()
     if topic not in KALSHI_TOPICS:
         raise ArgumentRejected(f"for venue kalshi the query is one of {sorted(KALSHI_TOPICS)}")
-    n = args.get("max_events", 3)
-    if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= MAX_EVENTS:
-        raise ArgumentRejected(f"max_events must be a whole number from 1 to {MAX_EVENTS}")
+    n = _events_wanted(args, 3)
     min_volume = args.get("min_volume", KALSHI_MIN_CONTRACTS)
     if not isinstance(min_volume, (int, float)) or isinstance(min_volume, bool) or min_volume < 0:
         raise ArgumentRejected("min_volume must be a number of contracts, 0 or more")
@@ -164,9 +170,7 @@ def _run(args: dict, _key: str, get=None, today: date | None = None) -> dict[str
     query = str(args.get("query") or "").strip()
     if not 3 <= len(query) <= 90:
         raise ArgumentRejected("query is the topic in a few words (for example 'Reserve Bank of Australia decision')")
-    n = args.get("max_events", 5)
-    if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= MAX_EVENTS:
-        raise ArgumentRejected(f"max_events must be a whole number from 1 to {MAX_EVENTS}")
+    n = _events_wanted(args, 5)
     min_volume = args.get("min_volume", 20000)
     if not isinstance(min_volume, (int, float)) or isinstance(min_volume, bool) or min_volume < 0:
         raise ArgumentRejected("min_volume must be a number of dollars, 0 or more")
