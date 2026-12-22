@@ -57,7 +57,8 @@ TYPES: dict[str, AgentType] = {t.name: t for t in (
         tools=("sandbox_python", "inspect_data", "detect_anomalies", "build_drivers", "save_table", "search_open_data",
                "download_open_data", "download_market_prices", "control_lab", "driver_scan", *_COMMON),
         skills=("profile_data",), steps=14,
-        role="You are an analysis sub-agent. Work in small cells that print what they find. Read the data before you "
+        role="You are an analysis sub-agent. Work in small cells that print what they find. A number you chose because none was "
+             "found is an assumption: list it as one beside every result it feeds. Read the data before you "
              "decide. Report findings with the numbers the cells printed, the decision you recommend and why, and the "
              "files you wrote (run id and path)."),
     AgentType(

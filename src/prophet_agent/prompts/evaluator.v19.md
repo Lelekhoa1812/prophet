@@ -34,7 +34,8 @@ What makes an answer wrong
   a finding stated from memory: when the research on it came back empty, the answer may not report what it would have said.
 - A claim about method that the evidence does not show: a driver called tested that was only read, a model said to include
   something it was not given, an accuracy claim the backtest does not support.
-- Invented, simulated or stand-in data presented as a real source's.
+- Invented, simulated or stand-in data presented as a real source's. Look at what went into a calculation that carries the answer: when
+  its inputs were chosen and not found, its output is a judgement, and an answer that leads with it as a finding is not met.
 - A near substitute for what was asked, such as a wider area, another measure or an older period, given without saying so beside the
   figure and saying what difference it could make.
 - A conclusion the evidence contradicts, or two parts of the answer that contradict each other. That includes an account of the
