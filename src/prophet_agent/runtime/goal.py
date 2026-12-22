@@ -392,6 +392,21 @@ class Trace:
     observations: list[dict] = field(default_factory=list)
 
 
+NO_SOURCE = " [no source]"
+
+
+def _marked(text: Any, bad: Any) -> Any:
+    """A sub-agent's text with each figure no tool printed marked where it stands.
+
+    EVSHARE (2026-12-23): a lane wrote "44.5%" without printing it. The lead was sent the text with a separate list of unsourced
+    figures, quoted the figure in four drafts, and the finished answer was held back for it."""
+    if not isinstance(text, str) or not isinstance(bad, list):
+        return text
+    for fig in sorted({str(f) for f in bad if any(c.isdigit() for c in str(f))}, key=len, reverse=True):
+        text = re.sub(rf"(?<![\w.,]){re.escape(fig)}(?![\w%]|[.,]\d)(?!{re.escape(NO_SOURCE)})", lambda m: m.group(0) + NO_SOURCE, text)
+    return text
+
+
 def _view(obs: dict) -> dict:
     """What the planner sees of an observation. A sub-agent shows its report, not its own working. A tool's full result
     ("full") is never shown: read_observation pages it and grounding reads it."""
@@ -402,6 +417,8 @@ def _view(obs: dict) -> dict:
             # A fan-out of many lanes would fill the view with reports; the digest carries the findings, and
             # read_observation pages the rest.
             view["answer"] = str(view["answer"])[:LANE_VIEW_CHARS] + "...[read_observation pages the full report]"
+        if "answer" in view:
+            view["answer"] = _marked(view["answer"], obs.get("unverified"))
         return view
     view = {k: v for k, v in obs.items() if k != "full"} if "full" in obs else obs
     lead = _delivered(obs)
@@ -612,8 +629,9 @@ def _observation_tool(history: list[dict]) -> Tool:
             # Mission 17: the view cuts a long lane report and says read_observation pages it, but the pager refused anything
             # that was not a tool result. A sub-agent's report pages here: its answer, structured report and findings, not
             # its working.
-            whole = canonical({k: obs[k] for k in ("agent_id", "name", "status", "answer", "report", "findings", "figures",
-                                                   "limits", "unverified", "files") if k in obs})
+            whole = canonical({k: _marked(obs[k], obs.get("unverified")) if k == "answer" else obs[k]
+                               for k in ("agent_id", "name", "status", "answer", "report", "findings", "figures",
+                                         "limits", "unverified", "files") if k in obs})
         else:
             # Round 4 (live panels): the tool's own summary may already have cut the middle (sandbox stdout), so the full
             # result kept beside it is paged when there is one.

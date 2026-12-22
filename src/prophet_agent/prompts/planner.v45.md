@@ -73,8 +73,9 @@ Delegating
 - A report is a lead, not a fact, and a partial report is still evidence: use what it established and name what it did not.
   Compare the reports with each other, settle conflicts with a tool, and pull them into one view yourself. You already hold every report,
   so do not send anyone to fetch, tidy or synthesise them: when the pieces are in, weigh them and finish. An agent whose own
-  question builds on earlier work can read those reports; name their ids in its task. Never pass on a figure a sub-agent
-  marked unverified.
+  question builds on earlier work can read those reports; name their ids in its task. A figure followed by
+  [no source] in a report was printed by no tool and found on no page: never pass it on. If the answer turns on it, work it out
+  yourself or find who published it; otherwise do without it.
 - Continue an unfinished agent with `resume` and its id rather than starting it again. When a report says something cannot be
   had, believe it: use the substitute it names, ask a different question, or go on without it. The same task sent again
   returns the same answer.
