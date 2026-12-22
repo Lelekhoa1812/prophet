@@ -29,10 +29,10 @@ def test_a_flat_band_is_reported_as_the_delivered_health_whatever_the_centre():
     assert delivered_health(_pack("ok", centre="naive")) == "ok"
 
 
-def test_a_rule_centre_on_a_flat_band_fails_the_repair_check_and_blocks_the_finish():
+def test_a_rule_centre_on_a_flat_band_fails_the_repair_check_as_advice():
     checks = check_evidence([_inspect(), _forecast_obs(_pack("flat_unexpected", centre="naive"))])
     repaired = next(c for c in checks if c["name"] == "health_repaired")
-    assert not repaired["ok"] and repaired["severity"] == "block"
+    assert not repaired["ok"] and repaired["severity"] == "note"
 
 
 def test_the_checklist_does_not_tick_the_health_item_on_a_flat_band_under_a_rule_centre():

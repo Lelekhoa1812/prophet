@@ -9,7 +9,7 @@ Measured on the real example series (see docs/prophet/GOAL.md): the daily CO2 re
 from 3,600 points but 0.25 ppm from 400 points, because 400 days hold about one annual cycle. A reader cannot tell
 those two cases apart from the chart, and neither could the planner.
 Logic: take the history's season from choose_season (the same season the backtest uses; the period falls back to
-dominant_period only when choose_season measures none), build the path that history would imply for the horizon from its average cycle, and compare
+dominant_period only when choose_season measures none and the phases of that period explain the history), build the path that history would imply for the horizon from its average cycle, and compare
 the forecast's shape with it. ``assess`` returns a verdict (ok, flat_expected, flat_unexpected, check), the evidence and
 the likely causes with what to try, so the planner can repair a bad forecast and the answer can say plainly when a flat
 line is the honest one.
@@ -20,7 +20,7 @@ from typing import Any
 
 import numpy as np
 
-from prophet_agent.forecast.season import choose_season
+from prophet_agent.forecast.season import ALPHA, THRESHOLD, _level_bar, _level_strength, choose_season
 from prophet_agent.sandbox.prophet_lib import _detrend, dominant_period   # one implementation, also used inside the sandbox
 
 MIN_POINTS = 24
@@ -78,7 +78,15 @@ def measured_period(history: Any, dates: Any = None) -> tuple[int | None, float]
     # choose_season measures no season here, so the backtest has none to agree with. The earlier reading is kept for this case
     # only, so a cycle outside choose_season's candidate lags (for example 30 or 200 steps) is still reported. This is the one
     # place the two readings can still differ; see docs/prophet/GOAL.md for the open decision.
-    return dominant_period(x)
+    # RETAIL (2026-12-23): any slowly wandering line has bumps in its level's autocorrelation. This reading gave a cycle to 28 in 100
+    # noisy random walks, and refused a good forecast for losing one. In a cycle, where a point sits in the period
+    # explains its level: 0.4 percent of the retail line's variance, against the bar a random walk of that length sets.
+    period, strength = dominant_period(x)
+    if period:
+        share = _level_strength(_detrend(x), period)
+        if share is None or share <= max(THRESHOLD, _level_bar(len(x), (period,), ALPHA)):
+            return None, 0.0
+    return period, strength
 
 
 def business_day_calendar(dates: Any) -> dict[str, Any] | None:

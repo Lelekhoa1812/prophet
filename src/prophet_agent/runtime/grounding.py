@@ -264,10 +264,20 @@ APPROX_TOLERANCE = 0.01
 _APPROX = re.compile(r"(?:~|\u2248|\b(?:about|around|roughly|approximately|approx\.?|nearly|almost|circa|near)\b)[\s\u00b1]*(?:[\w\u2013\-\s,.]{0,14}?)$", re.I)
 
 
-def _figures_in_context(text: str) -> list[tuple[str, bool]]:
-    """Each numeric token with whether the words just before it mark it as an approximation."""
+_AMOUNT_WORD = re.compile(r"[ \u00a0\u202f]?(thousand|million|billion|trillion|mln|mn)\b|(B)(?![A-Za-z])", re.I)
+_AMOUNT_SCALES = {"thousand": 1e3, "million": 1e6, "mln": 1e6, "mn": 1e6, "billion": 1e9, "b": 1e9, "trillion": 1e12}
+
+
+def _amount_scale(cleaned: str, end: int) -> float:
+    """The scale written as a word after the figure that ends at ``end`` ("278 million", "$10.5B"); 1 when there is none."""
+    m = _AMOUNT_WORD.match(cleaned, end)
+    return _AMOUNT_SCALES[(m.group(1) or m.group(2)).lower()] if m else 1.0
+
+
+def _figures_in_context(text: str) -> list[tuple[str, bool, float]]:
+    """Each numeric token, whether the words just before it mark it as an approximation, and the scale word after it."""
     cleaned = _cleaned(text)
-    return [(m.group().rstrip(","), bool(_APPROX.search(cleaned[max(0, m.start() - 30):m.start()])))
+    return [(m.group().rstrip(","), bool(_APPROX.search(cleaned[max(0, m.start() - 30):m.start()])), _amount_scale(cleaned, m.end()))
             for m in _NUM.finditer(cleaned)]
 
 
@@ -626,9 +636,13 @@ _ISO = re.compile(r"(?:1[6-9]|20)\d\d-[01]\d-[0-3]\d")
 def _evidence_pool(history: list, goal: str) -> list[float]:
     """Magnitudes of every figure the evidence and the goal print, and the length in years of the series reported."""
     pool = []
-    for t in figures(evidence_text(history, goal), references=False):
+    cleaned = _cleaned(evidence_text(history, goal), references=False)
+    for m in _NUM.finditer(cleaned):
+        t = m.group().rstrip(",")
         v, _, _ = _parse(t)
         pool.append(abs(v) * _scale_of(t))
+        if (word := _amount_scale(cleaned, m.end())) != 1.0:
+            pool.append(abs(v) * word)           # "$278 million" also holds 278,000,000
     return pool + _series_spans(history)
 
 
@@ -679,7 +693,7 @@ def unverified(answer: str, history: list, goal: str, today: str | None = None) 
     base_case = _base_case_probabilities(history)
     shifts = _scenario_shifts(history)
     band_edges = _band_edges(evidence_text(history, goal))
-    for token, approximate in _figures_in_context(answer):
+    for token, approximate, word in _figures_in_context(answer):
         if _YEAR.fullmatch(token):
             continue                  # a bare year such as 2026 names a period; a forecast period is not in the evidence
         value, decimals, pct = _parse(token)
@@ -689,6 +703,8 @@ def unverified(answer: str, history: list, goal: str, today: str | None = None) 
         # "27.9k" is a rounding of a printed 27,912: it claims 27,850 to 27,950, half a unit of its last digit at its own scale.
         if any(_near(v, value * scale, decimals, scale) for v in pool) or any(_near(v, c, decimals + 2) for v in pool for c in candidates):
             continue
+        if word != 1.0 and any(_near(v, value * word, decimals, word) for v in pool):
+            continue                  # "$278 million" against a printed "$278M", "$10.5 billion" against "$10,500.9 million"
         if scale != 1.0 and any(_near(v, value, decimals) for v in pool):
             continue                  # "5m" that is metres, not millions, and 5 is printed
         # A probability's complement is not a new measurement: round 20261130-213422 (AUUNEMP) wrote "probabilities sum to 0.61,
@@ -721,6 +737,38 @@ def unverified(answer: str, history: list, goal: str, today: str | None = None) 
         if cell["stated"] not in missing:
             missing.append(cell["stated"])
     return missing
+
+
+def agent_label(h: dict) -> str:
+    """What the writer calls a sub-agent: the name of its task, never its id."""
+    return " ".join(str(h.get("name") or h.get("task") or "a sub-task").split())[:60].strip(" .:;,")
+
+
+_RESEARCH_NAME = re.compile(r'our research on ["\u201c]([^"\u201d]+)["\u201d]', re.I)
+_RESEARCH_CITED = re.compile(r'[\[(][^\[\]()]*(?:our research on ["\u201c][^"\u201d]+["\u201d]|\ba\d+\b)[^\[\]()]*[\])]', re.I)
+
+
+def miscited(answer: str, history: list, goal: str, today: str | None = None) -> list[str]:
+    """Figures in a sentence or table row that names its research, and that neither this research nor the lead's own tools hold.
+
+    Motivation (NURSES, 2026-12-23): "35-40% report ... [our research on Staff survey]" was the lead's memory; that research had
+    found nothing. ``unverified`` looks for a figure anywhere in the evidence, and in a mission of 800 steps any 35 is somewhere.
+    Logic: a citation is a claim code can check. The cited reports count whole, their stated judgements included, because
+    the question here is only whether the source beside a figure is where it came from."""
+    agents = [h for h in history if isinstance(h, dict) and h.get("kind") == "subagent"]
+    own = [h for h in history if isinstance(h, dict) and h.get("kind") != "subagent"]
+    bad: list[str] = []
+    for unit in re.split(r"\n|(?<=[.;!?])\s+(?=[A-Z*\-\u2022])", answer or ""):
+        labels = {" ".join(n.split()).strip(" .:;,").lower() for n in _RESEARCH_NAME.findall(unit)}
+        ids = set(re.findall(r"(?<![\w./-])a\d+(?![\w/-])", unit))
+        cited = [h for h in agents if agent_label(h).lower() in labels or str(h.get("agent_id")) in ids]
+        if not cited:
+            continue
+        said = [{"kind": "ask_user", "answers": [h.get(k) for k in ("answer", "findings", "figures", "limits") if h.get(k)]} for h in cited]
+        text = re.sub(r"\[\d{1,3}\]", "", _RESEARCH_NAME.sub("", _RESEARCH_CITED.sub("", unit)))      # "[13] a26: ..." is a list marker
+        stated = figures(text)
+        bad += [t for t in unverified(text, [*cited, *said, *own], goal, today) if t in stated and t not in bad]
+    return bad
 
 
 _ISO_DATE = re.compile(r"\b(?:19|20)\d\d-[01]\d-[0-3]\d\b")
@@ -1768,7 +1816,7 @@ def source_bound_mismatches(answer: str, history: list) -> list[str]:
         # Addresses, code spans and dates name things; their digits are not figures ("ABS,LF,1.0.0", "2028-01-25/26").
         body = re.sub(r"https?://\S+|`[^`]*`|\b\d{4}-\d{2}-\d{2}(?:/\d{1,2})?\b", " ", line)
         body = _DOMAIN.sub(" ", body)
-        for token, _approx in _figures_in_context(body):
+        for token, _approx, _word in _figures_in_context(body):
             if _YEAR.fullmatch(token):
                 continue
             value, decimals, pct = _parse(token)

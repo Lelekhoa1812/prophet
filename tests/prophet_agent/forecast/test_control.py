@@ -32,7 +32,7 @@ def test_future_covariate_must_cover_history_plus_horizon_and_says_so():
     assert ok.future["promo"].shape == (55,)
     with pytest.raises(ValueError, match="needs exactly 55.*PLUS the horizon"):
         build_control({"future_covariates": {"promo": [0.0] * 50}}, n=50, horizon=5)
-    with pytest.raises(ValueError, match="needs exactly 50"):
+    with pytest.raises(ValueError, match=r"needs exactly 50.*send only their names, past_covariates: \['"):
         build_control({"past_covariates": {"price": [1.0] * 55}}, n=50, horizon=5)
 
 

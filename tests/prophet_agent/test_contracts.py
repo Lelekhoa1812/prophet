@@ -309,10 +309,10 @@ def test_mission_without_a_backtest_blocks_on_baseline_compared():
     assert [c["name"] for c in blocked] == ["baseline_compared"]
 
 
-def test_last_forecast_with_flat_unexpected_health_blocks():
+def test_last_forecast_with_flat_unexpected_health_is_advice_for_the_judge():
     history = [_inspect(), _tool("backtest_series", _backtest()), _forecast("flat_unexpected")]
     c = _by_name(check_evidence(history), "health_repaired")
-    assert c["ok"] is False and c["severity"] == "block"
+    assert c["ok"] is False and c["severity"] == "note"
 
 
 def test_a_later_ok_forecast_clears_an_earlier_flat_unexpected_health():

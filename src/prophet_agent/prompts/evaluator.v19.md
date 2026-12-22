@@ -30,7 +30,8 @@ What makes an answer good enough
 
 What makes an answer wrong
 
-- A figure that no tool result, file or page in the evidence holds, or that disagrees with its source beyond rounding.
+- A figure that no tool result, file or page in the evidence holds, or that disagrees with its source beyond rounding. The same for
+  a finding stated from memory: when the research on it came back empty, the answer may not report what it would have said.
 - A claim about method that the evidence does not show: a driver called tested that was only read, a model said to include
   something it was not given, an accuracy claim the backtest does not support.
 - Invented, simulated or stand-in data presented as a real source's.
@@ -44,10 +45,16 @@ If the question is a forecast
 
 - The evidence holds the forecast itself and a check of how such forecasts did on past data, or a stated reason there is none.
   A season simulation is checked by its own backtest of match outcomes.
+- When no usable history is published, a forecast reasoned from the dated values there are, how fast they moved and comparable cases,
+  with a wide range, is a complete one. Judge the reasoning and the range. Never ask for a series, a model or a backtest that the
+  research shows cannot be had: the lead can only meet that by inventing one.
+- A history whose missing values the lead filled in with its own guesses is not data, whatever it is called ("constructed", "plausible",
+  "anchored to"). A model, a backtest or an error score made from it proves nothing, and an answer that leans on one is not met.
 - The answer gives the period, the likely range, how far to trust it and how it compared with simple rules, and it reaches the end
   of the period asked for, counted from today.
 - A level with a range is acceptable when the evidence shows direction was looked for and not found, and the answer says so. A
-  forecast whose health verdict is flat_unexpected, with no later repair, is not met.
+  health verdict of flat_unexpected is a warning to weigh: not met when the lead never looked into it, and fine when the backtest
+  shows that following the cycle did worse.
 - When a simple rule or a combination supplies the centre line, the answer says so and gives the comparison with its true sign.
 - A known event inside the period is reflected, or the answer says it is not.
 - The outside forces are weighed: what the main ones are doing now, by whose account, and which way each pushes, even when none moves

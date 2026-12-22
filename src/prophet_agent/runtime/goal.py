@@ -2419,7 +2419,7 @@ def _agents_by_name(text: str, history: list[dict]) -> str:
     names: dict[str, str] = {}
     for h in history:
         if h.get("kind") == "subagent" and h.get("agent_id"):
-            names[str(h["agent_id"])] = " ".join(str(h.get("name") or h.get("task") or "a sub-task").split())[:60].strip(" .:;,")
+            names[str(h["agent_id"])] = grounding.agent_label(h)
     if not names:
         return text
     ids = "|".join(sorted(map(re.escape, names), key=len, reverse=True))
@@ -2477,7 +2477,8 @@ def _rounds_note(rounds: int, draft_due: bool) -> str:
                 "for a question whose answer would change yours and that has not been searched already.")
     return (f"Researchers have been out {rounds} times since the last draft, so the next step is the draft. Use what their reports "
             "established. You can still look something up, run code or make the forecast yourself first. Then finish with your best "
-            "answer: a range as wide as thin evidence deserves, and what is missing. It will be judged, and researchers can go "
+            "answer: a range as wide as thin evidence deserves, and what is missing. Write from the evidence, not from memory: what "
+            "the research did not find is a gap to name, not a blank to fill. It will be judged, and researchers can go "
             "out again for what the judge finds missing.")
 
 
@@ -2696,8 +2697,8 @@ def _usable_questions(verdict: dict, goal: str = "") -> list[dict] | None:
 
 
 def _missing_figures_text(bad: list[str]) -> str:
-    return (f"The draft answer states figures that no tool output printed: {', '.join(bad)}. Either compute them with a "
-            "tool and print the exact numbers, or remove them. Do not restate them without a source. A probability or weight that "
+    return (f"The draft answer states figures that no tool output printed, or that the research cited beside them does not hold: "
+            f"{', '.join(bad)}. Compute them with a tool and print the exact numbers, name the source that does hold them, or remove them. Do not restate them without a source. A probability or weight that "
             "is your own judgement is stated in words with its reason, or computed from base rates you found.")
 
 
@@ -2739,6 +2740,14 @@ def _prewrite(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, history: list[d
     return _without_unverified(ctx, brain, f"precomposefix:{tag}:{i}", goal, history, memo, context, prewritten, today)
 
 
+def _untraced(ctx: Ctx, text: str, history: list[dict], goal: str, today: str | None) -> list[str]:
+    """Figures no evidence holds and, in the lead's answer, figures the research cited beside them does not hold."""
+    bad = unverified(text, history, goal, today)
+    if getattr(ctx, "cited_figures", False):
+        bad += [t for t in grounding.miscited(text, history, goal, today) if t not in bad]
+    return bad
+
+
 def _without_unverified(ctx: Ctx, brain: Any, step: str, goal: str, history: list[dict], memo: Memo, context: str,
                         text: str | None, today: str | None) -> str | None:
     """``text`` rewritten once without the figures no call printed, told which they are; ``text`` itself when none or the
@@ -2746,7 +2755,7 @@ def _without_unverified(ctx: Ctx, brain: Any, step: str, goal: str, history: lis
 
     Round 20261211-222220 (GOLD ddd83c1e): the pre-written answers had "106.2" and "694" taken out, then the write-up after the
     refused finishes was composed afresh from the evaluator's draft and put both back."""
-    bad = unverified(text, history, goal, today) if text and text.strip() else []
+    bad = _untraced(ctx, text, history, goal, today) if text and text.strip() else []
     if bad:
         fixed = _compose(ctx, brain, step, goal, history, memo, context, text, bad=bad)
         if fixed and fixed.strip():
@@ -4711,9 +4720,11 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 recorded["research_plan"] = True        # a mission stored without it replays without the step
             if cfg.reader_review:
                 recorded["reader_review"] = True
+            recorded["cited_figures"] = True            # a mission stored without it keeps the check it was judged by
             return recorded
         stored = ctx.step("contracts", record)
         cfg = replace(cfg, collaboration=bool(isinstance(stored, dict) and stored.get("collaboration_version")))
+        ctx.cited_figures = bool(isinstance(stored, dict) and stored.get("cited_figures"))
         cfg = replace(cfg, orchestrate=bool(isinstance(stored, dict) and stored.get("orchestrate")),
                       reader_review=bool(isinstance(stored, dict) and stored.get("reader_review")))
         if cfg.collaboration:
@@ -5111,7 +5122,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 # an uncited cause out (and make the other fixes stored data alone gives) when the rewrite kept it; this path
                 # stopped after one rewrite, so the answer left blocked on a phrase the harness can remove. Same fixes here.
                 text, claims = _mechanical_pass(text, history, claims, goal)
-                bad = unverified(text, history, goal, run_today)
+                bad = _untraced(ctx, text, history, goal, run_today)
                 if bad:
                     repaired = _compose(ctx, brain, f"repairstall:{tag}:{i}", goal, history, memo, context, text, bad)
                     if repaired is not None and repaired.strip():
@@ -5360,7 +5371,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 # figure check (the computed table carries every club's figures), not after a round of gathering.
                 answer = league_table.strip_team_tables(answer, history)
             answer = grounding.fix_rounded_figures(answer, history, goal, run_today)
-            bad = unverified(answer, history, goal, run_today)
+            bad = _untraced(ctx, answer, history, goal, run_today)
             if bad and _corrections(history) < MAX_CORRECTIONS and not last and not out_of_calls and not cfg.finish_now:
                 # Gather before repairing: the figure may simply be an output the analysis has not printed yet. The
                 # planner is told which figures lack a source, and the answer is judged again after it works.
@@ -5385,7 +5396,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 # check below blocked the answer on it. Sentences that follow from stored results are added again.
                 answer = contracts.finishing_sentences(answer, history)
                 answer = grounding.fix_rounded_figures(answer, history, goal, run_today)
-                bad = unverified(answer, history, goal, run_today)
+                bad = _untraced(ctx, answer, history, goal, run_today)
             if pre_repair is not None and answer != pre_repair and cfg.depth == 0:
                 # The claims above were checked on the text before the repair. The rewrite may have changed a claim the stored
                 # output supports (a cycle, a benchmark), so the claims are checked again on the text that will be returned.

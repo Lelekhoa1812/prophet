@@ -15,12 +15,12 @@ from prophet_agent.runtime.runner import Runtime, Tool
 from prophet_agent.runtime.store import Store
 
 RUNTIME = Path(contracts.__file__).parent
-FACTS = ("forecast_finite", "deliverable_exists", "health_repaired", "baseline_compared", "answer_ranges_match_pack",
+FACTS = ("forecast_finite", "deliverable_exists", "baseline_compared", "answer_ranges_match_pack",
          "newest_level_used", "grain_matches_request", "answer_current_rate", "answer_real_series", "league_chances_match_sim",
          "release_figures_match_calendar", "risk_readings_match")
 
 
-@pytest.mark.parametrize("name", ["series_column_matches_goal", "market_stated", "answer_metric_named",
+@pytest.mark.parametrize("name", ["health_repaired", "series_column_matches_goal", "market_stated", "answer_metric_named",
                                   "analysis_ledger", "scenario_depth", "market_probability_traced"])
 def test_a_check_on_wording_coverage_or_counts_never_blocks(name):
     c = contracts._check(name, False, "missing")

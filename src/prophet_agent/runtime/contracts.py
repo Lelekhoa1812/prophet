@@ -42,6 +42,8 @@ INSPECTION_TOOLS = ("sandbox_python", "inspect_data")
 # wording, topic coverage, counts or process; when one fails it becomes a note the evaluator weighs (goal.advice_block). This is
 # the one place that decides it, whatever severity the check itself asks for.
 ADVISORY_CHECKS = frozenset({
+    "health_repaired",        # RETAIL 2026-12-23: a judgement of shape vetoed the rule that had won the backtest
+   
     "analysis_ledger", "answer_average_range", "answer_benchmark_matches", "answer_blend_described_right", "answer_causes_cited",
     "answer_centre_named_right", "answer_cycle_matches_health", "answer_flat_claim_after_tilt", "answer_level_not_summed",
     "answer_level_sentence", "answer_metric_named", "answer_scan_consistent", "answer_shift_count_matches",

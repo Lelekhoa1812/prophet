@@ -36,7 +36,7 @@ def _check(checks, name):
 def test_a_healthy_timesfm_run_after_a_flat_pack_does_not_clear_the_gate():
     checks = contracts.check_evidence([_pack("flat_unexpected"), _timesfm("ok", period=7)])
     gate = _check(checks, "health_repaired")
-    assert gate["ok"] is False and gate["severity"] == "block"
+    assert gate["ok"] is False and gate["severity"] == "note"
 
 
 def test_a_pack_rebuilt_on_a_healthy_forecast_clears_the_gate():

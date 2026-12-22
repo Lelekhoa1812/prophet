@@ -155,7 +155,10 @@ def _covariates(raw: Any, pool: dict[str, Any], want: int, kind: str) -> dict[st
             raise ValueError(f"{kind} covariate {name!r} must be a flat list of finite numbers (fill gaps first)")
         if len(a) != want:
             extra = " (the history PLUS the horizon: append the values for the periods being forecast)" if kind == "future" else ""
-            raise ValueError(f"{kind} covariate {name!r} has {len(a)} values; it needs exactly {want}{extra}")
+            # HOUSING (2026-12-23): nine turns went on retyping 212 values as [4.35] after this refusal named only the length.
+            raise ValueError(f"{kind} covariate {name!r} has {len(a)} values; it needs exactly {want}{extra}. To use drivers from a "
+                             f"file, do not type values: save them under 'covariates' beside the series and send only their names, "
+                             f"{kind}_covariates: [{str(name)!r}], with source naming that file. Or leave the driver out.")
         out[str(name)] = a
     return out
 
