@@ -19,7 +19,7 @@ def _benchmark(checks):
 def test_a_benchmark_claim_naming_a_rule_absent_from_the_backtest_blocks():
     models = {"mean_last_season": {"mase": 0.8}, "timesfm": {"mase": 0.9}}          # no naive
     bad = _benchmark(contracts.check_answer("Naive is the appropriate benchmark for this series.", [_backtest(models)]))
-    assert len(bad) == 1 and bad[0]["ok"] is False and bad[0]["severity"] == "block"
+    assert len(bad) == 1 and bad[0]["ok"] is False and bad[0]["severity"] == "note"
     assert "naive" in bad[0]["detail"].lower()
 
 

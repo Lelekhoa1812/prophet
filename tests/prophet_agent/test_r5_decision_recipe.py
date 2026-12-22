@@ -75,7 +75,7 @@ def test_the_open_ledger_item_gives_the_decide_cell_for_the_scan(tmp_path):
              "result": {"run_id": SCAN_RUN, "outputs": ["out/scan.json (10 bytes)"]}}]
     item = next(i for i in contracts.progress(hist, run_root=tmp_path) if i["item"].startswith("analysis ledger"))
     d = item["detail"]
-    assert item["status"] == "todo" and d.startswith("0 of")
+    assert item["status"] == "optional" and d.startswith("0 of")
     assert d.index("calendar.closed_days") < d.index("values.negative") < d.index("seasonality.strength")
     assert "led.decide('values.negative'" in d and SCAN_RUN in d and "only saved decisions" in d
 

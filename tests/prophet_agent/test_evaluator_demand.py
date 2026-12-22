@@ -63,7 +63,7 @@ def test_a_figure_written_before_its_label_is_not_the_previous_labels_price():
 def test_a_finding_kind_that_names_a_known_kind_is_read_as_it():
     from prophet_agent.tools import fundamentals_tool as ft
     base = {"family": "risk", "signal": "NFCI recession probability 10.9%", "direction": "down", "evidence": "recession_probability step 5"}
-    out = ft._findings([{**base, "kind": "model"}, {**base, "kind": "measured"}, {**base, "kind": "market"}], "equity_index")
+    out = ft._findings([{**base, "kind": "model"}, {**base, "kind": "measured"}, {**base, "kind": "market"}])
     assert [f["kind"] for f in out] == ["researched", "tested", "benchmark"]
     import pytest
     with pytest.raises(ValueError):

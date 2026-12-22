@@ -3305,6 +3305,11 @@ def _stalled(history: list[dict], window: int) -> bool:
     return window >= 3 and len(set(last)) == 2 and all(last[k] == last[k - 2] for k in range(2, len(last)))
 
 
+# Mission GOLD (2026-12-22): the evaluator accepted the answer, a check sent it back for one fault, and the evaluator, not told it had
+# accepted the rest, then refused five times on demands of its own. The answer that left was worse than the one accepted.
+ACCEPTED_NOTE = (" The evaluator accepted the answer apart from this, so change only what this fault needs and keep the rest.")
+
+
 def _may_block_again(history: list[dict], blocked: list[dict]) -> bool:
     """Another repair round for a blocked answer while the failing checks keep changing, at most MAX_CONTRACT_BLOCKS."""
     earlier = [tuple(sorted(h["contract"])) for h in history if h.get("kind") == "evaluation" and h.get("contract")]
@@ -4942,9 +4947,13 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         if plan["action"] == "finish" and cfg.depth == 0 and not _stored_health_verdict(history):
             from prophet_agent.runtime import league_table
             season = bool(league_table.table_markdown(history))
-        if plan["action"] == "finish" and cfg.depth == 0 and (_stored_health_verdict(history) or season):
-            draft = (_answer_channel(history).split(": ", 1)[-1].strip() if not season
-                     else str(plan.get("rationale") or "").strip() or "The season simulation is complete.")
+        # 2026-12-22: only a forecast was written first, so an election, policy or social question was judged on the rationale and
+        # its answer was written after the verdict, unread. Every finish of the lead that has evidence is now written, then judged.
+        forecast = bool(_stored_health_verdict(history)) and not season
+        if plan["action"] == "finish" and cfg.depth == 0 and (forecast or season or _own_progress(history) > 0
+                                                             or any(h.get("kind") == "subagent" for h in history)):
+            draft = (_answer_channel(history).split(": ", 1)[-1].strip() if forecast
+                     else str(plan.get("rationale") or "").strip() or "The work is complete.")
             prewritten = _prewrite(ctx, brain, tag, i, goal, history, memo, context, draft, run_today)
             if prewritten and prewritten.strip():
                 settled_map, notes = judge_facts(prewritten, history, goal, run_today, pages=_web_evidence(ctx))
@@ -5058,13 +5067,13 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 history.append({"kind": "evaluation", "verdict": "not_met", "contract": [c["name"] for c in blocked],
                                 "missing": "A required check failed on the evidence: " + contracts.summarise(blocked)
                                 + f". Fix the cause with a tool call before finishing. A repair allowance of {REPAIR_CALLS} "
-                                "tool calls was granted for this fix only." + _market_hint(history)})
+                                "tool calls was granted for this fix only." + ACCEPTED_NOTE + _market_hint(history)})
                 continue
             if blocked and _may_block_again(history, blocked) and not last and not out_of_calls and not cfg.finish_now:
                 contract_blocks += 1
                 history.append({"kind": "evaluation", "verdict": "not_met", "contract": [c["name"] for c in blocked],
                                 "missing": "A required check failed on the evidence: " + contracts.summarise(blocked)
-                                + ". Fix the cause with a tool call before finishing." + _market_hint(history)})
+                                + ". Fix the cause with a tool call before finishing." + ACCEPTED_NOTE + _market_hint(history)})
                 continue
             if (blocked and (last or out_of_calls) and cfg.depth == 0 and not cfg.finish_now
                     and _may_block_again(history, blocked)):

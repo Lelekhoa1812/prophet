@@ -21,9 +21,11 @@ def test_scenarios_traced_is_run_on_the_gap_answer_path():
     assert "scenarios_traced" in goal.ANSWER_SCOPED
 
 
-def test_a_gap_answer_with_unlabelled_judgement_scenarios_is_flagged():
-    claims = goal._gap_answer_claims("The rate is 4.1% and the hike is 25% likely.", _scenario_history(), "")
-    assert "scenarios_traced" in [c["name"] for c in claims]
+def test_a_gap_answer_with_unlabelled_judgement_scenarios_is_noted_not_refused():
+    text = "The rate is 4.1% and the hike is 25% likely."
+    assert "scenarios_traced" not in [c["name"] for c in goal._gap_answer_claims(text, _scenario_history(), "")]
+    noted = [c for c in goal.prediction_quality.prediction_checks(_scenario_history(), "", text) if not c["ok"]]
+    assert "scenarios_traced" in [c["name"] for c in noted if c["severity"] == "note"]
 
 
 def test_a_gap_answer_that_labels_the_judgement_is_not_flagged_for_the_label():

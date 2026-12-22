@@ -40,7 +40,7 @@ REASON = "the health check verdict is check, not ok"
 
 def test_a_total_stated_when_the_pack_withheld_it_blocks():
     c = _named(contracts.check_answer("Total forecast: 707,188 units over 14 days.", [_pack(REASON)]))
-    assert len(c) == 1 and not c[0]["ok"] and c[0]["severity"] == "block"
+    assert len(c) == 1 and not c[0]["ok"] and c[0]["severity"] == "note"
     assert "check, not ok" in c[0]["detail"]
 
 
@@ -52,7 +52,7 @@ def test_a_sentence_that_explains_the_withheld_total_is_not_a_total_claim():
 
 def test_no_total_and_no_reason_is_a_warning():
     c = _named(contracts.check_answer("Daily values are in the table.", [_pack(REASON)]))
-    assert len(c) == 1 and not c[0]["ok"] and c[0]["severity"] == "warn"
+    assert len(c) == 1 and not c[0]["ok"] and c[0]["severity"] == "note"
 
 
 def test_the_accuracy_paragraph_does_not_state_a_withheld_total():
@@ -82,7 +82,7 @@ def test_the_level_sentence_is_required_only_for_flat_expected():
     missing = "The range is wide."
     said = "The centre line is a level because the history shows no repeating pattern."
     blocked = _named(contracts.check_answer(missing, [_forecast("flat_expected")]), "answer_level_sentence")
-    assert blocked and not blocked[0]["ok"] and blocked[0]["severity"] == "block"
+    assert blocked and not blocked[0]["ok"] and blocked[0]["severity"] == "note"
     ok = _named(contracts.check_answer(said, [_forecast("flat_expected")]), "answer_level_sentence")
     assert ok and ok[0]["ok"]
     assert _named(contracts.check_answer(missing, [_forecast("check")]), "answer_level_sentence") == []
@@ -134,8 +134,8 @@ def test_a_panel_blocks_only_a_total_for_an_entity_whose_total_was_withheld():
     hist = [_panel(withheld_for=("South",))]
     ok = _named(contracts.check_answer("North total: 1,200 units.", hist))
     bad = _named(contracts.check_answer("South total: 900 units.", hist))
-    assert ok and ok[0]["severity"] == "warn"             # no South total, but no reason either
-    assert bad and not bad[0]["ok"] and bad[0]["severity"] == "block"
+    assert ok and ok[0]["severity"] == "note"             # no South total, but no reason either
+    assert bad and not bad[0]["ok"] and bad[0]["severity"] == "note"
 
 
 def test_the_newest_pack_decides():
@@ -147,9 +147,11 @@ def test_the_newest_pack_decides():
 class Brain:
     def __init__(self, plans, evals, writes):
         self.plans, self.evals, self.writes = list(plans), list(evals), list(writes)
-        self.prompts = []
+        self.prompts, self.judged = [], []
 
     def decide(self, messages, schema, name):
+        if name == "eval":
+            self.judged.append(messages[-1]["content"])
         return (self.plans if name == "plan" else self.evals).pop(0)
 
     def write(self, messages):
@@ -177,20 +179,11 @@ def store(tmp_path):
     s.close()
 
 
-def test_a_wrong_benchmark_claim_is_rewritten_once_and_then_passes(store):
-    brain, out = _run(store, ["Naive is the appropriate benchmark.", "mean_last_season is the appropriate benchmark."])
+def test_a_benchmark_claim_the_backtest_disagrees_with_reaches_the_evaluator_as_a_note(store):
+    """Since 2026-12-22 a rule that reads wording advises the evaluator, who decides; it no longer rewrites or refuses."""
+    brain, out = _run(store, ["Naive is the appropriate benchmark."])
     assert out["result"]["status"] == "met", out["result"].get("reason")
-    assert out["result"]["answer"] == "mean_last_season is the appropriate benchmark."
-    assert "disagree with the stored analysis output" in brain.prompts[1]
-    assert "answer_benchmark_matches" in brain.prompts[1]
-
-
-def test_a_claim_still_wrong_after_the_rewrite_leaves_partial(store):
-    # Round 10: the composer rewrites a blocked claim up to twice (CLAIM_REWRITES), so both rewrites keep the claim here.
-    _, out = _run(store, ["Naive is the appropriate benchmark.", "Naive is still the appropriate benchmark.",
-                          "Naive remains the appropriate benchmark."])
-    assert out["result"]["status"] == "partial"
-    assert out["result"]["contract_failures"] == ["answer_benchmark_matches"]
+    assert "mean_last_season" in brain.judged[0] and "advice" in brain.judged[0].lower()
 
 
 # ---------------------------------------------------------------- false positives found by replaying 169 stored live answers
@@ -256,7 +249,7 @@ def _single_pack():
 def test_the_together_bound_given_as_the_range_blocks_and_names_the_measured_range():
     c = _named(contracts.check_answer("Expect 60 units, with an 80% range of 48 to 72.", _single_pack()),
                "answer_total_range_named")
-    assert len(c) == 1 and not c[0]["ok"] and c[0]["severity"] == "block"
+    assert len(c) == 1 and not c[0]["ok"] and c[0]["severity"] == "note"
     assert "misses the same way at once" in c[0]["detail"] and "the measured 80% range is" in c[0]["detail"]
 
 
@@ -288,7 +281,7 @@ def test_an_average_goal_needs_the_averages_measured_range():
     mr = contracts.measured_total_range(hist)
     day_band = "Next month's average: 10 per unit (80% range: 8 to 12 by month-end)."
     c = _named(contracts.check_answer(day_band, hist, goal=AVG_GOAL), "answer_average_range")
-    assert len(c) == 1 and not c[0]["ok"] and c[0]["severity"] == "block" and f"{mr['mean_q10']:,.2f}" in c[0]["detail"]
+    assert len(c) == 1 and not c[0]["ok"] and c[0]["severity"] == "note" and f"{mr['mean_q10']:,.2f}" in c[0]["detail"]
     good = f"Next month's average: 10 per unit, 80% range {mr['mean_q10']:.2f} to {mr['mean_q90']:.2f}."
     assert _named(contracts.check_answer(good, hist, goal=AVG_GOAL), "answer_average_range")[0]["ok"]
     assert _named(contracts.check_answer(day_band, hist, goal="Forecast next month."), "answer_average_range") == []

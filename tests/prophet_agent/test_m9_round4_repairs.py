@@ -135,11 +135,12 @@ def test_refusal_names_the_downloaded_address(tmp_path, monkeypatch):
     assert len(series_io.resolve_series({"source": {"run_id": run_id, "file": "out/series.json"}})[0][1]) == 3
     kept = series_io.series_provenance({"source": {"run_id": run_id, "file": "out/series.json"}})
     assert kept == {"origin": "retrieved", "source_name": "ABS", "sources": [{"id": "S1", "url": url}], "traced": True}
-    # A claim with no origin is still refused, and the refusal names the address.
+    # Since 2026-12-22 a file whose bytes match a download needs no particular wording: the download is its source.
     (run / "out" / "series.json").write_text(json.dumps({"series": [4.1, 4.2, 4.3],
                                                          "provenance": {"source_name": "ABS", "sources": []}}))
-    with pytest.raises(ValueError, match=r"abs_sdmx\.csv came from https://data\.api\.abs\.gov\.au"):
-        series_io.resolve_series({"source": {"run_id": run_id, "file": "out/series.json"}})
+    assert len(series_io.resolve_series({"source": {"run_id": run_id, "file": "out/series.json"}})[0][1]) == 3
+    traced = series_io.series_provenance({"source": {"run_id": run_id, "file": "out/series.json"}})
+    assert traced["origin"] == "retrieved" and traced["sources"][0]["url"] == url
 
 
 # NVDA: "the next 2 months" on a trading-day series ran 40 steps to 26 January and was blocked as 60.9 periods.

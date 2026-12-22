@@ -39,8 +39,9 @@ ANSWER = "The series has a 6-step cycle, and sales reached 999 units."
 
 def test_a_repair_that_breaks_a_checked_claim_is_not_returned_as_met(store, cycle_check):
     # The first write is the composed answer (figure 999 is not in the evidence); the second is the repair, which now says 2.
+    # The claim check then sends it back for up to two rewrites, and both keep the wrong cycle.
     brain = WritingBrain(plans=[call("cycle_probe"), finish()], evals=[met(ANSWER)],
-                         writes=[ANSWER, "The series has a 2-step cycle."])
+                         writes=[ANSWER, *["The series has a 2-step cycle."] * 3])
     program = goal_program("cycle", {"cycle_probe": _tool("cycle_probe", lambda args, key: RESULT)}, brain,
                            GoalConfig(max_iterations=6, tool_budget=1))
     _, out = run(store, program)

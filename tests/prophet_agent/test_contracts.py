@@ -323,7 +323,7 @@ def test_a_later_ok_forecast_clears_an_earlier_flat_unexpected_health():
 def test_forecast_before_any_data_inspection_blocks_on_data_inspected():
     history = [_tool("backtest_series", _backtest()), _forecast(), _inspect()]
     c = _by_name(check_evidence(history), "data_inspected")
-    assert c["ok"] is False and c["severity"] == "block"
+    assert c["ok"] is False and c["severity"] == "note"
 
 
 def test_failed_inspection_does_not_count_as_data_inspected():
@@ -409,7 +409,7 @@ def test_check_evidence_never_raises_on_garbage(history, tmp_path):
     assert isinstance(checks, list)
     for c in checks:
         assert set(c) == {"name", "ok", "severity", "detail"}
-        assert isinstance(c["ok"], bool) and c["severity"] in ("block", "warn")
+        assert isinstance(c["ok"], bool) and c["severity"] in ("block", "warn", "note")
     assert isinstance(summarise(checks), str)
     json.dumps(checks)
 
@@ -421,16 +421,21 @@ def test_error_only_history_blocks_nothing_but_reports_no_forecast():
     assert _by_name(checks, "forecast_exists")["ok"] is False
 
 
-def test_a_forecast_with_no_analysis_ledger_blocks_when_the_sandbox_folder_is_known(tmp_path):
+def noted(checks):
+    """The failed checks the evaluator is given as advice."""
+    return [c["name"] for c in checks if not c["ok"] and c["severity"] == "note"]
+
+
+def test_a_forecast_with_no_analysis_ledger_is_noted_when_the_sandbox_folder_is_known(tmp_path):
     _write_pack(tmp_path)
-    blocked = blocking(check_evidence(_good_history(), run_root=tmp_path))
-    assert [c["name"] for c in blocked] == ["analysis_ledger"]
+    checks = check_evidence(_good_history(), run_root=tmp_path)
+    assert blocking(checks) == [] and noted(checks) == ["analysis_ledger"]
 
 
-def test_a_ledger_with_too_few_stages_blocks_and_one_with_enough_passes(tmp_path):
+def test_a_ledger_with_too_few_stages_is_noted_and_one_with_enough_passes(tmp_path):
     _write_pack(tmp_path)
     _write_ledger(tmp_path, stages=("time index", "coverage", "coverage"))
-    assert [c["name"] for c in blocking(check_evidence(_good_history(), run_root=tmp_path))] == ["analysis_ledger"]
+    assert noted(check_evidence(_good_history(), run_root=tmp_path)) == ["analysis_ledger"]
     _write_ledger(tmp_path)
     assert blocking(check_evidence(_good_history(), run_root=tmp_path)) == []
 
@@ -441,7 +446,7 @@ def test_ledger_entries_without_a_decision_do_not_count(tmp_path):
     folder = tmp_path / "insp1" / "out"
     folder.mkdir(parents=True)
     (folder / "ledger.json").write_text(_json.dumps([{"stage": f"s{i}", "finding": "x", "decision": ""} for i in range(6)]))
-    assert [c["name"] for c in blocking(check_evidence(_good_history(), run_root=tmp_path))] == ["analysis_ledger"]
+    assert noted(check_evidence(_good_history(), run_root=tmp_path)) == ["analysis_ledger"]
 
 
 def test_a_ledger_saved_by_a_step_that_failed_later_in_the_cell_still_counts(tmp_path):
@@ -464,7 +469,7 @@ def test_a_hand_tuned_forecast_needs_a_control_lab_result_first():
     assert check_controls([], {"values": HISTORY}) is None, "the default needs no lab"
     assert check_controls([], {"values": HISTORY, "znorm": False}) is None
     missing = check_controls([], tuned)
-    assert missing["name"] == "controls_tested" and not missing["ok"] and missing["severity"] == "block"
+    assert missing["name"] == "controls_tested" and not missing["ok"] and missing["severity"] == "note"
     # Audit item 18: a lab counts only when it measured this forecast: same horizon and length, and the treatment in its table.
     lab = {"horizon": 10, "points": 120, "table": [{"name": "default"}, {"name": "znorm"}],
            "recommended": {"candidate": "znorm"}}
@@ -474,7 +479,7 @@ def test_a_hand_tuned_forecast_needs_a_control_lab_result_first():
     default_lab = {"horizon": 10, "points": 120, "table": [{"name": "default"}, {"name": "znorm"}],
                    "recommended": "keep the default"}
     default = check_controls([_lab_obs("control_lab", default_lab)], tuned, record)
-    assert not default["ok"] and default["severity"] == "warn"
+    assert not default["ok"] and default["severity"] == "note"
     assert check_controls([], {"future_covariates": ["holidays"]}) is None, "drivers are inputs, not tuning"
 
 
@@ -485,7 +490,7 @@ def test_a_control_lab_that_measured_another_series_or_horizon_does_not_vouch_fo
     record = {"config": {"horizon": 10, "history_points": 120}}
     other_horizon = {"horizon": 30, "points": 120, "table": table, "recommended": {"candidate": "znorm"}}
     check = check_controls([_lab_obs("control_lab", other_horizon)], tuned, record)
-    assert not check["ok"] and check["severity"] == "block" and "did not test this forecast" in check["detail"]
+    assert not check["ok"] and check["severity"] == "note" and "did not test this forecast" in check["detail"]
     other_series = {"horizon": 10, "points": 400, "table": table, "recommended": {"candidate": "znorm"}}
     assert not check_controls([_lab_obs("control_lab", other_series)], tuned, record)["ok"]
 
@@ -497,7 +502,7 @@ def test_the_treatment_must_appear_in_the_labs_own_table():
     skipped = {"horizon": 10, "points": 120, "table": [{"name": "default"}, {"name": "ctx_4h"}],
                "recommended": "keep the default"}
     check = check_controls([_lab_obs("control_lab", skipped)], tuned, record)
-    assert not check["ok"] and check["severity"] == "block" and "did not measure znorm" in check["detail"]
+    assert not check["ok"] and check["severity"] == "note" and "did not measure znorm" in check["detail"]
 
 
 def test_a_lab_that_recommends_a_different_treatment_warns():
@@ -507,7 +512,7 @@ def test_a_lab_that_recommends_a_different_treatment_warns():
     lab = {"horizon": 10, "points": 120, "table": [{"name": "znorm"}, {"name": "symmetric_averaging"}],
            "recommended": {"candidate": "symmetric_averaging"}}
     check = check_controls([_lab_obs("control_lab", lab)], tuned, record)
-    assert not check["ok"] and check["severity"] == "warn" and "symmetric_averaging" in check["detail"]
+    assert not check["ok"] and check["severity"] == "note" and "symmetric_averaging" in check["detail"]
 
 
 

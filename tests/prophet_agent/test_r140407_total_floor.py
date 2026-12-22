@@ -28,7 +28,7 @@ def test_a_total_of_another_quantity_below_the_forecast_is_not_a_horizon_total()
 
 def test_a_horizon_total_of_the_price_still_blocks():
     c = _check("The total over the 12 months is $49,200 per troy ounce.", _pack())
-    assert len(c) == 1 and not c[0]["ok"] and c[0]["severity"] == "block"
+    assert len(c) == 1 and not c[0]["ok"] and c[0]["severity"] == "note"
 
 
 def test_a_total_at_the_forecast_scale_still_blocks():

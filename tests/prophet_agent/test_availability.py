@@ -111,7 +111,7 @@ def test_a_scenario_labelled_judgement_cannot_cite_a_market_price_as_its_evidenc
     bad = {"name": "Fed holds higher for longer", "probability": 0.3, "probability_source": "judgement",
            "evidence": "fed-funds futures price a hold"}
     out = pq.check_scenario_label_consistent(sc(bad))
-    assert out["ok"] is False and out["severity"] == "warn" and "Fed holds" in out["detail"]
+    assert out["ok"] is False and out["severity"] == "note" and "Fed holds" in out["detail"]
     fine = {**bad, "evidence": "my judgement, not market pricing"}
     assert pq.check_scenario_label_consistent(sc(fine))["ok"] is True
     assert pq.check_scenario_label_consistent(sc({**bad, "probability_source": "market"}))["ok"] is True

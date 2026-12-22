@@ -61,12 +61,12 @@ def _panel_pack(rules):
     return [{"kind": "tool", "tool": "forecast_report", "args": {}, "result": {"n_series": len(rules), "series": series}}]
 
 
-def test_the_pooled_blend_called_a_per_client_blend_is_blocked():
+def test_the_pooled_blend_called_a_per_client_blend_is_noted():
     history = _panel_pack(["global_blend"] * 3)
     text = "The global blend (TimesFM combined with the best simple rule per client) is the centre line for the next 7 days."
     c = contracts._blend_misdescribed(text, history)
     assert c is not None and c["ok"] is False and c["name"] == "answer_blend_described_right"
-    assert any(x["name"] == "answer_blend_described_right" for x in contracts.blocking(contracts.check_answer(text, history)))
+    assert any(x["name"] == "answer_blend_described_right" and not x["ok"] for x in contracts.check_answer(text, history))
 
 
 def test_the_pooled_blend_described_as_one_blend_for_every_client_passes():

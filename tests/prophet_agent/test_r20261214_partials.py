@@ -92,7 +92,7 @@ def test_a_positive_shift_on_evidence_that_calls_the_input_bearish_is_flagged_as
     row = {"name": "Geopolitical escalation", "probability": 0.2, "probability_source": "judgement", "shift_pct": 20,
            "evidence": "the source calls the war a bearish input"}
     out = pq.check_scenario_sign_consistent(_sf(row))
-    assert out["ok"] is False and out["severity"] == "warn" and "Geopolitical" in out["detail"]
+    assert out["ok"] is False and out["severity"] == "note" and "Geopolitical" in out["detail"]
     assert any(c["name"] == "scenario_sign_consistent" for c in pq.prediction_checks(_sf(row)))
 
 

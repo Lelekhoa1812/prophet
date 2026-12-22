@@ -24,7 +24,7 @@ def _benchmark(checks):
 
 def test_a_backtest_with_no_best_baseline_key_blocks_a_benchmark_claim():
     bad = _benchmark(contracts.check_answer(CLAIM, [_backtest(best_key=False)]))
-    assert len(bad) == 1 and bad[0]["ok"] is False and bad[0]["severity"] == "block"
+    assert len(bad) == 1 and bad[0]["ok"] is False and bad[0]["severity"] == "note"
     assert "no usable best baseline" in bad[0]["detail"] and "naive" in bad[0]["detail"]
 
 
@@ -46,7 +46,7 @@ def test_a_best_baseline_with_no_finite_mase_blocks_a_benchmark_claim():
 
 def test_a_benchmark_claim_with_no_backtest_at_all_blocks_instead_of_passing_silently():
     bad = _benchmark(contracts.check_answer(CLAIM, []))
-    assert len(bad) == 1 and bad[0]["ok"] is False and bad[0]["severity"] == "block"
+    assert len(bad) == 1 and bad[0]["ok"] is False and bad[0]["severity"] == "note"
     assert "no backtest is stored" in bad[0]["detail"]
 
 

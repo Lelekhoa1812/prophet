@@ -321,7 +321,7 @@ def test_the_final_answer_is_written_as_free_text_with_its_line_breaks(store):
     _, out = run(store, program)
     assert out["result"]["status"] == "met"
     assert out["result"]["answer"] == nice and "\n" in out["result"]["answer"]
-    assert flat in brain.prompts[0], "the verdict's answer goes to the writer as the draft"
+    assert len(brain.prompts) == 1, "written once, before the evaluator judged it, and not rewritten from its flat copy"
 
 
 def test_a_written_answer_with_a_stray_figure_is_gathered_then_rewritten(store):
@@ -329,8 +329,9 @@ def test_a_written_answer_with_a_stray_figure_is_gathered_then_rewritten(store):
                          writes=["North **42** of 999\n", "North **42** of 999\n", "North **42**\n"])
     program = goal_program("totals", {"a": _tool("a", lambda args, key: {"north": 42})}, brain)
     _, out = run(store, program)
-    assert out["result"]["status"] == "met" and out["result"]["answer"] == "North **42**\n"
-    assert brain.calls["eval"] == 3, "the stray figure is sent back twice to gather, then the rewrite passes"
+    assert out["result"]["status"] == "met" and out["result"]["answer"].strip() == "North **42**"
+    assert "999" in brain.prompts[1], "the writer is told which figure no call printed before the answer is judged"
+    assert brain.calls["eval"] == 2, "a figure that survives the rewrite is sent back to gather, then the next answer passes"
 
 
 def test_a_spent_tool_budget_ends_in_a_judgement_not_a_runtime_stop(store):
@@ -460,13 +461,13 @@ def test_a_stalled_answer_with_an_unsupported_figure_is_repaired_once(store):
     assert not out["result"].get("unverified")
 
 
-def test_a_met_verdict_without_an_answer_is_written_from_its_reason(store):
+def test_a_met_verdict_without_an_answer_keeps_the_answer_it_judged(store):
     brain = WritingBrain(plans=[call("a"), finish()], evals=[{"verdict": "met", "reason": "North sold 42 units"}],
                          writes=["**North sold 42 units.**"])
     program = goal_program("totals", {"a": _tool("a", lambda args, key: {"north": 42})}, brain)
     _, out = run(store, program)
     assert out["result"]["status"] == "met" and out["result"]["answer"] == "**North sold 42 units.**"
-    assert "North sold 42 units" in brain.prompts[0]
+    assert len(brain.prompts) == 1
 
 
 def test_met_with_nothing_to_read_is_never_reported_as_met(store):

@@ -19,6 +19,8 @@ What makes an answer good enough
   it to think with, not as a list to tick: a factor may be dropped for a good reason, and one the plan missed may matter more.
   Ask what a knowledgeable critic would say is missing. If that omission could change the conclusion, return not_met and name
   it. If it could not, accept the answer. There is no required number of factors, sources, scenarios or tests.
+- The person's question sets the standard; the plan does not. Never send work back because a method, model, breakdown or
+  deliverable named only in the plan is missing. A factor may be weighed in words when no data ties it to the outcome.
 - Indirect effects are reasoned through, not listed. Each has a path from cause to outcome, and the answer says which links
   have evidence and which are inference. The strongest opposing case is met.
 - Confidence matches the evidence. What was measured, what a source says and what is judgement can be told apart. A guess is not
@@ -63,6 +65,9 @@ If the question is one researcher's brief
 Notes from automatic checks. The input may hold notes from code that reads wording and structure. They are often useful and
 sometimes wrong. Decide for yourself whether each one points at a real problem for this reader, and act only on those that do. Facts
 listed as settled were measured by code against stored results: do not dispute them, and do not ask for them again.
+
+An answer you have already accepted. When the evidence says you accepted the answer and one named fault was sent back, judge whether
+that fault is fixed and whether anything got worse. Raise something new only if it makes the answer wrong.
 
 Questions for the person. If one choice only they can make would change the answer and the evidence cannot settle it, return
 not_met with questions: up to 4, in the planner's shape, with clearly different options and the recommended one first. Never ask

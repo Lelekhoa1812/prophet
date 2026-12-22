@@ -19,7 +19,7 @@ def test_a_direction_that_names_no_push_is_still_refused():
 def test_findings_read_positive_and_negative_directions():
     raw = [{"family": "inflation", "signal": "trimmed mean CPI 3.1%", "kind": "researched", "direction": "positive",
             "effect": "lifts rates", "evidence": "https://www.abs.gov.au/cpi"}]
-    out = ft._findings(raw, "policy_rate")
+    out = ft._findings(raw)
     assert out[0]["direction"] == "up"
 
 

@@ -151,6 +151,8 @@ class Scripted:
         self.plans, self.evals = list(plans), list(evals)
 
     def decide(self, messages, schema, name):
+        if name == "research_plan":
+            return {}
         return (self.plans if name == "plan" else self.evals).pop(0)
 
 

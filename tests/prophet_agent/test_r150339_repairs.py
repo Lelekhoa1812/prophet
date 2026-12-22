@@ -13,7 +13,10 @@ def test_scan_repair_replaces_invented_regime_with_saved_findings(tmp_path, monk
                 'result': {'run_id': run, 'outputs': ['out/scan.json']}}]
     answer = ('- Scan found two level shifts (2008-12-31, 2023-02-28), no missing values, and a persistent low-volatility regime since 2016. '
               'No seasonality detected.')
-    claims = contracts.blocking(contracts._scan_contradictions(answer, history, tmp_path))
+    def wrong(text):
+        return [c for c in contracts._scan_contradictions(text, history, tmp_path) if not c['ok']]
+
+    claims = wrong(answer)
     assert claims
     monkeypatch.setattr(goal, 'SANDBOX_ROOT', tmp_path)
     fixed = goal._mechanical_fixes(answer, history, claims)
@@ -21,7 +24,7 @@ def test_scan_repair_replaces_invented_regime_with_saved_findings(tmp_path, monk
     assert '2008-12-31' in fixed and '2023-02-28' in fixed
     assert 'no missing values' in fixed
     assert 'No seasonality detected.' in fixed
-    assert not contracts.blocking(contracts._scan_contradictions(fixed, history, tmp_path))
+    assert not wrong(fixed)
     ambiguous = 'The scan flagged a volatility regime and no missing values.'
     assert contracts.fix_invented_scan_categories(ambiguous, history, tmp_path) == ambiguous
-    assert contracts.blocking(contracts._scan_contradictions(ambiguous, history, tmp_path))
+    assert wrong(ambiguous)

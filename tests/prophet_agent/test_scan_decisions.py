@@ -28,7 +28,7 @@ def test_every_blocker_and_major_finding_named_in_the_ledger_passes(tmp_path):
         _entry("coverage", "gaps.long_run across all series", "fill with NaN, keep open"),
     ])
     check = contracts.check_scan_decisions(hist, str(tmp_path))
-    assert check["ok"] is True and check["severity"] == "block", check
+    assert check["ok"] is True and check["severity"] == "note", check
 
 
 def test_a_blocker_with_no_ledger_decision_fails_and_names_it(tmp_path):

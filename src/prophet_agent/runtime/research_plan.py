@@ -46,7 +46,9 @@ SCHEMA: dict[str, Any] = {
         "workstreams": {"type": "array", "maxItems": 8, "items": {
             "type": "object", "additionalProperties": False, "required": ["name", "question"],
             "properties": {"name": _s(40), "question": _s(450)}}},
-        "complete_when": {"type": "array", "maxItems": 6, "items": _s(400)},
+        "complete_when": {"type": "array", "maxItems": 4, "items": _s(300),
+                          "description": "what the person would need to learn to act, in their terms; no method or deliverable "
+                                         "they did not ask for"},
         "catalogue": {"type": "string", "enum": list(CATALOGUES),
                       "description": "the ready-made data catalogue closest to the thing being measured, or none"},
         "place": _s(60, "the country or region the outcome is measured in, or an empty string"),
@@ -73,14 +75,15 @@ def block(plan: dict) -> str:
     """The plan as the planner and the evaluator read it."""
     if not plan:
         return ""
-    out = ["Research plan for this question (written at the start; the lead may depart from it when the evidence says so):",
+    out = ["Research plan for this question (the agent's own working note, written before anything was looked up. The person did not "
+           "ask for it, so nothing in it is a requirement; the lead may depart from it when the evidence says so):",
            f"- Kind of question: {plan['question_type']}. It serves: {plan.get('decision') or 'not stated'}"]
     for f in plan.get("factors") or []:
         out.append(f"- Factor: {f.get('name')} ({f.get('lens')}, {str(f.get('order')).replace('_', ' ')}): {f.get('mechanism')} "
                    f"Look for: {f.get('look_for')}")
     out += [f"- Set aside: {s.get('name')}: {s.get('why')}" for s in plan.get("set_aside") or []]
     out += [f"- Possible workstream: {w.get('name')}: {w.get('question')}" for w in plan.get("workstreams") or []]
-    out += [f"- Complete when: {c}" for c in plan.get("complete_when") or []]
+    out += [f"- A reader would want to learn: {c}" for c in plan.get("complete_when") or []]
     return "\n".join(out)
 
 
