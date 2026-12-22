@@ -88,8 +88,10 @@ def business_day_calendar(dates: Any) -> dict[str, Any] | None:
     Motivation vs Logic
     Motivation: a weekly cycle on a business-day series is 5 steps, not 7 (audit A6-04). The step median is 1 day for both
     calendars, so the step alone cannot say which one the series is.
-    Logic: weekdays from the dates (Monday = 0); the calendar is business days only when no Saturday or Sunday appears and a
-    gap of three or more days does (the weekend). The week is then 5 steps by definition.
+    Logic: weekdays from the dates (Monday = 0); the calendar is business days only when no Saturday or Sunday appears, a
+    gap of three or more days does (the weekend), and consecutive distinct dates are one day apart (median gap of one day,
+    which holidays leave in place). A weekly series on one weekday has a median gap of seven days and is not a business
+    calendar. The week is then 5 steps by definition.
     """
     if dates is None or len(dates) < 10:
         return None
@@ -100,8 +102,10 @@ def business_day_calendar(dates: Any) -> dict[str, Any] | None:
     weekday = (d.astype(np.int64) + 3) % 7        # 1970-01-01 was a Thursday: Monday = 0
     if np.any(weekday >= 5):
         return None
-    gaps = np.diff(d).astype(np.int64)
+    gaps = np.diff(np.unique(d)).astype(np.int64)   # distinct dates only: a repeated stamp is not a zero-day step
     if not np.any(gaps >= 3):
+        return None
+    if float(np.median(gaps)) != 1.0:
         return None
     return {"calendar": "business_day", "weekly_cycle_steps": 5,
             "note": "weekend days are absent: one week is 5 steps of this series"}

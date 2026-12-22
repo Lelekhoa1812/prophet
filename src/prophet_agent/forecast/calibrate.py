@@ -130,7 +130,13 @@ def fit_vol_scales(actual: np.ndarray, q: np.ndarray, sig: np.ndarray, target: f
 def vol_band(q: np.ndarray, sigma: float, scales: list[float]) -> np.ndarray:
     """Quantiles centred on the model's median with a half-width of scale * sigma * sqrt(step) at the 10/90 levels, and the
     inner levels spaced as a normal distribution would space them. Used only when it covers closer to target on held-out
-    windows: a series whose volatility clusters (prices, rates) needs a band that follows the recent volatility."""
+    windows: a series whose volatility clusters (prices, rates) needs a band that follows the recent volatility.
+
+    Motivation vs Logic
+    Motivation: the volatility half-width need not reach the raw band at a short step (audit: step 1 was 22 percent narrower
+    than TimesFM's band on 9 of 300 random series), and a band is never narrowed.
+    Logic: each level of each step is the wider of the volatility quantile and the raw quantile, on the same side of the
+    median. The volatility quantiles rise with the level, and so do the raw ones, so the result stays ordered."""
     out = q.copy()
     med = q[:, Q_MID]
     steps = np.sqrt(np.arange(1, q.shape[0] + 1))
@@ -139,7 +145,8 @@ def vol_band(q: np.ndarray, sigma: float, scales: list[float]) -> np.ndarray:
     for idx, s in zip(_buckets(q.shape[0], len(scales)), scales):
         half = s * sigma * steps[idx]
         for j, zj in enumerate(z):
-            out[idx, j] = med[idx] + zj * half
+            vol_q = med[idx] + zj * half
+            out[idx, j] = np.minimum(vol_q, q[idx, j]) if zj < 0 else np.maximum(vol_q, q[idx, j])
     if (q >= 0).all():
         out = np.clip(out, 0, None)
     return out
@@ -301,8 +308,9 @@ def calibrate(values: Any, horizon: int, *, engine: Any, control: Any = None, n_
     for o in origins:
         hist = x[:o]
         sigs.append(ewma_sigma(hist))
-        f = engine.forecast_controlled(hist, horizon, control) if control is not None and not control.is_default \
-            else engine.forecast(hist, horizon)
+        # Each past origin sees only the covariates known at that origin, never the full series' future values (audit).
+        f = engine.forecast_controlled(hist, horizon, control.at_origin(o, horizon)) if control is not None \
+            and not control.is_default else engine.forecast(hist, horizon)
         qs.append(np.asarray(f.q, dtype=float))
         acts.append(x[o:o + horizon])
     actual, q, sig = np.stack(acts), np.stack(qs), np.asarray(sigs)
@@ -352,8 +360,8 @@ def calibrate(values: Any, horizon: int, *, engine: Any, control: Any = None, n_
         if aci_width >= 1.0 and abs(adaptive_cov - target) <= abs(cal_cov - target) - GAP_STEP + 1e-9:
             method, cal_cov, chosen_held = "adaptive_conformal", adaptive_cov, held_a
     cal_gap = abs(cal_cov - target)
-    final = engine.forecast_controlled(x, horizon, control) if control is not None and not control.is_default \
-        else engine.forecast(x, horizon)
+    final = engine.forecast_controlled(x, horizon, control.at_origin(n, horizon)) if control is not None \
+        and not control.is_default else engine.forecast(x, horizon)
     raw_q = np.asarray(final.q, dtype=float)
     if method == "ewma_volatility":
         scales = fit_vol_scales(actual, q, sig, target)

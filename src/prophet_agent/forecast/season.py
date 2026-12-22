@@ -50,7 +50,14 @@ _HINTS = {"B": "business", "BD": "business", "BUS": "business", "BUSINESS": "bus
 
 
 def _kind_from_dates(dates: Any) -> str | None:
-    """Business days when every date is a weekday; otherwise the kind of the typical gap between dates."""
+    """Business days when every date is a weekday AND consecutive dates are one day apart (the median gap is one day, which
+    holidays leave in place); otherwise the kind of the typical gap between dates.
+
+    Motivation vs Logic
+    Motivation: a weekly series whose dates all fall on one weekday (every Monday) is all weekdays, but it is weekly. Reading it
+    as business days gave a season of 1 instead of 52 (audit).
+    Logic: the weekday test alone is not enough; the consecutive distinct dates must be one day apart for the median gap.
+    """
     try:
         d = np.asarray(dates).astype("datetime64[s]")
     except (TypeError, ValueError):
@@ -59,14 +66,14 @@ def _kind_from_dates(dates: Any) -> str | None:
     if d.size < 3:
         return None
     days = d.astype("datetime64[D]").astype(np.int64)
-    if np.all((days + 3) % 7 < 5):          # 1970-01-01 was a Thursday; Monday is 0
-        return "business"
     # Gaps between distinct timestamps only: a repeated stamp is a zero gap, and a median over those read a daily series with
     # each date repeated as hourly (probe: 400 daily dates, each twice, gave "hourly" before this).
     gaps = np.diff(np.unique(d)).astype(np.int64) / 86400.0
     if gaps.size == 0:
         return None
     gap = float(np.median(gaps))
+    if np.all((days + 3) % 7 < 5) and abs(gap - 1) < 0.01:    # 1970-01-01 was a Thursday; Monday is 0
+        return "business"
     if gap < 1:
         return "hourly"
     if abs(gap - 1) < 0.01:
