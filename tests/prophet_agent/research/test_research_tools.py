@@ -174,7 +174,7 @@ def test_web_research_end_to_end_with_everything_mocked(monkeypatch):
     monkeypatch.setattr(rt, "fetch_page", fake_fetch)
     tool, _ = tools_by_name()["web_research"]
     out = tool.fn({"queries": ["WTI crude outlook", "Brent 2027 forecast"], "fetch_top": 3,
-                   "passages_per_page": 2}, "key")
+                   "passages_per_page": 2, "family": "oil"}, "key")
     assert sorted(seen_queries) == ["Brent 2027 forecast", "WTI crude outlook"]
     assert out["searched"] >= 3
     assert [s["id"] for s in out["sources"]] == [f"S{i}" for i in range(1, len(out["sources"]) + 1)]
@@ -250,30 +250,32 @@ def recording(monkeypatch, search=hits_for, page=fake_fetch):
 def test_registry_pages_are_read_before_the_searches(monkeypatch):
     fetched = recording(monkeypatch)
     tool, _ = tools_by_name()["web_research"]
-    out = tool.fn({"queries": ["WTI crude outlook"]}, "key")
+    out = tool.fn({"queries": ["WTI crude outlook"], "family": "oil"}, "key")
     registry_urls = {p["url"] for p in registry_pages("oil")}
     assert out["family"] == "oil"
     assert set(fetched[:len(registry_urls)]) == registry_urls
     assert [s["origin"] for s in out["sources"][:len(registry_urls)]] == ["registry"] * len(registry_urls)
 
 
-def test_no_registry_read_when_no_family_matches(monkeypatch):
+def test_official_pages_are_read_only_when_the_caller_names_a_family(monkeypatch):
+    """Mission FOURDAY (2026-12-22): one word, "labour", pinned the unemployment series to all 20 searches of another question."""
     fetched = recording(monkeypatch)
     tool, _ = tools_by_name()["web_research"]
-    out = tool.fn({"queries": ["history of the Roman road network"]}, "key")
+    out = tool.fn({"queries": ["WTI crude outlook"]}, "key")
     assert out["family"] is None
     assert all(s["origin"] == "search" for s in out["sources"])
-    assert not set(fetched) & {p["url"] for p in registry_pages("oil") + registry_pages("fx")}
+    assert "https://www.eia.gov/outlook" in fetched and not set(fetched) & {p["url"] for p in registry_pages("oil")}
 
 
-def test_family_argument_overrides_detection_and_unknown_family_is_refused(monkeypatch):
+def test_the_named_family_picks_the_pages_and_an_unknown_one_costs_nothing(monkeypatch):
     recording(monkeypatch)
     tool, _ = tools_by_name()["web_research"]
     out = tool.fn({"queries": ["WTI crude outlook"], "family": "gold"}, "key")
     assert out["family"] == "gold"
     assert {s["name"] for s in out["sources"] if s["origin"] == "registry"} == \
         {p["name"] for p in registry_pages("gold")}
-    assert tool.fn({"queries": ["WTI crude oil"], "family": "astrology"}, "key")["family"] == "oil"
+    unknown = tool.fn({"queries": ["WTI crude oil"], "family": "astrology"}, "key")
+    assert unknown["family"] is None and unknown["sources"] and "'astrology'" in unknown["family_note"]
 
 
 def test_a_failed_registry_page_is_listed_with_its_origin(monkeypatch):
@@ -283,7 +285,7 @@ def test_a_failed_registry_page_is_listed_with_its_origin(monkeypatch):
         return fake_fetch(url, **kwargs)
     recording(monkeypatch, page=page)
     tool, _ = tools_by_name()["web_research"]
-    out = tool.fn({"queries": ["WTI crude outlook"]}, "key")
+    out = tool.fn({"queries": ["WTI crude outlook"], "family": "oil"}, "key")
     assert {"url": "https://www.opec.org/opec_web/en/publications/338.htm", "why": "HTTP 403",
             "origin": "registry"} in out["failed"]
 
@@ -291,7 +293,7 @@ def test_a_failed_registry_page_is_listed_with_its_origin(monkeypatch):
 def test_exclude_urls_are_never_fetched_again_and_are_counted(monkeypatch):
     fetched = recording(monkeypatch)
     tool, _ = tools_by_name()["web_research"]
-    out = tool.fn({"queries": ["WTI crude outlook"],
+    out = tool.fn({"queries": ["WTI crude outlook"], "family": "oil",
                    "exclude_urls": ["https://www.eia.gov/outlook/?utm_source=x",
                                     "https://www.eia.gov/petroleum/supply/weekly"]}, "key")
     assert "https://www.eia.gov/outlook" not in fetched
@@ -319,7 +321,7 @@ def test_repeats_across_queries_are_counted_once(monkeypatch):
 def test_metrics_summarise_the_call(monkeypatch):
     recording(monkeypatch)
     tool, _ = tools_by_name()["web_research"]
-    out = tool.fn({"queries": ["WTI crude outlook"]}, "key")
+    out = tool.fn({"queries": ["WTI crude outlook"], "family": "oil"}, "key")
     metrics = out["metrics"]
     assert metrics == {"unique_domains": 4, "tier1_sources": 6, "dated_sources": 6,
                        "newest_date": "2026-11-01", "oldest_date": "2026-11-01", "new_sources": len(out["sources"])}

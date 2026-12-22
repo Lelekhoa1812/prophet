@@ -141,7 +141,7 @@ def test_failures_the_reader_must_not_retry_stand(fr, monkeypatch, tmp_path):
         monkeypatch.setattr(fetch, "_fetch_direct", lambda url, note=note, **kw: fetch._failed(url, note))
         assert not fetch.fetch_page("https://example.org/p", cache_dir=tmp_path).ok
     assert calls == []
-    assert fetch.reader_worthy("PDF files are not read; look for the HTML version or a text source")
+    assert fetch.reader_worthy("PDF not read: the file holds no text")
     assert fetch.reader_worthy("interstitial login_wall (Sign in), not read: x (remembered from a fetch 1.0 hours ago; ...)")
 
 

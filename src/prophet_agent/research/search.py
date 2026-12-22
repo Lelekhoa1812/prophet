@@ -47,8 +47,18 @@ from prophet_agent.research.queryplan import MAX_VARIANTS, plan_query
 # Probe of 2026-12-03 (a panel round running): yahoo, bing, google, auto, brave and mojeek failed or returned nothing on every
 # probe, and 68 to 78 % of a round's queries failed everywhere; Bing's web search as RSS answered 10 real pages in 0.3 s, with the
 # page's own address, so it goes first and is native, like the news feed.
-DEFAULT_BACKENDS = ("bingweb", "yahoo", "bingnews", "bing", "google", "auto", "brave", "mojeek")
-NATIVE_BACKENDS = ("bingweb", "bingnews", "freerouter")   # answered by this module over HTTP, not by ddgs
+# Probe of 2026-12-22 ("Australian companies four day week trial results productivity"): bingweb, yahoo and google all answered with
+# home pages that share one word with the question, brave, mojeek and bing nothing; the news feed and the study indexes were on the
+# question. So the news feed goes second, every web engine's rows are checked against the question (_on_topic), and the study
+# indexes answer a web search that is still thin.
+DEFAULT_BACKENDS = ("bingweb", "bingnews", "yahoo", "openalex", "bing", "google", "auto", "brave", "mojeek", "crossref")
+STUDY_BACKENDS = ("openalex", "crossref")
+NATIVE_BACKENDS = ("bingweb", "bingnews", "freerouter", *STUDY_BACKENDS)   # answered by this module over HTTP, not by ddgs
+OPENALEX = "https://api.openalex.org/works"
+CROSSREF = "https://api.crossref.org/works"
+ABSTRACT_CHARS = 2500
+TRUSTED_ON_TOPIC = ("bingnews", "freerouter")   # a feed that answered on the question, and indexes that match by meaning, not words
+ENOUGH_HITS = 4               # the cascade goes on to the next engine until it has this many results
 # FreeRouter's search (Exa, Tavily, Firecrawl through the gateway, research/freerouter.py) has real indexes but a small shared daily
 # quota, so by default it is asked only after the free backends found nothing. PROPHET_FR_SEARCH=first asks it first (an
 # interactive question), off never; a caller can also ask for it first with prefer_freerouter=True.
@@ -58,9 +68,9 @@ BING_WEB_RSS = "https://www.bing.com/search"
 NATIVE_TIMEOUT_S = 15.0
 NATIVE_MAX_BYTES = 2_000_000
 TIMELIMIT_DAYS = {"d": 1, "w": 7, "m": 31, "y": 366}
-KINDS = ("text", "news")
+KINDS = ("text", "news", "studies")
 TIMELIMITS = ("d", "w", "m", "y")
-TTL_SECONDS = {"text": 24 * 3600, "news": 6 * 3600}
+TTL_SECONDS = {"text": 24 * 3600, "news": 6 * 3600, "studies": 24 * 3600}
 TRACKING_KEYS = {"fbclid", "gclid", "mc_cid", "mc_eid"}
 MAX_QUERY_CHARS = 300
 REGISTRY_SOURCE = "registry"
@@ -68,6 +78,7 @@ COOLDOWN_AFTER = 3          # consecutive bad answers before a backend cools dow
 COOLDOWN_S = 600.0          # seconds a cooling backend is skipped
 TRANSIENT_COOLDOWN_S = 90.0 # a streak ended by a timeout, connection error or rate limit cools for this long only
 PACE_S = float(os.environ.get("PROPHET_SEARCH_PACE_S", "1.5"))   # least gap between two calls to one backend
+TOP_UP_WAIT_S = 3.0          # the same wait once there are some results and another engine would only add to them
 PACE_WAIT_S = 20.0          # longest wait for a backend's slot; a busier backend is skipped for this call
 # Round 20261201-135440: at the lanes' fan-out peak (about two queries a second, ten to twenty minutes in) 70 to 93 % of queries
 # failed on every backend, against 14 to 45 % in the quieter stretches; the same backends answered an idle probe. The
@@ -339,12 +350,48 @@ def _bing_news(query: str, *, timelimit: str | None, region: str, max_results: i
     return rows
 
 
+def _study_rows(query: str, backend: str, *, timelimit: str | None, max_results: int) -> list[dict]:
+    """Published studies from an open index (OpenAlex or Crossref, no key): title, a readable address, date and abstract."""
+    from datetime import date, timedelta
+
+    since = (date.today() - timedelta(days=TIMELIMIT_DAYS[timelimit])).isoformat() if timelimit in TIMELIMIT_DAYS else None
+    if backend == "openalex":
+        params = {"search": query, "per-page": max_results}
+        if since:
+            params["filter"] = f"from_publication_date:{since}"
+        rows = []
+        for work in json.loads(_http_get(f"{OPENALEX}?{urlencode(params)}")).get("results") or []:
+            places = [work.get("best_oa_location") or {}, work.get("primary_location") or {}]
+            url = next((p[k] for p in places for k in ("landing_page_url", "pdf_url") if p.get(k)), None) or work.get("doi")
+            words = sorted((at, w) for w, spots in (work.get("abstract_inverted_index") or {}).items() for at in spots)
+            rows.append({"title": work.get("title") or "", "href": url or "", "date": work.get("publication_date"),
+                         "body": " ".join(w for _, w in words)[:ABSTRACT_CHARS],
+                         "source": ((work.get("primary_location") or {}).get("source") or {}).get("display_name") or ""})
+        return rows
+    params = {"query": query, "rows": max_results}
+    if since:
+        params["filter"] = f"from-pub-date:{since}"
+    rows = []
+    for work in (json.loads(_http_get(f"{CROSSREF}?{urlencode(params)}")).get("message") or {}).get("items") or []:
+        parts = ((work.get("issued") or {}).get("date-parts") or [[None]])[0]
+        rows.append({"title": " ".join(work.get("title") or []), "href": work.get("URL") or "",
+                     "date": "-".join(f"{int(n):02d}" for n in [*parts, 1, 1][:3]) if parts and parts[0] else None,
+                     "body": re.sub(r"<[^>]+>", " ", work.get("abstract") or "")[:ABSTRACT_CHARS],
+                     "source": " ".join(work.get("container-title") or []) or work.get("publisher") or ""})
+    return rows
+
+
 _STOP = frozenset("the and for with from that this into over than then are was were has have not but you your about after before "
                   "between per via vs".split())
 
 
+_UNSPACED = re.compile("[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff]")   # Thai, Lao, Burmese, Khmer, Japanese, Chinese
+
+
 def _terms(text: str) -> list[str]:
-    return [t for t in re.findall(r"[a-z0-9]+", str(text).lower()) if (len(t) >= 3 or t.isdigit()) and t not in _STOP]
+    """Content words in any language, cut to a rough stem so "trials" and "trial", "companies" and "company" are one word."""
+    return [t.rstrip("s")[:6] for t in re.findall(r"[^\W_]+", str(text).lower())
+            if (len(t) >= 3 or t.isdigit()) and t not in _STOP]
 
 
 def _on_topic(rows: list[dict], query: str) -> list[dict]:
@@ -355,16 +402,18 @@ def _on_topic(rows: list[dict], query: str) -> list[dict]:
     agent that is handed them reads a source where there is none, while the engines after it in the cascade are never asked.
     Logic: a query site:host needs that host in the address; its other words are the content words (three letters or more, or a
     number). With three or more, a row keeps when at least 40 % of them (two at the least) appear in its title, text or address; with
-    fewer, when all do. A feed that returns nothing on topic returns nothing, and the cascade goes on."""
+    fewer, when any does ("gold price" keeps "Gold at record"). Words of a script written without spaces cannot be counted this
+    way, so those queries keep every row. This only drops pages that share nothing with the question: how relevant a kept page
+    is stays with the ranking and the agent that reads it."""
     host = re.search(r"\bsite:([^\s]+)", query)
     words = list(dict.fromkeys(_terms(re.sub(r"\bsite:[^\s]+", " ", query))))
-    need = len(words) if len(words) < 3 else max(2, -(-len(words) * 2 // 5))
+    need = 0 if not words or _UNSPACED.search(query) else 1 if len(words) < 3 else max(2, -(-len(words) * 2 // 5))
     kept = []
     for row in rows:
         if host and host.group(1).lower().lstrip(".") not in str(row.get("href", "")).lower():
             continue
         seen = set(_terms(" ".join(str(row.get(k, "")) for k in ("title", "body", "href"))))
-        if not words or sum(1 for w in words if w in seen) >= need:
+        if sum(1 for w in words if w in seen) >= need:
             kept.append(row)
     return kept
 
@@ -373,12 +422,13 @@ def _native_rows(kind: str, query: str, backend: str, *, timelimit: str | None, 
     """Rows from a backend this module answers itself (NATIVE_BACKENDS), in the shape ddgs returns."""
     if backend == FREEROUTER_BACKEND:
         return _freerouter_rows(query, timelimit=timelimit, max_results=max_results)
+    if backend in STUDY_BACKENDS:
+        return _study_rows(query, backend, timelimit=timelimit, max_results=max_results)
     if backend == "bingnews":
         return _bing_news(query, timelimit=timelimit, region=region, max_results=max_results)
     if backend == "bingweb":
         # The web feed carries a date only on some pages: a page without one is kept under a time limit (it cannot be dated).
-        return _on_topic(_bing_news(query, timelimit=timelimit, region=region, max_results=max(max_results, 10),
-                                    endpoint=BING_WEB_RSS), query)[:max_results]
+        return _bing_news(query, timelimit=timelimit, region=region, max_results=max(max_results, 10), endpoint=BING_WEB_RSS)
     raise ValueError(f"no native backend {backend!r}")
 
 
@@ -493,7 +543,9 @@ def _web_search(query: str, *, kind: str = "text", max_results: int = 8, timelim
                 region: str = "wt-wt", backends: tuple[str, ...] | list[str] | None = None,
                 backoff_s: float = 0.5, use_cache: bool = True) -> SearchResult:
     query = _validate(query, kind, max_results, timelimit)
-    names = tuple(backends) if backends else configured_backends()
+    names = tuple(backends) if backends else STUDY_BACKENDS if kind == "studies" else configured_backends()
+    if kind != "studies" and not backends and (timelimit or kind == "news" or _SITE.search(query)):
+        names = tuple(b for b in names if b not in STUDY_BACKENDS)      # a study index has no news, no site: and few recent pages
 
     key = cache_key(kind, query, timelimit, region)
     path = cache_root() / "search" / f"{key}.json"
@@ -523,6 +575,7 @@ def _web_search(query: str, *, kind: str = "text", max_results: int = 8, timelim
     tried: list[str] = []
     answered: list[str] = []
     busy: list[str] = []
+    gathered: list[Hit] = []
     paced = backoff_s > 0 and PACE_S > 0
 
     def attempt(backend: str) -> SearchResult | None:
@@ -534,22 +587,27 @@ def _web_search(query: str, *, kind: str = "text", max_results: int = 8, timelim
             _record(backend, "failed", transient=_is_transient(error))
             return None
         answered.append(backend)
-        hits = _to_hits(raw, kind, backend)
+        rows = [r for r in raw or [] if isinstance(r, dict)]
+        kept = rows if kind == "studies" or backend in TRUSTED_ON_TOPIC else _on_topic(rows, query)
+        hits = [h for h in _to_hits(kept, kind, backend) if h.url not in {g.url for g in gathered}]
         if hits:
             _record(backend, "ok")
-            if use_cache:
-                write_cache(path, {"query": query, "kind": kind, "backend": backend,
-                                   "hits": [asdict(h) for h in hits]})
-            return SearchResult(hits[:max_results], backend=backend, diagnostics=diagnostics, tried=tried,
-                                answered=answered)
-        _record(backend, "quiet" if backend in NATIVE_BACKENDS else "empty")
-        diagnostics.append(f"{backend}: no results")
-        return None
+            gathered.extend(hits)
+        else:
+            _record(backend, "quiet" if backend in NATIVE_BACKENDS else "empty")
+            diagnostics.append(f"{backend}: " + (f"{len(rows)} results, none about the question" if rows else "no results"))
+        return done() if len(gathered) >= min(ENOUGH_HITS, max_results) else None
+
+    def done() -> SearchResult:
+        if use_cache:
+            write_cache(path, {"query": query, "kind": kind, "backend": gathered[0].backend, "hits": [asdict(h) for h in gathered]})
+        return SearchResult(gathered[:max_results], backend=gathered[0].backend, diagnostics=diagnostics, tried=tried,
+                            answered=answered)
 
     for index, backend in enumerate(live):
         if paced:
             # One process runs many research lanes at once; unpaced, their bursts make every backend refuse together.
-            if _PACE.wait(backend, min_interval=_gap(backend), deadline=time.monotonic() + PACE_WAIT_S) is None:
+            if _PACE.wait(backend, min_interval=_gap(backend), deadline=time.monotonic() + (TOP_UP_WAIT_S if gathered else PACE_WAIT_S)) is None:
                 diagnostics.append(f"{backend}: busy with other searches, skipped")
                 busy.append(backend)
                 continue
@@ -558,14 +616,16 @@ def _web_search(query: str, *, kind: str = "text", max_results: int = 8, timelim
         found = attempt(backend)
         if found is not None:
             return found
+    if gathered:
+        return done()
     if busy and not answered:
         # Every backend that could answer was busy: wait for the soonest slot rather than fail the query.
         soonest = min(busy, key=lambda b: _PACE.next_slot(b))
         if _PACE.wait(soonest, min_interval=_gap(soonest), deadline=time.monotonic() + BUSY_WAIT_S) is not None:
             diagnostics.append(f"{soonest}: waited for a free slot")
             found = attempt(soonest)
-            if found is not None:
-                return found
+            if found is not None or gathered:
+                return found or done()
     diagnostics.append("every backend failed or returned nothing; try another wording, or check the network")
     if tried and not answered:           # asked, and only errors came back; an empty answer or a busy skip is not a refusal
         with _HEALTH_LOCK:

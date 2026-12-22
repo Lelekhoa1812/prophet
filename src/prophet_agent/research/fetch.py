@@ -30,6 +30,7 @@ import httpx
 import trafilatura
 from bs4 import BeautifulSoup
 
+from prophet_agent.research import pdf_text
 from prophet_agent.research.netguard import (DEFAULT_ROBOTS, DEFAULT_THROTTLE, USER_AGENT, HostThrottle, LookupTimeout,
                                              Resolver, Robots, UnsafeURL, check_syntax, open_pinned, read_capped)
 from prophet_agent.research.interstitial import Verdict, classify_page
@@ -381,7 +382,7 @@ def fetch_page(url: str, *, max_bytes: int = 2_000_000, timeout: float = 15.0, u
 # Notes of a fetch that reached the site and was turned away or could not read what it got: an access refusal, a wall, a PDF, a
 # script shell. A robots.txt rule, a bad address, a timeout and a 404 are not: the reader would meet the same answer, or must not ask.
 _READER_WORTHY = re.compile(r"^(?:HTTP (?:401|403|406|429|451)\b|interstitial (?:bot_check|captcha|consent_wall|login_wall)\b|"
-                            r"PDF files are not read|no readable text found)")
+                            r"PDF not read|no readable text found)")
 
 
 def reader_worthy(note: str) -> bool:
@@ -557,6 +558,41 @@ def _render_step(final_url: str, renderer: Callable[[str], Rendered] | None) -> 
         return Rendered(ok=False, note=f"render skipped: {type(exc).__name__}")
 
 
+def _pdf_page(url: str, final_url: str, body: bytes, stopped: str | None, *, status: int | None, use_cache: bool, path) -> Page:
+    """A PDF as a page of text (research/pdf_text.py). One cut short cannot be parsed, and a scan has no text to read."""
+    if stopped:
+        return _failed(url, f"PDF not read: the download stopped early ({stopped})", final_url=final_url, status=status)
+    found = pdf_text.read(body)
+    text = str(found.get("text") or "").strip()
+    if not text:
+        return _failed(url, "PDF not read: " + (found.get("error") or "it has no text layer (probably a scan)"),
+                       final_url=final_url, status=status)
+    made = re.match(r"D:(\d{4})(\d{2})(\d{2})", str(found.get("created") or ""))
+    first = next((ln.strip() for ln in text.splitlines() if len(ln.strip()) >= 12 and not ln.startswith("[page ")), "")
+    notes = [f"PDF, {found.get('pages')} pages, read as text; download_web_data takes a table out of it"]
+    if len(text) > MAX_TEXT_CHARS:
+        notes.append(f"text clipped to {MAX_TEXT_CHARS} characters from {len(text)}")
+        text = text[:MAX_TEXT_CHARS]
+    page = Page(url=url, final_url=final_url, title=" ".join((found.get("title") or first).split())[:300],
+                date="-".join(made.groups()) if made else None, date_source="meta" if made else "none", text=text,
+                sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(), fetched_at=_now(), status=status,
+                note="; ".join(notes), ok=True, media="application/pdf")
+    if use_cache:
+        write_cache(path, asdict(page))
+    return page
+
+
+def store_abstract(url: str, title: str, date: str | None, abstract: str, why: str) -> Page:
+    """A study whose own page could not be read, kept as the abstract its index gave. Stored like a page, so a passage from it
+    can be cited and checked; the note says that only the abstract was read."""
+    text = abstract.strip()
+    page = Page(url=url, final_url=url, title=title[:300], date=date, date_source="search" if date else "none", text=text,
+                sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(), fetched_at=_now(), ok=True, media="text/plain",
+                note=f"only the abstract was read, from the study index; the page itself was not ({why})"[:300])
+    write_cache(cache_root() / "pages" / f"{cache_key('page', url)}.json", asdict(page))
+    return page
+
+
 def _read_response(url: str, final_url: str, response: httpx.Response, *, max_bytes: int, use_cache: bool,
                    path, deadline: float | None = None, total_seconds: float = TOTAL_SECONDS, render: bool = False,
                    renderer: Callable[[str], Rendered] | None = None) -> Page:
@@ -572,8 +608,8 @@ def _read_response(url: str, final_url: str, response: httpx.Response, *, max_by
                 return _failed(url, _wall_note(verdict), final_url=final_url, status=status)
         return _failed(url, f"HTTP {status}", final_url=final_url, status=status)
     if media == "application/pdf":
-        return _failed(url, "PDF files are not read; look for the HTML version or a text source",
-                       final_url=final_url, status=status)
+        body, stopped = read_capped(response, pdf_text.MAX_BYTES, deadline)
+        return _pdf_page(url, final_url, body, stopped, status=status, use_cache=use_cache, path=path)
     read_as = _text_media(media, final_url)
     named = media in GENERIC_MEDIA and read_as != media
     media = read_as
@@ -592,9 +628,8 @@ def _read_response(url: str, final_url: str, response: httpx.Response, *, max_by
         notes.append(f"response cut at {max_bytes} bytes")
     elif stopped == "time":
         notes.append(f"response stopped after {total_seconds:g} seconds")
-    if body.startswith(b"%PDF-"):
-        return _failed(url, "PDF files are not read; look for the HTML version or a text source",
-                       final_url=final_url, status=status)
+    if body.startswith(b"%PDF-"):       # a PDF served under another media type
+        return _pdf_page(url, final_url, body, stopped, status=status, use_cache=use_cache, path=path)
     if b"\x00" in body[:4096] and not _is_wide_text(body, charset):
         return _failed(url, "the body is binary, not text; only HTML, plain text and JSON are read",
                        final_url=final_url, status=status)

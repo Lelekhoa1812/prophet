@@ -206,7 +206,7 @@ def test_web_fetch_lands_a_pdf_table_after_the_text_reader_refuses_it(page, miss
 
     page["body"] = ruled_pdf(STANDINGS)
     monkeypatch.setattr(rt, "fetch_page", lambda url, **kw: Page(
-        url=url, final_url=url, ok=False, note="PDF files are not read; look for the HTML version or a text source"))
+        url=url, final_url=url, ok=False, note="PDF not read: the file holds no text"))
     tools = default_tools(opendata=OpenDataContext(store=mission.store, attach=mission.ids.append))
 
     out = tools["web_fetch"].fn({"url": PDF_URL, "queries": ["league standings"]}, "k")

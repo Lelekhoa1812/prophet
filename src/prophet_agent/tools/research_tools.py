@@ -27,13 +27,13 @@ from datetime import datetime, timezone
 from typing import Any
 
 from prophet_agent.research.events import dated_events, iso_day
-from prophet_agent.research.fetch import HTML_MEDIA, Page, fetch_page, looks_like_data_table, stored_page
+from prophet_agent.research.fetch import HTML_MEDIA, Page, fetch_page, looks_like_data_table, store_abstract, stored_page
 from prophet_agent.research.passages import best_passages, select_passages, stated_date, with_spans
 from prophet_agent.research.primary import (REGIONAL_FAMILIES, detect_family, family_names, is_us_grid_query,
                                             is_us_region, registry_pages, resolve_family)
 from prophet_agent.research.rank import credibility, host_of, parse_date, rank_hits, rank_report
 from prophet_agent.research.queryplan import is_data_seeking
-from prophet_agent.research.search import (KINDS, REGISTRY_SOURCE, TRANSIENT_TEXT, Hit, discover, normalise_url,
+from prophet_agent.research.search import (KINDS, REGISTRY_SOURCE, STUDY_BACKENDS, TRANSIENT_TEXT, Hit, discover, normalise_url,
                                            web_search)
 from prophet_agent.runtime.runner import Tool
 
@@ -153,18 +153,13 @@ def _exclude(value: Any) -> set[str]:
     return keys
 
 
-def _family(args: dict, queries: list[str]) -> str | None:
-    """The series family given by the planner (aliases such as 'tariffs' are mapped), or detected from the query words
-    when it is left out. An unknown family is refused and the valid names are listed (A3-06)."""
+def _family(args: dict) -> str | None:
+    """The series family whose official pages the caller asked for (aliases such as 'tariffs' are mapped), or None.
+
+    It is never guessed from the query words: a question about a four-day week that said "labour" got the unemployment series on
+    top of all 20 of its searches (mission FOURDAY, 2026-12-22), and a guessed regional family refused to search at all."""
     value = args.get("family")
-    if value is None:
-        return detect_family(" ".join(queries))
-    family = resolve_family(value) if isinstance(value, str) else None
-    if family is None:
-        # Round 20261129-232627 (AUUNEMP lane a11): a family outside the list refused the whole search. The family only
-        # picks the registry pages and the regional rule, so an unknown one is read from the query words instead.
-        return detect_family(" ".join(queries))
-    return family
+    return resolve_family(value) if isinstance(value, str) else None
 
 
 def _short_text(args: dict, name: str, limit: int) -> str:
@@ -234,6 +229,10 @@ def _fetch_with_backfill(ranked: list[Hit], fetch_top: int) -> tuple[list[tuple[
             batch = ranked[index:index + min(fetch_top - len(usable), cap - index)]
             index += len(batch)
             for hit, page in zip(batch, pool.map(lambda h: fetch_page(h.url), batch)):
+                unread = page.note or "fetch failed" if not page.ok else "" if len(page.text) >= MIN_USABLE_CHARS else "thin"
+                if unread and hit.backend in STUDY_BACKENDS and len(hit.snippet) >= MIN_USABLE_CHARS:
+                    # Most journals refuse a reader, and the abstract the index gave is still evidence.
+                    page = store_abstract(hit.url, hit.title, hit.date, hit.snippet, unread)
                 if not page.ok:
                     failed.append({"url": hit.url, "why": page.note or "fetch failed", "origin": "search"})
                 elif len(page.text) < MIN_USABLE_CHARS:
@@ -544,22 +543,16 @@ def web_research_tool(args: Any, _key: str) -> dict:
     fetch_top = _int(args, "fetch_top", 4, 1, MAX_FETCH)
     per_page = _int(args, "passages_per_page", 3, 1, MAX_PASSAGES_PER_PAGE)
     exclude = _exclude(args.get("exclude_urls"))
-    family = _family(args, queries)
+    family = _family(args)
     region = _short_text(args, "region", 80)
     units = _short_text(args, "units", 40)
     data_end = iso_day(args.get("data_end"), "data_end")
     horizon_end = iso_day(args.get("horizon_end"), "horizon_end")
-    if family in REGIONAL_FAMILIES and not region:
-        # A4-08 and A3-06: a regional family is never searched without the data's region (round 3 electricity run)
-        return {"queries": queries, "family": family, "region_unknown": True, "sources": [], "failed": [],
-                "events": [], "searched": 0, "new_sources": 0, "duplicate_sources": 0, "dropped_queries": [],
-                "metrics": _metrics([]),
-                "not_obtained": f"region unknown: no search was run for the {family} family. Read the region or "
-                                "units from inspect_data or ask the user, then call web_research again with region."}
+    needs_region = family in REGIONAL_FAMILIES and not region
     scoped, dropped_queries = _scope_queries(queries, region, units)
 
-    # round 0: the primary pages for the family, read directly without a search
-    registry = registry_pages(family, " ".join([*queries, region]))[:MAX_REGISTRY]
+    # round 0: the official pages the caller asked for, read directly without a search
+    registry = [] if needs_region else registry_pages(family, " ".join([*queries, region]))[:MAX_REGISTRY]
     registry_keys = {normalise_url(p["url"]) for p in registry}
     registry_todo = [p for p in registry if normalise_url(p["url"]) not in exclude]
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
@@ -619,7 +612,9 @@ def web_research_tool(args: Any, _key: str) -> dict:
                   "tier": credibility(page.final_url or url)[0], "sha256": page.sha256, "passages": passages}
         if name:
             source["name"] = name
-        if all(p["reason"] == "head" for p in passages):
+        if page.note.startswith("only the abstract"):
+            source["note"] = page.note
+        elif all(p["reason"] == "head" for p in passages):
             source["note"] = "no passage matched the queries; the opening of the page is shown"
         if page.file_links:
             source["file_links"] = page.file_links
@@ -635,6 +630,11 @@ def web_research_tool(args: Any, _key: str) -> dict:
                            "metrics": _metrics(sources)}
     if retried:
         out["retried_queries"] = retried
+    if needs_region:
+        out["family_note"] = (f"the official pages for {family} differ by place, so none were read; give region to add them. "
+                              "The searches ran as written")
+    elif args.get("family") and family is None:
+        out["family_note"] = f"no official pages are listed for {args['family']!r}; the searches ran as written"
     if data_files:
         out["data_files"] = data_files
     out["events"] = dated_events(sources, data_end, horizon_end)
@@ -724,7 +724,7 @@ WEB_SEARCH_SPEC = {
                    "primary, 2 established outlet, 3 other, 4 low quality), url, snippet and date. Search is one query per "
                    "call; use web_research to try several angles and read the pages.",
     "args": {"query": "the search, at most 300 characters",
-             "kind": "'text' (default) for web pages or 'news' for recent news",
+             "kind": "'text' (default) for web pages, 'news' for recent news or 'studies' for published research",
              "max_results": "whole number 1 to 10 (default 8)",
              "recency": "optional 'day', 'week', 'month' or 'year'; older dated hits are dropped. Leave it out when looking for a "
                         "dataset or a history: it is ignored for queries that ask for data, statistics or a series"},
@@ -770,9 +770,9 @@ WEB_RESEARCH_SPEC = {
     "name": "web_research",
     "title": "Research",
     "activity": "Researching the question from several angles",
-    "description": "Research a question from 1 to 8 angles in one call. Round 0 reads the primary pages for the series "
-                   "family (origin 'registry', detected from the queries unless family is given); round 1 runs the searches "
-                   "in parallel and reads the top new pages (origin 'search'). Each source gives its best passages for all "
+    "description": "Research a question from 1 to 8 angles in one call. It runs the searches in parallel and reads the top new "
+                   "pages, reports in PDF included (origin 'search'); with family it first reads that series' official data "
+                   "pages (origin 'registry'). Each source gives its best passages for all "
                    "the queries, its date and date_source ('meta' from the page, 'url' from the address, 'search' from the "
                    "news index, 'none'), and a sha256 of the page text. Each passage carries a span: a scenario's evidence can cite it. "
                    "Quote only from these passages and cite the source "
@@ -783,15 +783,16 @@ WEB_RESEARCH_SPEC = {
                    "failed. Repeated queries are searched once (repeated_queries counts them). Dated passages are kept "
                    "even without query words. events lists each dated sentence (date, event, source_url, how_sure: high, medium or "
                    "low, a rule not a judgement) and its position against data_end and horizon_end.",
-    "args": {"queries": "list of 1 to 8 search strings, each a different angle",
-             "kind": "'text' (default) or 'news'",
+    "args": {"queries": "list of 1 to 8 search strings, each a different angle. Plain words a person would search for work best; "
+                        "a long list of terms finds little",
+             "kind": "'text' (default) for web pages, 'news' for recent reporting, or 'studies' for published research with abstracts",
              "recency": "optional 'day', 'week', 'month' or 'year'",
              "fetch_top": "how many top-ranked new pages to read, whole number 1 to 8 (default 4)",
              "passages_per_page": "passages per source, whole number 1 to 6 (default 3)",
              "exclude_urls": "optional list of up to 200 URLs already read in this mission",
-             "family": f"optional, one of {', '.join(family_names())}; left out, detected from the queries",
-             "region": "the place the data describes, e.g. 'Portugal' or 'Beijing'; queries are scoped to it. Regional "
-                       "families (electricity, retail, weather, prices, pm25) are not searched without it",
+             "family": "optional, only when the official data pages of one of these series are wanted as well: "
+                       f"{', '.join(family_names())}. Leave it out for any other question",
+             "region": "the place the question is about, e.g. 'Portugal' or 'Beijing'; queries are scoped to it",
              "units": "optional units of the data, e.g. 'kWh per day'; added to the queries",
              "data_end": "optional ISO date (YYYY-MM-DD) of the last observed point; each event is placed against it",
              "horizon_end": "optional ISO date (YYYY-MM-DD) of the forecast horizon end; events between the two are in the window"},

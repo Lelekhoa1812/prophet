@@ -297,7 +297,7 @@ def test_a_backend_whose_slot_is_too_far_off_is_skipped_not_called(fake, monkeyp
     monkeypatch.setattr(search, "PACE_S", 100.0)
     fake.handler = lambda backend, query: ROWS
     pace.wait("bing")                                   # another lane took bing's slot; the next is 100 s away
-    result = web_search("paced", backends=["bing", "google"], backoff_s=0.01, use_cache=False)
+    result = web_search("NVDA price history", backends=["bing", "google"], backoff_s=0.01, use_cache=False)
     assert result.tried == ["google"] and len(result) == 2
     assert "bing: busy with other searches, skipped" in result.diagnostics
     assert [c[0] for c in fake.calls] == ["google"]

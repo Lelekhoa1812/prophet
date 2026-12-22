@@ -231,13 +231,13 @@ def _open_data_tools(context: OpenDataContext | None, live: LiveMounts) -> dict[
 
 def _fetch_lands_the_file(fetch_fn, download_fn):
     """When a fetch or a research round finds a data table, store the full file and name its sandbox path."""
-    pdf_refusal = "PDF files are not read; look for the HTML version or a text source"
+    pdf_refusal = "PDF not read: "
 
     def run(args, key):
         out = fetch_fn(args, key)
         if not isinstance(out, dict) or not isinstance(args, dict):
             return out
-        # The research reader deliberately refuses binary PDF bodies. When it identifies that exact refusal, route the
+        # A PDF without readable text can still hold a table the lander can take. On that exact refusal, route the
         # original HTTPS address through download_web_data, whose pinned fetch and PDF table lander validate the bytes.
         # Other fetch failures stay failures and never trigger a second request.
         if out.get("ok") is False and isinstance(out.get("note"), str) and out["note"].startswith(pdf_refusal):

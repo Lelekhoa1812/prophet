@@ -49,10 +49,10 @@ def test_trigger_domains_are_accepted_as_a_family(calls, family):
     assert out["family"] == family
 
 
-def test_an_unknown_family_is_read_from_the_query_words(calls):
-    # Round 20261129-232627: refusing an unknown family lost a lane's whole search; the query words decide instead.
+def test_an_unknown_family_does_not_lose_the_search(calls):
+    # Round 20261129-232627: refusing an unknown family lost a lane's whole search.
     out = research().fn({"queries": ["WTI crude oil outlook"], "family": "astrology"}, "key")
-    assert out["family"] == "oil"
+    assert out["family"] is None and calls["searched"] and out["sources"]
 
 
 def test_trigger_wording_aliases_map_to_their_family(calls):
@@ -67,11 +67,10 @@ def test_detection_knows_the_electricity_and_pm25_wording():
     assert detect_family("PM2.5 concentration and smog episodes") == "pm25"
 
 
-def test_regional_family_without_a_region_runs_no_search(calls):
+def test_a_regional_family_without_a_region_skips_only_the_official_pages(calls):
     out = research().fn({"queries": ["electricity demand Portugal"], "family": "electricity"}, "key")
-    assert calls["searched"] == [] and calls["fetched"] == []
-    assert out["region_unknown"] is True and out["sources"] == []
-    assert "region" in out["not_obtained"]
+    assert calls["searched"] and all(x["origin"] == "search" for x in out["sources"])
+    assert "region" in out["family_note"]
 
 
 def test_us_grid_operator_queries_are_dropped_for_a_non_us_region(calls):

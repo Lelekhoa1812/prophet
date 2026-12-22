@@ -51,8 +51,8 @@ MAX_PER_DOMAIN = 2
 MIN_TITLE_CHARS = 12
 TITLE_SIMILARITY = 0.9
 # (relevance, tier, recency) weights and the recency half-life in days, by search kind.
-WEIGHTS = {"news": (0.2, 0.3, 0.5), "text": (0.3, 0.5, 0.2)}
-HALF_LIFE_DAYS = {"news": 7.0, "text": 120.0}
+WEIGHTS = {"news": (0.2, 0.3, 0.5), "text": (0.5, 0.3, 0.2), "studies": (0.7, 0.1, 0.2)}
+HALF_LIFE_DAYS = {"news": 7.0, "text": 120.0, "studies": 1500.0}
 TIER_POINTS = {tier: score / 100 for tier, score in SCORE.items()}
 # A data-seeking query prefers pages that carry the data itself: a file, an API or a download path, or a table-heavy host.
 DATA_WEIGHT = 0.25

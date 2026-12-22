@@ -57,7 +57,7 @@ ROWS = [
 ]
 
 
-def test_cascade_returns_first_non_empty_backend(fake_ddgs):
+def test_the_cascade_passes_over_empty_and_failing_backends(fake_ddgs):
     fake_ddgs.plan = {"auto": [], "bing": RuntimeError("blocked"), "google": ROWS}
     result = web_search("WTI crude oil price outlook", backoff_s=0, use_cache=False, backends=("auto", "bing", "google"))
     assert result.backend == "google"
@@ -70,7 +70,7 @@ def test_cascade_returns_first_non_empty_backend(fake_ddgs):
 
 def test_cascade_survives_ddgs_exceptions(fake_ddgs):
     fake_ddgs.plan = {"auto": DDGSException("no backend"), "bing": TimeoutError("slow"), "google": ROWS}
-    result = web_search("q", backoff_s=0, use_cache=False)
+    result = web_search("oil", backoff_s=0, use_cache=False)
     assert result.backend == "google" and len(result) == 2
 
 
@@ -85,7 +85,7 @@ def test_all_backends_failing_returns_empty_with_diagnostics(fake_ddgs):
 def test_backend_list_can_come_from_environment(fake_ddgs, monkeypatch):
     monkeypatch.setenv("PROPHET_SEARCH_BACKENDS", "yahoo, mojeek")
     fake_ddgs.plan = {"yahoo": [], "mojeek": ROWS}
-    result = web_search("q", backoff_s=0, use_cache=False)
+    result = web_search("oil", backoff_s=0, use_cache=False)
     assert result.backend == "mojeek"
     assert [b for _, b in fake_ddgs.calls] == ["yahoo", "mojeek"]
 
@@ -102,23 +102,23 @@ def test_cache_hit_avoids_a_second_live_call(fake_ddgs):
 
 def test_empty_answers_are_not_cached(fake_ddgs):
     fake_ddgs.plan = {"bing": []}
-    web_search("nothing here", backends=["bing"], backoff_s=0)
+    web_search("oil outlook", backends=["bing"], backoff_s=0)
     fake_ddgs.plan = {"bing": ROWS}
-    result = web_search("nothing here", backends=["bing"], backoff_s=0)
+    result = web_search("oil outlook", backends=["bing"], backoff_s=0)
     assert result.cached is False and len(result) == 2
 
 
 def test_news_cache_expires_after_six_hours_but_text_lasts_a_day(fake_ddgs, isolated_cache):
     fake_ddgs.plan = {"bing": ROWS}
-    web_search("crude", kind="news", backends=["bing"], backoff_s=0)
-    web_search("crude", kind="text", backends=["bing"], backoff_s=0)
+    web_search("oil", kind="news", backends=["bing"], backoff_s=0)
+    web_search("oil", kind="text", backends=["bing"], backoff_s=0)
     seven_hours_ago = time.time() - 7 * 3600
     for path in (isolated_cache / "search").glob("*.json"):
         data = json.loads(path.read_text())
         data["saved_at"] = seven_hours_ago
         path.write_text(json.dumps(data))
-    news = web_search("crude", kind="news", backends=["bing"], backoff_s=0)
-    text = web_search("crude", kind="text", backends=["bing"], backoff_s=0)
+    news = web_search("oil", kind="news", backends=["bing"], backoff_s=0)
+    text = web_search("oil", kind="text", backends=["bing"], backoff_s=0)
     assert news.cached is False
     assert text.cached is True
 
@@ -175,11 +175,12 @@ def test_bing_news_feed_drops_items_older_than_the_time_limit(monkeypatch):
     assert search._bing_news("x", timelimit="d", region="wt-wt", max_results=5) == []
 
 
-def test_the_default_cascade_asks_the_web_feed_then_yahoo_then_the_news_feed(fake_ddgs):
-    fake_ddgs.plan = {"bingweb": RuntimeError("busy"), "yahoo": RuntimeError("busy"), "bingnews": ROWS}
+def test_the_default_cascade_asks_the_web_feed_then_the_news_feed_then_goes_on_while_results_are_thin(fake_ddgs):
+    more = [{**r, "href": r["href"].split("?")[0] + "-2"} for r in ROWS]
+    fake_ddgs.plan = {"bingweb": RuntimeError("busy"), "bingnews": ROWS, "yahoo": more}
     result = web_search("WTI crude oil price outlook", backoff_s=0, use_cache=False)
-    assert result.backend == "bingnews"
-    assert [b for _, b in fake_ddgs.calls] == ["bingweb", "yahoo", "bingnews"]
+    assert result.backend == "bingnews" and len(result) == 4
+    assert [b for _, b in fake_ddgs.calls] == ["bingweb", "bingnews", "yahoo"], "four results are enough; no engine after that"
 
 
 def test_the_web_feed_answers_first_with_the_pages_own_address(monkeypatch):

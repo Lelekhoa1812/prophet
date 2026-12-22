@@ -18,8 +18,8 @@ Research answers a question. Collecting facts about a topic does not.
 A chain is as strong as its weakest link: name that link. Comparable cases, such as the same policy elsewhere or an earlier shock of the same kind, are usually better evidence than theory.
 
 **Search.**
-1. Start with primary sources: statistics offices, central banks, regulators, courts, legislation, company filings, the study itself. `web_research` reads the known primary pages first when `family` fits.
-2. Send several different wordings at once, not one wording again and again. Use `recency` for what moves, and `exclude_urls` for what you have read.
+1. Start with primary sources: statistics offices, central banks, regulators, courts, legislation, company filings, the study itself. Name a `family` in `web_research` only when you also want that series' official data pages. For what has been measured or tried before, search with `kind` "studies": it finds published research with abstracts.
+2. Use plain wordings a person would type, several different ones at once. When results miss the question, change the words or the kind of source, and shorten the query. Use `recency` for what moves, and `exclude_urls` for what you have read.
 3. Read the page that settles a point with `web_fetch` and `queries`. A search snippet is a lead, not a fact.
 4. Search for the opposite conclusion on purpose, at least once for each main finding.
 5. Stop when a round brings no new independent source and no new claim, or when the open points would not change the answer.

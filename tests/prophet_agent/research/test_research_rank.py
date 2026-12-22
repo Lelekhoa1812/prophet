@@ -100,10 +100,13 @@ def test_news_recency_outweighs_tier():
     assert order[0] == "https://www.cnbc.com/2026/11/23/oil-prices"
 
 
-def test_text_kind_keeps_tier_ahead_of_recency():
-    hits = [hit("https://random.example/x", rank=1, date="2026-11-20"),
-            hit("https://www.federalreserve.gov/rate", rank=2)]
-    assert rank_hits(hits, now=NOW)[0].url == "https://www.federalreserve.gov/rate"
+def test_an_official_address_does_not_beat_a_page_on_the_question():
+    """Mission FOURDAY (2026-12-22): home pages of official sites outranked the pages that answered."""
+    hits = [hit("https://www.federalreserve.gov/", title="Home", rank=1),
+            hit("https://random.example/x", title="Four day week trial results", rank=2)]
+    assert rank_hits(hits, now=NOW, queries=["four day week trial results"])[0].url == "https://random.example/x"
+    same = [hit("https://random.example/x", title="Rate decision", rank=1), hit("https://www.federalreserve.gov/rate", title="Rate decision today", rank=2)]
+    assert rank_hits(same, now=NOW, queries=["rate decision"])[0].url == "https://www.federalreserve.gov/rate", "tier still breaks a tie"
 
 
 def test_orders_by_combined_score_for_text():
@@ -115,7 +118,7 @@ def test_orders_by_combined_score_for_text():
     ]
     order = [h.url for h in rank_hits(hits, now=NOW)]
     assert order == ["https://www.reuters.com/new", "https://www.reuters.com/old",
-                     "https://www.federalreserve.gov/rate", "https://random.example/x"]
+                     "https://random.example/x", "https://www.federalreserve.gov/rate"], "a dated page the engine put first beats an undated one"
 
 
 def test_undated_hits_come_after_dated_ones_within_a_tier():
