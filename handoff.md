@@ -85,8 +85,11 @@ Verification status of the latest commits:
   (2026-12-22, current model chain) ended `partial`: eight `ons_timeseries` guesses were each refused with no hint. The refusal now
   states the accepted path and a pasted www.ons.gov.uk page address is reduced to its path (commit 00f0272d). Run 5 on that code
   ended `completed`, `done_verified`, in 40 minutes, with data to 2026-11, read from the ONS series page (d7bt/mm23) through
-  download_web_data, not through ons_timeseries. One run each is not a rate: the 10 to 90 per cent range at 12 months was wide
-  (0.0 to 6.28 per cent around 2.9), which is worth a calibration look.
+  download_web_data, not through ons_timeseries. One run each is not a rate. The 10 to 90 per cent range at 12 months was wide
+  (-0.15 to 6.30 around 2.85) and was audited offline on 2026-12-22: it is not too wide. Its implied spread (about 2.5 points) sits
+  between the full-history spread of 12-month changes (1.85) and the 2020 to 2026 one (2.84), and the stored calibration shows the
+  band slightly under-covers (72.9 per cent of outcomes inside an 80 per cent band; 16.4 per cent above the 90th percentile). The
+  width follows the 2021 to 2023 inflation shock, not the pre-1993 years. No code change.
 - Model chain (2026-12-22): nemotron-3-ultra was removed (HTTP 404 at the provider); the planner and judge now start on
   nemotron-3.5-super-vl-120b-a12b. Judge agreement with the 60 labels: 63 per cent under v16, 68 per cent under v18 (draft, not active).
 - Shell and tooling traps:
