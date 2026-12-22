@@ -556,7 +556,8 @@ REPORT_MIN_CHARS = 700    # the least one of them gets, however many there are
 
 def _clip(obj: Any, step: int | None = None) -> str:
     s = canonical(obj)
-    if len(s) <= OBS_CHARS:
+    limit = PAGE_VIEW_CHARS if isinstance(obj, dict) and obj.get("tool") == "read_observation" else OBS_CHARS
+    if len(s) <= limit:
         return s
     if isinstance(obj, dict) and isinstance(obj.get("error"), str) and obj["error"]:
         # Code review 2026-12-09: sorted keys put a large "args" before "error", so a 1,500-character refusal (with the
@@ -567,10 +568,11 @@ def _clip(obj: Any, step: int | None = None) -> str:
         s = f"[{obj['tool']}] " + s
     # Round 3, A5-02: the rest is not lost. The planner is told the step to page it back with read_observation.
     where = f"read_observation with step {step} pages the rest" if step else "clipped"
-    return s[:OBS_CHARS] + f"...[clipped; {where}]"
+    return s[:limit] + f"...[clipped; {where}]"
 
 
-PAGE_CHARS = 3000   # one read_observation page; with its framing it stays under OBS_CHARS, so a page is not clipped again
+PAGE_CHARS = 9_000        # one read_observation page: a 126-day forecast path took ten steps to read at 3,000
+PAGE_VIEW_CHARS = 14_000  # and how much of that step is shown: the page with its framing and escapes, so it is not clipped again
 FULL_KEEP_CHARS = 200_000   # a full result longer than this is not kept beside its summary (the ledger still holds it)
 
 
@@ -596,8 +598,7 @@ def _observation_tool(history: list[dict]) -> Tool:
             # result kept beside it is paged when there is one.
             whole = canonical(obs.get("full", obs["result"]) if "result" in obs else {"error": obs.get("error")})
         pages = max(1, -(-len(whole) // PAGE_CHARS))
-        if not 1 <= page <= pages:
-            raise ValueError(f"page {page} is outside 1..{pages} for step {n}")
+        page = max(1, min(page, pages))       # past the end is the last page: the reply says how many there are
         out = {"step": n, "page": page, "pages": pages, "text": whole[(page - 1) * PAGE_CHARS:page * PAGE_CHARS]}
         if page < pages:
             out["next"] = page + 1
@@ -3642,12 +3643,14 @@ def also_handed_out(plan: dict) -> dict | None:
 
     Housing, 2026-12-22: the lead called a tool and listed five researchers in the same step ("in parallel, I'm launching 5
     research lanes"). The call ran, the researchers were dropped without a word, and it took three such steps before any
-    started. One task beside a call only describes the call, so it takes two to count."""
+    started. One task beside a call only describes the call, so it takes two to count, and so does a list that writes the same
+    call out page by page: GOLD (2026-12-22) sent ten researchers to "read_observation step 17 page 1" to 10, which only the lead can read."""
     if plan.get("action") != "call_tool":
         return None
     for key in ("lanes", "tasks"):
         raw = plan.get(key)
         briefs = [t for t in raw if isinstance(t, dict) and str(t.get("task") or "").strip()] if isinstance(raw, list) else []
+        briefs = [t for t in briefs if str(t["task"]).split()[0].strip("`'\"(:,.") != plan.get("tool")]
         if len(briefs) > 1:
             return {"action": "lanes" if key == "lanes" else "delegate", key: briefs,
                     "rationale": str(plan.get("rationale") or "sent together with the last tool call")}

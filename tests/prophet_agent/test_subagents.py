@@ -209,6 +209,8 @@ def test_one_task_beside_a_tool_call_only_describes_it():
     assert also_handed_out({**call, "tasks": [{"task": "a"}]}) is None and also_handed_out({**call, "task": "a"}) is None
     assert also_handed_out({**call, "lanes": [{"task": "a"}, {"task": "b"}]})["action"] == "lanes"
     assert also_handed_out({"action": "delegate", "tasks": [{"task": "a"}, {"task": "b"}], "rationale": "r"}) is None
+    pages = [{"name": "read it", "task": f"read_observation step 17 page {n}"} for n in (1, 2, 3)]
+    assert also_handed_out({"action": "call_tool", "tool": "read_observation", "args": {}, "rationale": "r", "lanes": pages}) is None
 
 
 def test_tools_named_in_a_brief_are_added_to_the_agents_own(store):
