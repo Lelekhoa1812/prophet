@@ -41,3 +41,7 @@ def test_the_lead_reads_the_stored_forecast_before_the_sub_agents_words():
     view = g._view(LANE)
     assert view["_forecast_as_stored"]["forecast.point"][-1] == 3575.681
     assert sorted(view)[0] == "_forecast_as_stored"
+
+
+def test_a_second_stored_range_in_the_same_sentence_is_no_fault():
+    assert pq.check_answer_centre("The range widens from 3,551-3,817 in December to 2,840-4,484 by June.", [CALL]) is None

@@ -650,7 +650,8 @@ def check_answer_centre(answer: str, history: Any) -> dict | None:
             for t in rest:
                 n = float(t.replace(",", ""))
                 if row["q10"] / 2 <= n <= row["q90"] * 2 and not row["q10"] <= n <= row["q90"] and not re.fullmatch(r"(?:19|20)\d\d", t) \
-                        and not any(_rounds_to(t, v) for v in [r["point"] for r in rows] + ([last] if last else [])):
+                        and not any(_rounds_to(t, v) for r in rows for v in (r["point"], r["q10"], r["q90"])) \
+                        and not (last and _rounds_to(t, last)):
                     return _check("answer_centre_matches_pack", False,
                                   f"the answer sets {t} beside the range {pm.group(0)}, which does not contain it. The stored forecast for "
                                   f"{row['date'] or 'that step'} has its centre at {row['point']:.6g}, range {row['q10']:.6g} to "
