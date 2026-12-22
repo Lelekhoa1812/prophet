@@ -87,12 +87,16 @@ def _allow(args: Any, allowed: set[str]) -> dict:
 
 
 def _int(args: dict, name: str, default: int, low: int, high: int) -> int:
-    value = args.get(name, default)
+    """How many pages, passages or results a look-up may use. It is an allowance, not part of the question, so a count outside the
+    limits is read as the nearest one allowed instead of costing the agent the whole call (mission TENNIS, 2026-12-22)."""
+    value = args.get(name)
     if value is None:
-        value = default
-    if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+        return default
+    if isinstance(value, str) and value.strip().isdigit():
+        value = int(value)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value or value in (float("inf"), float("-inf")):
         raise ValueError(f"{name} must be a whole number from {low} to {high}")
-    return value
+    return max(low, min(high, int(value)))
 
 
 def _query(value: Any, name: str = "query") -> str:

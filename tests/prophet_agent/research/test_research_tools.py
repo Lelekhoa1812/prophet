@@ -63,22 +63,29 @@ def test_unknown_arguments_are_refused_and_named(name, args, allowed):
 
 @pytest.mark.parametrize("name,args", [
     ("web_search", {"query": ""}),
-    ("web_search", {"query": "oil", "max_results": 11}),
+    ("web_search", {"query": "oil", "max_results": "many"}),
     ("web_search", {"query": "oil", "kind": "video"}),
     ("web_search", {"query": "oil", "recency": "decade"}),
     ("web_fetch", {"url": ""}),
     ("web_fetch", {"url": "https://example.com", "queries": [""]}),
-    ("web_fetch", {"url": "https://example.com", "max_chars": 100}),
+    ("web_fetch", {"url": "https://example.com", "max_chars": True}),
     ("web_research", {"queries": []}),
     ("web_research", {"queries": [3]}),
-    ("web_research", {"queries": ["ok"], "fetch_top": 9}),
-    ("web_research", {"queries": ["ok"], "passages_per_page": 0}),
+    ("web_research", {"queries": ["ok"], "fetch_top": [9]}),
+    ("web_research", {"queries": ["ok"], "passages_per_page": float("nan")}),
     ("web_research", {"queries": ["ok"], "kind": "video"}),
 ])
 def test_bad_values_are_refused(name, args):
     tool, _ = tools_by_name()[name]
     with pytest.raises(ValueError):
         tool.fn(args, "key")
+
+
+@pytest.mark.parametrize("given,used", [(10, 8), (0, 1), ("6", 6), (3, 3), (None, 4), (2.0, 2)])
+def test_a_count_outside_its_limits_is_read_as_the_nearest_allowed(given, used):
+    """Mission TENNIS (2026-12-22): asking to read ten pages was refused because the limit is eight, and nothing was searched."""
+    from prophet_agent.tools import research_tools as rt
+    assert rt._int({"fetch_top": given}, "fetch_top", 4, 1, 8) == used
 
 
 def test_too_many_queries_keep_the_first_eight():
