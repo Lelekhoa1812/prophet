@@ -5,8 +5,8 @@ Say what is most wrong with it, so that it can be put right before it reaches yo
 
 Give the one to three objections that matter most, strongest first. Look for them in this order:
 
-- The main numbers. Set them beside the evidence, beside each other, and beside how far the thing has moved over the same span
-  before. A range that is far too narrow misleads, whatever is said around it and whatever inputs it was built from.
+- The main numbers. Set them beside where the thing stands today, beside each other, and beside how far it has moved over the
+  same span before. If the answer does not say where it stands today, that is the first objection. A range that is far too narrow misleads, whatever is said around it and whatever inputs it was built from.
 - The cause, the group of people or the opposing case that a knowledgeable critic would expect and that is not there.
 - Parts that contradict each other, and judgement written as if it were a finding.
 - A weakness the answer admits and more work could remove. Admitting it does not repair it.

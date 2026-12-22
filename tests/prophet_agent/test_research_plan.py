@@ -16,6 +16,7 @@ PLAN = {"question_type": "consequences", "decision": "whether to pilot it", "out
                      "mechanism": "a free weekday moves care costs to parents", "look_for": "pilot evaluations"}],
         "set_aside": [{"name": "mortgage rates", "why": "the same in both cases"}],
         "catalogue": "none", "place": "Australia"}
+CURRENT = {**PLAN, "measured": {"what": "housing demand", "kind": "effects", "where": ""}}
 
 
 @pytest.fixture(autouse=True)
@@ -55,8 +56,35 @@ def _run(store, brain, mid=None, **cfg):
 
 
 def test_the_plan_is_valid_and_holds_no_quota():
-    jsonschema.validate(PLAN, rp.SCHEMA)
+    jsonschema.validate(CURRENT, rp.SCHEMA)
     assert "minimum" not in str(rp.SCHEMA).lower() and "minItems" not in str(rp.SCHEMA)
+
+
+SHARE = {**PLAN, "question_type": "forecast", "measured": {"what": "Electric share of new car sales, Australia, %",
+                                                              "kind": "number_over_time", "where": "monthly sales reports"}}
+
+
+def test_a_number_with_a_history_is_looked_up_before_the_forces(store):
+    from prophet_agent.runtime import contracts
+    jsonschema.validate(SHARE, rp.SCHEMA)
+    brain = Brain(SHARE)
+    _run(store, brain)
+    assert "Being forecast: Electric share of new car sales" in brain.seen["plan"][0]
+    items = contracts.progress([], external=True, measured=rp.measured(SHARE))
+    assert items[0]["item"].startswith("look up where this stands now") and items[0]["next"]
+    assert all(it["status"] == "todo" for it in items if "numeric series" in it["item"])
+
+
+@pytest.mark.parametrize("kind", ["event", "effects", "other"])
+def test_a_contest_or_a_set_of_effects_is_not_told_to_save_a_series(kind):
+    from prophet_agent.runtime import contracts
+    plan = {**SHARE, "measured": {**SHARE["measured"], "kind": kind}}
+    assert rp.measured(plan) == "" and rp.measured({**SHARE, "question_type": "explain"}) == ""
+    assert not any(it["status"] == "todo" for it in contracts.progress([], external=True, measured=rp.measured(plan)))
+
+
+def test_a_plan_stored_before_the_field_reads_as_before():
+    assert rp.clean(PLAN) == PLAN and rp.measured(PLAN) == "" and "Being forecast" not in rp.block(PLAN)
 
 
 def test_the_planner_and_the_evaluator_read_the_plan(store):

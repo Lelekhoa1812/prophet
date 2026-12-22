@@ -1171,7 +1171,8 @@ def _holds_data(obs) -> bool:
     return False
 
 
-def progress(history, *, run_root=None, wants_files: bool = False, external: bool = False, asks: bool = False) -> list[dict]:
+def progress(history, *, run_root=None, wants_files: bool = False, external: bool = False, asks: bool = False,
+             measured: str = "") -> list[dict]:
     """The mission checklist: what a finished forecast needs, each item done or still to do, from the evidence alone.
 
     Motivation: a model that sees only what it has done tends to finish when it has done something. Showing the whole list on
@@ -1195,8 +1196,14 @@ def progress(history, *, run_root=None, wants_files: bool = False, external: boo
     stages = ledger_stages(obs, run_root)
     # A question researched from the web may need no series at all. ELECTION (2026-12-22) was told for forty minutes that its next
     # step was to save a numeric series. Until the lead takes up data itself, whether it needs any is the lead's judgement.
-    need = "optional" if external and not _holds_data(obs) else "todo"
-    items: list[dict] = [{"item": "inspect the data (sandbox_python or inspect_data)", "status": "done" if inspected else need}]
+    # EVSHARE (2026-12-23) was the opposite: a share with monthly figures was forecast without one of them. ``measured`` is what the
+    # research plan says is being forecast when its past values are published, and then its history is needed from the start.
+    need = "optional" if external and not measured and not _holds_data(obs) else "todo"
+    items: list[dict] = []
+    if measured and not match_results_landed(obs) and not numeric_series_ready(obs, run_root):
+        items.append({"item": f"look up where this stands now and its past values, up to the latest published: {measured}",
+                      "status": "todo", "detail": "a short or scattered history is still the starting point; fuller sources come first"})
+    items += [{"item": "inspect the data (sandbox_python or inspect_data)", "status": "done" if inspected else need}]
     if asks:
         # Panel round 11 (EPL): the request said "Ask me which clubs to keep", the planner never asked, and the evaluator
         # held the answer back for it. A question the person asked to be asked is an item of its own.

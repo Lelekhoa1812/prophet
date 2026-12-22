@@ -4777,7 +4777,8 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         if cfg.depth == 0 and _wants_forecast(goal, plan_of_record):
             # The checklist is derived from the evidence on every step, so it cannot drift and a resumed run sees the same one.
             items = contracts.progress(history, run_root=SANDBOX_ROOT, wants_files=bool(FILES_GOAL.search(goal)),
-                                       external=_wants_outside(goal, plan_of_record), asks=bool(ASKED_TO_ASK.search(goal)))
+                                       external=_wants_outside(goal, plan_of_record), asks=bool(ASKED_TO_ASK.search(goal)),
+                                       measured=research_plan.measured(plan_of_record))
             opened = _open_point(history)
             note += "\n\n" + (OPEN_POINT_NOTE + "\n" + opened if opened else contracts.render_progress(items))
             if (asked := _asked_block(goal, "planner")):
@@ -5151,7 +5152,8 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             # What the checks and the checklist still show as open goes to the evaluator as advice; it decides if it matters.
             if _wants_forecast(goal, plan_of_record):
                 items = contracts.progress(history, run_root=SANDBOX_ROOT, wants_files=bool(FILES_GOAL.search(goal)),
-                                           external=_wants_outside(goal, plan_of_record), asks=bool(ASKED_TO_ASK.search(goal)))
+                                           external=_wants_outside(goal, plan_of_record), asks=bool(ASKED_TO_ASK.search(goal)),
+                                       measured=research_plan.measured(plan_of_record))
                 left = [it["item"] for it in items if it.get("status") == "todo"]
                 if left:
                     notes = [*notes, {"name": "checklist", "detail": "usual steps not seen in the evidence: " + "; ".join(left)}]

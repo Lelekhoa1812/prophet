@@ -18,6 +18,7 @@ from typing import Any
 from prophet_agent.research import driver_families
 
 QUESTION_TYPES = ("forecast", "explain", "compare", "consequences", "assess", "data_question", "other")
+MEASURED_KINDS = ("number_over_time", "event", "effects", "other")
 ORDERS = ("direct", "second_order", "knock_on")
 CATALOGUES = ("none", *sorted(d for d in driver_families.DOMAINS if d != "general"))
 
@@ -29,10 +30,20 @@ def _s(n: int, why: str = "") -> dict[str, Any]:
 SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["question_type", "decision", "outside_research", "factors", "set_aside", "catalogue", "place"],
+    "required": ["question_type", "decision", "measured", "outside_research", "factors", "set_aside", "catalogue", "place"],
     "properties": {
         "question_type": {"type": "string", "enum": list(QUESTION_TYPES)},
         "decision": _s(500, "what the answer is for, in one sentence"),
+        "measured": {
+            "type": "object", "additionalProperties": False, "required": ["what", "kind", "where"],
+            "description": "what the question asks about the future of, or about, in one line",
+            "properties": {
+                "what": _s(160, "the thing itself; a number with its unit and area, as its publisher names it"),
+                "kind": {"type": "string", "enum": list(MEASURED_KINDS),
+                         "description": "number_over_time: a number that was recorded for earlier periods too, so that the total of "
+                                        "one season or one year is one of these. event: who wins or whether something happens. effects: what follows from "
+                                        "something, across several things. other: anything else"},
+                "where": _s(200, "who publishes them, or an empty string")}},
         "outside_research": {"type": "boolean", "description": "true when sources beyond the person's own files are needed"},
         "factors": {"type": "array", "maxItems": 16, "items": {
             "type": "object", "additionalProperties": False, "required": ["name", "lens", "order", "mechanism", "look_for"],
@@ -69,6 +80,19 @@ def clean(plan: Any) -> dict:
     return plan
 
 
+def measured(plan: dict) -> str:
+    """What the plan says is being forecast, when its past values can be looked up; "" otherwise.
+
+    Mission EVSHARE (2026-12-23): the electric share of new cars in 2027 was put at 14.5 per cent and accepted, while monthly reports
+    had it at 25 per cent the month before. Five researchers had studied the forces and nobody had looked up the figure itself:
+    the checklist called its history optional for any question researched from outside. Whether there is one to look up is the
+    model's to say, in the plan: a word match cannot tell a car share, which has one, from the winner of an election."""
+    m = plan.get("measured") if isinstance(plan, dict) else None
+    if plan.get("question_type") != "forecast" or not isinstance(m, dict) or m.get("kind") != "number_over_time":
+        return ""
+    return " ".join(str(m.get("what") or "").split()).rstrip(".")
+
+
 def block(plan: dict) -> str:
     """The plan as the planner and the evaluator read it."""
     if not plan:
@@ -76,6 +100,10 @@ def block(plan: dict) -> str:
     out = ["Research plan for this question (the agent's own working note, written before anything was looked up. The person did not "
            "ask for it, so nothing in it is a requirement; the lead may depart from it when the evidence says so):",
            f"- Kind of question: {plan['question_type']}. It serves: {plan.get('decision') or 'not stated'}"]
+    if what := measured(plan):
+        out.append(f"- Being forecast: {what}. Its past values are published"
+                   + (f" ({plan['measured'].get('where')})" if plan["measured"].get("where") else "")
+                   + ": where it stands now and how it has moved come before the forces acting on it")
     for f in plan.get("factors") or []:
         out.append(f"- Factor: {f.get('name')} ({f.get('lens')}, {str(f.get('order')).replace('_', ' ')}): {f.get('mechanism')} "
                    f"Look for: {f.get('look_for')}")

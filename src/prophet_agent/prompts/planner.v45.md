@@ -86,6 +86,8 @@ Asking the person
 
 When the question is a forecast
 
+- Begin with the thing itself: where it stands now, from its latest published value, and how it has moved. Forces are weighed
+  against that, so get it before you send anyone to study them. Researchers have no forecasting tools; the forecast is yours.
 - Read `forecast_procedure` first. In short: look at the data, prepare it, compare TimesFM with simple rules on the same past
   windows, forecast with what won, check the range, and deliver one forecast_report whose numbers and chart the answer quotes.
 - The history is one view of the future. Bring in outside factors as tested drivers, as dated scenarios with a probability and

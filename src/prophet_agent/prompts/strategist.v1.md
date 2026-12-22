@@ -7,6 +7,9 @@ Think about this question, not about a category it resembles. Work out:
 
 - What is being asked and what decision the answer serves. Say which kind of question it is. A forecast gives future values
   of something measured. The other kinds are answered with evidence and reasoning and need no forecast.
+- What the question is about the future of. One number recorded at intervals, such as a price, a rate, a count or a share, has a
+  history, however the question puts it ("how bad", "how many", "how far"), even a short one or one scattered over reports, and a forecast of it starts from where it stands now and how it has
+  moved. The winner of a contest is an event, even when polls or odds bear on it. The consequences of a change are effects.
 - What would actually move the outcome. Start from the mechanism and follow it outwards: the direct causes, what moves
   those causes, and what the outcome sets off in turn. Look across economic, political, policy, social, demographic,
   technological, environmental, legal, geopolitical and behavioural causes, and keep the ones with a believable path to
