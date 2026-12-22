@@ -102,6 +102,50 @@ def _json_table(text: str) -> tuple[list, int, list]:
     raise ValueError("the JSON does not hold a table of equal-length columns or a list of records")
 
 
+MIN_JSON_VALUES = 10          # fewer values than this is an error message or a status reply, not data
+OUTLINE_LINES = 12
+
+
+def nested_json(body: bytes) -> dict:
+    """The preview of a JSON body that is not one flat table: where its records are, and an outline of the rest.
+
+    Motivation (mission BTC, 2026-12-22): a file with every day of a fund's flows was refused seven times because the days sat
+    under a key beside a description, and three researchers went without it. Sandbox code reads any JSON; what it needs is to be
+    told the shape. Logic: the longest list of records is previewed and its place is given as the subscript to write in Python;
+    the other lists and mappings are listed by place and size. A body with next to no values is refused with its text shown."""
+    data = json.loads(body.decode("utf-8-sig"))
+    outline, records, values = [], [], 0
+    queue = [("", data)]
+    while queue:
+        place, node = queue.pop(0)
+        children = node.items() if isinstance(node, dict) else enumerate(node)
+        values += sum(1 for _, v in children if not isinstance(v, (dict, list)))
+        if isinstance(node, list):
+            if node and all(isinstance(r, dict) for r in node):
+                records.append((place, node))
+                values += sum(len(r) for r in node)
+                outline.append(f"{place or 'top level'}: list of {len(node)} records")
+                continue
+            outline.append(f"{place or 'top level'}: list of {len(node)}")
+            queue += [(f"{place}[{i}]", v) for i, v in enumerate(node[:3]) if isinstance(v, (dict, list))]
+            values += sum(len(v) for v in node[3:] if isinstance(v, (dict, list)))
+        else:
+            outline.append(f"{place or 'top level'}: mapping of {len(node)}, keys {', '.join(map(str, list(node)[:6]))}"
+                           + (" ..." if len(node) > 6 else ""))
+            nested = [(f"{place}[{k!r}]", v) for k, v in node.items() if isinstance(v, (dict, list))]
+            queue += nested[:25]
+            values += sum(len(v) for _, v in nested[25:])
+    if values < MIN_JSON_VALUES:
+        raise ValueError(f"the JSON holds almost no data: {body.decode('utf-8-sig')[:200]}")
+    out: dict = {"columns": [], "rows": [], "row_count": 0, "outline": outline[:OUTLINE_LINES]}
+    if records:
+        place, rows = max(records, key=lambda item: len(item[1]))
+        columns = list(dict.fromkeys(k for r in rows for k in r))
+        out.update(columns=columns, row_count=len(rows), records_at=f"json.load(open(path)){place}",
+                   rows=[[r.get(c) for c in columns] for r in rows[:PREVIEW_ROWS]])
+    return out
+
+
 def _filled(row: list) -> list:
     return [cell for cell in row if str(cell).strip()]
 

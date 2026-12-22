@@ -54,9 +54,7 @@ def test_a_datasets_series_are_shown_in_words_with_their_latest_period_and_a_val
         "https://data.api.abs.gov.au/rest/data/ABS,RES_DWELL,1.0.0/3.1GSYD.Q")
 
 
-def test_an_unknown_provider_is_refused_and_an_unlisted_abs_code_falls_back_to_the_mirror(asked, monkeypatch):
-    with pytest.raises(ValueError, match="ABS"):
-        catalogue.search("house prices", provider="CoreLogic")
+def test_an_unlisted_abs_code_falls_back_to_the_mirror(asked, monkeypatch):
     monkeypatch.setattr(catalogue, "_get", lambda url: {"series": {"docs": [{"series_code": "A.B"}]}})
     assert catalogue.search("house prices", "ABS/OLDCODE")["series"][0]["series"] == "A.B"
 

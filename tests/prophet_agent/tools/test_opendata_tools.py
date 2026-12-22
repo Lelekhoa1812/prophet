@@ -203,7 +203,7 @@ def test_a_known_licence_key_is_recorded_and_an_unknown_one_is_stored_unverified
     ("text/plain", b"<!doctype html><html>a,b</html>", "HTML"),
     ("text/plain", b"just words\nmore words\n", "numeric"),
     ("text/csv", b"a,b\n", "no data rows"),
-    ("application/json", b'{"a": 1}', "does not hold a table"),
+    ("application/json", b'{"a": 1}', "holds almost no data"),
     ("application/octet-stream", b"\x00\x01\x02", "parses as CSV or JSON"),
 ])
 def test_download_web_data_refuses_a_body_that_is_not_a_csv_or_json_table(served, mission, content_type, body, message):

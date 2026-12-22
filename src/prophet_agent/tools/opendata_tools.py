@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import json
 import re
 import time
 from collections.abc import Callable
@@ -28,7 +29,7 @@ from urllib.parse import unquote, urlsplit
 from prophet_agent.datasets import DatasetStore, clean_name
 from prophet_agent.opendata import catalogue, containers, fetch, html_landing, market, pdf_landing, sources
 from prophet_agent.opendata.csvlines import table_lines
-from prophet_agent.opendata.store import REUSE_S, download_to_dataset, preview
+from prophet_agent.opendata.store import REUSE_S, download_to_dataset, nested_json, preview
 from prophet_agent.runtime.runner import ArgumentRejected, Tool
 from prophet_agent.source_table.validate import GENERIC, validate_table
 from prophet_agent.tools.arguments import settle
@@ -138,6 +139,12 @@ def _result(meta: dict, mount: str, extra: dict) -> dict:
               "row_count": table["row_count"], "columns": table["columns"], "first_rows": table["rows"]}
     if table.get("last_row"):
         result["last_row"] = table["last_row"]
+    if table.get("outline"):
+        result["outline"] = table["outline"]
+        if table.get("records_at"):
+            result["records_at"] = table["records_at"]
+        result["note"] = ("nested JSON, stored as it came: read it in sandbox_python with json.load"
+                          + (", and take the rows shown here from records_at" if table.get("records_at") else ""))
     # Roadmap item 8, rows: a landed CSV names its data rows by the hash of the bytes and their range, "<sha12>:data:0-<rows>",
     # so a value taken from it can be checked against the file the call landed.
     provenance = meta.get("provenance") or {}
@@ -399,6 +406,17 @@ def _web_format(media: str, body: bytes) -> str:
     return "json" if media == "application/json" or head in (b"[", b"{") else "csv"
 
 
+def _json_preview(body: bytes) -> dict:
+    """The flat table a JSON body holds, or an outline of a body that is nested."""
+    try:
+        return preview(body, "json")
+    except ValueError:
+        try:
+            return nested_json(body)
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError, TypeError, AttributeError):
+            raise ValueError("the body does not parse as JSON") from None
+
+
 def _web_table(body: bytes, fmt: str) -> tuple[dict, str]:
     """The preview and the format to store: json, csv, or text (whitespace columns).
 
@@ -406,9 +424,11 @@ def _web_table(body: bytes, fmt: str) -> tuple[dict, str]:
     rows, and the original bytes are what the sandbox opens."""
     if fmt == "json":
         try:
-            table = preview(body, "json")
+            table = _json_preview(body)
         except ValueError as exc:
             raise ValueError(f"the file is not a CSV or JSON table: {exc}") from None
+        if table.get("outline"):
+            return table, "json"
         if table["row_count"] < 1:
             raise ValueError("the file has no data rows")
         return table, "json"
@@ -544,7 +564,8 @@ def download_web_data_tool(ctx: OpenDataContext, live: LiveMounts) -> Tool:
         if existing is not None:
             body = store.path(existing["id"]).read_bytes()
             _guard_name(name, body, url)
-            meta = dict(existing, preview=preview(body, existing["provenance"]["format"]))
+            stored_as = existing["provenance"]["format"]
+            meta = dict(existing, preview=_json_preview(body) if stored_as == "json" else preview(body, stored_as))
         else:
             if url in live.failed:
                 raise ValueError(f"this address already failed in this mission ({live.failed[url]}), so it is not fetched "
@@ -682,8 +703,9 @@ SEARCH_OPEN_DATA_SPEC = {
                    "any series code, and to learn which frequencies are published. Read-only.",
     "args": {"query": "the measure and the place, for example 'Viet Nam unemployment rate' (use the country's UN name)",
              "dataset": "optional PROVIDER/DATASET from a previous search, for example ILO/UNE_DEAP_SEX_AGE_RT",
-             "provider": "optional: ABS searches the Australian Bureau of Statistics' own catalogue (states, cities, housing, "
-                         "prices, population, trade), which is fuller and newer than the mirror's",
+             "provider": "optional provider code, such as RBA, WB, IMF or OECD, to search one publisher's datasets. ABS "
+                         "searches the Australian Bureau of Statistics' own catalogue (states, cities, housing, prices, "
+                         "population, trade), which is fuller and newer than the mirror's",
              "limit": "optional number of results, 1 to 25; default 10"},
 }
 

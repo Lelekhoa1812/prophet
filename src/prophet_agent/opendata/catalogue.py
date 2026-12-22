@@ -201,6 +201,26 @@ _COMMODITY_COLUMN = {"gold": "Gold", "silver": "Silver", "platinum": "Platinum",
                      "corn": "Maize", "soybean": "Soybeans", "coffee": "Coffee, Arabica", "cocoa": "Cocoa", "sugar": "Sugar, world"}
 
 
+def _of_provider(provider: str, query: str, limit: int) -> list[dict]:
+    """One provider's datasets for the query. When its catalogue matches none of the words, the datasets it publishes are listed,
+    those sharing the most words first, so the next call can pick one; an unknown provider falls back to the open search.
+
+    Motivation (mission HOUSING, 2026-12-22): naming the RBA as the provider was refused six times, while another message
+    told the agent to search with provider WB."""
+    found = [d for d in _datasets(f"{provider} {query}"[:MAX_QUERY], MAX_LIMIT) if d["provider"].upper() == provider][:limit]
+    if found:
+        return found
+    try:
+        docs = ((_get(f"{API}/datasets/{quote(provider, safe='')}?limit=500").get("datasets") or {}).get("docs") or [])
+    except Exception:                                    # noqa: BLE001 - not a provider of the mirror: search them all
+        return _datasets(query, limit)
+    words = set(re.findall(r"[a-z0-9]{2,}", query.lower()))
+    docs.sort(key=lambda d: -len(words & set(re.findall(r"[a-z0-9]{2,}", f"{d.get('code')} {d.get('name')}".lower()))))
+    return [{"provider": provider, "dataset": d.get("code"), "name": str(d.get("name", ""))[:160], "series_count": d.get("nb_series"),
+             "next": {"tool": "search_open_data", "args": {"query": query, "dataset": f"{provider}/{d.get('code')}"}}}
+            for d in docs[:limit] if d.get("code")]
+
+
 PUBLISHERS = ("ABS",)          # publishers whose own catalogue is searched, not the mirror's copy of it
 
 
@@ -212,10 +232,8 @@ def search(query: Any, dataset: Any = None, limit: Any = 10, provider: Any = Non
     if isinstance(limit, bool) or not isinstance(limit, int):
         limit = 10
     limit = max(1, min(MAX_LIMIT, limit))
-    if provider is not None and (not isinstance(provider, str) or provider.strip().upper() not in PUBLISHERS):
-        raise ValueError(f"provider is one of {', '.join(PUBLISHERS)}, a publisher whose own catalogue is searched; leave it out "
-                         "to search the 80+ providers of the mirror")
-    if dataset is None and provider is not None:
+    provider = provider.strip().upper() if isinstance(provider, str) and provider.strip() else None
+    if dataset is None and provider in PUBLISHERS:
         found = abs_catalogue.datasets(query, limit)
         return {"query": query, "provider": "ABS", "datasets": found,
                 "note": ("pick a dataset and call search_open_data again with dataset set to it: the series inside are listed "
@@ -223,7 +241,7 @@ def search(query: Any, dataset: Any = None, limit: Any = 10, provider: Any = Non
     if dataset is None:
         direct = direct_sources(query)
         try:
-            found = _datasets(query, limit)
+            found = _datasets(query, limit) if provider is None else _of_provider(provider, query, limit)
         except Exception:
             if not direct:
                 raise
@@ -241,6 +259,8 @@ def search(query: Any, dataset: Any = None, limit: Any = 10, provider: Any = Non
                            "or 'Korea, Republic of'), or the measure alone")
         else:
             out["note"] = "pick a dataset and call search_open_data again with dataset set to its provider/dataset"
+        if provider is not None and found and found[0]["provider"].upper() != provider:
+            out["note"] = f"{provider} is not a provider code of this catalogue, so every provider was searched. " + out["note"]
         return out
     match = DATASET_REF.fullmatch(dataset) if isinstance(dataset, str) else None
     if not match:
