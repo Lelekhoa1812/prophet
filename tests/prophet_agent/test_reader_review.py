@@ -69,6 +69,20 @@ def test_the_lead_answers_a_review_with_work_however_many_refusals_came_before()
     assert g._finish_refused_now([*refused, {"kind": "evaluation", "verdict": "not_met", "review": "- too narrow"}])
 
 
+def test_after_a_judgement_the_open_work_is_what_it_said_not_the_checklist(store):
+    brain = Brain([WRONG])
+    _run(store, brain)
+    goal = "Forecast weekly bus use for the next year"
+    brain = Brain([WRONG])
+    mid = store.create_mission(goal, {"max_tool_calls": 20})
+    tool = Tool("look", lambda args, key: {"ok": args.get("n")}, idempotent=True)
+    Runtime(store, owner="r1").run(mid, goal_program(goal, {"look": tool}, brain, GoalConfig(max_iterations=8, reader_review=True)))
+    before, after = brain.plans[0], brain.plans[2]
+    assert "Mission checklist" in before and "The answer has been judged" not in before
+    assert "Mission checklist" not in after and "The answer has been judged" in after
+    assert "checklist item must be done now" not in after
+
+
 def test_a_failed_review_never_costs_an_accepted_answer(store):
     mid, _ = _run(store, Brain(RuntimeError("model down")))
     assert store.mission(mid)["status"] == "completed"

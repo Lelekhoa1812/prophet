@@ -2246,7 +2246,7 @@ def _eval_messages(goal: str, history: list[dict], memo: Memo, context: str = ""
 
 REVIEW_SCHEMA: dict[str, Any] = {
     "type": "object", "additionalProperties": False, "required": ["objections"],
-    "properties": {"objections": {"type": "array", "minItems": 1, "maxItems": 2, "items": {
+    "properties": {"objections": {"type": "array", "minItems": 1, "maxItems": 3, "items": {
         "type": "object", "additionalProperties": False, "required": ["problem", "effect", "changes_decision", "settle_by"],
         "properties": {
             "problem": {"type": "string", "maxLength": 500},
@@ -2547,6 +2547,21 @@ def _finish_refused_now(history: list[dict]) -> bool:
         return True         # the reader's objections come once and are answered with work, however many refusals came before
     refused = sum(1 for h in history if isinstance(h, dict) and h.get("kind") == "evaluation" and h.get("verdict") == "not_met")
     return refused <= FORCED_AFTER_REFUSAL
+
+
+OPEN_POINT_NOTE = ("The answer has been judged. What was said then is the open work, ahead of any usual step of a forecast; a saved file "
+                   "or a rerun that does not bear on it changes nothing:")
+
+
+def _open_point(history: list[dict]) -> str:
+    """What the newest judgement of a finish asked for, "" before any finish was judged.
+
+    Motivation (coffee mission f16fc1e9 replayed, 2026-12-23): a reader objected to the price range, and beneath the objection the
+    lead read "the next unfinished checklist item must be done now: save a numeric series". In five of seven copies it saved the
+    old forecast to a file, or a helper was started to do so, and finished again with the same range. Logic: the checklist helps
+    while nothing has been judged; from then on the judgement is about this answer and the checklist is about forecasts at large."""
+    return next((str(h.get("missing") or "") for h in reversed(history) if isinstance(h, dict) and h.get("kind") == "evaluation"
+                 and h.get("verdict") == "not_met"), "")
 
 
 def _named_step(history: list[dict]) -> bool:
@@ -4763,7 +4778,8 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             # The checklist is derived from the evidence on every step, so it cannot drift and a resumed run sees the same one.
             items = contracts.progress(history, run_root=SANDBOX_ROOT, wants_files=bool(FILES_GOAL.search(goal)),
                                        external=_wants_outside(goal, plan_of_record), asks=bool(ASKED_TO_ASK.search(goal)))
-            note += "\n\n" + contracts.render_progress(items)
+            opened = _open_point(history)
+            note += "\n\n" + (OPEN_POINT_NOTE + "\n" + opened if opened else contracts.render_progress(items))
             if (asked := _asked_block(goal, "planner")):
                 note += "\n\n" + asked
             if (horizon_line := horizon_note(goal, history, _forecast_from(plan_of_record, run_today))):
@@ -4773,10 +4789,12 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             done_now, calls_now = sum(it.get("status") == "done" for it in items), _calls_used(history)
             if done_now > best_done:
                 best_done, calls_at_best = done_now, calls_now
-            if (idle := _idle_note(calls_now - calls_at_best, items)):
+            if not opened and (idle := _idle_note(calls_now - calls_at_best, items)):
                 note += "\n\n" + idle
             nxt_item = next((it for it in items if it.get("next")), None)
             nxt = nxt_item["item"] if nxt_item else None
+            if opened:
+                nxt, nxt_item = opened[:900], None
             # The item's detail rides along for the rescue brief only (live retail_biz rep6: the ledger item's analyst got
             # the item's name, not the cell that closes it, and printed the scan 14 times). The dedup key stays the item.
             detail = nxt_item.get("detail") or "" if nxt_item else ""
@@ -4790,7 +4808,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             stuck = (nxt, rescue, detail) if nxt else None
             rescue = False
             _status(ctx, i, history, items, started)
-        if (stall_note := _stall_notice(history, stuck[0] if stuck else None)):
+        if (stall_note := _stall_notice(history, stuck[0] if stuck and not _open_point(history) else None)):
             note += "\n\n" + stall_note          # round 7: one repeat of the same result, so the planner is told it already exists
         if cfg.lane:
             # A research lane reads the board before it plans. The read is a ledger step, so what the lane saw is stored and a
