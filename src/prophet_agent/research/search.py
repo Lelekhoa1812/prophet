@@ -52,11 +52,12 @@ from prophet_agent.research.queryplan import MAX_VARIANTS, plan_query
 # question. So the news feed goes second, every web engine's rows are checked against the question (_on_topic), and the study
 # indexes answer a web search that is still thin.
 DEFAULT_BACKENDS = ("bingweb", "bingnews", "yahoo", "openalex", "bing", "google", "auto", "brave", "mojeek", "crossref")
-STUDY_BACKENDS = ("openalex", "crossref")
+STUDY_BACKENDS = ("openalex", "crossref", "europepmc")
 KEYED_BACKENDS = ("exa", "tavily", "firecrawl")   # real indexes on the owner's own keys (research/keyed.py), asked first
 NATIVE_BACKENDS = ("bingweb", "bingnews", "freerouter", *KEYED_BACKENDS, *STUDY_BACKENDS)   # answered by this module over HTTP, not by ddgs
 OPENALEX = "https://api.openalex.org/works"
 CROSSREF = "https://api.crossref.org/works"
+EUROPEPMC = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"   # health and life sciences
 ABSTRACT_CHARS = 2500
 TRUSTED_ON_TOPIC = ("bingnews", "freerouter", *KEYED_BACKENDS)   # a feed that answered on the question, and indexes that match by meaning, not words
 ENOUGH_HITS = 4               # the cascade goes on to the next engine until it has this many results
@@ -87,6 +88,7 @@ PACE_WAIT_S = 20.0          # longest wait for a backend's slot; a busier backen
 # now doubles after a transient failure (up to PACE_MAX_S) and shrinks after an answer, and a query that finds every backend
 # busy waits for the soonest slot (up to BUSY_WAIT_S) instead of failing.
 PACE_MAX_S = 20.0
+REST_MAX_S = 24 * 3600.0     # the longest a refusal that names its own wait is taken at its word
 BUSY_WAIT_S = 60.0
 GAP_GROWTH = 2.0
 GAP_DECAY = 0.7
@@ -257,7 +259,16 @@ def under_load() -> bool:
     return slow * 2 >= len(names)
 
 
-def _record(backend: str, outcome: str, transient: bool = False) -> None:
+def _asked_to_wait(error: BaseException) -> float:
+    """The seconds a refusal says to stay away (Retry-After), 0 when it names none. OpenAlex allows a network about 100 free searches a
+    day, then refuses for hours; it was asked again every 90 seconds all night (18 refusals in two missions, 2026-12-23)."""
+    try:
+        return min(max(float((getattr(error, "headers", None) or {}).get("Retry-After") or 0), 0.0), REST_MAX_S)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _record(backend: str, outcome: str, transient: bool = False, rest_s: float = 0.0) -> None:
     """Note one answer: ``ok``, ``empty`` or ``failed``. Three bad answers in a row start a cooldown: ten minutes, or 90
     seconds when the answer that ended the streak was a transient failure (a timeout, connection error or rate limit).
     A transient failure also doubles the backend's gap (to PACE_MAX_S at most); an answer shrinks it back toward PACE_S."""
@@ -282,7 +293,10 @@ def _record(backend: str, outcome: str, transient: bool = False) -> None:
         state.empty += outcome == "empty"
         state.failed += outcome == "failed"
         state.streak += 1
-        if state.streak >= COOLDOWN_AFTER:
+        if rest_s > TRANSIENT_COOLDOWN_S:
+            state.cooling_until = _clock() + rest_s
+            state.streak = 0
+        elif state.streak >= COOLDOWN_AFTER:
             state.cooling_until = _clock() + (TRANSIENT_COOLDOWN_S if transient else COOLDOWN_S)
             state.streak = 0
 
@@ -355,7 +369,7 @@ def _bing_news(query: str, *, timelimit: str | None, region: str, max_results: i
 
 
 def _study_rows(query: str, backend: str, *, timelimit: str | None, max_results: int) -> list[dict]:
-    """Published studies from an open index (OpenAlex or Crossref, no key): title, a readable address, date and abstract."""
+    """Published studies from an open index (OpenAlex, Crossref or Europe PMC, no key): title, a readable address, date and abstract."""
     from datetime import date, timedelta
 
     since = (date.today() - timedelta(days=TIMELIMIT_DAYS[timelimit])).isoformat() if timelimit in TIMELIMIT_DAYS else None
@@ -372,6 +386,15 @@ def _study_rows(query: str, backend: str, *, timelimit: str | None, max_results:
                          "body": " ".join(w for _, w in words)[:ABSTRACT_CHARS],
                          "source": ((work.get("primary_location") or {}).get("source") or {}).get("display_name") or ""})
         return rows
+    if backend == "europepmc":
+        words = query + (f" AND FIRST_PDATE:[{since} TO {date.today().isoformat()}]" if since else "")
+        params = {"query": words, "format": "json", "resultType": "core", "pageSize": max_results}
+        found = (json.loads(_http_get(f"{EUROPEPMC}?{urlencode(params)}")).get("resultList") or {}).get("result") or []
+        return [{"title": w.get("title") or "", "date": w.get("firstPublicationDate"),
+                 "href": f"https://doi.org/{w['doi']}" if w.get("doi") else
+                         f"https://europepmc.org/article/{w.get('source')}/{w.get('id')}",
+                 "body": re.sub(r"<[^>]+>", " ", w.get("abstractText") or "")[:ABSTRACT_CHARS],
+                 "source": ((w.get("journalInfo") or {}).get("journal") or {}).get("title") or ""} for w in found]
     params = {"query": query, "rows": max_results}
     if since:
         params["filter"] = f"from-pub-date:{since}"
@@ -458,7 +481,7 @@ def _ask(kind: str, query: str, backend: str, *, timelimit: str | None, region: 
         try:
             return _call_backend(kind, query, backend, timelimit=timelimit, region=region, max_results=max_results), None
         except Exception as exc:   # a failing backend must never stop the cascade
-            if attempt == 0 and _is_transient(exc):
+            if attempt == 0 and _is_transient(exc) and _asked_to_wait(exc) <= TRANSIENT_COOLDOWN_S:
                 if backoff_s > 0:
                     time.sleep(backoff_s * 2)
                 continue
@@ -591,7 +614,7 @@ def _web_search(query: str, *, kind: str = "text", max_results: int = 8, timelim
                           backoff_s=0.0 if paced else backoff_s)   # paced: a refused call widens the gap, it is not resent
         if error is not None:
             diagnostics.append(f"{backend}: {type(error).__name__}: {_short(error)}")
-            _record(backend, "failed", transient=_is_transient(error))
+            _record(backend, "failed", transient=_is_transient(error), rest_s=_asked_to_wait(error))
             return None
         answered.append(backend)
         rows = [r for r in raw or [] if isinstance(r, dict)]

@@ -65,10 +65,10 @@ def test_one_result_is_still_returned_when_no_engine_adds_to_it(engines):
 def test_studies_ask_only_the_study_indexes_and_news_never_does(engines):
     plan, asked = engines
     search.web_search(Q, kind="studies", backoff_s=0)
-    assert asked == ["openalex", "crossref"]
+    assert asked == ["openalex", "crossref", "europepmc"]
     asked.clear()
     search.web_search(Q, kind="news", backoff_s=0)
-    assert not set(asked) & {"openalex", "crossref"}
+    assert not set(asked) & {"openalex", "crossref", "europepmc"}
 
 
 def test_openalex_rows_carry_the_abstract_in_word_order(monkeypatch):
