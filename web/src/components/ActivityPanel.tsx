@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { isRunning, useActivity, type ActivityTarget, type AgentRow, type CodeRun, type FileGroup, type OutputFile } from "../lib/activity";
+import { stateOf } from "../lib/agentState";
 import { formatDuration, humanise, readableStep } from "../lib/format";
 import { flaggedForecasts } from "../lib/dataQuality";
 import { useStoredForecasts } from "../lib/useStoredForecasts";
@@ -22,29 +23,8 @@ import { AgentSessionView } from "./AgentSession";
 import { DataQualityWarnings } from "./DataQualityWarnings";
 import { IconButton, Spinner } from "./ui";
 
-// Plain words for the states a task, a code run or a sub-agent can be in.
-const STATE: Record<string, { label: string; tone: "ember" | "ok" | "bad" | "sand" }> = {
-  running: { label: "Working", tone: "ember" },
-  created: { label: "Starting", tone: "ember" },
-  started: { label: "Running", tone: "ember" },
-  done: { label: "Done", tone: "ok" },
-  met: { label: "Done", tone: "ok" },
-  completed: { label: "Done", tone: "ok" },
-  partial: { label: "Partly done", tone: "ember" },
-  completed_with_gaps: { label: "Done, with gaps", tone: "sand" },
-  superseded: { label: "Replaced by a retry", tone: "sand" },
-  not_met: { label: "Not finished", tone: "sand" },
-  failed: { label: "Failed", tone: "bad" },
-  stalled: { label: "Stuck", tone: "bad" },
-  stopped: { label: "Stopped", tone: "sand" },
-  cancelled: { label: "Stopped", tone: "sand" },
-  checkpoint: { label: "Paused", tone: "ember" },
-  waiting_user: { label: "Needs your answer", tone: "ember" },
-};
-
-export function stateOf(status: string) {
-  return STATE[status] ?? { label: humanise(status), tone: "sand" as const };
-}
+// The state labels live in lib/agentState so a node test can check them; re-exported for AgentSession.
+export { stateOf };
 
 export function StateDot({ status }: { status: string }) {
   const s = stateOf(status);
