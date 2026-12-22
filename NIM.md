@@ -221,6 +221,7 @@ model first, cooling keys last (still usable as a last resort). [Q]
 | transport error, unreadable JSON | key | cool 30 s → next key | [Q] |
 | 503 | model | demote model 120 s, next model (FreeRouter: provider-wide breaker, 30 s doubling to 5 min) | [Q][F] |
 | 404, 410, 413 | model | demote 120 s, next model | [Q] |
+| 404 + "not found for account" | key | next key on the same model; the model is left only when every key says so | [V] 2026-12-22: `nemotron-3-ultra-550b` answered 404 on some or all keys for hours, then 200 again |
 | 400/422 + `Unimplemented keys` | schema | strip named keywords, same model+key | [Q] |
 | 400/422 other format error | schema | `json_object` mode, same model+key | [Q] |
 | 400/422 anything else | model | next model | [Q] |

@@ -287,3 +287,34 @@ contained (EUR/JPY "IMF 162.34", the agent's own segment mean), and delivered Ti
 
 Research behind the next steps: `reports/Foundation forecaster control and intervals.md` (random-walk gate and return target for prices,
 DtACI online adjustment, equal-weight blends, global GBM for panels, reconciliation).
+
+## 13. The model plans, code checks facts (2026-12-22)
+
+Owner decisions of 2026-12-22, after an audit of 1,013 stored missions. They replace the parts of sections 9, 11 and 12 that let code
+decide what to research or when an answer covers enough.
+
+**What was measured.** `fundamentals_covered` asked for a quota of driver topics from a domain picked by keywords. It refused the finish
+in 744 missions, and the harness started 5,234 research lanes of its own to fill the quota. After a refusal the median forecast moved
+by less than 0.5 % in 84 % of cases, and the findings added were visible in the answer half as often as those found before it.
+
+1. **The model writes the research plan.** The first step of a mission (`research_plan`, prompt `strategist.v1`) names the kind of
+   question, the factors that matter (economic, political, social or any other lens) with how each reaches the outcome, the factors set
+   aside and why, and what a complete answer shows. It is stored, shown in the console, given to the planner and used by the
+   evaluator. Code adds no factor, counts no quota and starts no lane.
+2. **Only facts block.** A check may refuse a finish when code can prove the fault: a figure no tool printed, a missing file, a range out
+   of order, a horizon that does not match, stale data. The checks in `contracts.ADVISORY_CHECKS` read wording, coverage or counts by
+   rule; they reach the evaluator as advice it may set aside.
+3. **A short core prompt.** `planner.v45` holds principles and honesty rules in about 110 lines (v43 had 466). Procedure moved to the
+   playbooks (`analyst_skill`) and to each tool's own description.
+4. **A clear request is run, not sent back.** Look-up tools drop an argument they do not have and say so in the result
+   (`tools/arguments.py`); names that mean the same thing are accepted; a file downloaded in the mission is traced by its sha256, so
+   its series needs no particular provenance wording. A modelling tool still refuses an unknown argument, because ignoring
+   one would change what its figure means.
+5. **Delegation follows the model's intent.** Work runs whichever field the lead writes it in (`task`, `tasks`, `lanes`), also when it is sent
+   beside a tool call. Tools named in a brief are added to the sub-agent's own. A sub-agent's evaluator accepts a brief with an
+   honest gap: a criterion shown to be unavailable does not hold the report back.
+6. **Older missions carry on.** When the stored steps of a paused mission no longer replay on the current code, the mission continues
+   from its stored evidence (`runtime/carry.py`, event `mission.carried`). No finished tool call is run again.
+
+What did not change: the ledger and replay rules, idempotency, budgets, the sandbox, key handling, the figure checks, and the rule that
+synthetic numbers are never presented as observed.
