@@ -436,25 +436,26 @@ _STEP_REF = re.compile(
     r"|\b(" + "|".join(m[:3] for m in _MONTH_NAMES) + r")[a-z]*\.?\s+((?:19|20)\d{2})\b", re.I)
 
 
-def _step_named(text: str, rows: list[dict], last: bool = False) -> int | None:
-    """The pack step a phrase names (month 1, the last month, October 2027, 2027-10), as an index into rows; None when it
-    names none or a date outside the pack. ``last`` reads the reference nearest the end of the phrase."""
+def _steps_named(text: str, rows: list[dict], last: bool = False) -> list[int]:
+    """The pack steps a phrase names (month 1, the last month, October 2027, 2027-10), as indexes into rows; empty when it
+    names none or a date outside the pack. A month covers every step in it: GOLD (2026-12-23) had a daily pack, "to 25 June 2027"
+    was read as 1 June, and the pack's own range was rewritten to a wrong one. ``last`` reads the reference nearest the end."""
     found = list(_STEP_REF.finditer(text))
     m = (found[-1] if last else found[0]) if found else None
     if not m:
-        return None
+        return []
     if m.group(1):
         k = int(m.group(1)) - 1
-        return k if 0 <= k < len(rows) else None
+        return [k] if 0 <= k < len(rows) else []
     if m.group(2) or m.group(3):
-        return 0
+        return [0]
     if m.group(4) or m.group(5):
-        return len(rows) - 1
+        return [len(rows) - 1]
     if m.group(6):
         ym = f"{m.group(6)}-{m.group(7)}"
     else:
         ym = f"{m.group(9)}-{[n[:3] for n in _MONTH_NAMES].index(m.group(8).lower()[:3]) + 1:02d}"
-    return next((k for k, r in enumerate(rows) if r["date"][:7] == ym), None)
+    return [k for k, r in enumerate(rows) if r["date"][:7] == ym]
 
 
 _OTHER_RANGE = re.compile(r"\b(?:market|options?|implied|GVZ|VIX|futures|bank\s+bills?|OIS|consensus|forecasters?|"
@@ -573,17 +574,16 @@ def _range_findings(answer: str, history: Any) -> tuple[list[dict], list[dict]] 
             after = sent[pm.end():pm.end() + 60]
             nxt = next(_value_pairs(after), None)
             after = after[:nxt.start()] if nxt else after
-            k = _step_named(after, rows)
-            if k is None:      # only the clause the pair is in: "rises to 5.27% by month 24, with a range of" names no step
-                k = _step_named(re.split(r"[,;(]", before)[-1], rows, last=True)
+            at = _steps_named(after, rows)
+            if not at:      # only the clause the pair is in: "rises to 5.27% by month 24, with a range of" names no step
+                at = _steps_named(re.split(r"[,;(]", before)[-1], rows, last=True)
             hit = {"text": pm.group(0), "start": sm.start() + pm.start(1), "spans": (pm.span(1), pm.span(2)),
                    "sentence_start": sm.start(), "tokens": (pm.group(1), pm.group(2))}
             if any(_rounds_to(pm.group(1), x) and _rounds_to(pm.group(2), y) for x, y in earlier):
                 continue          # a range of an earlier pack of another grain or series that the answer also describes
-            if k is not None:
-                r = rows[k]
-                if not (_rounds_to(pm.group(1), r["q10"]) and _rounds_to(pm.group(2), r["q90"])):
-                    named.append({**hit, "step": k, "row": r})
+            if at:
+                if not any(_rounds_to(pm.group(1), rows[k]["q10"]) and _rounds_to(pm.group(2), rows[k]["q90"]) for k in at):
+                    named.append({**hit, "step": at[-1], "row": rows[at[-1]]})
             elif not any(_rounds_to(pm.group(1), r["q10"]) and _rounds_to(pm.group(2), r["q90"]) for r in rows):
                 unnamed.append(hit)
     return named, unnamed

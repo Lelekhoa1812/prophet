@@ -205,3 +205,30 @@ def test_g_the_horizon_is_raised_to_two_years_from_today(monkeypatch):
     q_args = {**args, "horizon": 8}
     q, q_note = report_tool._horizon_to_request(q_args, [("vn", [2.2] * 27)], today=dt.date(2026, 11, 29))
     assert (q["horizon"], q_note) == (8, None) or q["horizon"] == 9          # 9 only when 27 points can backtest it
+
+
+# ---------------------------------------------------------------- a month named beside a range of a daily pack
+
+
+def _daily_pack():
+    days = [(dt.date(2027, 5, 27) + dt.timedelta(days=k)) for k in range(30)]              # 2027-05-27 to 2027-06-25
+    return _pack([3700.0 + k for k in range(30)], [3067.0 - 2 * k for k in range(30)], [4567.0 + 4 * k for k in range(30)],
+                 future=[d.isoformat() for d in days])
+
+
+def test_a_range_at_the_day_it_names_is_not_rewritten_to_the_first_of_that_month():
+    """GOLD (2026-12-23): "$3,009-$4,682 ... (to 25 June 2027)" was the pack's own last range. The date was read as "June 2027",
+    that as 1 June, the range was rewritten to 1 June's, and the next check refused the answer for not giving the last one."""
+    history = [_daily_pack()]
+    for when in ("(to 25 June 2027)", "(to 2027-06-25)", "by June 2027"):
+        answer = f"Gold is forecast in a 10-90% range of $3,009 to $4,683 per ounce over the period {when}."
+        assert pq.check_answer_ranges(answer, history)["ok"], when
+        assert pq.fix_named_ranges(answer, history) == answer
+
+
+def test_a_wrong_range_for_a_month_of_a_daily_pack_becomes_that_months_last():
+    history = [_daily_pack()]
+    answer = "The 10-90% range is $3,300 to $4,300 by June 2027."
+    assert not pq.check_answer_ranges(answer, history)["ok"]
+    assert "3,009 to $4,683" in pq.fix_named_ranges(answer, history)
+    assert not pq.check_answer_ranges("The 10-90% range is $3,009 to $4,683 by May 2027.", history)["ok"], "another month's range"

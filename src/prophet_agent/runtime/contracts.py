@@ -1196,13 +1196,15 @@ def progress(history, *, run_root=None, wants_files: bool = False, external: boo
     stages = ledger_stages(obs, run_root)
     # A question researched from the web may need no series at all. ELECTION (2026-12-22) was told for forty minutes that its next
     # step was to save a numeric series. Until the lead takes up data itself, whether it needs any is the lead's judgement.
-    # EVSHARE (2026-12-23) was the opposite: a share with monthly figures was forecast without one of them. ``measured`` is what the
-    # research plan says is being forecast when its past values are published, and then its history is needed from the start.
-    need = "optional" if external and not measured and not _holds_data(obs) else "todo"
+    # EVSHARE (2026-12-23) was first the opposite: a share with published figures was forecast without one of them. ``measured`` is
+    # what the research plan says is being forecast, and its present value is the first thing to look up. Making the whole series
+    # compulsory from there went wrong too: with eight dated values in hand the lead sent for a monthly series seven times. So the
+    # line stands only until something has come back; what the evidence is enough for is the lead's judgement.
+    need = "optional" if external and not _holds_data(obs) else "todo"
     items: list[dict] = []
-    if measured and not match_results_landed(obs) and not numeric_series_ready(obs, run_root):
+    if measured and not _holds_data(obs) and not any(h.get("kind") == "subagent" for h in obs):
         items.append({"item": f"look up where this stands now and its past values, up to the latest published: {measured}",
-                      "status": "todo", "detail": "a short or scattered history is still the starting point; fuller sources come first"})
+                      "status": "todo", "detail": "a few dated values are a usable start when no full series is published"})
     items += [{"item": "inspect the data (sandbox_python or inspect_data)", "status": "done" if inspected else need}]
     if asks:
         # Panel round 11 (EPL): the request said "Ask me which clubs to keep", the planner never asked, and the evaluator

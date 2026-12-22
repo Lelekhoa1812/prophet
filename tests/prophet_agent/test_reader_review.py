@@ -83,6 +83,15 @@ def test_after_a_judgement_the_open_work_is_what_it_said_not_the_checklist(store
     assert "checklist item must be done now" not in after
 
 
+def test_the_answer_written_after_a_review_gets_its_own_chance_to_source_new_figures(store):
+    """The coffee copies of 2026-12-23: both rounds went on the first draft, so figures new in the rewrite could only end partial."""
+    spent = [{"kind": "evaluation", "verdict": "not_met", "unverified": ["540"]}] * g.MAX_CORRECTIONS
+    assert g._corrections(spent) == g.MAX_CORRECTIONS
+    review = {"kind": "evaluation", "verdict": "not_met", "review": "- too narrow"}
+    assert g._corrections([*spent, review]) == 0
+    assert g._corrections([*spent, review, spent[0]]) == 1
+
+
 def test_a_failed_review_never_costs_an_accepted_answer(store):
     mid, _ = _run(store, Brain(RuntimeError("model down")))
     assert store.mission(mid)["status"] == "completed"

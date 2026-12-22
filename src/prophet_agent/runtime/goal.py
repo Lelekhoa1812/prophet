@@ -1826,7 +1826,11 @@ def _skills_read_note(ctx: Ctx) -> str:
 
 
 def _corrections(history: list[dict]) -> int:
-    return sum(1 for h in history if h.get("kind") == "evaluation" and h.get("unverified"))
+    """Rounds spent sourcing the figures of the current draft. The answer written after the reader's review is a new draft with new
+    figures: COFFEE (2026-12-23) had used both rounds before the review, so four rewrites out of four ended partial on figures the
+    lead had worked out in its head and was never asked to compute. There is one review, so this adds one more allowance at most."""
+    after = max((i for i, h in enumerate(history) if h.get("review")), default=-1) + 1
+    return sum(1 for h in history[after:] if h.get("kind") == "evaluation" and h.get("unverified"))
 
 
 def _failure_text(h: dict) -> str | None:

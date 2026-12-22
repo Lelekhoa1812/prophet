@@ -18,7 +18,6 @@ from typing import Any
 from prophet_agent.research import driver_families
 
 QUESTION_TYPES = ("forecast", "explain", "compare", "consequences", "assess", "data_question", "other")
-MEASURED_KINDS = ("number_over_time", "event", "effects", "other")
 ORDERS = ("direct", "second_order", "knock_on")
 CATALOGUES = ("none", *sorted(d for d in driver_families.DOMAINS if d != "general"))
 
@@ -35,14 +34,13 @@ SCHEMA: dict[str, Any] = {
         "question_type": {"type": "string", "enum": list(QUESTION_TYPES)},
         "decision": _s(500, "what the answer is for, in one sentence"),
         "measured": {
-            "type": "object", "additionalProperties": False, "required": ["what", "kind", "where"],
+            "type": "object", "additionalProperties": False, "required": ["what", "a_number", "where"],
             "description": "what the question asks about the future of, or about, in one line",
             "properties": {
                 "what": _s(160, "the thing itself; a number with its unit and area, as its publisher names it"),
-                "kind": {"type": "string", "enum": list(MEASURED_KINDS),
-                         "description": "number_over_time: a number that was recorded for earlier periods too, so that the total of "
-                                        "one season or one year is one of these. event: who wins or whether something happens. effects: what follows from "
-                                        "something, across several things. other: anything else"},
+                "a_number": {"type": "boolean",
+                             "description": "true when the thing is a number: a price, a rate, a share, a count, how large or how bad. "
+                                            "false when it is who wins or whether something happens"},
                 "where": _s(200, "who publishes them, or an empty string")}},
         "outside_research": {"type": "boolean", "description": "true when sources beyond the person's own files are needed"},
         "factors": {"type": "array", "maxItems": 16, "items": {
@@ -88,7 +86,7 @@ def measured(plan: dict) -> str:
     the checklist called its history optional for any question researched from outside. Whether there is one to look up is the
     model's to say, in the plan: a word match cannot tell a car share, which has one, from the winner of an election."""
     m = plan.get("measured") if isinstance(plan, dict) else None
-    if plan.get("question_type") != "forecast" or not isinstance(m, dict) or m.get("kind") != "number_over_time":
+    if plan.get("question_type") != "forecast" or not isinstance(m, dict) or m.get("a_number") is not True:
         return ""
     return " ".join(str(m.get("what") or "").split()).rstrip(".")
 
