@@ -32,6 +32,13 @@ def test_a_judgement_scenario_with_no_matching_contract_runs():
     assert pq.scenario_market_label_refusal([s], _history()) is None
 
 
+def test_a_judgement_made_beside_a_priced_contract_runs_and_is_noted_for_the_judge():
+    # Owner decision, 2026-12-22: which probability to trust is the lead's to argue; only a false 'market' label is refused.
+    s = {"name": "Fed funds rate above 4.25% after 27 Jan 2027 meeting", "probability": 0.6, "probability_source": "judgement",
+         "evidence": "web_research step 4: two dissents at the last meeting"}
+    assert pq.scenario_market_label_refusal([s], _history()) is None
+
+
 def test_a_call_with_no_probability_source_is_left_to_the_other_checks():
     assert pq.scenario_market_label_refusal([{"name": "x", "probability": 0.1}], _history()) is None
     assert pq.scenario_market_label_refusal([], []) is None

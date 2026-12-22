@@ -496,11 +496,6 @@ def is_empty_finding(f: dict) -> bool:
     return bool(_EMPTY.search(str(f.get("signal") or "")))
 
 
-def is_quantified_finding(f: dict) -> bool:
-    sig = str(f.get("signal") or "")
-    return (not is_empty_finding(f)) and bool(_FIGURE.search(sig)) and bool(_DATE.search(sig))
-
-
 # ---------------------------------------------------------------------------------------------------- transmission
 # Mission 20 (round 20261209-072935, live on 2664800): 6 of 113 recorded findings carried a magnitude, none a lag, none
 # counter-evidence. A driver that names a direction and a channel but no size, no timing and nothing against it cannot be weighed

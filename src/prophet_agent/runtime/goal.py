@@ -70,6 +70,8 @@ PLAN_SCHEMA: dict[str, Any] = {
         "tool": {"type": "string", "minLength": 1},
         "args": {"type": "object"},
         "questions": QUESTIONS_SCHEMA["properties"]["questions"],
+        "if_wrong": {"type": "string", "maxLength": 400, "description": "With ask_user: what would change in the answer if you "
+                     "guessed wrong, and why the evidence cannot settle it."},
         "task": {"type": "string", "maxLength": 1200},
         "name": {"type": "string", "maxLength": 60},
         "tools": {"type": "array", "items": {"type": "string"}, "maxItems": 12},
@@ -249,6 +251,8 @@ PIVOT_AFTER_REJECTIONS = 3  # rejections in a row that first turn into a change 
 # Decision R1 (the person, 2026-11-22): no fixed number of questions. A question reaches the person only when the planner
 # declares it high-risk and says how a wrong guess changes the numbers; anything else the agent decides and states as an
 # assumption. Replaces MAX_ASKS = 8, which was set after a mission asked 109 low-value questions (mission 0c7432c7).
+# Since planner.v45 the plan says so in its own field, if_wrong; the two patterns below only let a mission stored before then
+# replay as it ran.
 HIGH_RISK = re.compile(r"\bhigh[- ]risk\b\s*[:,-]?\s*(.{20,})", re.I | re.S)
 
 
@@ -1974,13 +1978,6 @@ def asked_questions(goal: str) -> list[str]:
     return [u.strip()[:200] for u in units if u.strip().endswith("?")][:MAX_ASKED]
 
 
-# A question about whether a movement is genuine. Live retail_biz rep4 (2026-11-23): "is that real?" was answered by comparing
-# the last 60 days with the 60 before, ignoring the weekly and yearly cycle; ps.change_test exists for exactly this.
-CHANGE_QUESTION = re.compile(r"\b(?:is|was|are) (?:that|this|it|the \w+) (?:real|genuine|significant|just noise)"
-                             r"|\breal or (?:noise|random)|\bslipping|\bdropp(?:ing|ed)|\bdeclin(?:ing|ed)|\bris(?:ing|en)\b"
-                             r"|\bgrow(?:ing|n)\b|\bsignificant", re.I)
-
-
 def _asked_block(goal: str, for_whom: str) -> str:
     qs = asked_questions(goal)
     if not qs:
@@ -1994,11 +1991,7 @@ def _asked_block(goal: str, for_whom: str) -> str:
                 "plain words, from the evidence; say so when the evidence cannot answer one. When the evidence contradicts "
                 "a question's premise (the person says sales are slipping and the measured change is a rise), say that "
                 "first, in those words, before any verdict:\n" + listed)
-    tests = [n for n, q in enumerate(qs, 1) if CHANGE_QUESTION.search(q)]
-    hint = ("\nQuestion " + " and ".join(map(str, tests)) + " asks whether a change is real: answer it with ps.change_test in "
-            "the sandbox (the latest weeks against the same weeks a cycle earlier, judged against the usual change), not by "
-            "comparing two raw windows. Quote its verdict and p-value.") if tests else ""
-    return "Questions the person asked (the answer must address each one with evidence):\n" + listed + hint
+    return "Questions the person asked (the answer must address each one with evidence):\n" + listed
 
 
 def _health_pin(history: list[dict]) -> str:
@@ -4645,12 +4638,11 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             elif problems:
                 obs = {"kind": "ask_user", "error": "invalid questions: " + "; ".join(problems) + ". " + expected_shape()
                        + ("" if not repair_notes else " Repairs made: " + "; ".join(repair_notes) + ".")}
-            elif not HIGH_RISK.search(str(plan.get("rationale", ""))) and not ASKED_TO_ASK.search(goal or ""):
-                obs = {"kind": "ask_user", "error": "not asked: a question goes to the person only for a high-risk decision, "
-                       "one that changes the delivered numbers materially, that the data cannot settle and where a wrong guess "
-                       "is costly. Decide this yourself with the option that has the better expected outcome, state the "
-                       "assumption in the answer, and carry on. If it is high-risk, ask again with a rationale that starts "
-                       "'high-risk:' and says how a wrong guess changes the numbers."}
+            elif not (str(plan.get("if_wrong") or "").strip() or HIGH_RISK.search(str(plan.get("rationale", "")))
+                      or ASKED_TO_ASK.search(goal or "")):
+                obs = {"kind": "ask_user", "error": "not asked: say in if_wrong what would change in the answer if you guessed "
+                       "wrong, and why the evidence cannot settle it. When little would change, decide it yourself, state the "
+                       "assumption in the answer and carry on."}
             else:
                 # Pauses the run here. The answer, once given, is returned as the step's value. Questions that repeat an
                 # earlier one are left out; the earlier answer stands.

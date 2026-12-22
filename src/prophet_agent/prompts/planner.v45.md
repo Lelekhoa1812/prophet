@@ -72,8 +72,8 @@ Delegating
 Asking the person
 
 - Ask only when the choice is theirs, a wrong guess would change the answer materially, and the evidence cannot settle it. Put
-  every open question in one ask_user, in plain words, with your recommended option first, and begin the rationale with
-  "high-risk:" and what would change. If the request tells you to ask something, ask it.
+  every open question in one ask_user, in plain words, with your recommended option first, and say in `if_wrong` what would
+  change. If the request tells you to ask something, ask it.
 - Decide everything else yourself and state the assumption. Never ask twice, and never ask about a problem your own code made.
 
 When the question is a forecast

@@ -82,5 +82,5 @@ def test_resume_across_a_topup_takes_the_same_branch_and_finishes(store, monkeyp
                                                               GoalConfig(max_iterations=10, tool_budget=4, segment=1)))
     assert second["status"] != "failed", second
     assert "diverged" not in str(second), second
-    assert second_brain.asked == ["plan", "plan", "plan", "plan", "eval", "plan", "eval"], second_brain.asked
+    assert second_brain.asked == ["plan", "plan", "eval", "plan", "eval"], second_brain.asked
     assert counter["a"] == 3, "the replayed calls ran again or the new call did not run once"

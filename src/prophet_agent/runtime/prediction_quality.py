@@ -21,7 +21,6 @@ import hashlib
 import io
 import json
 import math
-import os
 import re
 from contextvars import ContextVar
 from pathlib import Path
@@ -1056,50 +1055,6 @@ def _traced(evidence: str, texts: list[str]) -> bool:
     return any(p in t for p in parts for t in texts)
 
 
-def _outright_read(flat: list[dict], calls: list[dict], texts: list[str]) -> bool:
-    """True when the season simulation was given outright title odds and the page they came from was read by another call.
-
-    Round 20261202-112638 (EPL): Polymarket's title prices (Arsenal 1.34 and the rest) went into simulate_season with their source
-    address, and the check counted no benchmark because that market was thin. Outright odds a page printed are a market's view of the
-    target; the simulation's own record of them is not the page, so another call must hold the address."""
-    for h in flat:
-        a = h.get("args") if isinstance(h, dict) else None
-        if _ok_result(h, "simulate_season") is None or not isinstance(a, dict):
-            continue
-        odds, source = a.get("outright"), str(a.get("outright_source") or "")
-        if isinstance(odds, dict) and any(isinstance(v, dict) and v for v in odds.values()) and len(source) >= 12:
-            others = [t for c, t in zip(calls, texts) if c.get("tool") != "simulate_season"]
-            if _traced(source, others):
-                return True
-    return False
-
-
-def _liquid_market_read(flat: list[dict]) -> bool:
-    """True when a prediction_markets call returned an event with a liquid (not thin), coherent market: the market's own
-    pricing of the target's decision, recession or title race, which counts as a market benchmark (Mission 11, round
-    20261130-213422 EPL: the check asked for bookmaker outright odds that no keyless page gives).
-
-    Round 20261203-004721 (EPL): Polymarket's title market (Arsenal 74.5 %, volume 27 million, outcomes summing to 1.012) was read
-    in full and the check still asked for a benchmark, because the stored result is the compact form the model sees (markets
-    written as "Arsenal: 74.5%", a "(thin)" tag, no `coherent` flag) and this read only the raw form (markets as dicts), which is
-    kept beside it as `full`. Both forms are read now; the compact form is coherent when its outcomes sum within 0.12 of 1."""
-    for h in flat:
-        if _ok_result(h, "prediction_markets") is None:
-            continue
-        for r in (h.get("full"), h.get("result")):
-            for e in (r.get("events") if isinstance(r, dict) else None) or []:
-                if not isinstance(e, dict):
-                    continue
-                total = e.get("outcomes_sum")
-                coherent = e.get("coherent", True) and not (isinstance(total, (int, float)) and abs(total - 1) > 0.12
-                                                            and e.get("exclusive", True))
-                liquid = any((isinstance(m, dict) and not m.get("thin"))
-                             or (isinstance(m, str) and m.strip() and "(thin)" not in m) for m in e.get("markets") or [])
-                if coherent and liquid:
-                    return True
-    return False
-
-
 def _finding_traced(evidence: str, texts: list[str], history: Any) -> bool:
     """A driver finding's evidence traces to this mission: its text is in a call's output, it cites a step or sub-agent whose
     successful calls are in the history ("sub-agent a1, step 5", "web_fetch step 71"), or it names a source id a call read (S2).
@@ -1158,12 +1113,6 @@ def driver_state(history: Any, goal: str = "", domain: str | None = None) -> dic
     return {"domain": domain, "flat": flat, "calls": calls, "texts": texts, "test_texts": test_texts,
             "findings": findings, "benches": benches, "untraced": untraced, "good": good, "scanned": scanned,
             "read": read, "researched": researched, "tested": tested}
-
-
-# The market_benchmark kind that benchmarks a target of each domain (a VIX range is the S&P 500's, GVZ is gold's).
-BENCHMARK_KIND = {"policy_rate": "au_cash_rate", "equity_index": "vix", "precious_metal": "gvz"}
-# Domains whose official projection (official_outlook, the IMF WEO) is a benchmark read from its source by construction.
-OUTLOOK_DOMAINS = ("labour_market", "policy_rate")
 
 
 def _read_families(flat: list[dict], domain: str) -> set[str]:
@@ -2725,8 +2674,9 @@ def check_market_probability(history: Any) -> dict | None:
 
 
 def scenario_market_label_refusal(scenarios: list, history: Any) -> str | None:
-    """The refusal a scenario_forecast call gets before it runs when a probability labelled 'market' matches no stored price (or
-    one labelled 'judgement' has a liquid matching contract), with the check's own text: the stored prices this mission read.
+    """The refusal a scenario_forecast call gets before it runs when a probability labelled 'market' matches no stored price,
+    with the check's own text: the stored prices this mission read. A judgement made although a contract prices the event is
+    not refused: which to trust is the lead's to argue, and the judge reads the note (owner decision, 2026-12-22: facts block).
 
     Owner decision 2026-12-13 ("earlier nudge, no auto-fix"): since 11 Dec, 4 of the 16 partial panel missions stopped on
     market_probability_traced at the finish (rounds 20261213-125730 AURATE, 20261213-172324 GOLD, and two earlier), after the
@@ -2734,8 +2684,8 @@ def scenario_market_label_refusal(scenarios: list, history: Any) -> str | None:
     corrects the label with the stored price in front of it. Nothing is rewritten: a label must still match a stored price,
     and the judgement caps are untouched. A refused call is not a tool call and is not charged; the decision reads stored
     history only, so replays agree."""
-    scen = [s for s in scenarios if isinstance(s, dict)]
-    if not any(str(s.get("probability_source") or "").strip().lower() in ("market", "judgement") for s in scen):
+    scen = [s for s in scenarios if isinstance(s, dict) and str(s.get("probability_source") or "").strip().lower() == "market"]
+    if not scen:
         return None
     probe = [*_flatten(history), {"kind": "tool", "tool": "scenario_forecast", "args": {"scenarios": scen}, "result": {"ok": True}}]
     check = check_market_probability(probe)

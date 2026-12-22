@@ -330,8 +330,6 @@ def test_what_the_season_simulation_was_fitted_on_counts_as_read_and_traced_outr
     page = {"kind": "tool", "tool": "fetch_url", "args": {"url": "https://polymarket.com/event/epl-2027-champion"},
             "result": {"ok": True, "text": "Arsenal 74%"}}
     calls, texts = [sim, page], [pq._call_text(sim), pq._call_text(page)]
-    assert pq._outright_read([sim, page], calls, texts)
-    assert not pq._outright_read([sim], [sim], [pq._call_text(sim)])
 
 
 def test_an_answer_cannot_give_every_club_zero_chance_of_an_outcome_the_simulation_spreads():

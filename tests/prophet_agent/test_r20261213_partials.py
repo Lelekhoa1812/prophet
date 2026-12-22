@@ -252,9 +252,3 @@ def test_a_claim_that_the_ratings_used_xg_still_blocks():
 
 
 # ---- Round 20261214-095259 (AURATE): the policy_rate size searches used the goal's words, and five families had none.
-
-
-def test_other_domains_keep_their_own_size_searches():
-    from prophet_agent.research import driver_families as dfam
-    assert dfam.size_queries("equity_index")["geopolitics"] == dfam.SIZE_QUERIES["geopolitics"]
-    assert "sentiment" not in dfam.size_queries("equity_index")

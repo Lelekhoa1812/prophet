@@ -58,30 +58,6 @@ def test_the_block_lists_liquid_events_and_the_step_asks_once_per_query():
     assert goal._markets_step(goal_text, [], {}) is None
 
 
-def test_a_liquid_market_read_counts_as_a_market_benchmark():
-    from prophet_agent.runtime import prediction_quality as pq
-    ok = {"kind": "tool", "tool": "prediction_markets", "result": {"events": [{"coherent": True, "markets": [{"thin": False}]}]}}
-    thin = {"kind": "tool", "tool": "prediction_markets", "result": {"events": [{"coherent": True, "markets": [{"thin": True}]}]}}
-    assert pq._liquid_market_read([ok]) and not pq._liquid_market_read([thin]) and not pq._liquid_market_read([])
-
-
-def test_a_liquid_market_read_is_found_in_the_compact_stored_result_and_in_the_raw_one():
-    """Round 20261203-004721 (EPL): Polymarket's title market (volume 27 million, outcomes summing to 1.012) did not count as a
-    benchmark because the stored result is the compact form ("Arsenal: 74.5%"), not the raw one the read looked at."""
-    from prophet_agent.runtime import prediction_quality as pq
-    compact = {"kind": "tool", "tool": "prediction_markets",
-               "result": {"events": [{"title": "EPL: 2027 Champion", "volume": 27093586, "outcomes_sum": 1.012,
-                                      "markets": ["Arsenal: 74.5%", "Liverpool: 13.2%"]}]}}
-    thin = {"kind": "tool", "tool": "prediction_markets",
-            "result": {"events": [{"title": "x", "volume": 12, "outcomes_sum": 1.0, "markets": ["Arsenal: 74.5% (thin)"]}]}}
-    incoherent = {"kind": "tool", "tool": "prediction_markets",
-                  "result": {"events": [{"title": "x", "volume": 9e6, "outcomes_sum": 1.6, "markets": ["Arsenal: 74.5%"]}]}}
-    raw = {"kind": "tool", "tool": "prediction_markets", "result": {"events": []},
-           "full": {"events": [{"coherent": True, "markets": [{"thin": False, "label": "Arsenal", "yes": 0.745}]}]}}
-    assert pq._liquid_market_read([compact]) and pq._liquid_market_read([raw])
-    assert not pq._liquid_market_read([thin]) and not pq._liquid_market_read([incoherent])
-
-
 def test_a_market_price_for_a_team_is_not_read_as_its_simulated_probability():
     from prophet_agent.runtime import contracts
     sim = {"kind": "tool", "tool": "simulate_season", "result": {"teams": [{"team": "Arsenal", "title": 0.755, "top_places": 0.99}]},

@@ -1,8 +1,7 @@
-"""Round 3, runtime goal 5 (A5-04): a premature finish is refused before the evaluator runs, and the refusal names the next item.
+"""A finish with checklist items open is the judge's to weigh (owner decision, 2026-12-22), and a resumed run takes the same path.
 
-Before this, every finish went to the evaluator, which then judged an unfinished forecast and wrote a verdict the planner read
-as a finding. A finish with checklist items still to do is now refused in the run itself, with the next item named, and the
-evaluator is not asked. The refusals are capped, so a goal that the checklist can never close still reaches the evaluator.
+Round 3 (A5-04) refused such a finish in the run itself, twice, before the evaluator was asked. Kept from that round: a stored
+finish replays without asking the brain, and a finish at a part boundary is judged the same way on resume.
 """
 from __future__ import annotations
 
@@ -47,26 +46,22 @@ def _inspect():
     return Tool("inspect_data", lambda args, key: {"ok": True, "columns": ["day", "sales"]}, idempotent=True)
 
 
-def test_a_premature_finish_is_refused_before_the_evaluator_is_asked(store):
-    # The evaluator has no script for the first two finishes: if it were asked, the run would stop with an AssertionError.
-    brain = Scripted([finish(), finish(), finish()], [met()])
-    mid = store.create_mission(GOAL, {"max_tool_calls": 20})
-    out = Runtime(store, owner="r1").run(mid, goal_program(GOAL, {"inspect_data": _inspect()}, brain,
-                                                           GoalConfig(max_iterations=10)))
-    refusals = [h for h in out["result"]["evidence"] if h.get("kind") == "finish_refused"]
-    assert refusals, "the first finish is not met: the checklist still has items to do"
-    assert "inspect the data" in refusals[0]["next"], refusals[0]
-    assert "still to do" in refusals[0]["note"], refusals[0]["note"]
+def test_a_finish_with_checklist_items_open_goes_to_the_judge_with_what_is_open(store):
+    """Owner decision, 2026-12-22: the checklist is advice. The harness no longer refuses the finish itself; the judge is asked
+    at once, reads what is still open, and decides whether the work is good enough."""
+    seen = []
 
+    class Reads(Scripted):
+        def decide(self, messages, schema, name):
+            if name == "eval":
+                seen.append(messages[-1]["content"])
+            return super().decide(messages, schema, name)
 
-def test_refusals_are_capped_so_an_unclosable_goal_still_reaches_the_evaluator(store):
-    brain = Scripted([finish(), finish(), finish()], [met()])
+    brain = Reads([finish()], [met()])
     mid = store.create_mission(GOAL, {"max_tool_calls": 20})
-    out = Runtime(store, owner="r1").run(mid, goal_program(GOAL, {"inspect_data": _inspect()}, brain,
-                                                           GoalConfig(max_iterations=10)))
-    refused = sum(1 for h in out["result"]["evidence"] if h.get("kind") == "finish_refused")
-    assert refused == 2, "two refusals, then the third finish goes to the evaluator"
-    assert brain.calls["eval"] == 1
+    out = Runtime(store, owner="r1").run(mid, goal_program(GOAL, {"inspect_data": _inspect()}, brain, GoalConfig(max_iterations=10)))
+    assert not [h for h in out["result"]["evidence"] if h.get("kind") == "finish_refused"]
+    assert brain.calls["eval"] >= 1 and "inspect the data" in seen[0]
 
 
 def test_a_resumed_run_refuses_the_same_finish_without_asking_the_brain(store):

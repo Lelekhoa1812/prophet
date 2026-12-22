@@ -77,7 +77,6 @@ def test_a_mixed_mission_resumes_on_the_same_path_without_running_a_tool_or_aski
     assert counter == {"a": 1, "strict": 1}, "the repeat was not sent to the tool, and the refused call ran once"
     assert any(h.get("repeat_of") == 1 for h in evidence)
     assert any(h.get("rejected") is True for h in evidence)
-    assert any(h.get("kind") == "finish_refused" for h in evidence)
     assert any(h.get("tool") == "read_observation" and "result" in h for h in evidence)
 
     again = Runtime(store, owner="r2").run(mid, _program(tools, Silent()))

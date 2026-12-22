@@ -558,26 +558,6 @@ SIZE_QUERIES = {
 }
 
 
-# Round 20261214-095259 (AURATE, third driver_transmission partial in nine rounds): the policy_rate size searches for geopolitics
-# used the goal's own words ("Find Australia's official interest rate (the Reserve Bank of Australia cash rate response to
-# geopolitical risk index increase estimate"), and sentiment, fiscal policy, activity and financial conditions had no size
-# search, so no researcher was ever sent after their size. A rate's own searches name the place and the policy rate.
-SIZE_QUERIES_BY_DOMAIN = {
-    "policy_rate": {
-        "geopolitics": "central bank policy rate response to geopolitical risk shock estimate {place} OR advanced economies",
-        "sentiment": "{place} consumer confidence business confidence effect on policy rate or inflation estimate",
-        "fiscal_policy": "{place} fiscal stimulus effect on inflation and policy rate estimate central bank research",
-        "activity": "{place} output gap response of policy rate Taylor rule estimate central bank research discussion paper",
-        "financial_conditions": "{place} financial conditions index effect on policy rate or GDP growth estimate",
-    },
-}
-
-
-def size_queries(domain: str) -> dict[str, str]:
-    """The size search of each family in ``domain``: the shared searches, with the domain's own where it has them."""
-    return {**SIZE_QUERIES, **SIZE_QUERIES_BY_DOMAIN.get(domain, {})}
-
-
 ORDER = ("sports_league", "tournament_sport", "crypto", "housing", "single_stock", "policy_rate", "labour_market", "inflation", "public_finance", "growth", "bond_yield", "precious_metal", "equity_index", "currency", "commodity", "nature_health", "business_ops", "awards", "election")
 
 

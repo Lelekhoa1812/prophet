@@ -172,15 +172,25 @@ def _run_answering(store, plans):
     return mid, out
 
 
-def test_questions_without_a_high_risk_reason_are_decided_not_asked(store):
+def test_questions_that_do_not_say_what_a_wrong_guess_changes_are_decided_not_asked(store):
     """Decision R1 (2026-11-22) replaces the cap of 8 set after the fake-workbook run (mission 0c7432c7, 109 questions):
-    a question that does not say why it is high-risk is refused as an observation, and the work decides and goes on."""
+    a question that does not say what a wrong guess would change is refused as an observation, and the work goes on."""
     plans = [ask(t, f"H{i}", rationale="decision") for i, t in enumerate(TOPICS)] + [finish(), finish(), finish()]
     mid, out = _run_answering(store, plans)
     assert out["status"] == "completed" and out["result"]["status"] == "met"
     assert len(_opened(store, mid)) == 0
-    refused = [h for h in out["result"]["evidence"] if str(h.get("error", "")).startswith("not asked: a question goes")]
+    refused = [h for h in out["result"]["evidence"] if str(h.get("error", "")).startswith("not asked: say in if_wrong")]
     assert len(refused) == len(TOPICS)
+
+
+def test_the_plan_says_in_its_own_field_what_a_wrong_guess_changes(store):
+    # 2026-12-22: a field of the plan, not a password ("high-risk:") the harness looks for in the wording.
+    from jsonschema import validate
+    from prophet_agent.runtime.goal import PLAN_SCHEMA
+    plan = {**ask(TOPICS[0], "H0", rationale="the person's call"), "if_wrong": "every monthly figure moves by the tax"}
+    validate(plan, PLAN_SCHEMA)
+    mid, out = _run_answering(store, [plan, finish(), finish(), finish()])
+    assert out["status"] == "completed" and len(_opened(store, mid)) == 1
 
 
 def test_high_risk_questions_have_no_fixed_cap(store):
@@ -226,8 +236,7 @@ def test_planner_never_asks_the_person_about_how_tools_store_data():
     from prophet_agent.prompts import current
 
     text = " ".join(current("planner").text.split())
-    assert "How the tools store and pass data is never a question for the person" in text
-    assert "rebuild what a later run needs, in one run, or batch the work" in text
+    assert "never ask about a problem your own code made" in text
 
 
 def test_a_call_tool_plan_without_its_tool_or_args_is_refused_by_the_plan_schema():

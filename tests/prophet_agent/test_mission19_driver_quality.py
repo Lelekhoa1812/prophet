@@ -141,9 +141,7 @@ def test_not_retrieved_records_of_368e2665_are_gaps_not_research():
     assert all(dq.is_empty_finding(f) for f in gaps)
     real = [F("inflation", "RBA trimmed mean inflation year-ended Sep 2026: 3.8%"),
             F("labour_market", "ABS Labour Force October 2026: unemployment 4.9% (seasonally adjusted)")]
-    assert not any(dq.is_empty_finding(f) for f in real) and all(dq.is_quantified_finding(f) for f in real)
-    assert not dq.is_quantified_finding(F("activity", "GDP is growing at a moderate pace"))
-    assert not dq.is_quantified_finding(F("activity", "GDP grew 0.5%"))     # no date: a figure with no date is not a reading
+    assert not any(dq.is_empty_finding(f) for f in real)
 
 
 def test_dimension_of_reads_other_family_names():
