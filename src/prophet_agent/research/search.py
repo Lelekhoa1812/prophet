@@ -53,11 +53,12 @@ from prophet_agent.research.queryplan import MAX_VARIANTS, plan_query
 # indexes answer a web search that is still thin.
 DEFAULT_BACKENDS = ("bingweb", "bingnews", "yahoo", "openalex", "bing", "google", "auto", "brave", "mojeek", "crossref")
 STUDY_BACKENDS = ("openalex", "crossref")
-NATIVE_BACKENDS = ("bingweb", "bingnews", "freerouter", *STUDY_BACKENDS)   # answered by this module over HTTP, not by ddgs
+KEYED_BACKENDS = ("exa", "tavily", "firecrawl")   # real indexes on the owner's own keys (research/keyed.py), asked first
+NATIVE_BACKENDS = ("bingweb", "bingnews", "freerouter", *KEYED_BACKENDS, *STUDY_BACKENDS)   # answered by this module over HTTP, not by ddgs
 OPENALEX = "https://api.openalex.org/works"
 CROSSREF = "https://api.crossref.org/works"
 ABSTRACT_CHARS = 2500
-TRUSTED_ON_TOPIC = ("bingnews", "freerouter")   # a feed that answered on the question, and indexes that match by meaning, not words
+TRUSTED_ON_TOPIC = ("bingnews", "freerouter", *KEYED_BACKENDS)   # a feed that answered on the question, and indexes that match by meaning, not words
 ENOUGH_HITS = 4               # the cascade goes on to the next engine until it has this many results
 # FreeRouter's search (Exa, Tavily, Firecrawl through the gateway, research/freerouter.py) has real indexes but a small shared daily
 # quota, so by default it is asked only after the free backends found nothing. PROPHET_FR_SEARCH=first asks it first (an
@@ -160,13 +161,14 @@ def configured_backends(prefer_freerouter: bool = False) -> tuple[str, ...]:
     names = tuple(b.strip() for b in raw.split(",") if b.strip())
     if names:
         return names
-    from prophet_agent.research import freerouter
+    from prophet_agent.research import freerouter, keyed
+    own = keyed.configured()
     mode = os.environ.get("PROPHET_FR_SEARCH", "fallback").strip().lower()
     if mode == "off" or not freerouter.configured():
-        return DEFAULT_BACKENDS
+        return own + DEFAULT_BACKENDS
     if prefer_freerouter or mode == "first":
-        return (FREEROUTER_BACKEND,) + DEFAULT_BACKENDS
-    return DEFAULT_BACKENDS + (FREEROUTER_BACKEND,)
+        return own + (FREEROUTER_BACKEND,) + DEFAULT_BACKENDS
+    return own + DEFAULT_BACKENDS + (FREEROUTER_BACKEND,)
 
 
 def _freerouter_rows(query: str, *, timelimit: str | None, max_results: int) -> list[dict]:
@@ -218,6 +220,8 @@ def _is_transient(exc: BaseException) -> bool:
     """A timeout, connection problem or rate limit: worth one retry. Anything else is taken as a real refusal."""
     if isinstance(exc, (TimeoutError, ConnectionError, OSError)):
         return True
+    if isinstance(getattr(exc, "transient", None), bool):
+        return exc.transient          # keyed.KeyedError says so itself
     return type(exc).__name__ in TRANSIENT_NAMES or bool(TRANSIENT_TEXT.search(str(exc)))
 
 
@@ -422,6 +426,9 @@ def _native_rows(kind: str, query: str, backend: str, *, timelimit: str | None, 
     """Rows from a backend this module answers itself (NATIVE_BACKENDS), in the shape ddgs returns."""
     if backend == FREEROUTER_BACKEND:
         return _freerouter_rows(query, timelimit=timelimit, max_results=max_results)
+    if backend in KEYED_BACKENDS:
+        from prophet_agent.research import keyed
+        return keyed.search(backend, query, kind=kind, timelimit=timelimit, max_results=max_results)
     if backend in STUDY_BACKENDS:
         return _study_rows(query, backend, timelimit=timelimit, max_results=max_results)
     if backend == "bingnews":

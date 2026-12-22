@@ -390,14 +390,16 @@ def reader_worthy(note: str) -> bool:
 
 
 def reader_page(url: str, failed: Page, *, use_cache: bool = True, cache_dir=None) -> Page | None:
-    """The page read through FreeRouter's reader (research/freerouter.py), labelled as such, or None.
+    """The page read through an outside reader, labelled as such, or None: the owner's Tavily and Firecrawl keys
+    (research/keyed.py) first, then FreeRouter's reader (research/freerouter.py).
 
     Panel rounds of 2026-12-11 (AURATE): nab.com.au answered 403 and westpaciq.com.au a login wall to the panel machine, and the
     RBA's and the Treasury's PDFs were refused as PDFs, so researchers cited figures no call had printed and the driver map was
     refused for them. The reader fetches from its own address and returns Markdown, PDFs included. Its read is stored like a
     fetched page; a read under the gateway's 200-character floor, a wall, or no key leaves the original failure standing."""
-    from prophet_agent.research import freerouter
-    if not freerouter.configured():
+    from prophet_agent.research import freerouter, keyed
+    own = keyed.configured()
+    if not own and not freerouter.configured():
         return None
     path = (cache_dir or cache_root()) / "reader" / f"{cache_key('reader', url)}.json"
     if use_cache:
@@ -405,9 +407,12 @@ def reader_page(url: str, failed: Page, *, use_cache: bool = True, cache_dir=Non
         if cached and cached.get("ok"):
             return Page(**{**{k: v for k, v in cached.items() if k in PAGE_FIELDS}, "cached": True})
     try:
-        got = freerouter.extract(url)
-    except freerouter.FreeRouterError:
-        return None
+        got = {"final_url": url, **keyed.read(url)}
+    except keyed.KeyedError:
+        try:
+            got = {**freerouter.extract(url), "engine": "FreeRouter"}
+        except freerouter.FreeRouterError:
+            return None
     text = got["content"].strip()
     title = got["title"].strip()
     if classify_page(title, text, 200).blocked:
@@ -416,7 +421,7 @@ def reader_page(url: str, failed: Page, *, use_cache: bool = True, cache_dir=Non
     page = Page(url=url, final_url=got["final_url"] or url, title=title, date=day if re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) else None,
                 date_source="reader" if day else "none", text=text, sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(),
                 fetched_at=_now(), status=200, ok=True, media="text/markdown",
-                note=f"read through FreeRouter's page reader after the direct fetch failed ({failed.note[:80]})")
+                note=f"read through {got['engine']}'s page reader after the direct fetch failed ({failed.note[:80]})")
     if use_cache:
         write_cache(path, asdict(page))
     return page
