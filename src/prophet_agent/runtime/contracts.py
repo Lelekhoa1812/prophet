@@ -332,6 +332,30 @@ def with_delegated(history) -> list:
     return out
 
 
+PACK_TOOLS = ("forecast_report", "scenario_forecast", "timesfm_forecast")
+
+
+def with_pack(history) -> list:
+    """The observations, with the forecast a sub-agent made standing beside its report when the lead made none of its own.
+
+    GOLD (2026-12-23): a lane ran the forecast and reported its end as 2,666, one member's figure; the stored centre was 3,576. Every
+    check of the answer against the forecast read the lead's own calls only, so none could say which was right. Left alone when several
+    agents forecast, because nothing says which of theirs the answer gives."""
+    rows = history if isinstance(history, list) else []
+
+    def packs(items) -> list:
+        return [h for h in items if isinstance(h, dict) and any(isinstance(_ok_result(h, t), dict) for t in PACK_TOOLS)]
+
+    if packs(rows):
+        return rows
+    made = [(i, found) for i, h in enumerate(rows) if isinstance(h, dict) and h.get("kind") == "subagent"
+            and (found := packs(h.get("evidence") if isinstance(h.get("evidence"), list) else []))]
+    if len(made) != 1:
+        return rows
+    i, found = made[0]
+    return [*rows[:i + 1], *found, *rows[i + 1:]]
+
+
 # The ledger a cell saves: out/ledger.json, or a named variant such as out/ledger_full.json (live Beijing 3581d07d, 2026-11-23:
 # seven decisions were saved as ledger_full.json, which this check did not read, so the mission reported zero stages).
 LEDGER_FILE = re.compile(r"out/ledger[^/]*\.json")
@@ -4501,7 +4525,7 @@ def check_answer(answer, history, *, run_root=None, goal: str = "") -> list[dict
     the backtest's best or within RULE_TOLERANCE of it. A level-shift count and a cause with no citation are warnings.
     """
     text = answer if isinstance(answer, str) else ""
-    obs = [h for h in history if isinstance(h, dict)] if isinstance(history, list) else []
+    obs = [h for h in with_pack(history) if isinstance(h, dict)]
     checks: list[dict] = []
 
     probability = probability_disagreements(text)

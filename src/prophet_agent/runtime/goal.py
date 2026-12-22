@@ -419,7 +419,9 @@ def _view(obs: dict) -> dict:
             view["answer"] = str(view["answer"])[:LANE_VIEW_CHARS] + "...[read_observation pages the full report]"
         if "answer" in view:
             view["answer"] = _marked(view["answer"], obs.get("unverified"))
-        return view
+        # The forecast itself, as stored: GOLD (2026-12-23) had only the sub-agent's words for it, and they were wrong.
+        ran = [d for e in obs.get("evidence") or [] if isinstance(e, dict) and e.get("tool") in contracts.PACK_TOOLS and (d := _delivered(e))]
+        return {"_forecast_as_stored": ran[-1], **view} if ran else view
     view = {k: v for k, v in obs.items() if k != "full"} if "full" in obs else obs
     lead = _delivered(obs)
     return {**view, "delivered": lead} if lead else view
@@ -2776,7 +2778,7 @@ def _estimates(plan: dict, history: list[dict] = ()) -> list[dict]:
 
     One that stands on the stored forecast's own centre is left out as well: it is that forecast, and its range is stored. RETAIL
     (2026-12-23) gave the model's line as an estimate with a wider range of its own, and the answer called that the 80% interval."""
-    centres = [r["point"] for r in prediction_quality.delivered_rows(list(history)) or []]
+    centres = [r["point"] for r in prediction_quality.delivered_rows(contracts.with_pack(list(history))) or []]
     out = []
     for e in (plan.get("estimates") or []) if plan.get("action") == "finish" else []:
         ends = [e.get(k) for k in ("low", "central", "high")] if isinstance(e, dict) else [None]
@@ -5627,7 +5629,7 @@ def _misdated_rejection(verdict: dict, history: list) -> list[str]:
 
 ANSWER_SCOPED = frozenset({"answer_table_matches_data", "data_end_stated", "answer_band_matches_pack",
                            "league_claims_match_fit", "league_chances_match_sim", "market_stated", "answer_forecast_table_matches_pack",
-                           "answer_ranges_match_pack", "answer_market_range_matches_benchmark",
+                           "answer_ranges_match_pack", "answer_centre_matches_pack", "answer_market_range_matches_benchmark",
                            "combination_stated", "calibration_stated", "risk_stated", "answer_current_rate",
                            "members_stated", "combination_claims", "driver_claims_match_scan", "risk_readings_match",
                            "release_figures_match_calendar",
@@ -5697,6 +5699,7 @@ def _mechanical_fixes(text: str, history: list[dict], claims: list[dict]) -> str
     """The answer with the fixes that follow from stored data alone applied: uncited causes dropped, and a moving centre
     line called flat described by its first and last values."""
     names = {c["name"] for c in claims}
+    history = contracts.with_pack(history)
     if "answer_causes_cited" in names:
         text = grounding.drop_uncited_causes(text)
     if "answer_flat_claim_after_tilt" in names:

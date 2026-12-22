@@ -626,6 +626,38 @@ def check_answer_ranges(answer: str, history: Any) -> dict | None:
                   "the step it belongs to")
 
 
+def check_answer_centre(answer: str, history: Any) -> dict | None:
+    """A figure given as the forecast beside one of its stored ranges is not outside that range.
+
+    GOLD (2026-12-23): "forecast to fall to $2,666 ... with a calibrated 80% range of $2,839-$4,484" was one member's end beside the
+    combination's range, whose centre is 3,576. Speaks only when a sentence holds a step's stored range, not that step's centre, and a
+    figure of the same size outside the range that is neither the last observed value nor another step's centre. None otherwise."""
+    rows = delivered_rows(history)
+    if not rows:
+        return None
+    last = _last_observed_value(history)
+    for sm in re.finditer(r"(?:[^.\n]|\.(?=\d))+[.\n]?", _lead_text(answer if isinstance(answer, str) else "")):
+        sent = sm.group(0)
+        for pm in _value_pairs(sent):
+            lo, hi = (float(g.replace(",", "")) for g in pm.groups())
+            row = min((r for r in rows if _rounds_to(pm.group(1), r["q10"]) and _rounds_to(pm.group(2), r["q90"])),
+                      key=lambda r: abs(r["q10"] - lo) + abs(r["q90"] - hi), default=None)
+            if row is None or not 0 < row["q10"] < row["q90"]:
+                continue
+            rest = [m.group(0) for m in _NUMBER.finditer(sent[:pm.start()] + " " + sent[pm.end():])]
+            if any(_rounds_to(t, row["point"]) for t in rest):
+                continue
+            for t in rest:
+                n = float(t.replace(",", ""))
+                if row["q10"] / 2 <= n <= row["q90"] * 2 and not row["q10"] <= n <= row["q90"] and not re.fullmatch(r"(?:19|20)\d\d", t) \
+                        and not any(_rounds_to(t, v) for v in [r["point"] for r in rows] + ([last] if last else [])):
+                    return _check("answer_centre_matches_pack", False,
+                                  f"the answer sets {t} beside the range {pm.group(0)}, which does not contain it. The stored forecast for "
+                                  f"{row['date'] or 'that step'} has its centre at {row['point']:.6g}, range {row['q10']:.6g} to "
+                                  f"{row['q90']:.6g}. Give that centre, and describe where the line goes from its stored first and last values")
+    return None
+
+
 def fix_named_ranges(answer: str, history: Any) -> str:
     """The answer with each range tied to a named step replaced by that step's stored 10th and 90th percentiles, printed like
     the figures replaced. Unnamed ranges are left for the composer (the check names them)."""
@@ -3785,10 +3817,12 @@ def check_error(fn: Any, exc: BaseException) -> dict:
 
 def prediction_checks(history: Any, goal: str = "", answer: str = "") -> list[dict]:
     """The checks above that apply, in order. Never raises: a check that raises is reported as a check_error (warn)."""
+    from prophet_agent.runtime import contracts
     out: list[dict] = []
+    packed = contracts.with_pack(history)
     calls = (lambda: check_prediction_chart(history), lambda: check_flat_centre(history),
-             lambda: check_grain(goal, history), lambda: check_answer_band(answer, history),
-             lambda: check_answer_ranges(answer, history),
+             lambda: check_grain(goal, history), lambda: check_answer_band(answer, packed),
+             lambda: check_answer_ranges(answer, packed), lambda: check_answer_centre(answer, packed),
              lambda: check_market_ranges(answer, history), lambda: check_current_rate(answer, history),
              lambda: check_signals_gathered(history, goal), lambda: check_league_signals(history),
              lambda: check_newest_level(history, goal),

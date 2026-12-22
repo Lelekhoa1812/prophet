@@ -16,7 +16,7 @@ from prophet_agent.runtime.store import Store
 
 RUNTIME = Path(contracts.__file__).parent
 FACTS = ("forecast_finite", "deliverable_exists", "baseline_compared", "answer_ranges_match_pack",
-         "newest_level_used", "grain_matches_request", "answer_current_rate", "answer_real_series", "league_chances_match_sim",
+         "answer_centre_matches_pack", "newest_level_used", "grain_matches_request", "answer_current_rate", "answer_real_series", "league_chances_match_sim",
          "release_figures_match_calendar", "risk_readings_match")
 
 

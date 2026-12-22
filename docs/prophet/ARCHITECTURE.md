@@ -304,7 +304,7 @@ by less than 0.5 % in 84 % of cases, and the findings added were visible in the 
 2. **Only facts block.** A check may refuse a finish when code can prove the fault: a figure no tool printed, a missing file, a range out
    of order, a horizon that does not match, stale data. The checks in `contracts.ADVISORY_CHECKS` read wording, coverage or counts by
    rule; they reach the evaluator as advice it may set aside.
-3. **A short core prompt.** `planner.v45` holds principles and honesty rules in about 110 lines (v43 had 466). Procedure moved to the
+3. **A short core prompt.** `planner.v45` holds principles and honesty rules in about 130 lines (v43 had 466). Procedure moved to the
    playbooks (`analyst_skill`) and to each tool's own description.
 4. **A clear request is run, not sent back.** Look-up tools drop an argument they do not have and say so in the result
    (`tools/arguments.py`); names that mean the same thing are accepted; a file downloaded in the mission is traced by its sha256, so
@@ -323,6 +323,23 @@ by less than 0.5 % in 84 % of cases, and the findings added were visible in the 
    minutes, so 400 a day covers one or two missions.
 8. **Codes keep their names.** ABS, OECD and ILO downloads carry a `<CODE>_NAME` column beside each code, and the reply lists what the codes
    that hold for every row mean, so a series is reported under the publisher's own label.
+9. **A reader objects once.** After the judge first accepts an answer, a critic (`reviewer.v1`, step `review:<tag>:<i>`) gives one to three
+   objections. Those that would change a decision and can be worked on today go back to the lead. They are kept out of the
+   judge's evidence, so the judge does not mistake them for its own reasons.
+10. **A forecast that was asked for is owed.** With no usable history, the lead finishes with its own low, central and high in `estimates`,
+    each with a basis. They count as evidence for those figures only, and the answer calls them judgement. An estimate that stands on
+    the stored forecast's own centre is dropped, because that range is already stored. A forecast question finished with neither goes
+    back once (`forecast_owed`). A question about what a change would set off is answered the same way: by reasoning, called judgement.
+11. **A figure is held to its source.** A figure beside a named piece of research must be in that research (`cited_figures`). In the
+    report the lead reads, `[no source]` follows each figure a sub-agent could not back up. The output of a script on inputs somebody
+    chose is a judgement.
+12. **A sub-agent's forecast is a stored forecast.** When exactly one sub-agent ran the forecast and the lead ran none, the answer is checked
+    against it (`contracts.with_pack`), and the lead reads the stored figures ahead of the sub-agent's words. A figure set beside a
+    stored range that does not contain it is refused with the stored centre (`answer_centre_matches_pack`).
+13. **A repair may not replace a right figure.** The range of the month that was asked for stands, even when the pack runs longer.
+    Repairs do not touch the paragraphs code computed, and a range in another unit is left alone.
+14. **Study searches ask three indexes.** OpenAlex, Europe PMC and Crossref are all asked and their results interleaved. One that
+    answers with a wait is left alone for that long, up to a day.
 
 What did not change: the ledger and replay rules, idempotency, budgets, the sandbox, key handling, the figure checks, and the rule that
 synthetic numbers are never presented as observed.
