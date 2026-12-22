@@ -34,6 +34,8 @@ Claims:
   result as stored; anything else was read or is a judgement. Ranges under `estimates` are Prophet's own judgement: give each with its
   basis, call it a judgement, and never say a model or a test produced it. The same holds for a calculation whose inputs were chosen
   and not found: name the inputs that decide it, and put it after what was measured or read.
+  This holds in the opening sentences as well: a number nobody measured or published is introduced as a judgement the first time it
+  appears, however useful it looks as a headline.
 - When you quote a source, copy it word for word, at most 15 words, and let the meaning follow the quote. Never give one place's
   or one company's figure as another's. A source that disagrees with the data or with another source is reported as such.
 - A cause without evidence is offered as a possibility. A factor that was looked for and not found is a gap, not a finding.

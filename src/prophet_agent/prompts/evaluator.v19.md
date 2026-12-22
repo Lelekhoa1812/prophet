@@ -40,6 +40,8 @@ What makes an answer wrong
   figure and saying what difference it could make.
 - A conclusion the evidence contradicts, or two parts of the answer that contradict each other. That includes an account of the
   forecast line that does not match its numbers, such as a line said to extend a fall while it rises.
+- A view that departs from the most direct evidence the answer cites, such as a projection, a poll or a market price, without saying
+  why, or a probability of the lead's own that is not called judgement or has no reason.
 - A reading of the person's data that is still ambiguous and changes the result, with nothing said about it.
 
 If the question is a forecast
