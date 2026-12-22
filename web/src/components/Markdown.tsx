@@ -9,6 +9,7 @@ import "katex/dist/katex.min.css";
 import { useTheme } from "../lib/theme";
 import { api, type ResearchSpan } from "../lib/api";
 import { linkSpans, spanFromHref } from "../lib/spanTokens";
+import { copyStatusLabel, shouldLoadSpan, type CopyStatus } from "../lib/markdownState";
 
 // Answers are written as Markdown by the composer. This renders it as a document: bold, italic, links, lists, tables,
 // footnote references, fenced snippets with a copy button, LaTeX maths ($inline$ and $$display$$), and Mermaid
@@ -123,29 +124,41 @@ function Citation({ url, children }: { url: string; children: ReactNode }) {
 
 const TEXT = "[overflow-wrap:anywhere]";
 
+// The result is announced through a live region beside the button, because the button's own label is its name and does not
+// change. A refused copy says so rather than showing nothing.
 function CopyButton({ text, label }: { text: string; label: string }) {
-  const [done, setDone] = useState(false);
+  const [status, setStatus] = useState<CopyStatus>("idle");
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  const show = (next: CopyStatus) => {
+    setStatus(next);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setStatus("idle"), 1600);
+  };
   return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={() => {
-        void navigator.clipboard?.writeText(text).then(() => {
-          setDone(true);
-          window.clearTimeout(timer.current);
-          timer.current = window.setTimeout(() => setDone(false), 1600);
-        }).catch(() => {
-          // The browser refused the clipboard write: show nothing as copied.
-          setDone(false);
-        });
-      }}
-      className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-sm text-sand-1 transition-colors hover:bg-night-3 hover:text-sand-0"
-    >
-      {done ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
-      <span aria-live="polite">{done ? "Copied" : "Copy"}</span>
-    </button>
+    <>
+      <button
+        type="button"
+        aria-label={label}
+        onClick={() => {
+          if (!navigator.clipboard) {
+            show("failed");
+            return;
+          }
+          navigator.clipboard.writeText(text).then(
+            () => show("done"),
+            () => show("failed"),
+          );
+        }}
+        className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-sm text-sand-1 transition-colors hover:bg-night-3 hover:text-sand-0"
+      >
+        {status === "done" ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+        <span>{copyStatusLabel(status)}</span>
+      </button>
+      <span role="status" className="sr-only">
+        {status === "idle" ? "" : copyStatusLabel(status)}
+      </span>
+    </>
   );
 }
 
@@ -323,19 +336,34 @@ function SpanChip({ token, children }: { token: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<ResearchSpan | null>(null);
   const [failed, setFailed] = useState(false);
+  const [loading, setLoading] = useState(false);
   const panel = useId();
-  const toggle = async () => {
-    const next = !open;
-    setOpen(next);
-    if (!next || data || failed) return;
+  const load = async () => {
+    setFailed(false);
+    setLoading(true);
     try {
       setData(await api.researchSpan(token));
     } catch {
       setFailed(true);
+    } finally {
+      setLoading(false);
     }
   };
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    if (shouldLoadSpan(next, data !== null, loading)) void load();
+  };
   let body: ReactNode;
-  if (failed) body = "Couldn't read the cited passage. Try again later.";
+  if (failed)
+    body = (
+      <>
+        Couldn&apos;t read the cited passage.{" "}
+        <button type="button" onClick={() => void load()} className="underline hover:text-ember">
+          Try again
+        </button>
+      </>
+    );
   else if (!data) body = "Reading the cited passage…";
   else if (!data.ok) body = `Not checked: ${data.note ?? "the span could not be read"}.`;
   else if (data.kind === "table")

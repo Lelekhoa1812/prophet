@@ -3,6 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import type { MissionRow, NotebookRow } from "../lib/api";
 import { relativeTime, truncate } from "../lib/format";
 import { plainGoal } from "../lib/mentions";
+import { useModalFocus } from "../lib/useModalFocus";
 import { cn, isWorking, statusInfo } from "../lib/utils";
 import { NeedsYou } from "./NeedsYou";
 import { ActionMenu, type MenuItem } from "./ActionMenu";
@@ -335,17 +336,14 @@ function ConfirmDelete({
   onConfirm: () => void;
 }) {
   const heading = useId();
+  const dialog = useRef<HTMLDivElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    cancel.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCancel();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel]);
+  // Focus moves to Cancel once, when the dialog opens. The poll re-renders the sidebar, but that does not move it again.
+  useModalFocus({ open: true, container: dialog, initial: cancel, onClose: onCancel });
 
   return (
     <div className="fixed inset-0 z-[60] grid place-items-center bg-black/60 p-4">
-      <div role="alertdialog" aria-modal="true" aria-labelledby={heading} className="grid w-full max-w-sm gap-4 rounded-xl border border-sand-2/30 bg-night-1 p-5 shadow-2xl">
+      <div ref={dialog} role="alertdialog" aria-modal="true" aria-labelledby={heading} className="grid w-full max-w-sm gap-4 rounded-xl border border-sand-2/30 bg-night-1 p-5 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
           <h3 id={heading} className="text-base font-semibold text-sand-0">
             Delete {kind === "notebook" ? "this notebook" : "this forecast"}?

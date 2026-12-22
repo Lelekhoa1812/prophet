@@ -23,6 +23,7 @@ import { ActivitySection } from "./ActivitySection";
 import { TrackRecordSection } from "./TrackRecordSection";
 import { api, type KeyProbe, type KeyStatus, type LlmBudget, type ModelStatus, type SettingsSection, type SettingsView } from "../lib/api";
 import { errorMessage } from "../lib/format";
+import { useModalFocus } from "../lib/useModalFocus";
 import { WINDOWS } from "../lib/usage";
 import { cn, formatBytes } from "../lib/utils";
 import { BudgetEditor } from "./BudgetEditor";
@@ -118,7 +119,8 @@ export function SettingsModal({ open, onClose, onDataChanged }: { open: boolean;
   const [loadError, setLoadError] = useState<string | null>(null);
   const titleId = useId();
   const closeButton = useRef<HTMLButtonElement>(null);
-  const returnTo = useRef<HTMLElement | null>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+  useModalFocus({ open, container: dialog, initial: closeButton, onClose });
 
   const load = () =>
     api
@@ -134,15 +136,7 @@ export function SettingsModal({ open, onClose, onDataChanged }: { open: boolean;
 
   useEffect(() => {
     if (!open) return;
-    returnTo.current = document.activeElement as HTMLElement | null;
     void load();
-    closeButton.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      returnTo.current?.focus();
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -151,7 +145,7 @@ export function SettingsModal({ open, onClose, onDataChanged }: { open: boolean;
   return (
     <div className="fixed inset-0 z-50 grid grid-cols-[minmax(0,1fr)] place-items-center p-3 sm:p-6">
       <button type="button" tabIndex={-1} aria-hidden="true" onClick={onClose} className="absolute inset-0 bg-black/60" />
-      <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative flex max-h-[92dvh] w-full max-w-3xl flex-col rounded-2xl border border-sand-2/25 bg-night-1 shadow-2xl">
+      <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative flex max-h-[92dvh] w-full max-w-3xl flex-col rounded-2xl border border-sand-2/25 bg-night-1 shadow-2xl">
         <header className="flex items-center justify-between gap-3 border-b border-sand-2/20 px-5 py-4">
           <h2 id={titleId} className="flex items-center gap-2.5 font-display text-2xl font-semibold">
             <SettingsIcon aria-hidden="true" className="size-5 text-sand-1" />

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
+import { useModalFocus } from "../lib/useModalFocus";
 
 const SHORTCUTS: [string, string][] = [
   ["Ctrl K  or  ⌘ K", "Search everything and run a command"],
@@ -17,21 +18,16 @@ export const OPEN_SHORTCUTS_EVENT = "prophet:shortcuts";
 export function ShortcutSheet() {
   const [open, setOpen] = useState(false);
   const close = useRef<HTMLButtonElement>(null);
-  const returnTo = useRef<HTMLElement | null>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+  useModalFocus({ open, container: dialog, initial: close, onClose: () => setOpen(false) });
 
   useEffect(() => {
-    const show = () => {
-      returnTo.current = document.activeElement as HTMLElement | null;
-      setOpen(true);
-    };
+    const show = () => setOpen(true);
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "/") {
         e.preventDefault();
-        setOpen((v) => {
-          if (!v) returnTo.current = document.activeElement as HTMLElement | null;
-          return !v;
-        });
-      } else if (e.key === "Escape") setOpen(false);
+        setOpen((v) => !v);
+      }
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener(OPEN_SHORTCUTS_EVENT, show);
@@ -41,15 +37,11 @@ export function ShortcutSheet() {
     };
   }, []);
 
-  useEffect(() => {
-    if (open) window.setTimeout(() => close.current?.focus(), 0);
-    else returnTo.current?.focus?.();
-  }, [open]);
-
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[60] grid place-items-center bg-night-0/70 px-4" onMouseDown={() => setOpen(false)}>
       <div
+        ref={dialog}
         role="dialog"
         aria-modal="true"
         aria-labelledby="shortcuts-title"

@@ -1,6 +1,7 @@
 import { Columns2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, type SameQuestionRun } from "../lib/api";
+import { useModalFocus } from "../lib/useModalFocus";
 import type { SelectableModel } from "../lib/useModels";
 import { statusInfo } from "../lib/utils";
 import { Markdown } from "./Markdown";
@@ -24,6 +25,8 @@ export function CompareRuns({
   const [runs, setRuns] = useState<SameQuestionRun[]>([]);
   const [open, setOpen] = useState<SameQuestionRun | null>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+  useModalFocus({ open: open !== null, container: dialog, initial: closeBtn, onClose: () => setOpen(null) });
   const label = (id: string | null) => {
     if (!id) return "Default models";
     const m = models.find((x) => x.id === id);
@@ -40,14 +43,6 @@ export function CompareRuns({
       live = false;
     };
   }, [missionId, refreshKey]);
-
-  useEffect(() => {
-    if (!open) return;
-    closeBtn.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
 
   if (runs.length === 0) return null;
   return (
@@ -72,6 +67,7 @@ export function CompareRuns({
       {open && (
         <div className="fixed inset-0 z-[60] grid place-items-center bg-night-0/70 p-4" onMouseDown={() => setOpen(null)}>
           <div
+            ref={dialog}
             role="dialog"
             aria-modal="true"
             aria-labelledby="compare-title"

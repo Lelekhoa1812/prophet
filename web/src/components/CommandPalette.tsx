@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, auditUrl, type SavedPrompt, type SearchHit } from "../lib/api";
 import { fillPrompt, insertIntoComposer } from "../lib/insert";
 import { toggleTheme } from "../lib/theme";
+import { useModalFocus } from "../lib/useModalFocus";
 import { cn } from "../lib/utils";
 import { OPEN_SHORTCUTS_EVENT } from "./ShortcutSheet";
 
@@ -103,6 +104,8 @@ export function CommandPalette({
   }, [q, open]);
 
   const close = () => setOpen(false);
+  const dialog = useRef<HTMLDivElement>(null);
+  useModalFocus({ open, container: dialog, initial: input, onClose: close });
   const actions: Action[] = useMemo(
     () => [
       { id: "new-forecast", label: "New quick forecast", hint: "Start", icon: <Plus aria-hidden="true" className="size-4" />, run: onNewForecast },
@@ -218,6 +221,7 @@ export function CommandPalette({
   return (
     <div className="fixed inset-0 z-[60] grid place-items-start justify-center bg-night-0/70 px-4 pt-[12vh]" onMouseDown={close}>
       <div
+        ref={dialog}
         role="dialog"
         aria-modal="true"
         aria-label="Search and commands"

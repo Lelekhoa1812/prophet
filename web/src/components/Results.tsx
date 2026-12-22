@@ -1,36 +1,36 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { Download, File, FileImage, FileSpreadsheet, FileText } from "lucide-react";
 import { artifactUrl, type ArtifactFile, type ArtifactRun } from "../lib/api";
 import { clipNote, fileVersions, HTML_PREVIEW_LIMIT, previewKind, TEXT_PREVIEW_LIMIT, type PreviewKind } from "../lib/artifactPreview";
+import { focusReturnTarget } from "../lib/modalFocus";
+import { bandLabel, bandSource, capitalise, chartAltText, chartLayout, forecastReading, textWidth } from "../lib/forecastChart";
 import { formatNumber, shortHash } from "../lib/format";
 import { formatBytes } from "../lib/utils";
 import { Markdown } from "./Markdown";
 import { Card } from "./ui";
 
-const W = 640;
-const H = 260;
-// Room for axis labels and the caption line at a readable size: on a 375 px phone the chart scales to about 0.59,
-// so a 20-unit label is about 12 px.
-const PAD = { l: 84, r: 16, t: 14, b: 40 };
-const LABEL = 20;
+// The width of an element in px, kept current as it resizes. Zero until it is first measured.
+function useMeasuredWidth(ref: RefObject<HTMLElement | null>): number {
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width;
+}
 
 type Fc = NonNullable<ArtifactRun["forecast"]>;
 
-// Where the shaded band came from, read from the forecast's config (A7-13). A band is called calibrated only when the
-// config says so, with its held-out coverage when that is given. Otherwise it is the raw model band, which has not been
-// checked against past forecasts, so the chart must not say it covers a fixed share of outcomes.
-export function bandSource(config: Record<string, unknown> | null): string {
-  if (config?.band_source !== "calibrated") return "raw TimesFM band, not yet checked against past forecasts";
-  const c = config.band_coverage;
-  if (typeof c !== "number" || !Number.isFinite(c)) return "calibrated band";
-  const pct = c <= 1 ? c * 100 : c;
-  return `calibrated band (held-out coverage ${pct.toFixed(1)}%)`;
-}
-
 // The forecast, drawn from the numbers in the run: the series so far in sand, the forecast in ember, and the shaded band
-// between the 10th and 90th percentile of the model's outcomes. The figcaption says in words what the band is and where it
-// came from, so the drawing itself is hidden from screen readers.
+// between the 10th and 90th percentile of the model's outcomes. It is drawn at the width it has on screen, so its labels
+// keep their size on a phone. The figcaption says in words what the band is and where it came from, so the drawing itself
+// is hidden from screen readers.
 export function ForecastChart({ history, fc }: { history: number[]; fc: Fc }) {
+  const box = useRef<HTMLDivElement>(null);
+  const width = useMeasuredWidth(box);
   const point = fc.point ?? [];
   const lo10 = fc.q10 ?? [];
   const hi90 = fc.q90 ?? [];
@@ -42,8 +42,10 @@ export function ForecastChart({ history, fc }: { history: number[]; fc: Fc }) {
   const lo = Math.min(...all);
   const hi = Math.max(...all);
   const span = hi - lo || 1;
-  const x = (i: number) => PAD.l + (i / Math.max(total - 1, 1)) * (W - PAD.l - PAD.r);
-  const y = (v: number) => PAD.t + (1 - (v - lo) / span) * (H - PAD.t - PAD.b);
+  const ticks = [lo, lo + span / 3, lo + (2 * span) / 3, hi];
+  const { W, H, fontSize, padL, padR, padT, padB } = chartLayout(width, ticks.map(formatNumber));
+  const x = (i: number) => padL + (i / Math.max(total - 1, 1)) * (W - padL - padR);
+  const y = (v: number) => padT + (1 - (v - lo) / span) * (H - padT - padB);
   const path = (vals: number[], offset: number) =>
     vals.map((v, i) => `${i === 0 ? "M" : "L"}${x(offset + i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
   const off = hist.length;
@@ -54,52 +56,54 @@ export function ForecastChart({ history, fc }: { history: number[]; fc: Fc }) {
     " " +
     lo10.slice(0, n).map((_, i) => { const j = n - 1 - i; return `L${x(off + j).toFixed(1)},${y(lo10[j]).toFixed(1)}`; }).join(" ") +
     " Z";
-  const ticks = [lo, lo + span / 3, lo + (2 * span) / 3, hi];
   // The "Forecast starts" label sits to the left of its line when there is no room to its right.
-  const flip = hist.length > 0 && x(off) + 160 > W - PAD.r;
-  const first = point[0];
-  const last = point[n - 1];
-  const change = first !== 0 ? ((last - first) / Math.abs(first)) * 100 : null;
+  const startLabel = hist.length ? "Forecast starts" : "Forecast";
+  const flip = hist.length > 0 && x(off) + textWidth(startLabel, fontSize) + 12 > W - padR;
+  const reading = forecastReading(point, lo10, hi90, fc.config, formatNumber);
   const source = bandSource(fc.config);
-  const reading =
-    n === 1
-      ? `The forecast is ${formatNumber(first)}. The likely range is ${formatNumber(lo10[0])} to ${formatNumber(hi90[0])}.`
-      : `The forecast moves from ${formatNumber(first)} to ${formatNumber(last)} over ${n} periods${
-          change !== null ? ` (${change >= 0 ? "+" : ""}${change.toFixed(1)}%)` : ""
-        }. By the end, the likely range is ${formatNumber(lo10[n - 1])} to ${formatNumber(hi90[n - 1])}.`;
+  const bandName = capitalise(bandLabel(fc.config));
+  const plotMid = (padT + H - padB) / 2;
 
   return (
     <figure className="grid gap-3">
-      <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true" className="h-auto w-full" style={{ fontFamily: "inherit" }}>
-        {ticks.map((t, i) => (
-          <g key={i}>
-            <line x1={PAD.l} x2={W - PAD.r} y1={y(t)} y2={y(t)} className="stroke-night-3" strokeWidth="1" />
-            <text x={PAD.l - 8} y={y(t) + 6} textAnchor="end" fontSize={LABEL} className="fill-sand-1">
-              {formatNumber(t)}
-            </text>
-          </g>
-        ))}
-        {hist.length > 0 && <line x1={x(off)} x2={x(off)} y1={PAD.t} y2={H - PAD.b} className="stroke-sand-2" strokeDasharray="3 4" />}
-        <path d={band} className="fill-ember/20" />
-        {hist.length > 1 && <path d={path(hist, 0)} className="fill-none stroke-sand-1" strokeWidth="1.75" strokeLinejoin="round" />}
-        <path d={path([...bridge, ...point.slice(0, n)], bridge.length ? off - 1 : off)} className="fill-none stroke-ember" strokeWidth="2.5" strokeLinejoin="round" />
-        <text
-          x={flip ? x(off) - 6 : x(off) + (hist.length ? 6 : 0)}
-          y={H - 12}
-          textAnchor={flip ? "end" : "start"}
-          fontSize={LABEL}
-          className="fill-sand-1"
-        >
-          {hist.length ? "Forecast starts" : "Forecast"}
-        </text>
-      </svg>
+      <div ref={box} className="w-full">
+        <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true" className="block h-auto w-full" style={{ fontFamily: "inherit" }}>
+          {ticks.map((t, i) => (
+            <g key={i}>
+              <line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} className="stroke-night-3" strokeWidth="1" />
+              <text x={padL - 8} y={y(t) + fontSize / 3} textAnchor="end" fontSize={fontSize} className="fill-sand-1">
+                {formatNumber(t)}
+              </text>
+            </g>
+          ))}
+          <text x={14} y={plotMid} transform={`rotate(-90 14 ${plotMid})`} textAnchor="middle" fontSize={fontSize} className="fill-sand-2">
+            Value
+          </text>
+          <text x={(padL + W - padR) / 2} y={H - 6} textAnchor="middle" fontSize={fontSize} className="fill-sand-2">
+            Period
+          </text>
+          {hist.length > 0 && <line x1={x(off)} x2={x(off)} y1={padT} y2={H - padB} className="stroke-sand-2" strokeDasharray="3 4" />}
+          <path d={band} className="fill-ember/20" />
+          {hist.length > 1 && <path d={path(hist, 0)} className="fill-none stroke-sand-1" strokeWidth="1.75" strokeLinejoin="round" />}
+          <path d={path([...bridge, ...point.slice(0, n)], bridge.length ? off - 1 : off)} className="fill-none stroke-ember" strokeWidth="2.5" strokeLinejoin="round" />
+          <text
+            x={flip ? x(off) - 6 : x(off) + (hist.length ? 6 : 0)}
+            y={H - 24}
+            textAnchor={flip ? "end" : "start"}
+            fontSize={fontSize}
+            className="fill-sand-1"
+          >
+            {startLabel}
+          </text>
+        </svg>
+      </div>
       <figcaption className="grid gap-2 text-caption text-sand-1">
         <span className="flex flex-wrap gap-x-5 gap-y-1">
           {hist.length > 0 && (
             <span><span aria-hidden="true" className="mr-1.5 inline-block h-0.5 w-5 bg-sand-1 align-middle" />Your data</span>
           )}
           <span><span aria-hidden="true" className="mr-1.5 inline-block h-0.5 w-5 bg-ember align-middle" />Forecast</span>
-          <span><span aria-hidden="true" className="mr-1.5 inline-block h-2.5 w-5 bg-ember/25 align-middle" />Likely range (10th to 90th percentile)</span>
+          <span><span aria-hidden="true" className="mr-1.5 inline-block h-2.5 w-5 bg-ember/25 align-middle" />{bandName} (10th to 90th percentile)</span>
         </span>
         <span className="text-sand-0">{reading}</span>
         <span className="text-sand-2">Band source: {source}.</span>
@@ -427,14 +431,15 @@ async function copyImage(src: string): Promise<void> {
   await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
 }
 
-export function ImagePreview({ src, name }: { src: string; name: string }) {
+// `alt` says what the picture shows. Without it, the picture is labelled by its name.
+export function ImagePreview({ src, name, alt }: { src: string; name: string; alt?: string }) {
   const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
   const [copyError, setCopyError] = useState("");
   const canCopy = typeof ClipboardItem !== "undefined" && typeof navigator.clipboard?.write === "function";
   return (
     <figure className="m-0 grid gap-2">
       <a href={src} target="_blank" rel="noopener noreferrer" title={`Open ${name}`} className="block overflow-hidden rounded-xl border border-sand-2/50 bg-white shadow-[var(--shadow-composer)]">
-        <img src={src} alt={`Image ${name}`} loading="lazy" className="block h-auto w-full" />
+        <img src={src} alt={alt ?? `Image ${name}`} loading="lazy" className="block h-auto w-full" />
       </a>
       <div className="flex items-center justify-between gap-3">
         <figcaption className="text-caption text-sand-2">{name}</figcaption>
@@ -461,14 +466,25 @@ export function ImagePreview({ src, name }: { src: string; name: string }) {
   );
 }
 
-function ChartFigure({ runId, file }: { runId: string; file: ArtifactFile }) {
+// A chart picture is described from the run's forecast numbers when the run has one picture to match them. Otherwise its
+// alt text names the chart.
+function ChartFigure({ runId, file, forecast }: { runId: string; file: ArtifactFile; forecast: Fc | null }) {
   const name = file.path.replace(/^out\//, "");
-  return <ImagePreview src={artifactUrl(runId, file.path)} name={name} />;
+  return <ImagePreview src={artifactUrl(runId, file.path)} name={name} alt={chartAltText(name, forecast, formatNumber)} />;
 }
 
 export function Results({ runs }: { runs: ArtifactRun[] }) {
   const [panel, setPanel] = useState<{ runId: string; file: ArtifactFile } | null>(null);
-  const closePanel = useCallback(() => setPanel(null), []);
+  // The control that opened the preview gets focus back when the preview closes.
+  const opener = useRef<HTMLElement | null>(null);
+  const openPanel = (runId: string, file: ArtifactFile) => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setPanel({ runId, file });
+  };
+  const closePanel = useCallback(() => {
+    setPanel(null);
+    focusReturnTarget(opener.current)?.focus();
+  }, []);
   if (runs.length === 0) return null;
   return (
     <div className="grid gap-4">
@@ -482,24 +498,27 @@ export function Results({ runs }: { runs: ArtifactRun[] }) {
           onClose={closePanel}
         />
       )}
-      {runs.map((run) => (
-        <Card key={run.run_id} className="grid gap-5 p-4 sm:p-5">
-          {run.forecast?.point && run.forecast.q10 && run.forecast.q90 && (
-            <ForecastChart history={run.history ?? []} fc={run.forecast} />
-          )}
-          {imagesToShow(run.files).map((f) => (
-            <ChartFigure key={f.path} runId={run.run_id} file={f} />
-          ))}
-          <div className="grid gap-2">
-            <h3 className="text-lg font-bold text-sand-0">Files</h3>
-            <ul className="grid gap-2 sm:grid-cols-2">
-              {run.files.map((f) => (
-                <FileRow key={f.path} runId={run.run_id} file={f} onPreview={(runId, file) => setPanel({ runId, file })} />
-              ))}
-            </ul>
-          </div>
-        </Card>
-      ))}
+      {runs.map((run) => {
+        const pictures = imagesToShow(run.files);
+        return (
+          <Card key={run.run_id} className="grid gap-5 p-4 sm:p-5">
+            {run.forecast?.point && run.forecast.q10 && run.forecast.q90 && (
+              <ForecastChart history={run.history ?? []} fc={run.forecast} />
+            )}
+            {pictures.map((f) => (
+              <ChartFigure key={f.path} runId={run.run_id} file={f} forecast={pictures.length === 1 ? run.forecast : null} />
+            ))}
+            <div className="grid gap-2">
+              <h3 className="text-lg font-bold text-sand-0">Files</h3>
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {run.files.map((f) => (
+                  <FileRow key={f.path} runId={run.run_id} file={f} onPreview={openPanel} />
+                ))}
+              </ul>
+            </div>
+          </Card>
+        );
+      })}
     </div>
   );
 }

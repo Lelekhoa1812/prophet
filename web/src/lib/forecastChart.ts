@@ -1,0 +1,73 @@
+// Pure helpers for the forecast chart in Results.tsx: what the shaded band is called, the reading and alt text, and the
+// chart's layout. Numbers are formatted by the caller, so this file imports nothing from the rest of lib.
+
+export type Fmt = (v: number) => string;
+export type BandConfig = Record<string, unknown> | null;
+
+// Where the shaded band came from, read from the forecast's config. A band is called calibrated only when the config says
+// so. A band widened for a short history and a raw model band are both unchecked against past forecasts.
+export function bandSource(config: BandConfig): string {
+  if (config?.band_source === "short_series_widened") {
+    return "model band widened for a short history, not checked against past forecasts";
+  }
+  if (config?.band_source !== "calibrated") return "raw TimesFM band, not yet checked against past forecasts";
+  const c = config.band_coverage;
+  if (typeof c !== "number" || !Number.isFinite(c)) return "calibrated band";
+  const pct = c <= 1 ? c * 100 : c;
+  return `calibrated band (held-out coverage ${pct.toFixed(1)}%)`;
+}
+
+// "likely range" only for a calibrated band. Any other band is a model range.
+export function bandLabel(config: BandConfig): string {
+  return config?.band_source === "calibrated" ? "likely range" : "model range";
+}
+
+export function capitalise(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// The figure's reading of the forecast, in words, for the caption and the alt text.
+export function forecastReading(point: number[], q10: number[], q90: number[], config: BandConfig, fmt: Fmt): string {
+  const n = Math.min(point.length, q10.length, q90.length);
+  const band = bandLabel(config);
+  const first = point[0];
+  const last = point[n - 1];
+  if (n === 1) return `The forecast is ${fmt(first)}. The ${band} is ${fmt(q10[0])} to ${fmt(q90[0])}.`;
+  const change = first !== 0 ? ((last - first) / Math.abs(first)) * 100 : null;
+  const moved = change !== null ? ` (${change >= 0 ? "+" : ""}${change.toFixed(1)}%)` : "";
+  return (
+    `The forecast moves from ${fmt(first)} to ${fmt(last)} over ${n} periods${moved}. ` +
+    `By the end, the ${band} is ${fmt(q10[n - 1])} to ${fmt(q90[n - 1])}.`
+  );
+}
+
+// Alt text for a chart picture. With forecast numbers it describes the forecast; without, it names the chart in words.
+export function chartAltText(
+  name: string,
+  fc: { point: number[] | null; q10: number[] | null; q90: number[] | null; config: BandConfig } | null,
+  fmt: Fmt,
+): string {
+  if (!fc?.point?.length || !fc.q10?.length || !fc.q90?.length) {
+    const words = name.replace(/\.[^./]+$/, "").replace(/[-_]+/g, " ").trim();
+    return `Chart: ${words || "untitled"}`;
+  }
+  return `Forecast chart. ${forecastReading(fc.point, fc.q10, fc.q90, fc.config, fmt)}`;
+}
+
+// The chart is drawn at 1 unit = 1 px of its real width, so its labels are this many pixels on any screen.
+export const LABEL_PX = 12;
+
+// Rough width of a label in px. Digits and punctuation in the UI font are about 0.6 em wide.
+export function textWidth(text: string, fontSize: number): number {
+  return text.length * fontSize * 0.6;
+}
+
+// The viewBox and margins for a chart that is `width` px wide. Before the width is measured (0) it uses its design width.
+// The left margin is wide enough for the widest y tick label and the axis title beside it.
+export function chartLayout(width: number, tickLabels: string[]) {
+  const W = width > 0 ? Math.max(280, Math.round(width)) : 640;
+  const H = Math.min(320, Math.max(220, Math.round(W * 0.5)));
+  const widest = Math.max(0, ...tickLabels.map((l) => textWidth(l, LABEL_PX)));
+  const padL = Math.max(56, Math.ceil(widest + 8 + 24));
+  return { W, H, fontSize: LABEL_PX, padL, padR: 16, padT: 14, padB: 44 };
+}
