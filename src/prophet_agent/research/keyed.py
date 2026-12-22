@@ -6,7 +6,7 @@ release a researcher had missed in 13 tries. FreeRouter serves the same engines 
 
 Logic: each engine has its keys (``EXA_API_KEY_1`` and so on, or one ``EXA_API_KEY``) read from the environment or the git-ignored
 .env on every call. A call takes the next key that is not resting; a key that is refused, out of credit or rate limited rests and
-the next one is asked at once. Every dispatched call counts against one daily cap kept on disk (``PROPHET_KEYED_PER_DAY``), because
+the next one is asked at once. Every call that was not refused counts against one daily cap kept on disk (``PROPHET_KEYED_PER_DAY``), because
 the credits are monthly and FreeRouter draws on the same accounts. When no key can answer, the caller goes on to the free
 engines. A key is never logged, stored or put in an error, and nothing here raises past ``KeyedError``."""
 from __future__ import annotations
@@ -95,10 +95,10 @@ def spent() -> bool:
 
 
 def _spend() -> None:
+    """Count one call that may have used a credit. A refused one used none: counted before each try, the rate-limit refusals of five
+    missions running together took half of a day's cap in 28 minutes (2026-12-22)."""
     with _LOCK:
         used = used_today()
-        if used >= per_day():
-            raise KeyedError(f"today's cap of {per_day()} searches on the owner's keys is spent (PROPHET_KEYED_PER_DAY)")
         path = _budget_path()
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -126,10 +126,13 @@ def _ask(engine: str, url: str, body: dict) -> dict:
         slot = (turn + k) % len(keys)
         if _RESTING.get((engine, slot), 0.0) > time.monotonic():
             continue
-        _spend()
+        if used_today() >= per_day():
+            raise KeyedError(f"today's cap of {per_day()} searches on the owner's keys is spent (PROPHET_KEYED_PER_DAY)")
         auth = {"x-api-key": keys[slot]} if engine == "exa" else {"Authorization": f"Bearer {keys[slot]}"}
         try:
-            return _post(url, auth, body)
+            got = _post(url, auth, body)
+            _spend()
+            return got
         except urllib.error.HTTPError as exc:
             if exc.code in (400, 404, 422):
                 raise KeyedError(f"{engine} refused the request (HTTP {exc.code})") from None      # no other key changes that
@@ -137,6 +140,7 @@ def _ask(engine: str, url: str, body: dict) -> dict:
             rest = REST_CREDIT_S if exc.code in (401, 402, 403, 432, 433) else (wait or REST_BUSY_S) if exc.code == 429 else REST_DOWN_S
             why, transient = f"HTTP {exc.code}", rest < REST_CREDIT_S
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+            _spend()                                       # no answer came back, so it may have been charged
             rest, why, transient = REST_DOWN_S, type(exc).__name__, True
         with _LOCK:
             _RESTING[(engine, slot)] = time.monotonic() + rest
@@ -184,7 +188,7 @@ def search(engine: str, query: str, *, kind: str = "text", timelimit: str | None
 def read(url: str) -> dict:
     """The text of one public page that Prophet's own fetch could not read: Tavily's reader, then Firecrawl's, which runs the
     page's scripts. Returns {"content", "title", "engine"}; KeyedError when neither gives MIN_PAGE_CHARS characters."""
-    notes = []
+    notes, transient = [], False
     for engine in ("tavily", "firecrawl"):
         if not _keys(engine):
             continue
@@ -197,8 +201,9 @@ def read(url: str) -> dict:
                 content, title = str(got.get("markdown") or ""), str((got.get("metadata") or {}).get("title") or "")
         except KeyedError as exc:
             notes.append(str(exc))
+            transient = transient or exc.transient
             continue
         if len(content.strip()) >= MIN_PAGE_CHARS:
             return {"content": content, "title": title, "engine": engine}
         notes.append(f"{engine} read {len(content.strip())} characters")
-    raise KeyedError("; ".join(notes) or "no reader has a key")
+    raise KeyedError("; ".join(notes) or "no reader has a key", transient=transient)

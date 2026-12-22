@@ -422,6 +422,9 @@ _READER_WORTHY = re.compile(r"^(?:HTTP (?:401|403|406|429|451)\b|interstitial (?
                             r"PDF not read|no readable text found)")
 
 
+READER_FAILED_S = 12 * 3600.0
+
+
 def reader_worthy(note: str) -> bool:
     return bool(_READER_WORTHY.match(note or ""))      # a remembered failure keeps its first note at the start
 
@@ -443,16 +446,26 @@ def reader_page(url: str, failed: Page, *, use_cache: bool = True, cache_dir=Non
         cached = read_cache(path, CACHE_TTL_S)
         if cached and cached.get("ok"):
             return Page(**{**{k: v for k, v in cached.items() if k in PAGE_FIELDS}, "cached": True})
+        if cached and time.time() - float(cached.get("saved_at") or 0) <= READER_FAILED_S:
+            return None                    # both readers could not open it: asking again costs two more paid calls
+
+    def give_up() -> None:
+        if use_cache:
+            write_cache(path, {"ok": False})
+
     try:
         got = {"final_url": url, **keyed.read(url)}
-    except keyed.KeyedError:
+    except keyed.KeyedError as exc:
         try:
             got = {**freerouter.extract(url), "engine": "FreeRouter"}
         except freerouter.FreeRouterError:
+            if own and not exc.transient:
+                give_up()
             return None
     text = got["content"].strip()
     title = got["title"].strip()
     if classify_page(title, text, 200).blocked:
+        give_up()
         return None
     day = str(got.get("published_time") or "")[:10]
     page = Page(url=url, final_url=got["final_url"] or url, title=title, date=day if re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) else None,

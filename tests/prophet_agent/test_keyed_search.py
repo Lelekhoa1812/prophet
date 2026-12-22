@@ -163,3 +163,40 @@ def test_official_pages_picked_by_keyword_do_not_join_a_search_that_worked(monke
         monkeypatch.setattr(research_tools, "web_search", lambda q, **k: search.SearchResult(found, backend="exa"))
         out = research_tools.web_search_tool({"query": "RBA cash rate decision"}, "k")
         assert any(h["source"] == "registry" for h in out["hits"]) is registry
+
+
+def test_a_refused_call_is_not_counted_and_an_unanswered_one_is(keys):
+    """Five missions together were rate limited, each refusal counted as a search, and the day's cap went in 28 minutes."""
+    keys.answer = staticmethod(lambda url, key, body: refuse(429) if key == "exa-1" else {"results": [ROW]})
+    keyed.search("exa", "wages")
+    assert len(keys.calls) == 2 and keyed.used_today() == 1
+
+    def silent(url, key, body):
+        raise TimeoutError
+
+    keys.answer = staticmethod(silent)
+    with pytest.raises(keyed.KeyedError):
+        keyed.search("tavily", "wages")
+    assert keyed.used_today() == 3, "no answer came back, so the two calls may have been charged"
+
+
+def test_a_page_neither_reader_could_open_is_not_paid_for_again(keys, tmp_path, monkeypatch):
+    monkeypatch.setattr(freerouter, "configured", lambda: False)
+    monkeypatch.setattr(freerouter, "extract", lambda url: (_ for _ in ()).throw(freerouter.FreeRouterError("off")))
+    keys.answer = staticmethod(lambda url, key, body: {"results": [], "data": {}})
+    failed = fetch._failed("https://www.example.org/x", "HTTP 403")
+    assert fetch.reader_page("https://www.example.org/x", failed, cache_dir=tmp_path) is None
+    asked = len(keys.calls)
+    assert fetch.reader_page("https://www.example.org/x", failed, cache_dir=tmp_path) is None
+    assert asked == 2 and len(keys.calls) == asked
+
+
+def test_a_busy_reader_is_asked_again_later(keys, tmp_path, monkeypatch):
+    monkeypatch.setattr(freerouter, "extract", lambda url: (_ for _ in ()).throw(freerouter.FreeRouterError("off")))
+    keys.answer = staticmethod(lambda url, key, body: refuse(503))
+    failed = fetch._failed("https://www.example.org/x", "HTTP 403")
+    assert fetch.reader_page("https://www.example.org/x", failed, cache_dir=tmp_path) is None
+    keyed._RESTING.clear()
+    asked = len(keys.calls)
+    fetch.reader_page("https://www.example.org/x", failed, cache_dir=tmp_path)
+    assert len(keys.calls) > asked
