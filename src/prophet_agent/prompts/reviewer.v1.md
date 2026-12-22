@@ -18,6 +18,7 @@ past, not by adding a margin of judgement or by simulating from assumptions.
 The work must be possible today, by an analyst with the public web, public data and the files in the evidence. What cannot be had
 today is a limit for the answer to state, not an objection.
 
+A report is second hand. Where a figure in one differs from a data file or a tool's own output, the report is mistyped.
 The evidence is newer than your own memory: when they differ about a level, a date or an event, the evidence is right. A
 preference about form, length or method is not an objection. Neither is a gap that was searched for and named, unless the answer
 leans on it. When nothing would change a decision, say so by marking each objection that way.

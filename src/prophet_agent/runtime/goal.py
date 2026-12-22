@@ -2260,10 +2260,6 @@ REVIEW_SCHEMA: dict[str, Any] = {
 REVIEW_NOTE = ("The answer was good enough to accept, and a critical reader then raised the objections below. They come once and are "
                "not orders. Check each against the evidence. Where it is right, do the work that settles it and change the answer. "
                "Where it is wrong, leave the answer as it is on that point. Then finish.")
-REVIEWED_NOTE = ("You accepted an earlier version of this answer, and a critical reader then raised the objections below. They are not "
-                 "findings and not your reasons. For each, look at the answer as it is now: accept it when the point is dealt with, is "
-                 "wrong, or cannot be settled with the tools and is stated as a limit. Refuse only for a point that is right, still "
-                 "stands and could be settled:")
 
 
 def _reader_review(ctx: Ctx, brain: Any, step: str, goal: str, history: list[dict], memo: Memo, context: str) -> str:
@@ -2464,6 +2460,25 @@ def lanes_exhausted(history: list[dict]) -> bool:
             break
         run += 1
     return run >= LANES_REFUSED_LIMIT or sum(flags) >= LANES_REFUSED_TOTAL
+
+
+# Comparison run of 2026-12-23: leads sent researchers out 7 to 34 times before writing a word, EVSHARE with the same brief ten times
+# and the remark that it had failed five. Nothing had told them which gap mattered, because nothing had been judged. So this many
+# rounds lead to a draft, the judge says what it lacks, and researchers can go out again for that. What to ask, whom to send
+# and what the draft says stay the lead's.
+ROUNDS_TO_DRAFT = 5
+ROUNDS_AFTER_DRAFT = 2
+
+
+def _rounds_note(rounds: int, draft_due: bool) -> str:
+    """How often researchers have been out since the last draft; when it is time to write, what that asks of the lead."""
+    if not draft_due:
+        return (f"Researchers have been out {rounds} time{'s' if rounds > 1 else ''} since the last draft. Another round is worth it only "
+                "for a question whose answer would change yours and that has not been searched already.")
+    return (f"Researchers have been out {rounds} times since the last draft, so the next step is the draft. Use what their reports "
+            "established. You can still look something up, run code or make the forecast yourself first. Then finish with your best "
+            "answer: a range as wide as thin evidence deserves, and what is missing. It will be judged, and researchers can go "
+            "out again for what the judge finds missing.")
 
 
 PLAN_DOC_SCHEMA: dict[str, Any] = {
@@ -4740,6 +4755,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
     best_done, calls_at_best = -1, 0   # most checklist items ticked so far, and the call count when that was reached
     stuck = None                       # (next checklist item, calls since the last newly ticked item)
     owed: dict | None = None           # research sent beside a tool call: it starts on the next step
+    rounds, drafted = 0, False         # rounds of researchers since the last draft, and whether one has been written
     rescue = False                     # set by the first stall: the next step hands the stuck item to a fresh analyst
     contract_blocks = 0       # times a deterministic check sent a "met" answer back for more work
     repair_granted = False    # the one repair allowance, granted when a blocked answer met a spent tool budget
@@ -4849,6 +4865,10 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             exhausted = cfg.depth == 0 and lanes_exhausted(history)
             if exhausted:
                 note += ("\n\n" + LANES_EXHAUSTED_NOTE)
+            elif cfg.depth == 0 and rounds:
+                draft_due = rounds >= (ROUNDS_AFTER_DRAFT if drafted else ROUNDS_TO_DRAFT)
+                note += "\n\n" + _rounds_note(rounds, draft_due)
+                exhausted = draft_due
             # one_handover and new_work_ids run inside the step, so a stored plan replays as it was stored.
             plan = ctx.step(f"plan:{tag}:{i}", lambda c: {
                 **new_work_ids(one_handover(
@@ -4876,6 +4896,10 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                         "reason": "selected tools have not run: " + ", ".join(pending), "pending_tools": pending}
             continue
         bench_notes: list[str] = []
+        if plan["action"] == "finish":
+            rounds, drafted = 0, True
+        elif plan["action"] in ("lanes", "delegate") and not plan.get("auto"):
+            rounds += 1
         if plan["action"] == "finish":
             obs = {"kind": "finish", "rationale": plan["rationale"]}
             if _conclusion(plan):
@@ -5165,10 +5189,11 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             advice = advice_block(notes)
             if advice:
                 judge_context = advice + ("\n\n" + judge_context if judge_context else "")
-            if raised := next((h["review"] for h in history if h.get("review")), None):
-                judge_context = REVIEWED_NOTE + "\n" + raised + "\n\n" + judge_context
         eval_schema = sub_eval_schema(cfg) if cfg.depth else eval_schema_for()
-        verdict = ctx.step(f"eval:{tag}:{i}", lambda c: brain.decide(_eval_messages(goal, history, memo, judge_context, bool(cfg.depth)),
+        # The judge is not shown the reader's objections. COFFEE (2026-12-23): the reader took a price a researcher had mistyped
+        # (181.40 for 281.40) over the price file, and the judge, shown the objection, refused four answers that had it right.
+        judged = [h for h in history if not h.get("review")]
+        verdict = ctx.step(f"eval:{tag}:{i}", lambda c: brain.decide(_eval_messages(goal, judged, memo, judge_context, bool(cfg.depth)),
                                                                  eval_schema, "eval"))
         # The evaluator may find that one decision by the person would change the answer. It is asked once per run,
         # then the evaluator judges again with the answer in the evidence.

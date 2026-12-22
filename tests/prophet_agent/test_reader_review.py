@@ -53,7 +53,7 @@ def test_objections_reach_the_lead_once_and_the_judge_still_decides(store):
     mid, _ = _run(store, brain)
     assert brain.asked.count("review") == 1 and brain.asked.count("eval") == 2
     assert "far too narrow" in brain.plans[2] and "not orders" in brain.plans[2]
-    assert "not your reasons" not in brain.judged[0] and "not your reasons" in brain.judged[1]
+    assert not any("far too narrow" in seen for seen in brain.judged), "COFFEE 2026-12-23: the judge took a wrong objection as proven"
     assert store.mission(mid)["status"] == "completed", "the same objections do not hold the second finish"
 
 
@@ -110,3 +110,35 @@ def test_the_writer_never_sees_an_agent_id():
     got = g._agents_by_name("Stocks fell (a1). [a12, met] sub-agent a12 says so. Paper sizes a4 and a123, file out/a12/x.csv stay.", history)
     assert '(our research on "Stocks and basis")' in got and '[our research on "Find frost risk in Minas Gerais", met]' in got
     assert "a4 and a123, file out/a12/x.csv" in got and "sub-agent our" not in got
+
+
+class Sender(Brain):
+    """A lead that would send researchers out for ever."""
+    def decide(self, messages, schema, name):
+        self.asked.append(name)
+        if name == "eval":
+            return {"verdict": "not_met", "reason": "no", "answer": "Fares rose."}
+        if name != "plan":
+            return {"objections": []}
+        text = messages[-1]["content"]
+        if "You are a sub-agent" in text or "researcher" in text.split("Goal:")[0]:
+            return {"action": "finish", "rationale": "done", "conclusion": "Nothing found."}
+        self.plans.append((text, "lanes" in schema["properties"]["action"]["enum"]))
+        if self.plans[-1][1]:
+            return {"action": "lanes", "rationale": "more", "lanes": [{"name": "n", "task": f"Find fares, route {len(self.plans)}"}]}
+        return {"action": "finish", "rationale": "done", "conclusion": "Fares rose."}
+
+
+def test_rounds_of_researchers_lead_to_a_draft_and_open_again_after_it(store, monkeypatch):
+    """EVSHARE 2026-12-23: the same brief went out ten times before a word was written."""
+    monkeypatch.setattr(g.lanes, "run_lanes", lambda *a, **k: [
+        {"kind": "subagent", "agent_id": "a1", "status": "partial", "answer": "Nothing found.", "task": "t"},
+        {"kind": "lanes", "lanes": [], "summary": "1 lanes"}])
+    brain = Sender([])
+    mid = store.create_mission(GOAL, {"max_tool_calls": 60})
+    tool = Tool("look", lambda args, key: {"ok": 1}, idempotent=True)
+    Runtime(store, owner="r1").run(mid, goal_program(GOAL, {"look": tool}, brain, GoalConfig(max_iterations=10)))
+    offered = [o for _, o in brain.plans]
+    assert offered[:9] == [True] * 5 + [False] + [True] * 2 + [False]
+    assert "the next step is the draft" in brain.plans[5][0] and "the next step is the draft" not in brain.plans[4][0]
+    assert "been out 1 time since" in brain.plans[1][0] and "been out" not in brain.plans[6][0]
