@@ -382,6 +382,8 @@ def check_answer_band(answer: str, history: Any) -> dict | None:
     Panel round 22 (AUUNEMP, 2026-11-27): the pack and its chart end at 2.63 to 8.23, and the answer said "a likely range of
     4.3% to 5.5% by October 2028", figures from an earlier draft with no tool behind them. Blocks when the answer states a
     range (a range word and an "A to B" pair) and neither the delivered end-of-horizon 10th nor 90th percentile appears in it.
+    A later step's own stored range also counts. HOUSING (2026-12-23) was asked for 12 months, the pack ran 14, and the right
+    range for September 2027 was overwritten with November's.
     None when no single-series pack or no range is stated."""
     text = answer if isinstance(answer, str) else ""
     band = _delivered_band(history)
@@ -390,6 +392,9 @@ def check_answer_band(answer: str, history: Any) -> dict | None:
     lo, hi = band
     if _stated(text, lo) and _stated(text, hi):
         return _check("answer_band_matches_pack", True, "the answer states the delivered end-of-horizon range")
+    later = (delivered_rows(history) or [])[1:]      # the first step's range is not the forecast's (AURATE b994aeeb)
+    if any(_rounds_to(p.group(1), k["q10"]) and _rounds_to(p.group(2), k["q90"]) for p in _value_pairs(_lead_text(text)) for k in later):
+        return _check("answer_band_matches_pack", True, "the answer states the stored range of a step of the delivered forecast")
     return _check("answer_band_matches_pack", False,
                   f"the answer states a range, but the pack it delivers ends at {lo:.4g} to {hi:.4g} (10th to 90th "
                   "percentile at the last step) and the answer does not state those figures. State the range the pack and "
@@ -1660,7 +1665,11 @@ def market_sentence(history: Any) -> str:
     if bench.get("kind") == "au_cash_rate":
         avg = bench.get("implied_average") if isinstance(bench.get("implied_average"), dict) else {}
         target = (bench.get("target") or {}).get("value") if isinstance(bench.get("target"), dict) else None
-        pts = _delivered_points(history) or []
+        # The centre stands beside the curve only when the series is that rate. HOUSING (2026-12-23) read "forecast centre at
+        # month 1: 1403520.41%", a house price in dollars.
+        last = _last_observed_value(history)
+        same = isinstance(target, (int, float)) and last is not None and abs(last - target) <= 0.5
+        pts = (_delivered_points(history) or []) if same else []
         parts = []
         for tenor, k in (("1m", 1), ("3m", 3), ("6m", 6)):
             if isinstance(avg.get(tenor), (int, float)):
@@ -1670,8 +1679,9 @@ def market_sentence(history: Any) -> str:
             return ""
         return ("**What the market prices:** the bank bill curve implies an average cash rate of " + "; ".join(parts)
                 + (f", against a target of {target}%" if isinstance(target, (int, float)) else "")
-                + f" ({src}; bank bill rates less their usual spread to overnight indexed swaps, an estimate). Where the "
-                "forecast's centre differs from these, the market's own path is the better guide for the first months.")
+                + f" ({src}; bank bill rates less their usual spread to overnight indexed swaps, an estimate)."
+                + (" Where the forecast's centre differs from these, the market's own path is the better guide for the first "
+                   "months." if pts else ""))
     return ""
 
 
