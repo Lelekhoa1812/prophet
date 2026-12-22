@@ -70,6 +70,7 @@ class Source:
     local_params: tuple = ()   # checked and stored, never placed on the URL
     defaults: tuple = ()       # ((name, value), ...) filled in when the caller omits an optional parameter
     query_names: tuple = ()    # ((name, name on the URL), ...) where the server's name differs from the parameter's
+    named_format: str = ""     # the server's format that adds the name of every code; tried first, then fixed_query's
 
     @property
     def path_params(self) -> tuple:
@@ -409,6 +410,7 @@ SOURCES: dict[str, Source] = {
             "end_period": Param("code", False, "Last period, same form as start_period.", _period),
         },
         licence_key="oecd",
+        named_format="csvfilewithlabels",
         cross_check=_check_periods,
         query_names=SDMX_PERIODS,
     ),
@@ -441,6 +443,7 @@ SOURCES: dict[str, Source] = {
             "end_period": Param("code", False, "Last period, same form as start_period.", _period),
         },
         licence_key="abs",
+        named_format="csvfilewithlabels",
         cross_check=_check_periods,
         query_names=SDMX_PERIODS,
     ),
@@ -683,6 +686,7 @@ SOURCES: dict[str, Source] = {
             "end_period": Param("code", False, "Last period, same form as start_period.", _period),
         },
         licence_key="ilo",
+        named_format="csvfilewithlabels",
         cross_check=_check_periods,
         query_names=SDMX_PERIODS,
     ),

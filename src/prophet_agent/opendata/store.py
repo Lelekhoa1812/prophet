@@ -284,7 +284,7 @@ def preview(body: bytes, fmt: str) -> dict:
 # gold; it also ended in July 2026 while the live workbook runs to October. A stored download is reused only while it is
 # younger than REUSE_S and was landed by the current LANDING_VERSION (raise it whenever a landing changes).
 REUSE_S = float(os.environ.get("PROPHET_DATASET_REUSE_S", str(12 * 3600)))
-LANDING_VERSION = 4
+LANDING_VERSION = 5
 
 
 class NotRefreshable(ValueError):
@@ -539,6 +539,45 @@ def _file_stem(source_key: str, params: dict) -> str:
     return f"{source_key}_{said[:48].rstrip('-')}" if said else source_key
 
 
+def named_codes(raw: bytes) -> tuple[bytes, dict]:
+    """An SDMX "CSV with labels" table with a <CODE>_NAME column beside each coded column, and the names that hold for every row.
+
+    Motivation: HOUSING (2026-12-22). The ABS search named series 4 "Median Price of Attached Dwelling Transfers"; the
+    download held a bare 4, a later step called it "detached", and the answer gave the price of units as the price of houses.
+    Logic: the labelled format is STRUCTURE, STRUCTURE_ID, STRUCTURE_NAME, ACTION and then each code followed by its label. The
+    code columns keep the names and values of the plain format, so whatever reads that format reads this one. A label that is
+    empty on every row (the period, the value) gets no column. Raises ValueError when the table is not in that form."""
+    import io
+
+    rows = [r for r in csv.reader(io.StringIO(raw.decode("utf-8-sig"))) if r]
+    if len(rows) < 2 or rows[0][:4] != ["STRUCTURE", "STRUCTURE_ID", "STRUCTURE_NAME", "ACTION"] or len(rows[0]) % 2:
+        raise ValueError("not an SDMX table with labels")
+    head, body = rows[0], [r for r in rows[1:] if len(r) == len(rows[0])]
+    codes = range(4, len(head), 2)
+    named = [k for k in codes if any(r[k + 1].strip() for r in body)]
+    out = io.StringIO()
+    write = csv.writer(out, lineterminator="\n")
+    write.writerow(["DATAFLOW", *(c for k in codes for c in ([head[k], f"{head[k]}_NAME"] if k in named else [head[k]]))])
+    for r in body:
+        write.writerow([r[1], *(c for k in codes for c in (r[k:k + 2] if k in named else r[k:k + 1]))])
+    same = {head[k]: body[0][k + 1] for k in named if len({r[k + 1] for r in body}) == 1 and body[0][k + 1].strip()}
+    return out.getvalue().encode("utf-8"), {"names": {"DATAFLOW": body[0][2], **same}}
+
+
+def _download(source: "sources.Source", url: str) -> tuple[dict, bytes, dict]:
+    """The download, its table and what the names add. The format with names is tried first; the plain one still serves a
+    table that is too large with them, or a server that refuses the format."""
+    if source.named_format:
+        plain = "format=" + dict(source.fixed_query)["format"]
+        try:
+            got = fetch.download(url.replace(plain, "format=" + source.named_format, 1))
+            return got, *named_codes(got["bytes"])
+        except ValueError:          # a DownloadError is one
+            pass
+    got = fetch.download(url)
+    return got, got["bytes"], {}
+
+
 def download_to_dataset(source_key: str, params: dict, datasets: DatasetStore, *, name: str | None = None,
                         reuse: bool = True) -> dict:
     """Download one source and store it with its provenance. Returns the stored meta plus a 'preview' of columns, the
@@ -553,10 +592,8 @@ def download_to_dataset(source_key: str, params: dict, datasets: DatasetStore, *
     if existing is not None:
         body = datasets.path(existing["id"]).read_bytes()
         return dict(existing, preview=preview(body, fmt))
-    fetched = fetch.download(url)
+    fetched, table_bytes, extra_provenance = _download(source, url)
     downloaded = fetched["bytes"]
-    table_bytes = downloaded
-    extra_provenance: dict = {}
     if source.body_kind in ("zip", "xlsx"):
         table_bytes = containers.to_csv(downloaded, source.body_kind, canonical.get("series_id"))
         if canonical.get("column"):

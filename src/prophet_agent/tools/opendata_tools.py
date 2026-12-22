@@ -137,6 +137,8 @@ def _result(meta: dict, mount: str, extra: dict) -> dict:
     table = meta["preview"]
     result = {**extra, "dataset_id": meta["id"], "name": meta["name"], "sandbox_file": f"in/{mount}",
               "row_count": table["row_count"], "columns": table["columns"], "first_rows": table["rows"]}
+    if names := (meta.get("provenance") or {}).get("names"):
+        result["codes_mean"] = names        # what the codes that hold for every row stand for, in the publisher's words
     if table.get("last_row"):
         result["last_row"] = table["last_row"]
     if table.get("outline"):
