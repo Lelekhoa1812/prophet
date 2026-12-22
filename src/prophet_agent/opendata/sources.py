@@ -150,14 +150,31 @@ def _choice(*options: str) -> Callable[[Any], str]:
     return check
 
 
-def _code(pattern: re.Pattern, what: str) -> Callable[[Any], str]:
+def _code(pattern: re.Pattern, what: str, hint: str = "", reduce: Callable[[str], str] | None = None) -> Callable[[Any], str]:
+    """A code checked against ``pattern``. ``hint`` is added to the refusal so a caller can correct itself from the message
+    alone; ``reduce`` first turns a form people paste (a page address) into the code."""
     def check(value: Any) -> str:
+        if reduce is not None and isinstance(value, str):
+            value = reduce(value)
         if not isinstance(value, str) or not pattern.fullmatch(value):
-            raise ValueError(f"is not a valid {what}")
+            raise ValueError(f"is not a valid {what}{hint}")
         if set(value) <= {"."}:   # '.' and '..' are path segments, not codes
-            raise ValueError(f"is not a valid {what}")
+            raise ValueError(f"is not a valid {what}{hint}")
         return value
     return check
+
+
+_ONS_PAGE = re.compile(r"https?://www\.ons\.gov\.uk(/[^?#]*)(?:[?#].*)?")
+
+
+def _ons_path(value: str) -> str:
+    """A pasted page address on www.ons.gov.uk becomes its path, without a trailing /data. Any other host is left as it is
+    (and then fails the path check), so only the ONS site itself is reduced."""
+    m = _ONS_PAGE.fullmatch(value)
+    if not m:
+        return value
+    path = m.group(1)
+    return path[:-len("/data")] if path.endswith("/data") else path
 
 
 COLUMN_NAME = re.compile(r"[A-Za-z][A-Za-z0-9 ,.%()$/&*'-]{1,59}")
@@ -318,7 +335,11 @@ SOURCES: dict[str, Source] = {
         fixed_query=(("format", "csv"),),
         params={
             "uri": Param("code", True, "The ONS timeseries path, for example /economy/inflationandpriceindices/timeseries/d7g7/mm23.",
-                         _code(ONS_PATH, "ONS path")),
+                         _code(ONS_PATH, "ONS path", reduce=_ons_path,
+                               hint="; it is the page path of a timeseries on www.ons.gov.uk, starting with '/' and with no host, "
+                                    "for example /economy/inflationandpriceindices/timeseries/d7g7/mm23 for the UK CPI annual "
+                                    "rate. A series id such as L55O, a dataset id, or an api.ons.gov.uk address is not accepted: "
+                                    "find the series on www.ons.gov.uk and use the path of its page")),
         },
         licence_key="ons",
     ),
