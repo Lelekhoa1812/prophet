@@ -34,3 +34,15 @@ def test_a_calibrated_band_says_so_in_its_config(monkeypatch):
 def test_a_raw_band_keeps_its_config(monkeypatch):
     out = _run(monkeypatch, "keep_raw")
     assert "band_source" not in out["config"]
+
+
+def test_the_chart_caption_is_told_where_a_combination_or_rule_band_came_from():
+    """Audit 2026-12-22: a combination's scored band was captioned "raw TimesFM band, not yet checked against past forecasts"."""
+    from prophet_agent.tools.report_tool import band_config
+    combo = {"config": {"horizon": 90}, "centre": {"rule": "combination", "origins": 28,
+                                                  "band": {"coverage_scored": 0.8619, "calibration": {"windows": 28}}}}
+    assert band_config(combo) == {"horizon": 90, "band_source": "combination", "band_coverage": 0.8619, "band_windows": 28}
+    assert band_config({"config": {}, "centre": {"rule": "drift"}})["band_source"] == "recentred"
+    widened = {"config": {"band_source": "short_series_widened"}, "centre": {"rule": "drift"}}
+    assert band_config(widened)["band_source"] == "short_series_widened"
+    assert band_config({"config": {"horizon": 3}}) == {"horizon": 3} and band_config({}) is None

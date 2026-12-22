@@ -10,15 +10,29 @@ export function bandSource(config: BandConfig): string {
   if (config?.band_source === "short_series_widened") {
     return "model band widened for a short history, not checked against past forecasts";
   }
+  if (config?.band_source === "recentred") {
+    return "TimesFM band moved to the simple rule's line, not checked around that line";
+  }
+  if (config?.band_source === "combination") {
+    const held = share(config.band_coverage);
+    if (held === null) return "band of the weighted combination";
+    const n = config.band_windows;
+    const over = typeof n === "number" && n > 0 ? ` over ${n} past window${n === 1 ? "" : "s"}` : " in past windows";
+    return `band of the weighted combination (held ${held}% of outcomes${over}, aim 80%)`;
+  }
   if (config?.band_source !== "calibrated") return "raw TimesFM band, not yet checked against past forecasts";
-  const c = config.band_coverage;
-  if (typeof c !== "number" || !Number.isFinite(c)) return "calibrated band";
-  const pct = c <= 1 ? c * 100 : c;
-  return `calibrated band (held-out coverage ${pct.toFixed(1)}%)`;
+  const c = share(config.band_coverage);
+  return c === null ? "calibrated band" : `calibrated band (held-out coverage ${c}%)`;
 }
 
-// "likely range" only for a calibrated band. Any other band is a model range.
+function share(c: unknown): string | null {
+  if (typeof c !== "number" || !Number.isFinite(c)) return null;
+  return (c <= 1 ? c * 100 : c).toFixed(1);
+}
+
+// "likely range" only for a band whose coverage was measured on past outcomes. Any other band is a model range.
 export function bandLabel(config: BandConfig): string {
+  if (config?.band_source === "combination") return share(config.band_coverage) === null ? "model range" : "likely range";
   return config?.band_source === "calibrated" ? "likely range" : "model range";
 }
 

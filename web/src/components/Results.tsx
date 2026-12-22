@@ -293,7 +293,7 @@ function FilePanel({
               const v = versions[Number(e.target.value)];
               onSelect(v.runId, v.file);
             }}
-            className="rounded-md border border-sand-2/30 bg-night-0 px-2 py-1 text-sand-0"
+            className="min-w-0 max-w-56 rounded-md border border-sand-2/30 bg-night-0 px-2 py-1 text-sand-0"
           >
             {versions.map((v, i) => (
               <option key={v.runId} value={i}>

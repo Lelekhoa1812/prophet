@@ -27,6 +27,18 @@ test("a band widened for a short history says it was widened and not checked", (
   assert.equal(bandLabel({ band_source: "short_series_widened" }), "model range");
 });
 
+test("a combination's band says how often it held, and is not called a raw TimesFM band", () => {
+  const config = { band_source: "combination", band_coverage: 0.8619, band_windows: 28 };
+  assert.equal(bandSource(config), "band of the weighted combination (held 86.2% of outcomes over 28 past windows, aim 80%)");
+  assert.equal(bandLabel(config), "likely range");
+  assert.equal(bandLabel({ band_source: "combination" }), "model range");
+});
+
+test("a band moved to a simple rule's line is not called checked", () => {
+  assert.match(bandSource({ band_source: "recentred" }), /moved to the simple rule's line, not checked/);
+  assert.equal(bandLabel({ band_source: "recentred" }), "model range");
+});
+
 test("the reading names the model range, not a likely range, for an unchecked band", () => {
   assert.equal(forecastReading([10], [8], [12], null, fmt), "The forecast is 10.00. The model range is 8.00 to 12.00.");
   assert.equal(

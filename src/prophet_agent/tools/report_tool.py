@@ -277,6 +277,24 @@ def _short_series_band(fc: dict, values: list[float], args: dict) -> dict:
             "band_widening": {"factor": k, "points": len(values), "note": note}}
 
 
+def band_config(fc: dict) -> dict | None:
+    """The forecast's config with where its delivered band came from, for the chart's caption.
+
+    Audit 2026-12-22: only the calibrated TimesFM band was recorded in the config, so the combination's band, scored on past
+    windows (86 per cent held over 28 windows on Bitcoin), was captioned "raw TimesFM band, not yet checked against past
+    forecasts". Read from the stored centre, so forecasts made before this are captioned right as well."""
+    cfg = fc.get("config") if isinstance(fc.get("config"), dict) else None
+    centre = fc.get("centre") if isinstance(fc.get("centre"), dict) else {}
+    band = centre.get("band") if isinstance(centre.get("band"), dict) else {}
+    if centre.get("rule") == "combination":
+        windows = (band.get("calibration") or {}).get("windows") if isinstance(band.get("calibration"), dict) else None
+        return {**(cfg or {}), "band_source": "combination", "band_coverage": band.get("coverage_scored"),
+                "band_windows": windows if windows is not None else centre.get("origins")}
+    if centre.get("rule") and (cfg or {}).get("band_source") is None:
+        return {**(cfg or {}), "band_source": "recentred"}
+    return cfg
+
+
 def _calibrated(fc: dict, values: list[float], args: dict) -> dict:
     """The forecast with its band replaced by the calibrated one when the held-out test says that is closer to 80 percent.
     The point forecast is never changed. When calibration cannot run (too short a series) the raw band stays and says so."""
@@ -626,7 +644,8 @@ def _run(args: dict, key: str) -> dict[str, Any]:
     elif centre != "timesfm":
         fc = _centre(fc, values, centre, _season_arg(args))
     if args.get("calibrate") is True and centre != "timesfm":
-        # The other centres draw their own band, so the calibrated TimesFM band is gone and the label must go with it.
+        # The combination draws its own band. A simple rule's band is the model's, moved to the rule's line. Neither is the band whose
+        # coverage calibration measured, so the label must go.
         # Audit of round 20261128-173823 (SPX): drift and combination bands were called calibrated, and calibrate true and
         # false gave the same output.
         cfg = dict(fc.get("config") or {})
@@ -635,9 +654,10 @@ def _run(args: dict, key: str) -> dict[str, Any]:
             cfg.pop("band_coverage", None)
         fc = {**fc, "config": cfg,
               "interval_calibration": {"applied": False,
-                                       "reason": f"calibrate re-scales the TimesFM band; the {centre} centre draws its own "
-                                                 "band, so nothing was calibrated (the combination reports its backtest "
-                                                 "calibration under band)"}}
+                                       "reason": ("the combination draws its own band, scored on past windows; its coverage is "
+                                                  "under centre.band" if centre == "combination" else
+                                                  f"the band is the model's, moved to the {centre} line. Its coverage was not "
+                                                  "measured around that line, so do not call it calibrated")}}
     fc = _short_series_band(fc, values, args)
     combined = (fc.get("centre") or {}).get("rule") == "combination"
     if args.get("tilt", True) is not False and not fc.get("median_point") and not combined:

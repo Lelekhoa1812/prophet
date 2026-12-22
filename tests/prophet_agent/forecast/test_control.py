@@ -308,5 +308,6 @@ def test_calibrate_on_another_centre_does_not_label_the_band_calibrated(tool_eng
     out = rt._run({"values": vals, "horizon": 6, "title": "t", "centre": "drift", "calibrate": True}, "k")
     fc = out["forecast"]
     assert fc["config"].get("band_source") != "calibrated" and fc["interval_calibration"]["applied"] is False
+    assert "do not call it calibrated" in fc["interval_calibration"]["reason"] and "its own band" not in fc["interval_calibration"]["reason"]
     kept = rt._run({"values": vals, "horizon": 6, "title": "t", "calibrate": True}, "k")["forecast"]
     assert kept["config"]["band_source"] == "calibrated"

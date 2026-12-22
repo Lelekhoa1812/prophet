@@ -113,7 +113,7 @@ export function DriftAlert({ missionId, working, forecasts }: { missionId: strin
           <label className="grid gap-1 text-caption text-sand-1">
             Forecast
             <select
-              className="rounded-md border border-sand-2/30 bg-transparent px-2 py-1 text-sand-0"
+              className="w-full min-w-0 rounded-md border border-sand-2/30 bg-transparent px-2 py-1 text-sand-0"
               value={chosen.step}
               onChange={(e) => pick(Number(e.target.value))}
             >

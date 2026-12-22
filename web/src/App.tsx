@@ -711,7 +711,7 @@ export default function App() {
             }}
             className="min-h-0 flex-1 overflow-y-auto"
           >
-            <div className="mx-auto grid w-full max-w-3xl gap-6 px-4 py-6 sm:px-6">
+            <div className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-6 px-4 py-6 sm:px-6">
               {selectedId === null ? (
                 <section aria-label="Start" className="grid gap-8 pt-6 sm:pt-14">
                   <div className="grid gap-3">

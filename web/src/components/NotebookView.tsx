@@ -333,7 +333,7 @@ export function NotebookView({
     >
       {pickers}
       <div id={THREAD_SCROLL_ID} className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto grid w-full max-w-3xl gap-6 px-4 pt-6 pb-8 sm:px-6">
+        <div className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-6 px-4 pt-6 pb-8 sm:px-6">
           <header className="grid gap-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <h1 className="min-w-0 flex-1 text-2xl leading-tight font-bold [overflow-wrap:anywhere] sm:text-3xl">{notebook.title}</h1>

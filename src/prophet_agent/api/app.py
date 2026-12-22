@@ -583,6 +583,7 @@ def create_app(service: MissionService) -> FastAPI:
             rows = service.store.conn.execute(
                 "SELECT tool, result_json, args_json FROM tool_calls WHERE mission_id=? AND tool IN "
                 "('forecast_report','sandbox_python') AND status='done' ORDER BY step_idx", (mission_id,)).fetchall()
+        from prophet_agent.tools.report_tool import band_config
         out = []
         for r in rows:
             res = json.loads(r["result_json"] or "null") or {}
@@ -601,7 +602,7 @@ def create_app(service: MissionService) -> FastAPI:
             args = json.loads(r["args_json"] or "null") or {}
             files = merge_output_files(res.get("files") or [], SANDBOX_ROOT, run_id)
             out.append({"run_id": run_id, "files": files, "history": _history(args),
-                        "forecast": {"config": fc.get("config"), "point": fc.get("point"),
+                        "forecast": {"config": band_config(fc), "point": fc.get("point"),
                                      "q10": q.get("0.1"), "q50": q.get("0.5"), "q90": q.get("0.9")}})
         return out
 
