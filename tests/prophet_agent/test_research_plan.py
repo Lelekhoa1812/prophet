@@ -15,7 +15,7 @@ PLAN = {"question_type": "consequences", "decision": "whether to pilot it", "out
         "factors": [{"name": "childcare cost", "lens": "social", "order": "second_order",
                      "mechanism": "a free weekday moves care costs to parents", "look_for": "pilot evaluations"}],
         "set_aside": [{"name": "mortgage rates", "why": "the same in both cases"}],
-        "complete_when": ["both directions of the effect are argued from evidence"], "catalogue": "none", "place": "Australia"}
+        "catalogue": "none", "place": "Australia"}
 
 
 @pytest.fixture(autouse=True)

@@ -14,8 +14,8 @@ Think about this question, not about a category it resembles. Work out:
 - What you considered and set aside, and why. Leaving a factor out on purpose is a finding.
 - Where the evidence would disagree: the strongest case against the obvious answer belongs among the factors.
 - How to split the work, if splitting helps. A narrow question needs no split.
-- What the person would need to learn to act, in the terms of their own question. Name no method, model, table or file they
-  did not ask for: how to get there is the analyst's choice, and an answer that says "this could not be measured" can be complete.
+
+The person's question says what a finished answer is. Add no deliverable, model, table or dashboard they did not ask for.
 
 Match the size of the plan to the question. A simple question about a supplied file may have no outside factors at all; a
 broad one may have a dozen. Do not pad the list, and do not state facts or figures: nothing has been looked up yet.

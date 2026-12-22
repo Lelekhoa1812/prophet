@@ -4,8 +4,9 @@ Motivation vs Logic
 Motivation (owner decision, 2026-12-22): the factors to research came from a domain picked by keywords, with a quota per topic, and
 the harness sent researchers of its own to fill it. 744 finishes were refused on the quota, the research added afterwards was
 used in the answer about half as often, and a question outside the listed domains had no route at all.
-Logic: one schema-bound decision names the kind of question, the factors that matter and why, the ones set aside, and what a
-complete answer shows. The planner works from it and the evaluator judges coverage against it. Code only carries it: it
+Logic: one schema-bound decision names the kind of question, the factors that matter and why, and the ones set aside. It does not
+say when the answer is complete: that field filled with models, scenario trees and dashboards nobody asked for, and the judge then
+refused a good gold answer five times for lacking them (2026-12-22). The planner works from it and the evaluator judges coverage against it. Code only carries it: it
 adds no factor, counts no quota and starts no lane. The plan also names the closest data catalogue (or none) and the place,
 which replaces the keyword match wherever a tool default depends on them. The step is stored, so a resumed run reads the
 same plan; a mission stored without one falls back to the keyword match as before.
@@ -28,7 +29,7 @@ def _s(n: int, why: str = "") -> dict[str, Any]:
 SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["question_type", "decision", "outside_research", "factors", "set_aside", "complete_when", "catalogue", "place"],
+    "required": ["question_type", "decision", "outside_research", "factors", "set_aside", "catalogue", "place"],
     "properties": {
         "question_type": {"type": "string", "enum": list(QUESTION_TYPES)},
         "decision": _s(500, "what the answer is for, in one sentence"),
@@ -46,9 +47,6 @@ SCHEMA: dict[str, Any] = {
         "workstreams": {"type": "array", "maxItems": 8, "items": {
             "type": "object", "additionalProperties": False, "required": ["name", "question"],
             "properties": {"name": _s(40), "question": _s(450)}}},
-        "complete_when": {"type": "array", "maxItems": 4, "items": _s(300),
-                          "description": "what the person would need to learn to act, in their terms; no method or deliverable "
-                                         "they did not ask for"},
         "catalogue": {"type": "string", "enum": list(CATALOGUES),
                       "description": "the ready-made data catalogue closest to the thing being measured, or none"},
         "place": _s(60, "the country or region the outcome is measured in, or an empty string"),
@@ -83,7 +81,6 @@ def block(plan: dict) -> str:
                    f"Look for: {f.get('look_for')}")
     out += [f"- Set aside: {s.get('name')}: {s.get('why')}" for s in plan.get("set_aside") or []]
     out += [f"- Possible workstream: {w.get('name')}: {w.get('question')}" for w in plan.get("workstreams") or []]
-    out += [f"- A reader would want to learn: {c}" for c in plan.get("complete_when") or []]
     return "\n".join(out)
 
 

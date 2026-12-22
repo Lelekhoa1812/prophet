@@ -100,6 +100,7 @@ def test_an_answer_to_a_question_that_is_not_a_forecast_is_written_before_it_is_
 
 def test_the_plan_is_shown_as_a_note_and_sets_no_requirement():
     from prophet_agent.runtime import research_plan
-    text = research_plan.block({"question_type": "forecast", "factors": [], "complete_when": ["which way it moves"]})
-    assert "nothing in it is a requirement" in text and "Complete when" not in text
+    text = research_plan.block({"question_type": "forecast", "factors": [], "complete_when": ["a monitoring dashboard"]})
+    assert "nothing in it is a requirement" in text and "dashboard" not in text
+    assert "complete_when" not in research_plan.SCHEMA["properties"]
     assert "accepted the answer apart from this" in g.ACCEPTED_NOTE
