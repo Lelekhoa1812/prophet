@@ -52,6 +52,11 @@ endpoint and Stooq. The owner has read and accepts their terms, as checked in th
 `reports/Multi signal data acquisition for forecasting.md`: Yahoo's terms forbid automated collection without permission,
 Stooq limits its files to personal use, and Nasdaq treats API redistribution as a data feed needing approval.
 
+Fallbacks added 2026-12-22, used only when the endpoints above do not answer: Coin Metrics' community API for crypto prices in US
+dollars (its community data is published under CC BY-NC 4.0: attribution, non-commercial use), and the European Central Bank's euro
+reference rates for currency pairs, read through the public Frankfurter service (ECB reference rates may be reused with the ECB
+named as the source).
+
 FRED (owner decision, 2026-11-26): FRED series stay as they are, including the local cache, although FRED's legal page
 forbids storing, caching or archiving its content in a database.
 

@@ -5,7 +5,7 @@ import pytest
 from prophet_agent.datasets import DatasetStore
 from prophet_agent.research import chart_fetch
 from prophet_agent.tools import default_tools
-from prophet_agent.tools.opendata_tools import OpenDataContext
+from prophet_agent.tools.opendata_tools import MAX_MISSION_FILES, OpenDataContext
 
 PAGE = """<html><body>
 <script>Highcharts.chart('c', { xAxis: { categories: ['Jan', 'Feb', 'Mar'] },
@@ -38,7 +38,7 @@ def test_landed_series_is_read_by_the_sandbox_in_the_same_run(fake_page, tmp_pat
 
 def test_a_full_mission_gets_no_new_file(fake_page, tmp_path):
     store = DatasetStore(tmp_path / "datasets")
-    files = {f"file{i}.csv": tmp_path / f"file{i}.csv" for i in range(10)}
+    files = {f"file{i}.csv": tmp_path / f"file{i}.csv" for i in range(MAX_MISSION_FILES)}
     for path in files.values():
         path.write_text("a,b\n1,2\n")
     attached = []
@@ -46,6 +46,6 @@ def test_a_full_mission_gets_no_new_file(fake_page, tmp_path):
     out = tools["extract_page_charts"].fn({"url": "https://example.com/p"}, "chart-key")
     (series,) = out["series"]
     assert series["landed"] is False
-    assert "already holds 10 files" in series["note"]
+    assert f"already holds {MAX_MISSION_FILES} files" in series["note"]
     assert "sandbox_file" not in series
     assert attached == []

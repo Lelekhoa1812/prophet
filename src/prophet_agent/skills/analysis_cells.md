@@ -1,6 +1,7 @@
 name: analysis_cells
 title: Writing analysis cells
-summary: Small cells, carried files, printed results, joins, large files, and answering questions straight from a file.
+summary: Small cells, carried files, printed results, joins, large files, and answers straight from a file.
+aliases: analysis-cells
 
 # Writing analysis cells
 

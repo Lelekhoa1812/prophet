@@ -33,7 +33,9 @@ from prophet_agent.runtime.runner import ArgumentRejected, Tool
 from prophet_agent.source_table.validate import GENERIC, validate_table
 from prophet_agent.tools.sandbox_tool import SANDBOX_PYTHON_SPEC, make_run, sandbox_python_tool
 
-MAX_MISSION_FILES = 10          # the most files one mission may hold, uploaded or downloaded (the request allows ten)
+# The most files one mission may hold, uploaded or downloaded. It was ten: 22 of 85 stored missions reached it (128 refused
+# downloads) and researchers dropped evidence they had found (gold, 2026-12-22). It only bounds what each cell mounts.
+MAX_MISSION_FILES = 100
 UNVERIFIED = "unverified"       # licence_key for a web download whose source has no recorded key
 KNOWN_LICENCE_KEYS = frozenset(source.licence_key for source in sources.SOURCES.values())
 WEB_NAME_FALLBACK = "web-data"
@@ -157,9 +159,9 @@ def list_sources_tool() -> Tool:
 
 def search_open_data_tool() -> Tool:
     def run(args: dict, _key: str) -> dict:
-        args = _arguments(args, {"query", "dataset", "limit"}, {"query"})
+        args = _arguments(args, {"query", "dataset", "limit", "provider"}, {"query"})
         try:
-            return catalogue.search(args["query"], args.get("dataset"), args.get("limit", 10))
+            return catalogue.search(args["query"], args.get("dataset"), args.get("limit", 10), args.get("provider"))
         except fetch.DownloadError as exc:
             raise ValueError(f"the catalogue search failed ({exc}); use open_data_sources or web_search") from None
     return Tool("search_open_data", run, idempotent=True)
@@ -669,6 +671,8 @@ SEARCH_OPEN_DATA_SPEC = {
                    "any series code, and to learn which frequencies are published. Read-only.",
     "args": {"query": "the measure and the place, for example 'Viet Nam unemployment rate' (use the country's UN name)",
              "dataset": "optional PROVIDER/DATASET from a previous search, for example ILO/UNE_DEAP_SEX_AGE_RT",
+             "provider": "optional: ABS searches the Australian Bureau of Statistics' own catalogue (states, cities, housing, "
+                         "prices, population, trade), which is fuller and newer than the mirror's",
              "limit": "optional number of results, 1 to 25; default 10"},
 }
 
@@ -710,11 +714,12 @@ MARKET_PRICES_SPEC = {
     "title": "Daily market prices",
     "activity": "Downloading daily prices",
     "description": "Download daily open, high, low, close and volume for one stock, ETF, index, futures contract or currency "
-                   "pair between two dates. The endpoints are tried in order (Yahoo, Nasdaq, Stooq, FRED for US indices). The first table whose symbol matches the request "
+                   "pair between two dates. The endpoints are tried in order (Yahoo, Nasdaq, Stooq, FRED for US indices, Coin Metrics for crypto, "
+                   "European Central Bank rates for currency pairs). The first table whose symbol matches the request "
                    "is stored in the mission's files. The result names the endpoint that answered and each endpoint that "
                    "failed, with its reason. The file is mounted at sandbox_file (in/<name>) for sandbox_python. Pages and "
                    "bot checks are not passed. A name for another ticker is refused.",
-    "args": {"symbol": "ticker such as NVDA, SPY, ^GSPC, GC=F (gold futures) or AUDUSD=X (a currency pair)",
+    "args": {"symbol": "ticker such as NVDA, SPY, ^GSPC, GC=F (gold futures), AUDUSD=X (a currency pair) or BTC-USD (crypto)",
              "start": "first day, YYYY-MM-DD",
              "end": "last day, YYYY-MM-DD",
              "name": "optional file name; refused when it names another ticker. Left out, the file is SYMBOL_daily.csv"},

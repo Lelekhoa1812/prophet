@@ -386,3 +386,30 @@ def test_futures_and_currency_symbols_are_accepted_and_quoted():
     plan = market.endpoints("GC=F", date(2025, 1, 1), date(2025, 2, 1))
     assert "/chart/GC%3DF?" in plan[0][1]
     assert dict((s, u) for s, u, _ in plan)["stooq_csv"] is None
+
+
+# --- crypto and currency fallbacks (2026-12-22: a Bitcoin mission had no second source when Yahoo answered 429) ------------
+
+CM, ECB = "community-api.coinmetrics.io", "api.frankfurter.dev"
+
+
+def test_bitcoin_falls_back_to_coin_metrics_and_the_asset_is_checked(net):
+    row = {"asset": "btc", "time": f"{START}T00:00:00.000000000Z", "PriceUSD": "45672.07"}
+    _all_yahoo_limited(net, **{NQ: RATE, CM: (200, "application/json", json.dumps({"data": [row]}).encode())})
+    got = market.fetch_daily_prices("BTC-USD", START, END)
+    assert (got["source"], got["returned_symbol"], got["row_count"], got["currency"]) == ("coin_metrics", "BTC-USD", 1, "USD")
+    net.routes[CM] = (200, "application/json", json.dumps({"data": [{**row, "asset": "bch"}]}).encode())
+    assert market.fetch_daily_prices("BTC-USD", START, END)["ok"] is False
+
+
+def test_a_currency_pair_falls_back_to_the_ecb_reference_rate_and_the_pair_is_checked(net):
+    body = {"base": "AUD", "rates": {START: {"USD": 0.702}}}
+    _all_yahoo_limited(net, **{NQ: RATE, ECB: (200, "application/json", json.dumps(body).encode())})
+    got = market.fetch_daily_prices("AUDUSD=X", START, END)
+    assert (got["source"], got["row_count"], got["currency"]) == ("ecb_reference", 1, "USD")
+    net.routes[ECB] = (200, "application/json", json.dumps({**body, "base": "NZD"}).encode())
+    assert market.fetch_daily_prices("AUDUSD=X", START, END)["ok"] is False
+
+
+def test_the_request_does_not_name_a_browser():
+    assert "Mozilla" not in market.REQUEST_HEADERS["User-Agent"]

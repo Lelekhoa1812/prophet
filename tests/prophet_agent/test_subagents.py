@@ -172,6 +172,19 @@ def test_the_first_researchers_run_when_the_lead_numbers_them_in_resume(store):
     assert [h["agent_id"] for h in out["result"]["evidence"] if h.get("kind") == "subagent"] == ["a1", "a2"]
 
 
+def test_one_agent_is_not_given_two_tasks_at_once(store):
+    """Mission HOUSING (2026-12-22): three parallel tasks all resumed a1, wrote one transcript and failed the mission."""
+    done = [{"action": "finish", "rationale": "d"}]
+    brain = KeyedBrain([{"action": "delegate", "rationale": "r", "task": "first look"},
+                        {"action": "delegate", "rationale": "r", "tasks": [{"task": "the rates", "resume": "a1"},
+                                                                          {"task": "the prices", "resume": "a1"},
+                                                                          {"task": "the migration", "resume": "a1"}]}, *done],
+                       {"first look": done, "the rates": done, "the prices": done, "the migration": done})
+    _, out = _run(store, goal_program("g", {"sandbox_python": _tool("sandbox_python")}, brain))
+    ran = [h["agent_id"] for h in out["result"]["evidence"] if h.get("kind") == "subagent"]
+    assert out["status"] == "completed" and ran.count("a1") == 2 and len(set(ran)) == 3
+
+
 def test_unknown_type_resume_and_limit_are_refused_with_the_fix(store):
     brain = KeyedBrain([{"action": "delegate", "task": "first column", "rationale": "r"},
                         {"action": "delegate", "task": "t", "agent_type": "general", "resume": "the tariff one", "rationale": "r"},

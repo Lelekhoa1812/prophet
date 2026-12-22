@@ -4,14 +4,14 @@ Motivation vs Logic
 Motivation: a forecast of a ticker needs its daily closes, and on 2026-11-26 a run saved another company's sample under the
 ticker's name, because the endpoints it tried refused or answered a page. A download must say which endpoint answered,
 which failed and why, and must refuse a file whose symbol is not the one requested.
-Logic: endpoints are tried in order: Yahoo chart JSON (query1, then query2), Nasdaq historical JSON, Stooq CSV. An answer
+Logic: endpoints are tried in order: Yahoo chart JSON (query1, then query2), Nasdaq historical JSON, Stooq CSV, then, by the
+form of the symbol, FRED (US indices), Coin Metrics (crypto in US dollars) or the ECB's reference rates (currencies). An answer
 must be HTTP 200 with a data body. A page is recorded with its reason and skipped; no challenge on a page is answered.
 The symbol the endpoint returns (Yahoo meta.symbol, Nasdaq data.symbol) must equal the requested symbol, or that endpoint
 is refused and the next one is tried. Stooq names no symbol, so its rows are marked unverified. Rows are reduced to date,
 open, high, low, close, adj_close (only when the endpoint gives it) and volume; they are filtered to the range, sorted,
 de-duplicated by date, and a row without a close is dropped. Every request goes through netguard.open_pinned, so the
-address and redirect rules apply. The request carries a browser-like User-Agent because Yahoo requires one; that header
-is not a challenge answer.
+address and redirect rules apply. The request names this application, not a browser.
 """
 from __future__ import annotations
 
@@ -27,13 +27,14 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
 
+from prophet_agent.opendata.fetch import USER_AGENT
 from prophet_agent.research.netguard import Resolver, UnsafeURL, open_pinned, read_capped
 
 DEFAULT_TIMEOUT_S = 20.0
 MAX_BYTES = 5 * 1024 * 1024
-BROWSER_AGENT = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) "
-                 "Chrome/124.0 Safari/537.36")
-REQUEST_HEADERS = {"User-Agent": BROWSER_AGENT, "Accept": "application/json, text/csv;q=0.9, */*;q=0.5"}
+# The application's own name, as every other download sends it. Measured 2026-12-22, four rounds in one minute from one address:
+# Yahoo answered 200 to it every time, 429 to the HTTP library's name every time and to a browser's name half the time.
+REQUEST_HEADERS = {"User-Agent": USER_AGENT, "Accept": "application/json, text/csv;q=0.9, */*;q=0.5"}
 # A futures or currency symbol ends in =F or =X (GC=F gold, AUDUSD=X): the owner's gold topic (2026-11-27) had no symbol.
 SYMBOL = re.compile(r"\^?[A-Z0-9][A-Z0-9.\-]{0,11}(?:=[FX])?")
 PLAIN_SYMBOL = re.compile(r"[A-Z]{1,6}")
@@ -102,7 +103,44 @@ def endpoints(symbol: str, first: date, last: date) -> list[tuple[str, str | Non
     if fred:
         plan.append(("fred_close", f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={fred}&cosd={first.isoformat()}"
                                    f"&coed={last.isoformat()}", parse_fred_close))
+    if (pair := CRYPTO_USD.fullmatch(symbol)):
+        plan.append(("coin_metrics", "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?metrics=PriceUSD"
+                     f"&frequency=1d&page_size=10000&assets={pair[1].lower()}&start_time={first.isoformat()}"
+                     f"&end_time={last.isoformat()}", parse_coin_metrics))
+    if (pair := CURRENCY_PAIR.fullmatch(symbol)):
+        plan.append(("ecb_reference", f"https://api.frankfurter.dev/v1/{first.isoformat()}..{last.isoformat()}"
+                                      f"?base={pair[1]}&symbols={pair[2]}", parse_ecb_reference))
     return plan
+
+
+CRYPTO_USD = re.compile(r"([A-Z0-9]{2,10})-USD")
+CURRENCY_PAIR = re.compile(r"([A-Z]{3})([A-Z]{3})=X")
+
+
+def _close_only(day: str, close) -> dict:
+    return {"date": day, "open": None, "high": None, "low": None, "close": close, "adj_close": None, "volume": None}
+
+
+def parse_coin_metrics(body: bytes, media: str, symbol: str) -> dict:
+    """Coin Metrics' daily reference price of one asset in US dollars. Only the close exists."""
+    _page(body, media)
+    records = _json(body).get("data") or []
+    names = {str(r.get("asset", "")).upper() for r in records}
+    returned = _check_entity(f"{names.pop()}-USD" if len(names) == 1 else None, symbol)
+    return _parsed([_close_only(str(r["time"])[:10], r.get("PriceUSD")) for r in records], has_adj=False, returned=returned,
+                   currency="USD")
+
+
+def parse_ecb_reference(body: bytes, media: str, symbol: str) -> dict:
+    """The European Central Bank's daily reference rate of one pair. Only the close exists, on ECB business days."""
+    _page(body, media)
+    data = _json(body)
+    base, quote_ = symbol[:3], symbol[3:6]
+    rates = data.get("rates") or {}
+    named = {code for day in rates.values() for code in day}
+    returned = _check_entity(f"{data.get('base')}{named.pop()}=X" if len(named) == 1 else None, f"{base}{quote_}=X")
+    return _parsed([_close_only(day, rate.get(quote_)) for day, rate in rates.items()], has_adj=False, returned=returned,
+                   currency=quote_)
 
 
 FRED_INDEX = {"^GSPC": "SP500", "^SPX": "SP500", "^DJI": "DJIA", "^IXIC": "NASDAQCOM", "^NDX": "NASDAQ100",

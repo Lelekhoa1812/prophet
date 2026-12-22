@@ -17,7 +17,7 @@ import re
 from typing import Any
 from urllib.parse import quote, urlencode
 
-from prophet_agent.opendata import fetch
+from prophet_agent.opendata import abs_catalogue, fetch
 
 API = "https://api.db.nomics.world/v22"
 DATASET_REF = re.compile(r"([A-Za-z0-9_-]{1,40})/([A-Za-z0-9_.:@+-]{1,160})")
@@ -201,7 +201,10 @@ _COMMODITY_COLUMN = {"gold": "Gold", "silver": "Silver", "platinum": "Platinum",
                      "corn": "Maize", "soybean": "Soybeans", "coffee": "Coffee, Arabica", "cocoa": "Cocoa", "sugar": "Sugar, world"}
 
 
-def search(query: Any, dataset: Any = None, limit: Any = 10) -> dict:
+PUBLISHERS = ("ABS",)          # publishers whose own catalogue is searched, not the mirror's copy of it
+
+
+def search(query: Any, dataset: Any = None, limit: Any = 10, provider: Any = None) -> dict:
     """Datasets matching the query, or, with dataset as PROVIDER/DATASET, the series inside it that match the query."""
     if not isinstance(query, str) or not query.strip():
         raise ValueError("query must be text naming the measure and the place, for example 'Viet Nam unemployment rate'")
@@ -209,6 +212,14 @@ def search(query: Any, dataset: Any = None, limit: Any = 10) -> dict:
     if isinstance(limit, bool) or not isinstance(limit, int):
         limit = 10
     limit = max(1, min(MAX_LIMIT, limit))
+    if provider is not None and (not isinstance(provider, str) or provider.strip().upper() not in PUBLISHERS):
+        raise ValueError(f"provider is one of {', '.join(PUBLISHERS)}, a publisher whose own catalogue is searched; leave it out "
+                         "to search the 80+ providers of the mirror")
+    if dataset is None and provider is not None:
+        found = abs_catalogue.datasets(query, limit)
+        return {"query": query, "provider": "ABS", "datasets": found,
+                "note": ("pick a dataset and call search_open_data again with dataset set to it: the series inside are listed "
+                         "with their latest period" if found else "no ABS dataset uses these words; try the measure alone")}
     if dataset is None:
         direct = direct_sources(query)
         try:
@@ -225,7 +236,8 @@ def search(query: Any, dataset: Any = None, limit: Any = 10) -> dict:
                            + ("Otherwise pick a dataset and call search_open_data again with dataset set to its provider/dataset"
                               if found else "The mirror's catalogue matched nothing."))
         elif not found:
-            out["note"] = ("no dataset matched; use fewer words (the measure and the country's UN name, such as 'Viet Nam' "
+            out["note"] = ("no dataset matched; for Australia set provider to ABS to search the statistics bureau's own catalogue; "
+                           "otherwise use fewer words (the measure and the country's UN name, such as 'Viet Nam' "
                            "or 'Korea, Republic of'), or the measure alone")
         else:
             out["note"] = "pick a dataset and call search_open_data again with dataset set to its provider/dataset"
@@ -234,6 +246,9 @@ def search(query: Any, dataset: Any = None, limit: Any = 10) -> dict:
     if not match:
         raise ValueError("dataset must be PROVIDER/DATASET as listed by a search, for example ILO/UNE_DEAP_SEX_AGE_RT")
     provider, code = match.groups()
+    if provider.upper() == "ABS" and (own := abs_catalogue.series(code, query, limit)) is not None:
+        return {"query": query, "dataset": f"ABS/{code}", "series": own,
+                "note": "each series carries its latest period and the exact download call; the words are the ABS's own labels"}
     found = _series(provider, code, query, limit)
     out = {"query": query, "dataset": f"{provider}/{code}", "series": found}
     out["note"] = ("each series carries the exact download call; the frequency is in the code or the name (A annual, Q "

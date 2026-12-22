@@ -1,6 +1,7 @@
 name: league_season
 title: Forecasting a league or season
-summary: Results, expected goals, prices and fixtures for a league, run through the season simulation and checked against the market.
+summary: Results, expected goals, prices and fixtures, run through a season simulation and checked against markets.
+aliases: league-season
 
 # Forecasting a league or season
 

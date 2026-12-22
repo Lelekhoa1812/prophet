@@ -16,14 +16,11 @@ EXPECTED = {
     "profile_data", "missing_data", "outlier_shifts", "intermittent_demand", "seasonality", "causal_smoothing",
     "choose_model", "timesfm_control", "forecast_drivers", "forecast_trust", "handover", "analogue_impute",
     "kalman_features", "bayesian_shrinkage", "forecast_combine", "change_regimes", "research_playbook", "market_research",
+    "analysis_cells", "data_sources", "drivers_and_scenarios", "forecast_procedure", "league_season",
 }
-PS_NAMES = {"hampel", "stl_outliers", "impute", "smooth", "changepoints", "derivative_features", "censoring_check",
-            "seasonal_strength", "stationarity", "backtest_treatment", "isolation_outliers", "Ledger",
-            "knn_impute", "kalman_smooth", "savgol_smooth", "rolling_slope_features", "shrink_to_group",
-            "combine_forecasts", "conformal_interval", "fuse_report", "causal_canary"}
-PL_NAMES = {"load", "profile", "build_series", "prepare_series", "save_series", "dominant_period", "find_season",
-            "detect_anomalies", "event_covariate", "holiday_covariate", "list_holidays", "chart", "query", "size_report",
-            "read_table", "to_number", "to_datetime"}
+# Procedures moved out of the planner's prompt on 2026-12-22: they say how to go about a task, so a code block and a closing
+# "Do not" line are not asked of them, and the longest carries the whole forecasting order.
+PLAYBOOKS = {"research_playbook", "analysis_cells", "data_sources", "drivers_and_scenarios", "forecast_procedure", "league_season"}
 HELPER = re.compile(r"\b(ps|pl)\.([A-Za-z_]\w*)")
 
 
@@ -84,28 +81,30 @@ def test_summaries_are_one_line_and_under_110_characters():
 def test_body_word_counts_are_within_bounds():
     for path in _files():
         words = len(_body(path).split())
-        assert 250 <= words <= 600, (path.name, words)
+        assert 250 <= words <= (700 if path.stem in PLAYBOOKS else 600), (path.name, words)
 
 
 def test_code_blocks_are_at_most_12_lines():
     for path in _files():
         blocks = re.findall(r"```[a-z]*\n(.*?)```", _body(path), flags=re.S)
-        assert blocks, f"{path.name} has no code block"
+        assert blocks or path.stem in PLAYBOOKS, f"{path.name} has no code block"
         for block in blocks:
             assert len(block.rstrip("\n").split("\n")) <= 12, path.name
 
 
 def test_every_body_ends_with_a_do_not_line():
     for path in _files():
+        if path.stem in PLAYBOOKS:
+            continue
         last = [line for line in _body(path).split("\n") if line.strip()][-1]
         assert last.startswith("Do not"), path.name
 
 
-def test_every_helper_named_in_a_skill_is_in_the_allowed_lists():
+def test_every_helper_named_in_a_skill_exists():
+    from prophet_agent.sandbox import prophet_lib as pl
     for path in _files():
         for module, fn in HELPER.findall(_body(path)):
-            allowed = PS_NAMES if module == "ps" else PL_NAMES
-            assert fn in allowed, f"{path.name} names {module}.{fn}, which is not in the allowed list"
+            assert callable(getattr(ps if module == "ps" else pl, fn, None)), f"{path.name} names {module}.{fn}, which does not exist"
 
 
 NEW_SKILLS = {

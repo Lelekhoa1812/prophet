@@ -1,6 +1,7 @@
 name: data_sources
 title: Where public data is and how to fetch it
-summary: Published statistics, prices, results, weather, PDFs and pages: which tool fits each, and what to do when one fails.
+summary: Published statistics, prices, results, weather, PDFs, pages: the tool for each, and what to do on failure.
+aliases: data-sources
 
 # Where public data is and how to fetch it
 

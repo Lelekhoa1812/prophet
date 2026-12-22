@@ -1,6 +1,7 @@
 name: forecast_procedure
 title: Forecasting a series, end to end
-summary: Frame, inspect, prepare, compare with simple rules, forecast, check the range and choose the centre line.
+summary: Frame, inspect, prepare, compare with simple rules, forecast, check the range, choose the centre line.
+aliases: forecast-procedure
 
 # Forecasting a series, end to end
 

@@ -14,6 +14,7 @@ import csv
 import hashlib
 import json
 import os
+import re
 import time
 from typing import Any
 
@@ -483,6 +484,17 @@ def _with_daily_months(table_bytes: bytes, provenance: dict) -> tuple[bytes, dic
     return body, {**provenance, "daily_months": {"url": url, "added": added}}
 
 
+NAMING_PARAMS = ("country", "id", "column", "series", "series_id", "SeriesCodes", "indicator", "dataflow", "flow", "key", "uri")
+
+
+def _file_stem(source_key: str, params: dict) -> str:
+    """fred_CPIAUCSL, not fred_7: a mission's files say which series they hold. The gold mission of 2026-12-22 held fred.csv to
+    fred_9.csv and its researchers could not tell them apart."""
+    parts = [str(params[name]) for name in NAMING_PARAMS if params.get(name)]
+    said = re.sub(r"[^A-Za-z0-9]+", "-", "_".join(parts)).strip("-")
+    return f"{source_key}_{said[:48].rstrip('-')}" if said else source_key
+
+
 def download_to_dataset(source_key: str, params: dict, datasets: DatasetStore, *, name: str | None = None,
                         reuse: bool = True) -> dict:
     """Download one source and store it with its provenance. Returns the stored meta plus a 'preview' of columns, the
@@ -539,5 +551,5 @@ def download_to_dataset(source_key: str, params: dict, datasets: DatasetStore, *
         **extra_provenance,
     }
     suffix = {"json": "json", "csv": "csv", "text": "txt"}[fmt]
-    meta = datasets.add(name or f"{source_key}.{suffix}", body, provenance=provenance)
+    meta = datasets.add(name or f"{_file_stem(source_key, canonical)}.{suffix}", body, provenance=provenance)
     return dict(meta, preview=table)

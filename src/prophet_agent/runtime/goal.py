@@ -3565,7 +3565,17 @@ def new_work_ids(plan: dict, history: list[dict]) -> dict:
 
     plan = clean(plan)
     if isinstance(plan.get("tasks"), list):
-        plan = {**plan, "tasks": [clean(t) for t in plan["tasks"]]}
+        tasks, taken = [], set()
+        for task in (clean(t) for t in plan["tasks"]):
+            # Tasks of one call run at the same time and an agent does one job at a time, so the first task that names it
+            # keeps it and the others go to new agents. Mission HOUSING (2026-12-22) sent three tasks to a1 together; all
+            # three wrote one transcript, the records collided and the mission failed.
+            ident = str(task.get("resume") or "") if isinstance(task, dict) else ""
+            if ident and ident in taken:
+                task = {k: v for k, v in task.items() if k != "resume"}
+            taken.add(ident)
+            tasks.append(task)
+        plan = {**plan, "tasks": tasks}
     return plan
 
 

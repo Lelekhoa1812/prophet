@@ -28,7 +28,8 @@ from prophet_agent.research.netguard import Resolver, UnsafeURL, open_pinned, re
 
 USER_AGENT = "ProphetOpenData/1.0"
 DEFAULT_MAX_BYTES = 25 * 1024 * 1024
-TEXT_TYPES = ("text/csv", "application/csv", "text/plain", "application/json", "application/vnd.sdmx.data+csv")
+TEXT_TYPES = ("text/csv", "application/csv", "text/plain", "application/json", "application/vnd.sdmx.data+csv",
+              "application/vnd.sdmx.structure+json")
 # A generic binary type is accepted only when the body parses as CSV or JSON, or when it is a ZIP (an XLSX is a ZIP).
 # The ECB SDMX csvdata endpoint answers text/csv. OECD and ABS answer the SDMX CSV type above.
 SNIFF_TYPES = ("application/octet-stream",)

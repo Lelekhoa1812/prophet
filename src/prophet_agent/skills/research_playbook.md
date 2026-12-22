@@ -1,6 +1,6 @@
 name: research_playbook
 title: Research playbook
-summary: Outside research and indirect effects: angles, sources, evidence for and against, and joining findings into one view.
+summary: Outside research and indirect effects: angles, sources, evidence both ways, joining findings into one view.
 aliases: web-research-playbook
 
 # Research playbook

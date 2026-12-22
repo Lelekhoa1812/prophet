@@ -1,6 +1,7 @@
 name: drivers_and_scenarios
 title: Outside drivers, benchmarks and scenarios in a forecast
-summary: Measure whether a factor helps, compare with official and market views, and weigh event risks with sourced probabilities.
+summary: Test whether a factor helps, compare official and market views, weigh event risks with probabilities.
+aliases: drivers-and-scenarios
 
 # Outside drivers, benchmarks and scenarios in a forecast
 

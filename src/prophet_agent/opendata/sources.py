@@ -715,12 +715,12 @@ SOURCE_ALIASES = {
 }
 _SDMX_PARAM_ALIASES = {"flow": "dataflow", "dataflow_id": "dataflow", "flow_ref": "dataflow", "series_key": "key",
                        "startPeriod": "start_period", "endPeriod": "end_period", "start": "start_period",
-                       "end": "end_period"}
+                       "end": "end_period", "start_date": "start_period", "end_date": "end_period"}
 PARAM_ALIASES = {
     **{key: _SDMX_PARAM_ALIASES for key in ("oecd_sdmx", "ecb_sdmx", "bis_sdmx", "eurostat_sdmx", "abs_sdmx",
                                             "ilostat_sdmx")},
     "fred": {"series_id": "id", "series": "id", "code": "id", "start": "cosd", "end": "coed", "observation_start": "cosd",
-             "observation_end": "coed"},
+             "observation_end": "coed", "start_date": "cosd", "end_date": "coed"},
     "world_bank": {"country_code": "country", "iso3": "country", "indicator_id": "indicator", "code": "indicator"},
     "dbnomics": {"provider_code": "provider", "dataset_code": "dataset", "series_code": "series"},
 }
