@@ -10,13 +10,19 @@ export const FOCUSABLE = [
   "[tabindex]:not([tabindex='-1'])",
 ].join(", ");
 
-// The index of the control that Tab (or Shift+Tab) moves to, wrapping at both ends. Focus that is not on a control inside
-// the dialog (-1) comes back in at the nearest end. Returns -1 when the dialog has no controls.
-export function nextTabIndex(current: number, count: number, backwards: boolean): number {
+// Where Tab (or Shift+Tab) must be sent to stay inside the dialog, or -1 when the browser's own move is already right. Only the
+// two ends wrap. In between the browser decides, because it knows which controls a closed section hides and which tabs of a tab
+// list are reached with the arrow keys; moving focus by hand stopped for good at the first hidden control (2026-12-22).
+export function wrapIndex(current: number, count: number, backwards: boolean): number {
   if (count <= 0) return -1;
   if (current < 0 || current >= count) return backwards ? count - 1 : 0;
-  if (backwards) return current === 0 ? count - 1 : current - 1;
-  return current === count - 1 ? 0 : current + 1;
+  if (backwards) return current === 0 ? count - 1 : -1;
+  return current === count - 1 ? 0 : -1;
+}
+
+// A control Tab can land on: in the tab order and drawn (a control inside a closed section has no box).
+export function reachable(el: { tabIndex: number; getClientRects(): { length: number } }): boolean {
+  return el.tabIndex >= 0 && el.getClientRects().length > 0;
 }
 
 // Focus goes back to the control that opened the dialog only while that control is still on the page.

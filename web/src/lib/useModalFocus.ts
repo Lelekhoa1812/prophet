@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
-import { FOCUSABLE, focusReturnTarget, nextTabIndex } from "./modalFocus";
+import { FOCUSABLE, focusReturnTarget, reachable, wrapIndex } from "./modalFocus";
 
 // The keyboard side of a modal dialog. While `open`, focus moves once into the dialog (to `initial`, or its first control),
 // Tab and Shift+Tab stay inside it, and Escape calls onClose. When it closes, focus returns to the control that opened it.
@@ -34,8 +34,12 @@ export function useModalFocus({
         return;
       }
       if (e.key !== "Tab") return;
-      const items = [...(container.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
-      const next = nextTabIndex(items.indexOf(document.activeElement as HTMLElement), items.length, e.shiftKey);
+      const items = [...(container.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter(reachable);
+      const active = document.activeElement;
+      // Focus on something inside the dialog that is not in the list (a scroll area, say) is left to the browser too.
+      const at = items.indexOf(active as HTMLElement);
+      if (at < 0 && active !== container.current && container.current?.contains(active)) return;
+      const next = wrapIndex(at, items.length, e.shiftKey);
       if (next < 0) return;
       e.preventDefault();
       items[next].focus();

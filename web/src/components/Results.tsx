@@ -382,6 +382,9 @@ function CodeView({ runId, file, type }: { runId: string; file: ArtifactFile; ty
         >
           {copied === "done" ? "Copied" : copied === "failed" ? "Copy failed" : "Copy source"}
         </button>
+        <span role="status" className="sr-only">
+          {copied === "done" ? "Copied" : copied === "failed" ? "Copy failed" : ""}
+        </span>
       </div>
       <pre className="max-h-[32rem] overflow-auto whitespace-pre rounded-lg border border-sand-2/25 bg-night-0/40 p-3 font-mono text-meta text-sand-0">
         {text}
@@ -461,6 +464,9 @@ export function ImagePreview({ src, name, alt }: { src: string; name: string; al
             {copied === "done" ? "Copied image" : copied === "failed" ? "Copy failed" : "Copy image"}
           </button>
         )}
+        <span role="status" className="sr-only">
+          {copied === "done" ? "Copied image" : copied === "failed" ? "Copy failed" : ""}
+        </span>
       </div>
     </figure>
   );

@@ -138,6 +138,8 @@ export function ActionMenu({
               role="menuitem"
               onClick={() => {
                 setOpenState(false);
+                // Before the action runs, so a dialog it opens hands focus back to this button when it closes.
+                button.current?.focus({ preventScroll: true });
                 item.onSelect();
               }}
               className={cn(
