@@ -172,6 +172,8 @@ export type ArtifactRun = {
     q10: number[] | null;
     q50: number[] | null;
     q90: number[] | null;
+    // A name per forecast period when the API gives one (for example "December quarter 2026 (Oct to Dec)"); null when not.
+    periods?: (string | null)[] | null;
   } | null;
 };
 
