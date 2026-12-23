@@ -154,7 +154,9 @@ def observe_open_data(groups: dict[str, dict[str, Any]], *, deadline: float, clo
 def observe_all(deadline: float | None = None, clock: Callable[[], float] = time.time, *,
                 records_path: Path | None = None, checks_path: Path | None = None, root: Path | None = None,
                 as_of: dt.date | None = None) -> tuple[dict, dict]:
-    """Every target: the five bespoke readers, then each recorded open-data source once, within the deadline."""
+    """Every target: the five bespoke readers, then each recorded open-data source once. Each part has the whole time limit: on a
+    busy machine the five alone took four minutes (2026-12-23), which would have left the recorded sources unread every day."""
+    started = clock()
     obs, failed = observed(deadline, clock)
     records = tr._read(records_path or tr.PATH)
     groups = open_data_groups(records)
@@ -164,7 +166,7 @@ def observe_all(deadline: float | None = None, clock: Callable[[], float] = time
     checks = {k: float(v) for k, v in (json.loads(checks_path.read_text(encoding="utf-8")) if checks_path.exists() else {}).items()}
     tmp = Path(tempfile.mkdtemp(prefix="scorecard-src-"))
     try:
-        o, f, checks = observe_open_data(groups, deadline=deadline if deadline is not None else float("inf"), clock=clock,
+        o, f, checks = observe_open_data(groups, deadline=clock() + deadline - started if deadline is not None else float("inf"), clock=clock,
                                          checks=checks, root=root or tmp, as_of=as_of or dt.date.today())
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

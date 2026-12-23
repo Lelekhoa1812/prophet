@@ -127,3 +127,19 @@ def test_a_failed_download_moves_its_source_to_the_back_of_the_queue(tmp_path):
     finally:
         ss.download_to_dataset = real
     assert obs == {} and "connection refused" in failed["A"] and checks["g"] == 7.0
+
+
+def test_slow_built_in_readers_do_not_starve_the_recorded_sources(tmp_path, monkeypatch):
+    from prophet_agent.runtime import scorecard_sources as ss
+    now = [1000.0]
+
+    def slow(deadline=None, clock=None, readers=None):
+        now[0] += 500.0
+        return {}, {}
+    monkeypatch.setattr(ss, "observed", slow)
+    monkeypatch.setattr(ss, "read_group", lambda group, **_k: {t: {"2026-10": 1.0} for t in group["targets"]})
+    rec = tmp_path / "r.jsonl"
+    src = {"kind": "open_data", "source": "s", "params": {}, "column": "c", "transform": "raw", "frequency": "monthly"}
+    rec.write_text(json.dumps({"target": "T", "source": src}) + "\n")
+    obs, failed = ss.observe_all(1240.0, lambda: now[0], records_path=rec, checks_path=tmp_path / "c.json", root=tmp_path)
+    assert obs == {"T": {"2026-10": 1.0}} and failed == {}
