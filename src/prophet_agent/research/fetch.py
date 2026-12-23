@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+import os
 import re
 import time
 from collections.abc import Callable
@@ -47,6 +49,14 @@ HONOUR_ROBOTS = False
 CSV_MAX_TEXT_CHARS = 180_000
 CSV_MEDIA = ("text/csv", "application/csv")
 CACHE_TTL_S = 24 * 3600
+# Page cache retention: files older than the age limit go, then the oldest go until the total is under the size cap.
+# Owner defaults are 30 days and 2 GB; the environment overrides them and 0 disables a limit.
+PAGE_CACHE_MAX_AGE_DAYS = 30.0
+PAGE_CACHE_MAX_GB = 2.0
+PAGE_CACHE_MAX_AGE_ENV = "PROPHET_PAGE_CACHE_MAX_AGE_DAYS"
+PAGE_CACHE_MAX_GB_ENV = "PROPHET_PAGE_CACHE_MAX_GB"
+PRUNE_EVERY_S = 24 * 3600.0
+PRUNE_STAMP = "page_cache_pruned_at.txt"
 ALLOWED_MEDIA = ("text/html", "application/xhtml+xml", "text/plain", "text/markdown", "text/x-markdown", "text/csv", "application/csv", "application/json")
 HTML_MEDIA = ("text/html", "application/xhtml+xml")
 PLAIN_MEDIA = ("text/plain", "text/markdown", "text/x-markdown", "text/csv", "application/csv")   # kept as written, never run through the article extractor
@@ -110,6 +120,102 @@ def stored_page(url: str, cache_dir=None) -> dict | None:
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _env_number(name: str, default: float) -> float:
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        return default
+    return value if math.isfinite(value) and value >= 0 else default
+
+
+def page_cache_limits() -> tuple[float, int]:
+    """(maximum age in days, maximum total bytes) for the page cache. 0 disables that limit."""
+    days = _env_number(PAGE_CACHE_MAX_AGE_ENV, PAGE_CACHE_MAX_AGE_DAYS)
+    gigabytes = _env_number(PAGE_CACHE_MAX_GB_ENV, PAGE_CACHE_MAX_GB)
+    return days, int(gigabytes * 1024 ** 3)
+
+
+def prune_page_cache(cache_dir=None, *, max_age_days: float | None = None, max_bytes: int | None = None,
+                     now: float | None = None) -> dict:
+    """Delete page-cache files older than the age limit, then the oldest until the total is under the size cap. Only the
+    pages folder is touched, and only its .json files. Returns counts; never raises."""
+    limit_days, limit_bytes = page_cache_limits()
+    max_age_days = limit_days if max_age_days is None else max_age_days
+    max_bytes = limit_bytes if max_bytes is None else max_bytes
+    now = time.time() if now is None else now
+    result = {"removed": 0, "freed_bytes": 0, "kept": 0, "kept_bytes": 0}
+    try:
+        rows = []
+        for path in (cache_dir or cache_root()).joinpath("pages").glob("*.json"):
+            try:
+                st = path.stat()
+            except OSError:
+                continue
+            rows.append((st.st_mtime, st.st_size, path))
+    except OSError:
+        return result
+    rows.sort(key=lambda row: row[0])                 # oldest first
+
+    def remove(size: int, path) -> bool:
+        try:
+            path.unlink()
+        except OSError:
+            return False
+        result["removed"] += 1
+        result["freed_bytes"] += size
+        return True
+
+    kept = []
+    for mtime, size, path in rows:
+        if max_age_days > 0 and now - mtime > max_age_days * 86400:
+            if not remove(size, path):
+                kept.append((mtime, size, path))
+        else:
+            kept.append((mtime, size, path))
+    total = sum(size for _, size, _ in kept)
+    if max_bytes > 0:
+        survivors = []
+        for mtime, size, path in kept:
+            if total > max_bytes and remove(size, path):
+                total -= size
+            else:
+                survivors.append((mtime, size, path))
+        kept = survivors
+    result["kept"] = len(kept)
+    result["kept_bytes"] = sum(size for _, size, _ in kept)
+    return result
+
+
+def maybe_prune_page_cache(cache_dir=None, now: float | None = None) -> dict | None:
+    """Run prune_page_cache at most once a day: the time of the last run is kept in a stamp file in the cache folder.
+    Returns the result when a run happened, None when it was too soon."""
+    root = cache_dir or cache_root()
+    now = time.time() if now is None else now
+    stamp = root / PRUNE_STAMP
+    try:
+        last = float(stamp.read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        last = None
+    if last is not None and 0 <= now - last < PRUNE_EVERY_S:
+        return None
+    result = prune_page_cache(root, now=now)
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+        stamp.write_text(str(now), encoding="utf-8")
+    except OSError:
+        pass
+    return result
+
+
+def store_page(path, data: dict) -> None:
+    """Write one page to the cache, then give the daily retention run its chance (see maybe_prune_page_cache)."""
+    write_cache(path, data)
+    maybe_prune_page_cache(path.parent.parent)
 
 
 def _media_and_charset(content_type: str) -> tuple[str, str | None]:
@@ -633,7 +739,7 @@ def _pdf_page(url: str, final_url: str, body: bytes, stopped: str | None, *, sta
                 sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(), fetched_at=_now(), status=status,
                 note="; ".join(notes), ok=True, media="application/pdf")
     if use_cache:
-        write_cache(path, asdict(page))
+        store_page(path, asdict(page))
     return page
 
 
@@ -644,7 +750,7 @@ def store_abstract(url: str, title: str, date: str | None, abstract: str, why: s
     page = Page(url=url, final_url=url, title=title[:300], date=date, date_source="search" if date else "none", text=text,
                 sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(), fetched_at=_now(), ok=True, media="text/plain",
                 note=f"only the abstract was read, from the study index; the page itself was not ({why})"[:300])
-    write_cache(cache_root() / "pages" / f"{cache_key('page', url)}.json", asdict(page))
+    store_page(cache_root() / "pages" / f"{cache_key('page', url)}.json", asdict(page))
     return page
 
 
@@ -731,7 +837,7 @@ def _read_response(url: str, final_url: str, response: httpx.Response, *, max_by
                 note="; ".join(notes), ok=True, media=media or "", file_links=links, tables=tables,
                 links=article_links(decoded, final_url) if (media or "") in HTML_MEDIA else [])
     if use_cache:
-        write_cache(path, asdict(page))
+        store_page(path, asdict(page))
     return page
 
 
