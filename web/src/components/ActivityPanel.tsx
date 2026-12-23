@@ -257,7 +257,7 @@ export function ActivityPanel({ target, onClose }: { target: ActivityTarget | nu
                   <p className="mt-2 mb-0.5 flex items-center gap-1.5 text-micro font-semibold text-sand-2">
                     <Bot aria-hidden="true" className="size-3.5" /> Sub-agents ({agents.length})
                   </p>
-                  <ul className="grid gap-0.5">
+                  <ul className="grid grid-cols-1 gap-0.5">
                     {agents.map((a) => <AgentRowButton key={a.agent_id} agent={a} onOpen={() => setOpenAgent(a.agent_id)} />)}
                   </ul>
                 </>
