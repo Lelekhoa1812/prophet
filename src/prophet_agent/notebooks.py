@@ -151,7 +151,7 @@ class Notebooks:
         files it added. A dataset that a quick forecast still uses is kept."""
         self._row(nid)
         src_ids = [s["id"] for s in self.sources(nid, include_removed=True)]
-        if any(self._profilers[s].is_alive() for s in src_ids if s in self._profilers):
+        if any(t.is_alive() for t in (self._profilers.get(s) for s in src_ids) if t is not None):
             raise ValueError("Prophet is still reading this notebook's files; try again in a moment")
         with self.store._tx() as c:
             busy = c.execute("SELECT 1 FROM missions WHERE notebook_id=? AND dropped_by IS NULL AND status IN ('created','running','waiting_user')", (nid,)).fetchone()
@@ -238,10 +238,17 @@ class Notebooks:
                                                     "profiling", time.time()))
         self.touch(nid)
         if profile_async:
-            t = threading.Thread(target=self.profile_source, args=(sid,), daemon=True)
+            t = threading.Thread(target=self._profile_then_forget, args=(sid,), daemon=True)
             self._profilers[sid] = t
             t.start()
         return self.source(sid)
+
+    def _profile_then_forget(self, sid: str) -> None:
+        """The profiler thread's target. When it finishes, whether it worked or not, its entry leaves the table."""
+        try:
+            self.profile_source(sid)
+        finally:
+            self._profilers.pop(sid, None)
 
     def profile_source(self, sid: str) -> None:
         src = self.source(sid)

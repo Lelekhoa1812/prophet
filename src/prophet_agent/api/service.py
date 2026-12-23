@@ -135,6 +135,11 @@ class MissionService:
     # interrupted and can be resumed. Missions with a live thread here are never touched.
     SWEEP_EVERY_S = 30.0
 
+    def running_count(self) -> int:
+        """Missions this process is running now (a live worker thread, not one that is exiting). The API's limit reads it."""
+        with self._lock:
+            return sum(1 for mid, t in self._threads.items() if t.is_alive() and mid not in self._exiting)
+
     def sweep(self) -> list[str]:
         with self._lock:
             live = [mid for mid, t in self._threads.items() if t.is_alive()]
@@ -145,6 +150,7 @@ class MissionService:
         self._resume_interrupted_sides(interrupted)
         for side_id in pending_notifications(self.store):
             notify_completion(self.store, side_id)
+        self.sweep_temporary()      # temporary chats past their time; the list never shows them, so nothing a user sees moves
         return interrupted
 
     def _resume_interrupted_sides(self, mission_ids: list[str] | None = None) -> None:

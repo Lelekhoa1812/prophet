@@ -54,7 +54,7 @@ def test_a_write_from_another_origin_is_refused_and_changes_nothing(tmp_path, or
     assert len(service.list(limit=500)) == before
 
 
-def test_a_write_from_a_loopback_origin_on_any_port_passes_the_origin_guard(tmp_path):
+def test_a_write_from_the_dev_server_origin_passes_the_origin_guard(tmp_path):
     client, _ = _client(tmp_path)
     r = client.post("/api/notebooks", json={"title": "from the dev server"}, headers={"origin": "http://localhost:5173"})
     assert r.status_code == 201

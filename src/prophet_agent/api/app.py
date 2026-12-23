@@ -12,14 +12,20 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 import re
+import tempfile
+import threading
 import time
 from contextlib import asynccontextmanager
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
 from fastapi import Body, FastAPI, HTTPException, Query, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
+from starlette.background import BackgroundTask
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -35,7 +41,7 @@ from prophet_agent.settings import view as settings_view
 from prophet_agent.sandbox.runner import SANDBOX_ROOT, OUT_DIR
 from prophet_agent.usage import PRICE_CURRENCIES, ledger_for
 
-from . import activity
+from . import activity, idempotency
 from .bundle import build_bundle
 from .data_pack import build_mission_pack, build_notebook_pack, merge_output_files
 from .backtest_windows import backtest_windows
@@ -52,10 +58,50 @@ LOOPBACK_NAMES = {"127.0.0.1", "localhost"}
 RUN_ID = re.compile(r"^[0-9a-f]{32}$")
 
 
-def _loopback_origin(origin: str) -> bool:
-    """True for an http origin on a loopback name, on any port (the dev server may move off its default port)."""
-    parts = urlsplit(origin)
-    return parts.scheme == "http" and parts.hostname in LOOPBACK_NAMES
+# The console's own origins may write: http on a loopback name on one of these ports (8010 is the API, 5173 the Vite dev
+# server), the origin equal to the request's own Host, and any origin listed in PROPHET_ALLOWED_ORIGINS.
+CONSOLE_PORTS = {8010, 5173}
+
+
+def _extra_origins() -> set[str]:
+    raw = os.environ.get("PROPHET_ALLOWED_ORIGINS", "")
+    return {item.strip().rstrip("/").lower() for item in raw.split(",") if item.strip()}
+
+
+def _console_origin(origin: str, scheme: str, host: str | None) -> bool:
+    """True when a browser write from this origin is one the console may make."""
+    if host and origin.rstrip("/").lower() == f"{scheme}://{host}".lower():
+        return True
+    if origin.rstrip("/").lower() in _extra_origins():
+        return True
+    try:
+        parts = urlsplit(origin)
+        port = parts.port
+    except ValueError:
+        return False
+    return parts.scheme == "http" and parts.hostname in LOOPBACK_NAMES and port in CONSOLE_PORTS
+
+
+def _has_body(request: Request) -> bool:
+    length = request.headers.get("content-length", "").strip()
+    return length not in ("", "0") or "transfer-encoding" in request.headers
+
+
+def _is_json(request: Request) -> bool:
+    kind = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    return kind == "application/json" or kind.endswith("+json")
+
+
+def _words(errors: list) -> str:
+    """Validation errors as plain words, for example "limit: Input should be less than or equal to 200"."""
+    parts = []
+    for err in errors:
+        field = ".".join(str(p) for p in err.get("loc", ()) if p not in ("body", "query", "path", "header"))
+        msg = str(err.get("msg", "is not valid"))
+        parts.append(f"{field}: {msg}" if field else msg)
+    return "; ".join(parts) or "the request is not valid"
+
+
 WEB_DIST = ROOT / "web" / "dist"
 
 
@@ -238,6 +284,54 @@ def _history(args: dict) -> list[float]:
 
 
 LIST_MAX = 200              # most quick forecasts one /api/missions page returns
+PAGE_MAX = 200              # most rows one page of notebooks, datasets or turns returns (the default is 50)
+ZIP_MAX_BYTES = 512 * 1024 * 1024   # a zip download larger than this is refused with 413
+DEFAULT_MAX_RUNNING = 6     # missions that may run at once in this process (PROPHET_MAX_RUNNING)
+RUN_RETRY_AFTER_S = 30      # the Retry-After sent with a 429 for a start beyond the limit
+
+
+def _max_running() -> int:
+    try:
+        value = int(os.environ.get("PROPHET_MAX_RUNNING", "").strip() or DEFAULT_MAX_RUNNING)
+    except ValueError:
+        return DEFAULT_MAX_RUNNING
+    return value if value >= 1 else DEFAULT_MAX_RUNNING
+
+
+def _page_args(limit: int, offset: int) -> tuple[int, int]:
+    return max(1, min(int(limit), PAGE_MAX)), max(0, int(offset))
+
+
+def _paged(rows: list, limit: int, offset: int) -> JSONResponse:
+    """One page of a bare list. The body stays a list; X-Next-Offset is sent only when another page exists."""
+    headers = {"X-Next-Offset": str(offset + limit)} if len(rows) > offset + limit else {}
+    return JSONResponse(jsonable_encoder(rows[offset:offset + limit]), headers=headers)
+
+
+def _text_field(body: dict, key: str) -> str | None:
+    value = body.get(key)
+    if value is not None and not isinstance(value, str):
+        raise HTTPException(422, f"{key} must be text")
+    return value
+
+
+def _bool_field(body: dict, key: str) -> bool:
+    value = body.get(key)
+    if value is None:
+        return False
+    if not isinstance(value, bool):
+        raise HTTPException(422, f"{key} must be true or false")
+    return value
+
+
+def _zip_file(data: bytes, filename: str) -> Response:
+    """A zip download, written to a temporary file and streamed; the file is removed after the response. Over the cap: 413."""
+    if len(data) > ZIP_MAX_BYTES:
+        raise HTTPException(413, f"the download is larger than {ZIP_MAX_BYTES // (1024 * 1024)} MB")
+    fd, path = tempfile.mkstemp(prefix="prophet-", suffix=".zip")
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(data)
+    return FileResponse(path, media_type="application/zip", filename=filename, background=BackgroundTask(os.unlink, path))
 
 
 def create_app(service: MissionService) -> FastAPI:
@@ -250,13 +344,50 @@ def create_app(service: MissionService) -> FastAPI:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
     app.state.service = service
 
+    @app.exception_handler(RequestValidationError)
+    async def validation_words(request: Request, exc: RequestValidationError):
+        """A validation error answers {"detail": "<words>"}, as API.md says, not FastAPI's list of error objects."""
+        return JSONResponse({"detail": _words(exc.errors())}, status_code=422)
+
     @app.middleware("http")
     async def same_origin_writes(request: Request, call_next):
         if request.method in ("POST", "PUT", "PATCH", "DELETE"):
             origin = request.headers.get("origin")
-            if origin is not None and not _loopback_origin(origin):
+            if origin is not None and not _console_origin(origin, request.url.scheme, request.headers.get("host")):
                 return JSONResponse({"detail": "cross-origin write refused"}, status_code=403)
+            if _has_body(request) and not RAW_UPLOAD_PATH.match(request.url.path) and not _is_json(request):
+                return JSONResponse({"detail": "the request body must be JSON (Content-Type: application/json)"},
+                                    status_code=415)
         return await call_next(request)
+
+    idempotency.install(service.store)
+    create_lock = threading.RLock()     # held by every route that starts a run: the limit check, the idempotency lookup and the create
+
+    def _admit() -> None:
+        """429 while the limit of running missions is reached. Called before a row is written, so a refusal leaves nothing."""
+        if service.running_count() >= _max_running():
+            raise HTTPException(429, "Prophet is already running its maximum number of missions; try again shortly",
+                                headers={"Retry-After": str(RUN_RETRY_AFTER_S)})
+
+    def _idempotent(request: Request, scope: str, body: BaseModel, make):
+        """Runs make() once per (scope, Idempotency-Key). A repeat with the same body returns the first answer and starts
+        nothing; the same key with another body is 409. Without the header, make() simply runs."""
+        key = request.headers.get("idempotency-key")
+        if key is None:
+            return make()
+        key = key.strip()
+        if not 1 <= len(key) <= idempotency.KEY_MAX:
+            raise HTTPException(422, f"Idempotency-Key must be 1 to {idempotency.KEY_MAX} characters")
+        body_digest = idempotency.digest(body)
+        with create_lock:
+            prior = idempotency.lookup(service.store, scope, key)
+            if prior is not None:
+                if prior["digest"] != body_digest:
+                    raise HTTPException(409, "this Idempotency-Key was already used for a different request")
+                return prior["response"]
+            response = make()
+            idempotency.remember(service.store, scope, key, body_digest, response)
+            return response
 
     # Added last, so it is the outermost layer: no body is read by anything before its cap is checked.
     app.add_middleware(BodyLimit)
@@ -309,8 +440,11 @@ def create_app(service: MissionService) -> FastAPI:
             raise HTTPException(422, str(exc))
 
     @app.get("/api/datasets")
-    def list_datasets() -> list[dict]:
-        return service.datasets.list()
+    def list_datasets(limit: int = 50, offset: int = 0) -> JSONResponse:
+        """Uploaded and open-data files, newest first. Paged with limit (1 to 200, default 50) and offset; X-Next-Offset is
+        sent when another page exists."""
+        limit, offset = _page_args(limit, offset)
+        return _paged(service.datasets.list(limit=offset + limit + 1), limit, offset)
 
     @app.get("/api/datasets/{dataset_id}")
     def get_dataset(dataset_id: str) -> dict:
@@ -348,7 +482,7 @@ def create_app(service: MissionService) -> FastAPI:
 
     @app.get("/api/missions")
     def list_missions(limit: int = 50, offset: int = 0) -> list[dict]:
-        service.sweep_temporary()            # temporary chats past their time go before the list is read
+        # Temporary chats past their time are swept by the orphan sweeper (service.sweep); the list never shows them.
         # D11: the list was fixed at the newest 20, so older quick forecasts vanished from the sidebar; it now pages.
         return service.list(limit=max(1, min(int(limit), LIST_MAX)), offset=max(0, int(offset)))
 
@@ -419,27 +553,34 @@ def create_app(service: MissionService) -> FastAPI:
             raise
 
     @app.post("/api/missions", status_code=201)
-    def create_mission(body: MissionIn) -> dict:
-        _model_gate(body.model)
-        _planner_gate(body.model)     # refused before a mission row exists, so no orphan "created" mission is left behind
-        try:
-            mission_id = service.create(_checked_goal(body.goal), dataset_ids=body.dataset_ids, model=body.model,
-                                        temporary=body.temporary, denied_tools=body.denied_tools,
-                                        plan_first=body.plan_first, approve_actions=body.approve_actions)
-        except KeyError:
-            raise HTTPException(422, "one of the uploaded files no longer exists; upload it again")
-        except ValueError as exc:
-            raise HTTPException(422, str(exc))
-        _start_new(mission_id)
-        return {"id": mission_id}
+    def create_mission(body: MissionIn, request: Request) -> dict:
+        """Send an Idempotency-Key header with a key of your own: a retry with the same key and body returns the first mission."""
+        def make() -> dict:
+            with create_lock:
+                _model_gate(body.model)
+                _planner_gate(body.model)     # refused before a mission row exists, so no orphan "created" mission is left behind
+                _admit()
+                try:
+                    mission_id = service.create(_checked_goal(body.goal), dataset_ids=body.dataset_ids, model=body.model,
+                                                temporary=body.temporary, denied_tools=body.denied_tools,
+                                                plan_first=body.plan_first, approve_actions=body.approve_actions)
+                except KeyError:
+                    raise HTTPException(422, "one of the uploaded files no longer exists; upload it again")
+                except ValueError as exc:
+                    raise HTTPException(422, str(exc))
+                _start_new(mission_id)
+            return {"id": mission_id}
+        return _idempotent(request, "missions", body, make)
 
     @app.post("/api/quick-answers", status_code=201)
     def create_quick_answer(body: TurnIn) -> dict:
         """One web search and one cited model reply, for a question that needs a current fact rather than a forecast."""
-        _model_gate(body.model)
-        _planner_gate(body.model)
-        mission_id = service.create_quick(_checked_goal(body.goal), model=body.model, temporary=body.temporary)
-        _start_new(mission_id)
+        with create_lock:
+            _model_gate(body.model)
+            _planner_gate(body.model)
+            _admit()
+            mission_id = service.create_quick(_checked_goal(body.goal), model=body.model, temporary=body.temporary)
+            _start_new(mission_id)
         return {"id": mission_id}
 
     @app.get("/api/missions/{mission_id}")
@@ -456,6 +597,7 @@ def create_app(service: MissionService) -> FastAPI:
     def answer_question(question_id: str, body: AnswerIn) -> dict:
         if not body.answers or not all(isinstance(k, str) and len(k) <= 12 for k in body.answers):
             raise HTTPException(422, "answers must be a non-empty object keyed by question header")
+        _admit()
         try:
             mission_id = service.answer(question_id, body.answers)
         except KeyError:
@@ -520,7 +662,9 @@ def create_app(service: MissionService) -> FastAPI:
             raise HTTPException(422, "this endpoint starts /btw side requests")
         task = command.task if command else goal
         try:
-            side_id = service.create_side_mission(mission_id, task, body.request_key, body.model)
+            with create_lock:
+                _admit()
+                side_id = service.create_side_mission(mission_id, task, body.request_key, body.model)
             side = service.store.mission(side_id)
             if side["status"] == "created":
                 try:
@@ -715,8 +859,7 @@ def create_app(service: MissionService) -> FastAPI:
             data = build_bundle(service.store, mission_id, SANDBOX_ROOT)
         except KeyError:
             raise HTTPException(404, "no such mission")
-        return Response(data, media_type="application/zip",
-                        headers={"content-disposition": f'attachment; filename="prophet-{mission_id[:12]}-repro.zip"'})
+        return _zip_file(data, f"prophet-{mission_id[:12]}-repro.zip")
 
     @app.get("/api/missions/{mission_id}/data")
     def mission_data(mission_id: str) -> Response:
@@ -725,8 +868,7 @@ def create_app(service: MissionService) -> FastAPI:
             data, filename = build_mission_pack(service, mission_id, SANDBOX_ROOT)
         except KeyError:
             raise HTTPException(404, "no such mission")
-        return Response(data, media_type="application/zip",
-                        headers={"content-disposition": f'attachment; filename="{filename}"'})
+        return _zip_file(data, filename)
 
     @app.get("/api/artifacts/{run_id}/{name:path}")
     def get_artifact(run_id: str, name: str) -> FileResponse:
@@ -747,8 +889,11 @@ def create_app(service: MissionService) -> FastAPI:
             raise HTTPException(404, "no such notebook item")
 
     @app.get("/api/notebooks")
-    def list_notebooks() -> list[dict]:
-        return service.notebooks.list()
+    def list_notebooks(limit: int = 50, offset: int = 0) -> JSONResponse:
+        """Notebooks, pinned first. Paged with limit (1 to 200, default 50) and offset; X-Next-Offset is sent when another
+        page exists."""
+        limit, offset = _page_args(limit, offset)
+        return _paged(service.notebooks.list(limit=offset + limit + 1), limit, offset)
 
     @app.post("/api/notebooks", status_code=201)
     def create_notebook(body: NotebookIn) -> dict:
@@ -818,8 +963,7 @@ def create_app(service: MissionService) -> FastAPI:
             data, filename = build_notebook_pack(service, nid, SANDBOX_ROOT)
         except KeyError:
             raise HTTPException(404, "no such notebook item")
-        return Response(data, media_type="application/zip",
-                        headers={"content-disposition": f'attachment; filename="{filename}"'})
+        return _zip_file(data, filename)
 
     @app.get("/api/notebooks/{nid}/tables/{name}/download")
     def download_table(nid: str, name: str, version: int | None = None) -> FileResponse:
@@ -860,42 +1004,52 @@ def create_app(service: MissionService) -> FastAPI:
         return {**sharing, "available": _provider_states()}
 
     @app.post("/api/notebooks/{nid}/turns", status_code=201)
-    def create_turn(nid: str, body: TurnIn) -> dict:
-        _model_gate(body.model)
-        _planner_gate(body.model)
-        try:
-            mission_id = service.create_turn(nid, _checked_goal(body.goal), model=body.model)
-        except KeyError:
-            raise HTTPException(404, "no such notebook")
-        except NotebookBusy as exc:
-            raise HTTPException(409, str(exc))
-        except PolicyRefused as exc:
-            raise HTTPException(409, str(exc))
-        except ValueError as exc:
-            raise HTTPException(422, str(exc))
-        _start_new(mission_id)
-        service.notebooks.touch(nid)
-        return {"id": mission_id, "seq": service.store.mission(mission_id)["seq"]}
+    def create_turn(nid: str, body: TurnIn, request: Request) -> dict:
+        """Send an Idempotency-Key header with a key of your own: a retry with the same key and body returns the first turn."""
+        def make() -> dict:
+            with create_lock:
+                _model_gate(body.model)
+                _planner_gate(body.model)
+                _admit()
+                try:
+                    mission_id = service.create_turn(nid, _checked_goal(body.goal), model=body.model)
+                except KeyError:
+                    raise HTTPException(404, "no such notebook")
+                except NotebookBusy as exc:
+                    raise HTTPException(409, str(exc))
+                except PolicyRefused as exc:
+                    raise HTTPException(409, str(exc))
+                except ValueError as exc:
+                    raise HTTPException(422, str(exc))
+                _start_new(mission_id)
+                service.notebooks.touch(nid)
+                return {"id": mission_id, "seq": service.store.mission(mission_id)["seq"]}
+        return _idempotent(request, f"turns:{nid}", body, make)
 
     @app.post("/api/notebooks/{nid}/quick-answers", status_code=201)
     def create_notebook_quick_answer(nid: str, body: TurnIn) -> dict:
         """A quick answer as the notebook's next turn, under the notebook's web research and provider rules."""
-        _model_gate(body.model)
-        _planner_gate(body.model)
-        try:
-            mission_id = service.create_quick(_checked_goal(body.goal), model=body.model, notebook_id=nid)
-        except KeyError:
-            raise HTTPException(404, "no such notebook")
-        except (NotebookBusy, PolicyRefused) as exc:
-            raise HTTPException(409, str(exc))
-        _start_new(mission_id)
-        service.notebooks.touch(nid)
-        return {"id": mission_id, "seq": service.store.mission(mission_id)["seq"]}
+        with create_lock:
+            _model_gate(body.model)
+            _planner_gate(body.model)
+            _admit()
+            try:
+                mission_id = service.create_quick(_checked_goal(body.goal), model=body.model, notebook_id=nid)
+            except KeyError:
+                raise HTTPException(404, "no such notebook")
+            except (NotebookBusy, PolicyRefused) as exc:
+                raise HTTPException(409, str(exc))
+            _start_new(mission_id)
+            service.notebooks.touch(nid)
+            return {"id": mission_id, "seq": service.store.mission(mission_id)["seq"]}
 
     @app.get("/api/notebooks/{nid}/turns")
-    def list_turns(nid: str) -> list[dict]:
+    def list_turns(nid: str, limit: int = 50, offset: int = 0) -> JSONResponse:
+        """The notebook's questions, oldest first. Paged with limit (1 to 200, default 50) and offset; X-Next-Offset is sent
+        when another page exists."""
         _nb(service.notebooks.get, nid)
-        return service.notebooks.turns(nid)
+        limit, offset = _page_args(limit, offset)
+        return _paged(service.notebooks.turns(nid), limit, offset)
 
     # -- checkpoints: Fork, Rewind (docs/prophet/fork_rewind_copy.md) --------------------------------------------
 
@@ -948,6 +1102,7 @@ def create_app(service: MissionService) -> FastAPI:
             raise HTTPException(404, "no such mission")
         if mission["status"] != "interrupted":
             raise HTTPException(409, "only an interrupted mission can be resumed")
+        _admit()
         try:
             service.start(mission_id)
         except ValueError as exc:
@@ -961,6 +1116,7 @@ def create_app(service: MissionService) -> FastAPI:
         return {"id": mission_id, "status": "running"}
 
     def _checkpoint_action(mission_id: str, action) -> dict:
+        _admit()
         try:
             action(mission_id)
         except KeyError:
@@ -1055,7 +1211,7 @@ def create_app(service: MissionService) -> FastAPI:
     suggestions = getattr(service, "suggestions", None) or chat.Suggestions()
 
     @app.get("/api/search")
-    def search_everything(q: str = "", limit: int = chat.SEARCH_LIMIT) -> dict:
+    def search_everything(q: str = Query(default="", max_length=200), limit: int = chat.SEARCH_LIMIT) -> dict:
         """Quick forecasts, notebooks and notebook questions whose title, question, answer or instructions contain q."""
         return {"q": q, "terms": chat.search_terms(q), "results": chat.search(service.store, q, max(1, min(int(limit), 100)))}
 
@@ -1070,8 +1226,9 @@ def create_app(service: MissionService) -> FastAPI:
 
     @app.post("/api/missions/{mission_id}/flags", status_code=201)
     def post_flag(mission_id: str, body: dict = Body(...)) -> dict:
+        quote, note = _text_field(body, "quote") or "", _text_field(body, "note") or ""
         try:
-            return chat.add_flag(service.store, mission_id, str(body.get("quote") or ""), str(body.get("note") or ""))
+            return chat.add_flag(service.store, mission_id, quote, note)
         except KeyError:
             raise HTTPException(404, "no such answer")
         except ValueError as exc:
@@ -1088,9 +1245,10 @@ def create_app(service: MissionService) -> FastAPI:
 
     @app.post("/api/missions/{mission_id}/feedback", status_code=201)
     def post_feedback(mission_id: str, body: dict = Body(...)) -> dict:
+        rating = _text_field(body, "rating") or ""
+        reason, note = _text_field(body, "reason") or "", _text_field(body, "note") or ""
         try:
-            return chat.record_feedback(service.store, mission_id, str(body.get("rating", "")), str(body.get("reason") or ""),
-                                        str(body.get("note") or ""))
+            return chat.record_feedback(service.store, mission_id, rating, reason, note)
         except KeyError:
             raise HTTPException(404, "no such answer")
         except ValueError as exc:
@@ -1153,15 +1311,18 @@ def create_app(service: MissionService) -> FastAPI:
 
     @app.post("/api/prompts", status_code=201)
     def save_prompt(body: dict = Body(...)) -> dict:
+        title, text = _text_field(body, "title"), _text_field(body, "body")
         try:
-            return chat.save_prompt(service.store, body.get("title"), body.get("body"))
+            return chat.save_prompt(service.store, title, text)
         except ValueError as exc:
             raise HTTPException(422, str(exc))
 
     @app.patch("/api/prompts/{pid}")
     def patch_prompt(pid: str, body: dict = Body(...)) -> dict:
+        title, text = _text_field(body, "title"), _text_field(body, "body")
+        used = _bool_field(body, "used")
         try:
-            return chat.update_prompt(service.store, pid, body.get("title"), body.get("body"), bool(body.get("used")))
+            return chat.update_prompt(service.store, pid, title, text, used)
         except KeyError:
             raise HTTPException(404, "no such prompt")
         except ValueError as exc:
@@ -1194,6 +1355,7 @@ def create_app(service: MissionService) -> FastAPI:
         """A note for a full run that is working, or paused at a checkpoint; the planner reads it at its next step (for a
         paused run, the first step after Continue). A quick answer has no next step, and a run that ended has none either
         (409): ask a follow-up instead."""
+        _text_field(body, "text")          # a wrong type is refused before the run is looked up
         try:
             mission = service.store.mission(mission_id)
         except KeyError:
@@ -1226,7 +1388,7 @@ def create_app(service: MissionService) -> FastAPI:
         _note_target(mission_id)
         from prophet_agent.runtime import notes
         try:
-            return notes.update(service.store, mission_id, note_id, body.get("text"))
+            return notes.update(service.store, mission_id, note_id, _text_field(body, "text"))
         except KeyError:
             raise HTTPException(404, "no such note")
         except notes.NoteRead as exc:
@@ -1355,7 +1517,7 @@ def create_app(service: MissionService) -> FastAPI:
     def clear_data(body: dict = Body(...)) -> dict:
         """Delete missions, notebooks, uploads and sandbox output. Settings and keys are kept. Needs the exact phrase."""
         try:
-            removed = service.settings.clear(service.store, ACTIVE, str(body.get("confirm", "")))
+            removed = service.settings.clear(service.store, ACTIVE, _text_field(body, "confirm") or "")
         except ValueError as exc:
             raise HTTPException(422, str(exc))
         except RuntimeError as exc:

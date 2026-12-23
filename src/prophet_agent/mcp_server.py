@@ -20,6 +20,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
+from prophet_agent.datasets import MAX_BYTES
+
 BASE = os.environ.get("PROPHET_URL", "http://127.0.0.1:8010").rstrip("/")
 PROTOCOL = "2024-11-05"
 FINAL = {"completed", "met", "partial", "failed", "stalled", "impossible", "outcome_unknown", "cancelled"}
@@ -62,7 +64,14 @@ def _local_file(raw: Any) -> tuple[Path, Path]:
         raise ProphetError(f"Refused: {given.name!r} is {rule}. Copy the data to a folder outside protected locations and try again.")
     if not real.is_file():
         raise ProphetError(f"No file at {given}")
+    if real.stat().st_size > MAX_BYTES:                # the size is read before the file's bytes are
+        raise ProphetError(f"Refused: {given.name!r} is larger than {_size_words(MAX_BYTES)}. "
+                           "Prophet takes files up to that size.")
     return given, real
+
+
+def _size_words(n: int) -> str:
+    return f"{n // (1024 * 1024)} MB" if n >= 1024 * 1024 else f"{max(1, n // 1024)} KB"
 
 
 def _call(method: str, path: str, body: Any = None, raw: bytes | None = None, headers: dict | None = None,
