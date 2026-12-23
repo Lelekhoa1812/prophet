@@ -1,4 +1,4 @@
-"""Page cache retention: age and total-size limits (30 days, 2 GB by default; 0 disables), oldest removed first, run at
+"""Page cache retention: age and total-size limits (off by default because saved pages back claim checks; 0 disables), oldest removed first, run at
 most once a day from the write path. Offline: files live in a temporary folder."""
 from __future__ import annotations
 
@@ -47,12 +47,12 @@ def test_zero_limits_disable_pruning(tmp_path):
 def test_defaults_and_environment_overrides(monkeypatch):
     monkeypatch.delenv("PROPHET_PAGE_CACHE_MAX_AGE_DAYS", raising=False)
     monkeypatch.delenv("PROPHET_PAGE_CACHE_MAX_GB", raising=False)
-    assert fetch.page_cache_limits() == (30.0, 2 * 1024 ** 3)
+    assert fetch.page_cache_limits() == (0.0, 0.0)
     monkeypatch.setenv("PROPHET_PAGE_CACHE_MAX_AGE_DAYS", "0")
     monkeypatch.setenv("PROPHET_PAGE_CACHE_MAX_GB", "0.5")
     assert fetch.page_cache_limits() == (0.0, 0.5 * 1024 ** 3)
     monkeypatch.setenv("PROPHET_PAGE_CACHE_MAX_GB", "not a number")
-    assert fetch.page_cache_limits()[1] == 2 * 1024 ** 3
+    assert fetch.page_cache_limits()[1] == 0.0
 
 
 def test_pruning_from_the_write_path_runs_at_most_once_a_day(tmp_path, monkeypatch):
