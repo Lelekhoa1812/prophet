@@ -82,7 +82,8 @@ def test_a_number_with_a_history_is_looked_up_before_the_forces(store):
 def test_a_contest_or_a_set_of_effects_is_not_told_to_save_a_series():
     from prophet_agent.runtime import contracts
     contest = {**SHARE, "measured": {**SHARE["measured"], "a_number": False}}
-    assert rp.measured(contest) == "" and rp.measured({**SHARE, "question_type": "consequences"}) == ""
+    assert rp.measured(contest) == "" and rp.measured({**SHARE, "question_type": "explain"}) != "", \
+        "a number with a published history is looked up for any question type (deep research, 2026-12-23)"
     assert not any(it["status"] == "todo" for it in contracts.progress([], external=True, measured=rp.measured(contest)))
 
 

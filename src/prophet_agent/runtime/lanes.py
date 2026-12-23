@@ -86,13 +86,12 @@ def board_tool(ctx: Ctx, sender: str, roster: list[str]) -> Tool:
             topic = topic_key(args.get("topic", ""))
             if not topic:
                 raise ValueError("topic must name what you will cover, for example 'rba minutes 2026'")
-            taken = next((c for c in store.board_read(mission, None, kinds=("claim",), limit=500)
-                          if c["topic"] == topic), None)
-            if taken and taken["sender"] != sender:
-                return {"claimed": False, "topic": topic, "by": taken["sender"],
-                        "note": f"{taken['sender']} already covers this topic; take another angle or read its findings"}
-            seq = store.board_post(mission, sender, "all", "claim", f"{sender} covers {topic}", topic=topic, key=key)
-            return {"claimed": True, "topic": topic, "seq": seq}
+            # One transaction in the store: a read followed by a post let two lanes both see the topic free.
+            got = store.board_claim(mission, sender, topic, key=key)
+            if not got["claimed"]:
+                return {"claimed": False, "topic": topic, "by": got["by"],
+                        "note": f"{got['by']} already covers this topic; take another angle or read its findings"}
+            return {"claimed": True, "topic": topic}
         if action != "post":
             raise ValueError("action must be one of: post, read, claim")
         to = str(args.get("to") or "all").strip()
@@ -194,25 +193,130 @@ def _supersede(ctx: Ctx, old_id: str, new_id: str) -> None:
         pass                            # a mission recorded without agent sessions has nothing to settle
 
 
+# Figures and contrary evidence (deep research, 2026-12-23). A figure keeps the fields a reader needs to compare it with another
+# lane's: its unit, the date it is for (as_of, as the source gives it) and its source. Only name and value are required, so a
+# model that leaves the rest out still gets a valid report; the digest shows what is missing as null.
+FIGURE_TEXT = {"name": 120, "value": 60, "unit": 40, "as_of": 20, "source": 200}
+CONTRARY_MAX = 4
+CONFLICT_TOLERANCE = 0.01   # two values for one name, unit and date differ materially above this relative gap
+
+
+def figure_fields(f: Any) -> dict:
+    """A figure as the report stores it: name, value, unit, as_of and source, trimmed; a missing field is left out."""
+    if not isinstance(f, dict):
+        return {}
+    out = {}
+    for key, cap in FIGURE_TEXT.items():
+        value = " ".join(str(f.get(key) or "").split())[:cap]
+        if value:
+            out[key] = value
+    return out
+
+
+def contrary_of(report: Any) -> list[str]:
+    """The strongest evidence against a report's answer, as the researcher wrote it (dated where it could be)."""
+    raw = report.get("contrary") if isinstance(report, dict) else None
+    if not isinstance(raw, list):
+        return []
+    return [" ".join(str(x).split())[:300] for x in raw if str(x).strip()][:CONTRARY_MAX]
+
+
+def extend_sub_schema(schema: dict) -> dict:
+    """The sub-agent verdict schema with the figure fields and the contrary-evidence field added (all optional). goal.py calls
+    this on SUB_EVAL_SCHEMA; the old literal keeps its required keys."""
+    fig = schema["properties"]["figures"]["items"]
+    dated = {
+        "unit": {"type": "string", "maxLength": 40, "description": "the unit as the source prints it, such as %, $m or persons"},
+        "as_of": {"type": "string", "maxLength": 20,
+                  "description": "the date the figure is for or was published, as the source gives it (YYYY, YYYY-MM or "
+                                 "YYYY-MM-DD); empty when the source gives none"},
+        "source": {"type": "string", "maxLength": 200, "description": "the source id (S-number) or the publisher and page"}}
+    figures = {**schema["properties"]["figures"], "items": {**fig, "properties": {**fig["properties"], **dated}}}
+    contrary = {"type": "array", "maxItems": CONTRARY_MAX, "items": {"type": "string", "maxLength": 300},
+                "description": "the strongest evidence against your answer, each with its date; an empty list when you found none"}
+    return {**schema, "properties": {**schema["properties"], "figures": figures, "contrary": contrary}}
+
+
+def _number(value: str) -> float | None:
+    m = re.search(r"-?\d[\d,]*(?:\.\d+)?", value or "")
+    return float(m.group().replace(",", "")) if m else None
+
+
+def _differ(a: str, b: str) -> bool:
+    x, y = _number(a), _number(b)
+    if x is None or y is None:
+        return " ".join(a.lower().split()) != " ".join(b.lower().split())
+    return abs(x - y) > CONFLICT_TOLERANCE * max(abs(x), abs(y), 1e-12)
+
+
+def conflicts(lane_rows: list[tuple[str, list[dict]]]) -> list[dict]:
+    """Two or more lanes giving materially different values for one figure: the same name, unit and as_of date, read from
+    the structured fields (never the prose). ``lane_rows`` is (lane id, its figures). A figure without a date is not compared."""
+    groups: dict[tuple[str, str, str], list[tuple[str, dict]]] = {}
+    for lane_id, figs in lane_rows:
+        for f in figs:
+            if not isinstance(f, dict) or not f.get("as_of") or not f.get("value"):
+                continue
+            key = (" ".join(re.sub(r"[^a-z0-9]+", " ", str(f.get("name", "")).lower()).split()),
+                   " ".join(str(f.get("unit", "")).lower().split()), " ".join(str(f["as_of"]).split()))
+            groups.setdefault(key, []).append((lane_id, f))
+    out = []
+    for (name, unit, as_of), items in groups.items():
+        if len({lane for lane, _ in items}) < 2:
+            continue
+        values = [str(f["value"]) for _, f in items]
+        if not any(_differ(values[0], v) for v in values[1:]):
+            continue
+        out.append({"name": items[0][1].get("name"), "unit": unit or None, "as_of": as_of,
+                    "values": [{"lane": lane, "value": f.get("value"), **({"source": f["source"]} if f.get("source") else {})}
+                               for lane, f in items],
+                    "action": "resolve it with a tool, or name both values and their sources in the answer"})
+    return out
+
+
 def _digest(results: list[dict], board_to_lead: list[dict]) -> dict:
     rows = []
     for r in results:
+        figures = [f for f in (r.get("figures") or []) if isinstance(f, dict)]
+        findings = [str(f) for f in (r.get("findings") or [])]
+        files = list(r.get("files") or [])
+        contrary = contrary_of(r)
+        shown_figs = []
+        for f in figures[:6]:
+            view = {"name": f.get("name"), "value": f.get("value"), "unit": f.get("unit"), "as_of": f.get("as_of"),
+                    "source": f.get("source")}
+            if "sourced" in f:
+                view["sourced"] = f["sourced"]
+            shown_figs.append(view)
+        # Round-trip rule (deep research 2026-12-23): a cut is said, never silent, so the lead knows what to read in full.
+        left_out = {k: n for k, n in (("findings", len(findings) - 4), ("figures", len(figures) - 6),
+                                      ("files", len(files) - 6), ("contrary", len(r.get("contrary") or []) - CONTRARY_MAX))
+                    if n > 0}
         rows.append({"lane": r.get("agent_id"), "name": r.get("name"), "type": r.get("agent_type"),
                      "status": r.get("status"), "task": str(r.get("task") or "")[:140],
                      **({"successor_of": r["successor_of"]} if r.get("successor_of") else {}),
                      **({"superseded_by": r["superseded_by"]} if r.get("superseded_by") else {}),
-                     "findings": [str(f)[:200] for f in (r.get("findings") or [])][:4],
-                     "figures": [f for f in (r.get("figures") or [])][:6],
-                     "files": (r.get("files") or [])[:6],
+                     "findings": [f[:200] for f in findings[:4]],
+                     "figures": shown_figs,
+                     **({"contrary": [c[:200] for c in contrary[:2]]} if contrary else {}),
+                     "files": files[:6],
+                     **({"left_out": left_out} if left_out else {}),
                      **({"unverified": r["unverified"][:6]} if r.get("unverified") else {}),
                      **({"error": str(r.get("reason") or "")[:200]} if r.get("status") in ("failed", "budget") else {})})
     done = sum(1 for r in results if r.get("status") == "met")
-    return {"kind": "lanes", "lanes": rows, "summary": f"{len(results)} lanes: {done} met their brief",
-            "to_lead": [{k: m[k] for k in ("seq", "sender", "kind", "text")} for m in board_to_lead][-30:],
-            "note": "each lane's full report follows this digest; read_observation pages a long one"}
+    found = conflicts([(str(r.get("agent_id")), [f for f in (r.get("figures") or []) if isinstance(f, dict)])
+                       for r in results])
+    out = {"kind": "lanes", "lanes": rows, "summary": f"{len(results)} lanes: {done} met their brief",
+           "to_lead": [{k: m[k] for k in ("seq", "sender", "kind", "text")} for m in board_to_lead][-30:],
+           "note": "each lane's full report follows this digest; read_observation pages a long one"}
+    if found:
+        out["conflicts"] = found
+        out["summary"] += f"; {len(found)} figure(s) conflict between lanes: resolve them or name both values"
+    return out
 
 
 SUCCESSOR_HANDOFF = 2_400   # characters of the earlier lane's work a successor's brief carries
+BRIEF_CHARS = 1_200         # characters of the lead's brief a successor keeps when the handoff is added
 _STALL_REASON = "repeating the same step"
 
 
@@ -242,7 +346,12 @@ def handoff_task(task: str, obs: dict, agent_id: str) -> str:
             "found and what you could not.")
     body = ("\n\nWhat it established or read:\n" + work[:SUCCESSOR_HANDOFF] if work else "") + \
            ("\n\nDead ends:\n" + dead[:900] if dead else "")
-    return (str(task).strip() + "\n\n" + head + body)[:SUCCESSOR_HANDOFF + 1_800]
+    # Only the brief is cut: the handoff's own header and the predecessor's findings are kept whole (deep research, 2026-12-23;
+    # the whole string used to be cut, so a long brief lost the work it was meant to hand over).
+    brief = str(task).strip()
+    if len(brief) > BRIEF_CHARS:
+        brief = brief[:BRIEF_CHARS] + f" ...[brief cut at {BRIEF_CHARS} characters; the lead holds the full text]"
+    return brief + "\n\n" + head + body
 
 
 # Round 20261210-181102 (AURATE f3f4ae03): the fundamentals check refused the finish four times for driver families with no
@@ -340,7 +449,9 @@ def run_lanes(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Any
     # Second wave: one fresh-context successor for each lane that stalled or failed, in the ledger slots after the first wave
     # (BRANCH_BLOCK holds 52 lane blocks; a plan of more than 50 lanes leaves fewer slots, and a lane without one keeps its result).
     n = len(lane_specs)
-    wanted = [k for k in range(n) if successor_wanted(results[k])][:max(0, branch_block // LANE_STRIDE - n - 1)]
+    # A successor is a sub-agent of the mission too: it takes a place under MAX_LANE_AGENTS like any other lane.
+    room = MAX_LANE_AGENTS - started - n
+    wanted = [k for k in range(n) if successor_wanted(results[k])][:max(0, min(room, branch_block // LANE_STRIDE - n - 1))]
     succ: list[tuple[int, int, str]] = []        # (first-wave index, slot index, successor id)
     for j, k in enumerate(wanted):
         succ.append((k, n + j, f"a{started + n + 1 + j}"))

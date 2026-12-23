@@ -760,7 +760,6 @@ def miscited(answer: str, history: list, goal: str, today: str | None = None) ->
     Logic: a citation is a claim code can check. The cited reports count whole, their stated judgements included, because
     the question here is only whether the source beside a figure is where it came from."""
     agents = [h for h in history if isinstance(h, dict) and h.get("kind") == "subagent"]
-    own = [h for h in history if isinstance(h, dict) and h.get("kind") != "subagent"]
     bad: list[str] = []
     for unit in re.split(r"\n|(?<=[.;!?])\s+(?=[A-Z*\-\u2022])", answer or ""):
         labels = {" ".join(n.split()).strip(" .:;,").lower() for n in _RESEARCH_NAME.findall(unit)}
@@ -771,7 +770,9 @@ def miscited(answer: str, history: list, goal: str, today: str | None = None) ->
         said = [{"kind": "ask_user", "answers": [h.get(k) for k in ("answer", "findings", "figures", "limits") if h.get(k)]} for h in cited]
         text = re.sub(r"\[\d{1,3}\]", "", _RESEARCH_NAME.sub("", _RESEARCH_CITED.sub("", unit)))      # "[13] a26: ..." is a list marker
         stated = figures(text)
-        bad += [t for t in unverified(text, [*cited, *said, *own], goal, today) if t in stated and t not in bad]
+        # Only the cited agents' own reports and reads count: a figure another agent's report or the lead's tool printed does
+        # not make this citation true (deep research, 2026-12-23).
+        bad += [t for t in unverified(text, [*cited, *said], goal, today) if t in stated and t not in bad]
     return bad
 
 

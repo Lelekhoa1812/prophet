@@ -22,7 +22,7 @@ def _text() -> str:
 
 def test_the_core_prompt_is_short_and_keeps_the_honesty_rules():
     planner = prompts.current("planner")
-    assert planner.version == "planner.v45"
+    assert planner.version == "planner.v46"
     assert "never generate, simulate" in planner.text.lower() and "Never type a figure from memory" in " ".join(planner.text.split())
     assert len(planner.text) < 12_000 and "http" not in planner.text, "series codes and addresses belong in a playbook"
 

@@ -33,9 +33,10 @@ def test_a_judgement_the_cited_report_states_as_its_own_is_not_a_false_source():
     assert gr.miscited("Elasticity is 0.15 to 0.35, a judgement (a7).", [judged], "") == []
 
 
-def test_what_the_lead_computed_itself_may_stand_beside_a_citation():
+def test_what_the_lead_computed_is_held_to_the_agent_it_cites():
     own = {"kind": "tool", "tool": "sandbox_python", "args": {}, "result": {"stdout": "gap per year 12,345"}}
-    assert gr.miscited("That is 12,345 a year (a9).", [*HISTORY, own], "") == []
+    assert gr.miscited("That is 12,345 a year (a9).", [*HISTORY, own], "") == ["12,345"], "a9's report does not hold it"
+    assert gr.miscited("That is 12,345 a year.", [*HISTORY, own], "") == [], "uncited, it is the lead's own computation"
 
 
 def test_a_numbered_source_list_is_not_a_figure():

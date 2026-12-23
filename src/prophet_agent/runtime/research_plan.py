@@ -86,7 +86,9 @@ def measured(plan: dict) -> str:
     the checklist called its history optional for any question researched from outside. Whether there is one to look up is the
     model's to say, in the plan: a word match cannot tell a car share, which has one, from the winner of an election."""
     m = plan.get("measured") if isinstance(plan, dict) else None
-    if plan.get("question_type") != "forecast" or not isinstance(m, dict) or m.get("a_number") is not True:
+    # Deep research (2026-12-23): any question whose answer is a number with a published history is looked up first, not
+    # only a forecast: a "why did X rise" question needs X's current value as much as a forecast does.
+    if not isinstance(plan, dict) or not isinstance(m, dict) or m.get("a_number") is not True:
         return ""
     return " ".join(str(m.get("what") or "").split()).rstrip(".")
 
@@ -99,7 +101,8 @@ def block(plan: dict) -> str:
            "ask for it, so nothing in it is a requirement; the lead may depart from it when the evidence says so):",
            f"- Kind of question: {plan['question_type']}. It serves: {plan.get('decision') or 'not stated'}"]
     if what := measured(plan):
-        out.append(f"- Being forecast: {what}. Its past values are published"
+        verb = "Being forecast" if plan["question_type"] == "forecast" else "Being measured"
+        out.append(f"- {verb}: {what}. Its past values are published"
                    + (f" (from memory: {plan['measured'].get('where')}; it may have moved, ended or been replaced since)"
                       if plan["measured"].get("where") else "")
                    + ": where it stands now and how it has moved come before the forces acting on it")

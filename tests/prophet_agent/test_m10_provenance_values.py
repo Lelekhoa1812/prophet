@@ -32,9 +32,9 @@ def test_other_values_and_short_checks_still_pass():
     assert len(out[0][1]) == 30
 
 
-def test_recency_is_ignored_for_dataset_and_history_queries_only():
+def test_recency_is_kept_as_asked_for_every_query(): # deep research 2026-12-23: a dataset word no longer drops the window
     from prophet_agent.tools import research_tools as rt
-    assert rt._recency({"recency": "year"}, ["Vietnam unemployment rate quarterly data download"]) == (None, None)
+    assert rt._recency({"recency": "year"}, ["Vietnam unemployment rate quarterly data download"]) == rt.RECENCY["year"]
     assert rt._recency({"recency": "year"}, ["Vietnam central bank rate decision"]) == rt.RECENCY["year"]
     assert rt._recency({"recency": "year"}, ["Vietnam monthly statistics", "Vietnam election news"]) == rt.RECENCY["year"]
 

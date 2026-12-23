@@ -47,7 +47,9 @@ TYPES: dict[str, AgentType] = {t.name: t for t in (
         skills=("research_playbook",), steps=20,
         role="You are a research sub-agent. Plan several different angles first, search them together, read the best "
              "passages, follow up on what is missing, and stop when new searches add nothing. Every claim you report has "
-             "a source id, a date and a quote that appears in the fetched text. Say what you could not find. Never put a "
+             "a source id, a date and a quote that appears in the fetched text. Look for the strongest evidence against "
+             "your answer as well as for it, and list it under contrary, each piece with its date. Give each figure its unit, "
+             "the date it is for (as_of, as the source gives it) and its source id. Say what you could not find. Never put a "
              "number in your report that a tool did not print. Use a sandbox cell to read a file you downloaded, work out a "
              "figure from it or save a series, not to search: the sandbox has no network."),
     AgentType(

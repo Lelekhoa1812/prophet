@@ -710,6 +710,25 @@ class Store:
                             "VALUES (?,?,?,?,?,?,?,?)", (mission_id, sender, recipient, kind, topic, text, key, time.time()))
             return int(cur.lastrowid)
 
+    def board_claim(self, mission_id: str, sender: str, topic: str, key: str | None = None) -> dict:
+        """Mark a topic as taken by ``sender``, atomically: the check and the write share one immediate transaction, so two
+        lanes cannot both see the topic free (live round: a read followed by a post let two lanes claim one topic). The first
+        claim wins; a claim with a key already used returns that claim again, and a second sender is told who holds it."""
+        with self._tx() as c:
+            self._fence(c, mission_id)
+            if key is not None:
+                row = c.execute("SELECT sender, topic FROM lane_board WHERE idem_key=?", (key,)).fetchone()
+                if row is not None:
+                    return {"claimed": row["sender"] == sender, "by": row["sender"], "topic": row["topic"]}
+            taken = c.execute("SELECT sender FROM lane_board WHERE mission_id=? AND kind='claim' AND topic=? "
+                              "ORDER BY seq LIMIT 1", (mission_id, topic)).fetchone()
+            if taken is not None:
+                return {"claimed": taken["sender"] == sender, "by": taken["sender"], "topic": topic}
+            c.execute("INSERT INTO lane_board (mission_id, sender, recipient, kind, topic, text, idem_key, created) "
+                      "VALUES (?,?,?,?,?,?,?,?)", (mission_id, sender, "all", "claim", topic, f"{sender} covers {topic}",
+                                                  key, time.time()))
+            return {"claimed": True, "by": sender, "topic": topic}
+
     def source_numbers(self, mission_id: str, urls: list[str]) -> dict[str, int]:
         """One number per source address for the whole mission: an address keeps the number it got first, a new one takes the
         next. Live AURATE (round 20261128-063203): each web_research call numbered its own sources S1, S2..., so "S1" named a

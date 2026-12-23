@@ -132,20 +132,17 @@ def _kind(args: dict) -> str:
     return kind
 
 
-# A query for a dataset or a history: its pages (a statistics portal, an indicator page) carry old publication dates, so a
-# recency filter drops exactly the pages wanted. VN Unemployment (2026-11-27): every series search was sent with recency 'year'.
-HISTORY_QUERY = re.compile(r"\b(data(?:set)?|time ?series|historical|history|download|csv|xlsx|statistics|indicator|"
-                           r"monthly|quarterly|annual|weekly|daily)\b", re.IGNORECASE)
+def _recency(args: dict, texts: list[str] | None = None) -> tuple[str | None, float | None]:  # noqa: ARG001
+    """The recency window the caller asked for, kept as asked.
 
-
-def _recency(args: dict, texts: list[str] | None = None) -> tuple[str | None, float | None]:
+    Deep research (2026-12-23): the window was dropped silently whenever every query looked like a dataset or a history (a word
+    such as "monthly" or "data" was enough), so the caller's explicit window was never applied and the result did not say so.
+    Logic: an explicit recency is applied whatever the words of the query. ``texts`` is kept for the callers and is not read."""
     value = args.get("recency")
     if value is None:
         return None, None
     if value not in RECENCY:
         raise ValueError(f"recency must be one of {list(RECENCY)} or left out")
-    if texts and all(HISTORY_QUERY.search(t) for t in texts):
-        return None, None
     return RECENCY[value]
 
 
