@@ -55,7 +55,10 @@ def test_a_genuinely_signed_series_keeps_its_negative_forecast():
     returns = np.sin(np.arange(300) * 0.7) * 2.0
     assert not nonnegative_domain(returns)
     fc = _engine(_negative_forecast_stub(-3.0)).forecast(returns, horizon=4)
-    assert fc.point[1] == -3.0
+    # Updated 2026-12-23 (audit item 7): the point is the sorted median of the band, not the model's own point. The stub's
+    # band sits 500 below its point (quantile 0.5 = point - 500), so the median is -503. The signed series still keeps its
+    # negative forecast, and the point is the band's median.
+    assert fc.point[1] == -503.0 and fc.point[1] == fc.q[1, 4]
 
 
 def test_nonnegative_domain_allows_a_small_share_of_isolated_negatives_only():

@@ -48,11 +48,20 @@ def test_intermittent_series_keeps_tsb_candidate():
     assert "tsb_expected" in candidate_rules(SIMPLE, _intermittent())
 
 
-def test_a_series_that_goes_below_zero_is_never_intermittent():
+def test_a_series_that_goes_far_below_zero_is_never_intermittent():
+    """Updated 2026-12-23 (audit item 1): the intermittent test uses the shared count predicate, which tolerates up to 2 percent
+    of points below zero (a refund day in a count history). A signed series is still never demand, and this pins that."""
     from prophet_agent.forecast.baselines import candidate_rules
     s = _intermittent()
-    s[0] = -1.0
+    s[: int(np.ceil(0.03 * len(s)))] = -1.0          # 3 percent below zero, over the 2 percent tolerance
     assert "tsb_expected" not in candidate_rules(SIMPLE, s)
+
+
+def test_one_refund_day_does_not_stop_an_intermittent_series_being_intermittent():
+    from prophet_agent.forecast.baselines import candidate_rules
+    s = _intermittent()
+    s[0] = -1.0                                       # one refund day, under the 2 percent tolerance
+    assert "tsb_expected" in candidate_rules(SIMPLE, s)
 
 
 def test_backtest_best_baseline_is_not_tsb_on_a_continuous_series():
