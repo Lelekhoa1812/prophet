@@ -794,6 +794,8 @@ export function Turn({
   const runTime = useRunTime();
   const forecasts = useStoredForecasts(mission.id, working);
   const seen = useRef<{ status: string; answered: boolean; writing: boolean; partial: boolean } | null>(null);
+  // The last thing spoken, by either announcer, so the working line does not repeat it (see the working effect below).
+  const spoken = useRef<Spoken | null>(null);
   // A partial answer is announced with its first reason. The same line is the heading at the top of the answer.
   const isPartial = answer?.status === "partial";
   const partialLine = isPartial ? partialHeadline(reasons) : null;
@@ -818,7 +820,6 @@ export function Turn({
   // "Waiting for your answer" is left to the main announcer, which says it when the question arrives.
   const activity = working ? currentActivity(mission, tools) : "";
   const [workingSaid, setWorkingSaid] = useState("");
-  const spoken = useRef<Spoken | null>(null);
   const activityNow = useRef(activity);
   useEffect(() => {
     activityNow.current = activity;
