@@ -261,3 +261,14 @@ def test_a_resumed_mission_replays_the_stored_check_and_does_not_ask_again(tmp_p
         assert len(brain.judged) == 2, "the verdict itself was asked again, so the test exercised the lost step"
     finally:
         store.close()
+
+
+def test_a_percentage_is_not_compared_with_its_fraction():
+    """Live run 2026-12-23: "68.97%" for 1 / 1.45 was flagged because the expression gives 0.689655."""
+    items = [{"quote": "the implied chance is 68.97% (1 \u00f7 1.45)", "expression": "1 / 1.45", "stated_result": "68.97"},
+             {"quote": "the margin is 4.68 per cent", "expression": "1/1.45 + 1/2.80 - 1", "stated_result": "4.68"},
+             {"quote": "removing the margin gives 45%", "expression": "0.636 / 1.0468", "stated_result": "45"},
+             {"quote": "a ratio of 68.97 to one", "expression": "1 / 1.45", "stated_result": "68.97"}]
+    findings, checked, unchecked = cc.check_calculations(items)
+    assert (checked, unchecked) == (4, 0)
+    assert [f["quote"] for f in findings] == ["removing the margin gives 45%", "a ratio of 68.97 to one"]

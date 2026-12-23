@@ -106,6 +106,7 @@ def _value(node: ast.AST) -> float:
 
 
 _STATED = re.compile(r"-?\d+(?:\.\d+)?")
+_PERCENT = re.compile(r"%|\bper ?cent", re.I)
 
 
 def check_calculations(items: list[dict]) -> tuple[list[dict], int, int]:
@@ -124,7 +125,9 @@ def check_calculations(items: list[dict]) -> tuple[list[dict], int, int]:
         checked += 1
         decimals = len(stated.group(0).partition(".")[2])
         tolerance = 0.5 * 10 ** (-decimals) + 1e-9 * max(1.0, abs(value))
-        if abs(value - float(stated.group(0))) > tolerance:
+        # "68.97 %" is the fraction 0.689655 written as a percentage: compare on the stated scale.
+        percent = _PERCENT.search(f"{item.get('quote', '')} {item.get('stated_result', '')}")
+        if all(abs(v - float(stated.group(0))) > tolerance for v in ((value, value * 100) if percent else (value,))):
             findings.append({"kind": "calculation", "quote": str(item.get("quote", ""))[:300],
                              "detail": (f"The answer gives {stated.group(0)} for: {str(item.get('quote', ''))[:200]!r}. "
                                         f"The expression {str(item.get('expression'))[:160]} gives {value:.6g}.")})
