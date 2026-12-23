@@ -6,6 +6,7 @@ import { columnsLabel, rowsLabel } from "../lib/panelText";
 import type { Uploads } from "../lib/useUploads";
 import { cn, formatBytes } from "../lib/utils";
 import { IconButton, Spinner } from "./ui";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { SNAPSHOT_HINT, snapshotAsOf } from "../lib/sourceSnapshot";
 
 // Every file in the notebook, with its own state. A file that cannot be used says why, in words, and is never dropped.
@@ -24,6 +25,8 @@ export function SourcesPanel({
   onChanged: () => void;
 }) {
   const [busyId, setBusyId] = useState<string | null>(null);
+  // The file the person asked to remove, until they confirm in the console's own dialog.
+  const [removing, setRemoving] = useState<Source | null>(null);
 
   async function change(s: Source, body: { included?: boolean; removed?: boolean }, fallback: string) {
     setBusyId(s.id);
@@ -53,14 +56,25 @@ export function SourcesPanel({
               source={s}
               busy={busyId === s.id}
               onToggle={() => void change(s, { included: !s.included }, "Couldn't change this file.")}
-              onRemove={() => {
-                if (window.confirm(`Remove ${s.name}? Prophet will no longer read this file.`)) {
-                  void change(s, { removed: true }, "Couldn't remove this file.");
-                }
-              }}
+              onRemove={() => setRemoving(s)}
             />
           ))}
         </ul>
+      )}
+
+      {removing && (
+        <ConfirmDialog
+          heading={`Remove ${removing.name}?`}
+          confirmLabel="Remove"
+          onCancel={() => setRemoving(null)}
+          onConfirm={() => {
+            const file = removing;
+            setRemoving(null);
+            void change(file, { removed: true }, "Couldn't remove this file.");
+          }}
+        >
+          Prophet will no longer read this file.
+        </ConfirmDialog>
       )}
 
       {tables.length > 0 && (

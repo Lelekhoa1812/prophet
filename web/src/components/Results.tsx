@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react";
 import { Download, File, FileImage, FileSpreadsheet, FileText } from "lucide-react";
 import { artifactUrl, type ArtifactFile, type ArtifactRun } from "../lib/api";
 import { clipNote, fileVersions, HTML_PREVIEW_LIMIT, previewKind, TEXT_PREVIEW_LIMIT, type PreviewKind } from "../lib/artifactPreview";
 import { focusReturnTarget } from "../lib/modalFocus";
-import { INERT_LINKS_NOTE, inertLinks } from "../lib/previewLinks";
+import { INERT_LINKS_NOTE, previewDocument } from "../lib/previewLinks";
 import { bandLabel, bandSource, capitalise, chartAltText, chartLayout, forecastReading, textWidth } from "../lib/forecastChart";
+import { CSV_HEADINGS, RANGE_NAME, forecastCsv, forecastRows } from "../lib/forecastTable";
 import { formatNumber, shortHash } from "../lib/format";
 import { formatBytes } from "../lib/utils";
 import { Markdown } from "./Markdown";
@@ -25,6 +26,10 @@ function useMeasuredWidth(ref: RefObject<HTMLElement | null>): number {
 
 type Fc = NonNullable<ArtifactRun["forecast"]>;
 
+// The shaded band: the sand tone at 60 per cent over the card. It reaches 3 to 1 against the card in both themes (checked by
+// tests/forecast-table.test.ts). The ember forecast line keeps a dark halo beneath it so it stays visible on the band.
+const bandFill = "fill-sand-1/60";
+
 // The forecast, drawn from the numbers in the run: the series so far in sand, the forecast in ember, and the shaded band
 // between the 10th and 90th percentile of the model's outcomes. It is drawn at the width it has on screen, so its labels
 // keep their size on a phone. The figcaption says in words what the band is and where it came from, so the drawing itself
@@ -32,6 +37,10 @@ type Fc = NonNullable<ArtifactRun["forecast"]>;
 export function ForecastChart({ history, fc }: { history: number[]; fc: Fc }) {
   const box = useRef<HTMLDivElement>(null);
   const width = useMeasuredWidth(box);
+  // The figures as a table beside the chart, and as CSV. The chart itself is hidden from screen readers, so this is the same data.
+  const [showTable, setShowTable] = useState(false);
+  const [copy, setCopy] = useState<"idle" | "done" | "failed">("idle");
+  const tableId = useId();
   const point = fc.point ?? [];
   const lo10 = fc.q10 ?? [];
   const hi90 = fc.q90 ?? [];
@@ -64,6 +73,14 @@ export function ForecastChart({ history, fc }: { history: number[]; fc: Fc }) {
   const source = bandSource(fc.config);
   const bandName = capitalise(bandLabel(fc.config));
   const plotMid = (padT + H - padB) / 2;
+  const rows = forecastRows(point, lo10, hi90, fc.periods ?? null);
+  const copyCsv = () => {
+    if (!navigator.clipboard) return setCopy("failed");
+    navigator.clipboard.writeText(forecastCsv(rows)).then(
+      () => setCopy("done"),
+      () => setCopy("failed"),
+    );
+  };
 
   return (
     <figure className="grid gap-3">
@@ -84,8 +101,9 @@ export function ForecastChart({ history, fc }: { history: number[]; fc: Fc }) {
             Period
           </text>
           {hist.length > 0 && <line x1={x(off)} x2={x(off)} y1={padT} y2={H - padB} className="stroke-sand-2" strokeDasharray="3 4" />}
-          <path d={band} className="fill-ember/20" />
+          <path d={band} className={bandFill} />
           {hist.length > 1 && <path d={path(hist, 0)} className="fill-none stroke-sand-1" strokeWidth="1.75" strokeLinejoin="round" />}
+          <path d={path([...bridge, ...point.slice(0, n)], bridge.length ? off - 1 : off)} className="fill-none stroke-night-0" strokeWidth="5" strokeLinejoin="round" aria-hidden="true" />
           <path d={path([...bridge, ...point.slice(0, n)], bridge.length ? off - 1 : off)} className="fill-none stroke-ember" strokeWidth="2.5" strokeLinejoin="round" />
           <text
             x={flip ? x(off) - 6 : x(off) + (hist.length ? 6 : 0)}
@@ -104,11 +122,61 @@ export function ForecastChart({ history, fc }: { history: number[]; fc: Fc }) {
             <span><span aria-hidden="true" className="mr-1.5 inline-block h-0.5 w-5 bg-sand-1 align-middle" />Your data</span>
           )}
           <span><span aria-hidden="true" className="mr-1.5 inline-block h-0.5 w-5 bg-ember align-middle" />Forecast</span>
-          <span><span aria-hidden="true" className="mr-1.5 inline-block h-2.5 w-5 bg-ember/25 align-middle" />{bandName} (10th to 90th percentile)</span>
+          <span><span aria-hidden="true" className="mr-1.5 inline-block h-2.5 w-5 bg-sand-1/60 align-middle" />{bandName} (10th to 90th percentile)</span>
         </span>
         <span className="text-sand-0">{reading}</span>
         <span className="text-sand-2">Band source: {source}.</span>
       </figcaption>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <button
+          type="button"
+          aria-expanded={showTable}
+          aria-controls={tableId}
+          onClick={() => setShowTable((v) => !v)}
+          className="inline-flex min-h-10 items-center rounded-md border border-sand-2/40 px-3 text-sm text-sand-0 hover:border-ember focus-visible:outline-2 focus-visible:outline-ember"
+        >
+          {showTable ? "Hide the table" : "Show figures as a table"}
+        </button>
+        {showTable && (
+          <button
+            type="button"
+            onClick={copyCsv}
+            className="inline-flex min-h-10 items-center rounded-md px-2 text-sm text-sand-1 underline hover:text-sand-0 focus-visible:outline-2 focus-visible:outline-ember"
+          >
+            {copy === "done" ? "Copied as CSV" : copy === "failed" ? "Couldn't copy. Try again." : "Copy as CSV"}
+          </button>
+        )}
+      </div>
+      {showTable && (
+        <div id={tableId} className="overflow-x-auto">
+          <table className="w-full min-w-[20rem] border-collapse text-caption text-sand-0 tabular-nums">
+            <caption className="pb-2 text-left text-caption text-sand-1">
+              Forecast by period, with the {bandName.toLowerCase()} ({RANGE_NAME}).
+            </caption>
+            <thead>
+              <tr className="border-b border-sand-2/30 text-left text-sand-2">
+                <th scope="col" className="py-1.5 pr-3 font-semibold">{CSV_HEADINGS[0]}</th>
+                <th scope="col" className="py-1.5 px-3 text-right font-semibold">{CSV_HEADINGS[1]}</th>
+                <th scope="col" className="py-1.5 px-3 text-right font-semibold">{CSV_HEADINGS[2]}</th>
+                <th scope="col" className="py-1.5 pl-3 text-right font-semibold">{CSV_HEADINGS[3]}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i} className="border-b border-sand-2/15">
+                  <th scope="row" className="py-1.5 pr-3 text-left font-normal [overflow-wrap:anywhere]">{r.period}</th>
+                  <td className="py-1.5 px-3 text-right">{formatNumber(r.forecast)}</td>
+                  <td className="py-1.5 px-3 text-right">{formatNumber(r.low)}</td>
+                  <td className="py-1.5 pl-3 text-right">{formatNumber(r.high)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <span role="status" className="sr-only">
+        {showTable && copy === "done" ? "Copied as CSV" : showTable && copy === "failed" ? "Couldn't copy the table" : ""}
+      </span>
     </figure>
   );
 }
@@ -125,6 +193,40 @@ const KIND: Record<string, { label: string; Icon: typeof File }> = {
   docx: { label: "Report", Icon: FileText },
   pdf: { label: "PDF report", Icon: FileText },
 };
+
+// An HTML file's preview. The content policy is inside the framed page (lib/previewLinks.ts), so nothing remote loads until the
+// person presses the button; pressing it changes the policy, and the frame reloads with pictures and fonts from https sites.
+function HtmlPreview({ name, text, note }: { name: string; text: string; note: string | null }) {
+  const [remote, setRemote] = useState(false);
+  return (
+    <div className="grid gap-2">
+      {note && <p className="text-caption text-sand-2">{note}</p>}
+      <p className="text-caption text-sand-2">{INERT_LINKS_NOTE}</p>
+      {!remote ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-sand-2/25 bg-night-0/40 p-3">
+          <p className="min-w-0 flex-1 text-caption text-sand-1">
+            Pictures, styles and fonts from other sites are not loaded. They are held back until you load them.
+          </p>
+          <button
+            type="button"
+            onClick={() => setRemote(true)}
+            className="inline-flex min-h-10 items-center rounded-md border border-sand-2/40 px-3 text-sm text-sand-0 hover:border-ember"
+          >
+            Load pictures and fonts
+          </button>
+        </div>
+      ) : (
+        <p className="text-caption text-sand-1">Pictures, styles and fonts from other sites are loaded for this preview.</p>
+      )}
+      <iframe
+        title={`Preview of ${name}`}
+        srcDoc={previewDocument(text, { remote })}
+        sandbox=""
+        className="h-96 w-full rounded-lg border border-sand-2/25 bg-white"
+      />
+    </div>
+  );
+}
 
 // A preview of a Markdown or text file, fetched when it is opened. The text is shown as text; Markdown goes through the
 // console's sanitising renderer, so nothing in the file runs.
@@ -159,19 +261,9 @@ function FilePreview({ runId, file, type }: { runId: string; file: ArtifactFile;
   }
   if (type === "html") {
     // The page is given as its text, in a frame with an empty sandbox: no scripts run, and it has no access to the console or
-    // the person's session. Its links are switched off, so a click cannot load another page inside the frame.
-    return (
-      <div className="grid gap-2">
-        {note && <p className="text-caption text-sand-2">{note}</p>}
-        <p className="text-caption text-sand-2">{INERT_LINKS_NOTE}</p>
-        <iframe
-          title={`Preview of ${file.path.replace(/^out\//, "")}`}
-          srcDoc={inertLinks(state.text)}
-          sandbox=""
-          className="h-96 w-full rounded-lg border border-sand-2/25 bg-white"
-        />
-      </div>
-    );
+    // the person's session. Its links are switched off, so a click cannot load another page inside the frame. Pictures, styles
+    // and fonts from other sites wait for the person to press the button, as the console's own pictures do (Markdown.tsx).
+    return <HtmlPreview name={file.path.replace(/^out\//, "")} text={state.text} note={note} />;
   }
   return (
     <div className="grid gap-2">

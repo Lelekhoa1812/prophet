@@ -22,6 +22,9 @@ import { FollowUps } from "./FollowUps";
 import { CompareRuns } from "./CompareRuns";
 import { notifyDone } from "../lib/notify";
 import { announcementFor } from "../lib/announce";
+import { decideSpeech, type Spoken } from "../lib/liveSpeech";
+import { researchersOf } from "../lib/researchers";
+import { partialHeadline } from "../lib/partialAnswer";
 import { readableStep } from "../lib/format";
 import { BUDGET_SPENT_CAUSE, BUDGET_SPENT_HINT, budgetSpent } from "../lib/budgetChoices";
 import { noteEditable, noteStatusLine } from "../lib/noteStatus";
@@ -29,7 +32,8 @@ import { noteToSave } from "../lib/runNote";
 import { fetchedAsOf } from "../lib/fetchedFile";
 import { snapshotAsOf } from "../lib/sourceSnapshot";
 import { recordedModelOf, type SelectableModel } from "../lib/useModels";
-import { runTimeSentence, useRunTime } from "../lib/useRunTime";
+import { useRunTime } from "../lib/useRunTime";
+import { MEASURED_FALLBACK, runTimeSentence } from "../lib/runTimeEstimate";
 import { costLine } from "../lib/usageCost";
 
 // The provider's own words for a model-service stop, in plain English where the pattern is known. The raw text stays
@@ -45,8 +49,6 @@ function providerHint(detail: string): string | null {
   return hints.length ? `${hints.join(" ")} Continuing later, or choosing another model, usually works.` : null;
 }
 
-// The range measured on the panel runs (API.md), shown until this server has finished three runs of its own.
-const MEASURED_RUN_TIME = "Measured runs took a median of about 9 minutes, and up to about 29 minutes.";
 import { Button, Card, Spinner, buttonVariants } from "./ui";
 
 function StepIcon({ state }: { state: StepView["state"] }) {
@@ -791,20 +793,54 @@ export function Turn({
   const [announce, setAnnounce] = useState("");
   const runTime = useRunTime();
   const forecasts = useStoredForecasts(mission.id, working);
-  const seen = useRef<{ status: string; answered: boolean; writing: boolean } | null>(null);
+  const seen = useRef<{ status: string; answered: boolean; writing: boolean; partial: boolean } | null>(null);
+  // The last thing spoken, by either announcer, so the working line does not repeat it (see the working effect below).
+  const spoken = useRef<Spoken | null>(null);
+  // A partial answer is announced with its first reason. The same line is the heading at the top of the answer.
+  const isPartial = answer?.status === "partial";
+  const partialLine = isPartial ? partialHeadline(reasons) : null;
   useEffect(() => {
     const prev = seen.current;
-    seen.current = { status: mission.status, answered: text !== "", writing: draft !== "" };
+    seen.current = { status: mission.status, answered: text !== "", writing: draft !== "", partial: isPartial };
     const said = announcementFor(prev, {
       status: mission.status,
       answered: text !== "",
       writing: draft !== "",
+      partial: partialLine ? { text: partialLine } : null,
       stoppedKept: answer?.kept === "draft" ? "draft" : answer?.kept === "complete" ? "complete" : null,
     }, isCheckpoint);
     if (!said) return;
     setAnnounce(said.text);
+    spoken.current = { text: said.text, at: Date.now() };
     if (said.notify) notifyDone(said.notify, plainGoal(mission.goal));
   }, [mission.status, text, draft, answer?.kept]);
+
+  // The working line is spoken at most once per change and not within 20 seconds of the last thing spoken, so a run with many
+  // steps is not read out step by step. The main announcer above records what it spoke, so the same moment is not said twice.
+  // "Waiting for your answer" is left to the main announcer, which says it when the question arrives.
+  const activity = working ? currentActivity(mission, tools) : "";
+  const [workingSaid, setWorkingSaid] = useState("");
+  const activityNow = useRef(activity);
+  useEffect(() => {
+    activityNow.current = activity;
+  }, [activity]);
+  useEffect(() => {
+    if (!working) return;
+    let timer: number | undefined;
+    const check = () => {
+      const line = activityNow.current;
+      if (line === "Waiting for your answer") return;
+      const decision = decideSpeech(spoken.current, line, Date.now());
+      if (!decision) return;
+      if ("say" in decision) {
+        spoken.current = { text: decision.say, at: Date.now() };
+        setWorkingSaid(decision.say);
+      } else timer = window.setTimeout(check, decision.wait);
+    };
+    check();
+    return () => window.clearTimeout(timer);
+  }, [activity, working]);
+  const researchers = working ? researchersOf(mission.events) : [];
 
   return (
     <article className="grid gap-5" aria-label="Question and answer">
@@ -873,9 +909,19 @@ export function Turn({
         {working && (
           <div className="flex items-center gap-2.5 text-base text-sand-0">
             <Spinner className="text-ember" />
-            <span role="status">{currentActivity(mission, tools)}</span>
+            <span>{activity}</span>
             <span className="text-sand-2 tabular-nums">{formatDuration(elapsed)}</span>
           </div>
+        )}
+
+        {researchers.length > 0 && (
+          <ul aria-label="Researchers working on this" className="grid gap-1 pl-7 text-caption text-sand-1">
+            {researchers.map((r) => (
+              <li key={r.id} className="[overflow-wrap:anywhere]">
+                <span className="text-sand-0">{r.name}</span>: {r.task}
+              </li>
+            ))}
+          </ul>
         )}
 
         {working && !draft && (
@@ -888,12 +934,15 @@ export function Turn({
             )}
             {mission.budget?.mode === "quick"
               ? "Quick answer: one web search and a short cited reply, usually under a minute."
-              : runTimeSentence(runTime, MEASURED_RUN_TIME)}
+              : runTimeSentence(runTime, MEASURED_FALLBACK)}
           </p>
         )}
 
         <p className="sr-only" aria-live="polite">
           {announce}
+        </p>
+        <p className="sr-only" aria-live="polite">
+          {workingSaid}
         </p>
 
         <Decisions items={mission.answered_questions ?? []} />
@@ -902,29 +951,33 @@ export function Turn({
           <QuestionCard key={mission.questions.map((q) => q.id).join("+")} questions={mission.questions} onAnswered={onAnswered} />
         )}
 
-        {answer?.status === "partial" && (
-          <Card role="status" className="grid gap-2 border-ember/40 p-4">
-            <p className="text-base font-bold text-sand-0">This is a partial answer.</p>
-            <ul aria-label="Why this answer is partial" className="grid gap-2.5">
-              {reasons.map((r) => (
-                <li key={r.code} className="grid gap-1">
-                  <p className="text-caption text-sand-1">{r.user_reason}</p>
-                  {r.checks && r.checks.length > 0 && (
-                    <ul className="grid gap-0.5 pl-4 text-caption text-sand-1 list-disc">
-                      {r.checks.map((c) => (
-                        <li key={c.name}>{c.plain}</li>
-                      ))}
-                    </ul>
-                  )}
-                  {r.figures && r.figures.length > 0 && (
-                    <p className="text-caption text-sand-1 [overflow-wrap:anywhere]">
-                      {r.figures_label ?? "Could not be traced to the results"}: {r.figures.join(", ")}
-                    </p>
-                  )}
-                  <p className="text-caption text-sand-0">Next: {r.next_step}</p>
-                </li>
-              ))}
-            </ul>
+        {/* The reason sits at the top of the answer, in one line; the detail is below it. Not a status region: the announcer
+            above speaks it once, so a screen reader does not hear it twice. */}
+        {isPartial && partialLine && (
+          <Card className="grid gap-2 border-ember/40 p-4">
+            <p className="text-base font-bold text-sand-0 [overflow-wrap:anywhere]">{partialLine}</p>
+            {reasons.length > 0 && (
+              <ul aria-label="Why this answer is partial" className="grid gap-2.5">
+                {reasons.map((r) => (
+                  <li key={r.code} className="grid gap-1">
+                    <p className="text-caption text-sand-1 [overflow-wrap:anywhere]">{r.user_reason}</p>
+                    {r.checks && r.checks.length > 0 && (
+                      <ul className="grid gap-0.5 pl-4 text-caption text-sand-1 list-disc">
+                        {r.checks.map((c) => (
+                          <li key={c.name}>{c.plain}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {r.figures && r.figures.length > 0 && (
+                      <p className="text-caption text-sand-1 [overflow-wrap:anywhere]">
+                        {r.figures_label ?? "Could not be traced to the results"}: {r.figures.join(", ")}
+                      </p>
+                    )}
+                    <p className="text-caption text-sand-0">Next: {r.next_step}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Card>
         )}
 

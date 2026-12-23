@@ -1,10 +1,12 @@
 // The one line a screen reader hears for a change in an answer, and the desktop notification that goes with it. Each moment
 // is announced once, on the change into it. The first view of an answer announces nothing, so opening an old one is quiet.
-export type AnnounceSeen = { status: string; answered: boolean; writing: boolean };
+export type AnnounceSeen = { status: string; answered: boolean; writing: boolean; partial?: boolean };
 export type AnnounceNow = {
   status: string;
   answered: boolean;
   writing: boolean;
+  // Set when the answer is partial: its headline, with the first reason in plain words (lib/partialAnswer.ts).
+  partial?: { text: string } | null;
   // What the person kept when they stopped: "draft" (partial, unchecked), "complete" (checked before the stop), or null.
   stoppedKept: "draft" | "complete" | null;
 };
@@ -29,6 +31,10 @@ export function announcementFor(
     return { text: "Stopped." };
   }
   if (now.writing && !prev.writing) return { text: "Writing the answer." };
+  // A partial answer is not "ready": it is announced as partial, with its first reason, once, on the change into it.
+  if (now.partial && !prev.partial && now.status !== "cancelled") {
+    return { text: now.partial.text, notify: now.partial.text };
+  }
   if ((now.status === "failed" || now.status === "outcome_unknown") && prev.status !== now.status) {
     return { text: "Prophet couldn't finish.", notify: "Prophet couldn't finish" };
   }

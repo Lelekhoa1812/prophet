@@ -378,8 +378,13 @@ function SpanChip({ token, children }: { token: string; children: ReactNode }) {
         <span className="block whitespace-pre-wrap text-caption text-sand-2">{data.after}</span>
       </>
     );
+  // The state of the passage is announced: the live region is always in place, so each change of its text is heard.
+  const said = !open ? "" : failed ? "Couldn't read the cited passage." : loading || !data ? "Reading the cited passage." : "Cited passage shown.";
   return (
     <span className="inline">
+      <span role="status" className="sr-only">
+        {said}
+      </span>
       <button
         type="button"
         onClick={toggle}

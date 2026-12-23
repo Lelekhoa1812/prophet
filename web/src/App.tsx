@@ -39,13 +39,14 @@ import { pollBanner } from "./lib/pollBanner";
 import { followTop } from "./lib/followTop";
 import { localStore, readFrom, sessionStore, writeTo } from "./lib/storage";
 import { draftKey as composerDraftKey } from "./lib/composerDraft";
-import { stopNote } from "./lib/stopNote";
+import { stopNote, stopReply } from "./lib/stopNote";
 import { latestGate } from "./lib/latestRequest";
 import { appendPage } from "./lib/paging";
 import { sendBlockReason } from "./lib/connection";
 
-// Notebooks load in pages of this size; "Show more" loads the next one.
+// Notebooks and quick forecasts load in pages of this size; "Show more" loads the next one.
 const NOTEBOOK_PAGE = 50;
+const MISSION_PAGE = 200;
 
 // One notice slot above the main column. Errors are never swallowed: they land here until dismissed.
 type Notice = { id: number; message: string; tone: "error" | "info"; action?: { label: string; run: () => void }; ttlMs?: number };
@@ -56,6 +57,10 @@ export default function App() {
   // Where the next page of notebooks starts; null when the list is complete (or the API does not page).
   const [notebooksNext, setNotebooksNext] = useState<number | null>(null);
   const [loadingNotebooks, setLoadingNotebooks] = useState(false);
+  // The same for quick forecasts: where the next page starts, null when the list is complete (or the API does not page).
+  const [missionsNext, setMissionsNext] = useState<number | null>(null);
+  const [loadingMissions, setLoadingMissions] = useState(false);
+  const missionCount = useRef(MISSION_PAGE);
   // How many notebooks are shown, so a refresh keeps the pages already loaded.
   const notebookCount = useRef(NOTEBOOK_PAGE);
   // The address carries the place: /n/<id> opens a notebook, /c/<id> a quick forecast.
@@ -170,7 +175,14 @@ export default function App() {
   const refreshList = useCallback(() => {
     const failed = () =>
       setNotice({ id: Date.now(), message: "Couldn't refresh your list. Check the connection and try again.", tone: "error" });
-    api.missions().then(setMissions).catch(failed);
+    api
+      .missionsPage({ limit: Math.max(MISSION_PAGE, missionCount.current), offset: 0 })
+      .then((p) => {
+        missionCount.current = p.items.length;
+        setMissions(p.items);
+        setMissionsNext(p.nextOffset);
+      })
+      .catch(failed);
     api
       .notebooksPage({ limit: Math.max(NOTEBOOK_PAGE, notebookCount.current), offset: 0 })
       .then((p) => {
@@ -180,6 +192,20 @@ export default function App() {
       })
       .catch(failed);
   }, []);
+
+  const showMoreMissions = () => {
+    if (missionsNext === null || loadingMissions) return;
+    setLoadingMissions(true);
+    api
+      .missionsPage({ limit: MISSION_PAGE, offset: missionsNext })
+      .then((p) => {
+        missionCount.current += p.items.length;
+        setMissions((prev) => appendPage(prev, p.items, (m) => m.id));
+        setMissionsNext(p.nextOffset);
+      })
+      .catch(() => showError("Couldn't load more forecasts. Try again."))
+      .finally(() => setLoadingMissions(false));
+  };
 
   const showMoreNotebooks = () => {
     if (notebooksNext === null || loadingNotebooks) return;
@@ -581,7 +607,10 @@ export default function App() {
     setStopping(true);
     try {
       const out = await api.cancel(selectedId);
-      if (out.status === "cancelling") setStopAsked(selectedId);
+      // Whatever the server answers, the person is told: a stop in progress, or that the run had already ended.
+      const reply = stopReply(out.status);
+      if (reply.asked) setStopAsked(selectedId);
+      else setNotice({ id: Date.now(), message: reply.note, tone: "info", ttlMs: 5000 });
     } catch (err) {
       showError(errorMessage(err, "Couldn't stop Prophet. Try again."));
     } finally {
@@ -628,6 +657,9 @@ export default function App() {
       hasMoreNotebooks={notebooksNext !== null}
       loadingMore={loadingNotebooks}
       onShowMoreNotebooks={showMoreNotebooks}
+      hasMoreForecasts={missionsNext !== null}
+      loadingForecasts={loadingMissions}
+      onShowMoreForecasts={showMoreMissions}
     />
   );
 
@@ -764,6 +796,7 @@ export default function App() {
               tools={tools}
               onChanged={refreshList}
               onError={showError}
+              onNotice={(message) => setNotice({ id: Date.now(), message, tone: "info", ttlMs: 5000 })}
               models={catalog.selectable}
               catalogStatus={catalog.status}
               model={model}

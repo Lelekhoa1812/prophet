@@ -338,7 +338,7 @@ export function CommandPalette({
             aria-activedescendant={rows[active] ? `palette-${rows[active].key}` : undefined}
             aria-label="Search notebooks, questions and answers, or type a command"
             placeholder="Search notebooks, questions and answers…"
-            className="h-12 flex-1 bg-transparent text-base text-sand-0 placeholder:text-sand-2 focus:outline-none"
+            className="h-12 flex-1 bg-transparent text-base text-sand-0 placeholder:text-sand-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ember"
           />
           <kbd className="rounded border border-sand-2/30 px-1.5 text-micro text-sand-2">Esc</kbd>
         </div>

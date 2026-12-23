@@ -59,3 +59,15 @@ test("a failure is announced once, with a notification", () => {
 test("a checkpoint is announced on the change into it", () => {
   assert.equal(announcementFor(running, now({ status: "checkpoint" }), isCheckpoint)?.text, "Paused at a checkpoint. Continue or answer now.");
 });
+
+test("a partial answer is announced as partial with its first reason, not as ready", () => {
+  const headline = "Partial answer. The forecast used only 14 months of data.";
+  const said = announcementFor({ ...running, writing: true }, now({ status: "partial", answered: true, partial: { text: headline } }), isCheckpoint);
+  assert.deepEqual(said, { text: headline, notify: headline });
+});
+
+test("a partial answer is announced once, on the change into it", () => {
+  const headline = "Partial answer. Prophet did not record why this answer is partial. Ask again with more detail.";
+  const seen: AnnounceSeen = { status: "partial", answered: true, writing: false, partial: true };
+  assert.equal(announcementFor(seen, now({ status: "partial", answered: true, partial: { text: headline } }), isCheckpoint), null);
+});

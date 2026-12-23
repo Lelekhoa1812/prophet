@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AGENT_STATE, stateOf } from "../src/lib/agentState.ts";
-import { statusInfo } from "../src/lib/utils.ts";
+import { stateOf } from "../src/lib/agentState.ts";
+import { hasStatus, statusInfo } from "../src/lib/utils.ts";
 
 // Every status a sub-agent session can reach: open (store.OPEN_AGENT), a lane's own result (goal.py lane reports),
 // and what store.AGENT_CLOSE copies from the mission when it ends.
@@ -10,8 +10,17 @@ const REACHABLE = ["created", "running", "started", "met", "partial", "not_met",
 
 test("every status a sub-agent can reach has its own plain label, not the raw key", () => {
   for (const s of REACHABLE) {
-    assert.ok(AGENT_STATE[s], `no label for sub-agent status '${s}'`);
+    assert.ok(hasStatus(s), `no label for sub-agent status '${s}'`);
   }
+});
+
+test("a sub-agent and its mission name the same status in the same words, from one shared map", () => {
+  for (const s of REACHABLE) {
+    assert.equal(stateOf(s).label, statusInfo(s).label, `label for '${s}' differs`);
+    assert.equal(stateOf(s).tone, statusInfo(s).tone, `tone for '${s}' differs`);
+  }
+  assert.equal(stateOf("failed").label, statusInfo("failed").label);
+  assert.equal(stateOf("partial").label, statusInfo("partial").label);
 });
 
 test("a lane that ran out of its allowance does not read as the raw word 'Budget'", () => {
