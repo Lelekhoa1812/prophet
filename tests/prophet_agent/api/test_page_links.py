@@ -34,3 +34,12 @@ def test_files_still_come_from_the_bundle_and_other_paths_are_404(client):
     assert client.get("/x/" + "a" * 32).status_code == 404
     assert client.get("/n/bad id").status_code == 404
     assert client.get("/api/nope").status_code == 404
+
+
+def test_a_browser_asks_for_the_page_again_after_an_update_but_keeps_the_named_scripts(client):
+    for path in ("/", "/n/" + "a" * 32):
+        first = client.get(path)
+        assert first.headers["cache-control"] == "no-cache"
+    again = client.get("/", headers={"If-None-Match": client.get("/").headers["etag"]})
+    assert again.status_code == 304 and again.headers["cache-control"] == "no-cache"
+    assert "immutable" in client.get("/assets/app.js").headers["cache-control"]

@@ -1638,11 +1638,16 @@ def create_app(service: MissionService) -> FastAPI:
 
             async def get_response(self, path, scope):
                 try:
-                    return await super().get_response(path, scope)
+                    response = await super().get_response(path, scope)
                 except StarletteHTTPException as exc:
-                    if exc.status_code == 404 and re.fullmatch(r"(n|c)/[A-Za-z0-9_-]{1,64}/?", path):
-                        return await super().get_response("index.html", scope)
-                    raise
+                    if exc.status_code != 404 or not re.fullmatch(r"(n|c)/[A-Za-z0-9_-]{1,64}/?", path):
+                        raise
+                    response = await super().get_response("index.html", scope)
+                # The page names its scripts by version, so a kept copy of it would run the old console after an update. The
+                # browser may keep the copy but asks first; the scripts themselves never change under one name.
+                named = path.startswith("assets/") and response.status_code in (200, 304)
+                response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if named else "no-cache"
+                return response
 
         app.mount("/", _Pages(directory=WEB_DIST, html=True), name="web")
 
