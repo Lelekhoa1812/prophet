@@ -26,6 +26,8 @@ from .device import env_path
 
 LOG_LINES = 400
 ACTIVE = ("queued", "running")
+JOB_DEADLINE_S = 4 * 3600.0   # a job with no end by then is stopped and reported as failed (a silent hang never ends)
+KEEP_FINISHED = 50            # finished job records kept in memory and on disk; the older ones are deleted
 
 
 class Cancelled(Exception):
@@ -46,8 +48,10 @@ class Job:
     finished_at: float | None = None
     error: str | None = None
     result: dict | None = None
+    deadline_s: float | None = None
     _cancel: threading.Event = field(default_factory=threading.Event, repr=False)
     _proc: subprocess.Popen | None = field(default=None, repr=False)
+    _expired: bool = field(default=False, repr=False)
 
     def view(self, log_tail: int = 120) -> dict:
         d = {k: getattr(self, k) for k in ("id", "key", "kind", "title", "status", "progress", "detail", "started_at",
@@ -133,9 +137,15 @@ class JobManager:
 
     def _load_finished(self) -> None:
         try:
-            files = sorted(paths.jobs_dir().glob("*.json"), key=lambda p: p.stat().st_mtime)[-50:]
+            everything = sorted(paths.jobs_dir().glob("*.json"), key=lambda p: p.stat().st_mtime)
         except OSError:
             return
+        for old in everything[:-KEEP_FINISHED]:
+            try:
+                old.unlink(missing_ok=True)
+            except OSError:
+                pass
+        files = everything[-KEEP_FINISHED:]
         for f in files:
             try:
                 d = json.loads(f.read_text())
@@ -147,37 +157,71 @@ class JobManager:
             except (OSError, ValueError, TypeError):
                 continue
 
-    def start(self, key: str, kind: str, title: str, body: Callable[[Job], dict | None]) -> Job:
+    def start(self, key: str, kind: str, title: str, body: Callable[[Job], dict | None], *,
+              deadline_s: float | None = JOB_DEADLINE_S) -> Job:
         with self._lock:
             for job in self._jobs.values():
                 if job.key == key and job.status in ACTIVE:
                     return job                        # already running: the caller watches the same job
-            job = Job(id=uuid.uuid4().hex[:12], key=key, kind=kind, title=title)
+            job = Job(id=uuid.uuid4().hex[:12], key=key, kind=kind, title=title, deadline_s=deadline_s)
             self._jobs[job.id] = job
         threading.Thread(target=self._run, args=(job, body), daemon=True, name=f"job-{key}").start()
         return job
 
+    def _expire(self, job: Job) -> None:
+        """The deadline watchdog: stop the job and its running command. A command that prints nothing cannot end on its
+        own, so this is the only thing that ends it. The job body then raises Cancelled and the job is reported failed."""
+        job._expired = True
+        job.say(f"Deadline reached after {job.deadline_s:.0f} s with no end; stopping the job")
+        job._cancel.set()
+        proc = job._proc
+        if proc is not None:
+            _kill(proc)
+
     def _run(self, job: Job, body: Callable[[Job], dict | None]) -> None:
         job.status = "running"
+        watchdog = None
+        if job.deadline_s:
+            watchdog = threading.Timer(job.deadline_s, self._expire, args=(job,))
+            watchdog.daemon = True
+            watchdog.start()
         try:
             job.result = body(job) or {}
             job.status = "succeeded"
             job.progress = 1.0 if job.progress is not None else None
         except Cancelled:
-            job.status, job.error = "cancelled", "Stopped by you"
-            job.say("Cancelled.")
+            if job._expired:
+                job.status, job.error = "failed", f"Stopped: no end after {job.deadline_s:.0f} s (deadline)"
+            else:
+                job.status, job.error = "cancelled", "Stopped by you"
+                job.say("Cancelled.")
         except Exception as exc:                      # noqa: BLE001 - every failure is shown to the person
             job.status, job.error = "failed", str(exc)[:600] or type(exc).__name__
             job.say(f"Failed: {job.error}")
         finally:
+            if watchdog is not None:
+                watchdog.cancel()
             job.finished_at = time.time()
             self._persist(job)
+            self._prune()
 
     def _persist(self, job: Job) -> None:
         try:
             (paths.jobs_dir() / f"{job.id}.json").write_text(json.dumps(job.view(LOG_LINES)))
         except OSError:
             pass
+
+    def _prune(self) -> None:
+        """Keep the newest KEEP_FINISHED finished jobs in memory and on disk; active jobs are never removed."""
+        with self._lock:
+            finished = sorted((j for j in self._jobs.values() if j.status not in ACTIVE), key=lambda j: j.started_at,
+                              reverse=True)
+            for old in finished[KEEP_FINISHED:]:
+                self._jobs.pop(old.id, None)
+                try:
+                    (paths.jobs_dir() / f"{old.id}.json").unlink(missing_ok=True)
+                except OSError:
+                    pass
 
     def get(self, job_id: str) -> Job | None:
         return self._jobs.get(job_id)

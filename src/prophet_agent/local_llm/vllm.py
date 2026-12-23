@@ -138,7 +138,11 @@ def download(job, repo: str) -> dict:
     last_have, last_move = before, time.monotonic()
     while t.is_alive():
         if job.cancelled:
-            job.say("Stopping; files downloaded so far stay in the cache and resume next time.")
+            # snapshot_download cannot be interrupted from here, so the transfer thread is left to finish on its own. Say so,
+            # rather than implying the download stopped. The model is not registered, and a new Download resumes from disk.
+            job.say("Cancelled here, but the Hugging Face transfer cannot be interrupted from Prophet: it keeps running in "
+                    "the background and writes to the cache until it finishes or fails. The model is not registered. "
+                    "Press Download again to resume from the files on disk.")
             job.check()
         have = _bytes_on_disk(_repo_dir(repo))
         if have > last_have:
