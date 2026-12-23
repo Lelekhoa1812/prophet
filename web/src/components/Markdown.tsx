@@ -10,6 +10,7 @@ import { useTheme } from "../lib/theme";
 import { api, type ResearchSpan } from "../lib/api";
 import { linkSpans, spanFromHref } from "../lib/spanTokens";
 import { copyStatusLabel, shouldLoadSpan, type CopyStatus } from "../lib/markdownState";
+import { imageSource } from "../lib/remoteImage";
 
 // Answers are written as Markdown by the composer. This renders it as a document: bold, italic, links, lists, tables,
 // footnote references, fenced snippets with a copy button, LaTeX maths ($inline$ and $$display$$), and Mermaid
@@ -150,7 +151,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
             () => show("failed"),
           );
         }}
-        className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-sm text-sand-1 transition-colors hover:bg-night-3 hover:text-sand-0"
+        className="inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-sm text-sand-1 transition-colors hover:bg-night-3 hover:text-sand-0 sm:min-h-8"
       >
         {status === "done" ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
         <span>{copyStatusLabel(status)}</span>
@@ -397,7 +398,40 @@ function SpanChip({ token, children }: { token: string; children: ReactNode }) {
   );
 }
 
+// A picture named in the model's output does not load by itself: a web address waits behind a "Load image" button, so
+// the page the model named is not requested until the person asks. This console's own pictures and data: pictures load.
+function MarkdownImage({ src, alt }: { src?: string; alt?: string }) {
+  const [loadRequested, setLoadRequested] = useState(false);
+  const source = imageSource(src ?? "");
+  if (source.kind === "local" || source.kind === "data") {
+    return <img src={source.src} alt={alt ?? ""} loading="lazy" className="max-w-full rounded-md" />;
+  }
+  if (source.kind === "remote") {
+    if (loadRequested) {
+      return <img src={source.src} alt={alt ?? ""} loading="lazy" referrerPolicy="no-referrer" className="max-w-full rounded-md" />;
+    }
+    return (
+      <span className="grid max-w-full gap-1.5 rounded-md border border-sand-2/30 bg-night-1 p-3 text-caption text-sand-1">
+        <span className="[overflow-wrap:anywhere]">
+          Picture from <span className="text-sand-0">{source.host}</span>
+          {alt ? <>: {alt}</> : null}. Not loaded yet.
+        </span>
+        <span className="font-mono text-sand-2 [overflow-wrap:anywhere]">{source.src}</span>
+        <button
+          type="button"
+          onClick={() => setLoadRequested(true)}
+          className="inline-flex min-h-10 w-fit items-center rounded-md border border-sand-2/40 px-3 text-sand-0 hover:border-ember"
+        >
+          Load image
+        </button>
+      </span>
+    );
+  }
+  return <span className="text-sand-1">{alt ? alt : "Picture not shown"}</span>;
+}
+
 const components: Components = {
+  img: MarkdownImage,
   a({ href, children }) {
     const span = spanFromHref(href ?? "");
     if (span) return <SpanChip token={span}>{children}</SpanChip>;

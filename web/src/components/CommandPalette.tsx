@@ -1,6 +1,7 @@
 import { BookOpen, Bookmark, Keyboard, LineChart, ScrollText, MessageSquare, Moon, Plus, Search, Settings } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, auditUrl, type SavedPrompt, type SearchHit } from "../lib/api";
+import { errorMessage } from "../lib/format";
 import { fillPrompt, insertIntoComposer } from "../lib/insert";
 import { toggleTheme } from "../lib/theme";
 import { useModalFocus } from "../lib/useModalFocus";
@@ -46,6 +47,14 @@ export function CommandPalette({
   const [loading, setLoading] = useState(false);
   const [prompts, setPrompts] = useState<SavedPrompt[]>([]);
   const [filling, setFilling] = useState<SavedPrompt | null>(null);
+  // Deleting a saved prompt asks first (it cannot be undone). A failed delete keeps the prompt and says why.
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  // A prompt that is opened or closed starts with no delete question open and no error from an earlier one.
+  useEffect(() => {
+    setConfirmingDelete(false);
+    setDeleteError(null);
+  }, [filling]);
   const [values, setValues] = useState<Record<string, string>>({});
   const input = useRef<HTMLInputElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
@@ -258,18 +267,46 @@ export function CommandPalette({
               <button type="button" onClick={() => setFilling(null)} className="rounded-md px-3 py-1.5 text-caption text-sand-1 hover:bg-night-2">
                 Back
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const gone = filling;
-                  void api.deletePrompt(gone.id).then(() => setPrompts((ps) => ps.filter((x) => x.id !== gone.id)));
-                  setFilling(null);
-                }}
-                className="ml-auto rounded-md px-3 py-1.5 text-caption text-sand-1 hover:bg-bad/15 hover:text-bad"
-              >
-                Delete this prompt
-              </button>
+              {confirmingDelete ? (
+                <span className="ml-auto flex flex-wrap items-center gap-2 text-caption text-sand-1">
+                  <span>Delete “{filling.title}”? It cannot be undone.</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const gone = filling;
+                      setDeleteError(null);
+                      api
+                        .deletePrompt(gone.id)
+                        .then(() => {
+                          setPrompts((ps) => ps.filter((x) => x.id !== gone.id));
+                          setConfirmingDelete(false);
+                          setFilling(null);
+                        })
+                        .catch((err) => setDeleteError(errorMessage(err, "Couldn't delete this prompt. Try again.")));
+                    }}
+                    className="rounded-md bg-bad/20 px-3 py-1.5 font-semibold text-sand-0 hover:bg-bad/30"
+                  >
+                    Yes, delete
+                  </button>
+                  <button type="button" onClick={() => setConfirmingDelete(false)} className="rounded-md px-3 py-1.5 text-sand-1 hover:bg-night-2">
+                    Keep it
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmingDelete(true)}
+                  className="ml-auto min-h-10 rounded-md px-3 py-1.5 text-caption text-sand-1 hover:bg-bad/15 hover:text-bad"
+                >
+                  Delete this prompt
+                </button>
+              )}
             </div>
+            {deleteError && (
+              <p role="alert" className="text-caption text-bad">
+                {deleteError}
+              </p>
+            )}
           </form>
         ) : (
         <>

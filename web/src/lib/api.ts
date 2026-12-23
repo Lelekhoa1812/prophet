@@ -1,5 +1,6 @@
 import type { BudgetChoice } from "./budgetChoices";
 import type { RunCost } from "./usageCost";
+import { nextOffsetOf, pagePath, type PageRequest } from "./paging.ts";
 export type EventRow = { seq: number; kind: string; payload: Record<string, unknown>; ts: number };
 
 export type StepRow = { idx: number; name: string; status: string; output: any };
@@ -254,7 +255,11 @@ export type Notebook = {
 
 // What a notebook may share (A7-12). providers: null means every configured provider may receive its data.
 export type ProviderState = { name: string; label: string; enabled: boolean; ready: boolean };
-export type NotebookSharing = { web_research: boolean; providers: string[] | null; available: ProviderState[] };
+// paid_search: the notebook may use the owner's paid search keys. Off unless the owner turns it on.
+export type NotebookSharing = { web_research: boolean; paid_search: boolean; providers: string[] | null; available: ProviderState[] };
+
+// One page of a paged list: the rows, and where the next page starts (null when this is the last).
+export type Page<T> = { items: T[]; nextOffset: number | null };
 
 export type NotebookRow = {
   id: string;
@@ -507,6 +512,27 @@ export const api = {
   clearData: (confirm: string) => req<{ removed: Record<string, number> }>("/api/settings/clear-data", { method: "POST", body: JSON.stringify({ confirm }) }),
 
   notebooks: () => req<NotebookRow[]>("/api/notebooks"),
+  // A page of notebooks. Works with a paged API (next_offset or X-Next-Offset) and with an unpaged one (no next page).
+  notebooksPage: async (page: PageRequest): Promise<Page<NotebookRow>> => {
+    const res = await fetch(pagePath("/api/notebooks", page), { cache: "no-store", headers: { "Content-Type": "application/json" } });
+    if (!res.ok) {
+      let detail = `${res.status} ${res.statusText}`;
+      try {
+        const body = await res.json();
+        if (typeof body?.detail === "string") detail = body.detail;
+      } catch {
+        /* not JSON: keep the status text */
+      }
+      throw new ApiError(detail, res.status);
+    }
+    const body: unknown = await res.json();
+    const items = Array.isArray(body)
+      ? (body as NotebookRow[])
+      : body && typeof body === "object" && Array.isArray((body as { items?: unknown }).items)
+        ? ((body as { items: NotebookRow[] }).items)
+        : [];
+    return { items, nextOffset: nextOffsetOf(body, res.headers) };
+  },
   createNotebook: (title: string) =>
     req<Notebook>("/api/notebooks", { method: "POST", body: JSON.stringify({ title }) }),
   // With a version from the last poll, an unchanged notebook answers only { unchanged, version } (audit D8).
@@ -523,7 +549,7 @@ export const api = {
     req<NotebookRow>(`/api/notebooks/${nid}`, { method: "PATCH", body: JSON.stringify(body) }),
   deleteNotebook: (nid: string) => req<{ id: string }>(`/api/notebooks/${nid}`, { method: "DELETE" }),
   notebookSharing: (nid: string) => req<NotebookSharing>(`/api/notebooks/${nid}/sharing`),
-  setNotebookSharing: (nid: string, body: { web_research?: boolean; providers?: string[] | null }) =>
+  setNotebookSharing: (nid: string, body: { web_research?: boolean; paid_search?: boolean; providers?: string[] | null }) =>
     req<NotebookSharing>(`/api/notebooks/${nid}/sharing`, { method: "PUT", body: JSON.stringify(body) }),
   patchSource: (notebookId: string, sourceId: string, body: { included?: boolean; removed?: boolean }) =>
     req<Source>(`/api/notebooks/${notebookId}/sources/${sourceId}`, { method: "PATCH", body: JSON.stringify(body) }),

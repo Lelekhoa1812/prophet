@@ -38,6 +38,14 @@ import { isQuickRun } from "./lib/quickRun";
 import { pollBanner } from "./lib/pollBanner";
 import { followTop } from "./lib/followTop";
 import { localStore, readFrom, sessionStore, writeTo } from "./lib/storage";
+import { draftKey as composerDraftKey } from "./lib/composerDraft";
+import { stopNote } from "./lib/stopNote";
+import { latestGate } from "./lib/latestRequest";
+import { appendPage } from "./lib/paging";
+import { sendBlockReason } from "./lib/connection";
+
+// Notebooks load in pages of this size; "Show more" loads the next one.
+const NOTEBOOK_PAGE = 50;
 
 // One notice slot above the main column. Errors are never swallowed: they land here until dismissed.
 type Notice = { id: number; message: string; tone: "error" | "info"; action?: { label: string; run: () => void }; ttlMs?: number };
@@ -45,6 +53,11 @@ type Notice = { id: number; message: string; tone: "error" | "info"; action?: { 
 export default function App() {
   const [missions, setMissions] = useState<MissionRow[]>([]);
   const [notebooks, setNotebooks] = useState<NotebookRow[]>([]);
+  // Where the next page of notebooks starts; null when the list is complete (or the API does not page).
+  const [notebooksNext, setNotebooksNext] = useState<number | null>(null);
+  const [loadingNotebooks, setLoadingNotebooks] = useState(false);
+  // How many notebooks are shown, so a refresh keeps the pages already loaded.
+  const notebookCount = useRef(NOTEBOOK_PAGE);
   // The address carries the place: /n/<id> opens a notebook, /c/<id> a quick forecast.
   const [selectedNotebookId, setSelectedNotebookId] = useState<string | null>(() => {
     const r = parseRoute(window.location.pathname);
@@ -100,6 +113,8 @@ export default function App() {
   const folderInput = useRef<HTMLInputElement>(null);
   const attachSeq = useRef(0);
   const [stopping, setStopping] = useState(false);
+  // The mission the API accepted a stop for while it was still running ("cancelling"). Kept until the run ends.
+  const [stopAsked, setStopAsked] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   // A notice with ttlMs clears itself. Only the notice it was set for is cleared, so a newer one is never removed early.
   const noticeId = notice?.id;
@@ -156,8 +171,29 @@ export default function App() {
     const failed = () =>
       setNotice({ id: Date.now(), message: "Couldn't refresh your list. Check the connection and try again.", tone: "error" });
     api.missions().then(setMissions).catch(failed);
-    api.notebooks().then(setNotebooks).catch(failed);
+    api
+      .notebooksPage({ limit: Math.max(NOTEBOOK_PAGE, notebookCount.current), offset: 0 })
+      .then((p) => {
+        notebookCount.current = p.items.length;
+        setNotebooks(p.items);
+        setNotebooksNext(p.nextOffset);
+      })
+      .catch(failed);
   }, []);
+
+  const showMoreNotebooks = () => {
+    if (notebooksNext === null || loadingNotebooks) return;
+    setLoadingNotebooks(true);
+    api
+      .notebooksPage({ limit: NOTEBOOK_PAGE, offset: notebooksNext })
+      .then((p) => {
+        notebookCount.current += p.items.length;
+        setNotebooks((prev) => appendPage(prev, p.items, (n) => n.id));
+        setNotebooksNext(p.nextOffset);
+      })
+      .catch(() => showError("Couldn't load more notebooks. Try again."))
+      .finally(() => setLoadingNotebooks(false));
+  };
 
   useEffect(() => {
     refreshList();
@@ -208,12 +244,27 @@ export default function App() {
   }, []);
 
   const eventCount = mission?.events.length ?? 0;
+  // The files of one forecast never show under another: they are cleared when the item changes, and a reply that arrives
+  // after the item changed (or after a newer request) is dropped.
+  useEffect(() => {
+    setRuns([]);
+  }, [selectedId]);
   useEffect(() => {
     if (!selectedId) {
       setRuns([]);
       return;
     }
-    api.artifacts(selectedId).then(setRuns).catch(() => setRuns([]));
+    const gate = latestGate();
+    const token = gate.begin();
+    api
+      .artifacts(selectedId)
+      .then((r) => {
+        if (gate.isCurrent(token)) setRuns(r);
+      })
+      .catch(() => {
+        if (gate.isCurrent(token)) setRuns([]);
+      });
+    return () => gate.cancel();
   }, [selectedId, mission?.status, eventCount]);
 
   // Follow the work down the page, unless the person has scrolled up to read. (Notebooks follow their own thread.)
@@ -518,7 +569,8 @@ export default function App() {
     if (!selectedId) return;
     setStopping(true);
     try {
-      await api.cancel(selectedId);
+      const out = await api.cancel(selectedId);
+      if (out.status === "cancelling") setStopAsked(selectedId);
     } catch (err) {
       showError(errorMessage(err, "Couldn't stop Prophet. Try again."));
     } finally {
@@ -536,7 +588,11 @@ export default function App() {
   const waitingOnYou = current?.status === "waiting_user";
   // A file still uploading, or one that failed, is not sent with the question: the send waits, or the person removes or retries it.
   const attachmentBlock = attachmentSendBlock(attachments);
-  const blockedReason = noKeys
+  // Offline, Send is blocked with the reason, and the unsent text stays in the box (kept per item for this session).
+  const offlineReason = sendBlockReason(connection?.tone !== "offline");
+  const blockedReason = offlineReason
+    ? offlineReason
+    : noKeys
     ? "Prophet needs a model key before it can start."
     : waitingOnYou
       ? "Answer the question above to continue."
@@ -558,6 +614,9 @@ export default function App() {
       onPin={(kind, id, pinned) => void pinItem(kind, id, pinned)}
       onArchive={archiveItem}
       onDelete={(kind, id) => void deleteItem(kind, id)}
+      hasMoreNotebooks={notebooksNext !== null}
+      loadingMore={loadingNotebooks}
+      onShowMoreNotebooks={showMoreNotebooks}
     />
   );
 
@@ -689,6 +748,7 @@ export default function App() {
           <main className="min-h-0 flex-1 overflow-hidden">
             <NotebookView
               key={selectedNotebookId}
+              offlineReason={offlineReason}
               notebookId={selectedNotebookId}
               tools={tools}
               onChanged={refreshList}
@@ -755,6 +815,7 @@ export default function App() {
                 </section>
               ) : current ? (
                 <Turn
+                  key={current.id}
                   mission={current}
                   tools={tools}
                   runs={runs}
@@ -810,7 +871,9 @@ export default function App() {
                 </p>
               )}
               <Composer
-                draftKey="quick"
+                key={composerDraftKey({ notebookId: null, missionId: selectedId })}
+                draftKey={composerDraftKey({ notebookId: null, missionId: selectedId })}
+                stopNote={stopNote(stopAsked !== null && stopAsked === selectedId, current?.status ?? "")}
                 suggestQuick={!quickAnswer && readyDatasetIds().length === 0 ? () => setQuickAnswer(true) : undefined}
                 onSend={(text) => (quickAnswer && readyDatasetIds().length === 0 ? startQuick(text) : start(text, readyDatasetIds()))}
                 quick={{

@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type Mission } from "./api";
 import { errorMessage, isGone } from "./format";
+import { pollMs } from "./pollPolicy";
+
+// A hidden tab is not on screen, so it polls less often. Read at each scheduling, so a tab that comes back is current.
+const pageHidden = () => typeof document !== "undefined" && document.hidden;
 
 // What the console has already shown of one mission: the last event seq and the last step index. step stays null until
 // the first full load, so a poll with a null step asks for the whole snapshot.
@@ -61,8 +65,13 @@ export function useMission(id: string | null) {
 
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // One poll chain at a time: a return to the tab during a poll does not start a second chain.
+    let busy = false;
+    let failures = 0;
 
-    const run = async () => {
+    const run = async (): Promise<void> => {
+      if (busy) return;
+      busy = true;
       try {
         const cursor = cursorRef.current;
         const delta = loadedRef.current;
@@ -85,11 +94,12 @@ export function useMission(id: string | null) {
           };
         });
         setError(null);
+        failures = 0;
         const live = snap.status === "created" || snap.status === "running";
         const waiting = snap.status === "waiting_user";
-        // Short while the mission runs, so answer text appears as the model writes it.
-        if (live) timer = setTimeout(run, 300);
-        else if (waiting) timer = setTimeout(run, 4000);
+        // Short while the mission runs, so answer text appears as the model writes it; slower in a hidden tab.
+        if (live) timer = setTimeout(run, pollMs({ base: 300, hiddenBase: 3000, hidden: pageHidden(), failures: 0 }));
+        else if (waiting) timer = setTimeout(run, pollMs({ base: 4000, hiddenBase: 15000, hidden: pageHidden(), failures: 0 }));
       } catch (err) {
         if (cancelled) return;
         if (isGone(err)) {
@@ -97,15 +107,28 @@ export function useMission(id: string | null) {
           setError("This round no longer exists.");
           return;
         }
+        // Each failure waits longer (4 s, 8 s, ... up to 30 s), so a dead API is not hammered.
+        failures += 1;
         setError(errorMessage(err, "Lost contact with the API; retrying"));
-        timer = setTimeout(run, 4000);
+        timer = setTimeout(run, pollMs({ base: 4000, hiddenBase: 4000, hidden: pageHidden(), failures }));
+      } finally {
+        busy = false;
       }
     };
 
+    // Back in the tab: a waiting poll runs now instead of at its slow hidden interval.
+    const onVisible = () => {
+      if (cancelled || pageHidden() || busy) return;
+      clearTimeout(timer);
+      void run();
+    };
+
     void run();
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [id, nonce]);
 

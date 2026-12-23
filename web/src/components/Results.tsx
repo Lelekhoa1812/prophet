@@ -3,6 +3,7 @@ import { Download, File, FileImage, FileSpreadsheet, FileText } from "lucide-rea
 import { artifactUrl, type ArtifactFile, type ArtifactRun } from "../lib/api";
 import { clipNote, fileVersions, HTML_PREVIEW_LIMIT, previewKind, TEXT_PREVIEW_LIMIT, type PreviewKind } from "../lib/artifactPreview";
 import { focusReturnTarget } from "../lib/modalFocus";
+import { INERT_LINKS_NOTE, inertLinks } from "../lib/previewLinks";
 import { bandLabel, bandSource, capitalise, chartAltText, chartLayout, forecastReading, textWidth } from "../lib/forecastChart";
 import { formatNumber, shortHash } from "../lib/format";
 import { formatBytes } from "../lib/utils";
@@ -157,14 +158,15 @@ function FilePreview({ runId, file, type }: { runId: string; file: ArtifactFile;
     return <p className="text-sm text-sand-2">Could not load the preview. Download the file instead.</p>;
   }
   if (type === "html") {
-    // The page is given as its text, in a frame with no sandbox permissions: no scripts run, and it has no access to the
-    // console or the person's session. Its links open inside the frame.
+    // The page is given as its text, in a frame with an empty sandbox: no scripts run, and it has no access to the console or
+    // the person's session. Its links are switched off, so a click cannot load another page inside the frame.
     return (
       <div className="grid gap-2">
         {note && <p className="text-caption text-sand-2">{note}</p>}
+        <p className="text-caption text-sand-2">{INERT_LINKS_NOTE}</p>
         <iframe
           title={`Preview of ${file.path.replace(/^out\//, "")}`}
-          srcDoc={state.text}
+          srcDoc={inertLinks(state.text)}
           sandbox=""
           className="h-96 w-full rounded-lg border border-sand-2/25 bg-white"
         />

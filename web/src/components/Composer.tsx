@@ -21,7 +21,7 @@ import { usePlaybooks } from "../lib/catalog";
 import { mentionExtensions, type EditorHost, type PickOption, type Trigger } from "../lib/mentionEditor";
 import { docFromGoal, goalFromDoc, plainFromDoc } from "../lib/mentions";
 import { composerSubmission } from "../lib/commands";
-import { localStore, readFrom, removeFrom, writeTo } from "../lib/storage";
+import { readFrom, removeFrom, sessionStore, writeTo } from "../lib/storage";
 import { SKILLS, type Skill } from "../lib/skills";
 import { cn } from "../lib/utils";
 import { ActionMenu } from "./ActionMenu";
@@ -80,11 +80,14 @@ export function Composer({
   footer,
   onQueue,
   draftKey,
+  stopNote,
   suggestQuick,
 }: {
-  // Where an unsent message is kept in this browser (per notebook, or one for quick forecasts), so switching away or
-  // reloading does not lose it. Sending or queueing clears it.
+  // The full storage key for the unsent message (see draftKey in lib/composerDraft.ts): one per notebook or per forecast,
+  // kept for this browser session, so switching away and back does not lose it. Sending clears it.
   draftKey?: string;
+  // A line shown under the box while a stop waits for the current step ("Stopping after the current step").
+  stopNote?: string | null;
   // Given when the Quick answer switch is off and a quick answer is possible: a lookup-shaped question gets an offer to
   // switch, under the box. Never switched for the person.
   suggestQuick?: () => void;
@@ -106,8 +109,8 @@ export function Composer({
   const [sug, setSug] = useState<Sug | null>(null);
   const [active, setActive] = useState(0);
   const [dragging, setDragging] = useState(false);
-  const draftStore = draftKey ? `prophet.draft.${draftKey}` : null;
-  const startText = initial || (draftStore ? readFrom(localStore, draftStore) : null) || "";
+  const draftStore = draftKey ?? null;
+  const startText = initial || (draftStore ? readFrom(sessionStore, draftStore) : null) || "";
   const [doc, setDoc] = useState<Parameters<typeof goalFromDoc>[0]>(() => docFromGoal(startText));
   const listId = useId();
   const playbooks = usePlaybooks();
@@ -199,8 +202,8 @@ export function Composer({
   useEffect(() => {
     if (!draftStore) return;
     const t = window.setTimeout(() => {
-      if (draftText) writeTo(localStore, draftStore, draftText);
-      else removeFrom(localStore, draftStore);
+      if (draftText) writeTo(sessionStore, draftStore, draftText);
+      else removeFrom(sessionStore, draftStore);
     }, 250);
     return () => window.clearTimeout(t);
   }, [draftText, draftStore]);
@@ -421,6 +424,8 @@ export function Composer({
         <p className="min-w-0" role={error ? "alert" : undefined}>
           {error ? (
             <span className="text-bad">{error}</span>
+          ) : stopNote ? (
+            <span role="status">{stopNote}</span>
           ) : note ? (
             note
           ) : suggestQuick && !working && looksLikeLookup(shown) ? (

@@ -376,7 +376,7 @@ function JobCard({ job, onCancel }: { job: LocalJob; onCancel: () => void }) {
       {job.error && <p className="text-caption text-bad">{job.error}</p>}
       {job.log.length > 0 && (
         <>
-          <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="inline-flex min-h-8 w-fit items-center gap-1.5 text-caption text-sand-1 hover:text-ember">
+          <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="inline-flex min-h-10 w-fit items-center gap-1.5 text-caption text-sand-1 hover:text-ember sm:min-h-8">
             <ChevronDown aria-hidden="true" className={cn("size-4 transition-transform", open && "rotate-180")} /> Log ({job.log.length} lines)
           </button>
           {open && <pre ref={logRef} className="max-h-60 overflow-auto rounded-md bg-night-0 p-2 font-mono text-micro leading-relaxed text-sand-1">{job.log.join("\n")}</pre>}
@@ -715,7 +715,7 @@ function FitRow({ m, id, runtime, disabled, pending, have, onPick }: {
         </Button>
         )}
       </div>
-      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="inline-flex min-h-8 w-fit items-center gap-1.5 text-micro text-sand-2 hover:text-ember">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="inline-flex min-h-10 w-fit items-center gap-1.5 text-micro text-sand-2 hover:text-ember sm:min-h-8">
         <ChevronDown aria-hidden="true" className={cn("size-3.5 transition-transform", open && "rotate-180")} /> Why this score
       </button>
       {open && (

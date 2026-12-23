@@ -160,7 +160,7 @@ function FileGroups({ groups }: { groups: FileGroup[] }) {
                   href={f.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex min-h-8 items-center gap-2 rounded-md px-1.5 text-caption text-sand-0 hover:bg-night-2"
+                  className="flex min-h-10 items-center gap-2 rounded-md px-1.5 text-caption text-sand-0 hover:bg-night-2 sm:min-h-8"
                   title={f.name}
                 >
                   {fileIcon(f)}

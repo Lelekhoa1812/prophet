@@ -29,6 +29,7 @@ import { cn, formatBytes } from "../lib/utils";
 import { BudgetEditor } from "./BudgetEditor";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { LocalProviderPanel } from "./LocalProviderPanel";
+import { NotificationsSection } from "./NotificationsSection";
 import { StrataPanel } from "./StrataPanel";
 import { ThemeToggle } from "./ThemeToggle";
 import { Button, Card, IconButton, Spinner } from "./ui";
@@ -193,6 +194,9 @@ export function SettingsModal({ open, onClose, onDataChanged }: { open: boolean;
                   description="Delivered forecasts, scored against what was published after they were made.">
                   <TrackRecordSection />
                 </CollapsibleSection>
+              </ErrorBoundary>
+              <ErrorBoundary label="Notifications">
+                <NotificationsSection />
               </ErrorBoundary>
               <ErrorBoundary label="Data">
                 <DataSection view={view} onCleared={() => { void load(); onDataChanged(); }} />

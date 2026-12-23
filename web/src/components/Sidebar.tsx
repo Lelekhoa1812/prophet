@@ -8,6 +8,7 @@ import { cn, isWorking, statusInfo } from "../lib/utils";
 import { NeedsYou } from "./NeedsYou";
 import { ActionMenu, type MenuItem } from "./ActionMenu";
 import { Button, IconButton, StatusBadge } from "./ui";
+import { filterByTitle } from "../lib/notebookFilter";
 
 export type ItemKind = "notebook" | "forecast";
 
@@ -26,7 +27,14 @@ export function Sidebar({
   onPin,
   onArchive,
   onDelete,
+  hasMoreNotebooks = false,
+  loadingMore = false,
+  onShowMoreNotebooks,
 }: {
+  // More notebooks are on the server: "Show more" appears and loads the next page.
+  hasMoreNotebooks?: boolean;
+  loadingMore?: boolean;
+  onShowMoreNotebooks?: () => void;
   notebooks: NotebookRow[];
   missions: MissionRow[];
   selectedNotebookId: string | null;
@@ -42,6 +50,7 @@ export function Sidebar({
 }) {
   const [query, setQuery] = useState("");
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [notebookQuery, setNotebookQuery] = useState("");
   const [confirming, setConfirming] = useState<{ kind: ItemKind; id: string; title: string } | null>(null);
   // The sidebar renders twice (desktop column and mobile drawer), so each copy gets its own id prefix.
   const uid = useId();
@@ -54,10 +63,11 @@ export function Sidebar({
     return q ? missions.filter((m) => plainGoal(m.title || m.goal).toLowerCase().includes(q)) : missions;
   }, [missions, query]);
 
-  const pinnedNotebooks = notebooks.filter((n) => n.pinned);
+  const shownNotebooks = useMemo(() => filterByTitle(notebooks, notebookQuery), [notebooks, notebookQuery]);
+  const pinnedNotebooks = shownNotebooks.filter((n) => n.pinned);
   const pinnedForecasts = shown.filter((m) => m.pinned);
   const hasPinned = pinnedNotebooks.length + pinnedForecasts.length > 0;
-  const plainNotebooks = notebooks.filter((n) => !n.pinned);
+  const plainNotebooks = shownNotebooks.filter((n) => !n.pinned);
   const plainForecasts = shown.filter((m) => !m.pinned);
 
   const menuFor = (kind: ItemKind, id: string, pinned: boolean, title: string): MenuItem[] => [
@@ -163,10 +173,36 @@ export function Sidebar({
           <h2 id={notebooksId} className="px-2 pb-1 text-caption font-semibold text-sand-2">
             Notebooks
           </h2>
+          {(notebooks.length > 4 || notebookQuery !== "") && (
+            <label className="relative mb-1 block">
+              <span className="sr-only">Search your notebooks</span>
+              <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-sand-2" />
+              <input
+                type="search"
+                value={notebookQuery}
+                onChange={(e) => setNotebookQuery(e.target.value)}
+                placeholder="Search"
+                className="min-h-10 w-full rounded-lg border border-sand-2/30 bg-night-0/50 pr-3 pl-9 text-base text-sand-0 placeholder:text-sand-2 focus:border-ember focus:outline-none"
+              />
+            </label>
+          )}
           {notebooks.length === 0 && (
             <p className="px-2 text-caption text-sand-2">Add spreadsheets and ask questions about them. Notebooks keep your files.</p>
           )}
+          {notebooks.length > 0 && shownNotebooks.length === 0 && (
+            <p className="px-2 text-caption text-sand-2">No notebooks match “{notebookQuery}”.</p>
+          )}
           <ul className="grid gap-1">{plainNotebooks.map((n) => <li key={n.id}>{renderNotebook(n)}</li>)}</ul>
+          {hasMoreNotebooks && onShowMoreNotebooks && (
+            <button
+              type="button"
+              onClick={onShowMoreNotebooks}
+              disabled={loadingMore}
+              className="min-h-10 w-full rounded-lg px-2 text-left text-caption text-sand-1 hover:bg-night-2 hover:text-sand-0 disabled:opacity-60"
+            >
+              {loadingMore ? "Loading…" : "Show more notebooks"}
+            </button>
+          )}
         </section>
 
         <section className="grid gap-1" aria-labelledby={forecastsId}>
@@ -348,7 +384,7 @@ function ConfirmDelete({
           <h3 id={heading} className="text-base font-semibold text-sand-0">
             Delete {kind === "notebook" ? "this notebook" : "this forecast"}?
           </h3>
-          <IconButton label="Close" icon={<X aria-hidden="true" className="size-4" />} onClick={onCancel} className="size-8" />
+          <IconButton label="Close" icon={<X aria-hidden="true" className="size-4" />} onClick={onCancel} className="size-10 sm:size-8" />
         </div>
         <p className="text-caption text-sand-1">
           “{title}” and its {kind === "notebook" ? "files and questions" : "results"} will be removed. This cannot be undone.

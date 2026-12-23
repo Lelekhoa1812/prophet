@@ -15,3 +15,8 @@ export function connectionNotice(wasOnline: boolean, online: boolean): Connectio
 
 // How long the "Back online." line stays before it clears. The offline line stays until the connection returns.
 export const RESTORED_HOLD_MS = 4000;
+
+// The reason Send is blocked while the browser is offline, or null. The draft stays in the box, so the reason says so.
+export function sendBlockReason(online: boolean): string | null {
+  return online ? null : "You're offline. Your message is kept here until you reconnect.";
+}

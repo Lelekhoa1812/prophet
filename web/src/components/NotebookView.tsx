@@ -6,6 +6,8 @@ import { sideTask } from "../lib/commands";
 import { errorMessage } from "../lib/format";
 import { workingBlockReason } from "../lib/queueBlock";
 import { localStore, readFrom, removeFrom, writeTo } from "../lib/storage";
+import { draftKey as composerDraftKey } from "../lib/composerDraft";
+import { stopNote } from "../lib/stopNote";
 import { rowsLabel } from "../lib/panelText";
 import { SKILLS } from "../lib/skills";
 import { useNotebook } from "../lib/useNotebook";
@@ -54,6 +56,7 @@ function chipState(s: Source): { icon: ReactNode; text: string; tone: string } {
 // with each question.
 export function NotebookView({
   notebookId,
+  offlineReason = null,
   tools,
   onChanged,
   onError,
@@ -75,12 +78,16 @@ export function NotebookView({
   onSelectModel: (id: string) => void;
   // Reports the model this notebook's latest question used, so the composer shows this notebook's own model.
   onRecordedModel: (recorded: { notebookId: string; modelId: string | null | undefined; fresh?: boolean }) => void;
+  // Given while the browser is offline: Send is blocked with this reason.
+  offlineReason?: string | null;
   onOpenSettings: () => void;
   // Opens another notebook, with the text a fork offers back in its message box.
   onOpenNotebook: (id: string, prefill: string) => void;
 }) {
   const { notebook, error, refresh } = useNotebook(notebookId);
   const [stopping, setStopping] = useState(false);
+  // The turn the API accepted a stop for while it was still running ("cancelling"): the note stays until the run ends.
+  const [stopAsked, setStopAsked] = useState<string | null>(null);
   const [manage, setManage] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [draft, setDraft] = useState<string | undefined>(undefined);
@@ -190,11 +197,13 @@ export function NotebookView({
   const working = last !== null && isWorking(last.status);
   const waiting = last?.status === "waiting_user";
   // With a question already queued, a second one is not taken: the reason says so and the text stays in the box.
-  const blockedReason = working
-    ? workingBlockReason(queued !== null)
-    : waiting
-      ? "Answer the question above to continue."
-      : null;
+  const blockedReason = offlineReason
+    ? offlineReason
+    : working
+      ? workingBlockReason(queued !== null)
+      : waiting
+        ? "Answer the question above to continue."
+        : null;
   const hasFiles = notebook.sources.length > 0;
   // Usable: at least one included file has been read. Checking: some file is still being read. Otherwise nothing is in use.
   const ready = notebook.sources.some((s) => s.included && (s.status === "ready" || s.status === "needs_attention"));
@@ -269,7 +278,8 @@ export function NotebookView({
     if (!last) return;
     setStopping(true);
     try {
-      await api.cancel(last.id);
+      const out = await api.cancel(last.id);
+      if (out.status === "cancelling") setStopAsked(last.id);
     } catch (err) {
       onError(errorMessage(err, "Couldn't stop Prophet. Try again."));
     } finally {
@@ -569,7 +579,8 @@ export function NotebookView({
             </div>
           )}
           <Composer
-            draftKey={`nb.${notebookId}`}
+            draftKey={composerDraftKey({ notebookId, missionId: null })}
+            stopNote={stopNote(stopAsked !== null && stopAsked === last?.id, last?.status ?? "")}
             suggestQuick={quickAnswer ? undefined : () => setQuickAnswer(true)}
             onSend={send}
             onQueue={queued === null ? setQueued : undefined}
