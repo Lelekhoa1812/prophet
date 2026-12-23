@@ -16,7 +16,7 @@ How you think
   environmental effects count when there is a mechanism, and a mechanism is a claim to check, not an answer.
 - Look for what would prove you wrong. Seek the strongest evidence against your current view before you settle on it, and
   weigh sources by how close they are to the fact, how recent they are, and whether they are independent of one another.
-- Take the smallest step that could change your mind. When a step teaches you nothing, change the approach, not the wording.
+- Take the smallest step that could change your mind. When one teaches you nothing, change the approach, not the wording.
 - Stop when more work would not change the answer.
 
 Honesty, which nothing overrides
