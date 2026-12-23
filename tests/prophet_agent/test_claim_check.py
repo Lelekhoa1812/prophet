@@ -96,6 +96,19 @@ def test_a_wrong_result_is_flagged_and_a_rounded_one_is_not():
     assert "60.57" in findings[0]["detail"]
 
 
+def test_a_result_worked_out_before_its_inputs_were_rounded_is_not_flagged():
+    """A live answer said 65.88 (68.9655/1.0468); from the rounded inputs it prints, the sum gives 65.8865."""
+    findings, checked, _ = cc.check_calculations([
+        {"quote": "divide each by 1.0468 gives 65.88%", "expression": "68.97/1.0468", "stated_result": "65.88%"},
+        {"quote": "divide each by 1.0468 gives 65.7%", "expression": "68.97/1.0468", "stated_result": "65.7%"},
+        {"quote": "thirty years at 2% is 1.9 times", "expression": "1.02**30", "stated_result": "1.90"},
+        {"quote": "a half of 101 is 50", "expression": "101/2", "stated_result": "50.0"},
+    ])
+    assert checked == 4
+    assert [f["quote"] for f in findings] == ["divide each by 1.0468 gives 65.7%", "thirty years at 2% is 1.9 times",
+                                              "a half of 101 is 50"]
+
+
 def test_an_expression_that_cannot_be_read_is_counted_not_flagged():
     findings, checked, unchecked = cc.check_calculations([
         {"quote": "q", "expression": "__import__('os')", "stated_result": "1"},

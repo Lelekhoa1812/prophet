@@ -113,6 +113,23 @@ def _value(node: ast.AST) -> float:
     return out
 
 
+_DECIMAL = re.compile(r"\d+\.(\d+)")
+MAX_INPUT_SLACK = 0.005         # rounded inputs may explain at most this share of a result
+
+
+def _input_slack(expression: str, value: float) -> float:
+    """How far the result can move because the decimals in the expression were themselves rounded before they were printed.
+    Whole numbers count as exact. Capped, so a long compounding sum does not excuse a wrong result."""
+    slack = 0.0
+    for m in _DECIMAL.finditer(expression):
+        nudged = float(m.group(0)) + 0.5 * 10 ** -len(m.group(1))
+        try:
+            slack += abs(safe_eval(f"{expression[:m.start()]}{nudged:.12f}{expression[m.end():]}") - value)
+        except ValueError:          # the nudged expression grew too long or left the domain: allow nothing for this input
+            continue
+    return min(slack, MAX_INPUT_SLACK * abs(value))
+
+
 _STATED = re.compile(r"-?\d+(?:\.\d+)?")
 _PERCENT = re.compile(r"%|\bper ?cent", re.I)
 
@@ -132,10 +149,11 @@ def check_calculations(items: list[dict]) -> tuple[list[dict], int, int]:
             continue
         checked += 1
         decimals = len(stated.group(0).partition(".")[2])
-        tolerance = 0.5 * 10 ** (-decimals) + 1e-9 * max(1.0, abs(value))
+        rounding = 0.5 * 10 ** (-decimals) + 1e-9 * max(1.0, abs(value))
+        slack = _input_slack(str(item.get("expression")), value)
         # "68.97 %" is the fraction 0.689655 written as a percentage: compare on the stated scale.
         percent = _PERCENT.search(f"{item.get('quote', '')} {item.get('stated_result', '')}")
-        if all(abs(v - float(stated.group(0))) > tolerance for v in ((value, value * 100) if percent else (value,))):
+        if all(abs(value * k - float(stated.group(0))) > rounding + slack * k for k in ((1, 100) if percent else (1,))):
             findings.append({"kind": "calculation", "quote": str(item.get("quote", ""))[:300],
                              "detail": (f"The answer gives {stated.group(0)} for: {str(item.get('quote', ''))[:200]!r}. "
                                         f"The expression {str(item.get('expression'))[:160]} gives {value:.6g}.")})
