@@ -20,6 +20,7 @@ Three settings are read from the environment that starts the server (the shell o
 | `PROPHET_ALLOWED_ORIGINS` | empty | extra browser origins allowed to write, comma separated (see [Browser writes](#browser-writes)) |
 | `PROPHET_MAX_RUNNING` | `6` | missions that may run at once (see [Running-mission limit](#running-mission-limit)) |
 | `PROPHET_CONSOLE_DEV` | unset | `1` accepts browser writes from the Vite dev server on port 5173 (see [Browser writes](#browser-writes)); any other value does not |
+| `PROPHET_SCORECARD_REFRESH` | on | `0` stops the daily read of published figures that scores past forecasts |
 
 ## The idea in one minute
 
@@ -328,6 +329,16 @@ starting a mission or a notebook turn.
 
 - `GET /api/search?q=&limit=` finds quick forecasts, notebooks and questions whose title, question, answer or instructions contain every word of `q`. `q` is at most 200 characters; `limit` is 1 to 100. Temporary chats are not searched.
 - Notes, feedback, flags and prompts check the type of each field before anything is written. A text field must be a string, and `used` must be `true` or `false`. A wrong type is `422`, not coerced (`"false"` is not `false`).
+
+## Impact map, scorecard and forecast watches
+
+| Call | What it does |
+|---|---|
+| `GET /api/missions/{id}/impact-map` | The factors the run recorded: route to the outcome, direction, size, basis, confidence and source, with any measure given two values. `empty: true` when none were recorded |
+| `GET /api/scorecard` | Past forecasts scored against the published figures and a "no change" guess, as the daily refresh last wrote them, with the state of that refresh |
+| `GET /api/forecast-watches` | Each watched forecast: `waiting`, `inside`, `outside` or `unavailable`, with a message and the next date |
+| `POST /api/forecast-watches` `{"mission_id", "step"}` | Watch a stored forecast (`step` from `GET /api/missions/{id}/forecasts`). Watching it again returns the same watch |
+| `DELETE /api/forecast-watches/{watch_id}` | Stop watching |
 
 ## Settings, usage and export
 

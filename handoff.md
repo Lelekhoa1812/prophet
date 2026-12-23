@@ -61,6 +61,24 @@ _Replaces the handoff of 2026-12-20 (`git show 59596692:handoff.md`)._
 - Retention: saved pages are kept by default (they back claim checks of past answers). Finished job records beyond 50 are pruned.
   A provider wait over 6 hours now ends.
 
+**Second audit (2026-12-23, owner: all four features; labelled judgement allowed; port 5173 only in console dev mode; keep all detail)**
+- **Forecast scorecard.** Every delivered forecast is recorded with the download it came from, proved by comparing its history with each
+  downloaded table (`runtime/source_match.py`). The API re-reads those sources once a day (`runtime/scorecard_refresh.py`,
+  `PROPHET_SCORECARD_REFRESH=0` turns it off) and scores each step against "no change". Settings, Track record.
+- **Forecast watch.** A saved forecast can be watched; it is compared with the figures the daily refresh fetched. Settings lists them.
+- **Impact map.** The lead records each factor's route, direction, size, basis and confidence with `driver_map`; the console, Word and PDF
+  show it, with any measure given two values. `GET /api/missions/{id}/impact-map`.
+- **Clearer answers.** The first failed check is the headline of a partial answer; figures as a table and CSV with the quarter or month in
+  words; a table citation marks the cited figure; run times come from this computer's own finished runs, partial ones included.
+- **Figures.** A figure said to be Prophet's own judgement passes; an unmarked one with no source still blocks. A date's month and an HTTP code
+  are not figures. A number the sandbox computed counts although the code once typed it: only its echo is left out.
+- **Claim check (`checker.v2`)** also works out whether what the answer says a number means follows from it, reads the newest evidence, never
+  reads the lead's own drafts as evidence, and names a percentage credited to a source that nothing gathered shows. Advice to the judge.
+- **Model connection.** All allowed keys of the 550B are tried before it is rested, for two minutes. A cut answer can still finish.
+- **API.** Port 5173 may write only with `PROPHET_CONSOLE_DEV=1`. The `tool_calls_by_mission` index took 2.7 s to build on a copy of the
+  owner's 1 GB database. Nothing is trimmed; Settings shows the database size.
+- `planner.v47` (still under 12,000 characters).
+
 ## 3. Measured results
 - **Sixteen goals, old against new, one run each.** The old pipeline completed 1 of 16. The new one completed 12; four ended partial
   (electric car share, tennis, Bitcoin, gold), each held back for figures or evidence it could not show.
@@ -100,7 +118,9 @@ _Replaces the handoff of 2026-12-20 (`git show 59596692:handoff.md`)._
 - Prompts and schemas change what the 550B does in ways tests do not show. Replay a stored step against the live model before and after.
 
 ## 6. Open
-- **Arithmetic in the model's own reasoning** is not checked: only that its figures can be traced (tennis, margin removal).
+- **Scorecard:** two steps scored so far (gold, Australian unemployment), both worse than "no change"; far too few to judge. The 1,164 rows from
+  before this round carry no source, so only the five panel readers score them. Premier League forecasts are not recorded, and probabilities
+  get no Brier score. A series spliced from several downloads cannot be matched to one source.
 - **Judge on public debt:** on an earlier run it met an answer with no driver analysis twice, although its instructions say a missing
   source does not excuse that. Not seen on the rerun; not changed.
 - **Figure check:** a number counts as supported when it appears anywhere in the research, so "100,000" passed because an unrelated
@@ -118,7 +138,7 @@ _Replaces the handoff of 2026-12-20 (`git show 59596692:handoff.md`)._
 - **Forecast quarter labels (corrected):** an earlier version of this note said the new code mislabelled the inflation quarters. It did not:
   its March and June 2027 ranges matched a forecast a researcher ran. The range check compared them with the lead's annual forecast and held
   the answer back. A range from a newer researcher forecast is now a note, an invented one still blocks, each step of a quarterly forecast is
-  named in words, and the judge is told the last quarter with data. The answer did call the 10 to 90% range a "70% PI"; that is open.
+  named in words, and the judge is told the last quarter with data. Every forecast table now says its range is 80%.
 - Keyword rules that remain only add hints: `EXTERNAL_GOAL`, `FILES_GOAL`, `detect_family`, `DIRECT`, `TOPICS`. The horizon pattern gates only the
   horizon-length check.
 - The ABS catalogue cannot search a dataset over 67 MB (`ABS/BA_SA2`).
