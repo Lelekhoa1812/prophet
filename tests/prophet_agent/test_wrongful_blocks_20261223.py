@@ -50,3 +50,23 @@ def test_a_server_status_is_not_a_figure_and_a_count_of_errors_is():
 
 def test_the_forecast_table_names_its_range():
     assert "80% range" in report_tool._table(FC)["range"]
+
+
+def _run(code, stdout):
+    return {"kind": "tool", "tool": "sandbox_python", "args": {"code": code}, "result": {"stdout": stdout}}
+
+
+def test_a_number_once_typed_in_code_still_counts_when_a_later_run_computes_it():
+    """Audit 2, 2026-12-23: "target band 2.5" typed in a chart title blanked every later 2.5 the sandbox computed."""
+    from prophet_agent.runtime import grounding
+    hist = [_run('plt.title("Target band 2.5 to 3.1")\nprint("saved")', "saved"),
+            _run("print(res)", "mean absolute error 2.5\nforecast 3.1 for the March quarter")]
+    seen = " ".join(grounding._observed(hist))
+    assert "2.5" in seen and "3.1" in seen
+
+
+def test_a_typed_number_echoed_with_its_own_words_is_still_not_evidence():
+    from prophet_agent.runtime import grounding
+    code = 'L.add("seasonal strength 0.34; outliers 1.7% of points")\nprint(L)\nprint("0.88")'
+    seen = " ".join(grounding._observed([_run(code, "- seasonal strength 0.34; outliers 1.7% of points\n0.88\nscale 1.7 measured")]))
+    assert "0.34" not in seen and "0.88" not in seen and "scale 1.7 measured" in seen and "outliers 1.7" not in seen

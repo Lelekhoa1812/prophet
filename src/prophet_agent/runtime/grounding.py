@@ -368,13 +368,43 @@ def _figures_in_text(text: str) -> list[str]:
     return re.findall(r"(?<![\w.])\d+(?:,\d{3})*(?:\.\d+)?(?![\w.]*\d)", text or "")
 
 
+def _typed_echoes(history: list, typed: set[str]) -> dict[str, set[tuple[str, str]]]:
+    """For each typed number, the few characters on either side of it in the literals that hold it.
+
+    Motivation: a number typed once, in a chart title, was blanked from every later sandbox output, so the same value computed
+    afterwards no longer supported the answer (audit, 2026-12-23). Logic: an echo carries the literal's own words beside the
+    number; a computed value stands beside other words. A literal that is only the number has no words, and is always an echo."""
+    out: dict[str, set[tuple[str, str]]] = {}
+    for h in _flat(history) if typed else []:
+        code = (h.get("args") or {}).get("code") if h.get("tool") == "sandbox_python" else None
+        for text in _string_literals(code) if isinstance(code, str) else []:
+            for m in _any_of(typed).finditer(text):
+                before = re.split(r"[\n\r\t\"\\]", text[:m.start()])[-1][-10:]
+                after = re.split(r"[\n\r\t\"\\]", text[m.end():])[0][:10]
+                out.setdefault(m.group(0), set()).add((before, after))
+    return out
+
+
+def _any_of(numbers: set[str]) -> re.Pattern:
+    return re.compile(r"(?<![\w.])(?:" + "|".join(re.escape(t) for t in sorted(numbers, key=len, reverse=True)) + r")(?![\w]|\.\d)")
+
+
+def _without_echoes(text: str, echoes: dict[str, set[tuple[str, str]]]) -> str:
+    """Sandbox output with a typed number blanked where it stands beside the words it was typed with."""
+    if not echoes:
+        return text
+
+    def blank(m: re.Match) -> str:
+        echoed = any(text.endswith(b, 0, m.start()) and text.startswith(a, m.end()) for b, a in echoes[m.group(0)])
+        return " " if echoed else m.group(0)
+    return _any_of(set(echoes)).sub(blank, text)
+
+
 def _scrubbed(text: str, typed: set[str] | None) -> str:
-    """Evidence text with the model's typed numbers blanked, when the result is sandbox output that may echo them."""
+    """Text with the given numbers blanked wherever they stand."""
     if not typed:
         return text
-    pattern = re.compile(r"(?<![\w.])(?:" + "|".join(re.escape(t) for t in sorted(typed, key=len, reverse=True))
-                         + r")(?![\w]|\.\d)")
-    return pattern.sub(" ", text)
+    return _any_of(typed).sub(" ", text)
 
 
 # Tools whose results repeat the lead's own arguments (a driver record, a scenario's evidence, a note). Audit 2026-12-09
@@ -436,7 +466,7 @@ def _observed(history: list):
     rationale, the planner's words and a sub-agent's written answer are never yielded: the written answer is a claim
     made by the model, so a figure in it is checked against tool results, not accepted because the model wrote it
     (audit 2026-11-22, item 1)."""
-    typed = _typed_numbers(history)
+    typed = _typed_echoes(history, _typed_numbers(history))
     # A forecast result a later call of the same tool replaced does not ground a figure: the audit of round 20261128-173823
     # found AURATE's answer quoting a superseded scenario path (4.63% start, 6.0% end) beside the re-run series' 4.85%.
     from prophet_agent.runtime.goal import superseded_by      # here, not at import: goal imports this module
@@ -453,12 +483,12 @@ def _observed(history: list):
             yield from _handed_over(h.get("full", h.get("result")))
             continue
         if kind == "tool" and "result" in h:
-            scrub = typed if h.get("tool") == "sandbox_python" else None
+            scrub = typed if h.get("tool") == "sandbox_python" else {}
             echo = h.get("tool") in _ECHO_TOOLS
             args = h.get("args") if isinstance(h.get("args"), dict) else {}
-            yield _scrubbed(_as_text(_echo_free(h["result"], args) if echo else h["result"]), scrub)
+            yield _without_echoes(_as_text(_echo_free(h["result"], args) if echo else h["result"]), scrub)
             if "full" in h:              # what the tool really returned, before its summary cut it (round 4, live panels)
-                yield _scrubbed(_as_text(_echo_free(h["full"], args) if echo else h["full"]), scrub)
+                yield _without_echoes(_as_text(_echo_free(h["full"], args) if echo else h["full"]), scrub)
         elif kind == "tool" and h.get("tool") == "scenario_forecast" and isinstance(h.get("error"), str):
             # A cap refusal prints the probabilities that fit (computed by code); the lead that sends them quotes them. The
             # lead's own text inside the refusal (scenario names, evidence) is taken out first.
