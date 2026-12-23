@@ -43,11 +43,12 @@ DEFAULT_CHAIN: tuple[str, ...] = NIM_DEFAULT_CHAIN
 PROBE_MODEL = "poolside/laguna-xs-2.1"       # NIM.md §8: fastest, cheapest key probe
 _NIM = PROVIDERS["nim"]
 
-MAX_DISPATCH = 7                  # per logical call (NIM.md §4.2)
+MAX_DISPATCH = 7                  # per logical call and pass (NIM.md §4.2); past it, each model gets one first try (finding 2)
 MAX_KEYS_PER_MODEL = 3
 MAX_RESHAPES = 2                  # schema reshapes per model before demotion
 UNEXPLAINED_BEFORE_PLAIN_JSON = 2  # server errors with no cause on strict decoding before the call asks in plain JSON mode
-DEGRADED_S = 600.0                # a schema that only works in plain JSON mode skips strict decoding this long (per client)
+DEGRADED_S = 600.0                # a schema that only works in plain JSON mode for one model skips strict decoding this long
+HUNG_DEMOTE_S = 300.0             # a model with no reply limit that hangs on two keys in one call goes last this long (finding 3)
 VENDOR_NOTE_CHARS = 80            # how much of a 5xx's own message goes into the failure reason a person reads
 PER_MINUTE = 30                   # client-side pacing per key; free tier is about 40 rpm (NIM.md §4.3)
 DEMOTE_S = 120.0                  # model demotion, process-wide (§4.4)
@@ -222,8 +223,10 @@ def _content_text(content: Any) -> str:
 
 
 def _usage(u: Mapping[str, Any] | None) -> dict:
+    """The counts a reply reported. A reply with no usage block gives None counts, which the ledger stores as unknown usage
+    rather than as zero (finding 10)."""
     if not u:
-        return {}
+        return {"prompt_tokens": None, "completion_tokens": None, "cached_tokens": None, "reasoning_tokens": None}
     pd = u.get("prompt_tokens_details") or {}
     cd = u.get("completion_tokens_details") or {}
     return {
@@ -585,7 +588,9 @@ class NimClient:
                  on_reply: Callable[[Reply], None] | None = None,
                  allow: Callable[[str], str | None] | None = None):
         self.provider = provider
-        self.on_reply = on_reply               # called once per successful model call (the usage ledger hook); never raises
+        # Called once for every model call the provider answered and billed: the reply used, or one the call refused or cut
+        # (finding 4). Its usage may be empty when the provider sent none. Never raises.
+        self.on_reply = on_reply
         # Budget gate: returns a reason when a model may not be called now (its token budget is used up), else None.
         self.allow = allow
         self.keys: list[str] = list(dict.fromkeys(k for k in keys if k))
@@ -608,7 +613,8 @@ class NimClient:
         self.cool: dict[tuple[str, str], float] = {}
         self.bad: dict[str, float] = {}           # key -> re-admitted at
         self.demoted: dict[str, float] = {}       # model -> usable again at
-        self.degraded: dict[str, float] = {}      # schema name -> strict decoding skipped until (a server error it never explains)
+        # (model, schema name) -> strict decoding skipped until (a server error it never explains)
+        self.degraded: dict[tuple[str, str], float] = {}
         self.overload: dict[str, tuple[int, float]] = {}   # model -> (503s in a row, when the last one came)
         self.inflight: dict[str, int] = {k: 0 for k in self.keys}   # requests running now, per key
         self.http = httpx.Client(
@@ -692,20 +698,34 @@ class NimClient:
             if self.clock() >= hard_end:
                 break
             dispatched, waitable, dead, rate_seen = 0, False, set(), False
+            first_tried: set[str] = set()     # models that have had their first attempt in this pass
             for model in chain:
                 shape = _Shape("strict", self.provider.schema_drop)
-                if schema is not None and not opts.tools and self.degraded.get(schema_name, 0.0) > self.clock():
-                    shape = _Shape("json_object", shape.drop)     # learned: strict decoding of this schema fails on this server
+                if schema is not None and not opts.tools and self.degraded.get((model, schema_name), 0.0) > self.clock():
+                    shape = _Shape("json_object", shape.drop)     # learned: this model's strict decoding of this schema fails
                 server_errors = 0
                 reshapes, tried, key, reuse, repairs, truncations, loops, shrinks = 0, 0, None, False, 0, 0, 0, 0
                 number_lists = 0
+                hangs = 0                         # attempts on this model that sent no bytes, in this call
                 unreachable: set[str] = set()     # keys whose account cannot reach this model
                 repair: list[dict] = []   # the model's last reply and the reason it was refused, when repairing
-                while tried < MAX_KEYS_PER_MODEL and dispatched < MAX_DISPATCH:
+                # Past the dispatch cap a model still gets its first attempt in the pass, so a long chain is not cut short by
+                # the models before it (finding 2). Each model gets at most one of those, so the total stays bounded.
+                while tried < MAX_KEYS_PER_MODEL and (dispatched < MAX_DISPATCH or model not in first_tried):
                     if self.clock() >= deadline:
                         raise Exhausted(f"nim budget spent before a usable answer; last: {last}")
                     if checkpoint is not None:
                         checkpoint()
+                    if self.allow is not None:
+                        # The ledger moves while a call runs: a reply billed by an earlier attempt may have used up this model's
+                        # budget. Read it before each billed attempt, not once at the start (finding 9).
+                        why = self.allow(model)
+                        if why:
+                            last = f"token budget used up: {why}"
+                            dead.add(model)
+                            break
+                    # Cooling is waited for here, not skipped: the owner keeps the preferred model first, and a key on the same
+                    # model is rotated to before any fallback. Finding 1 of the 2026-12-23 audit was declined for that reason.
                     try:
                         key = self._acquire(model, deadline, only=key if reuse else None, checkpoint=checkpoint,
                                             skip=unreachable)
@@ -715,6 +735,7 @@ class NimClient:
                     reuse = False
                     tried += 1
                     dispatched += 1
+                    first_tried.add(model)
                     prompt_only = self.provider.schema_mode == "prompt" or shape.mode == "json_object"
                     sent = [*messages, *repair]
                     msgs = (_with_schema_hint(sent, schema)
@@ -730,10 +751,12 @@ class NimClient:
                         self._release(key)
                     log.info("nim attempt: model=%s outcome=%s elapsed=%.1fs reason=%s", model, out.kind,
                              self.clock() - attempt_started, out.reason)
+                    if out.reply is not None and out.kind != "ok":
+                        self._record(out.reply)       # billed, but refused or cut: its tokens still count (finding 4)
                     if out.kind == "ok":
                         self.overload.pop(model, None)
                         if server_errors >= UNEXPLAINED_BEFORE_PLAIN_JSON and shape.mode == "json_object":
-                            self.degraded[schema_name] = self.clock() + DEGRADED_S
+                            self.degraded[(model, schema_name)] = self.clock() + DEGRADED_S
                             log.warning("nim: %s: %r failed strict decoding with unexplained server errors and answered in plain "
                                         "JSON mode; strict decoding is skipped for it for %.0fs", model, schema_name, DEGRADED_S)
                         reply = replace(out.reply, text=_join_continuation(carried, out.raw)) if carried else out.reply
@@ -747,16 +770,22 @@ class NimClient:
                         waitable = True
                     if out.hung:
                         waited += self.clock() - attempt_started    # time lost to a silent model counts toward the ceiling
+                        hangs += 1
+                        if hangs >= 2:
+                            # Silent on two keys in one call: the next calls try the other models first (finding 3). One silent
+                            # attempt does not demote the model, because the next key may answer.
+                            self._demote(model, HUNG_DEMOTE_S)
+                            break
                     if out.kind == "cut":
-                        # The stream broke after text had already been released. Continue from that text on a fresh budget
-                        # rather than failing: the model sees its own partial reply and writes only the rest. Bounded.
+                        # The stream broke after text had already been released. Continue from that text rather than failing: the
+                        # model sees its own partial reply and writes only the rest. Bounded. The continuation spends what is left
+                        # of this call's budget; only rate waits extend the deadline (finding 6).
                         cuts += 1
                         if cuts > MAX_CONTINUATIONS:
                             raise NimError(f"nim stream cut {cuts} times; the continuation limit is reached")
                         carried += out.partial
                         messages = [*base, {"role": "assistant", "content": carried},
                                     {"role": "user", "content": CONTINUE_PROMPT}]
-                        deadline = self.clock() + budget_s
                         dispatched -= 1               # a continuation is not a new attempt against the dispatch limit
                         tried -= 1
                         continue
@@ -958,6 +987,8 @@ class NimClient:
             return {"model": model, "status": "failed", "http_status": None, "error": redact(str(exc), limit=200)}
         finally:
             self._release(key)
+        if out is not None and out.reply is not None and out.kind != "ok":
+            self._record(out.reply)                    # billed although the check did not use it (finding 4)
         if out is not None and out.kind == "ok" and out.reply is not None:
             self._record(out.reply)
             return {"model": model, "status": "verified", "http_status": out.status or 200, "error": None}
@@ -1109,6 +1140,19 @@ class NimClient:
         # The read limit is the smaller of the silence limit and what the budget has left. When the budget is the smaller,
         # a read cut short says nothing about the model or the key, so it must not be penalised (NIM.md 4.2).
         budget_bound = remaining < (self.provider.silence_s or STREAM_IDLE_S)
+        usage: dict = {}
+        finish: str | None = None
+        done = False                          # the stream sent its [DONE] terminator
+        answered = False                      # a 2xx stream was opened: the provider has billed this request
+
+        def billed(text: str) -> Reply | None:
+            """What a billed reply this call does not use still reports to the usage ledger (finding 4). None before the
+            provider answered: nothing was billed then."""
+            if not answered:
+                return None
+            return Reply(text=text, tool_calls=(), model=model, finish_reason=finish, usage=_usage(usage), key_slot=slot,
+                         elapsed_s=round(self.clock() - started, 2))
+
         try:
             with self.http.stream("POST", "/chat/completions",
                                   headers={"authorization": f"Bearer {key}", "accept": "text/event-stream",
@@ -1123,8 +1167,7 @@ class NimClient:
                     out.status, out.detail = status, redact(raw, limit=200)
                     return out
                 acc: dict[int, dict] = {}
-                finish: str | None = None
-                usage: dict = {}
+                answered = True
                 for line in r.iter_lines():
                     if self.clock() > deadline:
                         raise _BudgetSpent()
@@ -1135,6 +1178,7 @@ class NimClient:
                         continue                        # comments and keep-alives
                     data = line[5:].strip()
                     if data == "[DONE]":
+                        done = True
                         break
                     ev = json.loads(data)
                     if not isinstance(ev, dict):
@@ -1163,12 +1207,15 @@ class NimClient:
                         _accumulate(acc, delta.get("tool_calls"))
         except _BudgetSpent:
             if emitted:
-                # Text has been released, so this attempt cannot fail over; the caller continues it on a new budget.
-                return _Outcome("cut", f"{model}: budget spent while streaming", partial="".join(parts))
+                # Text has been released, so this attempt cannot fail over; the caller continues it with what is left of the
+                # budget.
+                return _Outcome("cut", f"{model}: budget spent while streaming", partial="".join(parts),
+                                reply=billed("".join(parts)))
             return _Outcome("budget", f"{model}: budget spent while reading")
         except httpx.ReadTimeout as exc:
             if emitted:
-                return _Outcome("cut", f"{model}: stream interrupted ({type(exc).__name__})", partial="".join(parts))
+                return _Outcome("cut", f"{model}: stream interrupted ({type(exc).__name__})", partial="".join(parts),
+                                reply=billed("".join(parts)))
             if budget_bound:
                 return _Outcome("budget", f"{model}: budget spent while reading")
             if self.provider.silence_s:
@@ -1176,11 +1223,12 @@ class NimClient:
                 self._demote(model, SILENCE_DEMOTE_S)
                 return _Outcome("model", f"{model}: no reply within {self.provider.silence_s:.0f}s", status=503, hung=True)
             self._cool(key, model, COOL_KEY_S)
-            return _Outcome("key", f"{model}: {type(exc).__name__}")
+            # No limit on silence for this provider: the call counts the hang, and demotes the model after two (finding 3).
+            return _Outcome("key", f"{model}: {type(exc).__name__}", hung=True)
         except (httpx.TransportError, ValueError) as exc:  # ValueError covers unreadable JSON in a stream
             if emitted:
                 return _Outcome("cut", f"{model}: stream interrupted ({type(exc).__name__})",
-                                partial="".join(parts))
+                                partial="".join(parts), reply=billed("".join(parts)))
             self._cool(key, model, COOL_KEY_S)
             # Round 19 (2026-11-27): one ConnectError on every model ended NVDA, CPI and AUUNEMP as "budget spent". A
             # connection that could not be made is the network, not the key: the call waits for it like a rate limit.
@@ -1204,6 +1252,15 @@ class NimClient:
                 raise NimError("nim stream ended with no answer after output began; no failover")
             return _Outcome("model", f"{model}: empty reply (finish_reason={finish})", demote=finish != "length",
                             status=status)
+        if not done and finish is None:
+            # A body that closed with neither a finish reason nor [DONE] was cut off, not finished. Providers send one of the
+            # two, so either one is enough (finding 5). Free text with text goes on as a cut stream; anything else is tried on
+            # the next key, as a dropped connection is.
+            why = f"{model}: stream ended with neither a finish reason nor [DONE]"
+            if text and opts.schema is None and not opts.tools:
+                return _Outcome("cut", why, partial=raw, status=status, reply=billed(text))
+            self._cool(key, model, COOL_KEY_S)
+            return _Outcome("key", why)
         if opts.schema is not None and not opts.tools:
             text = _json_slice(text, opts.schema)
             err = _check_schema(text, opts.schema)
@@ -1216,11 +1273,12 @@ class NimClient:
                 # jsonschema quotes the offending value, which is model output and may be key-shaped: redact it before it
                 # reaches the logs, the repair turn's reason and any error raised from it (T5).
                 return _Outcome("truncated" if truncated else "model", f"{model}: local schema check failed: {redact(err)}",
-                                invalid=True, status=status, text=text)
+                                invalid=True, status=status, text=text, reply=billed(text))
         if opts.schema is None and not opts.tools and finish == "length" and text.strip():
             # Free text cut by the token allowance: continue from it as a broken stream continues, instead of returning an
             # answer that stops mid-sentence (audit 2026-11-22, item 11). Bounded by MAX_CONTINUATIONS.
-            return _Outcome("cut", reason=f"{model}: free-text reply cut by the token allowance", partial=raw, status=status)
+            return _Outcome("cut", reason=f"{model}: free-text reply cut by the token allowance", partial=raw, status=status,
+                            reply=billed(text))
         reply = Reply(text=text, tool_calls=calls, model=model, finish_reason=finish,
                       usage=_usage(usage), key_slot=slot, elapsed_s=round(elapsed, 2))
         return _Outcome("ok", reply=reply, status=status, raw=raw)

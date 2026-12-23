@@ -13,7 +13,7 @@ import pytest
 
 from prophet_agent.nim import Exhausted, NimClient, NimError, NotConfigured, SchemaViolation, load_keys
 from prophet_agent.nim.transport import ATTEMPT_BUDGET_S, BUDGET_S
-from prophet_agent.nim.transport import COOL_DEFAULT_S, DEMOTE_S, MAX_CONTINUATIONS, MAX_DISPATCH, RATE_WAIT_LIMIT_S, RETIRE_S, clean_text
+from prophet_agent.nim.transport import COOL_DEFAULT_S, DEMOTE_S, MAX_CONTINUATIONS, MAX_DISPATCH, MAX_KEYS_PER_MODEL, RATE_WAIT_LIMIT_S, RETIRE_S, clean_text
 
 KEYS = ("nvapi-AAAA1111", "nvapi-BBBB2222", "nvapi-CCCC3333")
 M1 = "nvidia/nemotron-3-ultra-550b-a55b"
@@ -1004,3 +1004,188 @@ def test_long_number_list_needs_a_long_run_of_numbers():
     assert long_number_list(INLINE_SERIES)
     assert not long_number_list('{"action": "call_tool", "args": {"values": [1, 2, 3, 4, 5]}}')
     assert not long_number_list('{"rationale": "' + "word " * 200 + '"}')
+
+
+# -- audit 2026-12-23 (findings 2-10): the chain tail, hung models, cut streams, budget, usage ------------------------
+
+def stream_body(texts: list[str], *, finish: str | None = "stop", done: bool = True,
+                usage: dict | None = None) -> httpx.Response:
+    """A stream whose terminators are chosen by the test: a finish reason, [DONE], a usage block, or none of them."""
+    chunks: list[dict] = [{"choices": [{"delta": {"content": t}, "finish_reason": None}]} for t in texts]
+    if finish is not None:
+        chunks.append({"choices": [{"delta": {}, "finish_reason": finish}]})
+    if usage is not None:
+        chunks.append({"choices": [], "usage": usage})
+    body = "".join(f"data: {json.dumps(c)}\n\n" for c in chunks) + ("data: [DONE]\n\n" if done else "")
+    return httpx.Response(200, text=body, headers={"content-type": "text/event-stream"})
+
+
+M4 = "org/model-four"
+M5 = "org/model-five"
+SCHEMA_OK = {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]}
+
+
+def test_every_model_in_a_long_chain_gets_a_first_try_past_the_dispatch_cap():
+    # Finding 2: three models answering 500 on every key used the seven dispatches, so healthy models 4 and 5 were never tried.
+    script = Script()
+    for m in (M1, M2, M3):
+        script.on(status(500), model=m)
+    script.on(answer("from-four"), model=M4)
+    client, _ = make(script)
+    assert client.complete([M1, M2, M3, M4, M5], MSGS).text == "from-four"
+    assert [m for _, m in script.sequence()][-1] == M4
+
+
+def test_the_dispatch_cap_still_bounds_a_chain_where_every_model_fails():
+    # Finding 2: the first attempt on each model is allowed past the cap, and nothing more is.
+    script = Script()
+    for m in (M1, M2, M3, M4, M5):
+        script.on(status(500), model=m)
+    client, _ = make(script)
+    with pytest.raises(Exhausted):
+        client.complete([M1, M2, M3, M4, M5], MSGS)
+    assert [m for _, m in script.sequence()].count(M1) == MAX_KEYS_PER_MODEL
+    assert len(script.calls) <= MAX_DISPATCH + 5
+
+
+def test_a_model_that_hangs_on_two_keys_in_one_call_is_rested_so_later_calls_try_the_others_first():
+    # Finding 3: with no silence limit, a hung model cost three read timeouts on every call. After two hangs in one call it
+    # goes last for a while.
+    clock = FakeClock()
+
+    def hangs(request, payload):
+        clock.t += 120.0                                   # the read timeout runs out with no bytes
+        raise httpx.ReadTimeout("no bytes")
+
+    script = Script().on(hangs, model=M1)
+    client, _ = make(script, clock=clock)
+    assert client.complete([M1, M2], MSGS).model == M2
+    assert M1 in client.demoted
+    script.calls.clear()
+    start = clock.t
+    assert client.complete([M1, M2], MSGS).model == M2
+    assert [m for _, m in script.sequence()] == [M2]        # the hung model is not tried first again
+    assert clock.t - start < 1.0
+
+
+def test_one_silent_key_does_not_demote_a_model_that_answers_on_the_next_key():
+    clock = FakeClock()
+
+    def hangs(request, payload):
+        clock.t += 120.0
+        raise httpx.ReadTimeout("no bytes")
+
+    script = Script().on(hangs, slot=1, model=M1)
+    client, _ = make(script, clock=clock)
+    assert client.complete([M1, M2], MSGS).model == M1
+    assert M1 not in client.demoted
+
+
+def test_a_billed_reply_that_fails_the_schema_is_still_recorded_for_usage():
+    # Finding 4: the reply was billed; the ledger must see it even though the call did not use it.
+    seen: list = []
+    script = Script().on(lambda r, p: sse(['{"ok": "yes"}'], usage={"prompt_tokens": 100, "completion_tokens": 20}), model=M1)
+    script.on(lambda r, p: sse(['{"ok": true}']), model=M2)
+    client, _ = make(script, on_reply=seen.append)
+    assert client.complete([M1, M2], MSGS, schema=SCHEMA_OK).model == M2
+    billed_m1 = [r for r in seen if r.model == M1]
+    assert len(billed_m1) == 3                              # the first answer and its two repairs, each billed
+    assert all(r.usage["prompt_tokens"] == 100 and r.usage["completion_tokens"] == 20 for r in billed_m1)
+    assert seen[-1].model == M2
+
+
+def test_the_spend_gate_is_read_before_each_billed_attempt_not_once_per_model():
+    # Finding 9: the first billed reply used up the model's budget; its repair must not be sent.
+    spent = {"tokens": 0}
+
+    def allow(model):
+        return f"{model} over budget" if model == M1 and spent["tokens"] >= 120 else None   # M1's own budget only
+
+    def count(reply):
+        spent["tokens"] += reply.usage["prompt_tokens"] + reply.usage["completion_tokens"]
+
+    script = Script().on(lambda r, p: sse(['{"ok": "yes"}'], usage={"prompt_tokens": 100, "completion_tokens": 20}), model=M1)
+    script.on(lambda r, p: sse(['{"ok": true}']), model=M2)
+    client, _ = make(script, allow=allow, on_reply=count)
+    assert client.complete([M1, M2], MSGS, schema=SCHEMA_OK).model == M2
+    assert [m for _, m in script.sequence()] == [M1, M2]
+
+
+def test_a_free_text_stream_with_neither_a_finish_reason_nor_done_is_cut_off_and_continued():
+    # Finding 5: a body that closes with no terminator was cut off; its text must not be returned as the whole answer.
+    seen: list[dict] = []
+
+    def cut_clean(request, payload):
+        seen.append(payload)
+        return stream_body(["Hel"], finish=None, done=False) if len(seen) == 1 else sse(["lo"])
+
+    script = Script().on(cut_clean, model=M1)
+    client, _ = make(script)
+    reply = client.complete([M1, M2], MSGS)
+    assert reply.text == "Hello" and reply.model == M1
+    assert [m for _, m in script.sequence()] == [M1, M1]
+
+
+def test_a_provider_that_sends_done_without_a_finish_reason_still_passes():
+    script = Script().on(lambda r, p: stream_body(["Hi"], finish=None, done=True), model=M1)
+    assert make(script)[0].complete([M1], MSGS).text == "Hi"
+
+
+def test_a_provider_that_sends_a_finish_reason_without_done_still_passes():
+    script = Script().on(lambda r, p: stream_body(["Hi"], finish="stop", done=False), model=M1)
+    assert make(script)[0].complete([M1], MSGS).text == "Hi"
+
+
+def test_a_schema_reply_that_ends_with_neither_terminator_is_retried_on_the_next_key():
+    script = Script().on(lambda r, p: stream_body(['{"ok": tr'], finish=None, done=False), slot=1)
+    script.on(lambda r, p: sse(['{"ok": true}']), slot=2)
+    client, _ = make(script)
+    reply = client.complete([M1], MSGS, schema=SCHEMA_OK)
+    assert reply.key_slot == 2 and reply.text == '{"ok": true}'
+
+
+def test_a_continuation_spends_what_is_left_of_the_call_budget_not_a_new_budget():
+    # Finding 6: each cut used to start a fresh 2 s budget, so four cuts ran for 3.6 s on a 2 s call budget.
+    clock = FakeClock()
+    start = clock.t
+
+    def cut_after_a_moment(request, payload):
+        clock.t += 0.9
+        return httpx.Response(200, content=_cut_after("Hel"), headers={"content-type": "text/event-stream"})
+
+    script = Script().on(cut_after_a_moment, model=M1)
+    client, _ = make(script, clock=clock)
+    with pytest.raises(Exhausted):
+        client.complete([M1], MSGS, budget_s=2.0)
+    assert clock.t - start <= 2.0 + 0.9 + 1e-9
+
+
+def test_one_models_unexplained_server_errors_do_not_switch_another_model_to_plain_json_for_the_schema():
+    # Finding 7: the degrade used to be keyed by schema name, so a healthy second model lost strict decoding for ten minutes.
+    flaky = []
+
+    def two_errors_then_plain(request, payload):
+        flaky.append(payload)
+        return httpx.Response(500, text="upstream error") if len(flaky) <= 2 else sse(['{"ok": true}'])
+
+    script = Script().on(two_errors_then_plain, model=M1).on(lambda r, p: sse(['{"ok": true}']), model=M2)
+    client, _ = make(script)
+    assert client.complete([M1], MSGS, schema=SCHEMA_OK, schema_name="plan").text == '{"ok": true}'
+    assert (M1, "plan") in client.degraded
+    script.calls.clear()
+    client.complete([M2], MSGS, schema=SCHEMA_OK, schema_name="plan")
+    assert script.calls[0]["body"]["response_format"]["type"] == "json_schema"
+
+
+def test_a_reply_with_no_usage_block_is_billed_as_unknown_usage_not_silently_zero():
+    # Finding 10: the reply reaches the usage hook with its counts missing, so the ledger can mark it unknown.
+    seen: list = []
+    script = Script().on(lambda r, p: stream_body(["hi"], finish="stop", done=True, usage=None), model=M1)
+    client, _ = make(script, on_reply=seen.append)
+    assert client.complete([M1], MSGS).usage["prompt_tokens"] is None
+    assert seen and seen[0].usage["prompt_tokens"] is None and seen[0].usage["completion_tokens"] is None
+    ledger_seen = []
+    client2, _ = make(Script().on(lambda r, p: stream_body(["hi"], finish="stop", done=True), model=M1),
+                      on_reply=lambda r: ledger_seen.append(r.usage))
+    client2.complete([M1], MSGS)
+    assert ledger_seen == [{"prompt_tokens": None, "completion_tokens": None, "cached_tokens": None, "reasoning_tokens": None}]

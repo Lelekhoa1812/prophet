@@ -91,6 +91,14 @@ def _count(value: Any) -> int:
     return value
 
 
+def _reported(usage: Mapping[str, Any]) -> int:
+    """1 when the provider reported both prompt and completion counts. 0 when it sent none, or only part: that call's spend
+    is unknown, and it must not look like a call that cost nothing (audit 2026-12-23, finding 10)."""
+    def has_count(value: Any) -> bool:
+        return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+    return int(has_count(usage.get("prompt_tokens")) and has_count(usage.get("completion_tokens")))
+
+
 class UsageLedger:
     def __init__(self, path: Path, clock: Callable[[], float] = time.time):
         self.path = path
@@ -106,6 +114,9 @@ class UsageLedger:
             db.execute("CREATE INDEX IF NOT EXISTS calls_model_ts ON calls(model, ts)")
             if "mission_id" not in {r[1] for r in db.execute("PRAGMA table_info(calls)")}:
                 db.execute("ALTER TABLE calls ADD COLUMN mission_id TEXT")      # rows before this have no run
+            if "usage_reported" not in {r[1] for r in db.execute("PRAGMA table_info(calls)")}:
+                # Rows before this were stored with counts, so they count as reported.
+                db.execute("ALTER TABLE calls ADD COLUMN usage_reported INTEGER NOT NULL DEFAULT 1")
             db.execute("CREATE INDEX IF NOT EXISTS calls_mission ON calls(mission_id)")
             db.execute("CREATE TABLE IF NOT EXISTS prices (model TEXT PRIMARY KEY, currency TEXT NOT NULL, "
                        "input_per_million REAL NOT NULL, output_per_million REAL NOT NULL, at TEXT NOT NULL)")
@@ -127,10 +138,10 @@ class UsageLedger:
         usage = usage or {}
         run = mission_id if mission_id is not None else CURRENT_RUN.get()
         with self._db() as db:
-            db.execute("INSERT INTO calls (ts, at, provider, model, prompt_tokens, completion_tokens, mission_id) "
-                       "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            db.execute("INSERT INTO calls (ts, at, provider, model, prompt_tokens, completion_tokens, mission_id, "
+                       "usage_reported) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                        (ts, iso(ts), provider, model, _count(usage.get("prompt_tokens")),
-                        _count(usage.get("completion_tokens")), run))
+                        _count(usage.get("completion_tokens")), run, _reported(usage)))
 
     def totals_since(self, since: float) -> list[dict]:
         """Calls and tokens per model since a time, most tokens first (all runs and calls outside runs)."""
@@ -139,9 +150,22 @@ class UsageLedger:
                               "FROM calls WHERE ts >= ? GROUP BY provider, model ORDER BY 4 DESC", (since,)).fetchall()
         return [{"provider": r[0], "model": r[1], "calls": r[2], "tokens": r[3]} for r in rows]
 
+    def unreported_calls(self, mission_id: str | None = None, since: float | None = None) -> list[dict]:
+        """Calls whose provider sent no usage (or only part of it), per model, for a run or since a time. Their tokens count
+        as 0 in every total above, so this is the number to show beside them: the spend of these calls is unknown, not nil."""
+        where, args = ["usage_reported = 0"], []
+        if mission_id is not None:
+            where.append("mission_id = ?"); args.append(mission_id)
+        if since is not None:
+            where.append("ts >= ?"); args.append(float(since))
+        with self._db() as db:
+            rows = db.execute("SELECT provider, model, COUNT(*) FROM calls WHERE " + " AND ".join(where)
+                              + " GROUP BY provider, model ORDER BY 3 DESC", args).fetchall()
+        return [{"provider": r[0], "model": r[1], "calls": r[2]} for r in rows]
+
     def for_run(self, mission_id: str) -> dict:
         """Model calls and tokens of one run (its sub-agents included), per model and in total. Counts are as the provider
-        reported them; a provider that reports none counts 0 tokens for that call."""
+        reported them; a provider that reports none counts 0 tokens for that call (see ``unreported_calls``)."""
         with self._db() as db:
             rows = db.execute("SELECT provider, model, COUNT(*), COALESCE(SUM(prompt_tokens),0), "
                               "COALESCE(SUM(completion_tokens),0) FROM calls WHERE mission_id = ? "
