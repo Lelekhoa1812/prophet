@@ -23,6 +23,9 @@
   `risk_readings_match`, `answer_data_end` and `answer_team_probability`. A first rescore in a second worktree was discarded: that folder lacked the stored
   sandbox files, which made two correct AURATE answers look refused.
 
+- Rescored again on 2026-12-23 at `088143ee` (check set `3ccf171b826b`, after a delegated forecast is checked as the lead's own). The
+  same 40 stored answers: 9, 8, 9 and 8 clean rounds, 34 of 40, all four keys in 5 of 10. No change, and the same limit applies.
+
 ## Result (checks of 2026-12-19)
 
 | Key | Clean rounds | pass^1 | pass^5 | pass^10 |
