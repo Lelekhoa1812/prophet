@@ -26,6 +26,9 @@ def test_wipe_ledger_removes_children_side_links_and_workspace_indexes_then_rema
     assert workspace.search(parent, "evergreen marker", scope="main")
     assert workspace.search(parent, "fixture marker", scope="shared")
 
+    # A run that is created and not yet started counts as active, so the wipe refuses it (audit F-09); both must have ended.
+    for mission in (parent, side):
+        store.set_status(mission, "completed")
     removed = store.wipe_ledger()
     assert removed["missions"] == 2
     for table in (
