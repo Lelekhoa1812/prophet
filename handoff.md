@@ -46,6 +46,21 @@ _Replaces the handoff of 2026-12-20 (`git show 59596692:handoff.md`)._
 
 **Tests:** `scripts/check.sh` runs four files at a time (`PROPHET_TEST_WORKERS`, 0 for one at a time).
 
+**Platform audit (2026-12-23, owner: fix everything confirmed; console-only writes; four feature sets; no deploy)**
+- Browser writes are accepted only from the console's own origins, and non-JSON writes get 415. Before, a page on any other local
+  port could clear all data. Lists page (`X-Next-Offset`), at most `PROPHET_MAX_RUNNING` missions run, a start takes
+  `Idempotency-Key`. See `API.md`.
+- Researchers claim a topic atomically, report dated figures and contrary evidence, and conflicts between their figures reach the
+  lead. `planner.v46`.
+- Before the judge rules on a written answer, `checker.v1` lists its calculations and cited claims; code re-computes the arithmetic.
+  Findings are advice. `PROPHET_CLAIM_CHECK=0` turns it off. It costs one model call per judge call.
+- Made-up data still blocks an answer; "approximate" wording is a note (owner). A club's share is advice.
+- Forecast numbers: no negative band for refunded count demand, non-finite models cannot be the best baseline, short-series
+  spike detection, wider moving-average bands at longer steps.
+- Console: paid-search switch, stopping state, unsent text kept, remote images load on a click, sidebar status stays current.
+- Retention: saved pages are kept by default (they back claim checks of past answers). Finished job records beyond 50 are pruned.
+  A provider wait over 6 hours now ends.
+
 ## 3. Measured results
 - **Sixteen goals, old against new, one run each.** The old pipeline completed 1 of 16. The new one completed 12; four ended partial
   (electric car share, tennis, Bitcoin, gold), each held back for figures or evidence it could not show.
@@ -65,6 +80,10 @@ _Replaces the handoff of 2026-12-20 (`git show 59596692:handoff.md`)._
   the 120B fallback 42 of 204.
 - UK inflation, own line against drawn line: TimesFM's range held 92 % around its own line and 62 % when moved onto another line, before
   the fix that checks the drawn line.
+
+- **After the platform audit, three goals, old (`145e93c8`) against new, one run each:** the old completed 3, the new 2 (the
+  inflation goal ended partial on a mislabelled range). A blind reviewer per goal preferred the new answer for inflation and rents
+  and the old one for the betting odds. Too small to show a gain; it shows no clear loss from `planner.v46`.
 
 ## 4. Corrections to earlier records
 - **Planner v44 was not shown to be worse than v43.** Its ten rounds ran mostly on the 120B model during an outage; the v43 baseline ran on
@@ -92,6 +111,13 @@ _Replaces the handoff of 2026-12-20 (`git show 59596692:handoff.md`)._
   in `.env` and is sent as a header.
   Later that day the owner put the panel loop on free search: its notebooks set `paid_search: false` (a notebook sharing setting),
   because one round had used 379 of the day's 400 paid searches.
+- **From the platform audit:** the arithmetic and claim check is new and lightly measured; on a live rents answer it checked two
+  items and left doubtful figures unflagged. The console does not page through a notebook's questions. `HIGH_RISK` still lets a
+  question skip `if_wrong`, and invented-data wording is still refused in question options. Cancelling a vLLM download does not stop
+  it (the message now says so).
+- **Forecast quarter labels:** asked on 23 December 2026 for the next two quarters, both old and new code labelled March and June
+  2027. The data ends in September, so December and March are meant. The new code's judge noticed once, and the planner then
+  relabelled the figures instead of forecasting again. No check compares a figure's period label with the forecast's dates.
 - Keyword rules that remain only add hints: `EXTERNAL_GOAL`, `FILES_GOAL`, `detect_family`, `DIRECT`, `TOPICS`. The horizon pattern gates only the
   horizon-length check.
 - The ABS catalogue cannot search a dataset over 67 MB (`ABS/BA_SA2`).
