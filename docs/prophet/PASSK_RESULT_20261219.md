@@ -29,6 +29,10 @@
   still blocks). Same 40 stored answers: 10, 8, 9 and 8 clean rounds, 35 of 40, all four keys in 6 of 10. The one gain is a
   check that stopped blocking, not a better answer, and the same limit applies.
 
+- Rescored a fourth time on 2026-12-24 (check set `0b75486ae110`, after the second audit round: a market price paired by wording became
+  advice, a labelled judgement passes, recorded reply codes are not figures). Same 40 stored answers: 10, 8, 9 and 8 clean rounds, 35 of
+  40, unchanged. No mission was run again.
+
 ## Result (checks of 2026-12-19)
 
 | Key | Clean rounds | pass^1 | pass^5 | pass^10 |

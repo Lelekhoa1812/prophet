@@ -1,5 +1,5 @@
 {
- "check_set": "e16df2cd217e",
+ "check_set": "0b75486ae110",
  "missions": {
   "20261205-150339/AURATE": {
    "blocking": [],
@@ -86,8 +86,7 @@
   },
   "20261205-162242/GOLD": {
    "blocking": [
-    "answer_band_coverage_matches_report",
-    "answer_market_price"
+    "answer_band_coverage_matches_report"
    ],
    "delivered": [],
    "stored": "met",
@@ -257,9 +256,7 @@
    ]
   },
   "20261205-224512/EPL": {
-   "blocking": [
-    "answer_market_price"
-   ],
+   "blocking": [],
    "delivered": [],
    "stored": "partial",
    "unsupported": []
@@ -587,9 +584,7 @@
    ]
   },
   "20261206-061056/SPX": {
-   "blocking": [
-    "answer_market_price"
-   ],
+   "blocking": [],
    "delivered": [],
    "stored": "partial",
    "unsupported": [],
@@ -626,9 +621,7 @@
    ]
   },
   "20261206-064106/SPX": {
-   "blocking": [
-    "answer_market_price"
-   ],
+   "blocking": [],
    "delivered": [],
    "stored": "partial",
    "unsupported": [
@@ -1183,7 +1176,9 @@
    ],
    "delivered": [],
    "stored": "partial",
-   "unsupported": []
+   "unsupported": [
+    "400"
+   ]
   },
   "20261213-074406/SPX": {
    "blocking": [],
@@ -1326,9 +1321,7 @@
    "unsupported": []
   },
   "20261213-125730/GOLD": {
-   "blocking": [
-    "answer_market_price"
-   ],
+   "blocking": [],
    "delivered": [],
    "stored": "partial",
    "unsupported": []
