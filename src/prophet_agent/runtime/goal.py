@@ -176,6 +176,7 @@ SUB_EVAL_SCHEMA: dict[str, Any] = {
             "properties": {"name": {"type": "string", "maxLength": 120}, "value": {"type": "string", "maxLength": 60}}}},
     },
 }
+SUB_EVAL_SCHEMA = lanes.extend_sub_schema(SUB_EVAL_SCHEMA)    # dated figures and contrary evidence (lane digest)
 
 TYPED_GAPS_FROM = 17       # the first evaluator prompt version that names its gaps
 GAP_KINDS = ("check", "result", "answer", "evidence")
@@ -417,7 +418,7 @@ def _view(obs: dict) -> dict:
     ("full") is never shown: read_observation pages it and grounding reads it."""
     if obs.get("kind") == "subagent":
         view = {k: obs[k] for k in ("kind", "agent_id", "agent_type", "task", "tools", "status", "answer", "reason",
-                                    "limits", "report", "steps", "files", "unverified") if k in obs}
+                                    "limits", "report", "steps", "files", "unverified", "contrary") if k in obs}
         if obs.get("lane") and len(str(view.get("answer", ""))) > LANE_VIEW_CHARS:
             # A fan-out of many lanes would fill the view with reports; the digest carries the findings, and
             # read_observation pages the rest.
@@ -638,7 +639,7 @@ def _observation_tool(history: list[dict]) -> Tool:
             # its working.
             whole = canonical({k: _marked(obs[k], obs.get("unverified")) if k == "answer" else obs[k]
                                for k in ("agent_id", "name", "status", "answer", "report", "findings", "figures",
-                                         "limits", "unverified", "files") if k in obs})
+                                         "limits", "unverified", "files", "contrary") if k in obs})
         else:
             # Round 4 (live panels): the tool's own summary may already have cut the middle (sandbox stdout), so the full
             # result kept beside it is paged when there is one.
@@ -4230,9 +4231,11 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
            "tools": sorted(sub_tools), "status": status, "answer": answer, "reason": reason,
            "steps": len(sub_history), "files": _files_of(sub_history), "evidence": sub_history,
            "findings": [str(f)[:300] for f in sub.get("findings") or []][:12],
-           "figures": [{"name": str(f["name"])[:120], "value": str(f["value"])[:60],
+           "figures": [{**lanes.figure_fields(f), "name": str(f["name"])[:120], "value": str(f["value"])[:60],
                         "sourced": not unverified(str(f["value"]), sub_history, "")}
                        for f in sub.get("figures") or [] if isinstance(f, dict) and "name" in f and "value" in f][:20]}
+    if lanes.contrary_of(sub):
+        obs["contrary"] = lanes.contrary_of(sub)
     if sub.get("limits"):
         obs["limits"] = str(sub["limits"])[:400]     # met with limits: what the lane tried and could not establish
     # Mission 17: the structured report (runtime/a2a.py). Criteria marks are kept only where this agent's own steps show them.

@@ -201,3 +201,12 @@ def test_the_planner_is_told_to_date_headline_figures_and_to_resolve_conflicts()
     text = " ".join(prompts.current("planner").text.split())
     assert "as-of date" in text and "conflicts" in text
     assert prompts.current("planner").version == "planner.v46"
+
+
+def test_the_lead_accepts_dated_figures_and_contrary_evidence_from_a_researcher():
+    from prophet_agent.runtime import goal
+    props = goal.SUB_EVAL_SCHEMA["properties"]
+    assert {"unit", "as_of", "source"} <= set(props["figures"]["items"]["properties"])
+    assert "contrary" in props
+    view = goal._view({"kind": "subagent", "agent_id": "a1", "contrary": ["2026-11: ABS shows a fall"]})
+    assert view["contrary"] == ["2026-11: ABS shows a fall"]
