@@ -49,14 +49,15 @@ _Replaces the handoff of 2026-12-20 (`git show 59596692:handoff.md`)._
 ## 3. Measured results
 - **Sixteen goals, old against new, one run each.** The old pipeline completed 1 of 16. The new one completed 12; four ended partial
   (electric car share, tennis, Bitcoin, gold), each held back for figures or evidence it could not show.
-- **Blind review, new against old (one small-model reviewer per goal, order hidden):** new preferred on 12 of 15. Old preferred on
-  the UK election, tennis and public debt. Gold was not reviewed: the old run failed.
-  Limits: the new runs are from the branch as it stood that day, not all from the final commit, and one reviewer on one run is a
-  weak measure.
-- Faults the reviewers found that remain: a headline figure stated before it is called judgement; "our research on" and lane names
-  cited as sources; a trend line with no drivers accepted when official projections could not be fetched (public debt). Instructions
-  for the first, for a view that departs from its evidence, and for "not found" against "does not exist" were added after those runs
-  and have not been tried live.
+- **Blind review, new against old (one small-model reviewer per goal, order hidden).** First runs: new preferred on 12 of 15; old on
+  the UK election, tennis and public debt. Those three were rerun on the final code: new preferred on the election (68 %) and debt
+  (62 %), old again on tennis (62 %). Latest run per goal: 14 of 15. Gold was not reviewed: the old run failed.
+  Limits: only losing goals were rerun, which flatters the figure; the other runs are from the branch as it stood that day; one
+  reviewer on one run is a weak measure.
+- Faults the reviewers found that remain: the new tennis answer said removing the bookmaker's margin takes 63.6 % to 45 % (wrong) and
+  the judge accepted it; a debt answer gave 243 quarters for 2000 to 2026 and one range for both the first and last step (held back as
+  partial); headline figures with no source; an empty heading above the code-written "Driver validity" block when it holds only
+  the recession line.
 
 - Repeat runs of the four panel goals, rescored offline: 34 of 40 are clean under the new checks and 23 of 40 under the old ones. Nothing was
   run again, so this shows fewer refusals, not better answers (`docs/prophet/PASSK_RESULT_20261219.md`).
@@ -80,9 +81,9 @@ _Replaces the handoff of 2026-12-20 (`git show 59596692:handoff.md`)._
 - Prompts and schemas change what the 550B does in ways tests do not show. Replay a stored step against the live model before and after.
 
 ## 6. Open
-- **UK election, tennis, public debt:** rerun on the final commit and review again.
-- **Judge on public debt:** it met an answer with no driver analysis twice, although its instructions say a missing source does not
-  excuse that. One case; not changed.
+- **Arithmetic in the model's own reasoning** is not checked: only that its figures can be traced (tennis, margin removal).
+- **Judge on public debt:** on an earlier run it met an answer with no driver analysis twice, although its instructions say a missing
+  source does not excuse that. Not seen on the rerun; not changed.
 - **Figure check:** a number counts as supported when it appears anywhere in the research, so "100,000" passed because an unrelated
   programme carries that name.
 - **Reader's review** stays on trial: keep it only while blind reviews show no loss.
