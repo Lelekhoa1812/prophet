@@ -64,6 +64,16 @@ def _values(x: Any) -> np.ndarray:
     return arr
 
 
+def _residual_values(x: Any) -> np.ndarray:
+    """One series as floats, keeping infinite values so that the caller can count and drop them (_values refuses them)."""
+    if isinstance(x, pd.DataFrame):
+        raise ValueError("expected one series, got a table; pass a single column")
+    arr = x.to_numpy(dtype=float, na_value=np.nan) if isinstance(x, pd.Series) else np.asarray(x, dtype=float)
+    if arr.ndim != 1:
+        raise ValueError(f"expected a 1-D series; got an array with shape {arr.shape}")
+    return arr
+
+
 def _index_of(x: Any, n: int) -> pd.Index:
     """The index to hand back with results: the Series index when there is one, otherwise 0..n-1."""
     return x.index if isinstance(x, pd.Series) else pd.RangeIndex(n)
@@ -2147,8 +2157,10 @@ def conformal_interval(
     Returns (lower, upper, report). The report has method, alpha, target_coverage, half_width, rank, calibration_size,
     dropped_residuals, window, empirical_coverage and points_missing.
     """
-    res = _values(residuals)
-    dropped = int(np.isnan(res).sum())
+    res = _residual_values(residuals)
+    # Infinite and missing residuals are both dropped and counted (2026-12-23 audit item 8: an infinite residual was refused
+    # by _values before it could be counted, and the count only saw NaN).
+    dropped = int((~np.isfinite(res)).sum())
     res = res[np.isfinite(res)]
     if not (0.0 < float(alpha) < 1.0):
         raise ValueError("alpha must be between 0 and 1, for example 0.1 for a 90 percent interval")

@@ -31,7 +31,7 @@ from . import metrics
 from .baselines import moving_average, seasonal_naive
 from .control import Control, build_control
 from .paired import bootstrap_gain
-from .tsb import INTERMITTENT_ADI, TSB, is_intermittent  # noqa: F401  one definition of intermittent (A6-01)
+from .tsb import INTERMITTENT_ADI, TSB, expected_volume, is_intermittent, tsb_band  # noqa: F401  one definition of intermittent (A6-01)
 from .types import Forecast
 
 # ----------------------------------------------------------------------------------------- decision thresholds --
@@ -376,8 +376,10 @@ def _baseline(name: str, hist: np.ndarray, horizon: int, period: int | None) -> 
     if name == "zero":
         return Forecast(np.zeros(horizon), np.zeros((horizon, N_QUANTILES)))
     if name == "tsb":
-        fc = TSB().predict([hist], horizon)
-        return Forecast(np.asarray(fc.point[0], dtype=float), np.asarray(fc.q[0], dtype=float))
+        # The point is the expected volume (chance of demand times the mean size), as the delivered TSB forecast uses it. The
+        # sampler's median is zero for lumpy demand, so it understated the volume by most of the mean (2026-12-23 audit item 4).
+        # The band is TSB's own, widened to bracket the point (tsb.tsb_band), so the baseline is scored as the model is delivered.
+        return Forecast(np.asarray(expected_volume(hist, horizon), dtype=float), np.asarray(tsb_band(hist, horizon), dtype=float))
     if name == "naive":
         p, q = moving_average(hist, horizon, 1)
     elif name == "mean_last_8":

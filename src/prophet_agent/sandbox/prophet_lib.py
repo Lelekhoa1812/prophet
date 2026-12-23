@@ -1910,10 +1910,18 @@ def detect_anomalies(values: list[float] | np.ndarray, season: int | None = None
         method = f"distance from the level and the usual shape of a cycle (cycle of {m})"
         rule = "robust_z_cycle"
     else:
-        k = 7 if n >= 28 else 3
-        med = pd.Series(x).rolling(k, center=True, min_periods=1).median().to_numpy()
+        # The local median leaves the point itself out. With the point in it, two adjacent spikes in a short window were each
+        # the median of their own neighbourhood and were both missed (2026-12-23 audit item 5). The window is 5 below 28
+        # points, so each spike has at least two clean neighbours on each side of the pair.
+        k = 7 if n >= 28 else 5
+        h = k // 2
+        med = np.empty(n)
+        for i in range(n):
+            nb = np.concatenate([x[max(0, i - h):i], x[i + 1:i + h + 1]])
+            nb = nb[np.isfinite(nb)]
+            med[i] = np.median(nb) if nb.size else np.nan
         resid = x - med
-        method = f"distance from the rolling median (window {k})"
+        method = f"distance from the median of the neighbouring points (window {k}, the point itself left out)"
         rule = "robust_z_rolling_median"
     ok = np.isfinite(resid)
     centre = np.median(resid[ok])
