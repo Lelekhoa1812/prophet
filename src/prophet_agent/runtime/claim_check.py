@@ -155,7 +155,9 @@ def _unshown_findings(claims: list[dict], unseen: list[str]) -> list[dict]:
     figures = [u.split(":", 1)[0] for u in unseen]
     out = []
     for c in claims:
-        held = [f for f in figures if f in c["quote"]] if c["verdict"] == "cannot_tell" else []
+        # Only what the answer credits to a source: a figure it worked out itself (4.85 less 0.25) or judged itself has none.
+        credited = c["verdict"] == "cannot_tell" and "none named" not in c["source_or_agent"].lower()
+        held = [f for f in figures if f in c["quote"]] if credited else []
         if held:
             out.append({"kind": "claim", "quote": c["quote"][:300],
                         "detail": (f"Cited {c['source_or_agent'][:120]}: {c['quote'][:200]!r}. The figure {', '.join(held)} is in nothing the "

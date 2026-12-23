@@ -38,5 +38,6 @@ def test_a_cited_percentage_nothing_gathered_shows_reaches_the_judge():
     assert len(got) == 1 and "12%" in got[0]["detail"] and "nothing the research gathered" in got[0]["detail"]
     # Silent on a claim whose percentage the evidence does print, or that has none: not a finding.
     assert claim_check._check(_Says([said]), "g", quote, "investor loans rose 12%")["findings"] == []
+    assert claim_check._check(_Says([{**said, "source_or_agent": "none named"}]), "g", quote, "12 months")["findings"] == []
     vague = {**said, "quote": "Investor loans rose after past cuts."}
     assert claim_check._check(_Says([vague]), "g", quote, "a lag of 12 months")["findings"] == []
