@@ -1,3 +1,4 @@
+import type { ImpactMapData } from "../components/ImpactMapModel";
 import type { BudgetChoice } from "./budgetChoices";
 import type { RunCost } from "./usageCost";
 import { nextOffsetOf, pagePath, type PageRequest } from "./paging.ts";
@@ -391,6 +392,7 @@ export type ResearchSpan = {
 
 export const api = {
   researchSpan: (span: string) => req<ResearchSpan>(`/api/research/span?span=${encodeURIComponent(span)}`),
+  impactMap: (missionId: string) => req<ImpactMapData>(`/api/missions/${encodeURIComponent(missionId)}/impact-map`),
   search: (q: string) => req<{ q: string; terms?: string[]; results: SearchHit[] }>(`/api/search?q=${encodeURIComponent(q)}`),
   feedback: (missionId: string) =>
     req<{ feedback: Feedback | null; reasons: string[]; flags: AnswerFlag[] }>(`/api/missions/${missionId}/feedback`),
@@ -690,6 +692,8 @@ export type SettingsView = {
   // null until the first walk of the data folder finishes (a cold walk of a large folder can take tens of seconds).
   data: { missions: number; notebooks: number; datasets: number; bytes: number | null };
   about: { name: string; clear_phrase: string };
+  // The mission database on disk. Nothing in it is trimmed, so it grows with every run.
+  database_bytes?: number;
 };
 
 // -- Model choice and token budgets (composer) --------------------------------------------------------------------------

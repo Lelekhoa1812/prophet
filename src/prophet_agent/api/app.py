@@ -778,6 +778,18 @@ def create_app(service: MissionService) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(422, str(exc))
 
+    @app.get("/api/missions/{mission_id}/impact-map")
+    def mission_impact_map(mission_id: str) -> dict:
+        """The outside factors a finished mission recorded, each with its route, size and basis, and figures that disagree."""
+        from prophet_agent.runtime.impact_map import impact_map_for
+        try:
+            mission = service.store.mission(mission_id)
+        except KeyError:
+            raise HTTPException(404, "no such mission")
+        answer = mission.get("answer")
+        history = answer.get("evidence") if isinstance(answer, dict) else None
+        return impact_map_for(history if isinstance(history, list) else [], mission.get("goal") or "")
+
     @app.get("/api/missions/{mission_id}/artifacts")
     def list_artifacts(mission_id: str) -> list[dict]:
         # Gap analysis 2026-12-11, D1: this read the shared connection without the store's lock (a running mission's write could
@@ -790,7 +802,7 @@ def create_app(service: MissionService) -> FastAPI:
             rows = service.store.conn.execute(
                 "SELECT tool, result_json, args_json FROM tool_calls WHERE mission_id=? AND tool IN "
                 "('forecast_report','sandbox_python') AND status='done' ORDER BY step_idx", (mission_id,)).fetchall()
-        from prophet_agent.tools.report_tool import band_config
+        from prophet_agent.tools.report_tool import band_config, step_labels
         out = []
         for r in rows:
             res = json.loads(r["result_json"] or "null") or {}
@@ -810,7 +822,9 @@ def create_app(service: MissionService) -> FastAPI:
             files = merge_output_files(res.get("files") or [], SANDBOX_ROOT, run_id)
             out.append({"run_id": run_id, "files": files, "history": _history(args),
                         "forecast": {"config": band_config(fc), "point": fc.get("point"),
-                                     "q10": q.get("0.1"), "q50": q.get("0.5"), "q90": q.get("0.9")}})
+                                     "q10": q.get("0.1"), "q50": q.get("0.5"), "q90": q.get("0.9"),
+                                     # What each step is for: a named quarter, else its date. The chart's table shows it.
+                                     "periods": step_labels(fc)}})
         return out
 
     def _panel_runs(mission_id: str) -> list[tuple[int, dict]]:

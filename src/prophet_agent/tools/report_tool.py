@@ -988,6 +988,14 @@ def _periods(fc: dict) -> list[str] | None:
     return names[-len(ahead):] if names else None
 
 
+def step_labels(fc: dict) -> list[str] | None:
+    """What each forecast step is for: its quarter in words when the series is quarterly, else its date; None without dates."""
+    ahead = fc.get("future_dates") or []
+    if not ahead or len(ahead) != len(fc.get("point") or []):
+        return None
+    return _periods(fc) or [str(d)[:10] for d in ahead]
+
+
 def _window(fc: dict) -> dict | None:
     """The first and last forecast dates and the step count, so the answer can state the period it covers.
 

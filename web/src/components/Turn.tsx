@@ -1,5 +1,6 @@
 import { AlertTriangle, Check, CheckCheck, ChevronRight, Copy, Download, FileText, Play, RotateCcw, SkipForward } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { ImpactMapSection } from "./ImpactMapSection";
 import { api, datasetFileUrl, reproBundleUrl, sessionDataUrl, type AnsweredQuestion, type ArtifactRun, type DatasetRef, type FetchedFile, type Mission, type RunNote, type RunUsage as RunUsageT, type ToolInfo } from "../lib/api";
 import { errorMessage, formatDuration, plainAnswer, truncate } from "../lib/format";
 import { plainGoal } from "../lib/mentions";
@@ -1025,6 +1026,8 @@ export function Turn({
         <FetchedFiles missionId={mission.id} status={mission.status} />
 
         <Results runs={runs} />
+
+        {!working && <ImpactMapSection missionId={mission.id} />}
 
         <a className={buttonVariants({ variant: "secondary", size: "sm" })} href={sessionDataUrl(mission.id)} download>
           <Download aria-hidden="true" className="size-4" />

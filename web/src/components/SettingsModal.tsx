@@ -1030,6 +1030,11 @@ function DataSection({ view, onCleared }: { view: SettingsView; onCleared: () =>
           <dd className="text-lg font-semibold text-sand-0 tabular-nums">{d.bytes == null ? "Calculating…" : formatBytes(d.bytes)}</dd>
         </div>
       </dl>
+      {view.database_bytes != null && (
+        <p className="mt-3 text-sm text-sand-1">
+          The database of runs takes {formatBytes(view.database_bytes)}. Prophet never trims it, so it grows with each run. Deleting a forecast removes its steps.
+        </p>
+      )}
 
       <div className="mt-4 grid gap-4 border-t border-sand-2/15 pt-4">
         <Row label="Export everything" help="A JSON file with your forecasts, questions, steps, notebooks and settings. Keys are never included.">

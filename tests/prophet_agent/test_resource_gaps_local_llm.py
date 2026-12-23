@@ -37,6 +37,10 @@ def test_finished_job_records_are_pruned_to_the_newest_fifty(monkeypatch, tmp_pa
     m = JobManager()
     for i in range(55):
         _wait(m.start(f"t:prune:{i}", "test", "quick", lambda j: {"ok": True}))
+    # A job's status is set just before its worker thread prunes, so the last prune may still be running here.
+    end = time.time() + 5
+    while time.time() < end and (len(m._jobs) > 50 or len(list(tmp_path.glob("*.json"))) > 50):
+        time.sleep(0.02)
     finished = [j for j in m._jobs.values() if j.status not in jobs_mod.ACTIVE]
     assert len(finished) <= 50
     assert len(list(tmp_path.glob("*.json"))) <= 50
