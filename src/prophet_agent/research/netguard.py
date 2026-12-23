@@ -114,11 +114,21 @@ class LookupTimeout(httpx.ConnectTimeout):
     its thread is left to end on its own and its answer is dropped."""
 
 
+MAX_LOOKUP_THREADS = 32      # lookups that may run at once, including ones that hang past their deadline
+_LOOKUP_SLOTS = threading.BoundedSemaphore(MAX_LOOKUP_THREADS)
+
+
 def _bounded_lookup(resolver: Resolver, host: str, port: int, seconds: float) -> list[str]:
     """Run ``resolver`` in a daemon thread and wait at most ``seconds`` for it. The system resolver blocks with no
-    timeout of its own, so the wait, not the lookup, is what the deadline bounds."""
+    timeout of its own, so the wait, not the lookup, is what the deadline bounds. A lookup takes a slot first, and its
+    slot is held until its thread ends, so a resolver that never answers cannot grow threads without limit: past
+    MAX_LOOKUP_THREADS a lookup waits for a slot within its own deadline, then fails as a timeout."""
     if seconds <= 0:
         raise LookupTimeout(f"host {host!r} did not resolve before the deadline")
+    end = time.monotonic() + seconds
+    slots = _LOOKUP_SLOTS
+    if not slots.acquire(timeout=seconds):
+        raise LookupTimeout(f"host {host!r} was not looked up: {MAX_LOOKUP_THREADS} name lookups are still hanging")
     outcome: dict = {}
 
     def run() -> None:
@@ -126,10 +136,16 @@ def _bounded_lookup(resolver: Resolver, host: str, port: int, seconds: float) ->
             outcome["addresses"] = resolver(host, port)
         except BaseException as exc:   # handed back to the caller, which re-raises it
             outcome["error"] = exc
+        finally:
+            slots.release()
 
     worker = threading.Thread(target=run, name="dns-lookup", daemon=True)
-    worker.start()
-    worker.join(seconds)
+    try:
+        worker.start()
+    except BaseException:
+        slots.release()
+        raise
+    worker.join(max(0.0, end - time.monotonic()))
     if worker.is_alive():
         raise LookupTimeout(f"host {host!r} did not resolve before the deadline")
     if "error" in outcome:
