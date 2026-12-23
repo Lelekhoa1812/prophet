@@ -272,3 +272,23 @@ def test_a_percentage_is_not_compared_with_its_fraction():
     findings, checked, unchecked = cc.check_calculations(items)
     assert (checked, unchecked) == (4, 0)
     assert [f["quote"] for f in findings] == ["removing the margin gives 45%", "a ratio of 68.97 to one"]
+
+
+def test_a_reading_that_does_not_follow_is_a_note_and_the_others_are_not():
+    reply = {"calculations": [], "claims": [], "readings": [
+        {"quote": "0.978, satisfying the rule", "working": "The rule needs more than 1; 0.978 is less.", "verdict": "does_not_follow"},
+        {"quote": "the range is wide", "working": "It spans 5 points.", "verdict": "follows"},
+        {"quote": "unclear", "working": "Not enough shown.", "verdict": "cannot_tell"}]}
+    found = cc._reading_findings(cc._parse(reply)["readings"])
+    assert [f["kind"] for f in found] == ["reading"] and "0.978" in found[0]["detail"]
+
+
+def test_a_reply_without_readings_is_still_usable():
+    assert cc._parse({"calculations": [], "claims": []})["readings"] == []
+
+
+def test_long_evidence_keeps_the_newest_steps():
+    text = "OLDEST" + "x" * (2 * cc.MAX_PASSAGE_CHARS) + "NEWEST"
+    cut = cc._fit(text)
+    assert cut.startswith("OLDEST") and cut.endswith("NEWEST") and "left out here" in cut and len(cut) < cc.MAX_PASSAGE_CHARS + 200
+    assert cc._fit("short") == "short"

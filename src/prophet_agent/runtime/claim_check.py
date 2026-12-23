@@ -37,7 +37,9 @@ MAX_MAGNITUDE = 1e15
 MAX_EXPONENT = 64
 MAX_CALCULATIONS = 12
 MAX_CLAIMS = 15
-MAX_PASSAGE_CHARS = 80_000
+MAX_READINGS = 10
+READING_VERDICTS = ("follows", "does_not_follow", "cannot_tell")
+MAX_PASSAGE_CHARS = 240_000     # the evidence the judge itself reads; cut lower, the checker missed faults it had caught
 MAX_ANSWER_CHARS = 20_000
 FLAGGED_CLAIMS = ("contradicts", "unrelated")
 _VERDICT_WORDS = {"contradicts": "contradicted by", "unrelated": "not found in"}
@@ -49,7 +51,7 @@ _ALLOWED = frozenset("0123456789.+-*/() ")
 _OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv, ast.Pow: math.pow}
 
 CHECK_SCHEMA: dict[str, Any] = {
-    "type": "object", "additionalProperties": False, "required": ["calculations", "claims"],
+    "type": "object", "additionalProperties": False, "required": ["calculations", "claims", "readings"],
     "properties": {
         "calculations": {"type": "array", "maxItems": MAX_CALCULATIONS, "items": {
             "type": "object", "additionalProperties": False, "required": ["quote", "expression", "stated_result"],
@@ -61,7 +63,12 @@ CHECK_SCHEMA: dict[str, Any] = {
             "properties": {"quote": {"type": "string", "maxLength": 300},
                            "source_or_agent": {"type": "string", "maxLength": 120},
                            "verdict": {"type": "string", "enum": list(CLAIM_VERDICTS)},
-                           "why": {"type": "string", "maxLength": 200}}}}}}
+                           "why": {"type": "string", "maxLength": 200}}}},
+        "readings": {"type": "array", "maxItems": MAX_READINGS, "items": {
+            "type": "object", "additionalProperties": False, "required": ["quote", "working", "verdict"],
+            "properties": {"quote": {"type": "string", "maxLength": 300},
+                           "working": {"type": "string", "maxLength": 400},
+                           "verdict": {"type": "string", "enum": list(READING_VERDICTS)}}}}}}
 
 
 def enabled() -> bool:
@@ -142,15 +149,26 @@ def _claim_findings(claims: list[dict]) -> list[dict]:
             for c in claims if c.get("verdict") in FLAGGED_CLAIMS]
 
 
+def _reading_findings(readings: list[dict]) -> list[dict]:
+    """What the answer says a number means, where the checker's own working says otherwise. RBA cash rate (2026-12-23): a long-run
+    response of 0.978 was said to satisfy a rule that needs more than 1, and a fall was said to lower what it raises."""
+    return [{"kind": "reading", "quote": r["quote"][:300],
+             "detail": f"The answer says {r['quote'][:200]!r}. This may not follow: {r['working'][:300]}"}
+            for r in readings if r["verdict"] == "does_not_follow"]
+
+
 def _parse(reply: Any) -> dict | None:
-    """The checker's two lists, each item checked for its fields. None when the reply has not the checker's shape."""
+    """The checker's lists, each item checked for its fields. None when the reply has not the checker's shape."""
     if not isinstance(reply, dict) or not isinstance(reply.get("calculations"), list) or not isinstance(reply.get("claims"), list):
         return None
     calcs = [c for c in reply["calculations"] if isinstance(c, dict)
              and all(isinstance(c.get(k), str) for k in ("quote", "expression", "stated_result"))][:MAX_CALCULATIONS]
     claims = [c for c in reply["claims"] if isinstance(c, dict)
               and all(isinstance(c.get(k), str) for k in ("quote", "source_or_agent", "verdict", "why"))][:MAX_CLAIMS]
-    return {"calculations": calcs, "claims": claims}
+    raw = reply.get("readings") if isinstance(reply.get("readings"), list) else []
+    readings = [r for r in raw if isinstance(r, dict)
+                and all(isinstance(r.get(k), str) for k in ("quote", "working", "verdict"))][:MAX_READINGS]
+    return {"calculations": calcs, "claims": claims, "readings": readings}
 
 
 def _result(status: str, findings: list[dict] | None = None, checked: int = 0, unchecked: int = 0, reason: str = "") -> dict:
@@ -160,9 +178,19 @@ def _result(status: str, findings: list[dict] | None = None, checked: int = 0, u
     return out
 
 
+def _fit(passages: str) -> str:
+    """The passages cut to size from the middle. They run oldest first, and an answer rests mostly on the newest steps: cut at the end,
+    the inflation run's 206,000 characters lost every final forecast, so the check could not see what it was checking."""
+    if len(passages) <= MAX_PASSAGE_CHARS:
+        return passages
+    head = MAX_PASSAGE_CHARS // 4
+    return (passages[:head] + "\n\n[... the middle of the evidence is left out here; a claim that rests on it is cannot_tell ...]\n\n"
+            + passages[-(MAX_PASSAGE_CHARS - head):])
+
+
 def _messages(goal: str, answer: str, passages: str) -> list[dict]:
     user = (f"Goal:\n{goal}\n\nAnswer under test:\n{answer[:MAX_ANSWER_CHARS]}\n\n"
-            f"<passages>\n{passages[:MAX_PASSAGE_CHARS]}\n</passages>")
+            f"<passages>\n{_fit(passages)}\n</passages>")
     return [{"role": "system", "content": prompts.current("checker").text}, {"role": "user", "content": user}]
 
 
@@ -177,7 +205,7 @@ def _check(brain: Any, goal: str, answer: str, passages: str) -> dict:
     if parsed is None:
         return _result("unusable", reason="the reply had not the checker's shape")
     calc_findings, checked, unchecked = check_calculations(parsed["calculations"])
-    return _result("ok", calc_findings + _claim_findings(parsed["claims"]), checked, unchecked)
+    return _result("ok", calc_findings + _claim_findings(parsed["claims"]) + _reading_findings(parsed["readings"]), checked, unchecked)
 
 
 def run(ctx: Any, brain: Any, key: str, goal: str, answer: str, passages: str) -> dict:
