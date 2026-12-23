@@ -17,7 +17,9 @@ Every failure becomes a Page with ``ok`` False and a plain note; the function do
 """
 from __future__ import annotations
 
+import csv
 import hashlib
+import io
 import json
 import math
 import os
@@ -845,6 +847,7 @@ _PASSAGE_SPAN = re.compile(r"([0-9a-f]{12}):(\d+)-(\d+)")
 _TABLE_SPAN = re.compile(r"([0-9a-f]{12}):(table\[\d+\]):0-(\d+)")
 _DATA_SPAN = re.compile(r"[0-9a-f]{12}:data:0-\d+")
 _ROW_SPAN = re.compile(r"[0-9a-f]{12}:row\[\d+\]")
+SPAN_TABLE_ROWS = 200
 SPAN_CONTEXT_CHARS = 200
 
 
@@ -880,7 +883,14 @@ def resolve_span(span: str, cache_dir=None) -> dict:
     page = matches[0]
     base = {"ok": True, "span": span, "url": page.get("url"), "final_url": page.get("final_url"), "title": page.get("title") or ""}
     if table:
-        return {**base, "kind": "table", "locator": table.group(2), "row_count": int(table.group(3))}
+        out = {**base, "kind": "table", "locator": table.group(2), "row_count": int(table.group(3))}
+        # The table itself, so that the console can show the cited figure in its row and not only name the table (audit 2026-12-23).
+        held = next((t for t in page.get("tables") or [] if isinstance(t, dict) and t.get("locator") == table.group(2)), None)
+        if held and isinstance(held.get("csv"), str):
+            rows = list(csv.reader(io.StringIO(held["csv"])))
+            out.update(columns=rows[0] if rows else [], rows=rows[1:SPAN_TABLE_ROWS + 1],
+                       rows_omitted=max(0, len(rows) - 1 - SPAN_TABLE_ROWS))
+        return out
     text = str(page.get("text") or "")
     start, end = int(passage.group(2)), int(passage.group(3))
     if not (0 <= start <= end <= len(text)):

@@ -112,3 +112,13 @@ def test_a_row_span_is_refused_here_because_it_names_a_landed_file(tmp_path):
     _store(tmp_path, "p1", SHA, TEXT)
     out = resolve_span("a1b2c3d4e5f6:row[3]", cache_dir=tmp_path)
     assert out["ok"] is False and "landed file" in out["note"]
+
+
+def test_a_table_span_returns_the_rows_of_the_table_it_names_and_no_other(tmp_path):
+    folder = tmp_path / "pages"
+    folder.mkdir()
+    tables = [{"locator": "table[1]", "csv": "a,b\n9,9\n"}, {"locator": "table[2]", "csv": "Quarter,CPI\nSep 2026,3.8\nJun 2026,3.6\n"}]
+    (folder / "p.json").write_text(json.dumps({"ok": True, "url": "https://x.example/t", "sha256": SHA, "text": TEXT, "tables": tables}))
+    out = resolve_span("a1b2c3d4e5f6:table[2]:0-2", cache_dir=tmp_path)
+    assert out["columns"] == ["Quarter", "CPI"] and out["rows"] == [["Sep 2026", "3.8"], ["Jun 2026", "3.6"]]
+    assert out["rows_omitted"] == 0

@@ -200,7 +200,7 @@ def test_the_planner_is_told_to_date_headline_figures_and_to_resolve_conflicts()
     from prophet_agent import prompts
     text = " ".join(prompts.current("planner").text.split())
     assert "as-of date" in text and "conflicts" in text
-    assert prompts.current("planner").version == "planner.v46"
+    assert prompts.current("planner").version == "planner.v47"
 
 
 def test_the_lead_accepts_dated_figures_and_contrary_evidence_from_a_researcher():

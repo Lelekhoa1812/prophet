@@ -183,7 +183,7 @@ def test_the_planner_prompt_forbids_representing_data_for_a_named_source():
     from prophet_agent import skills
     text = planner.text.lower()
     book = (Path(skills.__file__).parent / "data_sources.md").read_text(encoding="utf-8").lower()
-    assert planner.version == "planner.v46"
+    assert planner.version == "planner.v47"
     assert "never generate, simulate" in text and "present them as a real source's data" in " ".join(text.split())
     assert "say so and name what is missing" in " ".join(text.split())
     assert "provenance" in book and "origin" in book

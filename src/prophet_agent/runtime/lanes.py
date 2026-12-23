@@ -361,7 +361,8 @@ def handoff_task(task: str, obs: dict, agent_id: str) -> str:
 # activity panel shows it and the repeat check compares it).
 RECORD_NOTE = (" Before you finish, record each driver of the target you found with driver_map action record: its family, "
                "the signal, how it acts on the target, and the evidence (the URL or run id of the call where you read it). "
-               "Research you do not record does not count for the forecast.")
+               "Where you can, give its route (the steps from cause to effect), its size with unit and horizon or why it is not sized, "
+               "what that size rests on, how sure you are, and any factor it overlaps; and give the figures it rests on as figures.")
 
 
 def _with_recording(spec: dict, tools: dict[str, Tool], lane: dict) -> tuple[dict, dict]:

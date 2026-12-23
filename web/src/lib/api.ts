@@ -384,6 +384,9 @@ export type ResearchSpan = {
   after?: string;
   locator?: string;
   row_count?: number;
+  columns?: string[];
+  rows?: string[][];
+  rows_omitted?: number;
 };
 
 export const api = {

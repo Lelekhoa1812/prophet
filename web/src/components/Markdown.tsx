@@ -7,6 +7,7 @@ import rehypeSanitize, { defaultSchema, type Options as SanitizeOptions } from "
 import { Check, Copy } from "lucide-react";
 import "katex/dist/katex.min.css";
 import { useTheme } from "../lib/theme";
+import { citedRows } from "../lib/citedTable";
 import { api, type ResearchSpan } from "../lib/api";
 import { linkSpans, spanFromHref } from "../lib/spanTokens";
 import { copyStatusLabel, shouldLoadSpan, type CopyStatus } from "../lib/markdownState";
@@ -333,12 +334,49 @@ function Table({ children }: { children: ReactNode }) {
 
 // A citation span (roadmap item 8) opens the stored passage it names. The text is read on the first open, and a span the
 // server cannot check says why instead of showing a passage.
+// A cited table: the rows that hold the sentence's figures, with those cells marked. Built from spans, because the chip sits inside a
+// paragraph, where a table element is not allowed; the roles give a screen reader the same table.
+function CitedTable({ data, sentence }: { data: ResearchSpan; sentence: string }) {
+  const { rows, found } = citedRows(data.rows ?? [], sentence);
+  const cell = "table-cell border-b border-sand-2/20 px-2 py-1 align-top";
+  return (
+    <span className="grid gap-2 text-caption">
+      <span className="text-sand-2">
+        {data.title || hostOf(data.url ?? "")}.{" "}
+        {found
+          ? "Rows that hold a figure from this sentence, with the figure marked."
+          : "No cell matches a figure in this sentence, so these are the table's first rows."}
+      </span>
+      <span className="block max-h-72 overflow-auto" tabIndex={0} role="region" aria-label="Rows of the cited table">
+        <span role="table" aria-label={data.locator} className="table w-full border-collapse text-sand-1">
+          <span role="row" className="table-row text-sand-2">
+            {(data.columns ?? []).map((c, i) => (
+              <span role="columnheader" key={i} className={`${cell} font-semibold`}>{c}</span>
+            ))}
+          </span>
+          {rows.map((r) => (
+            <span role="row" key={r.index} className="table-row">
+              {r.cells.map((c, i) => (
+                <span role="cell" key={i} className={cell}>
+                  {r.marked[i] ? <mark className="rounded bg-ember/25 px-0.5 font-semibold text-sand-0">{c}</mark> : c}
+                </span>
+              ))}
+            </span>
+          ))}
+        </span>
+      </span>
+    </span>
+  );
+}
+
 function SpanChip({ token, children }: { token: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<ResearchSpan | null>(null);
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const panel = useId();
+  const chip = useRef<HTMLButtonElement>(null);
+  const [sentence, setSentence] = useState("");
   const load = async () => {
     setFailed(false);
     setLoading(true);
@@ -352,6 +390,7 @@ function SpanChip({ token, children }: { token: string; children: ReactNode }) {
   };
   const toggle = () => {
     const next = !open;
+    if (next) setSentence(chip.current?.closest("p, li, td, blockquote")?.textContent ?? "");
     setOpen(next);
     if (shouldLoadSpan(next, data !== null, loading)) void load();
   };
@@ -367,6 +406,7 @@ function SpanChip({ token, children }: { token: string; children: ReactNode }) {
     );
   else if (!data) body = "Reading the cited passage…";
   else if (!data.ok) body = `Not checked: ${data.note ?? "the span could not be read"}.`;
+  else if (data.kind === "table" && data.rows?.length) body = <CitedTable data={data} sentence={sentence} />;
   else if (data.kind === "table")
     body = `Table ${data.locator ?? ""}, rows 0 to ${data.row_count ?? "?"}${data.url ? `, on ${hostOf(data.url)}` : ""}.`;
   else
@@ -386,6 +426,7 @@ function SpanChip({ token, children }: { token: string; children: ReactNode }) {
         {said}
       </span>
       <button
+        ref={chip}
         type="button"
         onClick={toggle}
         aria-expanded={open}

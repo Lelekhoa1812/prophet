@@ -506,7 +506,10 @@ def build_model(goal: str, result: dict, history: list[dict], *, today: str, mis
     # 6 Drivers and benchmarks --------------------------------------------------------------------------------------
     drv = _driver_rows(scan)
     bench = _benchmark_blocks(mkt, outlook, pm, rec, cal)
-    if drv or bench:
+    from prophet_agent.artifacts.fundamentals import impact_map_blocks
+    from prophet_agent.runtime.impact_map import impact_map_for
+    impact = impact_map_for(history, goal)
+    if drv or bench or not impact.get("empty"):
         blocks.append({"type": "heading", "level": 1, "text": "Drivers, benchmarks and calendar"})
         if drv:
             blocks.append({"type": "heading", "level": 2, "text": "Drivers tested"})
@@ -516,6 +519,8 @@ def build_model(goal: str, result: dict, history: list[dict], *, today: str, mis
             blocks.append({"type": "table", "caption": "Driver scan results",
                            "columns": ["Family", "Series", "Decision", "Direction", "Evidence"], "rows": drv, "source": "Source: measured, driver_scan."})
         blocks += bench
+        if not impact.get("empty"):
+            blocks += impact_map_blocks(impact)
 
     # 7 Data and sources --------------------------------------------------------------------------------------------
     srcs = sources(history)
