@@ -1,5 +1,5 @@
 {
- "check_set": "3ccf171b826b",
+ "check_set": "e16df2cd217e",
  "missions": {
   "20261205-150339/AURATE": {
    "blocking": [],
@@ -649,8 +649,7 @@
   },
   "20261206-072851/EPL": {
    "blocking": [
-    "answer_sports_settings_match",
-    "answer_team_probability"
+    "answer_sports_settings_match"
    ],
    "delivered": [],
    "stored": "partial",
@@ -1663,9 +1662,7 @@
    "unsupported": []
   },
   "20261214-025037/EPL": {
-   "blocking": [
-    "answer_team_probability"
-   ],
+   "blocking": [],
    "delivered": [],
    "stored": "met",
    "unsupported": []
