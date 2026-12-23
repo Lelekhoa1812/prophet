@@ -590,9 +590,9 @@ def detect(goal: str) -> str:
 
 # Australian state and city names are other places' names too (Victoria, Canada). They place a goal in Australia only when no
 # other place is named (2026-12-23: "house prices in Victoria, Canada" resolved to Australia).
-_AU_NAME_ONLY = r"\bnsw\b|\bvictoria\b|queensland|sydney|melbourne|brisbane|perth"
+_AU_NAME_ONLY = r"\bnsw\b|new south wales|\bvictoria\b|queensland|sydney|melbourne|brisbane|perth"
 _PLACES = (("Australia", r"australia|\brba\b|\basx\b|\bau(?:d|s)?\b"), ("Vietnam", r"viet ?nam|việt nam|\bvn\b|\bvnd\b|vn-?index|hà nội|hồ chí minh"),
-           ("United States", r"united states|\bus\b|\bfed\b|s&p|nasdaq|dow"), ("United Kingdom", r"\buk\b|britain|england"),
+           ("United States", r"united states|\bus\b|\bfed\b|s&p|nasdaq|dow"), ("United Kingdom", r"\buk\b|britain|england|scotland|wales(?<!new south wales)|northern ireland"),
            ("euro area", r"euro area|eurozone|\becb\b|\beur\b|\beuro\b"), ("China", r"china"), ("Japan", r"japan|\bboj\b"),
            ("Germany", r"german|bundesbank|\bdax\b"), ("Canada", r"canad|\bboc\b"), ("New Zealand", r"new zealand|\brbnz\b|\bnz\b"),
            ("India", r"\bindia|\brbi\b|\bnifty\b|\bsensex\b"), ("South Korea", r"south korea|\bkorea|\bbok\b|\bkospi\b"), ("Brazil", r"brazil|\bbcb\b"),

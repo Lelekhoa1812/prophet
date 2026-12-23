@@ -270,3 +270,9 @@ def test_an_unmeasured_cycle_strength_still_blocks():
     scan = {"kind": "tool", "tool": "scan_series", "result": {"seasonality": {"strength": 0.0}}}
     checks = contracts._named_measures("A moderate annual cycle (strength 0.34).", [scan], None)
     assert checks and checks[0]["severity"] == "block"
+
+
+def test_a_scottish_city_that_shares_its_name_with_an_australian_one_is_british():
+    from prophet_agent.research import driver_families
+    assert driver_families.place_of("House prices in Perth, Scotland") == "United Kingdom"
+    assert driver_families.place_of("Unemployment in New South Wales") == "Australia"
