@@ -40,6 +40,7 @@ MAX_CLAIMS = 15
 MAX_PASSAGE_CHARS = 80_000
 MAX_ANSWER_CHARS = 20_000
 FLAGGED_CLAIMS = ("contradicts", "unrelated")
+_VERDICT_WORDS = {"contradicts": "contradicted by", "unrelated": "not found in"}
 CLAIM_VERDICTS = ("supports", "contradicts", "unrelated", "cannot_tell")
 BLOCK_HEADER = ("Checks on the written answer (a separate checker read it against the evidence. These are advice, not a verdict: "
                 "weigh each against the evidence and the goal. A check can be wrong):")
@@ -137,7 +138,7 @@ def check_calculations(items: list[dict]) -> tuple[list[dict], int, int]:
 def _claim_findings(claims: list[dict]) -> list[dict]:
     return [{"kind": "claim", "quote": str(c.get("quote", ""))[:300],
              "detail": (f"Cited {str(c.get('source_or_agent', 'none named'))[:120]}: {str(c.get('quote', ''))[:200]!r} is "
-                        f"{c.get('verdict')} by the passages. {str(c.get('why', ''))[:200]}")}
+                        f"{_VERDICT_WORDS[c.get('verdict')]} the passages. {str(c.get('why', ''))[:200]}")}
             for c in claims if c.get("verdict") in FLAGGED_CLAIMS]
 
 
