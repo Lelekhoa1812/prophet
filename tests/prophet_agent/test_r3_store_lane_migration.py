@@ -15,6 +15,8 @@ def test_an_old_ledger_gets_its_lanes_from_the_step_names(tmp_path):
                       "VALUES (?,?,?,?,?,?,?)", (mid, idx, name, "done", None, 1, 0.0))
             c.execute("INSERT INTO tool_calls (idem_key, mission_id, step_idx, tool, args_json, status, updated) "
                       "VALUES (?,?,?,?,?,?,?)", (f"k{idx}", mid, idx, "a", "{}", "done", 0.0))
+        # An old ledger had no tool_calls_by_mission index (it covers lane), and SQLite refuses to drop a column an index uses.
+        c.execute("DROP INDEX IF EXISTS tool_calls_by_mission")
         c.execute("ALTER TABLE tool_calls DROP COLUMN lane")
         c.execute("PRAGMA user_version=0")
     s.close()

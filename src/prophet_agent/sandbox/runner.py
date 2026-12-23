@@ -23,6 +23,7 @@ in a manifest, so charts and documents can be checked later.
 """
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import os
@@ -646,10 +647,53 @@ def run_python(code: str, *, timeout_s: int = 20, mem_mb: int = 1024, file_mb: i
         if (folder / "manifest.json").is_file():
             return _result_from_manifest(folder / "manifest.json")
         if folder.exists():
+            if _folder_in_use(folder):
+                # Audit F-02: a live run's folder (its partial output, its child) is never cleared under it.
+                raise RuntimeError("this run is still running; its folder is kept until it ends")
             shutil.rmtree(folder)
     else:
         run_id = uuid.uuid4().hex
     wd = (SANDBOX_ROOT / run_id).resolve()
+    lock = _claim_folder(wd)
+    try:
+        return _run_in_folder(code, wd, run_id, timeout_s=timeout_s, mem_mb=mem_mb, file_mb=file_mb, disk_mb=disk_mb,
+                              files=files, inputs=inputs)
+    finally:
+        os.close(lock)      # closing the lock file releases it; a second run may then clear a finished folder
+
+
+def _claim_folder(wd: Path) -> int:
+    """Create the run folder and take an exclusive lock on wd/.lock for the whole run (audit F-02). Returns the descriptor
+    to close when the run ends. A folder already locked by a live run is refused, not cleared."""
+    wd.mkdir(parents=True, exist_ok=True)
+    fd = os.open(wd / ".lock", os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        raise RuntimeError("this run is still running; its folder is kept until it ends") from None
+    return fd
+
+
+def _folder_in_use(folder: Path) -> bool:
+    """True while a live run holds the folder's lock. A folder with no lock file (an interrupted run, or one made before
+    the lock existed) is not in use."""
+    lock_path = folder / ".lock"
+    if not lock_path.exists():
+        return False
+    fd = os.open(lock_path, os.O_RDWR)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return True
+    finally:
+        os.close(fd)           # closing the descriptor releases the probe lock again
+    return False
+
+
+def _run_in_folder(code: str, wd: Path, run_id: str, *, timeout_s: int, mem_mb: int, file_mb: int, disk_mb: int,
+                   files: dict[str, bytes] | None, inputs: dict[str, Path] | None) -> SandboxResult:
+    """The run itself, in a folder this call has locked. Split out so the lock is released whatever happens."""
     home = wd / "home"
     (wd / OUT_DIR).mkdir(parents=True)
     (wd / IN_DIR).mkdir()
