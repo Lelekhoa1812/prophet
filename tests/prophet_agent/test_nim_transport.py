@@ -1048,9 +1048,9 @@ def test_the_dispatch_cap_still_bounds_a_chain_where_every_model_fails():
     assert len(script.calls) <= MAX_DISPATCH + 5
 
 
-def test_a_model_that_hangs_on_two_keys_in_one_call_is_rested_so_later_calls_try_the_others_first():
-    # Finding 3: with no silence limit, a hung model cost three read timeouts on every call. After two hangs in one call it
-    # goes last for a while.
+def test_a_model_that_hangs_on_every_key_in_one_call_is_rested_so_later_calls_try_the_others_first():
+    # Finding 3: with no silence limit, a hung model cost three read timeouts on every call. After a hang on
+    # every key of one call it goes last for a while.
     clock = FakeClock()
 
     def hangs(request, payload):
@@ -1144,20 +1144,28 @@ def test_a_schema_reply_that_ends_with_neither_terminator_is_retried_on_the_next
     assert reply.key_slot == 2 and reply.text == '{"ok": true}'
 
 
-def test_a_continuation_spends_what_is_left_of_the_call_budget_not_a_new_budget():
-    # Finding 6: each cut used to start a fresh 2 s budget, so four cuts ran for 3.6 s on a 2 s call budget.
+def test_a_continuation_may_use_a_new_budget_but_never_runs_past_the_calls_hard_end(monkeypatch):
+    # Each cut starts a new budget, so a half-written answer is finished rather than lost; the total stays bounded.
     clock = FakeClock()
     start = clock.t
 
-    def cut_after_a_moment(request, payload):
-        clock.t += 0.9
+    def cut_late(request, payload):
+        clock.t += 1.9
         return httpx.Response(200, content=_cut_after("Hel"), headers={"content-type": "text/event-stream"})
 
-    script = Script().on(cut_after_a_moment, model=M1)
-    client, _ = make(script, clock=clock)
-    with pytest.raises(Exhausted):
+    client, _ = make(Script().on(cut_late, model=M1), clock=clock)
+    monkeypatch.setattr("prophet_agent.nim.transport.RATE_WAIT_LIMIT_S", 1.0)       # hard end: 2 s of work and 1 s of waiting
+    with pytest.raises(NimError):
         client.complete([M1], MSGS, budget_s=2.0)
-    assert clock.t - start <= 2.0 + 0.9 + 1e-9
+    assert 2.0 < clock.t - start <= 3.0 + 1.9
+
+    clock2 = FakeClock()
+    script = Script()
+    script.on(lambda r, p: (setattr(clock2, "t", clock2.t + 1.9), httpx.Response(
+        200, content=_cut_after("Hel"), headers={"content-type": "text/event-stream"}))[1] if len(script.calls) <= 1
+        else sse(["lo"]), model=M1)
+    client2, _ = make(script, clock=clock2)
+    assert client2.complete([M1], MSGS, budget_s=2.0).text == "Hello"
 
 
 def test_one_models_unexplained_server_errors_do_not_switch_another_model_to_plain_json_for_the_schema():

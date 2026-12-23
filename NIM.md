@@ -227,14 +227,14 @@ model first, cooling keys last (still usable as a last resort). [Q]
 | 400/422 anything else | model | next model | [Q] |
 | 200 with empty output | model | next model | [Q] |
 | 200 stream with neither `finish_reason` nor `[DONE]` (either one is enough) | cut, free text with text: continued on the same model; otherwise key | Continue, or next key | 2026-12-23, audit finding 5 |
-| No bytes within the read timeout, on a model with no silence limit (NIM) | key cooled 30 s; after two silent keys in one call, model demoted 300 s | Next key, then next model | 2026-12-23, audit finding 3 |
+| No bytes within the read timeout, on a model with no silence limit (NIM) | key cooled 30 s; after every key tried in one call is silent, model demoted 120 s | Next key, then next model | 2026-12-23, audit finding 3 |
 | Billed reply refused by the local schema, or cut (any model) | Its usage is recorded, as unknown when the provider sent none; the action above is unchanged | Unchanged | 2026-12-23, audit finding 4 |
 
 Budget: **≤ 3 keys per model, ≤ 7 dispatches per call, and one first attempt for each model in the chain even past 7**
 (2026-12-23, audit finding 2: three failing models used the seven, so the healthy fourth and fifth were never tried).
 A cooling model is waited for, not skipped: the preferred model comes first, and a key on the same model is rotated to
 before any fallback (audit finding 1 declined on the owner's decision). The spend limit is read before each billed attempt,
-not once per call (finding 9). A continuation after a cut spends what is left of the call's budget (finding 6). A model's
+not once per call (finding 9). A continuation after a cut gets a new budget, so text already written is not lost, but never runs past the call's hard end (finding 6). A model's
 unexplained 5xx on a schema switches only that model to plain JSON for that schema (finding 7). [Q]
 
 ### 4.3 Pacing [Q]

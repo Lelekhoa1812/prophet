@@ -48,7 +48,7 @@ MAX_KEYS_PER_MODEL = 3
 MAX_RESHAPES = 2                  # schema reshapes per model before demotion
 UNEXPLAINED_BEFORE_PLAIN_JSON = 2  # server errors with no cause on strict decoding before the call asks in plain JSON mode
 DEGRADED_S = 600.0                # a schema that only works in plain JSON mode for one model skips strict decoding this long
-HUNG_DEMOTE_S = 300.0             # a model with no reply limit that hangs on two keys in one call goes last this long (finding 3)
+HUNG_DEMOTE_S = 120.0             # a model with no reply limit that is silent on every key tried in one call goes last this long
 VENDOR_NOTE_CHARS = 80            # how much of a 5xx's own message goes into the failure reason a person reads
 PER_MINUTE = 30                   # client-side pacing per key; free tier is about 40 rpm (NIM.md §4.3)
 DEMOTE_S = 120.0                  # model demotion, process-wide (§4.4)
@@ -771,21 +771,21 @@ class NimClient:
                     if out.hung:
                         waited += self.clock() - attempt_started    # time lost to a silent model counts toward the ceiling
                         hangs += 1
-                        if hangs >= 2:
-                            # Silent on two keys in one call: the next calls try the other models first (finding 3). One silent
-                            # attempt does not demote the model, because the next key may answer.
+                        if hangs >= MAX_KEYS_PER_MODEL and not self.provider.silence_s:
+                            # Silent on every key this call may try: the next calls try the other models first, for a short time.
+                            # Until then the same model is tried on its next key, as the owner asked (2026-12-23).
                             self._demote(model, HUNG_DEMOTE_S)
-                            break
                     if out.kind == "cut":
                         # The stream broke after text had already been released. Continue from that text rather than failing: the
-                        # model sees its own partial reply and writes only the rest. Bounded. The continuation spends what is left
-                        # of this call's budget; only rate waits extend the deadline (finding 6).
+                        # model sees its own partial reply and writes only the rest. It gets a new budget, because failing here would
+                        # throw away text already written, but never past the call's own hard end.
                         cuts += 1
                         if cuts > MAX_CONTINUATIONS:
                             raise NimError(f"nim stream cut {cuts} times; the continuation limit is reached")
                         carried += out.partial
                         messages = [*base, {"role": "assistant", "content": carried},
                                     {"role": "user", "content": CONTINUE_PROMPT}]
+                        deadline = min(self.clock() + budget_s, hard_end)
                         dispatched -= 1               # a continuation is not a new attempt against the dispatch limit
                         tried -= 1
                         continue
