@@ -159,9 +159,10 @@ def test_g_stale_and_self_declared_irrelevant_outside_lines_are_left_out():
               "- **GSO (gso.gov.vn, 2026-10-06):** \"unemployment rate of 2.22 per cent in the third quarter\" - the latest release.\n"
               "\n**What this forecast does not know**\n- policy shocks\n")
     out, n = goal.drop_stale_outside(answer, "2026-11-29")
-    assert n == 2 and "ECB" not in out and "Tripadeal" not in out and "GSO" in out and "policy shocks" in out
+    # 2026-12-23: only the date decides. The travel line is dated inside the window, so the judge's kept line stays.
+    assert n == 1 and "ECB" not in out and "Tripadeal" in out and "GSO" in out and "policy shocks" in out
     old = answer.replace("- no Vietnam-specific signal", "- a calendar")
-    assert goal.drop_stale_outside(old, "2026-11-29")[1] == 2 and goal.drop_stale_outside(old, None)[1] == 1
+    assert goal.drop_stale_outside(old, "2026-11-29")[1] == 1 and goal.drop_stale_outside(old, None)[1] == 0
 
 
 # ---------------------------------------------------------------- H: the season table

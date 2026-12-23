@@ -53,6 +53,7 @@ from .grounding import snap, snap_note, unverified
 from . import a2a, agents, carry
 from .agent_sessions import SessionConflict
 from . import lanes, names, research_plan
+from prophet_agent.research import driver_families
 from . import claims as claim_checks
 from .questions import QUESTIONS_SCHEMA, expected_shape, repair_questions, validate_for_goal
 from .runner import READ_ONLY, UNCHARGED, ArgumentRejected, BudgetExceeded, Cancelled, Ctx, Paused, ReplayDiverged, Tool
@@ -248,12 +249,15 @@ EXTERNAL_GOAL = re.compile(r"\b(?:wti|brent|crude|oil|gas|gold|silver|copper|com
 # Method words, and the plain ways a person asks about the future (round 5, live business users: "what should I expect for
 # next month?", "what will crude cost on average next month?" matched nothing, so those missions ran with no forecast
 # checklist, no horizon check and no baseline gate, and one finished "verified" without a backtest).
+# 2026-12-23: a bare "demand" or "budget for" is not a question about the future ("project budget ... demand on council staff" was
+# a forecast with no research plan). "demand" counts only with a forward phrase ("next", "what will"); "next 3" needs a unit.
 FORECAST_GOAL = re.compile(
-    r"forecast|predict|projection|project(?:ed)? (?:the|next)|next \d+|demand|outlook"
+    r"forecast|predict|projection|project(?:ed)? (?:the|next)|outlook"
+    r"|\bnext \d+ (?:few |couple of )?(?:days?|weeks?|months?|quarters?|years?|seasons?|periods?|steps?)\b"
     r"|\bnext (?:few |couple of )?(?:days?|weeks?|months?|quarters?|years?|season|period)\b|\bnext month'?s\b"
     r"|\b(?:coming|upcoming|following) (?:days?|weeks?|months?|quarters?|year)\b"
     r"|\bwhat (?:will|would|should (?:i|we) expect|can (?:i|we) expect)\b|\bhow (?:much|many) will\b"
-    r"|\bexpect (?:for|in|over|by|during) (?:the )?(?:next|coming|this)\b|\bgoing forward\b|\bbudget for\b", re.I)
+    r"|\bexpect (?:for|in|over|by|during) (?:the )?(?:next|coming|this)\b|\bgoing forward\b", re.I)
 FILES_GOAL = re.compile(r"\b(?:chart|graph|plot|workbook|spreadsheet|xlsx|docx|pdf|png|svg|report|deliverable)s?\b", re.I)
 MAX_CORRECTIONS = 2       # times an answer with unmatched figures goes back to gather before it is repaired
 DONE_WHEN = ("the evaluator judges the goal met", "the deterministic checks pass on the evidence "
@@ -269,8 +273,9 @@ MAX_CONTRACT_BLOCKS = 5    # times a failed deterministic check may send a finis
 SAME_BLOCKS_TO_STOP = 2
 MAX_PIVOTS = 2             # stalls after the rescue that turn into a change of strategy before the run is written up
 REPAIR_CALLS = 8          # one extra allowance, granted once, when a blocked answer meets a spent tool budget (2026-11-22)
-# Panel round 10 (EPL): the request said "Ask me which clubs to keep", and four of the planner's questions were refused for
-# lacking a "high-risk:" rationale. A request that asks to be asked is the person's own decision that the question is worth it.
+# Panel round 10 (EPL): the request said "Ask me which clubs to keep". Since 2026-12-23 this no longer waives the if_wrong
+# requirement for each question; it only marks the goal's checklist item to ask the person the question once the data shows the
+# choices (contracts.progress, asks=True).
 ASKED_TO_ASK = re.compile(r"\bask me\b|\bcheck with me\b|\bconfirm with me\b", re.I)
 CLAIM_REWRITES = 2       # composer rewrites for an answer claim the stored output does not support
 MAX_REJECTED_FINISHES = 5  # finishes the evaluator may reject in a row before the work is written up as it stands
@@ -1175,8 +1180,10 @@ OPTION_FIGURE = re.compile(r"[-+]?\d[\d,]*\.\d+|[-+]?\d[\d,]*\s*(?:%|percent|pts
                            r"goals?\b|games?\b)", re.IGNORECASE)
 
 
+# 2026-12-23: a bare "leader" (an option "Acme Corp (market leader)") is not a league position. The claim needs an ordinal, or the
+# words that name a standing: "current leader", "league leader", "current standing".
 RANK_CLAIM = re.compile(r"\b\d{1,2}(?:st|nd|rd|th)\s+(?:place|after|in the (?:table|league|standings)|position)\b"
-                        r"|\b(?:current |league )?leaders?\b|\bcurrent(?:ly)? (?:standing|position)s?\b|\bby current standing\b",
+                        r"|\b(?:current|league) leaders?\b|\bcurrent(?:ly)? (?:standing|position)s?\b|\bby current standing\b",
                         re.I)
 STANDINGS_EVIDENCE = re.compile(r"\bstandings?\b|\bleague table\b|\bposition\b|\bpts\b", re.I)
 
@@ -1236,13 +1243,14 @@ def _ledger_skipped_act(ctx: Ctx, act_name: str) -> bool:
     return stored is not None and stored != act_name
 
 
-MODEL_WORK = re.compile(r"backtest|forecast|timesfm|control_lab|baseline", re.I)
+def _stuck_agent(stuck: tuple | None) -> str:
+    """The sub-agent type for a stuck checklist item: the type its own record names (contracts.progress sets one per step), or
+    a researcher when it names none. Decided by the record, not by the wording of the step.
 
-
-def _agent_for(item: str) -> str:
-    """The sub-agent type for a stuck checklist item. Live electricity rep5: "compare with the simple baselines
-    (backtest_series)" went to an analyst, whose tools have no backtest, and it reported the tools were not available."""
-    return "modeler" if MODEL_WORK.search(item) else "analyst"
+    Motivation (live electricity rep5, 2026-11-22): "compare with the simple baselines (backtest_series)" matched a word and went
+    to an analyst, whose tools have no backtest. The step now carries its own type, so a word cannot send it elsewhere."""
+    named = stuck[3] if stuck and len(stuck) > 3 else None
+    return named if named in agents.TYPES else "researcher"
 
 
 def _harness_plan(goal: str, history: list[dict], tools: dict[str, Tool],
@@ -1274,7 +1282,7 @@ def _harness_plan(goal: str, history: list[dict], tools: dict[str, Tool],
                                    "Do not bind the series. Do not forecast."}
     if stuck and stuck[1] and "sandbox_python" in tools and ("stuck:" + stuck[0]) not in kinds:
         card = _state_card(history)
-        return {"action": "delegate", "auto": "stuck:" + stuck[0], "agent_type": _agent_for(stuck[0]),
+        return {"action": "delegate", "auto": "stuck:" + stuck[0], "agent_type": _stuck_agent(stuck),
                 "rationale": "the same call was repeated with nothing new; a fresh context does the next open step",
                 "task": "A lead agent working on this goal repeated a call that taught it nothing new: "
                         + goal + "\n\nThe step to do now: " + stuck[0]
@@ -1509,6 +1517,10 @@ def _league_backtest_step(goal: str, history: list[dict], tools: dict[str, Tool]
         return None
     made = {h.get("tool") for h in contracts.with_delegated(history) if isinstance(h, dict) and h.get("kind") == "tool"}
     if "league_backtest" in made:
+        return None
+    # 2026-12-23: the research plan's catalogue decides whether this is a league question, not a league word in the goal ("EPL
+    # ticket demand" forced a league table backtest). A mission with no plan falls back to the catalogue the words match.
+    if driver_families.detect(goal or "") != "sports_league":
         return None
     code = next((c for rx, c in LEAGUE_CODES if rx.search(goal or "")), None)
     if code is None:
@@ -2095,21 +2107,22 @@ def _health_pin(history: list[dict]) -> str:
             "required only when this verdict is flat_expected.\n\n")
 
 
-_NOTHING_FOUND = re.compile(r"\b(?:no usable|not found|none (?:was|were) found|could not (?:be )?(?:found|retriev|read|fetch|reach)|"
-                            r"unavailable|returned (?:bot|captcha|consent)|bot check|captcha|paywall|blocked|no consolidated|"
-                            r"cannot be produced|were not found)\b", re.I)
-
-
 def lane_gaps(history: list[dict]) -> list[tuple[str, str]]:
-    """(lane name, its report's opening) for each research lane that ended without meeting its brief and reported finding
-    nothing usable. Order of the history; one row per lane name."""
+    """(lane name, its report's opening) for each research lane whose own report says it found nothing. Order of the history;
+    one row per lane name.
+
+    2026-12-23: decided by the report's structured fields, not by the words of its prose. The lane's status is "not_met" when
+    its own steps made no progress (runtime/goal.py sub-agent report), and "failed" when it raised. A lane with findings or
+    figures in its report is not pinned, and a "partial" lane is never pinned: it did work the lead can use. A report with no
+    status is not pinned at all."""
     seen: dict[str, str] = {}
     for h in history:
-        if not isinstance(h, dict) or h.get("kind") != "subagent" or h.get("status") not in ("checkpoint", "not_met", "partial"):
+        if not isinstance(h, dict) or h.get("kind") != "subagent" or h.get("status") not in ("not_met", "failed"):
+            continue
+        if h.get("findings") or h.get("figures"):
             continue
         text = " ".join(str(h.get("answer") or h.get("reason") or "").split())
-        if text and _NOTHING_FOUND.search(text[:400]):
-            seen[str(h.get("name") or h.get("agent_id") or "lane")] = text[:200]
+        seen[str(h.get("name") or h.get("agent_id") or "lane")] = text[:200]
     return list(seen.items())
 
 
@@ -4906,7 +4919,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                     f"The lead stalled repeating {last.get('repeated', 'one step')}. That result already exists: do not "
                     "re-read or re-parse it. Take a different route (another source, find_in_page on a page already "
                     "fetched, or a complete table), or report what is missing.")
-            stuck = (nxt, rescue, detail) if nxt else None
+            stuck = (nxt, rescue, detail, nxt_item.get("agent") if nxt_item else None) if nxt else None
             rescue = False
             _status(ctx, i, history, items, started)
         if (stall_note := _stall_notice(history, stuck[0] if stuck and not _open_point(history) else None)):
@@ -4926,7 +4939,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         # allowance, which grows when a run continues, so recomputing it could take the other path (live retail: "replay
         # diverged at step 48: the ledger has plan:d0:21, the program asked for auto:d0:21", and the mission failed).
         auto = (_harness_plan(goal, history, tools, lambda t: ctx.store.tool_results(ctx.mission_id, t), stuck,
-                               _wants_forecast(goal, plan_of_record) or not plan_of_record)
+                               _wants_forecast(goal, plan_of_record))
                 if cfg.depth == 0 and not cfg.finish_now and not out_of_calls and cfg.auto_delegate
                 and not (cfg.orchestrate and not any(h.get("kind") == "subagent" for h in history))
                 and not (stored or "").startswith("plan:") else None)
@@ -5011,8 +5024,9 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             elif problems:
                 obs = {"kind": "ask_user", "error": "invalid questions: " + "; ".join(problems) + ". " + expected_shape()
                        + ("" if not repair_notes else " Repairs made: " + "; ".join(repair_notes) + ".")}
-            elif not (str(plan.get("if_wrong") or "").strip() or HIGH_RISK.search(str(plan.get("rationale", "")))
-                      or ASKED_TO_ASK.search(goal or "")):
+            # 2026-12-23: "ask me" in the goal is the person's wish to be asked, not a waiver of the if_wrong requirement for every
+            # question: each question still says what a wrong guess would change, or is marked high-risk.
+            elif not (str(plan.get("if_wrong") or "").strip() or HIGH_RISK.search(str(plan.get("rationale", "")))):
                 obs = {"kind": "ask_user", "error": "not asked: say in if_wrong what would change in the answer if you guessed "
                        "wrong, and why the evidence cannot settle it. When little would change, decide it yourself, state the "
                        "assumption in the answer and carry on."}
@@ -5136,7 +5150,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 # The first stall is not the end: the next checklist item goes to a fresh analyst, and only a second stall
                 # stops the run (live retail: four identical diagnostics cells ended the mission at 11 calls, no forecast).
                 history.append({"kind": "stall_rescue", "note": "the same step repeated with the same result; the next "
-                                "checklist item (" + stuck[0] + ") goes to a fresh analyst. Build on its report.",
+                                "checklist item (" + stuck[0] + ") goes to a fresh sub-agent. Build on its report.",
                                 "repeated": _stall_label(_stalled_on(history, cfg.stall_window) or [obs])})
                 rescue = True
                 continue
@@ -5841,24 +5855,18 @@ def _check_outside(ctx: Ctx, answer: str) -> tuple[str, list[str]]:
 
 
 OUTSIDE_MAX_AGE_DAYS = 548    # outside context is about current conditions: a page dated more than 18 months before today is not
-# A line whose own commentary says it does not bear on the target.
-_SELF_IRRELEVANT = re.compile(r"\bnot (?:a|an)\s+(?:[\w-]+\s+){0,4}(?:indicator|signal|driver|measure)\b"
-                              r"|\bno\s+(?:[\w-]+\s+){0,3}(?:signal|bearing|relevance)\b"
-                              r"|\b(?:not|un)related\b|\birrelevant\b|\bnot relevant\b"
-                              r"|\bno\s+(?:[\w-]+\s+){0,3}(?:figures?|data)\s*(?:$|[.;)])", re.I)
 _HEAD_DATE = re.compile(r"\b((?:19|20)\d{2}-\d{2}-\d{2})\b")
 
 
 def drop_stale_outside(answer: str, today: str | None) -> tuple[str, int]:
-    """The answer with outside-context lines removed that are stale (the cited page dated more than OUTSIDE_MAX_AGE_DAYS
-    before today) or that say themselves they do not bear on the target, and the count removed.
+    """The answer with outside-context lines removed whose cited page is dated more than OUTSIDE_MAX_AGE_DAYS before today
+    (or after today), and the count removed.
 
-    Motivation (round 20261129-150148, VNUNEMP): the outside context of a Vietnam unemployment forecast was an ECB page of
-    2020-01-08 on when its press releases are published ("no Vietnam-specific signal"), a World Bank line with "no monthly
-    unemployment figures", and a travel agent on Vietnam's wet and dry seasons ("not a labour market indicator"). Every
-    quote was on its page, so the quote and figure checks kept them. Logic: a bullet in the Outside context section is
-    dropped when the first date in its source label (the text before the first colon) is too old, or when its commentary
-    says it is not an indicator, carries no signal or holds no figures. The answer says how many were left out and why."""
+    Motivation (round 20261129-150148, VNUNEMP): the outside context of a Vietnam unemployment forecast held an ECB page of
+    2020-01-08 on when its press releases are published. Logic: a bullet in the Outside context section is dropped when the
+    first date in its source label (the text before the first colon) is too old or lies after today. Its own commentary is
+    not read for phrases (2026-12-23): "no monthly figures" or "not a labour market indicator" is the judge's reading of the
+    page, and a line the judge kept stays. The answer says how many were left out and why."""
     from datetime import date as _date
     m = OUTSIDE_HEAD.search(answer or "")
     if not m:
@@ -5883,15 +5891,14 @@ def drop_stale_outside(answer: str, today: str | None) -> tuple[str, int]:
                     stale = age > OUTSIDE_MAX_AGE_DAYS or age < -1
                 except ValueError:
                     stale = False
-            if stale or _SELF_IRRELEVANT.search(line):
+            if stale:
                 dropped += 1
                 continue
         kept.append(line)
     if not dropped:
         return answer, 0
     body = "\n".join(kept).rstrip()
-    body += (f"\n\n_{dropped} outside item(s) were left out as dated more than 18 months before today or after today, or as not bearing on "
-             "the forecast._\n")
+    body += (f"\n\n_{dropped} outside item(s) were left out as dated more than 18 months before today or after today._\n")
     return answer[:m.end()] + body + ("\n" + answer[end:] if end < len(answer) else ""), dropped
 
 

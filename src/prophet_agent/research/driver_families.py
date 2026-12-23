@@ -588,7 +588,10 @@ def detect(goal: str) -> str:
     return "general"
 
 
-_PLACES = (("Australia", r"australia|\brba\b|\basx\b|\bau(?:d|s)?\b|\bnsw\b|\bvictoria\b|queensland|sydney|melbourne|brisbane|perth"), ("Vietnam", r"viet ?nam|việt nam|\bvn\b|\bvnd\b|vn-?index|hà nội|hồ chí minh"),
+# Australian state and city names are other places' names too (Victoria, Canada). They place a goal in Australia only when no
+# other place is named (2026-12-23: "house prices in Victoria, Canada" resolved to Australia).
+_AU_NAME_ONLY = r"\bnsw\b|\bvictoria\b|queensland|sydney|melbourne|brisbane|perth"
+_PLACES = (("Australia", r"australia|\brba\b|\basx\b|\bau(?:d|s)?\b"), ("Vietnam", r"viet ?nam|việt nam|\bvn\b|\bvnd\b|vn-?index|hà nội|hồ chí minh"),
            ("United States", r"united states|\bus\b|\bfed\b|s&p|nasdaq|dow"), ("United Kingdom", r"\buk\b|britain|england"),
            ("euro area", r"euro area|eurozone|\becb\b|\beur\b|\beuro\b"), ("China", r"china"), ("Japan", r"japan|\bboj\b"),
            ("Germany", r"german|bundesbank|\bdax\b"), ("Canada", r"canad|\bboc\b"), ("New Zealand", r"new zealand|\brbnz\b|\bnz\b"),
@@ -613,11 +616,16 @@ def detect_all(goal: str) -> list[str]:
 
 
 def place_of(goal: str) -> str:
+    """The place a goal is measured in. With a plan, the plan's own place field is read and nothing else; without one, the
+    first named place in the goal. A named country or region wins over an Australian state or city name. A place that matches
+    no name is returned as the plan or the caller gave it."""
     held = _chosen(goal)
     text = held[1] if held is not None else goal or ""
     for name, rx in _PLACES:
         if re.search(rx, text, re.I):
             return name
+    if re.search(_AU_NAME_ONLY, text, re.I):
+        return "Australia"
     return (held[1] if held is not None else "") or "the economy"
 
 

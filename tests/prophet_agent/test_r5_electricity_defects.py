@@ -12,7 +12,7 @@ import json
 import pytest
 
 from prophet_agent.runtime import agents, contracts
-from prophet_agent.runtime.goal import _agent_for, _coverage_note
+from prophet_agent.runtime.goal import _coverage_note, _stuck_agent
 from prophet_agent.tools import series_io
 
 RID = "c" * 32
@@ -49,8 +49,11 @@ def test_a_pack_for_one_named_entity_of_a_panel_gets_a_coverage_note():
 
 
 def test_model_work_goes_to_a_modeler_that_can_backtest_a_panel():
-    assert _agent_for("compare the forecast method with the simple baselines (backtest_series)") == "modeler"
-    assert _agent_for("analysis ledger: at least 4 stages") == "analyst"
+    # 2026-12-23: the checklist record names the type; a word in the step no longer picks it (it was "baseline" -> modeler).
+    named = ("compare the forecast method with the simple baselines (backtest_series)", True, "", "modeler")
+    assert _stuck_agent(named) == "modeler"
+    assert _stuck_agent(("analysis ledger: at least 4 stages", True, "", "analyst")) == "analyst"
+    assert _stuck_agent(("compare the forecast method with the simple baselines (backtest_series)", True, "")) == "researcher"
     assert "panel_backtest" in agents.TYPES["modeler"].tools
 
 

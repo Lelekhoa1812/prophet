@@ -43,7 +43,11 @@ INSPECTION_TOOLS = ("sandbox_python", "inspect_data")
 # the one place that decides it, whatever severity the check itself asks for.
 ADVISORY_CHECKS = frozenset({
     "health_repaired",        # RETAIL 2026-12-23: a judgement of shape vetoed the rule that had won the backtest
-   
+    # 2026-12-23 (owner rule, this audit). Each name below decides by wording, topic or coverage, so it is advice. answer_real_series
+    # blocked the honest caveat "Approximate figures for 2026 are preliminary". answer_team_probability attributes a figure to a club
+    # by its position in the sentence, and that attribution was misread in several rounds (Man City, Arsenal, a 70% UEFA limit).
+    # answer_measures_match and answer_sports_settings_match stay blocking: each compares one labelled figure with a value a tool printed.
+    "answer_real_series", "answer_team_probability",
     "analysis_ledger", "answer_average_range", "answer_benchmark_matches", "answer_blend_described_right", "answer_causes_cited",
     "answer_centre_named_right", "answer_cycle_matches_health", "answer_flat_claim_after_tilt", "answer_level_not_summed",
     "answer_level_sentence", "answer_metric_named", "answer_scan_consistent", "answer_shift_count_matches",
@@ -1227,11 +1231,13 @@ def progress(history, *, run_root=None, wants_files: bool = False, external: boo
     # compulsory from there went wrong too: with eight dated values in hand the lead sent for a monthly series seven times. So the
     # line stands only until something has come back; what the evidence is enough for is the lead's judgement.
     need = "optional" if external and not _holds_data(obs) else "todo"
+    # Each item may name the sub-agent type that does it ("agent": researcher, analyst or modeler). The harness delegates a stuck
+    # item to that type (goal._stuck_agent), so the step's own record decides, not the words of the step (2026-12-23).
     items: list[dict] = []
     if measured and not _holds_data(obs) and not any(h.get("kind") == "subagent" for h in obs):
-        items.append({"item": f"look up where this stands now and its past values, up to the latest published: {measured}",
+        items.append({"agent": "researcher", "item": f"look up where this stands now and its past values, up to the latest published: {measured}",
                       "status": "todo", "detail": "a few dated values are a usable start when no full series is published"})
-    items += [{"item": "inspect the data (sandbox_python or inspect_data)", "status": "done" if inspected else need}]
+    items += [{"agent": "analyst", "item": "inspect the data (sandbox_python or inspect_data)", "status": "done" if inspected else need}]
     if asks:
         # Panel round 11 (EPL): the request said "Ask me which clubs to keep", the planner never asked, and the evaluator
         # held the answer back for it. A question the person asked to be asked is an item of its own.
@@ -1243,12 +1249,12 @@ def progress(history, *, run_root=None, wants_files: bool = False, external: boo
         # A league is forecast by simulating its remaining fixtures from match results, not as a time series. Panel round 3
         # (2026-11-26): EPL simulated the season and the list still asked for out/series.json and TimesFM, so 16 calls
         # re-saved panels; NBA downloaded all 1,207 games and spent 31 cells on the scan and ledger without simulating.
-        items.append({"item": "simulate the rest of the season from the match results (simulate_season, results naming the "
+        items.append({"agent": "modeler", "item": "simulate the rest of the season from the match results (simulate_season, results naming the "
                               "downloaded file; its backtest compares the model with equal odds, the home rate and Elo)",
                       "status": "done" if simulated else "todo"})
         band_status = _sports_band_expansion_status(obs)
         if band_status is not None:
-            items.append({"item": "apply the matching history_market walk-forward band expansion when the league backtest "
+            items.append({"agent": "modeler", "item": "apply the matching history_market walk-forward band expansion when the league backtest "
                                   "recommends one",
                           "status": "done" if band_status["applied"] else "todo",
                           "detail": band_status["detail"]})
@@ -1257,20 +1263,20 @@ def progress(history, *, run_root=None, wants_files: bool = False, external: boo
             first["next"] = True
         return items
     if run_root is not None:
-        items.append({"item": "scan the data and save it (prophet_scan: sc.scan(...) then sc.write_scan(r))",
+        items.append({"agent": "analyst", "item": "scan the data and save it (prophet_scan: sc.scan(...) then sc.write_scan(r))",
                       "status": "done" if scan_ran(obs) else "optional"})
     if stages is not None:
-        items.append({"item": f"analysis ledger: at least {MIN_LEDGER_STAGES} stages with a finding and a decision "
+        items.append({"agent": "analyst", "item": f"analysis ledger: at least {MIN_LEDGER_STAGES} stages with a finding and a decision "
                               "(time index, coverage, zeros and censoring, outliers and level shifts, seasonality)",
                       "status": "done" if stages >= MIN_LEDGER_STAGES else "optional",
                       "detail": f"{stages} of {MIN_LEDGER_STAGES} recorded" + (_ledger_recipe(obs, run_root)
                                                                                 if stages < MIN_LEDGER_STAGES else "")})
     if external:
-        items.append({"item": "outside context: what the research plan names and the history cannot show, researched by you or by "
+        items.append({"agent": "researcher", "item": "outside context: what the research plan names and the history cannot show, researched by you or by "
                               "sub-agents",
                       "status": "done" if researched(obs) else "optional"})
     ready = numeric_series_ready(obs, run_root)
-    items.append({"item": SERIES_ITEM, "status": "done" if ready else need,
+    items.append({"item": SERIES_ITEM, "agent": "analyst", "status": "done" if ready else need,
                   **({} if ready else {"detail": series_item_detail(obs, run_root)})})
     if not ready:
         # A scan and a ledger are not the series the model tools read. Asking for a backtest here sends a modeler
@@ -1279,9 +1285,9 @@ def progress(history, *, run_root=None, wants_files: bool = False, external: boo
         if first is not None:
             first["next"] = True
         return items
-    items.append({"item": "compare the forecast method with the simple baselines (backtest_series)",
+    items.append({"agent": "modeler", "item": "compare the forecast method with the simple baselines (backtest_series)",
                   "status": "done" if backtested else "todo"})
-    items.append({"item": "forecast the series (timesfm_forecast)", "status": "done" if forecasts else "todo"})
+    items.append({"agent": "modeler", "item": "forecast the series (timesfm_forecast)", "status": "done" if forecasts else "todo"})
     entities = panel_entities(obs)
     if entities is not None:
         # A panel goal is not finished while an entity has no delivered forecast. Live Beijing (measured): 12 stations, 10 in
@@ -1290,15 +1296,15 @@ def progress(history, *, run_root=None, wants_files: bool = False, external: boo
         detail = f"{min(k, n)} of {n} entities forecast"
         if entities["missing"]:
             detail += "; missing: " + ", ".join(entities["missing"][:12])
-        items.append({"item": "every panel entity has a delivered forecast (forecast_report on the whole panel)",
+        items.append({"agent": "modeler", "item": "every panel entity has a delivered forecast (forecast_report on the whole panel)",
                       "status": "done" if k >= n else "todo", "detail": detail})
     if forecasts:
         verdict = delivered_health(forecasts[-1][1])
-        items.append({"item": "forecast health is not flat_unexpected", "status": "todo" if verdict == "flat_unexpected" else "done",
+        items.append({"agent": "modeler", "item": "forecast health is not flat_unexpected", "status": "todo" if verdict == "flat_unexpected" else "done",
                       "detail": f"health: {verdict or 'not reported'}"})
     if wants_files:
         reports = [r for h in obs if isinstance(r := _ok_result(h, "forecast_report"), dict)]
-        items.append({"item": "produce the requested charts, workbook or report (forecast_report)",
+        items.append({"agent": "modeler", "item": "produce the requested charts, workbook or report (forecast_report)",
                       "status": "done" if reports else "todo"})
     facts = trust_facts(obs)
     if facts and facts.get("verdict") == "baseline_better" and (wants_files or forecasts):
@@ -1308,7 +1314,7 @@ def progress(history, *, run_root=None, wants_files: bool = False, external: boo
         # drift" whatever the backtest said, and the pack went out on naive while mean_last_season was best.
         best = str(facts["best_baseline"])
         recentred = any(str((h.get("args") or {}).get("centre", "timesfm")) in (best, "blend") for h in packs)
-        items.append({"item": f"the backtest found {best} more accurate than TimesFM: build the pack with centre '{best}' "
+        items.append({"agent": "modeler", "item": f"the backtest found {best} more accurate than TimesFM: build the pack with centre '{best}' "
                               "(TimesFM's band around it), or 'blend' for one series, or say plainly why not",
                       "status": "done" if recentred or not packs and not wants_files else "todo"})
     first = next((it for it in items if it["status"] == "todo"), None)

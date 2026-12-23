@@ -71,16 +71,19 @@ def test_total_probability_and_an_unclosed_source_quote_are_not_totals_of_the_me
 
 
 def test_lanes_that_found_nothing_are_pinned_for_the_evaluator():
+    # 2026-12-23: pinned by the lane report's own status (not_met with no findings), not by the words of its prose. A partial
+    # lane did some work and is not pinned.
     from prophet_agent.runtime import goal
     hist = [
-        {"kind": "subagent", "name": "Market prices and outright", "status": "checkpoint",
+        {"kind": "subagent", "name": "Market prices and outright", "status": "not_met", "findings": [], "figures": [],
          "answer": "No usable outright odds tables were retrieved. All targeted domains returned bot checks."},
         {"kind": "subagent", "name": "Strength", "status": "met", "answer": "No usable table needed; computed."},
-        {"kind": "subagent", "name": "Injuries", "status": "partial", "answer": "Confirmed injury lists were not found."},
+        {"kind": "subagent", "name": "Injuries", "status": "partial", "findings": [], "figures": [],
+         "answer": "Confirmed injury lists were not found."},
         {"kind": "subagent", "name": "xG", "status": "checkpoint", "answer": "Computed the xG table for all 20 clubs."},
     ]
     gaps = dict(goal.lane_gaps(hist))
-    assert set(gaps) == {"Market prices and outright", "Injuries"}
+    assert set(gaps) == {"Market prices and outright"}
     pin = goal._lane_gaps_pin(hist)
     assert "Do not return not_met" in pin and "Market prices and outright" in pin and "Strength" not in pin
     assert goal._lane_gaps_pin([]) == ""

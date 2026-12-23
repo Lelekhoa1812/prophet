@@ -15,8 +15,10 @@ from prophet_agent.runtime.runner import Runtime, Tool
 from prophet_agent.runtime.store import Store
 
 RUNTIME = Path(contracts.__file__).parent
+# answer_real_series left this list on 2026-12-23: the owner ruled it advice, because it blocked the honest caveat "Approximate
+# figures for 2026 are preliminary". It is now in contracts.ADVISORY_CHECKS.
 FACTS = ("forecast_finite", "deliverable_exists", "baseline_compared", "answer_ranges_match_pack",
-         "answer_centre_matches_pack", "newest_level_used", "grain_matches_request", "answer_current_rate", "answer_real_series", "league_chances_match_sim",
+         "answer_centre_matches_pack", "newest_level_used", "grain_matches_request", "answer_current_rate", "league_chances_match_sim",
          "release_figures_match_calendar", "risk_readings_match")
 
 
