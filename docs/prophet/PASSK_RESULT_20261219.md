@@ -25,6 +25,9 @@
 
 - Rescored again on 2026-12-23 at `088143ee` (check set `3ccf171b826b`, after a delegated forecast is checked as the lead's own). The
   same 40 stored answers: 9, 8, 9 and 8 clean rounds, 34 of 40, all four keys in 5 of 10. No change, and the same limit applies.
+- Rescored a third time on 2026-12-23 (check set `e16df2cd217e`, after the platform audit: a club's share became advice, made-up data
+  still blocks). Same 40 stored answers: 10, 8, 9 and 8 clean rounds, 35 of 40, all four keys in 6 of 10. The one gain is a
+  check that stopped blocking, not a better answer, and the same limit applies.
 
 ## Result (checks of 2026-12-19)
 
