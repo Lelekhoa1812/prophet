@@ -1,5 +1,5 @@
 """An answer is not evidence for itself: the claim check does not read the lead's own drafts."""
-from prophet_agent.runtime import goal
+from prophet_agent.runtime import claim_check, goal
 
 
 def test_the_leads_draft_is_left_out_of_the_passages_and_the_tool_results_stay():
@@ -11,3 +11,13 @@ def test_the_leads_draft_is_left_out_of_the_passages_and_the_tool_results_stay()
     assert "15,912" in block and "6.8" not in block
     assert "6.8" in goal._evidence_block(history, goal.Memo())
     assert len(goal._without_own_words(history)) == len(history)
+
+
+def test_a_percentage_the_evidence_holds_only_as_another_number_is_named_for_a_look():
+    passages = "Over the next 12 months. Vacancy 6.82% in November. Mean change 3.1%."
+    answer = "Investor loans rose ~12% in six months. Vacancy is 6.8%. A share of 40 per cent rents."
+    found = claim_check.unseen_percentages(answer, passages)
+    assert [f.split(":")[0] for f in found] == ["12%", "40 per cent"] and "Investor loans" in found[0]
+    text = claim_check._messages("g", answer, passages)[1]["content"]
+    assert "no passage prints as a percentage" in text and "- 12%" in text
+    assert "no passage prints" not in claim_check._messages("g", "Vacancy is 6.8%.", passages)[1]["content"]

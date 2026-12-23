@@ -188,8 +188,34 @@ def _fit(passages: str) -> str:
             + passages[-(MAX_PASSAGE_CHARS - head):])
 
 
+_PERCENT = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s?(?:%|per ?cent\b)", re.I)
+MAX_LOOKUPS = 12
+
+
+def unseen_percentages(answer: str, passages: str) -> list[str]:
+    """Percentages of the answer that the passages nowhere print as a percentage, to the places the answer uses, each in its sentence.
+
+    Sydney rents (2026-12-23): "investor loan commitments rose ~12%" came from no call. The figure check let it pass, because 12
+    stands in the evidence as a number of months, and the checker overlooked it among a hundred thousand characters. This settles
+    nothing (a cell may print a percentage without its sign): it tells the checker where to look."""
+    seen = [float(m.group(1)) for m in _PERCENT.finditer(passages)]
+    out: list[str] = []
+    for m in _PERCENT.finditer(answer):
+        value, places = float(m.group(1)), len(m.group(1).partition(".")[2])
+        if any(abs(v - value) <= 0.5 * 10 ** -places + 1e-9 for v in seen):
+            continue
+        start = max(answer.rfind("\n", 0, m.start()), answer.rfind(". ", 0, m.start())) + 1
+        line = f"{m.group(0)}: {answer[max(start, m.start() - 160):m.end() + 60].strip()}"
+        if m.group(0) not in [o.split(":", 1)[0] for o in out]:
+            out.append(" ".join(line.split()))
+    return out[:MAX_LOOKUPS]
+
+
 def _messages(goal: str, answer: str, passages: str) -> list[dict]:
-    user = (f"Goal:\n{goal}\n\nAnswer under test:\n{answer[:MAX_ANSWER_CHARS]}\n\n"
+    lookups = unseen_percentages(answer[:MAX_ANSWER_CHARS], passages)
+    listed = ("Percentages in the answer that no passage prints as a percentage. Look each one up and list its claim under (b), or its "
+              "arithmetic under (a) when the answer worked it out:\n- " + "\n- ".join(lookups) + "\n\n") if lookups else ""
+    user = (f"Goal:\n{goal}\n\nAnswer under test:\n{answer[:MAX_ANSWER_CHARS]}\n\n{listed}"
             f"<passages>\n{_fit(passages)}\n</passages>")
     return [{"role": "system", "content": prompts.current("checker").text}, {"role": "user", "content": user}]
 
