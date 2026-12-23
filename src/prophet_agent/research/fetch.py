@@ -50,7 +50,7 @@ CSV_MAX_TEXT_CHARS = 180_000
 CSV_MEDIA = ("text/csv", "application/csv")
 CACHE_TTL_S = 24 * 3600
 # Page cache retention: files older than the age limit go, then the oldest go until the total is under the size cap.
-# Owner defaults are 30 days and 2 GB; the environment overrides them and 0 disables a limit.
+# Both limits are 0 (nothing is removed) unless the environment sets them.
 PAGE_CACHE_MAX_AGE_DAYS = 0.0     # off unless set: saved pages back claim checks of past answers
 PAGE_CACHE_MAX_GB = 0.0           # off unless set
 PAGE_CACHE_MAX_AGE_ENV = "PROPHET_PAGE_CACHE_MAX_AGE_DAYS"
