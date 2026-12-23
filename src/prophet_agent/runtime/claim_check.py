@@ -222,7 +222,7 @@ def _fit(passages: str) -> str:
             + passages[-(MAX_PASSAGE_CHARS - head):])
 
 
-_PERCENT = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s?(?:%|per ?cent\b)", re.I)
+_PERCENT_FIGURE = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s?(?:%|per ?cent\b)", re.I)
 MAX_LOOKUPS = 12
 
 
@@ -232,9 +232,9 @@ def unseen_percentages(answer: str, passages: str) -> list[str]:
     Sydney rents (2026-12-23): "investor loan commitments rose ~12%" came from no call. The figure check let it pass, because 12
     stands in the evidence as a number of months, and the checker overlooked it among a hundred thousand characters. This settles
     nothing (a cell may print a percentage without its sign): it tells the checker where to look."""
-    seen = [float(m.group(1)) for m in _PERCENT.finditer(passages)]
+    seen = [float(m.group(1)) for m in _PERCENT_FIGURE.finditer(passages)]
     out: list[str] = []
-    for m in _PERCENT.finditer(answer):
+    for m in _PERCENT_FIGURE.finditer(answer):
         value, places = float(m.group(1)), len(m.group(1).partition(".")[2])
         if any(abs(v - value) <= 0.5 * 10 ** -places + 1e-9 for v in seen):
             continue

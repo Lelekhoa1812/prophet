@@ -162,7 +162,7 @@ def _drop_labels(text: str) -> str:
 # the day range after an ISO date ("2021-03-19-23"), an HTTP status ("HTTP 403"), and a citation list ("[31, 33]").
 _SEASON = re.compile(r"\b(?:FY\s?)?(?:19|20)\d\d\s?[/-]\s?\d\d\b(?![-/]\d)")
 _DATE_DAY_RANGE = re.compile(r"(\b\d{4}-\d{2}-\d{2})-(\d{1,2})\b")
-_HTTP_STATUS = re.compile(r"\b(?:HTTP|status(?: code)?|error)\s?[1-5]\d\d\b", re.I)
+_HTTP_STATUS = re.compile(r"\b(?:HTTP|status(?:\s+code)?|error)\s*[1-5]\d\d\b|\b[45]\d\d\s+(?:errors?|responses?|status)\b", re.I)
 # Panel NGSTORAGE (2026-11-26): "the history files return 403/404" and "failed with 403 or 404" were flagged as figures.
 # After a fetch verb only the common status codes count, so "returned 250 points" stays a figure to check.
 _STATUS_CODE = r"(?:200|201|204|301|302|304|400|401|403|404|405|406|408|410|418|429|451|500|502|503|504)"
@@ -702,7 +702,6 @@ def strip_unverified(answer: str, bad: list[str]) -> tuple[str, list[str]]:
 
 _JUDGED = re.compile(r"\bjudge?ment(?:s|al|ally)?\b", re.I)
 _OTHERS_JUDGEMENT = re.compile(r"(?<!Prophet)['\u2019]s?\s+(?:\w+\s+)?judge?ments?\b|\bno(?:t|r)?\s+(?:a\s+|our\s+|my\s+)?judge?ment", re.I)
-_HTTP_STATUS = re.compile(r"\b(?:HTTP|status(?:\s+code)?)\s+[1-5]\d{2}\b|\b[45]\d{2}\s+(?:errors?|responses?|status)\b", re.I)
 
 
 def judged_figures(answer: str) -> set[str]:
@@ -727,6 +726,19 @@ def judged_figures(answer: str) -> set[str]:
                 own.add(token)
             seen.add(token)
     return own
+
+
+def _is_reply_code(token: str, answer: str, evidence: str) -> bool:
+    """Whether every mention of this number in the answer reads as a server's error code that the evidence records.
+
+    "ABS trade pages 404" and "oddschecker 403, oddsportal 404" were refused in archived missions once a recorded "HTTP 404" stopped
+    counting as evidence for the figure 404. The code must be on record and stand bare: "~400 t/year" and "404 homes" are figures."""
+    if not re.fullmatch(_STATUS_CODE, token) or token[0] not in "45":
+        return False
+    if not re.search(rf"\b(?:HTTP|status|error)\b\W{{0,4}}(?:(?:code|error)\W{{1,3}})?{token}\b", evidence, re.I):
+        return False
+    bare = re.compile(rf"(?<![\w.,$\u20ac\u00a3~\u2248<>=+-]){token}(?=\s*(?:$|[;)\]|/]|[.,](?!\d)|(?:and|or|on|for|from|when)\b))", re.M)
+    return len(bare.findall(answer)) == len(re.findall(rf"(?<![\d.,]){token}(?![\d%]|[.,]\d)", answer))
 
 
 def unverified(answer: str, history: list, goal: str, today: str | None = None) -> list[str]:
@@ -756,13 +768,16 @@ def unverified(answer: str, history: list, goal: str, today: str | None = None) 
     missing: list[str] = []
     base_case = _base_case_probabilities(history)
     shifts = _scenario_shifts(history)
-    band_edges = _band_edges(evidence_text(history, goal))
+    raw = evidence_text(history, goal)
+    band_edges = _band_edges(raw)
     own = judged_figures(answer)
     for token, approximate, word in _figures_in_context(answer):
         if token in own:
             continue
         if _YEAR.fullmatch(token):
             continue                  # a bare year such as 2026 names a period; a forecast period is not in the evidence
+        if _is_reply_code(token, answer, raw):
+            continue
         value, decimals, pct = _parse(token)
         value = abs(value)
         scale = _scale_of(token)

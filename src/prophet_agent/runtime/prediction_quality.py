@@ -3262,7 +3262,6 @@ def model_probability_fix(history: Any) -> dict | None:
     return fixed
 
 
-_SOURCE_ID = re.compile(r"\bS(\d{1,3})\b")
 
 
 def _source_ids(texts: list[str]) -> set[str]:

@@ -1483,7 +1483,7 @@ OUTLIER_SHARE_RULE = 0.02     # the outliers skill: above about 2% of steps, tre
 _OUTLIER_TEST = re.compile(r"winsori|robust|replace_outliers|ignore_ranges|control_lab|backtest", re.I)
 _NOT_PROB = re.compile(r"\bCI\b|confidence|interval|Brier|coverage|log[- ]loss|backtest|\brange\b|ribbons?|\bbands?\b|"
                        r"chart|\.png|\.svg|percentile", re.I)
-_PERCENT = re.compile(r"\d+(?:\.\d+)?\s?%")
+_HAS_PERCENT = re.compile(r"\d+(?:\.\d+)?\s?%")
 
 
 def check_outlier_share(history, run_root) -> dict | None:
@@ -1508,7 +1508,7 @@ def check_outlier_share(history, run_root) -> dict | None:
                 and re.search(r"outlier|spike", " ".join(str(e.get(k, "")) for k in ("stage", "finding", "decision")), re.I)]
     text = " ".join(f"{e.get('finding', '')} {e.get('decision', '')}" for e in relevant)
     names = ", ".join(f"{s} ({v:.1%})" for s, v in high[:6])
-    if _PERCENT.search(text) and _OUTLIER_TEST.search(text):
+    if _HAS_PERCENT.search(text) and _OUTLIER_TEST.search(text):
         return _check("outlier_share_decided", True,
                       f"the ledger states the outlier share and tests a winsorised or robust copy for {names}", "warn")
     return _check("outlier_share_decided", False,
