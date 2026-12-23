@@ -87,6 +87,28 @@ def _no_change(vals: Mapping[str, float], made_on: str, last_observed: Any, freq
     return float(vals[max(prior, key=lambda p: _period_index(p, freq))]) if prior else None
 
 
+def period_of(date: str, freq: str) -> str:
+    return sm.period_key(dt.date.fromisoformat(str(date)[:10]), freq)
+
+
+def is_ahead(record: Mapping[str, Any], period: str, freq: str) -> bool:
+    """True when the period was not yet known when the forecast was made. With the last observed period stored, that decides: the
+    September quarter, forecast in October before its release, is a real forecast. Without it, the forecast's own date does."""
+    last = record.get("last_observed")
+    if isinstance(last, dict) and last.get("period"):
+        try:
+            return _period_index(period, freq) > _period_index(str(last["period"]), freq)
+        except ValueError:
+            pass
+    return _period_index(period, freq) >= _period_index(record["made_on"], freq)
+
+
+def published_for(record: Mapping[str, Any], first_path: Path | None = None) -> dict[str, float]:
+    """The values published for a record's target, as the scorer first saw them. Reads one file; nothing is fetched."""
+    held = _load(first_path or FIRST_PUBLISHED, {"values": {}})["values"].get(record.get("target"), {})
+    return {period: float(rec["value"]) for period, rec in held.items()}
+
+
 def _period_index(key_or_date: str, freq: str) -> int:
     """Position of a period. A date string is first turned into its period."""
     if len(key_or_date) == 10 and key_or_date[4] == "-" and key_or_date[7] == "-":
@@ -135,7 +157,7 @@ def score_records(records: list[dict], first: Mapping[str, Mapping[str, float]],
         for s in r.get("rows") or []:
             period = sm.period_key(dt.date.fromisoformat(str(s["date"])[:10]), freq)
             ahead = sm.period_index(period, freq) - made_i
-            if ahead < 0:
+            if not is_ahead(r, period, freq):
                 if period in vals:
                     t["excluded_published"] += 1           # published when the forecast was made: never scored
                 continue
@@ -144,7 +166,7 @@ def score_records(records: list[dict], first: Mapping[str, Mapping[str, float]],
                 t["steps_pending"] += 1                   # its period is not complete and published yet
                 continue
             lo, hi, point = float(s["q10"]), float(s["q90"]), float(s["point"])
-            entries.setdefault((target, bucket_of(ahead)), []).append({
+            entries.setdefault((target, bucket_of(max(0, ahead))), []).append({
                 "rec": rec_key, "period": period, "err": abs(point - y), "inside": int(lo <= y <= hi),
                 "interval": _interval_score(lo, hi, y), "nc_err": None if nc is None else abs(nc - y)})
             t["forecasts"].add(rec_key)

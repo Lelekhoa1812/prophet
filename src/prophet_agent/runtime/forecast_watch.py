@@ -1,7 +1,8 @@
 """Forecast watches: a saved forecast step the person follows, checked when new data arrives in its source run.
 
 Motivation: a forecast is only useful when the next figure is compared with its band, and nobody had to remember to look.
-Logic: a watch is one stored forecast step (mission and step). Each check re-reads the forecast's source run (a local file, so
+Logic: a watch is one stored forecast step (mission and step). A forecast recorded with a source that can be read again is compared
+with the values the daily refresh fetched (evaluate_record). For any other, each check re-reads the forecast's source run (a local file, so
 no network call), takes the values after the forecast's history as its actuals (forecast.tracking refuses any alignment it
 cannot prove), and compares each arrived actual with the stored 10 to 90 range. The state is "waiting" (no step has arrived;
 the next expected date is given when the forecast is dated), "inside", "outside" (which step, its date, and by how much in the
@@ -149,6 +150,40 @@ def evaluate(res: dict[str, Any], args: dict[str, Any], resolve: Callable[[dict]
     return {"state": "waiting", "message": msg, "next_date": next_date, "arrived": 0, "outside": []}
 
 
+def evaluate_record(row: dict[str, Any], published: dict[str, float]) -> dict[str, Any]:
+    """The state of a recorded forecast against the values published since, as the daily refresh last read them.
+
+    Motivation: the source run is a saved file, so a check against it alone never sees a new figure (review, 2026-12-23).
+    Logic: each forecast row is matched by its own period; a period the forecast's history already held is not news."""
+    from prophet_agent.runtime import scorecard
+    freq = row.get("frequency") or "monthly"
+    outside, arrived, nxt = [], 0, None
+    for i, r in enumerate(row.get("rows") or []):
+        period = scorecard.period_of(r["date"], freq)
+        if not scorecard.is_ahead(row, period, freq):
+            continue
+        y = published.get(period)
+        if y is None:
+            nxt = nxt or r["date"]
+            continue
+        arrived += 1
+        lo, hi = float(r["q10"]), float(r["q90"])
+        if y < lo or y > hi:
+            outside.append({"step": i + 1, "date": r["date"], "value": y, "side": "below" if y < lo else "above",
+                            "by": lo - y if y < lo else y - hi})
+    if outside:
+        o = outside[-1]
+        more = f" {len(outside)} of the {arrived} published figures are outside." if arrived > 1 else ""
+        return {"state": "outside", "next_date": nxt, "arrived": arrived, "outside": outside,
+                "message": f"The figure for {o['date']} is {_fmt(o['value'])}, which is {_fmt(o['by'])} {o['side']} the range "
+                           f"Prophet gave.{more}"}
+    if arrived:
+        return {"state": "inside", "next_date": nxt, "arrived": arrived, "outside": [],
+                "message": f"{arrived} published figure{'s' if arrived != 1 else ''} so far, all inside the range Prophet gave."}
+    return {"state": "waiting", "next_date": nxt, "arrived": 0, "outside": [],
+            "message": "No new figure has been published yet" + (f". The next one is for {nxt}." if nxt else ".")}
+
+
 def apply(watch: dict[str, Any], result: dict[str, Any], now: float) -> tuple[dict[str, Any], bool]:
     """Record a check on a watch. A notice is written only when the state changes. Returns (watch, changed)."""
     changed = result["state"] != watch.get("state")
@@ -160,7 +195,8 @@ def apply(watch: dict[str, Any], result: dict[str, Any], now: float) -> tuple[di
 
 
 def check_all(*, entry_for: Callable[[str, int], dict[str, Any] | None], mission_exists: Callable[[str], bool],
-              resolve: Callable[[dict], list], now: float, path: Path | None = None) -> list[dict[str, Any]]:
+              resolve: Callable[[dict], list], now: float, path: Path | None = None,
+              record_for: Callable[[str], tuple[dict, dict[str, float]] | None] = lambda _mid: None) -> list[dict[str, Any]]:
     """Check every watch once: a watch whose mission is gone is removed; the rest are evaluated and saved. Returns the watches."""
     path = path or PATH
     with _LOCK:
@@ -170,7 +206,10 @@ def check_all(*, entry_for: Callable[[str, int], dict[str, Any] | None], mission
             if not mission_exists(w.get("mission_id", "")):
                 continue
             entry = entry_for(w["mission_id"], int(w["step"]))
-            if entry is None:
+            recorded = record_for(w["mission_id"])
+            if recorded is not None:
+                result = evaluate_record(*recorded)
+            elif entry is None:
                 result = {"state": "unavailable", "message": "Can't be watched: no stored forecast is kept at this step.",
                           "next_date": None, "arrived": 0, "outside": []}
             else:

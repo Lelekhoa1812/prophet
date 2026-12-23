@@ -8,15 +8,10 @@ function WatchLine({ w }: { w: ForecastWatch }) {
   return (
     <li className="grid gap-1 border-t border-sand-2/20 py-2 first:border-t-0">
       <p className="text-sand-0">
-        {w.mission_id} · forecast at step {w.step}: <span className="font-semibold">{stateWords(w.state)}</span>
+        {w.title || "A saved forecast"}: <span className="font-semibold">{stateWords(w.state)}</span>
       </p>
       {w.message && <p>{w.message}</p>}
-      {w.notice && (
-        <p className="text-sand-0" aria-live="polite">
-          Notice ({w.notice.at.slice(0, 16).replace("T", " ")} UTC): {w.notice.text}
-        </p>
-      )}
-      {w.checked_at && <p className="text-sand-2">Checked {w.checked_at.slice(0, 16).replace("T", " ")} UTC.</p>}
+      {w.notice && <p className="text-sand-2">Changed on {new Date(w.notice.at).toLocaleString()}.</p>}
     </li>
   );
 }
@@ -32,7 +27,7 @@ export function ForecastWatchPanel() {
   if (error) return <p className="text-caption text-bad">{error}</p>;
   if (!watches) return <p className="text-caption text-sand-1">Loading the watched forecasts…</p>;
   if (watches.length === 0)
-    return <p className="text-caption text-sand-1">No forecast is being watched. Watch a saved forecast step to see when new data arrives.</p>;
+    return <p className="text-caption text-sand-1">You are not watching any forecast. Open a finished forecast and choose “Watch this forecast” to be shown when a real figure leaves its range.</p>;
   return (
     <ul className="grid gap-1 text-caption text-sand-1">
       {watches.map((w) => (

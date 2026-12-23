@@ -380,7 +380,11 @@ def _zip_file(data: bytes, filename: str) -> Response:
 def create_app(service: MissionService) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        from prophet_agent.runtime import scorecard_refresh
+        refresher = scorecard_refresh.Refresher()   # once a day, in its own thread; off under tests or PROPHET_SCORECARD_REFRESH=0
+        refresher.start()
         yield
+        refresher.stop()
         service.close()                              # stop the orphan sweeper when the app shuts down
 
     app = FastAPI(title="Prophet", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -579,6 +583,8 @@ def create_app(service: MissionService) -> FastAPI:
             raise HTTPException(404, "no such quick forecast")
         except ValueError as exc:
             raise HTTPException(409, str(exc))
+        from prophet_agent.runtime import forecast_watch
+        forecast_watch.forget_mission(mission_id)
         return {"id": mission_id, "deleted": True}
 
     def _model_gate(model: str | None) -> None:
@@ -1364,6 +1370,9 @@ def create_app(service: MissionService) -> FastAPI:
         10-90 range, error of the centre, by months ahead). Measured, from files; scoring runs in scripts/score_track_record.py."""
         from prophet_agent.runtime import track_record
         return track_record.summary()
+
+    from .scorecard_routes import add_routes as add_scorecard_routes
+    add_scorecard_routes(app, service)
 
     @app.get("/api/audit/events")
     def audit_export(since: float | None = None, until: float | None = None, mission_id: str | None = None,

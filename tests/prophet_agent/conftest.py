@@ -53,3 +53,18 @@ def no_jev(monkeypatch):
     """Jev (jev/client.py) reads the real key from .env. No test reaches it: the client is switched off unless a test switches it
     on with a fake transport."""
     monkeypatch.setenv("PROPHET_JEV_TOOLS", "0")
+
+
+@pytest.fixture(autouse=True)
+def no_real_track_record(monkeypatch, tmp_path_factory):
+    """Every finished mission records its forecast (runtime/track_record.py). A test's made-up forecasts must never reach the
+    owner's real record, so the default files are in a temporary folder."""
+    from prophet_agent.runtime import forecast_watch, overlay_record, scorecard, scorecard_refresh, track_record
+    folder = tmp_path_factory.mktemp("track_record")
+    monkeypatch.setattr(overlay_record, "LEDGER_PATH", folder / "overlay.jsonl")
+    monkeypatch.setattr(track_record, "PATH", folder / "forecasts.jsonl")
+    monkeypatch.setattr(track_record, "SCORES", folder / "scores.json")
+    monkeypatch.setattr(scorecard, "FIRST_PUBLISHED", folder / "first_published.json")
+    monkeypatch.setattr(scorecard, "SCORECARD", folder / "scorecard.json")
+    monkeypatch.setattr(scorecard_refresh, "STATE", folder / "scorecard_refresh.json")
+    monkeypatch.setattr(forecast_watch, "PATH", folder / "forecast_watches.json")

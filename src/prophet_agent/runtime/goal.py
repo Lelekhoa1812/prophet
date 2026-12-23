@@ -6056,11 +6056,12 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
             from prophet_agent.research import driver_families as _dfam
             from prophet_agent.runtime import overlay_record
             _tk = _events.target_of(_dfam.detect(goal or ""), _dfam.place_of(goal))
+            _today = brief.get("today") if isinstance(brief, dict) and brief.get("today") else _dt.date.today().isoformat()
             if _tk:
-                _today = brief.get("today") if isinstance(brief, dict) and brief.get("today") else _dt.date.today().isoformat()
                 overlay_record.record(history, _tk, _today)
-                from prophet_agent.runtime import track_record
-                track_record.record(history, _tk, _today)
+            # Every delivered forecast is recorded, not only the panel's topics, with the source it can be scored against.
+            from prophet_agent.runtime import track_record
+            track_record.record_mission(history, mission_id=ctx.mission_id, today=_today, target=_tk)
         except Exception:                 # noqa: BLE001 - the record is a side effect, never a reason to lose an answer
             pass
         if isinstance(result.get("answer"), str) and result["answer"].strip():

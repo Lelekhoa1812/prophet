@@ -1,5 +1,6 @@
 import { AlertTriangle, Check, CheckCheck, ChevronRight, Copy, Download, FileText, Play, RotateCcw, SkipForward } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { ForecastWatchToggle } from "./ForecastWatchPanel";
 import { ImpactMapSection } from "./ImpactMapSection";
 import { api, datasetFileUrl, reproBundleUrl, sessionDataUrl, type AnsweredQuestion, type ArtifactRun, type DatasetRef, type FetchedFile, type Mission, type RunNote, type RunUsage as RunUsageT, type ToolInfo } from "../lib/api";
 import { errorMessage, formatDuration, plainAnswer, truncate } from "../lib/format";
@@ -1038,6 +1039,7 @@ export function Turn({
 
         <BacktestWindows missionId={mission.id} working={working} />
         <DataQualityWarnings forecasts={forecasts} />
+        {!working && forecasts.length > 0 && <ForecastWatchToggle missionId={mission.id} step={forecasts[forecasts.length - 1].step} />}
         <DriftAlert missionId={mission.id} working={working} forecasts={forecasts} />
 
         {!working && runs.length > 0 && (

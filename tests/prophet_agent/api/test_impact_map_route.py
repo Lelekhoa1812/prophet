@@ -29,7 +29,7 @@ def _mission(service, mid, answer):
 def test_the_route_reads_the_recorded_factors_and_an_empty_map_is_not_an_error(tmp_path):
     service = MissionService(tmp_path / "api.sqlite", lambda: None, default_tools())
     client = TestClient(create_app(service), base_url="http://127.0.0.1:8000")
-    finding = {"family": "policy", "driver": "Cash rate", "signal": "Cash rate held", "direction": "down",
+    finding = {"family": "policy", "kind": "researched", "effect": "rents rise more slowly", "signal": "Cash rate held", "direction": "down",
                "mechanism": "Higher repayments cut borrowing", "route": ["Cash rate", "Borrowing", "Rents"],
                "size": {"none": "no study measures it"}, "confidence": "low", "evidence": "https://example.org/a"}
     call = {"kind": "tool", "tool": "driver_map", "args": {"action": "record", "findings": [finding]},

@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { ActivitySection } from "./ActivitySection";
+import { ForecastWatchPanel } from "./ForecastWatchPanel";
 import { TrackRecordSection } from "./TrackRecordSection";
 import { api, type KeyProbe, type KeyStatus, type LlmBudget, type ModelStatus, type SettingsSection, type SettingsView } from "../lib/api";
 import { errorMessage } from "../lib/format";
@@ -193,6 +194,7 @@ export function SettingsModal({ open, onClose, onDataChanged }: { open: boolean;
                 <CollapsibleSection id="settings-track-record" title="Track record"
                   description="Delivered forecasts, scored against what was published after they were made.">
                   <TrackRecordSection />
+                  <ForecastWatchPanel />
                 </CollapsibleSection>
               </ErrorBoundary>
               <ErrorBoundary label="Notifications">

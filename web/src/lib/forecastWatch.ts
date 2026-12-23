@@ -1,11 +1,12 @@
 // Forecast watches: a saved forecast step the person follows. Adding twice is harmless; removing works.
-// Each read checks the stored 10 to 90 range against the actuals its source run now holds (local files, no fetch).
+// The server compares the stored 10 to 90 range with the figures its daily refresh last fetched.
 
 export type WatchState = "waiting" | "inside" | "outside" | "unavailable";
 
 export type ForecastWatch = {
   id: string;
   mission_id: string;
+  title?: string;
   step: number;
   added_at: string;
   state: WatchState | null;

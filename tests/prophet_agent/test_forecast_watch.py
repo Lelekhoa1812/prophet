@@ -126,3 +126,27 @@ def test_the_watch_file_is_json_with_a_watches_list(tmp_path):
     fw.add("m1", 3, path=path)
     doc = json.loads(path.read_text(encoding="utf-8"))
     assert list(doc) == ["watches"] and doc["watches"][0]["step"] == 3
+
+
+ROW = {"target": "T", "made_on": "2026-10-10", "frequency": "quarterly", "source": {"kind": "open_data"},
+       "last_observed": {"period": "2026-Q2", "date": "2026-06-30", "value": 3.0},
+       "rows": [{"date": "2026-09-30", "point": 3.1, "q10": 2.9, "q90": 3.3}, {"date": "2026-12-31", "point": 3.2, "q10": 2.8, "q90": 3.6}]}
+
+
+def test_a_watch_sees_a_figure_published_after_the_forecast_was_saved():
+    from prophet_agent.runtime import forecast_watch as fw
+    from prophet_agent.runtime import scorecard as sc
+    q3, q4 = sc.period_of("2026-09-30", "quarterly"), sc.period_of("2026-12-31", "quarterly")
+    row = {**ROW, "last_observed": {**ROW["last_observed"], "period": sc.period_of("2026-06-30", "quarterly")}}
+    assert fw.evaluate_record(row, {sc.period_of("2026-06-30", "quarterly"): 9.0})["state"] == "waiting"
+    assert fw.evaluate_record(row, {q3: 3.2})["state"] == "inside"
+    out = fw.evaluate_record(row, {q3: 3.2, q4: 4.0})
+    assert out["state"] == "outside" and "4" in out["message"] and "above" in out["message"] and "1 of the 2" in out["message"]
+
+
+def test_a_quarter_that_had_ended_but_was_not_published_is_scored():
+    from prophet_agent.runtime import scorecard as sc
+    q = lambda d: sc.period_of(d, "quarterly")
+    row = {**ROW, "key": "k", "last_observed": {**ROW["last_observed"], "period": q("2026-06-30")}}
+    got = sc.score_records([row], {"T": {q("2026-09-30"): 3.2}})["targets"]["T"]
+    assert got["steps_scored"] == 1 and got["excluded_published"] == 0 and got["steps_pending"] == 1

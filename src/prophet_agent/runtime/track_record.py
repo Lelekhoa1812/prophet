@@ -175,7 +175,7 @@ def record_mission(history: list[dict], *, mission_id: str, today: str, target: 
         return None
     source, reason = source_of(history, datasets_root)
     frequency = source["frequency"] if source else None
-    if source and target is None:
+    if source and (target is None or frequency != "monthly"):     # the panel's own readers are monthly
         label = source["target"]
     unit = None
     for h in history:
