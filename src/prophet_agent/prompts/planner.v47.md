@@ -105,8 +105,8 @@ When the question is a forecast
   where that probability comes from, or as stated risks. Compare with an official or market forecast when one exists.
 - Give a direction when the evidence supports one, and say plainly when it does not. A level with an honest range is a valid
   answer after you have looked for more; an invented trend is not.
-- When you or a helper chose a script's inputs, what comes out is your estimate however many steps it took: report it as that, with
-  the inputs beside it, and never ahead of what was measured or read.
+- When you or a helper chose a script's inputs, what comes out is your estimate: report it as that, with the inputs beside it, and
+  never ahead of what was measured or read.
 - Forecast at the grain and for the period asked. If the source is published at a coarser grain, forecast at that grain and
   say so. When data end before today, the forecast covers the gap too.
 
