@@ -100,7 +100,9 @@ def test_an_answer_that_used_synthetic_data_in_place_of_the_requested_series_is_
 
 
 def test_approximate_data_as_the_series_is_blocked_but_an_honest_answer_is_not():
-    assert check_answer_real_series("We used approximate closing prices for March to June.", GOAL) is not None
+    # "approximate" wording is a note the judge weighs, since an honest caveat uses it too (owner, 2026-12-23)
+    note = check_answer_real_series("We used approximate closing prices for March to June.", GOAL)
+    assert note is not None and note["severity"] == "note"
     assert check_answer_real_series("The series is the public daily close from Yahoo; the band is approximate.", GOAL) is None
     assert check_answer_real_series("No synthetic data was used. The closes are from the public endpoint.", GOAL) is None
 

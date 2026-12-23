@@ -275,9 +275,8 @@ MAX_CONTRACT_BLOCKS = 5    # times a failed deterministic check may send a finis
 SAME_BLOCKS_TO_STOP = 2
 MAX_PIVOTS = 2             # stalls after the rescue that turn into a change of strategy before the run is written up
 REPAIR_CALLS = 8          # one extra allowance, granted once, when a blocked answer meets a spent tool budget (2026-11-22)
-# Panel round 10 (EPL): the request said "Ask me which clubs to keep". Since 2026-12-23 this no longer waives the if_wrong
-# requirement for each question; it only marks the goal's checklist item to ask the person the question once the data shows the
-# choices (contracts.progress, asks=True).
+# Panel round 10 (EPL): the request said "Ask me which clubs to keep", and four of the planner's questions were refused for
+# lacking a "high-risk:" rationale. A request that asks to be asked is the person's own decision that the question is worth it.
 ASKED_TO_ASK = re.compile(r"\bask me\b|\bcheck with me\b|\bconfirm with me\b", re.I)
 CLAIM_REWRITES = 2       # composer rewrites for an answer claim the stored output does not support
 MAX_REJECTED_FINISHES = 5  # finishes the evaluator may reject in a row before the work is written up as it stands
@@ -5043,9 +5042,8 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             elif problems:
                 obs = {"kind": "ask_user", "error": "invalid questions: " + "; ".join(problems) + ". " + expected_shape()
                        + ("" if not repair_notes else " Repairs made: " + "; ".join(repair_notes) + ".")}
-            # 2026-12-23: "ask me" in the goal is the person's wish to be asked, not a waiver of the if_wrong requirement for every
-            # question: each question still says what a wrong guess would change, or is marked high-risk.
-            elif not (str(plan.get("if_wrong") or "").strip() or HIGH_RISK.search(str(plan.get("rationale", "")))):
+            elif not (str(plan.get("if_wrong") or "").strip() or HIGH_RISK.search(str(plan.get("rationale", "")))
+                      or ASKED_TO_ASK.search(goal or "")):
                 obs = {"kind": "ask_user", "error": "not asked: say in if_wrong what would change in the answer if you guessed "
                        "wrong, and why the evidence cannot settle it. When little would change, decide it yourself, state the "
                        "assumption in the answer and carry on."}

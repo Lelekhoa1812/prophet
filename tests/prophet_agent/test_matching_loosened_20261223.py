@@ -239,13 +239,10 @@ def _finish():
     return {"action": "finish", "rationale": "done"}
 
 
-def test_ask_me_in_the_goal_does_not_let_a_question_skip_if_wrong(store):
+def test_a_person_who_asked_to_be_asked_gets_the_question_without_a_second_justification(store):
     mid = store.create_mission("Ask me which clubs to keep", {})
-    program = goal.goal_program("Ask me which clubs to keep", {}, _Brain([_clubs(), _finish(), _finish(), _finish()]))
-    out = Runtime(store, owner="r1").run(mid, program)
-    refused = [h for h in out["result"]["evidence"] if str(h.get("error", "")).startswith("not asked: say in if_wrong")]
-    assert refused and out["status"] == "completed"
-    assert not [e for e in store.events(mid, 0) if e["kind"] == "question.opened"]
+    program = goal.goal_program("Ask me which clubs to keep", {}, _Brain([_clubs(), _finish()]))
+    assert Runtime(store, owner="r1").run(mid, program)["status"] == "waiting_user"
 
 
 def test_ask_me_question_with_if_wrong_is_put_to_the_person(store):

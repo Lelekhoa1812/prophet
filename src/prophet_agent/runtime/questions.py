@@ -202,17 +202,24 @@ def _near_duplicates(a: str, b: str) -> bool:
 
 # Mission 9 (task 2): a question may not offer invented data in place of the real series the person asked for.
 # Live (Nvidia, baseline run 2026-11-26): the planner asked "Use synthetic data based on known NVDA price ranges" as an option.
-INVENTED_DATA = re.compile(
-    r"\b(?:synthetic|simulated|simulation|made[- ]up|invented|fabricated|fake|placeholder|illustrative)\s+"
-    r"(?:[\w/-]+\s+){0,3}?(?:data|prices?|series|closes?|values?|history|figures|numbers|returns|observations)\b"
-    r"|\b(?:approximat\w*|rough|reconstructed)\s+(?:[\w/-]+\s+)?(?:prices?|closes?|series|history|data|values?|figures)\b",
-    re.I)
+# Two kinds of wording. "Made up" says the series is not real, and blocks an answer. "Approximate" is also what an honest caveat
+# says about a real figure, so in an answer it is only a note for the judge (owner, 2026-12-23). A question may offer neither.
+_MADE_UP = (r"\b(?:synthetic|simulated|simulation|made[- ]up|invented|fabricated|fake|placeholder|illustrative)\s+"
+            r"(?:[\w/-]+\s+){0,3}?(?:data|prices?|series|closes?|values?|history|figures|numbers|returns|observations)\b")
+_APPROXIMATE = r"\b(?:approximat\w*|rough|reconstructed)\s+(?:[\w/-]+\s+)?(?:prices?|closes?|series|history|data|values?|figures)\b"
+MADE_UP_DATA = re.compile(_MADE_UP, re.I)
+INVENTED_DATA = re.compile(f"{_MADE_UP}|{_APPROXIMATE}", re.I)
 NEGATED = re.compile(r"\b(?:not|no|never|without|none|neither|nor|cannot|don't|do not|did not|was not|were not)\b", re.I)
 # A goal that itself asks for a synthetic or simulated series (a twin, a test, a mock) may be offered one.
 SYNTHETIC_GOAL = re.compile(r"synthetic|simulat|\btwins?\b|made[- ]up|\bfake\b|\bdummy\b|\bmock\b|sample data|test data", re.I)
 SYNTHETIC_OPTION_PROBLEM = ("{where} offers {phrase!r} in place of the real series. Remove that option, and keep researching "
                             "public sources for the real series (price endpoints, filings, official tables). A synthetic "
                             "series may be offered only for a test the person asked for.")
+
+
+def made_up_data_phrase(text: str) -> str | None:
+    """The first phrase that says data is made up (not merely approximate), outside a negating sentence, or None."""
+    return _first_data_phrase(text, MADE_UP_DATA)
 
 
 def invented_data_phrase(text: str) -> str | None:
@@ -224,10 +231,14 @@ def invented_data_phrase(text: str) -> str | None:
     Logic: a phrase of an invented-data word (synthetic, simulated, made-up, approximate, rough) next to a data word (data, prices,
     series, closes, values). A sentence that negates the phrase ("do not use synthetic data") is not an offer and is skipped.
     """
+    return _first_data_phrase(text, INVENTED_DATA)
+
+
+def _first_data_phrase(text: str, pattern: re.Pattern) -> str | None:
     for sentence in re.split(r"(?<=[.!?;])\s+|\n+", text or ""):
         if NEGATED.search(sentence):
             continue
-        m = INVENTED_DATA.search(sentence)
+        m = pattern.search(sentence)
         if m:
             return " ".join(m.group(0).split())
     return None

@@ -25,7 +25,7 @@ from typing import Any, Callable
 
 from prophet_agent.forecast.timesfm import nonnegative_domain
 from prophet_agent.runtime import grounding
-from prophet_agent.runtime.questions import SYNTHETIC_GOAL, invented_data_phrase
+from prophet_agent.runtime.questions import SYNTHETIC_GOAL, invented_data_phrase, made_up_data_phrase
 from prophet_agent.source_table.diagnose import diagnose_failure
 
 EXPECTED_KINDS = ("png", "svg", "xlsx", "docx", "pdf")
@@ -43,11 +43,11 @@ INSPECTION_TOOLS = ("sandbox_python", "inspect_data")
 # the one place that decides it, whatever severity the check itself asks for.
 ADVISORY_CHECKS = frozenset({
     "health_repaired",        # RETAIL 2026-12-23: a judgement of shape vetoed the rule that had won the backtest
-    # 2026-12-23 (owner rule, this audit). Each name below decides by wording, topic or coverage, so it is advice. answer_real_series
-    # blocked the honest caveat "Approximate figures for 2026 are preliminary". answer_team_probability attributes a figure to a club
+    # 2026-12-23 (owner rule, this audit). The name below decides by wording, so it is advice:
+    # answer_team_probability attributes a figure to a club
     # by its position in the sentence, and that attribution was misread in several rounds (Man City, Arsenal, a 70% UEFA limit).
     # answer_measures_match and answer_sports_settings_match stay blocking: each compares one labelled figure with a value a tool printed.
-    "answer_real_series", "answer_team_probability",
+    "answer_team_probability",
     "analysis_ledger", "answer_average_range", "answer_benchmark_matches", "answer_blend_described_right", "answer_causes_cited",
     "answer_centre_named_right", "answer_cycle_matches_health", "answer_flat_claim_after_tilt", "answer_level_not_summed",
     "answer_level_sentence", "answer_metric_named", "answer_scan_consistent", "answer_shift_count_matches",
@@ -4382,13 +4382,14 @@ def check_answer_real_series(answer, goal: str = "") -> dict | None:
     kept = "\n".join(u for u in re.split(r"(?<=[.!?;])\s+|\n+", answer if isinstance(answer, str) else "")
                      if not _LABELLING.search(u) and not _REAL_SOURCE_USE.search(u) and not _SIM_ACTS.search(u)
                      and not _SIM_OUTPUT_FILE.search(u) and not _SIM_PLAYED_INPUT.search(u))
-    phrase = invented_data_phrase(kept)
+    made_up = made_up_data_phrase(kept)
+    phrase = made_up or invented_data_phrase(kept)
     if phrase is None:
         return None
     return _check("answer_real_series", False,
                   f"the answer says it used {phrase!r}, which stands in for a real series the person asked for. Do not "
                   "present invented or approximate data as the series: find the real series in public sources, or state that "
-                  "it could not be found and finish as partial")
+                  "it could not be found and finish as partial", "block" if made_up else "note")
 
 
 # Same-point figures: an answer that states two different centre figures for one month. The tolerance is the owner's
