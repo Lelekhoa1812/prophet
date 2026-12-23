@@ -347,28 +347,36 @@ class MissionService:
     def delete(self, mission_id: str) -> None:
         """Permanently remove a quick forecast and its run history. A running one must be stopped first."""
         # The status and the lease are read in the same transaction as the purge, so a run that starts in another process
-        # between a check and the delete cannot lose its ledger under it.
-        with self.store._tx() as c:
-            row = c.execute("SELECT status, lease_owner, lease_until, budget_json FROM missions "
-                            "WHERE id=? AND notebook_id IS NULL", (mission_id,)).fetchone()
-            if row is None:
-                raise KeyError(mission_id)
-            held = row["lease_owner"] is not None and row["lease_until"] > time.time()
-            if row["status"] in ACTIVE or held:
+        # between a check and the delete cannot lose its ledger under it. Audit F-07: the in-process check is the one start()
+        # uses (_busy), made under the same service lock, so a run whose worker is alive but has not yet taken a lease
+        # cannot be purged under it.
+        with self._lock:
+            if self._busy(mission_id):
                 raise ValueError("this forecast is still running; stop it first")
-            dataset_ids = json.loads(row["budget_json"]).get("dataset_ids", [])
-            children = c.execute("SELECT m.id,m.status,m.lease_owner,m.lease_until,m.budget_json FROM side_missions s "
-                                 "JOIN missions m ON m.id=s.side_mission_id WHERE s.root_mission_id=?", (mission_id,)).fetchall()
-            if any(ch["status"] in ACTIVE or (ch["lease_owner"] is not None and ch["lease_until"] > time.time()) for ch in children):
-                raise ValueError("this forecast has a side request still running; stop it first")
-            child_ids = [ch["id"] for ch in children]
-            child_datasets = [did for ch in children for did in json.loads(ch["budget_json"]).get("dataset_ids", [])]
-            purge_ids = child_ids + [mission_id]
-            run_ids = mission_run_ids(c, purge_ids)
-            purge_missions(c, purge_ids)
-            dataset_ids.extend(child_datasets)
-            orphans = unreferenced_datasets(c, dataset_ids)
-            run_ids -= runs_still_named(c, run_ids)   # a fork may still use a run folder this forecast made
+            with self.store._tx() as c:
+                row = c.execute("SELECT status, lease_owner, lease_until, budget_json FROM missions "
+                                "WHERE id=? AND notebook_id IS NULL", (mission_id,)).fetchone()
+                if row is None:
+                    raise KeyError(mission_id)
+                held = row["lease_owner"] is not None and row["lease_until"] > time.time()
+                if row["status"] in ACTIVE or held:
+                    # Audit F-12: a forecast that was never started is not "running"; cancelling it is the way to remove it.
+                    if row["status"] == "created" and not held:
+                        raise ValueError("this forecast has not started; cancel it first")
+                    raise ValueError("this forecast is still running; stop it first")
+                dataset_ids = json.loads(row["budget_json"]).get("dataset_ids", [])
+                children = c.execute("SELECT m.id,m.status,m.lease_owner,m.lease_until,m.budget_json FROM side_missions s "
+                                     "JOIN missions m ON m.id=s.side_mission_id WHERE s.root_mission_id=?", (mission_id,)).fetchall()
+                if any(ch["status"] in ACTIVE or (ch["lease_owner"] is not None and ch["lease_until"] > time.time()) for ch in children):
+                    raise ValueError("this forecast has a side request still running; stop it first")
+                child_ids = [ch["id"] for ch in children]
+                child_datasets = [did for ch in children for did in json.loads(ch["budget_json"]).get("dataset_ids", [])]
+                purge_ids = child_ids + [mission_id]
+                run_ids = mission_run_ids(c, purge_ids)
+                purge_missions(c, purge_ids)
+                dataset_ids.extend(child_datasets)
+                orphans = unreferenced_datasets(c, dataset_ids)
+                run_ids -= runs_still_named(c, run_ids)   # a fork may still use a run folder this forecast made
         # Files go after the commit: the run folder (outputs, copies of inputs) and any attached file nothing else uses.
         remove_runs(run_ids)
         remove_datasets(self.datasets.root, orphans)

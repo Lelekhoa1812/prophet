@@ -159,7 +159,10 @@ def register(app: FastAPI) -> None:
     @app.post("/api/local/vllm/serve", status_code=202)
     def vllm_serve(body: dict = Body(...)) -> dict:
         repo = _hf_repo(body.get("model"))
-        max_len = int(body.get("max_model_len") or vllm.DEFAULT_MAX_LEN)
+        try:
+            max_len = int(body.get("max_model_len") or vllm.DEFAULT_MAX_LEN)
+        except (TypeError, ValueError):
+            raise HTTPException(422, "max_model_len must be a whole number of tokens")   # audit F-05: was a plain 500
         if not installers.installed("vllm"):
             raise HTTPException(409, "vLLM is not installed; press Install first")
 

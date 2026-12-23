@@ -454,9 +454,12 @@ SUGGESTION_CACHE_MAX = 256
 class Suggestions:
     """Follow-ups per finished answer: rules at once, a model's proposal once it arrives (cached per answer version)."""
 
-    def __init__(self, ask_model: Callable[[str], str | None] = nim_ask_suggestions, use_model: bool = True):
+    def __init__(self, ask_model: Callable[[str], str | None] = nim_ask_suggestions, use_model: bool = True,
+                 may_ask: Callable[[], bool] | None = None):
         self.ask_model = ask_model
         self.use_model = use_model
+        # Asked before a model call is started: False keeps the answer rules-only (the paid token budget is used up).
+        self.may_ask = may_ask
         # Keyed by the answer's text, not the row's updated time: a rename or a pin changes updated and made a new model call.
         # The cache is bounded: a long-running server showed every answer once and kept them all (gap analysis 2026-12-11, D2).
         self._cache: OrderedDict[tuple[str, str], dict] = OrderedDict()
@@ -478,8 +481,10 @@ class Suggestions:
                 while len(self._cache) >= SUGGESTION_CACHE_MAX:
                     self._cache.popitem(last=False)
                 quick = (mission.get("budget") or {}).get("mode") == "quick"
+                may_spend = self.may_ask is None or self.may_ask()
                 hit = {"suggestions": rule_suggestions(mission.get("goal") or "", mission.get("answer"), status, quick),
-                       "source": "rules", "pending": self.use_model and bool(_answer_text(mission.get("answer")))}
+                       "source": "rules",
+                       "pending": self.use_model and bool(_answer_text(mission.get("answer"))) and may_spend}
                 self._cache[key] = hit
                 if hit["pending"]:
                     threading.Thread(target=self._propose, args=(key, mission), name="suggest", daemon=True).start()

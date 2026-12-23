@@ -172,7 +172,7 @@ class JobManager:
         """The deadline watchdog: stop the job and its running command. A command that prints nothing cannot end on its
         own, so this is the only thing that ends it. The job body then raises Cancelled and the job is reported failed."""
         job._expired = True
-        job.say(f"Deadline reached after {job.deadline_s:.0f} s with no end; stopping the job")
+        job.say(f"Deadline reached after {job.deadline_s:g} s with no end; stopping the job")
         job._cancel.set()
         proc = job._proc
         if proc is not None:
@@ -186,12 +186,17 @@ class JobManager:
             watchdog.daemon = True
             watchdog.start()
         try:
-            job.result = body(job) or {}
+            result = body(job) or {}
+            if job._expired:
+                # Audit F-06: the watchdog fired while a body that never calls check() was running. Reported as failed, not
+                # as a success that ran past its deadline.
+                raise Cancelled()
+            job.result = result
             job.status = "succeeded"
             job.progress = 1.0 if job.progress is not None else None
         except Cancelled:
             if job._expired:
-                job.status, job.error = "failed", f"Stopped: no end after {job.deadline_s:.0f} s (deadline)"
+                job.status, job.error = "failed", f"Stopped: no end after {job.deadline_s:g} s (deadline)"
             else:
                 job.status, job.error = "cancelled", "Stopped by you"
                 job.say("Cancelled.")

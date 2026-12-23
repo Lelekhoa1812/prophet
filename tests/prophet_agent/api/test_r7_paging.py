@@ -5,6 +5,8 @@ header. The header is present only when another page exists. limit defaults to 5
 """
 from __future__ import annotations
 
+import time
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -92,3 +94,45 @@ def test_notebook_turns_are_paged_in_order(env):
     assert len(last.json()) == 1 and "x-next-offset" not in last.headers
     all_ids = [t["id"] for t in first.json() + rest.json() + last.json()]
     assert len(set(all_ids)) == 5
+
+
+def _quick_missions(service, n):
+    """Quick forecasts written straight to the table (a planner is not needed to list them)."""
+    now = time.time()
+    with service.store.lock:
+        for i in range(n):
+            service.store.conn.execute(
+                "INSERT INTO missions (id, goal, status, budget_json, created, updated) VALUES (?,?,?,?,?,?)",
+                (f"m{i:04d}", f"quick {i}", "completed", "{}", now + i, now + i))
+    return [f"m{i:04d}" for i in range(n)]
+
+
+def test_missions_list_says_when_another_page_exists(env):
+    """Audit F-02: the sidebar read only the first 200 quick forecasts and never knew the rest existed."""
+    client, service = env
+    _quick_missions(service, 5)
+    first = client.get("/api/missions", params={"limit": 2})
+    assert first.status_code == 200 and isinstance(first.json(), list) and len(first.json()) == 2
+    assert first.headers["x-next-offset"] == "2"
+    last = client.get("/api/missions", params={"limit": 2, "offset": 4})
+    assert len(last.json()) == 1 and "x-next-offset" not in last.headers
+
+
+def test_missions_pages_cover_every_mission_once(env):
+    client, service = env
+    ids = set(_quick_missions(service, 7))
+    seen, offset = [], 0
+    while True:
+        r = client.get("/api/missions", params={"limit": 3, "offset": offset})
+        seen += [row["id"] for row in r.json()]
+        if "x-next-offset" not in r.headers:
+            break
+        offset = int(r.headers["x-next-offset"])
+    assert len(seen) == len(set(seen)) == 7 and set(seen) == ids
+
+
+def test_a_mission_list_of_exactly_one_page_has_no_next_offset(env):
+    client, service = env
+    _quick_missions(service, 2)
+    r = client.get("/api/missions", params={"limit": 2})
+    assert len(r.json()) == 2 and "x-next-offset" not in r.headers

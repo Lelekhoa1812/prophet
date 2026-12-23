@@ -235,6 +235,20 @@ def purge_missions(c: sqlite3.Connection, mission_ids: list[str]) -> None:
         c.execute("DELETE FROM missions WHERE id=?", (mid,))
 
 
+def _count_calls(conn: sqlite3.Connection, mission_id: str, exclude: tuple[str, ...], lane: str | None) -> int:
+    """The count behind count_tool_calls, on a given connection (so a transaction can count and insert together)."""
+    marks = ",".join("?" for _ in exclude)
+    sql = "SELECT COUNT(*) AS n FROM tool_calls WHERE mission_id=? AND status!='rejected'"
+    args: list = [mission_id]
+    if exclude:
+        sql += f" AND tool NOT IN ({marks})"
+        args += list(exclude)
+    if lane is not None:
+        sql += " AND lane=?"
+        args.append(lane)
+    return int(conn.execute(sql, args).fetchone()["n"])
+
+
 def idem_key(mission_id: str, step_idx: int, tool: str, args: Any) -> str:
     raw = f"{mission_id}:{step_idx}:{tool}:{canonical(args)}"
     return hashlib.sha256(raw.encode()).hexdigest()
@@ -304,6 +318,9 @@ class Store:
                                   "WHERE s.mission_id=tool_calls.mission_id AND s.idx=tool_calls.step_idx "
                                   "AND s.name LIKE 'act:d1.%')")
             self.conn.execute("CREATE INDEX IF NOT EXISTS missions_by_notebook ON missions(notebook_id, seq)")
+            # Audit F-03: every delegated tool call counts its mission's calls, and each lookup of a finished call scans the
+            # table without this index. Created here, on every open, so a database made before it gets it too (no row moves).
+            self.conn.execute("CREATE INDEX IF NOT EXISTS tool_calls_by_mission ON tool_calls(mission_id, tool, status, lane)")
             self.conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
 
     def close(self) -> None:
@@ -622,6 +639,20 @@ class Store:
                       "VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(idem_key) DO NOTHING",
                       (key, mission_id, step_idx, tool, canonical(args), "started", time.time(), lane))
 
+    def tool_start_within(self, mission_id: str, step_idx: int, tool: str, args: Any, key: str, *, lane: str,
+                          cap: int | None, exclude: tuple[str, ...] = ()) -> bool:
+        """tool_start, but only while the lane's allowance has room. The count and the insert share one transaction, so
+        parallel lanes cannot all read cap-1 and each start a call (audit F-05). False when the allowance is spent: nothing is
+        written. A repeat of a recorded call counts as it always did, so the same refusal applies."""
+        with self._tx() as c:
+            self._fence(c, mission_id)
+            if cap is not None and _count_calls(c, mission_id, exclude, lane) >= cap:
+                return False
+            c.execute("INSERT INTO tool_calls (idem_key, mission_id, step_idx, tool, args_json, status, updated, lane) "
+                      "VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(idem_key) DO NOTHING",
+                      (key, mission_id, step_idx, tool, canonical(args), "started", time.time(), lane))
+            return True
+
     def tool_set(self, key: str, status: str, result: Any = None, error: str | None = None) -> None:
         """Record a call's outcome. A call marked done is final: a later write cannot downgrade it to failed or replace its
         result (round 6m), so a replay always returns the first result the tool gave."""
@@ -649,6 +680,12 @@ class Store:
             live = c.execute("SELECT COUNT(*) AS n FROM missions WHERE lease_owner IS NOT NULL AND lease_until>?",
                              (time.time(),)).fetchone()["n"]
             if live:
+                raise RuntimeError("a mission is still running; stop it before clearing data")
+            # Audit F-09: a run that is created but not yet leased has no lease to count, so its status is checked here too,
+            # in the same transaction. Otherwise a run started between the caller's check and this wipe loses its rows.
+            active = c.execute(f"SELECT COUNT(*) AS n FROM missions WHERE status IN ({','.join('?' * len(ACTIVE))})",
+                               ACTIVE).fetchone()["n"]
+            if active:
                 raise RuntimeError("a mission is still running; stop it before clearing data")
             # FTS5 shadow tables are implementation detail. DELETE the virtual root table
             # above so its index stays consistent; direct deletes from *_data, *_idx, etc.
@@ -806,18 +843,8 @@ class Store:
     def count_tool_calls(self, mission_id: str, exclude: tuple[str, ...] = (), lane: str | None = None) -> int:
         """Tool calls made in this mission: every lane, or one lane ("lead" or "delegated"). A call whose arguments were
         rejected before it ran (status "rejected", round 3 A5-12) is not work and is not counted."""
-        marks = ",".join("?" for _ in exclude)
-        sql = "SELECT COUNT(*) AS n FROM tool_calls WHERE mission_id=? AND status!='rejected'"
-        args: list = [mission_id]
-        if exclude:
-            sql += f" AND tool NOT IN ({marks})"
-            args += list(exclude)
-        if lane is not None:
-            sql += " AND lane=?"
-            args.append(lane)
         with self.lock:
-            row = self.conn.execute(sql, args).fetchone()
-        return int(row["n"])
+            return _count_calls(self.conn, mission_id, exclude, lane)
 
     def tool_keys_waiting(self, mission_id: str) -> list[str]:
         with self.lock:

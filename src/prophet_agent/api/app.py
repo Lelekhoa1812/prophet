@@ -11,9 +11,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
 import os
 import re
+import sys
 import tempfile
 import threading
 import time
@@ -53,14 +55,28 @@ from .panels import entity_page, panel_summary
 from .service import MissionService
 from .sharing import PolicyRefused, normalise_patch
 
-ALLOWED_HOSTS = ["127.0.0.1", "localhost", "testserver"]
+ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
+# The test client sends Host: testserver. That name is allowed only while pytest runs (audit F-10), so no production
+# process accepts it.
+if "pytest" in sys.modules:
+    ALLOWED_HOSTS.append("testserver")
 LOOPBACK_NAMES = {"127.0.0.1", "localhost"}
 RUN_ID = re.compile(r"^[0-9a-f]{32}$")
+log = logging.getLogger(__name__)
 
 
-# The console's own origins may write: http on a loopback name on one of these ports (8010 is the API, 5173 the Vite dev
-# server), the origin equal to the request's own Host, and any origin listed in PROPHET_ALLOWED_ORIGINS.
-CONSOLE_PORTS = {8010, 5173}
+# The console's own origins may write: http on a loopback name on port 8010 (the API), the origin equal to the request's
+# own Host, and any origin listed in PROPHET_ALLOWED_ORIGINS. Port 5173 (the Vite dev server) is accepted only when
+# PROPHET_CONSOLE_DEV=1, because any local page on that port could otherwise wipe the data and start installs (audit F-01).
+CONSOLE_PORTS = {8010}
+CONSOLE_DEV_PORT = 5173
+
+
+def _console_ports() -> set[int]:
+    """Read at each request, so the dev flag can change without a restart of the tests."""
+    if os.environ.get("PROPHET_CONSOLE_DEV", "").strip() == "1":
+        return CONSOLE_PORTS | {CONSOLE_DEV_PORT}
+    return set(CONSOLE_PORTS)
 
 
 def _extra_origins() -> set[str]:
@@ -79,7 +95,7 @@ def _console_origin(origin: str, scheme: str, host: str | None) -> bool:
         port = parts.port
     except ValueError:
         return False
-    return parts.scheme == "http" and parts.hostname in LOOPBACK_NAMES and port in CONSOLE_PORTS
+    return parts.scheme == "http" and parts.hostname in LOOPBACK_NAMES and port in _console_ports()
 
 
 def _has_body(request: Request) -> bool:
@@ -308,6 +324,33 @@ def _paged(rows: list, limit: int, offset: int) -> JSONResponse:
     return JSONResponse(jsonable_encoder(rows[offset:offset + limit]), headers=headers)
 
 
+def _database_bytes(path) -> int:
+    """Size of the database file and its -wal file, in bytes. A missing file counts as 0."""
+    total = 0
+    for name in (str(path), f"{path}-wal"):
+        try:
+            total += os.path.getsize(name)
+        except OSError:
+            pass
+    return total
+
+
+def _suggestions_may_spend() -> bool:
+    """False when every model the planner could use is over its token budget, so a suggestion call would be refused by the
+    budget gate. A GET must not start a paid call (audit F-03), so the suggestions stay rules-only then. An unreadable
+    planner choice answers True: the call then fails on its own, as it always did."""
+    from prophet_agent.nim import transport
+    from prophet_agent.settings import Settings
+    try:
+        models = list(Settings().planner_choice()[1])
+    except Exception:
+        return True
+    if not models:
+        return True
+    gate = transport._budget_gate()
+    return any(gate(model) is None for model in models)
+
+
 def _text_field(body: dict, key: str) -> str | None:
     value = body.get(key)
     if value is not None and not isinstance(value, str):
@@ -343,6 +386,19 @@ def create_app(service: MissionService) -> FastAPI:
     app = FastAPI(title="Prophet", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
     app.state.service = service
+
+    @app.middleware("http")
+    async def no_sniff(request: Request, call_next):
+        """Audit F-11: a served file (an artifact, a page) is never sniffed into another type by the browser."""
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        return response
+
+    @app.exception_handler(Exception)
+    async def internal_error(request: Request, exc: Exception):
+        """Audit F-05: an error nobody planned for answers the same JSON shape as the rest, not a plain-text 500."""
+        log.exception("unhandled error on %s %s", request.method, request.url.path)
+        return JSONResponse({"detail": "something went wrong on the server; the log has the details"}, status_code=500)
 
     @app.exception_handler(RequestValidationError)
     async def validation_words(request: Request, exc: RequestValidationError):
@@ -481,10 +537,14 @@ def create_app(service: MissionService) -> FastAPI:
         return FileResponse(path, filename=path.name)
 
     @app.get("/api/missions")
-    def list_missions(limit: int = 50, offset: int = 0) -> list[dict]:
+    def list_missions(limit: int = 50, offset: int = 0) -> JSONResponse:
         # Temporary chats past their time are swept by the orphan sweeper (service.sweep); the list never shows them.
         # D11: the list was fixed at the newest 20, so older quick forecasts vanished from the sidebar; it now pages.
-        return service.list(limit=max(1, min(int(limit), LIST_MAX)), offset=max(0, int(offset)))
+        # Audit F-02: it also says when another page exists (X-Next-Offset), as the notebook and dataset lists do.
+        limit, offset = max(1, min(int(limit), LIST_MAX)), max(0, int(offset))
+        rows = service.list(limit=limit + 1, offset=offset)
+        headers = {"X-Next-Offset": str(offset + limit)} if len(rows) > limit else {}
+        return JSONResponse(jsonable_encoder(rows[:limit]), headers=headers)
 
     @app.patch("/api/missions/{mission_id}")
     def patch_mission(mission_id: str, body: MissionPatch) -> dict:
@@ -496,7 +556,7 @@ def create_app(service: MissionService) -> FastAPI:
         except KeyError:
             raise HTTPException(404, "no such quick forecast")
         if body.title is not None and not " ".join(body.title.split()):
-            raise HTTPException(409, "a name cannot be empty")          # the status the service's own check has always given
+            raise HTTPException(422, "a name cannot be empty")          # audit F-13: was 409; now the same class as a too-long name
         try:
             if body.archived is not None:
                 service.archive(mission_id, body.archived)
@@ -573,15 +633,18 @@ def create_app(service: MissionService) -> FastAPI:
         return _idempotent(request, "missions", body, make)
 
     @app.post("/api/quick-answers", status_code=201)
-    def create_quick_answer(body: TurnIn) -> dict:
-        """One web search and one cited model reply, for a question that needs a current fact rather than a forecast."""
-        with create_lock:
-            _model_gate(body.model)
-            _planner_gate(body.model)
-            _admit()
-            mission_id = service.create_quick(_checked_goal(body.goal), model=body.model, temporary=body.temporary)
-            _start_new(mission_id)
-        return {"id": mission_id}
+    def create_quick_answer(body: TurnIn, request: Request) -> dict:
+        """One web search and one cited model reply, for a question that needs a current fact rather than a forecast.
+        Send an Idempotency-Key header (audit F-04): a retry after a timeout returns the first answer and runs no second search."""
+        def make() -> dict:
+            with create_lock:
+                _model_gate(body.model)
+                _planner_gate(body.model)
+                _admit()
+                mission_id = service.create_quick(_checked_goal(body.goal), model=body.model, temporary=body.temporary)
+                _start_new(mission_id)
+            return {"id": mission_id}
+        return _idempotent(request, "quick-answers", body, make)
 
     @app.get("/api/missions/{mission_id}")
     def get_mission(mission_id: str, after: int = 0, after_step: int | None = None) -> dict:
@@ -872,7 +935,7 @@ def create_app(service: MissionService) -> FastAPI:
 
     @app.get("/api/artifacts/{run_id}/{name:path}")
     def get_artifact(run_id: str, name: str) -> FileResponse:
-        if not RUN_ID.match(run_id):
+        if not RUN_ID.match(run_id) or "\x00" in name:      # resolve() raises ValueError on a NUL byte (audit F-05)
             raise HTTPException(404)
         base = (SANDBOX_ROOT / run_id / OUT_DIR).resolve()
         target = (base / name).resolve()
@@ -1027,21 +1090,24 @@ def create_app(service: MissionService) -> FastAPI:
         return _idempotent(request, f"turns:{nid}", body, make)
 
     @app.post("/api/notebooks/{nid}/quick-answers", status_code=201)
-    def create_notebook_quick_answer(nid: str, body: TurnIn) -> dict:
-        """A quick answer as the notebook's next turn, under the notebook's web research and provider rules."""
-        with create_lock:
-            _model_gate(body.model)
-            _planner_gate(body.model)
-            _admit()
-            try:
-                mission_id = service.create_quick(_checked_goal(body.goal), model=body.model, notebook_id=nid)
-            except KeyError:
-                raise HTTPException(404, "no such notebook")
-            except (NotebookBusy, PolicyRefused) as exc:
-                raise HTTPException(409, str(exc))
-            _start_new(mission_id)
-            service.notebooks.touch(nid)
-            return {"id": mission_id, "seq": service.store.mission(mission_id)["seq"]}
+    def create_notebook_quick_answer(nid: str, body: TurnIn, request: Request) -> dict:
+        """A quick answer as the notebook's next turn, under the notebook's web research and provider rules.
+        Send an Idempotency-Key header (audit F-04), as for a turn: a retry returns the first answer."""
+        def make() -> dict:
+            with create_lock:
+                _model_gate(body.model)
+                _planner_gate(body.model)
+                _admit()
+                try:
+                    mission_id = service.create_quick(_checked_goal(body.goal), model=body.model, notebook_id=nid)
+                except KeyError:
+                    raise HTTPException(404, "no such notebook")
+                except (NotebookBusy, PolicyRefused) as exc:
+                    raise HTTPException(409, str(exc))
+                _start_new(mission_id)
+                service.notebooks.touch(nid)
+                return {"id": mission_id, "seq": service.store.mission(mission_id)["seq"]}
+        return _idempotent(request, f"quick-answers:{nid}", body, make)
 
     @app.get("/api/notebooks/{nid}/turns")
     def list_turns(nid: str, limit: int = 50, offset: int = 0) -> JSONResponse:
@@ -1105,6 +1171,8 @@ def create_app(service: MissionService) -> FastAPI:
         _admit()
         try:
             service.start(mission_id)
+        except KeyError:                       # deleted between the read above and the start (audit F-07)
+            raise HTTPException(404, "no such mission")
         except ValueError as exc:
             raise HTTPException(409, str(exc))
         except LeaseHeld:
@@ -1154,7 +1222,9 @@ def create_app(service: MissionService) -> FastAPI:
 
     @app.get("/api/settings")
     def get_settings() -> dict:
-        return settings_view(service.settings, service.store, service.datasets, _pool_status())
+        # database_bytes: the mission database file and its write-ahead log, as on disk (no rows are trimmed).
+        return {**settings_view(service.settings, service.store, service.datasets, _pool_status()),
+                "database_bytes": _database_bytes(service.store.path)}
 
     @app.put("/api/settings")
     def put_settings(body: dict = Body(...)) -> dict:
@@ -1208,7 +1278,7 @@ def create_app(service: MissionService) -> FastAPI:
     register_local(app)
 
     from . import chat_features as chat
-    suggestions = getattr(service, "suggestions", None) or chat.Suggestions()
+    suggestions = getattr(service, "suggestions", None) or chat.Suggestions(may_ask=lambda: _suggestions_may_spend())
 
     @app.get("/api/search")
     def search_everything(q: str = Query(default="", max_length=200), limit: int = chat.SEARCH_LIMIT) -> dict:
@@ -1287,13 +1357,21 @@ def create_app(service: MissionService) -> FastAPI:
         """The event log between two Unix times (since inclusive, until exclusive), as a JSON or CSV download."""
         if format not in ("json", "csv"):
             raise HTTPException(422, "format must be json or csv")
+        for name, value in (("since", since), ("until", until)):
+            if value is not None and not math.isfinite(value):   # audit F-06: nan and inf are not times
+                raise HTTPException(422, f"{name} must be a Unix time in seconds")
+        cap = max(1, min(int(limit), chat.AUDIT_MAX_ROWS))
         calls = ledger_for(service.settings.data_root).calls_between(since, until, mission_id, chat.AUDIT_MAX_ROWS)
-        rows = chat.audit_events(service.store, since, until, mission_id, kind, limit, model_calls=calls)
+        rows = chat.audit_events(service.store, since, until, mission_id, kind, cap, model_calls=calls)
+        # Audit F-06: a full page may mean rows were cut at the cap, so the response says so (the cap is sent back too).
+        truncated = len(rows) >= cap
         stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
         if format == "csv":
             return Response(chat.audit_csv(rows), media_type="text/csv; charset=utf-8",
-                            headers={"Content-Disposition": f'attachment; filename="prophet-audit-{stamp}.csv"'})
-        return Response(json.dumps({"count": len(rows), "events": rows}, ensure_ascii=False), media_type="application/json",
+                            headers={"Content-Disposition": f'attachment; filename="prophet-audit-{stamp}.csv"',
+                                     "X-Truncated": "true" if truncated else "false", "X-Row-Limit": str(cap)})
+        return Response(json.dumps({"count": len(rows), "events": rows, "truncated": truncated, "limit": cap},
+                                   ensure_ascii=False), media_type="application/json",
                         headers={"Content-Disposition": f'attachment; filename="prophet-audit-{stamp}.json"'})
 
     @app.get("/api/missions/{mission_id}/same-question")
@@ -1363,13 +1441,16 @@ def create_app(service: MissionService) -> FastAPI:
         if (mission.get("budget") or {}).get("mode") == "quick":
             raise HTTPException(409, "A quick answer makes one reply and reads no notes. Ask a follow-up instead.")
         from prophet_agent.api.service import RESUMABLE_AT_CHECKPOINT
-        if mission["status"] not in ("running", "queued", "created", *RESUMABLE_AT_CHECKPOINT):
-            raise HTTPException(409, "This run is not working any more, so it would not read the note. Ask a follow-up instead.")
         from prophet_agent.runtime import notes
-        try:
-            return notes.add(service.store, mission_id, body.get("text"))
-        except ValueError as exc:
-            raise HTTPException(422, str(exc))
+        # Audit F-08: the status is read and the note written under one lock, so a run cannot end between the two.
+        with service.store.lock:
+            mission = service.store.mission(mission_id)
+            if mission["status"] not in ("running", "queued", "created", *RESUMABLE_AT_CHECKPOINT):
+                raise HTTPException(409, "This run is not working any more, so it would not read the note. Ask a follow-up instead.")
+            try:
+                return notes.add(service.store, mission_id, body.get("text"))
+            except ValueError as exc:
+                raise HTTPException(422, str(exc))
 
     def _note_target(mission_id: str) -> dict:
         """The run, if it still reads notes: working, or paused where Continue reads them. Otherwise 409."""

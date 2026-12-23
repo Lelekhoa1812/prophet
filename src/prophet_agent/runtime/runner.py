@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
 import uuid
 from dataclasses import dataclass
@@ -213,18 +214,13 @@ class Ctx:
         """Seconds left in this segment's time allowance, or None when the mission has none (round 4, A5-06)."""
         return None if self.deadline is None else self.deadline - time.monotonic()
 
-    def _guard_budget(self) -> None:
+    def _allowance(self) -> tuple[str, int | None]:
         """The lead's calls are held to ``max_tool_calls``; a sub-agent's calls to ``max_delegated_calls``. Each lane is
         counted on its own, so a delegation cannot use up the lead's allowance (live Beijing: 44 delegated calls, lead
-        forced to finish at 45 of 20)."""
-        if self.lane == "delegated":
-            cap = self.rt.budget.get("max_delegated_calls")
-            if cap is not None and self.store.count_tool_calls(self.mission_id, exclude=UNCHARGED, lane="delegated") >= int(cap):
-                raise BudgetExceeded("max_delegated_calls")
-            return
-        limit = self.rt.budget.get("max_tool_calls")
-        if limit is not None and self.store.count_tool_calls(self.mission_id, exclude=UNCHARGED, lane="lead") >= int(limit):
-            raise BudgetExceeded("max_tool_calls")
+        forced to finish at 45 of 20). The count itself is taken inside the store's start transaction (audit F-05)."""
+        which = "max_delegated_calls" if self.lane == "delegated" else "max_tool_calls"
+        cap = self.rt.budget.get(which)
+        return which, (None if cap is None else int(cap))
 
     def step(self, name: str, fn: Callable[["Ctx"], Any]) -> Any:
         self.step_idx += 1
@@ -275,9 +271,11 @@ class Ctx:
             if str((answers or {}).get(APPROVAL_HEADER, "")) != APPROVE:
                 raise ArgumentRejected(f"the person did not approve {tool.title or tool.name}, so it was not run. Continue "
                                        "without it, and say in the answer what it would have checked.")
-        self._guard_budget()
         self._guard_time()
-        self.store.tool_start(self.mission_id, self.step_idx, tool.name, args, key, lane=self.lane)
+        which, cap = self._allowance()
+        if not self.store.tool_start_within(self.mission_id, self.step_idx, tool.name, args, key, lane=self.lane,
+                                            cap=cap, exclude=UNCHARGED):
+            raise BudgetExceeded(which)
         self.store.append_event(self.mission_id, "tool.started", {"tool": tool.name, "key": key})
         try:
             result = to_json_value(tool.fn(args, key), f"tool {tool.name!r} result")
@@ -311,15 +309,46 @@ class Ctx:
         raise Paused(qid)
 
 
+class _Heartbeat:
+    """Renews a mission's lease on a timer while a step runs (audit F-01). One model or sandbox call can outlast the lease;
+    without this, another runtime could take the mission over in the middle of the call. It stops when the run ends, and
+    it never renews after a takeover: renew_lease only matches this owner, and the first refusal ends the thread."""
+
+    def __init__(self, store: Store, mission_id: str, owner: str, lease_s: float):
+        self._store, self._mission_id, self._owner, self._lease_s = store, mission_id, owner, lease_s
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._beat, name=f"lease-heartbeat-{mission_id}", daemon=True)
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        if self._thread is not threading.current_thread():
+            self._thread.join(timeout=max(1.0, self._lease_s))
+
+    def _beat(self) -> None:
+        interval = max(0.05, self._lease_s / 3)
+        while not self._stop.wait(interval):
+            try:
+                self._store.renew_lease(self._mission_id, self._owner, self._lease_s)
+            except LeaseLost:
+                return                      # taken over by another runtime: this one never renews it again
+            except Exception:  # noqa: BLE001 - a transient database error: the next beat tries again
+                continue
+
+
 class Runtime:
     def __init__(self, store: Store, owner: str | None = None):
         self.owner = owner or uuid.uuid4().hex
         # Every write this runtime makes is made as this owner, so the lease fence can tell it from another runtime.
         base = store._store if isinstance(store, LeaseBound) else store
+        self._base = base
         self.store = LeaseBound(base, self.owner)
         self.deadline: float | None = None
         self.budget: dict = {}
         self.lease_s: float = 300.0
+        self._heartbeat: _Heartbeat | None = None
 
     def _keep_stopped_draft(self, mission_id: str) -> None:
         """A stop keeps the answer the run was writing, labelled as an unchecked draft (gap analysis 2026-12-11: a stop
@@ -342,6 +371,11 @@ class Runtime:
             return self._run(mission_id, program, lease_s=lease_s)
         except LeaseLost:
             return {"status": "lease_lost"}
+        finally:
+            # Stopped after the run's own lease release, so no renewal can follow it.
+            if self._heartbeat is not None:
+                self._heartbeat.stop()
+                self._heartbeat = None
 
     def _run(self, mission_id: str, program: Callable[[Ctx], Any], *, lease_s: float = 300.0) -> dict:
         mission = self.store.mission(mission_id)
@@ -354,6 +388,8 @@ class Runtime:
         self.deadline = time.monotonic() + float(max_s) if max_s else None
         self.lease_s = lease_s
         self.store.acquire_lease(mission_id, self.owner, lease_s)
+        self._heartbeat = _Heartbeat(self._base, mission_id, self.owner, lease_s)
+        self._heartbeat.start()
         self.store.set_status(mission_id, "running")
         while True:
             try:
