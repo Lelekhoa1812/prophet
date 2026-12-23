@@ -46,7 +46,7 @@ const STATE_WORDS: Record<WatchState, string> = {
   waiting: "Waiting for data",
   inside: "Inside the range",
   outside: "Outside the range",
-  unavailable: "Can't be watched",
+  unavailable: "Can't be checked",
 };
 
 export function stateWords(state: WatchState | null): string {

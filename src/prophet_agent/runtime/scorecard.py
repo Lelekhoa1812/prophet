@@ -181,6 +181,31 @@ def score_records(records: list[dict], first: Mapping[str, Mapping[str, float]],
     return {"targets": targets}
 
 
+NO_SOURCE_PREFIX = "MISSION:"            # a forecast whose data source could not be proved is recorded under its own mission
+NO_SOURCE = "no_source"
+PLAIN_NAMES = {"VNUNEMP": "Vietnam unemployment", "AUUNEMP": "Australia unemployment", "AURATE": "Australia cash rate",
+               "EPL": "Premier League", "GOLD": "Gold price", "SPX": "S&P 500", NO_SOURCE: "Other research runs"}
+
+
+def _counts(records: list[dict]) -> tuple[dict[str, int], dict[str, str], dict[str, str]]:
+    """How many forecasts each target has, why one cannot be scored, and its plain name. Forecasts with no source that can be
+    read again are one line, not one per mission."""
+    recorded: dict[str, int] = {}
+    reasons: dict[str, str] = {NO_SOURCE: "Their data source could not be matched to one that can be read again."}
+    names: dict[str, str] = {}
+    for r in records:
+        target = r.get("target")
+        if not target:
+            continue
+        if target.startswith(NO_SOURCE_PREFIX):
+            target = NO_SOURCE
+        elif r.get("source_reason"):
+            reasons.setdefault(target, r["source_reason"])
+        recorded[target] = recorded.get(target, 0) + 1
+        names[target] = PLAIN_NAMES.get(target) or r.get("target_name") or target
+    return recorded, reasons, names
+
+
 def run(observed: Mapping[str, Mapping[str, float]], failed: Mapping[str, str], *, record_path: Path | None = None,
         first_path: Path | None = None, out_path: Path | None = None, legacy_path: Path | None = None,
         now: str | None = None) -> dict[str, Any]:
@@ -191,20 +216,15 @@ def run(observed: Mapping[str, Mapping[str, float]], failed: Mapping[str, str], 
     first = keep_first_published(observed, first_path, today=now[:10])
     records = tr._read(record_path)
     scored = score_records(records, first)
-    recorded: dict[str, int] = {}
-    reasons: dict[str, str] = {}
+    recorded, reasons, names = _counts(records)
+    scored["targets"] = {t: v for t, v in scored["targets"].items() if not t.startswith(NO_SOURCE_PREFIX)}
     for r in records:
-        target = r.get("target")
-        if not target:
-            continue
-        recorded[target] = recorded.get(target, 0) + 1
-        if r.get("source_reason"):
-            reasons.setdefault(target, r["source_reason"])
+        if r.get("target") in scored["targets"]:
+            scored["targets"][r["target"]]["frequency"] = r.get("frequency") or "monthly"
     # A target the scorer could not observe is named with the reason: the record's own reason, else the failed fetch, else
     # that the scorer does not read its source yet. Nothing is guessed.
     not_scorable = {t: {"recorded": n, "reason": reasons.get(t) or failed.get(t) or "the scorer does not read this source yet"}
                     for t, n in recorded.items() if t not in observed}
-    names = {r["target"]: r.get("target_name") or r["target"] for r in records if r.get("target")}
     doc = {"targets": scored["targets"], "names": names, "min_target_months": MIN_TARGET_MONTHS, "recorded": recorded,
            "not_scorable": not_scorable, "unscored_sources": dict(failed),
            "observed_to": {k: max(v) for k, v in observed.items() if v},
@@ -219,10 +239,11 @@ def run(observed: Mapping[str, Mapping[str, float]], failed: Mapping[str, str], 
     return doc
 
 
-def summary(path: Path | None = None) -> dict[str, Any]:
+def summary(path: Path | None = None, record_path: Path | None = None) -> dict[str, Any]:
     """The scorecard as last written, for the API. Reads files only; nothing is fetched here."""
     doc = _load(path or SCORECARD, None)
     if doc is None:
-        return {"scored": False, "targets": {}, "min_target_months": MIN_TARGET_MONTHS, "recorded": {}, "not_scorable": {},
+        recorded, _, names = _counts(tr._read(record_path or tr.PATH))
+        return {"scored": False, "targets": {}, "names": names, "min_target_months": MIN_TARGET_MONTHS, "recorded": recorded, "not_scorable": {},
                 "unscored_sources": {}, "observed_to": {}, "revisions": [], "scored_at": None}
     return {"scored": True, "names": {}, **doc}

@@ -53,7 +53,7 @@ def add_routes(app: FastAPI, service: Any, *, now: Callable[[], float] = time.ti
         """The forecast scorecard as last written: skill against a no-change guess, the 10-90 range, the interval score,
         forecasts and distinct target-months, by months ahead, with 'too few to judge' where the months are too few. Measured
         from files; the daily refresh (or scripts/score_track_record.py) writes it."""
-        return {**scorecard.summary(scorecard_path), "refresh": scorecard_refresh.state_summary(refresh_state_path)}
+        return {**scorecard.summary(scorecard_path, record_path), "refresh": scorecard_refresh.state_summary(refresh_state_path)}
 
     @app.get("/api/forecast-watches")
     def list_watches() -> list[dict]:

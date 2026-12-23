@@ -149,6 +149,20 @@ def _claim_findings(claims: list[dict]) -> list[dict]:
             for c in claims if c.get("verdict") in FLAGGED_CLAIMS]
 
 
+def _unshown_findings(claims: list[dict], unseen: list[str]) -> list[dict]:
+    """A cited claim the checker could not settle, resting on a percentage no passage prints. The checker said "cannot tell" of the
+    invented 12% (Sydney rents, 2026-12-23) and that was dropped, so the judge never heard of it."""
+    figures = [u.split(":", 1)[0] for u in unseen]
+    out = []
+    for c in claims:
+        held = [f for f in figures if f in c["quote"]] if c["verdict"] == "cannot_tell" else []
+        if held:
+            out.append({"kind": "claim", "quote": c["quote"][:300],
+                        "detail": (f"Cited {c['source_or_agent'][:120]}: {c['quote'][:200]!r}. The figure {', '.join(held)} is in nothing the "
+                                   f"research gathered. {c['why'][:200]}")})
+    return out
+
+
 def _reading_findings(readings: list[dict]) -> list[dict]:
     """What the answer says a number means, where the checker's own working says otherwise. RBA cash rate (2026-12-23): a long-run
     response of 0.978 was said to satisfy a rule that needs more than 1, and a fall was said to lower what it raises."""
@@ -231,7 +245,9 @@ def _check(brain: Any, goal: str, answer: str, passages: str) -> dict:
     if parsed is None:
         return _result("unusable", reason="the reply had not the checker's shape")
     calc_findings, checked, unchecked = check_calculations(parsed["calculations"])
-    return _result("ok", calc_findings + _claim_findings(parsed["claims"]) + _reading_findings(parsed["readings"]), checked, unchecked)
+    unshown = _unshown_findings(parsed["claims"], unseen_percentages(answer[:MAX_ANSWER_CHARS], passages))
+    return _result("ok", calc_findings + _claim_findings(parsed["claims"]) + unshown + _reading_findings(parsed["readings"]),
+                   checked, unchecked)
 
 
 def run(ctx: Any, brain: Any, key: str, goal: str, answer: str, passages: str) -> dict:

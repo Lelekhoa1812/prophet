@@ -125,8 +125,8 @@ def test_records_for_a_source_the_scorer_cannot_read_are_counted_with_the_reason
     rec_path.write_text(json.dumps(rec) + "\n")
     doc = scorecard.run({}, {}, record_path=rec_path, first_path=tmp_path / "f.json", out_path=tmp_path / "s.json",
                         legacy_path=tmp_path / "l.json", now="2026-12-23T00:00:00+00:00")
-    assert doc["not_scorable"]["MISSION:m1"]["reason"] == "no open-data download in this mission"
-    assert doc["recorded"] == {"MISSION:m1": 1}
+    assert "could not be matched" in doc["not_scorable"]["no_source"]["reason"]      # one line for them all, not one per mission
+    assert doc["recorded"] == {"no_source": 1}
 
 
 def test_a_quarterly_series_is_scored_by_its_own_quarter():
@@ -151,3 +151,13 @@ def test_an_annual_series_counts_years_and_its_no_change_is_the_last_year_before
     rec = _rec("y", "YR", "2025-06-01", [_row("2026-01-01", 13.0, 11.0, 15.0)], frequency="annual")
     b = scorecard.score_records([rec], first)["targets"]["YR"]["buckets"]["1-3"]
     assert b["steps"] == 1 and b["mae"] == 1.0 and b["no_change_mae"] == 4.0
+
+
+def test_an_unscored_record_is_counted_and_forecasts_without_a_source_are_one_line(tmp_path):
+    from prophet_agent.runtime import scorecard as sc
+    rec = tmp_path / "forecasts.jsonl"
+    rec.write_text("\n".join(json.dumps({"target": t, "made_on": "2026-12-01", "rows": []}) for t in ("GOLD", "MISSION:a", "MISSION:b")))
+    got = sc.summary(tmp_path / "none.json", rec)
+    assert got["scored"] is False and got["recorded"] == {"GOLD": 1, "no_source": 2} and got["names"]["GOLD"] == "Gold price"
+    doc = sc.run({"GOLD": {"2026-11": 1.0}}, {}, record_path=rec, first_path=tmp_path / "f.json", out_path=tmp_path / "s.json")
+    assert list(doc["not_scorable"]) == ["no_source"] and list(doc["targets"]) == ["GOLD"]

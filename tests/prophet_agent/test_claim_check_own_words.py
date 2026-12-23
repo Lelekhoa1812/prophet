@@ -21,3 +21,22 @@ def test_a_percentage_the_evidence_holds_only_as_another_number_is_named_for_a_l
     text = claim_check._messages("g", answer, passages)[1]["content"]
     assert "no passage prints as a percentage" in text and "- 12%" in text
     assert "no passage prints" not in claim_check._messages("g", "Vacancy is 6.8%.", passages)[1]["content"]
+
+
+class _Says:
+    def __init__(self, claims):
+        self.claims = claims
+
+    def decide(self, *_a, **_k):
+        return {"calculations": [], "claims": self.claims, "readings": []}
+
+
+def test_a_cited_percentage_nothing_gathered_shows_reaches_the_judge():
+    quote = "ABS housing finance data shows investor loans rose ~12% after past cuts."
+    said = {"quote": quote, "source_or_agent": "ABS 5601.0", "verdict": "cannot_tell", "why": "The passages do not say."}
+    got = claim_check._check(_Says([said]), "g", quote, "a lag of 12 months")["findings"]
+    assert len(got) == 1 and "12%" in got[0]["detail"] and "nothing the research gathered" in got[0]["detail"]
+    # Silent on a claim whose percentage the evidence does print, or that has none: not a finding.
+    assert claim_check._check(_Says([said]), "g", quote, "investor loans rose 12%")["findings"] == []
+    vague = {**said, "quote": "Investor loans rose after past cuts."}
+    assert claim_check._check(_Says([vague]), "g", quote, "a lag of 12 months")["findings"] == []

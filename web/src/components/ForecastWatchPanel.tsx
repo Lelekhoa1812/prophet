@@ -8,9 +8,10 @@ function WatchLine({ w }: { w: ForecastWatch }) {
   return (
     <li className="grid gap-1 border-t border-sand-2/20 py-2 first:border-t-0">
       <p className="text-sand-0">
-        {w.title || "A saved forecast"}: <span className="font-semibold">{stateWords(w.state)}</span>
+        <span className="font-semibold">{stateWords(w.state)}</span>
+        <span className="block line-clamp-2">{w.title || "A saved forecast"}</span>
       </p>
-      {w.message && <p>{w.message}</p>}
+      {w.message && <p>{w.message.replace(/^Can't be watched: (.)/, (_, c: string) => c.toUpperCase())}</p>}
       {w.notice && <p className="text-sand-2">Changed on {new Date(w.notice.at).toLocaleString()}.</p>}
     </li>
   );

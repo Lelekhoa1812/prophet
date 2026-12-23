@@ -19,6 +19,7 @@ export type ScoreTarget = {
   steps_pending: number;
   excluded_published: number;
   target_months: number;
+  frequency?: string;
   buckets: Record<string, ScoreBucket>;
   verdict: string;
 };
@@ -47,12 +48,23 @@ export type Scorecard = {
   refresh: RefreshState;
 };
 
-export const BUCKET_WORDS: [string, string][] = [
-  ["0", "same month"],
-  ["1-3", "1 to 3 months ahead"],
-  ["4-12", "4 to 12 months ahead"],
-  ["13+", "13 or more months ahead"],
-];
+const PERIOD: Record<string, [string, string]> = {
+  daily: ["day", "days"],
+  weekly: ["week", "weeks"],
+  monthly: ["month", "months"],
+  quarterly: ["quarter", "quarters"],
+  annual: ["year", "years"],
+};
+
+export const BUCKETS = ["0", "1-3", "4-12", "13+"];
+
+// How far ahead a row is, in the series' own periods: "1 to 3 quarters ahead".
+export function aheadWords(bucket: string, frequency = "monthly"): string {
+  const [one, many] = PERIOD[frequency] ?? PERIOD.monthly;
+  if (bucket === "0") return `the same ${one}`;
+  if (bucket === "13+") return `13 or more ${many} ahead`;
+  return `${bucket.replace("-", " to ")} ${many} ahead`;
+}
 
 export async function fetchScorecard(): Promise<Scorecard> {
   const res = await fetch("/api/scorecard", { cache: "no-store" });
@@ -60,12 +72,9 @@ export async function fetchScorecard(): Promise<Scorecard> {
   return (await res.json()) as Scorecard;
 }
 
-// "too few to judge" is the API's own verdict text; a bucket with enough distinct target-months reads "scored".
-export function verdictWords(verdict: string): string {
-  return verdict === "too few to judge" ? "Too few to judge" : "Scored";
-}
-
-export function skillWords(skill: number | null): string {
-  if (skill === null) return "no no-change guess to compare with";
-  return skill >= 0 ? `${Math.round(skill * 100)}% better than no change` : `${Math.round(-skill * 100)}% worse than no change`;
+// The comparison a person can act on. With too few periods it is said, and the figure is not offered as a verdict.
+export function skillWords(skill: number | null, verdict = "scored"): string {
+  if (verdict === "too few to judge") return "Too few to judge";
+  if (skill === null) return "Nothing to compare with";
+  return skill >= 0 ? `${Math.round(skill * 100)}% better` : `${Math.round(-skill * 100)}% worse`;
 }

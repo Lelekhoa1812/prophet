@@ -194,6 +194,11 @@ export function SettingsModal({ open, onClose, onDataChanged }: { open: boolean;
                 <CollapsibleSection id="settings-track-record" title="Track record"
                   description="Delivered forecasts, scored against what was published after they were made.">
                   <TrackRecordSection />
+                </CollapsibleSection>
+              </ErrorBoundary>
+              <ErrorBoundary label="Forecasts you watch">
+                <CollapsibleSection id="settings-watches" title="Forecasts you watch"
+                  description="Each is checked against new published figures once a day.">
                   <ForecastWatchPanel />
                 </CollapsibleSection>
               </ErrorBoundary>
