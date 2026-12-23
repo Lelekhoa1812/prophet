@@ -34,6 +34,7 @@ import subprocess
 import shutil
 import sys
 import threading
+import time
 import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -492,10 +493,20 @@ def _writable_bytes(wd: Path) -> int:
     return total
 
 
+DISK_FAST_S = 1.0          # the first second is sampled quickly: most overruns start at once
+DISK_SAMPLE_FAST_S = 0.05
+DISK_SAMPLE_SLOW_S = 0.5   # afterwards a full walk of the folder every 500 ms; the cap is still enforced at this rate
+
+
+def _disk_sample_interval(elapsed_s: float) -> float:
+    return DISK_SAMPLE_FAST_S if elapsed_s < DISK_FAST_S else DISK_SAMPLE_SLOW_S
+
+
 def _watch_disk(proc: subprocess.Popen, wd: Path, limit_bytes: int, stop: threading.Event, flagged: list) -> None:
     """Samples the run folder until the process ends. Past the quota, the whole process group is killed (round 6m). The
-    overshoot is at most what a sample interval can write."""
-    while not stop.wait(0.05):
+    overshoot is at most what a sample interval can write: 50 ms in the first second, 500 ms after that."""
+    started = time.monotonic()
+    while not stop.wait(_disk_sample_interval(time.monotonic() - started)):
         if _writable_bytes(wd) > limit_bytes:
             flagged.append(True)
             if proc.poll() is None:
@@ -504,6 +515,42 @@ def _watch_disk(proc: subprocess.Popen, wd: Path, limit_bytes: int, stop: thread
                 except ProcessLookupError:
                     pass
             return
+
+
+def _tree_bytes(folder: Path) -> int:
+    """Every file's bytes under a folder, including the copied inputs. Symlinks are not followed or counted."""
+    total = 0
+    for dirpath, _dirs, names in os.walk(folder):
+        for name in names:
+            full = os.path.join(dirpath, name)
+            try:
+                if not os.path.islink(full) and os.path.isfile(full):
+                    total += os.path.getsize(full)
+            except OSError:
+                continue
+    return total
+
+
+def run_folder_usage(root: Path | None = None, *, now: float | None = None) -> dict:
+    """Count, total size and age of the sandbox run folders. Read only: nothing is deleted, because a run folder may hold
+    the owner's files. A folder's age is the time since its own last change (its modification time), which is the
+    closest the filesystem gives without walking every file."""
+    folder = Path(root) if root is not None else SANDBOX_ROOT
+    now = time.time() if now is None else now
+    try:
+        runs = [p for p in folder.iterdir() if p.is_dir() and not p.is_symlink()]
+    except OSError:
+        runs = []
+    ages, total = [], 0
+    for run in runs:
+        total += _tree_bytes(run)
+        try:
+            ages.append((now - run.stat().st_mtime) / 86400)
+        except OSError:
+            continue
+    return {"folder": str(folder), "runs": len(runs), "bytes": total,
+            "oldest_days": round(max(ages), 2) if ages else None,
+            "newest_days": round(min(ages), 2) if ages else None}
 
 
 def _sha256(path: Path) -> str:
