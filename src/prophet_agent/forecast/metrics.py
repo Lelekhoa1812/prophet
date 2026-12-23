@@ -6,22 +6,42 @@ import numpy as np
 QS = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9])
 
 
+def _observed(actual: np.ndarray) -> np.ndarray:
+    """Boolean mask of the actuals that are observed (finite). A missing actual is not a zero demand and not a miss, so every
+    score below leaves it out rather than letting one NaN turn the whole figure into NaN.
+
+    Motivation vs Logic
+    Motivation (2026-12-23 audit): wape, bias and pinball summed the actuals with a NaN in them, so one missing period in a
+    backtest window made the whole model's WAPE NaN. Coverage already skipped them, so the scores disagreed with each other.
+    Logic: one mask, used by every score; the caller reports how many were dropped.
+    """
+    return np.isfinite(np.asarray(actual, dtype=float))
+
+
 def wape(actual: np.ndarray, pred: np.ndarray) -> float:
-    d = np.abs(actual).sum()
-    return float(np.abs(actual - pred).sum() / d) if d > 0 else float("nan")
+    a = np.asarray(actual, dtype=float)
+    obs = _observed(a)
+    a, p = a[obs], np.asarray(pred, dtype=float)[obs]
+    d = np.abs(a).sum()
+    return float(np.abs(a - p).sum() / d) if d > 0 else float("nan")
 
 
 def bias(actual: np.ndarray, pred: np.ndarray) -> float:
-    d = np.abs(actual).sum()
-    return float((pred - actual).sum() / d) if d > 0 else float("nan")
+    a = np.asarray(actual, dtype=float)
+    obs = _observed(a)
+    a, p = a[obs], np.asarray(pred, dtype=float)[obs]
+    d = np.abs(a).sum()
+    return float((p - a).sum() / d) if d > 0 else float("nan")
 
 
 def pinball(actual: np.ndarray, q: np.ndarray) -> float:
-    """Mean pinball loss across the nine quantiles, normalised by mean demand (lower is better)."""
-    a = actual[..., None]
-    diff = a - q
+    """Mean pinball loss across the nine quantiles, normalised by mean demand (lower is better). Missing actuals are left out."""
+    a = np.asarray(actual, dtype=float)
+    obs = _observed(a)
+    a = a[obs][:, None]
+    diff = a - np.asarray(q, dtype=float)[obs]
     loss = np.maximum(QS * diff, (QS - 1) * diff)
-    d = np.abs(actual).mean()
+    d = np.abs(a).mean()
     return float(loss.mean() / d) if d > 0 else float("nan")
 
 
@@ -42,13 +62,15 @@ def wis(actual: np.ndarray, q: np.ndarray) -> np.ndarray:
     """
     y = np.asarray(actual, dtype=float)
     qa = np.asarray(q, dtype=float)
-    total = 0.5 * np.abs(y - qa[..., 4])
+    obs = np.isfinite(y)
+    yy = np.where(obs, y, 0.0)                 # a missing actual is masked out below, so its value does not matter
+    total = 0.5 * np.abs(yy - qa[..., 4])
     for lo, hi, alpha in WIS_LEVELS:
         lower, upper = qa[..., lo], qa[..., hi]
-        is_alpha = ((upper - lower) + np.where(y < lower, (2.0 / alpha) * (lower - y), 0.0)
-                    + np.where(y > upper, (2.0 / alpha) * (y - upper), 0.0))
+        is_alpha = ((upper - lower) + np.where(yy < lower, (2.0 / alpha) * (lower - yy), 0.0)
+                    + np.where(yy > upper, (2.0 / alpha) * (yy - upper), 0.0))
         total = total + (alpha / 2.0) * is_alpha
-    return total / (len(WIS_LEVELS) + 0.5)
+    return np.where(obs, total / (len(WIS_LEVELS) + 0.5), np.nan)
 
 
 NOMINAL_COVERAGE = 0.8      # the share a 10 to 90 percent band is built to contain (quantile indices 0 and 8 of QS)
@@ -69,8 +91,15 @@ def coverage(actual: np.ndarray, q: np.ndarray, lo: int = 0, hi: int = 8) -> flo
 
 
 def mase(actual: np.ndarray, pred: np.ndarray, hist_scale: np.ndarray) -> float:
-    s = np.where(hist_scale > 0, hist_scale, np.nan)
-    return float(np.nanmean(np.abs(actual - pred).mean(axis=1) / s))
+    """Mean absolute scaled error over series. Each series' error is the mean over its observed steps only."""
+    a = np.asarray(actual, dtype=float)
+    obs = _observed(a)
+    err = np.where(obs, np.abs(np.where(obs, a, 0.0) - np.asarray(pred, dtype=float)), 0.0)
+    n_obs = obs.sum(axis=1)
+    per_series = np.where(n_obs > 0, err.sum(axis=1) / np.maximum(n_obs, 1), np.nan)
+    s = np.where(np.asarray(hist_scale) > 0, hist_scale, np.nan)
+    ratio = per_series / s
+    return float(np.nanmean(ratio)) if np.isfinite(ratio).any() else float("nan")
 
 
 SIGNFLIP_EXACT_MAX = 16     # up to this many pairs every sign pattern is enumerated (2^16 = 65,536 rows); above it, Monte Carlo

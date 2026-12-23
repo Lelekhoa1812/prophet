@@ -231,7 +231,12 @@ def _wilson_share(p: float, n: int, conf: float = 0.9) -> list[float]:
 
 
 def _coverage(actual: np.ndarray, q: np.ndarray) -> float:
-    return float(((actual >= q[..., Q_LO]) & (actual <= q[..., Q_HI])).mean())
+    """Share of observed actuals inside the band. A missing actual is left out, not counted as a miss (2026-12-23 audit item 3)."""
+    a = np.asarray(actual, dtype=float)
+    obs = np.isfinite(a)
+    if not obs.any():
+        return float("nan")
+    return float(((a >= q[..., Q_LO]) & (a <= q[..., Q_HI]))[obs].mean())
 
 
 def _window_interval(actual: np.ndarray, q: np.ndarray, conf: float = 0.9) -> list[float]:
