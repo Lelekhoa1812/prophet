@@ -391,7 +391,7 @@ def test_fork_copies_sources_and_tables_from_before_the_cut_only_and_the_sharing
     assert {t["name"] for t in svc.notebooks.tables(new)} == {"clean", "late"}
     path = svc.notebooks.table_path(new, "clean")
     assert path.read_text() == "a,b\n1,2\n" and str(svc.notebooks.root / new) in str(path)
-    assert svc.get_sharing(new) == {"web_research": False, "providers": ["nvidia"]}
+    assert svc.get_sharing(new) == {"web_research": False, "providers": ["nvidia"], "paid_search": True}
     # a fork at the second question does not carry the table the second turn saved
     early = svc.checkpoints.fork_notebook(nid, t2)["notebook_id"]
     assert {t["name"] for t in svc.notebooks.tables(early)} == {"clean"}

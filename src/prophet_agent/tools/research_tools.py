@@ -31,6 +31,7 @@ from prophet_agent.research.fetch import HTML_MEDIA, Page, fetch_page, looks_lik
 from prophet_agent.research.passages import Passage, best_passages, score_passages, select_passages, stated_date, with_spans
 from prophet_agent.research.primary import (REGIONAL_FAMILIES, detect_family, family_names, is_us_grid_query,
                                             is_us_region, registry_pages, resolve_family)
+from prophet_agent.usage import carry_run
 from prophet_agent.research.rank import credibility, host_of, parse_date, rank_hits, rank_report
 from prophet_agent.research.queryplan import is_data_seeking
 from prophet_agent.research import keyed
@@ -237,7 +238,7 @@ def _fetch_with_backfill(ranked: list[Hit], fetch_top: int) -> tuple[list[tuple[
         while len(usable) < fetch_top and index < len(ranked) and index < cap:
             batch = ranked[index:index + min(fetch_top - len(usable), cap - index)]
             index += len(batch)
-            for hit, page in zip(batch, pool.map(lambda h: fetch_page(h.url), batch)):
+            for hit, page in zip(batch, pool.map(carry_run(lambda h: fetch_page(h.url)), batch)):
                 unread = page.note or "fetch failed" if not page.ok else "" if len(page.text) >= MIN_USABLE_CHARS else "thin"
                 if unread and hit.backend in STUDY_BACKENDS and len(hit.snippet) >= MIN_USABLE_CHARS:
                     # Most journals refuse a reader, and the abstract the index gave is still evidence.
@@ -611,19 +612,19 @@ def _web_research_tool(args: Any, _key: str) -> dict:
     registry_keys = {normalise_url(p["url"]) for p in registry}
     registry_todo = [p for p in registry if normalise_url(p["url"]) not in exclude]
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        registry_read = list(pool.map(lambda p: fetch_page(p["url"]), registry_todo))
+        registry_read = list(pool.map(carry_run(lambda p: fetch_page(p["url"])), registry_todo))
 
     # round 1: searches for the queries, then the top new pages
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        results = list(pool.map(lambda q: web_search(q, kind=kind, max_results=10, timelimit=timelimit,
-                                                     prefer_freerouter=premium), scoped))
+        results = list(pool.map(carry_run(lambda q: web_search(q, kind=kind, max_results=10, timelimit=timelimit,
+                                                              prefer_freerouter=premium)), scoped))
     stalled = [i for i, r in enumerate(results) if _transient_only(r)]
     retried = 0
     registry_ok = any(getattr(page, "ok", False) for page in registry_read)
     if stalled and len(stalled) == len(results) and not registry_ok:
         _sleep(RETRY_WAIT_S)
         with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-            again = list(pool.map(lambda i: web_search(scoped[i], kind=kind, max_results=10, timelimit=timelimit),
+            again = list(pool.map(carry_run(lambda i: web_search(scoped[i], kind=kind, max_results=10, timelimit=timelimit)),
                                   stalled))
         for i, r in zip(stalled, again):
             retried += 1

@@ -37,6 +37,7 @@ from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from prophet_agent.config import DATA
+from prophet_agent.usage import carry_run
 from prophet_agent.research.netguard import HostThrottle
 from prophet_agent.research.queryplan import MAX_VARIANTS, plan_query
 
@@ -713,7 +714,7 @@ def discover(query: str, *, kind: str = "text", max_results: int = 8, timelimit:
     if first and len(first[0]) >= min(ENOUGH_HITS, max_results):
         variants = variants[:1]
     with ThreadPoolExecutor(max_workers=max(1, min(DISCOVER_WORKERS, len(variants)))) as pool:
-        results = first + list(pool.map(ask, variants[len(first):]))
+        results = first + list(pool.map(carry_run(ask), variants[len(first):]))
 
     diagnostics: list[str] = []
     answered_by: dict[str, str] = {}

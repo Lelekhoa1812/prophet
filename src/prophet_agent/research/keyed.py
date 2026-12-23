@@ -22,6 +22,7 @@ from typing import Any
 
 from prophet_agent.config import DATA
 from prophet_agent.research import freerouter
+from prophet_agent.usage import CURRENT_RUN
 
 ENGINES = ("exa", "tavily", "firecrawl")
 SLOTS = 9
@@ -38,6 +39,7 @@ _LOCK = threading.Lock()
 _RESTING: dict[tuple[str, int], float] = {}
 _FIRST = itertools.count()
 _TURN = {e: itertools.count() for e in ENGINES}
+_FREE_RUNS: set[str] = set()     # missions whose notebook keeps them off the paid keys (the all-day panel loop)
 
 
 class KeyedError(RuntimeError):
@@ -50,10 +52,16 @@ class KeyedError(RuntimeError):
 
 def _keys(engine: str) -> list[str]:
     env, name = freerouter._env(), f"{engine.upper()}_API_KEY"
-    if env.get("PROPHET_KEYED_SEARCH", "1").strip() == "0":
+    if env.get("PROPHET_KEYED_SEARCH", "1").strip() == "0" or CURRENT_RUN.get() in _FREE_RUNS:
         return []
     found = [env.get(f"{name}_{n}", "").strip() for n in range(1, SLOTS + 1)] + [env.get(name, "").strip()]
     return list(dict.fromkeys(k for k in found if k))
+
+
+def free_only(run_id: str, on: bool) -> None:
+    """Keep the searches and page reads of one mission on the free engines, or give it back the paid keys."""
+    with _LOCK:
+        (_FREE_RUNS.add if on else _FREE_RUNS.discard)(run_id)
 
 
 def configured() -> tuple[str, ...]:
@@ -68,6 +76,7 @@ def reset() -> None:
     global _FIRST
     with _LOCK:
         _RESTING.clear()
+        _FREE_RUNS.clear()
         _FIRST = itertools.count()
         _TURN.update({e: itertools.count() for e in ENGINES})
 

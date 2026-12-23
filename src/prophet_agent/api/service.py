@@ -33,6 +33,7 @@ from prophet_agent.tools.notebook_tools import NotebookBinding
 from prophet_agent.tools.opendata_tools import OpenDataContext
 from prophet_agent.api.outcome import outcome_for
 from prophet_agent.api.sharing import DEFAULT_SHARING, PolicyRefused, tools_allowed
+from prophet_agent.research import keyed
 from prophet_agent.usage import in_run
 from prophet_agent.nim.providers import CATALOG, MODELS, PROVIDERS
 from prophet_agent.nim.errors import NotConfigured
@@ -91,7 +92,9 @@ class MissionService:
         # Per-notebook data sharing (A7-12). A row exists only once a notebook's setting differs from the default.
         with self.store._tx() as c:
             c.execute("CREATE TABLE IF NOT EXISTS notebook_sharing (notebook_id TEXT PRIMARY KEY, "
-                      "web_research INTEGER NOT NULL DEFAULT 1, providers TEXT)")
+                      "web_research INTEGER NOT NULL DEFAULT 1, providers TEXT, paid_search INTEGER NOT NULL DEFAULT 1)")
+            if "paid_search" not in {row[1] for row in c.execute("PRAGMA table_info(notebook_sharing)")}:
+                c.execute("ALTER TABLE notebook_sharing ADD COLUMN paid_search INTEGER NOT NULL DEFAULT 1")
         # When a settings store is given, its limits override goal_cfg at every start, so a change applies to the next part.
         # Without one, goal_cfg is used as passed. The fallback store keeps its files beside the database, so a test never
         # writes the real .env; it serves the settings endpoints only.
@@ -532,10 +535,11 @@ class MissionService:
         self.notebooks.get(notebook_id)
         with self.store.lock:
             row = self.store.conn.execute(
-                "SELECT web_research, providers FROM notebook_sharing WHERE notebook_id=?", (notebook_id,)).fetchone()
+                "SELECT web_research, providers, paid_search FROM notebook_sharing WHERE notebook_id=?",
+                (notebook_id,)).fetchone()
         if row is None:
             return dict(DEFAULT_SHARING)
-        return {"web_research": bool(row["web_research"]),
+        return {"web_research": bool(row["web_research"]), "paid_search": bool(row["paid_search"]),
                 "providers": json.loads(row["providers"]) if row["providers"] is not None else None}
 
     def set_sharing(self, notebook_id: str, patch: dict) -> dict:
@@ -543,10 +547,12 @@ class MissionService:
         current = self.get_sharing(notebook_id)
         current.update(patch)
         with self.store._tx() as c:
-            c.execute("INSERT INTO notebook_sharing (notebook_id, web_research, providers) VALUES (?,?,?) "
-                      "ON CONFLICT(notebook_id) DO UPDATE SET web_research=excluded.web_research, providers=excluded.providers",
+            c.execute("INSERT INTO notebook_sharing (notebook_id, web_research, providers, paid_search) VALUES (?,?,?,?) "
+                      "ON CONFLICT(notebook_id) DO UPDATE SET web_research=excluded.web_research, "
+                      "providers=excluded.providers, paid_search=excluded.paid_search",
                       (notebook_id, int(current["web_research"]),
-                       None if current["providers"] is None else json.dumps(current["providers"])))
+                       None if current["providers"] is None else json.dumps(current["providers"]),
+                       int(current["paid_search"])))
         return current
 
     def _allowed_model(self, sharing: dict, model: str | None) -> str | None:
@@ -680,6 +686,7 @@ class MissionService:
             mission = self.store.mission(mission_id)
             if mission.get("dropped_by"):
                 raise ValueError("this question was removed by a rewind; undo the rewind to use it again")
+            self._apply_search_setting(mission)
             if (mission.get("budget") or {}).get("mode") == "quick":
                 self._start_quick(mission_id, mission)
                 return
@@ -690,6 +697,14 @@ class MissionService:
             t = threading.Thread(target=in_run(mission_id, self._run), args=(runtime, mission_id, program), daemon=True)
             self._threads[mission_id] = t
             t.start()
+
+    def _apply_search_setting(self, mission: dict) -> None:
+        """The notebook's rule on the paid search keys, read at every start. A side request follows its root's notebook."""
+        notebook_id = mission.get("notebook_id")
+        if not notebook_id:
+            link = self.store.side_link(mission["id"])
+            notebook_id = self.store.mission(link["root_mission_id"]).get("notebook_id") if link else None
+        keyed.free_only(mission["id"], bool(notebook_id) and not self.get_sharing(notebook_id)["paid_search"])
 
     def _resume_program(self, mission: dict) -> Callable:
         """The program for the mission as it stands. The notebook's provider rule applies to every start, including a resume,

@@ -205,10 +205,12 @@ class Checkpoints:
                 src_nb = c.execute("SELECT * FROM notebooks WHERE id=?", (nid,)).fetchone()
                 _copy_row(c, "notebooks", src_nb, id=new_nid, title=name, pinned=0, archived=0, created=now, updated=now,
                           forked_from=nid, forked_at_seq=target["seq"])
-                share = c.execute("SELECT web_research, providers FROM notebook_sharing WHERE notebook_id=?", (nid,)).fetchone()
+                share = c.execute("SELECT web_research, providers, paid_search FROM notebook_sharing WHERE notebook_id=?",
+                                  (nid,)).fetchone()
                 if share is not None:
-                    c.execute("INSERT INTO notebook_sharing (notebook_id, web_research, providers) VALUES (?,?,?)",
-                              (new_nid, share["web_research"], share["providers"]))
+                    c.execute("INSERT INTO notebook_sharing (notebook_id, web_research, providers, paid_search) "
+                              "VALUES (?,?,?,?)",
+                              (new_nid, share["web_research"], share["providers"], share["paid_search"]))
                 kept = c.execute("SELECT * FROM missions WHERE notebook_id=? AND dropped_by IS NULL AND seq<? ORDER BY seq",
                                  (nid, target["seq"])).fetchall()
                 mapping: dict[str, str] = {}

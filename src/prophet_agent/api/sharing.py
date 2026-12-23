@@ -15,7 +15,8 @@ from prophet_agent.tools.research_tools import tools as research_tool_pairs
 # covered without a list to keep in step.
 RESEARCH_TOOL_NAMES: frozenset[str] = frozenset(tool.name for tool, _ in research_tool_pairs())
 
-DEFAULT_SHARING: dict[str, Any] = {"web_research": True, "providers": None}   # None: every configured provider
+# providers None: every configured provider. paid_search False: this notebook's missions search on the free engines only.
+DEFAULT_SHARING: dict[str, Any] = {"web_research": True, "providers": None, "paid_search": True}
 
 
 class PolicyRefused(ValueError):
@@ -29,6 +30,10 @@ def normalise_patch(body: dict) -> dict:
         if not isinstance(body["web_research"], bool):
             raise ValueError("web_research must be true or false")
         out["web_research"] = body["web_research"]
+    if "paid_search" in body:
+        if not isinstance(body["paid_search"], bool):
+            raise ValueError("paid_search must be true or false")
+        out["paid_search"] = body["paid_search"]
     if "providers" in body:
         value = body["providers"]
         if value is None:
@@ -40,7 +45,7 @@ def normalise_patch(body: dict) -> dict:
             out["providers"] = sorted(set(value))
         else:
             raise ValueError("providers must be a list of provider names, or null for all")
-    unknown_keys = sorted(set(body) - {"web_research", "providers"})
+    unknown_keys = sorted(set(body) - {"web_research", "providers", "paid_search"})
     if unknown_keys:
         raise ValueError(f"unknown field: {', '.join(unknown_keys)}")
     return out

@@ -219,7 +219,7 @@ def run_one(key: str, out_root: Path) -> dict:
         nb = call("POST", "/api/notebooks", {"title": f"Panel M9 {key} {started:%m%d-%H%M}"})
         nid = nb["id"]
         record["notebook_id"] = nid
-        call("PUT", f"/api/notebooks/{nid}/sharing", {"web_research": True})
+        call("PUT", f"/api/notebooks/{nid}/sharing", {"web_research": True, "paid_search": False})
         turn = call("POST", f"/api/notebooks/{nid}/turns", {"goal": spec["goal"]})
         tid = turn["id"]
         record["turn_id"] = tid

@@ -62,7 +62,7 @@ def test_tools_allowed_drops_every_research_tool_when_web_research_is_off():
 
 def test_the_research_tool_set_is_taken_from_the_research_module():
     assert RESEARCH_TOOL_NAMES and all(isinstance(n, str) for n in RESEARCH_TOOL_NAMES)
-    assert DEFAULT_SHARING == {"web_research": True, "providers": None}
+    assert DEFAULT_SHARING == {"web_research": True, "providers": None, "paid_search": True}
 
 
 # -- routes ---------------------------------------------------------------------------------------------------------
