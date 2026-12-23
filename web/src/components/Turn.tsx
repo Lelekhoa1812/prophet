@@ -22,6 +22,7 @@ import { FollowUps } from "./FollowUps";
 import { CompareRuns } from "./CompareRuns";
 import { notifyDone } from "../lib/notify";
 import { announcementFor } from "../lib/announce";
+import { partialHeadline } from "../lib/partialAnswer";
 import { readableStep } from "../lib/format";
 import { BUDGET_SPENT_CAUSE, BUDGET_SPENT_HINT, budgetSpent } from "../lib/budgetChoices";
 import { noteEditable, noteStatusLine } from "../lib/noteStatus";
@@ -791,14 +792,18 @@ export function Turn({
   const [announce, setAnnounce] = useState("");
   const runTime = useRunTime();
   const forecasts = useStoredForecasts(mission.id, working);
-  const seen = useRef<{ status: string; answered: boolean; writing: boolean } | null>(null);
+  const seen = useRef<{ status: string; answered: boolean; writing: boolean; partial: boolean } | null>(null);
+  // A partial answer is announced with its first reason. The same line is the heading at the top of the answer.
+  const isPartial = answer?.status === "partial";
+  const partialLine = isPartial ? partialHeadline(reasons) : null;
   useEffect(() => {
     const prev = seen.current;
-    seen.current = { status: mission.status, answered: text !== "", writing: draft !== "" };
+    seen.current = { status: mission.status, answered: text !== "", writing: draft !== "", partial: isPartial };
     const said = announcementFor(prev, {
       status: mission.status,
       answered: text !== "",
       writing: draft !== "",
+      partial: partialLine ? { text: partialLine } : null,
       stoppedKept: answer?.kept === "draft" ? "draft" : answer?.kept === "complete" ? "complete" : null,
     }, isCheckpoint);
     if (!said) return;
@@ -902,29 +907,33 @@ export function Turn({
           <QuestionCard key={mission.questions.map((q) => q.id).join("+")} questions={mission.questions} onAnswered={onAnswered} />
         )}
 
-        {answer?.status === "partial" && (
-          <Card role="status" className="grid gap-2 border-ember/40 p-4">
-            <p className="text-base font-bold text-sand-0">This is a partial answer.</p>
-            <ul aria-label="Why this answer is partial" className="grid gap-2.5">
-              {reasons.map((r) => (
-                <li key={r.code} className="grid gap-1">
-                  <p className="text-caption text-sand-1">{r.user_reason}</p>
-                  {r.checks && r.checks.length > 0 && (
-                    <ul className="grid gap-0.5 pl-4 text-caption text-sand-1 list-disc">
-                      {r.checks.map((c) => (
-                        <li key={c.name}>{c.plain}</li>
-                      ))}
-                    </ul>
-                  )}
-                  {r.figures && r.figures.length > 0 && (
-                    <p className="text-caption text-sand-1 [overflow-wrap:anywhere]">
-                      {r.figures_label ?? "Could not be traced to the results"}: {r.figures.join(", ")}
-                    </p>
-                  )}
-                  <p className="text-caption text-sand-0">Next: {r.next_step}</p>
-                </li>
-              ))}
-            </ul>
+        {/* The reason sits at the top of the answer, in one line; the detail is below it. Not a status region: the announcer
+            above speaks it once, so a screen reader does not hear it twice. */}
+        {isPartial && partialLine && (
+          <Card className="grid gap-2 border-ember/40 p-4">
+            <p className="text-base font-bold text-sand-0 [overflow-wrap:anywhere]">{partialLine}</p>
+            {reasons.length > 0 && (
+              <ul aria-label="Why this answer is partial" className="grid gap-2.5">
+                {reasons.map((r) => (
+                  <li key={r.code} className="grid gap-1">
+                    <p className="text-caption text-sand-1 [overflow-wrap:anywhere]">{r.user_reason}</p>
+                    {r.checks && r.checks.length > 0 && (
+                      <ul className="grid gap-0.5 pl-4 text-caption text-sand-1 list-disc">
+                        {r.checks.map((c) => (
+                          <li key={c.name}>{c.plain}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {r.figures && r.figures.length > 0 && (
+                      <p className="text-caption text-sand-1 [overflow-wrap:anywhere]">
+                        {r.figures_label ?? "Could not be traced to the results"}: {r.figures.join(", ")}
+                      </p>
+                    )}
+                    <p className="text-caption text-sand-0">Next: {r.next_step}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Card>
         )}
 
