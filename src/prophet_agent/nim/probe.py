@@ -87,12 +87,14 @@ def probe_schemas(client: NimClient, models: tuple[str, ...] | list[str] | None 
     for name, schema in (schemas or platform_schemas()).items():
         started = time.monotonic()
         row: dict = {"schema": name, "model": chain[0]}
-        client.degraded.pop(name, None)             # a remembered fallback would hide the first strict attempt
+        for learned in [k for k in client.degraded if k[1] == name]:   # a remembered fallback would hide the first strict attempt
+            del client.degraded[learned]
         try:
             reply = client.complete(chain, SCHEMA_PROMPT, thinking=False, schema=schema, schema_name=name, max_tokens=2048,
                                     budget_s=PROBE_BUDGET_S, checkpoint=_budget_checkpoint(client, PROBE_BUDGET_S))
             row.update(ok=True, model=reply.model, finish=reply.finish_reason,
-                       schema_valid=validate(json.loads(reply.text), schema) is None, fell_back=name in client.degraded)
+                       schema_valid=validate(json.loads(reply.text), schema) is None,
+                       fell_back=any(k[1] == name for k in client.degraded))
         except NimError as exc:
             row.update(ok=False, error=type(exc).__name__, detail=str(exc)[:200],
                        schema_valid=False if isinstance(exc, SchemaViolation) else None)
