@@ -69,6 +69,9 @@ CONTINUE_PROMPT = ("Your reply was cut off. Continue exactly from where it stopp
 RATE_STATUSES = frozenset({429, 503})   # rate limit or overload: waited out until the provider is depleted, never final
 RATE_WAIT_MAX_S = 60.0            # longest single sleep while every usable key and model is rate-limited; then a new pass
 RATE_WAIT_LIMIT_S = 1800.0        # one logical call waits at most this long on rate limits before it reports the refusal
+# A call that passes a checkpoint can be stopped by the caller, but a checkpoint that never raises would still wait forever.
+# It gets this much larger, still finite, ceiling; the 30-minute default for calls without a checkpoint is unchanged.
+CHECKPOINT_WAIT_LIMIT_S = 6 * 3600.0
 SILENCE_DEMOTE_S = 600.0          # a model that sent nothing within the provider's silence limit goes last this long
 MAX_REPAIRS = 2                   # an answer that fails the local schema is re-asked on the same model this many times
 REPAIR_QUOTE_CHARS = 4000         # how much of the refused reply the repair turn shows the model
@@ -673,9 +676,11 @@ class NimClient:
         budget_s *= local_x
         call_started = self.clock()
         deadline = call_started + budget_s
-        # Without a caller checkpoint nothing else can stop a call that keeps waiting, so it gets one hard end: the work
-        # budget plus RATE_WAIT_LIMIT_S. Every wait, including pacing sleeps inside key selection, is capped by it (T6b).
-        hard_end = float("inf") if checkpoint is not None else call_started + budget_s + RATE_WAIT_LIMIT_S
+        # Nothing else can stop a call that keeps waiting, so it gets one hard end: the work budget plus its wait limit
+        # (RATE_WAIT_LIMIT_S without a checkpoint, CHECKPOINT_WAIT_LIMIT_S with one). Every wait, including pacing sleeps
+        # inside key selection, is capped by it (T6b).
+        wait_limit = RATE_WAIT_LIMIT_S if checkpoint is None else CHECKPOINT_WAIT_LIMIT_S
+        hard_end = call_started + budget_s + wait_limit
         opts = _Opts(thinking, max_tokens, schema, schema_name, [dict(t) for t in tools] if tools else None)
         last, last_invalid = "no attempt", False
         base = list(messages)
@@ -858,7 +863,7 @@ class NimClient:
                     # "key" or "retire": try the next key for this model
             # The pass is over. Models that refused for good are dropped; rate limits and overloads wait, then go round again.
             chain = [m for m in chain if m not in dead]
-            ceiling = RATE_WAIT_LIMIT_S if checkpoint is None else float("inf")
+            ceiling = wait_limit
             network_wait = waitable and not rate_seen
             if network_wait:
                 ceiling = min(ceiling, NETWORK_WAIT_LIMIT_S)   # an outage is waited out for a while, not forever
@@ -882,7 +887,7 @@ class NimClient:
 
         if network_wait:
             message = f"nim-unreachable: no connection to the provider after {waited:.0f}s of waiting; last: {last}"
-        elif checkpoint is None and (waited >= RATE_WAIT_LIMIT_S or self.clock() >= hard_end):
+        elif waited >= wait_limit or self.clock() >= hard_end:
             message = f"nim-rate-limited: still refused after {self.clock() - call_started:.0f}s; last: {last}"
         else:
             message = f"nim-exhausted: {last}"
