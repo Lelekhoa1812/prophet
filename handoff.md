@@ -1,47 +1,5 @@
 # Handoff: Prophet after the move to a model-led pipeline (2026-12-23)
 
-## PAUSED (2026-12-23, 23:05): wait for the owner to say CONTINUE
-
-**Start here:** the second audit round is built on branch `round2` and is **not merged into `main`**. Do nothing until the owner says
-CONTINUE. Then fix the two failing tests below, run the full check, and merge. `main` still runs the first audit round.
-
-**State**
-- Branch `round2` (pushed to origin as a backup), worktree `data/round2_work/r2`. Its last code commit is marked WIP.
-- **WIP, 2 of 14 tests fail** in `tests/prophet_agent/test_no_shadowed_patterns.py` (`test_a_bare_reply_code_the_run_recorded_is_not_a_figure`,
-  the "trade pages 404" and "oddschecker 403" cases). The rule is `_is_reply_code` in `src/prophet_agent/runtime/grounding.py`; why it
-  misses these two is not yet known. The same commit merges two `_HTTP_STATUS` patterns, where the later had replaced the earlier.
-- Archived missions, 345 checked at `d851d8e2`: 19 differ from the expectations. `answer_market_price no longer blocks` (5 lines) is intended.
-  The added 403/404 figures in 14 missions are the fault above. "+400" in `20261213-074406/GOLD` is a correct catch ("~400 t/year" had
-  only matched an HTTP 400). Recheck just these with `PYTHONPATH=src .venv/bin/python -W ignore ../recheck.py` from the worktree (80 s).
-- Python tests: 6,225 passed and 2 failed at `609e4b30`; both failures were in the tests and are fixed. **No full run has finished on a later
-  commit.** Console tests: 269 passed at `2649bbed`; one layout class changed since, typecheck and build passed.
-- Live missions on an isolated server (port 8016, preview entry `prophet-r2`, data in `data/round2_work/home`): betting odds completed with
-  correct margin arithmetic. Rents, student caps and inflation were still running. `data/round2_work/live_goals.py` polls them, writes
-  `live/<name>.json` and `live/run.log`, and gives up about 01:02. Ids are in `live/ids.json`; running it again resumes the same missions.
-  They use the owner's NVIDIA keys, free search only.
-- Checked in the browser: track record with real scores, the offline fix, the sub-agent list. **Not checked:** impact map with real factors (no
-  live mission has recorded one yet), month names in the forecast table, table citations, HTML preview, stop notice.
-
-**On CONTINUE**
-1. Fix the two tests, then rerun `recheck.py`; only the intended changes should remain.
-2. Read the three live answers: quarter names, the range called 80%, labelled judgement, and whether an impact map was recorded. If none was,
-   find out why before calling that feature done.
-3. Finish the browser checks (restart the server first: it runs code from `ed876d7a` or earlier).
-4. `bash data/round2_work/gate.sh <commit> <label>` runs all three parts at once and writes `gate_<label>.done`. The archive part took 30 minutes.
-5. The check set changed: update `tests/prophet_agent/corpus_expectations.json` for the 345 reviewed missions only, rescore the stored repeat runs
-   and add a line to `docs/prophet/PASSK_RESULT_20261219.md`.
-6. Fast-forward local `main` to `round2`, check for attribution lines, push, and see that the panel loop and port 8010 pick it up.
-7. Record iteration 2 in `.goal-loop/platform-audit-20261223.jsonl` and run `decide`.
-8. Clean up: stop `prophet-r2`; `git checkout -- .claude/launch.json` (the only change is that entry); delete `data/round2_work`, which holds a copy
-   of `.env` (unlink its symlinks and remove its two worktrees first); delete branches `round2`, `r2-transport`, `r2-api`, `r2-console`,
-   `r2-scorecard`, `r2-impact`, `period-labels`; remove this section. Leave the other worktrees alone.
-
-**Traps**
-- The scratch folder is wiped by a restart; keep work in `data/round2_work`. The laptop shut down once this round and lost two worktrees.
-- Moving local `main` makes the panel loop restart port 8010 at its next round, so move it only after the full check passes.
-
-Everything below describes `round2`, not `main`.
-
 _Replaces the handoff of 2026-12-20 (`git show 59596692:handoff.md`)._
 
 **Start here:** the pipeline now lets the model plan and the judge weigh, and code blocks only on facts it can prove. Read
@@ -120,6 +78,10 @@ _Replaces the handoff of 2026-12-20 (`git show 59596692:handoff.md`)._
 - **API.** Port 5173 may write only with `PROPHET_CONSOLE_DEV=1`. The `tool_calls_by_mission` index took 2.7 s to build on a copy of the
   owner's 1 GB database. Nothing is trimmed; Settings shows the database size.
 - `planner.v47` (still under 12,000 characters).
+- **Last fixes (2026-12-24):** a recorded reply code, plural too, is not a figure; a forecast call that sends one stray number beside
+  `source` reads the file (a live run was refused four times); the console's file cards size by their own width.
+- **Checked on the merged commit:** 6,262 Python tests, 269 console tests and all 345 archived missions passed (check set `0b75486ae110`;
+  six intended verdict changes were reviewed first).
 
 ## 3. Measured results
 - **Sixteen goals, old against new, one run each.** The old pipeline completed 1 of 16. The new one completed 12; four ended partial
@@ -145,6 +107,12 @@ _Replaces the handoff of 2026-12-20 (`git show 59596692:handoff.md`)._
   inflation goal ended partial: `answer_band_matches_pack` compared its correct quarterly ranges with a different, annual forecast). A blind reviewer per goal preferred the new answer for inflation and rents
   and the old one for the betting odds. Too small to show a gain; it shows no clear loss from `planner.v46`.
 
+- **Second audit, four live goals on the new code (2026-12-23/24, free search only, no old-code comparison):** the betting odds completed;
+  rents, student caps and inflation ended partial, each stopped for repeating a step (re-reading lane messages, the same five searches, the
+  same sandbox print). The rents answer covered economic, social and political effects. Inflation named both quarters and the 80% range
+  correctly and recorded a nine-factor impact map with no factor sized. The other two recorded no map, so the map is seen live in one run
+  of four. The odds answer gave Shin's method as 67.4%; it is 66.6% (the model's solve returned a negative insider share and it was used).
+
 ## 4. Corrections to earlier records
 - **Planner v44 was not shown to be worse than v43.** Its ten rounds ran mostly on the 120B model during an outage; the v43 baseline ran on
   the 550B. Both are now replaced by v45.
@@ -160,6 +128,12 @@ _Replaces the handoff of 2026-12-20 (`git show 59596692:handoff.md`)._
 - Prompts and schemas change what the 550B does in ways tests do not show. Replay a stored step against the live model before and after.
 
 ## 6. Open
+- **Repeated steps end runs early.** Three of the four live goals of the second audit stopped this way. Free search returning off-topic
+  pages drove one; the lead re-reading lane messages drove another. Not changed: the stop itself was right each time.
+- **A stalled run usually has no impact map**, because the map is recorded just before finishing.
+- **Minor console wording:** impact map factor names are lower-case slugs ("rba monetary policy"), and the chart summary gives a
+  relative change for a series that is itself a percentage ("3.78 to 3.59 (-5.1%)").
+- **Planner arguments:** empty `url` and `query` values were sent several times in one run; the tools refuse them and the run continues.
 - **Scorecard:** two steps scored so far (gold, Australian unemployment), both worse than "no change"; far too few to judge. The 1,164 rows from
   before this round carry no source, so only the five panel readers score them. Premier League forecasts are not recorded, and probabilities
   get no Brier score. A series spliced from several downloads cannot be matched to one source.
