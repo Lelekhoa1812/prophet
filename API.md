@@ -19,6 +19,7 @@ Three settings are read from the environment that starts the server (the shell o
 | `PROPHET_API_PORT` | `8010` | the port the server listens on |
 | `PROPHET_ALLOWED_ORIGINS` | empty | extra browser origins allowed to write, comma separated (see [Browser writes](#browser-writes)) |
 | `PROPHET_MAX_RUNNING` | `6` | missions that may run at once (see [Running-mission limit](#running-mission-limit)) |
+| `PROPHET_CONSOLE_DEV` | unset | `1` accepts browser writes from the Vite dev server on port 5173 (see [Browser writes](#browser-writes)); any other value does not |
 
 ## The idea in one minute
 
@@ -36,14 +37,15 @@ Only one turn runs at a time per notebook (a second one returns `409`). A turn c
 - Ids are opaque strings. Do not parse them.
 - Errors are `{"detail": "<message in words>"}` with a meaningful status: `404` unknown id; `409` busy, conflicting, or an `Idempotency-Key` reused for a different request; `413` too large (a file over 50 MB, a JSON body over 1 MB, or a zip download over 512 MB); `415` a body that is not JSON; `422` invalid input (a validation error is worded in `detail`, one phrase per problem, not as a list of error objects); `429` the running-mission limit is reached (send again after `Retry-After`); `503` no model key.
 - Timestamps are Unix seconds.
-- Paging: `limit` (default 50, at most 200) and `offset`. `GET /api/notebooks`, `GET /api/datasets` and `GET /api/notebooks/{nid}/turns` return a bare JSON array and send the next offset in an `X-Next-Offset` header when another page exists. The header is absent on the last page. `GET /api/missions` pages the same way and sends no header.
+- Paging: `limit` (default 50, at most 200) and `offset`. `GET /api/notebooks`, `GET /api/datasets` and `GET /api/notebooks/{nid}/turns` return a bare JSON array and send the next offset in an `X-Next-Offset` header when another page exists. The header is absent on the last page. `GET /api/missions` pages the same way: `X-Next-Offset` is sent when another page exists, and the header is absent on the last page. Its `limit` is at most 200.
 - `GET /api/search?q=` takes at most 200 characters of `q`.
 
 ## Browser writes
 
 A browser may write only from the console. Allowed origins:
 
-- `http://127.0.0.1:<port>` or `http://localhost:<port>` where the port is 8010 (the API) or 5173 (the Vite dev server);
+- `http://127.0.0.1:8010` or `http://localhost:8010` (the API's own port);
+- `http://127.0.0.1:5173` or `http://localhost:5173` (the Vite dev server), **only when the server starts with `PROPHET_CONSOLE_DEV=1`**. Without it a page on port 5173 gets `403`, because any local page on that port could otherwise clear the data or start an install (audit F-01, 2026-12-23). Set the variable in the shell that starts the API when you run the console in dev mode;
 - the origin that the request's own `Host` header names, so a console served from the same host and port works;
 - each origin in `PROPHET_ALLOWED_ORIGINS`, for example `https://console.example.test:8443,http://127.0.0.1:5180`. The variable is read from the environment on every request.
 
@@ -292,6 +294,12 @@ curl -s "localhost:8010/api/missions?limit=50&offset=0"
 
 `POST /api/missions` takes the same `Idempotency-Key` header as a turn (see [Send a turn](#send-a-turn)). Polling, answering, stopping and artifacts are the same as for turns.
 
+`POST /api/quick-answers` and `POST /api/notebooks/{nid}/quick-answers` (one web search and one cited reply) take the `Idempotency-Key` header in the same way. A retry after a timeout with the same key and body returns the first answer and runs no second search or model call; the same key with another body returns `409`. A refused request does not use its key.
+
+`PATCH /api/missions/{id}` with a blank `title` returns `422` (it was `409` before 2026-12-23), the same class of error as a name over 60 characters.
+
+`GET /api/missions/{id}/suggestions` returns rules-only follow-ups, with `"pending": false` and no model call, when every model the planner could use is over its token budget (see Settings, usage and export). Otherwise a model's proposal may follow in a later read (`pending: true` first).
+
 `GET /api/datasets` pages the uploaded and open-data files the same way (`limit`, `offset`, `X-Next-Offset`).
 
 ## Local inference (Ollama, vLLM, LLMFit)
@@ -325,14 +333,14 @@ starting a mission or a notebook turn.
 
 | route | what it does |
 |---|---|
-| `GET /api/settings` | Limits, the planner's provider and model choices, and each provider's keys as a masked form (`nvapi-...abcd`) with the last key check. Keys are never returned in full |
+| `GET /api/settings` | Limits, the planner's provider and model choices, and each provider's keys as a masked form (`nvapi-...abcd`) with the last key check. Keys are never returned in full. `database_bytes` is the size on disk of the mission database file plus its write-ahead log (`prophet.sqlite-wal`), in bytes; `0` when neither exists. Nothing is trimmed for it: the ledger keeps all its detail |
 | `PUT /api/settings` | A partial update. Send only what changes, for example `{"agent": {"part_steps": 200}}`, `{"llm": {...}}`, `{"nim": {"keys": [...]}}` or `{"providers": {"claude": {"keys": [...]}}}`. A masked key in a list keeps the stored key. Every value is checked before anything is saved, so a refused save changes nothing. A numeric limit outside its bounds (for example `part_steps` 5 to 1000) is refused, never clamped. A key list holds at most 16 keys of at most 256 characters |
 | `POST /api/settings/test-keys?provider=nim` | Sends one 1-token request to the provider for each of its keys. **This is a real call to that provider.** The result for each key (`valid`, `invalid` or `untested`, with the HTTP code) is saved, so the planner stops using an invalid key. No key or generated text is returned. `503` when the provider is not configured |
 | `GET /api/settings/export` | Everything the ledger holds as one JSON download: missions, steps, events, questions, notebooks, sources, the datasets listing and the settings. Keys and `.env` are not included. A table cut at 50,000 rows is named under `truncated` |
 | `POST /api/settings/clear-data` `{"confirm": "delete all data"}` | Deletes missions, notebooks, uploads, kept tables and sandbox output. Settings, keys, usage records and model checks are kept. The exact phrase is required (`422` otherwise). `409` while a mission is running |
 | `GET /api/usage` | Tokens used per model over the last 1, 7 and 30 days, with the ceilings set in Settings |
 | `GET /api/usage/prices` · `PUT /api/usage/prices` `{"model", "currency", "input_per_million", "output_per_million"}` | The owner's price per million tokens for one model, used for the cost estimate. Both prices `null` clears the price |
-| `GET /api/audit/events?since=&until=&mission_id=&kind=&format=json` | The event log between two Unix times as a JSON or CSV (`format=csv`) download, up to 50,000 rows |
+| `GET /api/audit/events?since=&until=&mission_id=&kind=&format=json&limit=` | The event log between two Unix times as a JSON or CSV (`format=csv`) download, up to 50,000 rows (`limit` is capped there). `since` and `until` must be finite numbers (`nan` and `inf` return `422`). The JSON body has `count`, `events`, `truncated` (`true` when the row cap was reached, so more events may exist) and `limit`; the CSV carries `X-Truncated` and `X-Row-Limit` headers |
 
 ## Introspection
 
@@ -403,6 +411,12 @@ Claude Code: `claude mcp add prophet -e PYTHONPATH=/absolute/path/to/prophet/src
 - One active turn per notebook. Starting another returns `409`.
 - A repeat of a turn or mission request with the same `Idempotency-Key` and body starts nothing and returns the first answer.
 - A tool call that finished is never re-run, and a turn that was interrupted by a restart resumes from its ledger without asking the model again for completed work.
+- A running turn renews its lease while a step runs (every third of the lease length), so a long model or sandbox call is not taken over by another process. The renewal stops when the run ends, and a run that has lost its lease never renews it again.
+- A sandbox run folder is locked while its run is live. A second run with the same `run_id` while the first is still running is refused, and the first run's files are kept.
+- The delegated and lead tool-call allowances hold when lanes start calls at the same time: a lane cannot start a call past its cap.
+- A Python job past its deadline is reported `failed`, even when its body never checked the deadline.
+- Every response carries `X-Content-Type-Options: nosniff`. Artifact files are served as attachments with their own type.
+- Only `127.0.0.1` and `localhost` are accepted as the `Host` header. The name `testserver` is accepted only while the test suite runs.
 - Analytics code runs in a restricted child process (read-only inputs, no network, no writes outside its run folder, time limit). It is a guardrail, not a security boundary: only point Prophet at files you trust.
 - Prophet is a single-user local tool. There is no authentication; do not expose the port beyond loopback.
 - Licensing notes for the forecasting model are in `docs/prophet/ARCHITECTURE.md`.

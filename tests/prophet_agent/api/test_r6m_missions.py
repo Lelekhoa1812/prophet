@@ -47,7 +47,7 @@ def test_a_patch_refused_for_a_blank_name_changes_none_of_its_fields(tmp_path):
     mid = service.create("forecast the regional demand")
     service.store.set_status(mid, "failed")          # finished, so the archive itself would be allowed
     r = client.patch(f"/api/missions/{mid}", json={"archived": True, "title": "   "})
-    assert r.status_code == 409
+    assert r.status_code == 422          # audit F-13: a blank name is a 422
     assert service.store.mission(mid)["archived"] in (0, False)
 
 

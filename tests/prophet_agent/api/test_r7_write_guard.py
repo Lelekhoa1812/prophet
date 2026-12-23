@@ -1,6 +1,7 @@
 """Browser writes come only from the console's own origins (round 7, item 1).
 
-Allowed: http on 127.0.0.1 or localhost on ports 8010 and 5173, the origin equal to the request's own Host, and any origin in
+Allowed: http on 127.0.0.1 or localhost on port 8010, on port 5173 only when PROPHET_CONSOLE_DEV=1 (the Vite dev server),
+the origin equal to the request's own Host, and any origin in
 PROPHET_ALLOWED_ORIGINS. A request with no Origin header (scripts, the panel loop, curl) is always allowed. A JSON write
 route refuses a body whose content type is not JSON; the raw upload routes are exempt.
 """
@@ -17,6 +18,7 @@ from prophet_agent.tools import default_tools
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     monkeypatch.delenv("PROPHET_ALLOWED_ORIGINS", raising=False)
+    monkeypatch.delenv("PROPHET_CONSOLE_DEV", raising=False)
     service = MissionService(tmp_path / "api.sqlite", lambda: None, default_tools())
     return TestClient(create_app(service), base_url="http://127.0.0.1:8000")
 
@@ -27,10 +29,28 @@ def _create(client, origin=None, **extra):
     return client.post("/api/notebooks", json={"title": "guard"}, headers=headers)
 
 
-@pytest.mark.parametrize("origin", ["http://localhost:5173", "http://127.0.0.1:8010", "http://localhost:8010",
-                                    "http://127.0.0.1:5173"])
-def test_console_origins_on_the_two_ports_are_accepted(client, origin):
+@pytest.mark.parametrize("origin", ["http://127.0.0.1:8010", "http://localhost:8010"])
+def test_the_api_port_is_accepted_by_default(client, origin):
     assert _create(client, origin).status_code == 201
+
+
+@pytest.mark.parametrize("origin", ["http://localhost:5173", "http://127.0.0.1:5173"])
+def test_the_vite_port_is_refused_unless_console_dev_is_set(client, origin):
+    """Any local page on port 5173 could otherwise wipe the data (audit F-01), so the dev port is opt-in."""
+    before = client.get("/api/notebooks").json()
+    assert _create(client, origin).status_code == 403
+    assert client.get("/api/notebooks").json() == before
+
+
+@pytest.mark.parametrize("origin", ["http://localhost:5173", "http://127.0.0.1:5173"])
+def test_the_vite_port_is_accepted_when_console_dev_is_one(client, monkeypatch, origin):
+    monkeypatch.setenv("PROPHET_CONSOLE_DEV", "1")
+    assert _create(client, origin).status_code == 201
+
+
+def test_console_dev_other_than_one_does_not_open_the_vite_port(client, monkeypatch):
+    monkeypatch.setenv("PROPHET_CONSOLE_DEV", "true")
+    assert _create(client, "http://localhost:5173").status_code == 403
 
 
 @pytest.mark.parametrize("origin", ["http://localhost:9999", "http://127.0.0.1:5174", "http://localhost",

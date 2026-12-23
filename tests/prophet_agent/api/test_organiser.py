@@ -81,7 +81,7 @@ def test_rename_rejects_empty_and_unknown(tmp_path):
     service = _service(tmp_path)
     mid = service.create("Weekly demand review")
     client = _client(service)
-    assert client.patch(f"/api/missions/{mid}", json={"title": "   "}).status_code == 409
+    assert client.patch(f"/api/missions/{mid}", json={"title": "   "}).status_code == 422     # audit F-13: a 422, like a long name
     assert client.patch("/api/missions/nope", json={"title": "Fine name"}).status_code == 404
 
 

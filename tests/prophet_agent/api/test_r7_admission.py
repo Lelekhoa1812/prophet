@@ -193,3 +193,42 @@ def test_an_overlong_key_is_refused_with_a_string_detail(env):
     client, _ = env
     r = _post_mission(client, "x" * 201, _goal(1))
     assert r.status_code == 422 and isinstance(r.json()["detail"], str)
+
+
+# Audit F-04: the two quick-answer POSTs start a web search and a model call, so a retry must not repeat them.
+
+def test_a_repeat_quick_answer_with_the_same_key_returns_the_first(env):
+    client, service = env
+    body = {"goal": "what is the cash rate today"}
+    first = client.post("/api/quick-answers", json=body, headers={"Idempotency-Key": "k-quick-1"})
+    again = client.post("/api/quick-answers", json=body, headers={"Idempotency-Key": "k-quick-1"})
+    assert first.status_code == 201 and again.status_code == 201
+    assert again.json() == first.json()
+    assert len(service.list(limit=500)) == 1
+
+
+def test_the_same_quick_answer_key_with_another_body_is_a_conflict(env):
+    client, service = env
+    client.post("/api/quick-answers", json={"goal": "what is the cash rate today"}, headers={"Idempotency-Key": "k-quick-2"})
+    r = client.post("/api/quick-answers", json={"goal": "what is the gold price today"},
+                    headers={"Idempotency-Key": "k-quick-2"})
+    assert r.status_code == 409
+    assert len(service.list(limit=500)) == 1
+
+
+def test_a_quick_answer_without_a_key_is_not_deduplicated(env):
+    client, service = env
+    body = {"goal": "what is the cash rate today"}
+    client.post("/api/quick-answers", json=body)
+    client.post("/api/quick-answers", json=body)
+    assert len(service.list(limit=500)) == 2
+
+
+def test_a_repeat_notebook_quick_answer_with_the_same_key_returns_the_first(env):
+    client, service = env
+    nid = client.post("/api/notebooks", json={"title": "quick idem"}).json()["id"]
+    body = {"goal": "what is the cash rate today"}
+    first = client.post(f"/api/notebooks/{nid}/quick-answers", json=body, headers={"Idempotency-Key": "k-nbq-1"})
+    again = client.post(f"/api/notebooks/{nid}/quick-answers", json=body, headers={"Idempotency-Key": "k-nbq-1"})
+    assert first.status_code == 201 and again.json() == first.json()
+    assert len(service.notebooks.turns(nid)) == 1
