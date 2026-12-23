@@ -13,14 +13,15 @@ import time
 
 import numpy as np
 
+from .demand_domain import NEG_SHARE_MAX, is_count_demand
 from .types import Forecast
 
 CHECKPOINT = "google/timesfm-3.0-pytorch"
 N_QUANTILES = 9  # quantiles 0.1 .. 0.9; the median is index 4
+MEDIAN_INDEX = 4
 # A sales, count or volume history with a few refund days below zero is still a non-negative measure. Live retail rep3
 # (measured): two refund days (-1,683 and -1,566) in about 1,000 days switched the floor off, and Saturdays came out at
 # -3,125 and -3,606. Up to this share of points below zero, the series is treated as non-negative and floored.
-NEG_SHARE_MAX = 0.02
 # The model decodes in output patches of this length (timesfm3/mlx/configs.py, output patch 64; code-read). The package pads
 # a future covariate to a multiple of it when padding_mode is "edge" (timesfm3_forecaster.py, lines 318-327).
 OUTPUT_PATCH = 64
@@ -56,12 +57,9 @@ def quantile_crossings(q) -> np.ndarray:
 
 
 def nonnegative_domain(x) -> bool:
-    """True when the series is a non-negative measure: finite, and at most NEG_SHARE_MAX of its points below zero. A signed
-    series (returns, temperatures, balances) has far more negative points and keeps its negative forecasts."""
-    a = np.asarray(x, dtype=float).reshape(-1)
-    if a.size == 0 or not np.isfinite(a).all():
-        return False
-    return float(np.mean(a < 0)) <= NEG_SHARE_MAX
+    """True when the series is a non-negative measure (see demand_domain.is_count_demand). A signed series (returns,
+    temperatures, balances) has far more negative points and keeps its negative forecasts."""
+    return is_count_demand(x)
 
 
 class TimesFMEngine:
@@ -114,7 +112,6 @@ class TimesFMEngine:
             outs = list(self.model.predict_batch(batch, horizon=horizon, return_quantiles=True))
         if len(outs) != len(batch):
             raise RuntimeError(f"TimesFM returned {len(outs)} forecasts for {len(batch)} series")
-        point = np.stack([np.asarray(o.forecast, dtype=np.float32) for o in outs])
         q = np.stack([np.asarray(o.quantiles, dtype=np.float32) for o in outs])
         if q.shape != (len(batch), horizon, N_QUANTILES):
             raise RuntimeError(f"unexpected quantile shape {q.shape}, expected {(len(batch), horizon, N_QUANTILES)}")
@@ -122,10 +119,11 @@ class TimesFMEngine:
         # A non-negative measure (counts, sales, a few refund days) cannot be forecast below zero. A signed series (returns,
         # temperatures, balances) is left alone: clipping it would bend a legitimate forecast. See NEG_SHARE_MAX.
         nonneg = np.array([nonnegative_domain(x) for x in batch])
-        point = np.where(nonneg[:, None], np.clip(point, 0, None), point)
         q = np.where(nonneg[:, None, None], np.clip(q, 0, None), q)
         q = np.sort(q, axis=-1)  # guard against quantile crossing
-        return Forecast(point, q)
+        # The point is the sorted median, the same as forecast_controlled. The model's own point is not used: it is not the
+        # median after the clip and the sort, so the two paths could disagree about the point (2026-12-23 audit item 7).
+        return Forecast(q[:, :, MEDIAN_INDEX].copy(), q)
 
     def _crossing_store(self) -> threading.local:
         # Thread-local, so a tool reads the count of its own call even when another thread is forecasting at the same time.
@@ -199,7 +197,7 @@ class TimesFMEngine:
             out = np.clip(out, 0, None)
         if out.shape != (horizon, N_QUANTILES):
             raise RuntimeError(f"unexpected quantile shape {out.shape}, expected {(horizon, N_QUANTILES)}")
-        return Forecast(out[:, 4].astype(np.float32), out.astype(np.float32))
+        return Forecast(out[:, MEDIAN_INDEX].astype(np.float32), out.astype(np.float32))
 
 
 def forecast(series: np.ndarray, horizon: int) -> Forecast:

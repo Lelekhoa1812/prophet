@@ -9,6 +9,7 @@ from typing import Any
 
 import numpy as np
 
+from .demand_domain import is_count_demand
 from .tsb import is_intermittent
 
 Z = np.array([-1.2816, -0.8416, -0.5244, -0.2533, 0.0, 0.2533, 0.5244, 0.8416, 1.2816])
@@ -57,9 +58,14 @@ def rule_windows(season: int, n_points: int) -> dict[str, int]:
 
 
 def _nonneg(series: np.ndarray) -> bool:
-    """A history that never goes below zero (stock, sales, counts) keeps its bands above zero. One that does (a
-    balance, a temperature, a margin) is left unclipped: flooring it would bend a legitimate band."""
-    return bool(len(series) == 0 or (series >= 0).all())
+    """A count or sales history keeps its bands above zero. One that goes below zero (a balance, a temperature, a margin)
+    is left unclipped: flooring it would bend a legitimate band.
+
+    Motivation vs Logic
+    Motivation (2026-12-23 audit): this demanded every point be >= 0, so one refund day (-1) in a Poisson count history
+    turned the floor off and the band went negative. The three count rules now share demand_domain.is_count_demand.
+    Logic: the shared predicate, with the TimesFM tolerance of NEG_SHARE_MAX points below zero."""
+    return bool(is_count_demand(series))
 
 
 def _band(point: np.ndarray, resid_sd: float, floor: bool = True) -> np.ndarray:
@@ -78,6 +84,19 @@ def _band_sd(point: np.ndarray, sd_h: np.ndarray, floor: bool = True) -> np.ndar
 MIN_PAIRS = 6               # fewest h-step errors a lead needs before its spread is measured from the history
 
 
+def _lead_errors(s: np.ndarray, w: int, h: int) -> list[np.ndarray]:
+    """The moving-average rule's own j-step errors from the history, one array per measurable lead j = 1..h (shortest first)."""
+    n = len(s)
+    roll = np.convolve(s, np.ones(w) / w, mode="valid")        # roll[u] = mean(s[u:u+w]): the forecast at origin u + w
+    errs: list[np.ndarray] = []
+    for j in range(1, h + 1):
+        cnt = n - w - j + 1                                    # origins whose j-step target lies inside the history
+        if cnt < MIN_PAIRS:
+            break
+        errs.append(s[w + j - 1:] - roll[:cnt])
+    return errs
+
+
 def _measured_lead_sd(s: np.ndarray, w: int, h: int) -> np.ndarray | None:
     """Residual sd of the moving-average rule's own j-step errors for j = 1..h, or None when no lead can be measured.
 
@@ -91,14 +110,7 @@ def _measured_lead_sd(s: np.ndarray, w: int, h: int) -> np.ndarray | None:
     gives a flat band; a drifting level gives a widening one. The fit extends past the last measurable lead, so the
     band beyond the history is a straight-line extrapolation of the measured variance, not a hold.
     """
-    n = len(s)
-    roll = np.convolve(s, np.ones(w) / w, mode="valid")        # roll[u] = mean(s[u:u+w]): the forecast at origin u + w
-    sds: list[float] = []
-    for j in range(1, h + 1):
-        cnt = n - w - j + 1                                    # origins whose j-step target lies inside the history
-        if cnt < MIN_PAIRS:
-            break
-        sds.append(float(np.std(s[w + j - 1:] - roll[:cnt], ddof=1)))
+    sds = [float(np.std(e, ddof=1)) for e in _lead_errors(s, w, h)]
     if not sds:
         return None
     v = np.square(sds)
@@ -140,8 +152,27 @@ def moving_average(series: np.ndarray, h: int, window: int) -> tuple[np.ndarray,
     if sd_h is None:
         # too short to measure a lead's error: the spread of the whole history, the same at every lead
         sd_h = np.full(h, float(np.std(s, ddof=1)) if len(s) > 1 else 0.0)
+    else:
+        sd_h = sd_h * _conformal_scale(_lead_errors(s, w, h), sd_h)
     p = np.full(h, level)
     return p, _band_sd(p, sd_h, floor=_nonneg(s))
+
+
+def _conformal_scale(errs: list[np.ndarray], sd_h: np.ndarray) -> float:
+    """Factor that makes the measured band cover its nominal 80 percent on the rule's own past errors.
+
+    Motivation vs Logic
+    Motivation (2026-12-23 audit item 6): the measured spread is a sample sd of errors that overlap across origins. On a
+    random walk that sd is 5 to 10 percent low, so the 10 to 90 band covered 0.73 to 0.77 (measured, synthetic, 2000 replications,
+    n = 36 to 96, h = 4, windows 4 to 8). The seasonal and stationary cases were already near 0.80.
+    Logic: the share of the past errors within the band should be the nominal 80 percent. The factor is the 80 percent quantile of
+    |error| / sd over every measurable lead, divided by the normal 80 percent point, so a normal error gives 1 and a sample that
+    is wider than its sd gives more. It is read from the history only, and a lead with zero spread is left out of the pool.
+    """
+    ratios = [np.abs(e) / sd_h[j] for j, e in enumerate(errs) if sd_h[j] > 0]
+    if not ratios:
+        return 1.0
+    return float(np.quantile(np.concatenate(ratios), 0.8) / Z[8])
 
 
 def _phase_sd(s: np.ndarray, season: int) -> np.ndarray:

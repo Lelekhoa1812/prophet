@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .demand_domain import is_count_demand
 from .metrics import QS
 from .types import Forecast
 
@@ -58,12 +59,14 @@ def is_intermittent(series: Sequence[float] | np.ndarray) -> bool:
     Motivation: the backtest must score the forecast that is delivered, and the delivered forecast for lumpy demand is TSB's
     (audit A6-01). The backtest needs the same test that the delivery tool applies.
     Logic: the count of periods with demand against the length of the series (the inverse of the demand interval). Only a
-    series that never goes below zero can be demand; a series with negative values is never called intermittent.
+    count measure can be demand: the shared predicate (demand_domain.is_count_demand) allows up to 2 percent of points below
+    zero, such as refund days, and a series past that (a price, a balance) is never called intermittent. Updated 2026-12-23
+    (audit item 1): this was "any negative value" before, which was a different rule from the baseline bands.
     """
     s = np.asarray(series, dtype=float)
     s = s[np.isfinite(s)]   # a missing period is not a period without demand, so it is not counted in the interval
-    if (s < 0).any():
-        return False            # a series that goes below zero is not demand (a price, a balance): zeros there are not "no sale"
+    if not is_count_demand(s):
+        return False            # not a count measure (a price, a balance, more than 2 percent below zero): zeros are not "no sale"
     sold = int(np.count_nonzero(s > 0))
     return sold > 0 and len(s) / sold > INTERMITTENT_ADI
 
