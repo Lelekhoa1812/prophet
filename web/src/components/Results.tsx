@@ -3,7 +3,7 @@ import { Download, File, FileImage, FileSpreadsheet, FileText } from "lucide-rea
 import { artifactUrl, type ArtifactFile, type ArtifactRun } from "../lib/api";
 import { clipNote, fileVersions, HTML_PREVIEW_LIMIT, previewKind, TEXT_PREVIEW_LIMIT, type PreviewKind } from "../lib/artifactPreview";
 import { focusReturnTarget } from "../lib/modalFocus";
-import { INERT_LINKS_NOTE, inertLinks } from "../lib/previewLinks";
+import { INERT_LINKS_NOTE, previewDocument } from "../lib/previewLinks";
 import { bandLabel, bandSource, capitalise, chartAltText, chartLayout, forecastReading, textWidth } from "../lib/forecastChart";
 import { formatNumber, shortHash } from "../lib/format";
 import { formatBytes } from "../lib/utils";
@@ -126,6 +126,40 @@ const KIND: Record<string, { label: string; Icon: typeof File }> = {
   pdf: { label: "PDF report", Icon: FileText },
 };
 
+// An HTML file's preview. The content policy is inside the framed page (lib/previewLinks.ts), so nothing remote loads until the
+// person presses the button; pressing it changes the policy, and the frame reloads with pictures and fonts from https sites.
+function HtmlPreview({ name, text, note }: { name: string; text: string; note: string | null }) {
+  const [remote, setRemote] = useState(false);
+  return (
+    <div className="grid gap-2">
+      {note && <p className="text-caption text-sand-2">{note}</p>}
+      <p className="text-caption text-sand-2">{INERT_LINKS_NOTE}</p>
+      {!remote ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-sand-2/25 bg-night-0/40 p-3">
+          <p className="min-w-0 flex-1 text-caption text-sand-1">
+            Pictures, styles and fonts from other sites are not loaded. They are held back until you load them.
+          </p>
+          <button
+            type="button"
+            onClick={() => setRemote(true)}
+            className="inline-flex min-h-10 items-center rounded-md border border-sand-2/40 px-3 text-sm text-sand-0 hover:border-ember"
+          >
+            Load pictures and fonts
+          </button>
+        </div>
+      ) : (
+        <p className="text-caption text-sand-1">Pictures, styles and fonts from other sites are loaded for this preview.</p>
+      )}
+      <iframe
+        title={`Preview of ${name}`}
+        srcDoc={previewDocument(text, { remote })}
+        sandbox=""
+        className="h-96 w-full rounded-lg border border-sand-2/25 bg-white"
+      />
+    </div>
+  );
+}
+
 // A preview of a Markdown or text file, fetched when it is opened. The text is shown as text; Markdown goes through the
 // console's sanitising renderer, so nothing in the file runs.
 function FilePreview({ runId, file, type }: { runId: string; file: ArtifactFile; type: Exclude<PreviewKind, "none"> }) {
@@ -159,19 +193,9 @@ function FilePreview({ runId, file, type }: { runId: string; file: ArtifactFile;
   }
   if (type === "html") {
     // The page is given as its text, in a frame with an empty sandbox: no scripts run, and it has no access to the console or
-    // the person's session. Its links are switched off, so a click cannot load another page inside the frame.
-    return (
-      <div className="grid gap-2">
-        {note && <p className="text-caption text-sand-2">{note}</p>}
-        <p className="text-caption text-sand-2">{INERT_LINKS_NOTE}</p>
-        <iframe
-          title={`Preview of ${file.path.replace(/^out\//, "")}`}
-          srcDoc={inertLinks(state.text)}
-          sandbox=""
-          className="h-96 w-full rounded-lg border border-sand-2/25 bg-white"
-        />
-      </div>
-    );
+    // the person's session. Its links are switched off, so a click cannot load another page inside the frame. Pictures, styles
+    // and fonts from other sites wait for the person to press the button, as the console's own pictures do (Markdown.tsx).
+    return <HtmlPreview name={file.path.replace(/^out\//, "")} text={state.text} note={note} />;
   }
   return (
     <div className="grid gap-2">
