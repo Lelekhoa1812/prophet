@@ -2,7 +2,7 @@
 
 Prophet is a local forecasting and spreadsheet-analysis agent. This document is for **other agents and scripts** that want to use it as a tool: ChatGPT, Claude, Cursor, or your own code acts as the brain, and Prophet does the data work (profiling files, running sandboxed Python, forecasting with TimesFM 3, producing charts and reports).
 
-Everything here is plain HTTP and JSON on your own machine. Nothing is sent anywhere except the planner's calls to NVIDIA NIM.
+Everything here is plain HTTP and JSON on your own machine. Prophet sends data out only to services you turn on: the model providers in Settings (NVIDIA NIM by default; a notebook can limit which providers receive its data), and, when a run needs them, web search and page fetch (switched off per notebook), open-data sources (`download_open_data`, `download_web_data`) and market-price sources (`download_market_prices`). Local providers (Ollama, vLLM, Strata) run on your own machine. Each run's downloads are listed by `GET /api/missions/{id}/fetched`.
 
 ## Start the server
 
@@ -10,7 +10,15 @@ Everything here is plain HTTP and JSON on your own machine. Nothing is sent anyw
 PYTHONPATH=src .venv/bin/python -m prophet_agent.api      # http://127.0.0.1:8010
 ```
 
-Requirements: a `.env` with NVIDIA keys (`/api/health` reports `nim_keys_configured`). The server binds to loopback only, accepts loopback host names only, and refuses browser writes whose `Origin` is not loopback. Scripts and agent tools that send no `Origin` header are fine.
+Requirements: a `.env` with NVIDIA keys (`/api/health` reports `nim_keys_configured`). The server binds to 127.0.0.1 only and accepts loopback host names only. Browser writes are accepted only from the console's own origins; see [Browser writes](#browser-writes). Scripts and agent tools that send no `Origin` header are fine.
+
+Three settings are read from the environment that starts the server (the shell or launcher), not from `.env`:
+
+| variable | default | meaning |
+|---|---|---|
+| `PROPHET_API_PORT` | `8010` | the port the server listens on |
+| `PROPHET_ALLOWED_ORIGINS` | empty | extra browser origins allowed to write, comma separated (see [Browser writes](#browser-writes)) |
+| `PROPHET_MAX_RUNNING` | `6` | missions that may run at once (see [Running-mission limit](#running-mission-limit)) |
 
 ## The idea in one minute
 
@@ -24,10 +32,24 @@ Only one turn runs at a time per notebook (a second one returns `409`). A turn c
 
 ## Conventions
 
-- Base URL `http://127.0.0.1:8010`, JSON bodies, UTF-8.
+- Base URL `http://127.0.0.1:8010`, JSON bodies, UTF-8. A JSON write must send `Content-Type: application/json`; any other body type gets `415`. The two raw file-upload routes take file bytes and are exempt.
 - Ids are opaque strings. Do not parse them.
-- Errors are `{"detail": "<message in words>"}` with a meaningful status: `404` unknown id, `409` busy or conflicting, `413` file too large (50 MB), `422` invalid input, `503` no model key.
+- Errors are `{"detail": "<message in words>"}` with a meaningful status: `404` unknown id; `409` busy, conflicting, or an `Idempotency-Key` reused for a different request; `413` too large (a file over 50 MB, a JSON body over 1 MB, or a zip download over 512 MB); `415` a body that is not JSON; `422` invalid input (a validation error is worded in `detail`, one phrase per problem, not as a list of error objects); `429` the running-mission limit is reached (send again after `Retry-After`); `503` no model key.
 - Timestamps are Unix seconds.
+- Paging: `limit` (default 50, at most 200) and `offset`. `GET /api/notebooks`, `GET /api/datasets` and `GET /api/notebooks/{nid}/turns` return a bare JSON array and send the next offset in an `X-Next-Offset` header when another page exists. The header is absent on the last page. `GET /api/missions` pages the same way and sends no header.
+- `GET /api/search?q=` takes at most 200 characters of `q`.
+
+## Browser writes
+
+A browser may write only from the console. Allowed origins:
+
+- `http://127.0.0.1:<port>` or `http://localhost:<port>` where the port is 8010 (the API) or 5173 (the Vite dev server);
+- the origin that the request's own `Host` header names, so a console served from the same host and port works;
+- each origin in `PROPHET_ALLOWED_ORIGINS`, for example `https://console.example.test:8443,http://127.0.0.1:5180`. The variable is read from the environment on every request.
+
+Any other origin gets `403` and nothing is written. A request with no `Origin` header (scripts, curl, the MCP bridge, the panel loop) is always allowed.
+
+The Vite dev server proxies `/api` to the API with `changeOrigin: false`. The request keeps the browser's own `Host` (for example `localhost:5173`), so it passes the same-host rule even if the dev server moves to another port. Set `PROPHET_ALLOWED_ORIGINS` when a front end's origin differs from the `Host` it sends.
 
 ## Notebooks
 
@@ -101,11 +123,18 @@ Excluded files are not mounted into the sandbox and are left out of the planner'
 
 ```bash
 curl -s -X POST localhost:8010/api/notebooks/$NID/turns -H 'content-type: application/json' \
+  -H 'Idempotency-Key: turn-2026-12-23-001' \
   -d '{"goal":"Total revenue by region, then forecast the next 8 weeks with a range."}'
 # {"id":"<turn id>","seq":1}
 ```
 
 `goal` is 3 to 2000 characters. The planner sees the notebook's instructions, a card per included file, the kept tables and a summary of the last turns, so follow-ups like "now split that by product" work.
+
+**Idempotency-Key** (optional, on this route and on `POST /api/missions`): a key of 1 to 200 characters that you choose and keep for one request. A repeat with the same key and the same body returns the first turn (or mission) and starts nothing. The same key with a different body returns `409`. A key is used once per notebook (for a mission, once for all missions). Keys are kept in the mission database, so they survive a restart. A request that was refused (`422`, `429`, `503`) does not use its key, so retrying it is a fresh attempt. Without the header, every request starts a new turn.
+
+### Running-mission limit
+
+At most `PROPHET_MAX_RUNNING` missions run at once in one server process (default 6; a value below 1 or not a number means 6). Starting another one returns `429` with `Retry-After: 30` and writes nothing. The limit applies to a new turn, quick forecast or quick answer, a resume, a continue or answer-now, an answer that restarts a run, and a side request. The panel loop runs four at a time, so it fits under the default.
 
 ### Poll a turn
 
@@ -150,7 +179,7 @@ curl -s -X POST localhost:8010/api/missions/$TURN/continue       # 202: next par
 curl -s -X POST localhost:8010/api/missions/$TURN/answer-now    # 202: write the answer now, labelled partial
 ```
 
-Both return `409` unless the turn is at a checkpoint (`checkpoint`, or the older `budget_exhausted` and `iteration_budget`). Poll the turn again afterwards.
+Both return `409` unless the turn is at a checkpoint (`checkpoint`, or the older `budget_exhausted` and `iteration_budget`), and `429` when the running-mission limit is reached. Poll the turn again afterwards.
 
 ### Answer a question
 
@@ -183,7 +212,7 @@ Safe to call on a finished turn.
 ### List the thread
 
 ```bash
-curl -s localhost:8010/api/notebooks/$NID/turns
+curl -s "localhost:8010/api/notebooks/$NID/turns?limit=50&offset=0"    # X-Next-Offset when more follow
 ```
 
 ## Produced files and kept tables
@@ -196,6 +225,8 @@ curl -OJ localhost:8010/api/artifacts/$RUN_ID/out/forecast.xlsx
 ```
 
 Each file carries a `sha256` so a calling agent can verify what it downloaded.
+
+Zip downloads (`/api/missions/{id}/repro`, `/api/missions/{id}/data`, `/api/notebooks/{nid}/data`) are written to a temporary file and streamed. One over 512 MB returns `413`.
 
 Tables the analysis chose to keep (cleaned data, joins, features) are versioned and immutable:
 
@@ -226,7 +257,7 @@ A zip a person can keep and check, built from what the mission stored:
 curl -OJ localhost:8010/api/missions/$TURN/repro        # prophet-<id>-repro.zip
 ```
 
-It holds the code cells, the inputs and outputs with their sha256 (`hashes.json`), the ledger, the configuration (prompts, budget, packages), the events, the mission record, the answer and a `README.txt`. It is read-only and never includes `.env` or key-shaped text. Inputs over 200 MB are listed by hash and not copied. The README says that rerunning the same code on the same input should give the same figures. The bundle does not rerun anything, so checking the figures needs a fresh run.
+It holds the code cells, the inputs and outputs with their sha256 (`hashes.json`), the ledger, the configuration (prompts, budget, packages), the events, the mission record, the answer and a `README.txt`. It is read-only and never includes `.env` or key-shaped text. Inputs over 200 MB are listed by hash and not copied. The README says that rerunning the same code on the same input should give the same figures. The bundle does not rerun anything, so checking the figures needs a fresh run. The download is streamed from a temporary file; over 512 MB it returns `413`.
 
 ### Data sharing per notebook
 
@@ -254,11 +285,14 @@ Changes apply to questions asked after the change and to parts that start after 
 ```bash
 curl -s -X POST localhost:8010/api/datasets?name=weekly.csv --data-binary @weekly.csv     # {"id": ...}
 curl -s -X POST localhost:8010/api/missions -H 'content-type: application/json' \
+  -H 'Idempotency-Key: forecast-weekly-001' \
   -d '{"goal":"Forecast the next 8 weeks","dataset_ids":["<id>"]}'
-curl -s localhost:8010/api/missions
+curl -s "localhost:8010/api/missions?limit=50&offset=0"
 ```
 
-Polling, answering, stopping and artifacts are the same as for turns.
+`POST /api/missions` takes the same `Idempotency-Key` header as a turn (see [Send a turn](#send-a-turn)). Polling, answering, stopping and artifacts are the same as for turns.
+
+`GET /api/datasets` pages the uploaded and open-data files the same way (`limit`, `offset`, `X-Next-Offset`).
 
 ## Local inference (Ollama, vLLM, LLMFit)
 
@@ -281,6 +315,24 @@ Model ids are checked against a strict pattern before they reach a command line.
 Local models appear in `GET /api/settings` under the `ollama` and `vllm` providers (`local: true`) with ids
 `ollama/<tag>` and `vllm/<repo>`; each model has `servable` (its server offers it now). Pass that id as `model` when
 starting a mission or a notebook turn.
+
+## Search, notes, feedback and prompts
+
+- `GET /api/search?q=&limit=` finds quick forecasts, notebooks and questions whose title, question, answer or instructions contain every word of `q`. `q` is at most 200 characters; `limit` is 1 to 100. Temporary chats are not searched.
+- Notes, feedback, flags and prompts check the type of each field before anything is written. A text field must be a string, and `used` must be `true` or `false`. A wrong type is `422`, not coerced (`"false"` is not `false`).
+
+## Settings, usage and export
+
+| route | what it does |
+|---|---|
+| `GET /api/settings` | Limits, the planner's provider and model choices, and each provider's keys as a masked form (`nvapi-...abcd`) with the last key check. Keys are never returned in full |
+| `PUT /api/settings` | A partial update. Send only what changes, for example `{"agent": {"part_steps": 200}}`, `{"llm": {...}}`, `{"nim": {"keys": [...]}}` or `{"providers": {"claude": {"keys": [...]}}}`. A masked key in a list keeps the stored key. Every value is checked before anything is saved, so a refused save changes nothing. A numeric limit outside its bounds (for example `part_steps` 5 to 1000) is refused, never clamped. A key list holds at most 16 keys of at most 256 characters |
+| `POST /api/settings/test-keys?provider=nim` | Sends one 1-token request to the provider for each of its keys. **This is a real call to that provider.** The result for each key (`valid`, `invalid` or `untested`, with the HTTP code) is saved, so the planner stops using an invalid key. No key or generated text is returned. `503` when the provider is not configured |
+| `GET /api/settings/export` | Everything the ledger holds as one JSON download: missions, steps, events, questions, notebooks, sources, the datasets listing and the settings. Keys and `.env` are not included. A table cut at 50,000 rows is named under `truncated` |
+| `POST /api/settings/clear-data` `{"confirm": "delete all data"}` | Deletes missions, notebooks, uploads, kept tables and sandbox output. Settings, keys, usage records and model checks are kept. The exact phrase is required (`422` otherwise). `409` while a mission is running |
+| `GET /api/usage` | Tokens used per model over the last 1, 7 and 30 days, with the ceilings set in Settings |
+| `GET /api/usage/prices` · `PUT /api/usage/prices` `{"model", "currency", "input_per_million", "output_per_million"}` | The owner's price per million tokens for one model, used for the cost estimate. Both prices `null` clears the price |
+| `GET /api/audit/events?since=&until=&mission_id=&kind=&format=json` | The event log between two Unix times as a JSON or CSV (`format=csv`) download, up to 50,000 rows |
 
 ## Introspection
 
@@ -346,8 +398,10 @@ Claude Code: `claude mcp add prophet -e PYTHONPATH=/absolute/path/to/prophet/src
 
 ## Limits and guarantees
 
-- 50 MB per file, up to 10 files per quick forecast, 2000 characters per goal.
+- 50 MB per file, up to 10 files per quick forecast, 2000 characters per goal, 1 MB per JSON body, 512 MB per zip download.
+- At most `PROPHET_MAX_RUNNING` missions run at once (default 6). A start beyond that returns `429`.
 - One active turn per notebook. Starting another returns `409`.
+- A repeat of a turn or mission request with the same `Idempotency-Key` and body starts nothing and returns the first answer.
 - A tool call that finished is never re-run, and a turn that was interrupted by a restart resumes from its ledger without asking the model again for completed work.
 - Analytics code runs in a restricted child process (read-only inputs, no network, no writes outside its run folder, time limit). It is a guardrail, not a security boundary: only point Prophet at files you trust.
 - Prophet is a single-user local tool. There is no authentication; do not expose the port beyond loopback.
