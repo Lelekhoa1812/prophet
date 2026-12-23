@@ -68,6 +68,130 @@ def record(history: list[dict], target: str, today: str, path: Path | None = Non
     return row
 
 
+OPEN_DATA = "download_open_data"
+FORECAST_TOOLS = ("forecast_report", "scenario_forecast", "timesfm_forecast")
+DATASETS_ROOT = DATA / "datasets"
+_TRANSFORM_WORDS = {"raw": "", "month_last": " (last observation of each month)", "yoy_pct": " (year on year, %)"}
+
+
+def target_id(desc: dict) -> str:
+    """The grouping key of a re-fetchable series: the same source, parameters, column and transformation are one target."""
+    return f"{desc['source']}|{json.dumps(desc['params'], sort_keys=True)}|{desc['column']}|{desc['transform']}"
+
+
+def target_name(desc: dict) -> str:
+    """A readable name: the source's title and the column, never a mission id."""
+    return f"{desc['title']}: {desc['column']}{_TRANSFORM_WORDS.get(desc['transform'], '')}"
+
+
+def _history_of(history: list[dict]) -> tuple[list[float] | None, str | None]:
+    """The values of the delivered forecast's own history, read from its source run (the newest forecast that names one)."""
+    from prophet_agent.tools.series_io import resolve_series
+    args = None
+    for h in reversed(history):
+        if isinstance(h, dict) and h.get("kind") == "tool" and h.get("tool") in FORECAST_TOOLS and "error" not in h:
+            a = h.get("args") if isinstance(h.get("args"), dict) else {}
+            if isinstance(a.get("source"), dict):
+                args = a
+                break
+    if args is None:
+        return None, "the forecast names no source run, so its history cannot be compared with the downloads"
+    try:
+        named = resolve_series(args)
+    except ValueError as exc:
+        return None, f"the forecast's source run could not be read ({str(exc)[:120]})"
+    if len(named) != 1:
+        return None, "a multi-series forecast is not matched to one download"
+    return [float(x) for x in named[0][1].tolist()], None
+
+
+def source_of(history: list[dict], datasets_root: Path | None = None) -> tuple[dict | None, str | None]:
+    """Which download a mission's delivered forecast came from, proved by its numbers: (descriptor, None), or (None, reason).
+
+    Motivation: a forecast is worth scoring only if its figures can be read again once the real figure is published, and most
+    research missions download several files. Logic: the forecast's own history is compared with each downloaded table (see
+    runtime.source_match): one column reproduces it, raw, as a month's last observation, or as year-on-year change recomputed
+    from the level. Two or more different columns reproducing it equally is ambiguous and the reason says so. The descriptor
+    stores the source key and parameters (which build the address through the project's source table), the column, the
+    transformation, the frequency and the last observed value and date. Nothing is guessed.
+    """
+    from prophet_agent.opendata import sources
+    from prophet_agent.runtime import source_match
+    hist, why = _history_of(history)
+    if hist is None:
+        return None, why
+    root = datasets_root or DATASETS_ROOT
+    cands, unreadable = [], 0
+    for h in history:
+        if not (isinstance(h, dict) and h.get("kind") == "tool" and h.get("tool") == OPEN_DATA and "error" not in h):
+            continue
+        res = h.get("result") if isinstance(h.get("result"), dict) else {}
+        args = h.get("args") if isinstance(h.get("args"), dict) else {}
+        key = res.get("source") or args.get("source")
+        params = args.get("params") if isinstance(args.get("params"), dict) else {}
+        path = root / str(res.get("dataset_id") or "x") / str(res.get("name") or "x")
+        table = source_match.parse_table(path.read_text(encoding="utf-8", errors="replace")) if path.is_file() else None
+        if table is None or not isinstance(key, str):
+            unreadable += 1
+            continue
+        cands.append({"key": key, "params": params, "name": res.get("name"), "table": table})
+    if not cands:
+        if unreadable:
+            return None, f"{unreadable} open-data download(s) stored without a readable table, so the source is not proved"
+        return None, "no open-data download in this mission, so the series has no re-fetchable source"
+    res = source_match.match(hist, cands)
+    if res["match"] is None:
+        return None, res["reason"]
+    m = res["match"]
+    try:
+        url = sources.build_url(m["candidate"]["key"], m["candidate"]["params"])
+    except ValueError as exc:
+        return None, f"the source cannot be re-fetched with the recorded parameters: {str(exc)[:160]}"
+    desc = {"kind": "open_data", "source": m["candidate"]["key"], "params": m["candidate"]["params"], "url": url,
+            "column": m["column"], "transform": m["transform"], "frequency": m["frequency"],
+            "title": sources.get(m["candidate"]["key"]).title,
+            "last_observed": {"period": m["period"], "date": m["date"], "value": m["value"]}}
+    desc["target"] = target_id(desc)
+    desc["target_name"] = target_name(desc)
+    return desc, None
+
+
+def record_mission(history: list[dict], *, mission_id: str, today: str, target: str | None = None,
+                   path: Path | None = None, datasets_root: Path | None = None) -> dict | None:
+    """Append any mission's delivered single-series forecast once, with its source (or why there is none); the row, or None.
+
+    Motivation: only missions with a known target were recorded, so 1,164 forecasts covered five targets. Logic: every
+    mission with a delivered table is recorded. Its row names the source when it can be re-fetched (see source_of) and the
+    reason when it cannot, the unit when the download states one, and the steps already published when the forecast was
+    made. Rows written by record() before this stay valid; they carry no source fields.
+    """
+    rows = pq.delivered_rows(history)
+    if not rows or any(not r["date"] for r in rows):
+        return None
+    path = path or PATH
+    label = target or f"MISSION:{mission_id}"
+    key = f"{label}|{mission_id}|{today}|{rows[0]['date']}|{rows[-1]['date']}|{round(rows[-1]['point'], 4)}"
+    if any(r.get("key") == key for r in _read(path)):
+        return None
+    source, reason = source_of(history, datasets_root)
+    frequency = source["frequency"] if source else None
+    if source and target is None:
+        label = source["target"]
+    unit = None
+    for h in history:
+        if isinstance(h, dict) and h.get("tool") == OPEN_DATA and "error" not in h and isinstance(h.get("result"), dict):
+            unit = h["result"].get("unit") if isinstance(h["result"].get("unit"), str) else unit
+    row = {"key": key, "target": label, "mission_id": mission_id, "made_on": today, "rows": rows,
+           "base_rows": _base_rows(history), "source": source, "source_reason": reason, "unit": unit,
+           "frequency": frequency or "monthly", "target_name": source["target_name"] if source else label,
+           "last_observed": source["last_observed"] if source else None,
+           "published_at_made": sorted({r["date"] for r in rows if _months_between(today, r["date"]) < 0})}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(row, sort_keys=True) + "\n")
+    return row
+
+
 def _months_between(a: str, b: str) -> int:
     return (int(b[:4]) - int(a[:4])) * 12 + int(b[5:7]) - int(a[5:7])
 
