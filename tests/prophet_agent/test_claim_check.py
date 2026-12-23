@@ -115,7 +115,7 @@ def test_findings_name_the_wrong_sum_and_the_contrary_claim_and_never_block():
     assert "blocking" not in out and "verdict" not in out  # a finding is a note; nothing here can refuse a finish
     block = cc.findings_block(out)
     assert block.startswith(cc.BLOCK_HEADER) and "60.57" in block and "contradicts" not in block
-    assert "unrelated" in block and "grant programme" in block
+    assert "not found in the passages" in block and "grant programme" in block
 
 
 def test_the_passages_are_sent_as_data_and_the_prompt_says_so():
