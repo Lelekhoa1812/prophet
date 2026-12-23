@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from prophet_agent.config import DATA
+from prophet_agent.runtime import source_match as sm
 from prophet_agent.runtime import track_record as tr
 
 MIN_TARGET_MONTHS = 12                 # below this many distinct target-months a bucket is "too few to judge"
@@ -76,11 +77,21 @@ def keep_first_published(observed: Mapping[str, Mapping[str, float | None]], pat
     return {t: {m: rec["value"] for m, rec in months.items()} for t, months in values.items()}
 
 
-def _no_change(vals: Mapping[str, float], made_on: str, last_observed: Any) -> float | None:
+def _no_change(vals: Mapping[str, float], made_on: str, last_observed: Any, freq: str = "monthly") -> float | None:
+    """The no-change guess: the value stored at the time of the forecast when there is one, else the last value published
+    before the forecast's own period."""
     if isinstance(last_observed, dict) and isinstance(last_observed.get("value"), (int, float)):
         return float(last_observed["value"])
-    prior = [m for m in vals if m < made_on[:7]]
-    return float(vals[max(prior)]) if prior else None
+    made_i = _period_index(made_on, freq)
+    prior = [p for p in vals if _period_index(p, freq) < made_i]
+    return float(vals[max(prior, key=lambda p: _period_index(p, freq))]) if prior else None
+
+
+def _period_index(key_or_date: str, freq: str) -> int:
+    """Position of a period. A date string is first turned into its period."""
+    if len(key_or_date) == 10 and key_or_date[4] == "-" and key_or_date[7] == "-":
+        return sm.period_index(sm.period_key(dt.date.fromisoformat(key_or_date), freq), freq)
+    return sm.period_index(key_or_date, freq)
 
 
 def _interval_score(lo: float, hi: float, y: float) -> float:
@@ -89,7 +100,7 @@ def _interval_score(lo: float, hi: float, y: float) -> float:
 
 def _aggregate(entries: list[dict], min_target_months: int) -> dict[str, Any]:
     n = len(entries)
-    months = {e["month"] for e in entries}
+    months = {e["period"] for e in entries}
     pairs = [e for e in entries if e["nc_err"] is not None]
     nc_total = sum(e["nc_err"] for e in pairs)
     out: dict[str, Any] = {
@@ -115,30 +126,32 @@ def score_records(records: list[dict], first: Mapping[str, Mapping[str, float]],
         target, made = r.get("target"), r.get("made_on")
         if not target or not made:
             continue
+        freq = r.get("frequency") or "monthly"
         t = per.setdefault(target, {"forecasts": set(), "steps_pending": 0, "excluded_published": 0})
         vals = first.get(target, {})
-        nc = _no_change(vals, made, r.get("last_observed"))
+        nc = _no_change(vals, made, r.get("last_observed"), freq)
         rec_key = r.get("key") or f"{target}|{made}|{idx}"
+        made_i = _period_index(made, freq)
         for s in r.get("rows") or []:
-            month = str(s["date"])[:7]
-            ahead = tr._months_between(made, s["date"])
+            period = sm.period_key(dt.date.fromisoformat(str(s["date"])[:10]), freq)
+            ahead = sm.period_index(period, freq) - made_i
             if ahead < 0:
-                if month in vals:
+                if period in vals:
                     t["excluded_published"] += 1           # published when the forecast was made: never scored
                 continue
-            y = vals.get(month)
+            y = vals.get(period)
             if y is None:
-                t["steps_pending"] += 1
+                t["steps_pending"] += 1                   # its period is not complete and published yet
                 continue
             lo, hi, point = float(s["q10"]), float(s["q90"]), float(s["point"])
             entries.setdefault((target, bucket_of(ahead)), []).append({
-                "rec": rec_key, "month": month, "err": abs(point - y), "inside": int(lo <= y <= hi),
+                "rec": rec_key, "period": period, "err": abs(point - y), "inside": int(lo <= y <= hi),
                 "interval": _interval_score(lo, hi, y), "nc_err": None if nc is None else abs(nc - y)})
             t["forecasts"].add(rec_key)
     targets: dict[str, Any] = {}
     for target, t in per.items():
         buckets = {b: _aggregate(entries[(target, b)], min_target_months) for b in BUCKETS if (target, b) in entries}
-        scored_months = {m for (tg, _), es in entries.items() if tg == target for m in (e["month"] for e in es)}
+        scored_months = {m for (tg, _), es in entries.items() if tg == target for m in (e["period"] for e in es)}
         targets[target] = {"forecasts": len(t["forecasts"]), "steps_scored": sum(b["steps"] for b in buckets.values()),
                            "steps_pending": t["steps_pending"], "excluded_published": t["excluded_published"],
                            "target_months": len(scored_months), "buckets": buckets,
@@ -169,7 +182,8 @@ def run(observed: Mapping[str, Mapping[str, float]], failed: Mapping[str, str], 
     # that the scorer does not read its source yet. Nothing is guessed.
     not_scorable = {t: {"recorded": n, "reason": reasons.get(t) or failed.get(t) or "the scorer does not read this source yet"}
                     for t, n in recorded.items() if t not in observed}
-    doc = {"targets": scored["targets"], "min_target_months": MIN_TARGET_MONTHS, "recorded": recorded,
+    names = {r["target"]: r.get("target_name") or r["target"] for r in records if r.get("target")}
+    doc = {"targets": scored["targets"], "names": names, "min_target_months": MIN_TARGET_MONTHS, "recorded": recorded,
            "not_scorable": not_scorable, "unscored_sources": dict(failed),
            "observed_to": {k: max(v) for k, v in observed.items() if v},
            "revisions": _load(first_path or FIRST_PUBLISHED, {"revisions": []}).get("revisions", [])[-50:],
@@ -189,4 +203,4 @@ def summary(path: Path | None = None) -> dict[str, Any]:
     if doc is None:
         return {"scored": False, "targets": {}, "min_target_months": MIN_TARGET_MONTHS, "recorded": {}, "not_scorable": {},
                 "unscored_sources": {}, "observed_to": {}, "revisions": [], "scored_at": None}
-    return {"scored": True, **doc}
+    return {"scored": True, "names": {}, **doc}

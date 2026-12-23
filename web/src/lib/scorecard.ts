@@ -36,6 +36,7 @@ export type RefreshState = {
 export type Scorecard = {
   scored: boolean;
   targets: Record<string, ScoreTarget>;
+  names: Record<string, string>;
   min_target_months: number;
   recorded: Record<string, number>;
   not_scorable: Record<string, { recorded: number; reason: string }>;

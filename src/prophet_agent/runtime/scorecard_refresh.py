@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from prophet_agent.config import DATA
-from prophet_agent.runtime import scorecard, track_record
+from prophet_agent.runtime import scorecard, scorecard_sources, track_record
 
 ENV = "PROPHET_SCORECARD_REFRESH"
 DAY_S = 86400.0
@@ -74,10 +74,11 @@ def _save(path: Path, state: dict[str, Any]) -> None:
 class Refresher:
     """Holds the thread and the paths. ``observe(deadline)`` returns (observed, failed); tests pass their own."""
 
-    def __init__(self, observe: Callable[[float], tuple[dict, dict]], *, state_path: Path | None = None,
+    def __init__(self, observe: Callable[[float], tuple[dict, dict]] | None = None, *, state_path: Path | None = None,
                  clock: Callable[[], float] = time.time, time_limit_s: float = TIME_LIMIT_S,
                  scorecard_kw: dict[str, Any] | None = None) -> None:
-        self.observe = observe
+        # The default reads the five bespoke series and every recorded open-data source, oldest-checked first.
+        self.observe = observe or (lambda deadline: scorecard_sources.observe_all(deadline, clock))
         self.state_path = state_path or STATE
         self.clock = clock
         self.time_limit_s = time_limit_s

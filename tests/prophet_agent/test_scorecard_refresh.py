@@ -83,3 +83,18 @@ def test_the_state_summary_reads_the_saved_state(tmp_path):
     p.write_text(json.dumps({"last_success_at": 1.0, "next_attempt_at": 2.0, "failures": 0, "last_error": None}))
     assert sr.state_summary(p)["last_success_at"] == 1.0
     assert sr.state_summary(tmp_path / "absent.json")["last_success_at"] is None
+
+
+def test_the_default_reader_covers_the_bespoke_series_and_every_recorded_source(tmp_path, monkeypatch):
+    """Without an explicit observer, the refresh calls the combined reader with the deadline it was given."""
+    from prophet_agent.runtime import scorecard_sources
+    seen = {}
+
+    def fake_all(deadline=None, clock=None, **kw):
+        seen["deadline"] = deadline
+        return {"AURATE": {"2026-11": 4.0}}, {}
+    monkeypatch.setattr(scorecard_sources, "observe_all", fake_all)
+    r = sr.Refresher(state_path=tmp_path / "s.json", clock=lambda: 10.0, scorecard_kw={
+        "record_path": tmp_path / "f.jsonl", "first_path": tmp_path / "first.json", "out_path": tmp_path / "score.json"})
+    state = r.run_once()
+    assert seen["deadline"] == 10.0 + sr.TIME_LIMIT_S and state["failures"] == 0

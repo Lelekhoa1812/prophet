@@ -127,3 +127,27 @@ def test_records_for_a_source_the_scorer_cannot_read_are_counted_with_the_reason
                         legacy_path=tmp_path / "l.json", now="2026-12-23T00:00:00+00:00")
     assert doc["not_scorable"]["MISSION:m1"]["reason"] == "no open-data download in this mission"
     assert doc["recorded"] == {"MISSION:m1": 1}
+
+
+def test_a_quarterly_series_is_scored_by_its_own_quarter():
+    first = {"QTR": {"2026-Q1": 5.0, "2026-Q2": 5.5}}
+    rec = _rec("q", "QTR", "2026-02-15", [_row("2026-04-01", 6.0, 5.0, 6.5), _row("2026-01-01", 4.0, 3.0, 4.5)],
+               frequency="quarterly")
+    out = scorecard.score_records([rec], first)["targets"]["QTR"]
+    assert out["buckets"]["1-3"]["steps"] == 1 and out["buckets"]["0"]["steps"] == 1
+    assert out["buckets"]["1-3"]["target_months"] == 1          # one distinct target-quarter
+
+
+def test_a_daily_series_is_scored_by_its_own_day():
+    first = {"DAY": {"2026-12-11": 100.0, "2026-12-10": 99.0}}
+    rec = _rec("d", "DAY", "2026-12-10", [_row("2026-12-11", 101.0, 99.0, 103.0)], frequency="daily")
+    out = scorecard.score_records([rec], first)["targets"]["DAY"]
+    assert out["buckets"]["1-3"]["steps"] == 1 and out["buckets"]["1-3"]["mae"] == 1.0
+
+
+def test_an_annual_series_counts_years_and_its_no_change_is_the_last_year_before_the_forecast_year():
+    """Made in 2025, for 2026: one year ahead. The no-change guess is 2024's value, the last year before 2025."""
+    first = {"YR": {"2024": 10.0, "2025": 12.0, "2026": 14.0}}
+    rec = _rec("y", "YR", "2025-06-01", [_row("2026-01-01", 13.0, 11.0, 15.0)], frequency="annual")
+    b = scorecard.score_records([rec], first)["targets"]["YR"]["buckets"]["1-3"]
+    assert b["steps"] == 1 and b["mae"] == 1.0 and b["no_change_mae"] == 4.0

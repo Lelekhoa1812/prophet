@@ -67,7 +67,7 @@ export function TrackRecordSection() {
             <tbody>
               {rows.map((r) => (
                 <tr key={`${r.target}-${r.words}`} className="border-t border-sand-2/20">
-                  <td className="py-1 pr-3">{r.target}</td>
+                  <td className="py-1 pr-3">{data.names[r.target] ?? r.target}</td>
                   <td className="py-1 pr-3">{r.words}</td>
                   <td className="py-1 pr-3">{r.s.forecasts}</td>
                   <td className="py-1 pr-3">{r.s.steps}</td>
@@ -99,7 +99,7 @@ export function TrackRecordSection() {
           <ul className="list-disc pl-5">
             {Object.entries(data.not_scorable).map(([t, v]) => (
               <li key={t}>
-                {t}: {plural(v.recorded, "forecast", "forecasts")}. {v.reason}
+                {data.names[t] ?? t}: {plural(v.recorded, "forecast", "forecasts")}. {v.reason}
               </li>
             ))}
           </ul>

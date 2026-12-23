@@ -10,11 +10,20 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import io
+import json
+import shutil
+import tempfile
 import time
-from typing import Callable
+from pathlib import Path
+from typing import Any, Callable
 
+from prophet_agent.config import DATA
+from prophet_agent.datasets import DatasetStore
 from prophet_agent.forecast import candidates as cd
 from prophet_agent.opendata import market
+from prophet_agent.opendata import store as _ostore
+from prophet_agent.runtime import source_match as sm
+from prophet_agent.runtime import track_record as tr
 
 
 def _get(url: str) -> bytes:
@@ -59,6 +68,9 @@ READERS: list[tuple[str, Callable[[], dict[str, float]]]] = [
 ]
 
 
+BESPOKE = {name for name, _ in READERS}
+
+
 def observed(deadline: float | None = None, clock: Callable[[], float] = time.time,
              readers: list[tuple[str, Callable[[], dict[str, float]]]] | None = None
              ) -> tuple[dict[str, dict[str, float]], dict[str, str]]:
@@ -75,3 +87,87 @@ def observed(deadline: float | None = None, clock: Callable[[], float] = time.ti
         except Exception as exc:       # noqa: BLE001 - a source that fails leaves its target unscored, and the report says so
             failed[name] = f"{type(exc).__name__}: {str(exc)[:120]}"
     return obs, failed
+
+
+# ---- Re-fetchable open-data sources recorded by missions -------------------------------------------------------------------
+# A mission's forecast whose source was proved (runtime.track_record.source_of) is read again through the project's own
+# download path: opendata.store.download_to_dataset builds the address from the source table (sources.build_url), fetches it
+# through the fetch layer, and stores the processed table. The column and transformation are then recomputed from it.
+
+DEFAULT_CHECKS = DATA / "track_record" / "source_checks.json"
+download_to_dataset = _ostore.download_to_dataset      # the seam tests replace; the live call is the project's own
+
+
+def open_data_groups(records: list[dict]) -> dict[str, dict[str, Any]]:
+    """One group per distinct source (key and parameters), holding each recorded target's column, transform and frequency.
+    The five targets that have their own readers above are left out."""
+    groups: dict[str, dict[str, Any]] = {}
+    for r in records:
+        d = r.get("source")
+        target = r.get("target")
+        if not isinstance(d, dict) or d.get("kind") != "open_data" or not target or target in BESPOKE:
+            continue
+        gid = f"{d['source']}|{json.dumps(d['params'], sort_keys=True)}"
+        g = groups.setdefault(gid, {"source": d["source"], "params": d["params"], "targets": {}})
+        g["targets"][target] = {"column": d["column"], "transform": d["transform"], "frequency": d["frequency"]}
+    return groups
+
+
+def read_group(group: dict[str, Any], *, as_of: dt.date, root: Path) -> dict[str, dict[str, float]]:
+    """Download one source once and return {target: {period: value}} for each of its targets, complete periods only: a period
+    is complete when its last day has passed on the day it is read. A target whose column cannot be read raises ValueError."""
+    meta = download_to_dataset(group["source"], group["params"], DatasetStore(root), reuse=False)
+    table = sm.parse_table((Path(root) / meta["id"] / meta["name"]).read_text(encoding="utf-8", errors="replace"))
+    if table is None:
+        raise ValueError("the download has no date column")
+    out: dict[str, dict[str, float]] = {}
+    for target, spec in group["targets"].items():
+        got = sm.column_values(table, spec["column"], spec["transform"])
+        if got is None:
+            raise ValueError(f"column {spec['column']!r} cannot be read as {spec['transform']}")
+        vals, keys, _ = got
+        out[target] = {k: v for v, k in zip(vals, keys)
+                       if v is not None and sm.period_end(k, spec["frequency"]) < as_of}
+    return out
+
+
+def observe_open_data(groups: dict[str, dict[str, Any]], *, deadline: float, clock: Callable[[], float],
+                      checks: dict[str, float], root: Path, as_of: dt.date) -> tuple[dict, dict, dict[str, float]]:
+    """Read every group, the least recently checked first, until the deadline. Returns (observed, failed, checks)."""
+    obs: dict[str, dict[str, float]] = {}
+    failed: dict[str, str] = {}
+    for gid in sorted(groups, key=lambda g: checks.get(g, 0.0)):
+        group = groups[gid]
+        if clock() >= deadline:
+            for t in group["targets"]:
+                failed[t] = "time limit reached before this source was read"
+            continue
+        try:
+            obs.update(read_group(group, as_of=as_of, root=root))
+        except Exception as exc:       # noqa: BLE001 - a source that fails leaves its targets unscored, and the report says so
+            for t in group["targets"]:
+                failed[t] = f"{type(exc).__name__}: {str(exc)[:120]}"
+        checks[gid] = clock()          # attempted: it moves to the back of the queue, so a long list is covered in turn
+    return obs, failed, checks
+
+
+def observe_all(deadline: float | None = None, clock: Callable[[], float] = time.time, *,
+                records_path: Path | None = None, checks_path: Path | None = None, root: Path | None = None,
+                as_of: dt.date | None = None) -> tuple[dict, dict]:
+    """Every target: the five bespoke readers, then each recorded open-data source once, within the deadline."""
+    obs, failed = observed(deadline, clock)
+    records = tr._read(records_path or tr.PATH)
+    groups = open_data_groups(records)
+    if not groups:
+        return obs, failed
+    checks_path = checks_path or DEFAULT_CHECKS
+    checks = {k: float(v) for k, v in (json.loads(checks_path.read_text(encoding="utf-8")) if checks_path.exists() else {}).items()}
+    tmp = Path(tempfile.mkdtemp(prefix="scorecard-src-"))
+    try:
+        o, f, checks = observe_open_data(groups, deadline=deadline if deadline is not None else float("inf"), clock=clock,
+                                         checks=checks, root=root or tmp, as_of=as_of or dt.date.today())
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    checks_path.parent.mkdir(parents=True, exist_ok=True)
+    checks_path.write_text(json.dumps(checks, sort_keys=True), encoding="utf-8")
+    return {**obs, **o}, {**failed, **f}
