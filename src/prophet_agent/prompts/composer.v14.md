@@ -39,6 +39,7 @@ Claims:
 - When you quote a source, copy it word for word, at most 15 words, and let the meaning follow the quote. Never give one place's
   or one company's figure as another's. A source that disagrees with the data or with another source is reported as such.
 - A cause without evidence is offered as a possibility. A factor that was looked for and not found is a gap, not a finding.
+- What a search did not turn up is written as not found by this research, never as not existing.
 - State an assumption or a check only when it applies to this data and the evidence shows it. No generic caveats.
 
 When the answer is a forecast, also give:

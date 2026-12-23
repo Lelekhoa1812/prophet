@@ -1,2816 +1,2377 @@
 {
- "check_set": "0c636797235c",
+ "check_set": "3ccf171b826b",
  "missions": {
   "20261205-150339/AURATE": {
-   "stored": "partial",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "partial",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-150339/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "partial",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261205-150339/GOLD": {
-   "stored": "met",
    "blocking": [
-    "driver_transmission",
-    "market_probability_traced",
-    "market_stated",
     "risk_readings_match"
    ],
-   "unsupported": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-150339/SPX": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "market_probability_traced"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-154812/AURATE": {
-   "stored": "partial",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "partial",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-154812/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261205-154812/GOLD": {
-   "stored": "met",
-   "blocking": [
-    "driver_claims_match_scan",
-    "driver_transmission",
-    "market_probability_traced",
-    "market_stated"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-154812/SPX": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-162242/AURATE": {
-   "stored": "met",
-   "blocking": [
-    "driver_claims_match_scan",
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-162242/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261205-162242/GOLD": {
-   "stored": "met",
    "blocking": [
     "answer_band_coverage_matches_report",
-    "answer_market_price",
-    "driver_transmission",
-    "fundamentals_covered"
+    "answer_market_price"
    ],
-   "unsupported": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-162242/SPX": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-175037/SPX": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-184915/AURATE": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered",
-    "market_probability_traced"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-184915/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261205-184915/GOLD": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "market_probability_traced"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-184915/SPX": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered",
-    "market_probability_traced"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-195937/AURATE": {
-   "stored": "partial",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered",
-    "market_probability_traced",
-    "model_probability_traced"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "partial",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-195937/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261205-195937/GOLD": {
-   "stored": "met",
-   "blocking": [
-    "driver_claims_match_scan",
-    "driver_transmission"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-195937/SPX": {
-   "stored": "partial",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "partial",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-204036/AURATE": {
-   "stored": "met",
-   "blocking": [
-    "driver_claims_match_scan",
-    "driver_transmission",
-    "fundamentals_covered",
-    "market_probability_traced"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-204036/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
    "unsupported": [
     "6.84"
-   ],
-   "delivered": []
+   ]
   },
   "20261205-204036/GOLD": {
-   "stored": "met",
-   "blocking": [
-    "driver_claims_match_scan",
-    "driver_transmission",
-    "market_stated"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-204036/SPX": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-215613/AURATE": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-215613/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261205-215613/GOLD": {
-   "stored": "partial",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "partial",
+   "unsupported": []
   },
   "20261205-215613/SPX": {
-   "stored": "partial",
-   "blocking": [
-    "driver_transmission",
-    "market_probability_traced",
-    "scenarios_traced"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "partial",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-224512/AURATE": {
-   "stored": "met",
    "blocking": [
-    "answer_band_coverage_matches_report",
-    "driver_transmission",
-    "fundamentals_covered"
+    "answer_band_coverage_matches_report"
    ],
-   "unsupported": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-224512/EPL": {
-   "stored": "partial",
    "blocking": [
-    "answer_market_price",
-    "driver_transmission",
-    "fundamentals_covered"
+    "answer_market_price"
    ],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "partial",
+   "unsupported": []
   },
   "20261205-224512/GOLD": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-224512/SPX": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-231443/AURATE": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "market_probability_traced"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-231443/EPL": {
-   "stored": "met",
    "blocking": [
-    "answer_scores_match",
-    "driver_transmission",
-    "fundamentals_covered"
+    "answer_scores_match"
    ],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261205-231443/GOLD": {
-   "stored": "met",
-   "blocking": [
-    "driver_claims_match_scan",
-    "driver_transmission",
-    "members_stated"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261205-231443/SPX": {
+   "blocking": [],
+   "delivered": [],
    "stored": "partial",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered",
-    "market_probability_traced",
-    "market_stated"
-   ],
    "unsupported": [
     "109.9"
    ],
-   "delivered": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-001704/AURATE": {
-   "stored": "partial",
-   "blocking": [
-    "answer_causes_cited",
-    "driver_transmission",
-    "fundamentals_covered",
-    "market_probability_traced"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "partial",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-001704/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261206-001704/GOLD": {
-   "stored": "partial",
-   "blocking": [
-    "driver_claims_match_scan",
-    "driver_transmission",
-    "fundamentals_covered",
-    "market_probability_traced",
-    "risk_stated"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "partial",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-001704/SPX": {
-   "stored": "partial",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered",
-    "risk_stated",
-    "scenarios_traced"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "partial",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-005805/AURATE": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered",
-    "market_probability_traced"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-005805/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "partial",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
    "unsupported": [
     "435.3M"
-   ],
-   "delivered": []
+   ]
   },
   "20261206-005805/GOLD": {
-   "stored": "partial",
-   "blocking": [
-    "driver_transmission",
-    "market_probability_traced"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "partial",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-005805/SPX": {
+   "blocking": [],
+   "delivered": [],
    "stored": "partial",
-   "blocking": [
-    "driver_transmission",
-    "market_probability_traced"
-   ],
    "unsupported": [
     "1.18"
    ],
-   "delivered": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-015547/AURATE": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-015547/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261206-015547/GOLD": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "market_probability_traced"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-015547/SPX": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-025752/AURATE": {
-   "stored": "partial",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered",
-    "market_probability_traced",
-    "market_stated"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "partial",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-025752/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261206-025752/GOLD": {
-   "stored": "partial",
-   "blocking": [
-    "driver_transmission",
-    "market_probability_traced"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "partial",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-025752/SPX": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-040201/AURATE": {
-   "stored": "partial",
    "blocking": [
-    "answer_causes_cited",
-    "driver_transmission",
-    "fundamentals_covered",
-    "market_stated",
     "release_figures_match_calendar"
    ],
-   "unsupported": [],
    "delivered": [],
+   "stored": "partial",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-040201/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261206-040201/GOLD": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-040201/SPX": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-044338/AURATE": {
-   "stored": "partial",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "partial",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-044338/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261206-044338/GOLD": {
-   "stored": "met",
-   "blocking": [
-    "driver_claims_match_scan",
-    "driver_transmission"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-044338/SPX": {
-   "stored": "met",
    "blocking": [
-    "answer_market_range_matches_benchmark",
-    "driver_claims_match_scan",
-    "driver_transmission",
-    "fundamentals_covered"
+    "answer_market_range_matches_benchmark"
    ],
-   "unsupported": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-052642/AURATE": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-052642/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261206-052642/GOLD": {
-   "stored": "met",
-   "blocking": [
-    "calibration_stated",
-    "combination_stated",
-    "driver_transmission",
-    "members_stated",
-    "risk_stated"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-052642/SPX": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-061056/AURATE": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-061056/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261206-061056/GOLD": {
-   "stored": "partial",
    "blocking": [
-    "driver_claims_match_scan",
-    "driver_transmission",
-    "market_probability_traced",
     "risk_readings_match"
    ],
+   "delivered": [],
+   "stored": "partial",
    "unsupported": [
     "2,900"
    ],
-   "delivered": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-061056/SPX": {
-   "stored": "partial",
    "blocking": [
-    "answer_market_price",
-    "driver_transmission"
+    "answer_market_price"
    ],
-   "unsupported": [],
    "delivered": [],
+   "stored": "partial",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-064106/AURATE": {
-   "stored": "met",
    "blocking": [
-    "answer_band_coverage_matches_report",
-    "calibration_stated",
-    "driver_transmission"
+    "answer_band_coverage_matches_report"
    ],
-   "unsupported": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-064106/EPL": {
-   "stored": "met",
    "blocking": [
-    "answer_scores_match",
-    "driver_transmission",
-    "fundamentals_covered"
+    "answer_scores_match"
    ],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261206-064106/GOLD": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered",
-    "members_stated"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-064106/SPX": {
-   "stored": "partial",
    "blocking": [
-    "answer_causes_cited",
-    "answer_market_price",
-    "driver_transmission",
-    "fundamentals_covered",
-    "market_probability_traced"
+    "answer_market_price"
    ],
+   "delivered": [],
+   "stored": "partial",
    "unsupported": [
     "18.7%"
    ],
-   "delivered": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-072851/AURATE": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered",
-    "market_stated",
-    "members_stated"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-072851/EPL": {
-   "stored": "partial",
    "blocking": [
     "answer_sports_settings_match",
-    "answer_team_probability",
-    "driver_transmission",
-    "fundamentals_covered"
+    "answer_team_probability"
    ],
+   "delivered": [],
+   "stored": "partial",
    "unsupported": [
     "0.35",
     "28.4%",
     "48.3",
     "52.1",
     "58.4"
-   ],
-   "delivered": []
+   ]
   },
   "20261206-072851/GOLD": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-072851/SPX": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-080235/AURATE": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-080235/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "partial",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261206-080235/GOLD": {
-   "stored": "met",
-   "blocking": [
-    "driver_claims_match_scan",
-    "driver_transmission"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-080235/SPX": {
-   "stored": "partial",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "partial",
+   "unsupported": []
   },
   "20261206-083521/AURATE": {
-   "stored": "met",
-   "blocking": [
-    "calibration_stated",
-    "combination_stated",
-    "driver_claims_match_scan",
-    "driver_transmission",
-    "fundamentals_covered",
-    "members_stated",
-    "scenarios_traced"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-083521/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered",
-    "league_backtest_stated"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261206-083521/GOLD": {
-   "stored": "partial",
-   "blocking": [
-    "driver_claims_match_scan",
-    "driver_transmission",
-    "market_stated"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "partial",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-083521/SPX": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-090907/AURATE": {
-   "stored": "met",
-   "blocking": [
-    "driver_claims_match_scan",
-    "driver_transmission",
-    "fundamentals_covered",
-    "market_stated",
-    "members_stated"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-090907/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered",
-    "league_backtest_stated"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261206-090907/GOLD": {
-   "stored": "met",
-   "blocking": [
-    "driver_claims_match_scan",
-    "driver_transmission",
-    "market_stated"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-090907/SPX": {
-   "stored": "met",
    "blocking": [
-    "answer_measures_match",
-    "driver_claims_match_scan",
-    "driver_transmission",
-    "fundamentals_covered"
+    "answer_measures_match"
    ],
-   "unsupported": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-093835/AURATE": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-093835/EPL": {
-   "stored": "met",
    "blocking": [
-    "answer_scores_match",
-    "driver_transmission",
-    "fundamentals_covered",
-    "league_backtest_stated"
+    "answer_scores_match"
    ],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261206-093835/GOLD": {
-   "stored": "met",
-   "blocking": [
-    "driver_claims_match_scan",
-    "driver_transmission"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-093835/SPX": {
-   "stored": "met",
-   "blocking": [
-    "driver_claims_match_scan",
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-104335/AURATE": {
-   "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-104335/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "met",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261206-104335/GOLD": {
-   "stored": "met",
-   "blocking": [
-    "driver_claims_match_scan",
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
+   "blocking": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261206-104335/SPX": {
-   "stored": "met",
    "blocking": [
-    "answer_market_range_matches_benchmark",
-    "driver_transmission",
-    "fundamentals_covered"
+    "answer_market_range_matches_benchmark"
    ],
-   "unsupported": [],
    "delivered": [],
+   "stored": "met",
+   "unsupported": [],
    "unverifiable": [
-    "analysis_ledger",
     "deliverable_exists"
    ]
   },
   "20261212-174739/AURATE": {
+   "blocking": [],
+   "delivered": [],
    "stored": "partial",
-   "blocking": [
-    "market_probability_traced"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261212-174739/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261212-174739/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261212-174739/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261212-183947/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261212-183947/EPL": {
-   "stored": "met",
    "blocking": [],
+   "delivered": [],
+   "stored": "met",
    "unsupported": [
     "2027-02-01"
-   ],
-   "delivered": []
+   ]
   },
   "20261212-183947/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261212-183947/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261212-192749/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261212-192749/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261212-192749/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261212-192749/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261212-202316/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261212-202316/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261212-202316/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261212-202316/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261212-212535/AURATE": {
-   "stored": "partial",
    "blocking": [
-    "fundamentals_covered",
-    "members_stated",
     "risk_readings_match"
    ],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "partial",
+   "unsupported": []
   },
   "20261212-212535/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261212-212535/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261212-212535/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261212-220954/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261212-220954/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261212-220954/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261212-220954/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-021555/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-021555/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-021555/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-021555/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-030213/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-030213/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-030213/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-030213/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-035815/AURATE": {
-   "stored": "partial",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "partial",
+   "unsupported": []
   },
   "20261213-035815/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-035815/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-035815/SPX": {
-   "stored": "partial",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "partial",
+   "unsupported": []
   },
   "20261213-045056/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-045056/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-045056/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-045056/SPX": {
-   "stored": "met",
    "blocking": [],
+   "delivered": [],
+   "stored": "met",
    "unsupported": [
     "2027-05-05"
-   ],
-   "delivered": []
+   ]
   },
   "20261213-053248/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-053248/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-053248/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-053248/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-062121/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-062121/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-062121/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-062121/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-070259/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-070259/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-070259/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-070259/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-074406/AURATE": {
-   "stored": "partial",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "partial",
+   "unsupported": []
   },
   "20261213-074406/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-074406/GOLD": {
-   "stored": "partial",
    "blocking": [
-    "answer_measures_match",
-    "market_probability_traced"
+    "answer_measures_match"
    ],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "partial",
+   "unsupported": []
   },
   "20261213-074406/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-083516/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-083516/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-083516/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-083516/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-091703/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-091703/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-091703/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-091703/SPX": {
-   "stored": "partial",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "partial",
+   "unsupported": []
   },
   "20261213-095052/AURATE": {
-   "stored": "partial",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "partial",
+   "unsupported": []
   },
   "20261213-095052/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-095052/GOLD": {
-   "stored": "partial",
    "blocking": [
     "answer_shift_dates_match"
    ],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "partial",
+   "unsupported": []
   },
   "20261213-095052/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-110956/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-110956/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-110956/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-110956/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-121020/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-121020/EPL": {
-   "stored": "partial",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "partial",
+   "unsupported": []
   },
   "20261213-121020/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-121020/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-125730/AURATE": {
+   "blocking": [],
+   "delivered": [],
    "stored": "partial",
-   "blocking": [
-    "answer_causes_cited",
-    "market_probability_traced"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261213-125730/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-125730/GOLD": {
-   "stored": "partial",
    "blocking": [
     "answer_market_price"
    ],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "partial",
+   "unsupported": []
   },
   "20261213-125730/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-135155/AURATE": {
+   "blocking": [],
+   "delivered": [],
    "stored": "partial",
-   "blocking": [
-    "driver_transmission"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261213-135155/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-135155/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-135155/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-145042/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-145042/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-145042/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-145042/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-154022/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-154022/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-154022/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-154022/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-162851/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-162851/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-162851/GOLD": {
-   "stored": "partial",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "partial",
+   "unsupported": []
   },
   "20261213-162851/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-172324/AURATE": {
+   "blocking": [],
+   "delivered": [],
    "stored": "partial",
-   "blocking": [
-    "driver_transmission"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261213-172324/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-172324/GOLD": {
+   "blocking": [],
+   "delivered": [],
    "stored": "partial",
-   "blocking": [
-    "market_probability_traced"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261213-172324/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-181316/AURATE": {
+   "blocking": [],
+   "delivered": [],
    "stored": "partial",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261213-181316/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-181316/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-181316/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-193408/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-193408/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-193408/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-193408/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-202632/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-202632/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-202632/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-202632/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-211718/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-211718/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-211718/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-211718/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
    "delivered": [
     "view: answer_market_range_matches_benchmark"
-   ]
+   ],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-215911/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-215911/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "partial",
-   "blocking": [
-    "league_backtest_stated"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261213-215911/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-215911/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-230417/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-230417/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-230417/GOLD": {
-   "stored": "met",
    "blocking": [
     "risk_readings_match"
    ],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261213-230417/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-004445/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-004445/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "partial",
-   "blocking": [
-    "driver_transmission",
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261214-004445/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-004445/SPX": {
-   "stored": "partial",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "partial",
+   "unsupported": []
   },
   "20261214-014731/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-014731/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "partial",
-   "blocking": [
-    "fundamentals_covered"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261214-014731/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-014731/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-025037/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-025037/EPL": {
-   "stored": "met",
    "blocking": [
     "answer_team_probability"
    ],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-025037/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-025037/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-033632/AURATE": {
+   "blocking": [],
+   "delivered": [],
    "stored": "partial",
-   "blocking": [
-    "answer_causes_cited",
-    "driver_transmission"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261214-033632/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-033632/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-033632/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-042728/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-042728/EPL": {
-   "stored": "partial",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "partial",
+   "unsupported": []
   },
   "20261214-042728/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-042728/SPX": {
-   "stored": "partial",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "partial",
+   "unsupported": []
   },
   "20261214-051810/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-051810/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-051810/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-051810/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-060629/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-060629/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-060629/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-060629/SPX": {
+   "blocking": [],
+   "delivered": [],
    "stored": "partial",
-   "blocking": [
-    "market_probability_traced"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261214-072113/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-072113/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-072113/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-072113/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-080614/AURATE": {
+   "blocking": [],
+   "delivered": [],
    "stored": "met",
-   "blocking": [
-    "members_stated"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261214-080614/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-080614/GOLD": {
-   "stored": "met",
    "blocking": [],
+   "delivered": [],
+   "stored": "met",
    "unsupported": [
     "2027-01-20",
     "2027-05-05",
     "2027-06-16",
     "2027-11-03"
-   ],
-   "delivered": []
-  },
-  "20261214-080614/SPX": {
-   "stored": "met",
-   "blocking": [],
-   "unsupported": [],
-   "delivered": []
-  },
-  "20261214-085510/AURATE": {
-   "stored": "met",
-   "blocking": [],
-   "unsupported": [],
-   "delivered": []
-  },
-  "20261214-085510/EPL": {
-   "stored": "met",
-   "blocking": [],
-   "unsupported": [],
-   "delivered": []
-  },
-  "20261214-085510/GOLD": {
-   "stored": "met",
-   "blocking": [],
-   "unsupported": [],
-   "delivered": [
-    "view: answer_market_range_matches_benchmark"
    ]
   },
-  "20261214-085510/SPX": {
-   "stored": "met",
+  "20261214-080614/SPX": {
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
+  },
+  "20261214-085510/AURATE": {
+   "blocking": [],
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
+  },
+  "20261214-085510/EPL": {
+   "blocking": [],
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
+  },
+  "20261214-085510/GOLD": {
+   "blocking": [],
+   "delivered": [
+    "view: answer_market_range_matches_benchmark"
+   ],
+   "stored": "met",
+   "unsupported": []
+  },
+  "20261214-085510/SPX": {
+   "blocking": [],
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-095259/AURATE": {
+   "blocking": [],
+   "delivered": [],
    "stored": "partial",
-   "blocking": [
-    "driver_transmission"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261214-095259/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-095259/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-095259/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-102855/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-102855/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "met",
-   "blocking": [
-    "league_backtest_stated"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261214-102855/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-102855/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-110653/AURATE": {
-   "stored": "met",
    "blocking": [
     "release_figures_match_calendar"
    ],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-110653/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "partial",
-   "blocking": [
-    "league_backtest_stated"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261214-110653/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-110653/SPX": {
-   "stored": "met",
    "blocking": [],
+   "delivered": [],
+   "stored": "met",
    "unsupported": [
     "2027-03-15"
-   ],
-   "delivered": []
+   ]
   },
   "20261214-115401/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-115401/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-115401/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-115401/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-125551/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-125551/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-125551/GOLD": {
+   "blocking": [],
+   "delivered": [],
    "stored": "partial",
-   "blocking": [
-    "model_probability_traced"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261214-125551/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-134248/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-134248/EPL": {
+   "blocking": [],
+   "delivered": [],
    "stored": "met",
-   "blocking": [
-    "league_backtest_stated"
-   ],
    "unsupported": [
     "2027-05-23"
-   ],
-   "delivered": []
+   ]
   },
   "20261214-134248/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-134248/SPX": {
+   "blocking": [],
+   "delivered": [],
    "stored": "met",
-   "blocking": [
-    "market_stated"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261214-145214/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-145214/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-145214/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-145214/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-152906/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-152906/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-152906/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-152906/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-161844/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-161844/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-161844/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-161844/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-172927/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-172927/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-172927/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-172927/SPX": {
+   "blocking": [],
+   "delivered": [],
    "stored": "met",
-   "blocking": [
-    "market_stated"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261214-181444/AURATE": {
+   "blocking": [],
+   "delivered": [],
    "stored": "partial",
-   "blocking": [
-    "answer_scan_consistent",
-    "driver_transmission"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261214-181444/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-181444/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-181444/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-193315/AURATE": {
+   "blocking": [],
+   "delivered": [],
    "stored": "partial",
-   "blocking": [
-    "driver_transmission"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261214-193315/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-193315/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-193315/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-204128/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-204128/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-204128/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-204128/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-213811/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-213811/EPL": {
-   "stored": "met",
    "blocking": [],
+   "delivered": [],
+   "stored": "met",
    "unsupported": [
     "2027-02-01"
-   ],
-   "delivered": []
+   ]
   },
   "20261214-213811/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-213811/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-233826/AURATE": {
+   "blocking": [],
+   "delivered": [],
    "stored": "partial",
-   "blocking": [
-    "driver_transmission"
-   ],
-   "unsupported": [],
-   "delivered": []
+   "unsupported": []
   },
   "20261214-233826/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-233826/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261214-233826/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261215-005605/AURATE": {
-   "stored": "partial",
    "blocking": [
-    "answer_causes_cited",
-    "answer_measures_match",
-    "driver_transmission"
+    "answer_measures_match"
    ],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "partial",
+   "unsupported": []
   },
   "20261215-005605/EPL": {
-   "stored": "partial",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "partial",
+   "unsupported": []
   },
   "20261215-005605/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261215-005605/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261215-025624/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261215-025624/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261215-025624/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261215-025624/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261215-043055/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261215-043055/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261215-043055/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261215-043055/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261215-052619/AURATE": {
-   "stored": "partial",
    "blocking": [
-    "answer_latest_value",
-    "driver_transmission"
+    "answer_latest_value"
    ],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "partial",
+   "unsupported": []
   },
   "20261215-052619/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261215-052619/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261215-052619/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261215-070615/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261215-070615/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261215-070615/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261215-070615/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261215-075653/AURATE": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261215-075653/EPL": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261215-075653/GOLD": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   },
   "20261215-075653/SPX": {
-   "stored": "met",
    "blocking": [],
-   "unsupported": [],
-   "delivered": []
+   "delivered": [],
+   "stored": "met",
+   "unsupported": []
   }
  }
 }
