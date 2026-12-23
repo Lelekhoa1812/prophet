@@ -82,7 +82,7 @@ _Replaces the handoff of 2026-12-20 (`git show 59596692:handoff.md`)._
   the fix that checks the drawn line.
 
 - **After the platform audit, three goals, old (`145e93c8`) against new, one run each:** the old completed 3, the new 2 (the
-  inflation goal ended partial on a mislabelled range). A blind reviewer per goal preferred the new answer for inflation and rents
+  inflation goal ended partial: `answer_band_matches_pack` compared its correct quarterly ranges with a different, annual forecast). A blind reviewer per goal preferred the new answer for inflation and rents
   and the old one for the betting odds. Too small to show a gain; it shows no clear loss from `planner.v46`.
 
 ## 4. Corrections to earlier records
@@ -115,9 +115,10 @@ _Replaces the handoff of 2026-12-20 (`git show 59596692:handoff.md`)._
   items and left doubtful figures unflagged. The console does not page through a notebook's questions. `HIGH_RISK` still lets a
   question skip `if_wrong`, and invented-data wording is still refused in question options. Cancelling a vLLM download does not stop
   it (the message now says so).
-- **Forecast quarter labels:** asked on 23 December 2026 for the next two quarters, both old and new code labelled March and June
-  2027. The data ends in September, so December and March are meant. The new code's judge noticed once, and the planner then
-  relabelled the figures instead of forecasting again. No check compares a figure's period label with the forecast's dates.
+- **Forecast quarter labels (corrected):** an earlier version of this note said the new code mislabelled the inflation quarters. It did not:
+  its March and June 2027 ranges matched a forecast a researcher ran. The range check compared them with the lead's annual forecast and held
+  the answer back. A range from a newer researcher forecast is now a note, an invented one still blocks, each step of a quarterly forecast is
+  named in words, and the judge is told the last quarter with data. The answer did call the 10 to 90% range a "70% PI"; that is open.
 - Keyword rules that remain only add hints: `EXTERNAL_GOAL`, `FILES_GOAL`, `detect_family`, `DIRECT`, `TOPICS`. The horizon pattern gates only the
   horizon-length check.
 - The ABS catalogue cannot search a dataset over 67 MB (`ABS/BA_SA2`).

@@ -80,3 +80,21 @@ def next_trading_days(last: date, n: int, calendar: str | None,
         if d.weekday() not in closed_weekdays and d not in skip:
             out.append(d)
     return out
+
+
+def quarter_names(dates: list[str]) -> list[str] | None:
+    """Each date as its quarter in words, "December quarter 2026 (Oct to Dec)", for a quarterly series. None for any other step.
+
+    Publishers stamp the same quarter 2026-10-01 or 2026-12-01 or 2026-12-31, so a bare date does not say which quarter a
+    figure is for (inflation, 2026-12-23). A series stamped mid-quarter or on a broken year has no safe name and gets none."""
+    try:
+        days = [date.fromisoformat(str(d)[:10]) for d in dates]
+    except ValueError:
+        return None
+    if len(days) < 2 or any(not 85 <= (b - a).days <= 95 for a, b in zip(days, days[1:])):
+        return None
+    months = {d.month for d in days}
+    if not (months <= {3, 6, 9, 12} or (months <= {1, 4, 7, 10} and all(d.day == 1 for d in days))):
+        return None
+    spans = (("March", "Jan to Mar"), ("June", "Apr to Jun"), ("September", "Jul to Sep"), ("December", "Oct to Dec"))
+    return [f"{name} quarter {d.year} ({span})" for d in days for name, span in [spans[(d.month - 1) // 3]]]

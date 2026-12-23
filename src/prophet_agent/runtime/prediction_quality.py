@@ -28,6 +28,7 @@ from typing import Any
 
 from prophet_agent.datasets import DatasetStore
 from prophet_agent.runtime import contracts, driver_quality
+from prophet_agent.forecast.calendar import quarter_names
 from prophet_agent.runtime.contracts import _check, _ok_result
 
 FLAT_STRATEGIES = 4
@@ -376,6 +377,22 @@ def replace_band(answer: str, history: Any) -> str:
     return text
 
 
+def _newer_delegated_rows(history: Any) -> list[dict]:
+    """The steps of every forecast a sub-agent ran after the newest one the lead delivered.
+
+    Inflation (2026-12-23): the judge asked for March and June 2027, a researcher forecast them, and the answer gave their stored
+    ranges. The lead's newest pack was an annual one, so the answer was held back for a range the evidence holds."""
+    rows: list[dict] = []
+    for h in reversed(history if isinstance(history, list) else []):
+        if not isinstance(h, dict):
+            continue
+        if any(isinstance(_ok_result(h, t), dict) for t in ("forecast_report", "scenario_forecast")):
+            break
+        if h.get("kind") == "subagent" and isinstance(h.get("evidence"), list):
+            rows += [r for e in h["evidence"] for r in (delivered_rows([e]) or [])]
+    return rows
+
+
 def check_answer_band(answer: str, history: Any) -> dict | None:
     """The answer that states a range must state the range the delivered pack ends with.
 
@@ -395,6 +412,11 @@ def check_answer_band(answer: str, history: Any) -> dict | None:
     later = (delivered_rows(history) or [])[1:]      # the first step's range is not the forecast's (AURATE b994aeeb)
     if any(_rounds_to(p.group(1), k["q10"]) and _rounds_to(p.group(2), k["q90"]) for p in _value_pairs(_lead_text(text)) for k in later):
         return _check("answer_band_matches_pack", True, "the answer states the stored range of a step of the delivered forecast")
+    if any(_rounds_to(p.group(1), k["q10"]) and _rounds_to(p.group(2), k["q90"])
+           for p in _value_pairs(_lead_text(text)) for k in _newer_delegated_rows(history)):
+        return _check("answer_band_matches_pack", False,
+                      f"the answer states the range of a forecast a researcher ran after the delivered one, whose files and chart end "
+                      f"at {lo:.4g} to {hi:.4g}: say which forecast the answer gives, or deliver that one", "note")
     return _check("answer_band_matches_pack", False,
                   f"the answer states a range, but the pack it delivers ends at {lo:.4g} to {hi:.4g} (10th to 90th "
                   "percentile at the last step) and the answer does not state those figures. State the range the pack and "
@@ -4048,6 +4070,7 @@ def pack_facts(history: Any, goal: str = "") -> str:
     the latest price as $2,758 when the series ended at $4,105. These facts are pinned beside the evidence so neither can be
     lost to compaction."""
     lines: list[str] = []
+    last_date = ""
     for h in reversed(_flatten(history)):
         r = _ok_result(h, "forecast_report")
         if not isinstance(r, dict) or r.get("n_series"):
@@ -4055,6 +4078,7 @@ def pack_facts(history: Any, goal: str = "") -> str:
         full = h.get("full") if isinstance(h.get("full"), dict) else r
         fc = full.get("forecast") if isinstance(full.get("forecast"), dict) else {}
         last = fc.get("last_observed") if isinstance(fc.get("last_observed"), dict) else None
+        last_date = str((last or {}).get("date") or "")[:10]
         if last and last.get("value") is not None:
             lines.append(f"last observation: {str(last.get('date'))[:10]} = {last.get('value')}")
         comb = r.get("combination") if isinstance(r.get("combination"), dict) else {}
@@ -4080,6 +4104,10 @@ def pack_facts(history: Any, goal: str = "") -> str:
     rows = delivered_rows(history)
     if rows:
         a, b = rows[0], rows[-1]
+        if last_date and (names := quarter_names([last_date, *(r["date"] for r in rows)])):
+            lines.append(f"periods: the data ends with the {names[0]}; the steps forecast are the {', the '.join(names[1:9])}. \"The next "
+                         "quarters\" may be counted from the last published quarter or from today: either answers the goal when the "
+                         "answer names its quarters")
         lines.append(f"delivered range: first step {a['date']} centre {a['point']:.4g}, 10-90 {a['q10']:.4g} to {a['q90']:.4g}; "
                      f"last step {b['date']} centre {b['point']:.4g}, 10-90 {b['q10']:.4g} to {b['q90']:.4g}")
         if (line := outlook_comparison(history, rows, goal)):

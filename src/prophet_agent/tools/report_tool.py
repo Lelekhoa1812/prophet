@@ -960,11 +960,14 @@ def _table(fc: dict) -> dict:
     """
     point, q = fc["point"], fc["quantiles"]
     dates = fc.get("future_dates")
+    periods = _periods(fc)
     rows = []
     for i, p in enumerate(point):
         row = {"step": i + 1, "point": float(p), "q10": float(q["0.1"][i]), "q90": float(q["0.9"][i])}
         if dates:
             row["date"] = dates[i]
+        if periods:
+            row["period"] = periods[i]
         rows.append(row)
     out = {"file": "out/forecast.json", "columns": ["step", "date", "point", "q10", "q90"] if dates else ["step", "point", "q10", "q90"]}
     if len(rows) > TABLE_FULL:
@@ -972,6 +975,15 @@ def _table(fc: dict) -> dict:
     else:
         out.update(rows=rows, rows_omitted=0)
     return out
+
+
+def _periods(fc: dict) -> list[str] | None:
+    """Each forecast step's quarter in words, for a quarterly series; None otherwise."""
+    from prophet_agent.forecast.calendar import quarter_names
+    ahead = fc.get("future_dates") or []
+    last = (fc.get("last_observed") or {}).get("date") if isinstance(fc.get("last_observed"), dict) else None
+    names = quarter_names([last, *ahead] if last else list(ahead)) if ahead else None
+    return names[-len(ahead):] if names else None
 
 
 def _window(fc: dict) -> dict | None:
@@ -985,7 +997,10 @@ def _window(fc: dict) -> dict | None:
     ahead = fc.get("future_dates")
     if not ahead:
         return None
-    return {"first": ahead[0], "last": ahead[-1], "steps": len(ahead)}
+    out = {"first": ahead[0], "last": ahead[-1], "steps": len(ahead)}
+    if (periods := _periods(fc)):
+        out.update(first_period=periods[0], last_period=periods[-1])
+    return out
 
 
 def observe(result: dict) -> dict:
