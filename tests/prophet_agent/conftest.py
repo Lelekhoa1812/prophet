@@ -37,6 +37,7 @@ def no_native_search_network(monkeypatch):
         raise ConnectionError("tests run offline")
 
     monkeypatch.setattr(search, "_http_get", offline)
+    monkeypatch.setenv("OPENALEX_API_KEY", "")      # the owner's key in .env is not read by a test unless it sets one
 
 
 @pytest.fixture(autouse=True)

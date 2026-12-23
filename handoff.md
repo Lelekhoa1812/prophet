@@ -87,7 +87,9 @@ _Replaces the handoff of 2026-12-20 (`git show 59596692:handoff.md`)._
 - **Figure check:** a number counts as supported when it appears anywhere in the research, so "100,000" passed because an unrelated
   programme carries that name.
 - **Reader's review** stays on trial: keep it only while blind reviews show no loss.
-- **Owner decisions pending:** the daily cap on paid search, whether the all-day panel loop uses it, and an OpenAlex key.
+- **Owner decisions of 2026-12-23:** local `main` updated, so the panel loop moves to this code at its next round; the paid search cap
+  stays 400 a day, shared by the loop and the owner's missions (about 2,560 Tavily searches were left that month); an OpenAlex key is
+  in `.env` and is sent as a header.
 - Keyword rules that remain only add hints: `EXTERNAL_GOAL`, `FILES_GOAL`, `detect_family`, `DIRECT`, `TOPICS`. The horizon pattern gates only the
   horizon-length check.
 - The ABS catalogue cannot search a dataset over 67 MB (`ABS/BA_SA2`).

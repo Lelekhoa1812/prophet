@@ -320,10 +320,12 @@ def reset_backend_health() -> None:
         _FAILED.clear()
 
 
-def _http_get(url: str) -> bytes:
+def _http_get(url: str, headers: dict[str, str] | None = None) -> bytes:
     """GET a fixed search endpoint with a browser user agent; at most NATIVE_MAX_BYTES are read."""
     import urllib.request
     req = urllib.request.Request(url, headers=HTTP_HEADERS)
+    for name, value in (headers or {}).items():
+        req.add_unredirected_header(name, value)        # a key is never carried on to wherever a redirect points
     with urllib.request.urlopen(req, timeout=NATIVE_TIMEOUT_S) as resp:     # noqa: S310 - fixed https endpoint
         return resp.read(NATIVE_MAX_BYTES)
 
@@ -380,7 +382,11 @@ def _study_rows(query: str, backend: str, *, timelimit: str | None, max_results:
         if since:
             params["filter"] = f"from_publication_date:{since}"
         rows = []
-        for work in json.loads(_http_get(f"{OPENALEX}?{urlencode(params)}")).get("results") or []:
+        from prophet_agent.research import freerouter
+        key = freerouter._env().get("OPENALEX_API_KEY", "").strip()     # the owner's free key: a larger daily allowance
+        address = f"{OPENALEX}?{urlencode(params)}"
+        answer = _http_get(address, {"Authorization": f"Bearer {key}"}) if key else _http_get(address)
+        for work in json.loads(answer).get("results") or []:
             places = [work.get("best_oa_location") or {}, work.get("primary_location") or {}]
             url = next((p[k] for p in places for k in ("landing_page_url", "pdf_url") if p.get(k)), None) or work.get("doi")
             words = sorted((at, w) for w, spots in (work.get("abstract_inverted_index") or {}).items() for at in spots)
