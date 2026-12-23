@@ -42,8 +42,9 @@ def test_progress_is_null_before_the_first_status_line(tmp_path):
 
 def test_the_latency_copy_quotes_the_measured_range_and_has_no_vague_estimate():
     api_md = (ROOT / "API.md").read_text(encoding="utf-8")
-    console = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "web" / "src").rglob("*.tsx"))
+    console = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "web" / "src").rglob("*.ts*"))
     for text in (api_md, console):
         assert "a few minutes" not in text
-    assert "about 9 minutes" in api_md and "about 29 minutes" in api_md
-    assert "median of about 9 minutes, and up to about 29 minutes" in console
+    assert "about 45 minutes" in api_md and "/api/stats/run-time" in api_md
+    # The console works its estimate out from this computer's own runs (lib/runTimeEstimate.ts), with a measured fallback.
+    assert "runs here took a median of about" in console and "about 9 minutes" not in console

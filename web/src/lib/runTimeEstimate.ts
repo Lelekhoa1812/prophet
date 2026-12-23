@@ -1,9 +1,9 @@
 // The estimate of how long a run takes, in words. It comes from this server's own finished runs when there are enough of them,
 // and otherwise from the longest recent research run that was measured. It is always labelled as an estimate.
 
-// Shown until this server has finished enough runs of its own. Recent research runs have taken up to about 55 minutes (checked
-// 2026-12-23), so a longer run is not a fault.
-export const MEASURED_FALLBACK = "Estimate: recent research runs have taken up to about 55 minutes. Actual times vary with the question.";
+// Shown until this server has finished enough runs of its own. Measured over the owner's 60 finished research runs on 2026-12-23:
+// median 45 minutes, 9 in 10 within 95.
+export const MEASURED_FALLBACK = "Estimate: a research run usually takes about 45 minutes, and most finish within about 95. Actual times vary with the question.";
 
 type Stats = { runs: number; median_s: number | null; p90_s: number | null };
 

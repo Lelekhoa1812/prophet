@@ -170,7 +170,7 @@ A `partial` turn can carry more than one reason. Its `stalled` reason comes only
 
 Statuses: `created`, `running`, `waiting_user`, `completed`, `met`, `partial`, `failed`, `stalled`, `impossible`, `iteration_budget`, `budget_exhausted`, `outcome_unknown`, `cancelled`. Working states are `created` and `running`. `waiting_user` needs an answer. Everything else is final.
 
-A good poll loop waits 2 seconds between calls and stops on any final status. Latency is measured, not promised: across 58 stored missions on one machine, the median run took about 9 minutes (557 s) and the longest about 29 minutes (1,756 s, a run that continued into a second part). Short questions can finish in well under that. Use `progress` to show how far a run has got.
+A good poll loop waits 2 seconds between calls and stops on any final status. Latency is measured, not promised: across 60 finished research missions on one machine (23 December 2026), the median run took about 45 minutes and 9 in 10 finished within about 95. Short questions can finish in well under that. `GET /api/stats/run-time` gives the figures for your own runs. Use `progress` to show how far a run has got.
 
 ### Continue or answer now at a checkpoint
 

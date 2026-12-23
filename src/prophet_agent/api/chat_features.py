@@ -507,7 +507,7 @@ class Suggestions:
 # could not finish, or stopped). Shown under a working run so people know whether to wait. Fewer than MIN_RUNS gives no
 # figure, because a median of one or two runs says little.
 MIN_RUNS = 3
-_ENDED = ("completed", "failed", "cancelled", "outcome_unknown")
+_ENDED = ("completed", "partial", "failed", "cancelled", "outcome_unknown")
 
 
 _QUICK_SQL = "COALESCE(json_extract(m.budget_json, '$.mode'), '') = 'quick'"

@@ -63,6 +63,7 @@ def test_an_unexpected_error_answers_json_500_not_plain_text(tmp_path):
     def boom() -> dict:
         raise RuntimeError("boom")
 
+    app.router.routes.insert(0, app.router.routes.pop())      # ahead of the built page, which answers every other path when it is there
     try:
         client = TestClient(app, base_url="http://127.0.0.1:8000", raise_server_exceptions=False)
         r = client.get("/api/_boom_for_test")

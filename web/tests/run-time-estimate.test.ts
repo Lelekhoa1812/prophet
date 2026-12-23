@@ -5,7 +5,7 @@ import { MEASURED_FALLBACK, runTimeSentence } from "../src/lib/runTimeEstimate.t
 test("with no live measurement, the estimate says it is an estimate and carries the longest recent run", () => {
   assert.equal(runTimeSentence(null, MEASURED_FALLBACK), MEASURED_FALLBACK);
   assert.match(MEASURED_FALLBACK, /^Estimate/);
-  assert.match(MEASURED_FALLBACK, /up to about 55 minutes/);
+  assert.match(MEASURED_FALLBACK, /usually takes about 45 minutes/);
   assert.doesNotMatch(MEASURED_FALLBACK, /29 minutes/);
 });
 
