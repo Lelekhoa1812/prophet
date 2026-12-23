@@ -68,6 +68,69 @@ def record(history: list[dict], target: str, today: str, path: Path | None = Non
     return row
 
 
+OPEN_DATA = "download_open_data"
+
+
+def source_of(history: list[dict]) -> tuple[dict | None, str | None]:
+    """Where a mission's series came from, when it can be fetched again: (descriptor, None), or (None, the reason).
+
+    Motivation: a forecast is worth scoring only if its figures can be re-read once the real figure is published. Logic: the
+    mission's open-data downloads are read from its history. Exactly one successful download with a known source key and
+    parameters is a re-fetchable source (its address is built by the project's own source table, so no host is new). None,
+    several, or a download whose key or parameters were not recorded is refused with the reason. Nothing is guessed.
+    """
+    downloads = [h for h in history if isinstance(h, dict) and h.get("kind") == "tool" and h.get("tool") == OPEN_DATA
+                 and "error" not in h]
+    if not downloads:
+        return None, "no open-data download in this mission, so the series has no re-fetchable source"
+    if len(downloads) > 1:
+        return None, f"{len(downloads)} open-data downloads in this mission: which one the forecast used is not recorded"
+    h = downloads[0]
+    res = h.get("result") if isinstance(h.get("result"), dict) else {}
+    args = h.get("args") if isinstance(h.get("args"), dict) else {}
+    key = res.get("source") or args.get("source")
+    params = args.get("params") if isinstance(args.get("params"), dict) else {}
+    if not isinstance(key, str) or not key:
+        return None, "the open-data source key was not recorded"
+    from prophet_agent.opendata import sources
+    try:
+        url = sources.build_url(key, params)
+    except ValueError as exc:
+        return None, f"the source cannot be re-fetched with the recorded parameters: {str(exc)[:160]}"
+    return {"kind": "open_data", "source": key, "params": params, "url": url}, None
+
+
+def record_mission(history: list[dict], *, mission_id: str, today: str, target: str | None = None,
+                   path: Path | None = None) -> dict | None:
+    """Append any mission's delivered single-series forecast once, with its source (or why there is none); the row, or None.
+
+    Motivation: only missions with a known target were recorded, so 1,164 forecasts covered five targets. Logic: every
+    mission with a delivered table is recorded. Its row names the source when it can be re-fetched (see source_of) and the
+    reason when it cannot, the unit when the download states one, and the steps already published when the forecast was
+    made. Rows written by record() before this stay valid; they carry no source fields.
+    """
+    rows = pq.delivered_rows(history)
+    if not rows or any(not r["date"] for r in rows):
+        return None
+    path = path or PATH
+    label = target or f"MISSION:{mission_id}"
+    key = f"{label}|{mission_id}|{today}|{rows[0]['date']}|{rows[-1]['date']}|{round(rows[-1]['point'], 4)}"
+    if any(r.get("key") == key for r in _read(path)):
+        return None
+    source, reason = source_of(history)
+    unit = None
+    for h in history:
+        if isinstance(h, dict) and h.get("tool") == OPEN_DATA and "error" not in h and isinstance(h.get("result"), dict):
+            unit = h["result"].get("unit") if isinstance(h["result"].get("unit"), str) else unit
+    row = {"key": key, "target": label, "mission_id": mission_id, "made_on": today, "rows": rows,
+           "base_rows": _base_rows(history), "source": source, "source_reason": reason, "unit": unit,
+           "published_at_made": sorted({r["date"] for r in rows if _months_between(today, r["date"]) < 0})}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(row, sort_keys=True) + "\n")
+    return row
+
+
 def _months_between(a: str, b: str) -> int:
     return (int(b[:4]) - int(a[:4])) * 12 + int(b[5:7]) - int(a[5:7])
 
