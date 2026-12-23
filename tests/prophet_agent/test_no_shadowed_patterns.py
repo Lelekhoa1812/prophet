@@ -39,18 +39,22 @@ def test_a_sum_described_as_a_percentage_is_compared_on_that_scale():
 
 
 def _seen(text: str) -> list[dict]:
-    return [{"tool": "web_fetch", "args": {}, "result": {"note": text}, "error": None}]
+    return [{"kind": "tool", "tool": "web_fetch", "args": {}, "result": {"note": text}, "error": None}]
 
 
 @pytest.mark.parametrize("answer", ["No primary source with a dated stance found (ABS trade pages 404).",
                                     "No readable odds found (oddschecker 403, oddsportal 404) [sub-agent a19].",
-                                    "The meeting pages return 404; other sources were used."])
+                                    "The meeting pages return 404; other sources were used.",
+                                    "Not retrieved from official sources (consent walls, 404s) [15, 21].",
+                                    "The tables could not be read (JavaScript shell and 404s); the path is unknown.",
+                                    "Indices unavailable (paywalls / 404s), and primary sources behind paywalls or 404)."])
 def test_a_bare_reply_code_the_run_recorded_is_not_a_figure(answer):
     assert grounding.unverified(answer, _seen("HTTP 404 (remembered); HTTP 403"), "Forecast the cash rate") == []
 
 
 @pytest.mark.parametrize("answer, figure", [("Central banks buy ~400 t/year.", "400"), ("There were 404 homes sold.", "404"),
-                                            ("Sales were $404.", "404"), ("Pages 404; and 404 homes were sold.", "404")])
+                                            ("Sales were $404.", "404"), ("Pages 404; and 404 homes were sold.", "404"),
+                                            ("Gold traded in the 400s.", "400"), ("There were 404s of homes, 404 in all.", "404")])
 def test_a_quantity_is_not_excused_by_a_reply_code(answer, figure):
     assert any(figure in f for f in grounding.unverified(answer, _seen("HTTP 404; HTTP 400"), "Forecast the cash rate"))
 

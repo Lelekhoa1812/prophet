@@ -737,7 +737,7 @@ def _is_reply_code(token: str, answer: str, evidence: str) -> bool:
         return False
     if not re.search(rf"\b(?:HTTP|status|error)\b\W{{0,4}}(?:(?:code|error)\W{{1,3}})?{token}\b", evidence, re.I):
         return False
-    bare = re.compile(rf"(?<![\w.,$\u20ac\u00a3~\u2248<>=+-]){token}(?=\s*(?:$|[;)\]|/]|[.,](?!\d)|(?:and|or|on|for|from|when)\b))", re.M)
+    bare = re.compile(rf"(?<![\w.,$\u20ac\u00a3~\u2248<>=+-]){token}(?:(?<!the {token})s\b)?(?=\s*(?:$|[;)\]|/]|[.,](?!\d)|(?:and|or|on|for|from|when)\b))", re.M)
     return len(bare.findall(answer)) == len(re.findall(rf"(?<![\d.,]){token}(?![\d%]|[.,]\d)", answer))
 
 
