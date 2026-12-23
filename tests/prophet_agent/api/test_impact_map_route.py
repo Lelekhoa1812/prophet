@@ -15,6 +15,7 @@ def test_each_step_is_named_by_its_quarter_or_its_date_and_never_guessed():
     assert [x[:21] for x in step_labels(q)] == ["December quarter 2026", "March quarter 2027 (J"[:21]]
     assert step_labels({"point": [1, 2, 3], "future_dates": ["2026-12-05", "2026-12-06", "2026-12-07"]}) == [
         "2026-12-05", "2026-12-06", "2026-12-07"]
+    assert step_labels({"point": [1, 2], "future_dates": ["2026-12-31", "2027-01-31"]}) == ["Dec 2026", "Jan 2027"]
     assert step_labels({"point": [1]}) is None
     assert step_labels({"point": [1, 2], "future_dates": ["2026-12-05"]}) is None
 

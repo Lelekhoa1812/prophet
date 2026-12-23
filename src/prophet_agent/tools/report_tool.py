@@ -989,11 +989,22 @@ def _periods(fc: dict) -> list[str] | None:
 
 
 def step_labels(fc: dict) -> list[str] | None:
-    """What each forecast step is for: its quarter in words when the series is quarterly, else its date; None without dates."""
-    ahead = fc.get("future_dates") or []
+    """What each forecast step is for: its quarter in words when the series is quarterly, its month ("Dec 2026") when it is monthly,
+    else its date; None without dates."""
+    import datetime as dt
+    ahead = [str(d)[:10] for d in fc.get("future_dates") or []]
     if not ahead or len(ahead) != len(fc.get("point") or []):
         return None
-    return _periods(fc) or [str(d)[:10] for d in ahead]
+    if (quarters := _periods(fc)):
+        return quarters
+    try:
+        days = [dt.date.fromisoformat(d) for d in ahead]
+    except ValueError:
+        return ahead
+    months = [d.year * 12 + d.month for d in days]
+    if len(days) > 1 and all(b - a == 1 for a, b in zip(months, months[1:])):
+        return [d.strftime("%b %Y") for d in days]
+    return ahead
 
 
 def _window(fc: dict) -> dict | None:

@@ -149,7 +149,7 @@ export function ForecastChart({ history, fc }: { history: number[]; fc: Fc }) {
       </div>
       {showTable && (
         <div id={tableId} className="overflow-x-auto">
-          <table className="w-full min-w-[20rem] border-collapse text-caption text-sand-0 tabular-nums">
+          <table className="w-full border-collapse text-caption text-sand-0 tabular-nums">
             <caption className="pb-2 text-left text-caption text-sand-1">
               Forecast by period, with the {bandName.toLowerCase()} ({RANGE_NAME}).
             </caption>
@@ -157,8 +157,8 @@ export function ForecastChart({ history, fc }: { history: number[]; fc: Fc }) {
               <tr className="border-b border-sand-2/30 text-left text-sand-2">
                 <th scope="col" className="py-1.5 pr-3 font-semibold">{CSV_HEADINGS[0]}</th>
                 <th scope="col" className="py-1.5 px-3 text-right font-semibold">{CSV_HEADINGS[1]}</th>
-                <th scope="col" className="py-1.5 px-3 text-right font-semibold">{CSV_HEADINGS[2]}</th>
-                <th scope="col" className="py-1.5 pl-3 text-right font-semibold">{CSV_HEADINGS[3]}</th>
+                <th scope="col" className="py-1.5 px-3 text-right font-semibold">Low</th>
+                <th scope="col" className="py-1.5 pl-3 text-right font-semibold">High</th>
               </tr>
             </thead>
             <tbody>
