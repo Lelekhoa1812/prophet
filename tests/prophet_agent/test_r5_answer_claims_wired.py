@@ -150,6 +150,8 @@ class Brain:
         self.prompts, self.judged = [], []
 
     def decide(self, messages, schema, name):
+        if name == "claim_check":          # the checker has nothing to flag; its call must not use a queued reply
+            return {"calculations": [], "claims": []}
         if name == "eval":
             self.judged.append(messages[-1]["content"])
         return (self.plans if name == "plan" else self.evals).pop(0)

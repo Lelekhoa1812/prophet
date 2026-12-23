@@ -61,6 +61,8 @@ class Scripted:
         self.plans, self.evals, self.eval_inputs = list(plans), list(evals), []
 
     def decide(self, messages, schema, name):
+        if name == "claim_check":          # the checker (runtime/claim_check.py) has nothing to flag; its call must not use a queued reply
+            return {"calculations": [], "claims": []}
         if name == "eval":
             self.eval_inputs.append(messages[-1]["content"])
         return (self.plans if name == "plan" else self.evals).pop(0)

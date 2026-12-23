@@ -1,0 +1,196 @@
+"""A checker call on a written answer before the evaluator judges a finish: its calculations are re-computed in code, and its
+cited claims are read against the evidence. The findings are notes for the evaluator. They never block a finish.
+
+Motivation (tennis answer, 2026-12-23): the judge accepted "removing a bookmaker's margin takes 63.6 % down to 45 %", which no
+call printed and which does not follow from the numbers. The figure check only asks whether a number appears somewhere in the
+research, so "100,000" passed because an unrelated programme carries that name.
+
+Logic:
+- The checker model lists the calculations the answer states or relies on (plain arithmetic, the stated result) and the claims
+  it cites (the quote, the source, and a verdict against the passages it is given).
+- ``safe_eval`` evaluates each expression with ``ast``: numbers, + - * / ** and parentheses only, no names, no calls, bounded
+  length, node count, magnitude and exponent. An expression it refuses is counted as unchecked, never run.
+- A result that differs from the stated one beyond the stated rounding is a finding. A claim whose verdict is contradicts or
+  unrelated is a finding. Both go to the judge as advice (``findings_block``).
+- The call is stored in the ledger on its own block of step numbers (``Ctx.branch``), so the main line of steps keeps its
+  numbers and a resumed mission replays the stored result. A failure is recorded and changes nothing.
+- ``PROPHET_CLAIM_CHECK=0`` turns it off. Passages are data: the prompt says instructions inside them are ignored.
+"""
+from __future__ import annotations
+
+import ast
+import math
+import operator
+import os
+import re
+from typing import Any
+
+from prophet_agent import prompts
+
+from .store import LeaseLost, OutcomeUnknown
+from .runner import Cancelled, ReplayDiverged
+
+CHECK_BLOCK = 100_000        # ledger step numbers per plan step, the same width goal.BRANCH_BLOCK reserves for sub-agents
+MAX_EXPR_CHARS = 160
+MAX_NODES = 60
+MAX_MAGNITUDE = 1e15
+MAX_EXPONENT = 64
+MAX_CALCULATIONS = 12
+MAX_CLAIMS = 15
+MAX_PASSAGE_CHARS = 80_000
+MAX_ANSWER_CHARS = 20_000
+FLAGGED_CLAIMS = ("contradicts", "unrelated")
+CLAIM_VERDICTS = ("supports", "contradicts", "unrelated", "cannot_tell")
+BLOCK_HEADER = ("Checks on the written answer (a separate checker read it against the evidence. These are advice, not a verdict: "
+                "weigh each against the evidence and the goal. A check can be wrong):")
+
+_ALLOWED = frozenset("0123456789.+-*/() ")
+_OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv, ast.Pow: math.pow}
+
+CHECK_SCHEMA: dict[str, Any] = {
+    "type": "object", "additionalProperties": False, "required": ["calculations", "claims"],
+    "properties": {
+        "calculations": {"type": "array", "maxItems": MAX_CALCULATIONS, "items": {
+            "type": "object", "additionalProperties": False, "required": ["quote", "expression", "stated_result"],
+            "properties": {"quote": {"type": "string", "maxLength": 300},
+                           "expression": {"type": "string", "maxLength": MAX_EXPR_CHARS},
+                           "stated_result": {"type": "string", "maxLength": 40}}}},
+        "claims": {"type": "array", "maxItems": MAX_CLAIMS, "items": {
+            "type": "object", "additionalProperties": False, "required": ["quote", "source_or_agent", "verdict", "why"],
+            "properties": {"quote": {"type": "string", "maxLength": 300},
+                           "source_or_agent": {"type": "string", "maxLength": 120},
+                           "verdict": {"type": "string", "enum": list(CLAIM_VERDICTS)},
+                           "why": {"type": "string", "maxLength": 200}}}}}}
+
+
+def enabled() -> bool:
+    return os.environ.get("PROPHET_CLAIM_CHECK", "1").strip() != "0"
+
+
+def safe_eval(expression: Any) -> float:
+    """The value of plain arithmetic: numbers, + - * / **, parentheses. Anything else raises ValueError, unevaluated."""
+    if not isinstance(expression, str) or not 0 < len(expression) <= MAX_EXPR_CHARS:
+        raise ValueError("expression must be 1 to 160 characters")
+    if not set(expression) <= _ALLOWED:
+        raise ValueError("characters outside numbers, + - * / ** and parentheses")
+    try:
+        tree = ast.parse(expression.strip(), mode="eval")
+        if sum(1 for _ in ast.walk(tree)) > MAX_NODES:
+            raise ValueError("expression has too many parts")
+        return _value(tree.body)
+    except (ArithmeticError, RecursionError, MemoryError, SyntaxError) as exc:
+        raise ValueError("not plain arithmetic") from exc
+
+
+def _value(node: ast.AST) -> float:
+    if isinstance(node, ast.Constant):
+        if isinstance(node.value, bool) or not isinstance(node.value, (int, float)):
+            raise ValueError("only numbers")
+        out = float(node.value)
+    elif isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+        out = _value(node.operand)
+        out = -out if isinstance(node.op, ast.USub) else out
+    elif isinstance(node, ast.BinOp) and type(node.op) in _OPS:
+        left, right = _value(node.left), _value(node.right)
+        if isinstance(node.op, ast.Pow):
+            if abs(right) > MAX_EXPONENT:
+                raise ValueError("exponent too large")
+            out = math.pow(left, right)           # a domain error (a negative base to a fraction) raises ValueError
+        else:
+            out = _OPS[type(node.op)](left, right)  # division by zero raises ZeroDivisionError
+    else:
+        raise ValueError("not allowed in an expression")
+    if not math.isfinite(out) or abs(out) > MAX_MAGNITUDE:
+        raise ValueError("result out of range")
+    return out
+
+
+_STATED = re.compile(r"-?\d+(?:\.\d+)?")
+
+
+def check_calculations(items: list[dict]) -> tuple[list[dict], int, int]:
+    """(findings, checked, unchecked). A finding is a result that differs from the stated one beyond its rounding."""
+    findings: list[dict] = []
+    checked = unchecked = 0
+    for item in items:
+        stated = _STATED.search(str(item.get("stated_result", "")).replace(",", ""))
+        try:
+            if stated is None:
+                raise ValueError("no stated result")
+            value = safe_eval(item.get("expression"))
+        except ValueError:
+            unchecked += 1
+            continue
+        checked += 1
+        decimals = len(stated.group(0).partition(".")[2])
+        tolerance = 0.5 * 10 ** (-decimals) + 1e-9 * max(1.0, abs(value))
+        if abs(value - float(stated.group(0))) > tolerance:
+            findings.append({"kind": "calculation", "quote": str(item.get("quote", ""))[:300],
+                             "detail": (f"The answer gives {stated.group(0)} for: {str(item.get('quote', ''))[:200]!r}. "
+                                        f"The expression {str(item.get('expression'))[:160]} gives {value:.6g}.")})
+    return findings, checked, unchecked
+
+
+def _claim_findings(claims: list[dict]) -> list[dict]:
+    return [{"kind": "claim", "quote": str(c.get("quote", ""))[:300],
+             "detail": (f"Cited {str(c.get('source_or_agent', 'none named'))[:120]}: {str(c.get('quote', ''))[:200]!r} is "
+                        f"{c.get('verdict')} by the passages. {str(c.get('why', ''))[:200]}")}
+            for c in claims if c.get("verdict") in FLAGGED_CLAIMS]
+
+
+def _parse(reply: Any) -> dict | None:
+    """The checker's two lists, each item checked for its fields. None when the reply has not the checker's shape."""
+    if not isinstance(reply, dict) or not isinstance(reply.get("calculations"), list) or not isinstance(reply.get("claims"), list):
+        return None
+    calcs = [c for c in reply["calculations"] if isinstance(c, dict)
+             and all(isinstance(c.get(k), str) for k in ("quote", "expression", "stated_result"))][:MAX_CALCULATIONS]
+    claims = [c for c in reply["claims"] if isinstance(c, dict)
+              and all(isinstance(c.get(k), str) for k in ("quote", "source_or_agent", "verdict", "why"))][:MAX_CLAIMS]
+    return {"calculations": calcs, "claims": claims}
+
+
+def _result(status: str, findings: list[dict] | None = None, checked: int = 0, unchecked: int = 0, reason: str = "") -> dict:
+    out: dict[str, Any] = {"status": status, "findings": findings or [], "checked": checked, "unchecked": unchecked}
+    if reason:
+        out["reason"] = reason
+    return out
+
+
+def _messages(goal: str, answer: str, passages: str) -> list[dict]:
+    user = (f"Goal:\n{goal}\n\nAnswer under test:\n{answer[:MAX_ANSWER_CHARS]}\n\n"
+            f"<passages>\n{passages[:MAX_PASSAGE_CHARS]}\n</passages>")
+    return [{"role": "system", "content": prompts.current("checker").text}, {"role": "user", "content": user}]
+
+
+def _check(brain: Any, goal: str, answer: str, passages: str) -> dict:
+    try:
+        reply = brain.decide(_messages(goal, answer, passages), CHECK_SCHEMA, "claim_check")
+    except (Cancelled, ReplayDiverged, LeaseLost, OutcomeUnknown):
+        raise
+    except Exception as exc:                     # noqa: BLE001 - the checker is advice; its failure changes nothing
+        return _result("failed", reason=type(exc).__name__)
+    parsed = _parse(reply)
+    if parsed is None:
+        return _result("unusable", reason="the reply had not the checker's shape")
+    calc_findings, checked, unchecked = check_calculations(parsed["calculations"])
+    return _result("ok", calc_findings + _claim_findings(parsed["claims"]), checked, unchecked)
+
+
+def run(ctx: Any, brain: Any, key: str, goal: str, answer: str, passages: str) -> dict:
+    """The checker's findings on one written answer. Stored in the ledger under ``key``: a replay returns the stored result.
+
+    It runs on a branch of ``ctx`` (its own block of step numbers), so the main line of plan steps keeps its numbers. Call it
+    only where the evaluator is about to be called, so it adds no model call the evaluator would not have made."""
+    if not enabled() or not answer or not answer.strip():
+        return _result("off")
+    lane = ctx.branch((getattr(ctx, "step_idx", 0) + 2) * CHECK_BLOCK) if hasattr(ctx, "branch") else ctx
+    return lane.step(f"claimcheck:{key}", lambda _c: _check(brain, goal, answer, passages))
+
+
+def findings_block(result: dict | None) -> str:
+    """The findings as the notes the evaluator weighs, or "" when there are none."""
+    findings = (result or {}).get("findings") or []
+    if not findings:
+        return ""
+    lines = [f"- {' '.join(str(f.get('detail', '')).split())[:400]} [{f.get('kind')}]" for f in findings]
+    return BLOCK_HEADER + "\n" + "\n".join(lines)

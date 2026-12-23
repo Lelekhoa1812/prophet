@@ -55,6 +55,7 @@ from .agent_sessions import SessionConflict
 from . import lanes, names, research_plan
 from prophet_agent.research import driver_families
 from . import claims as claim_checks
+from . import claim_check
 from .questions import QUESTIONS_SCHEMA, expected_shape, repair_questions, validate_for_goal
 from .runner import READ_ONLY, UNCHARGED, ArgumentRejected, BudgetExceeded, Cancelled, Ctx, Paused, ReplayDiverged, Tool
 from .store import LeaseLost, OutcomeUnknown, canonical
@@ -2289,6 +2290,21 @@ def _eval_messages(goal: str, history: list[dict], memo: Memo, context: str = ""
             f"{_pack_pin(history, goal)}{_lane_gaps_pin(history)}{_league_pin(history)}{channel}{_evidence_block(history, memo)}"
             + _asked_block(goal, "evaluator"))
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
+
+
+def _judge_finish(ctx: Ctx, brain: Any, goal: str, judged: list[dict], memo: Memo, judge_context: str, eval_schema: dict,
+                  key: str, depth: int, *, answer: str | None) -> dict:
+    """The evaluator's verdict on a finish. With a written answer, the checker's findings on it go in as notes first.
+
+    Motivation (tennis, 2026-12-23): the judge accepted "removing a bookmaker's margin takes 63.6 % down to 45 %", which no call
+    printed. The checker re-computes the arithmetic and reads the cited claims against the evidence (runtime/claim_check.py).
+    Its findings are advice for the judge and never a verdict. Called inside the evaluator's own stored step, so a replay
+    returns the stored verdict and the checker is not asked again."""
+    if answer and claim_check.enabled():
+        block = claim_check.findings_block(claim_check.run(ctx, brain, key, goal, answer, _evidence_block(judged, memo)))
+        if block:
+            judge_context = block + ("\n\n" + judge_context if judge_context else "")
+    return brain.decide(_eval_messages(goal, judged, memo, judge_context, bool(depth)), eval_schema, "eval")
 
 
 REVIEW_SCHEMA: dict[str, Any] = {
@@ -5295,8 +5311,9 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         # The judge is not shown the reader's objections. COFFEE (2026-12-23): the reader took a price a researcher had mistyped
         # (181.40 for 281.40) over the price file, and the judge, shown the objection, refused four answers that had it right.
         judged = [h for h in history if not h.get("review")]
-        verdict = ctx.step(f"eval:{tag}:{i}", lambda c: brain.decide(_eval_messages(goal, judged, memo, judge_context, bool(cfg.depth)),
-                                                                 eval_schema, "eval"))
+        written = prewritten if plan["action"] == "finish" and cfg.depth == 0 else None
+        verdict = ctx.step(f"eval:{tag}:{i}", lambda c: _judge_finish(c, brain, goal, judged, memo, judge_context, eval_schema,
+                                                                     f"{tag}:{i}", cfg.depth, answer=written))
         # The evaluator may find that one decision by the person would change the answer. It is asked once per run,
         # then the evaluator judges again with the answer in the evidence.
         # Round 20261202-144026 (AURATE, AUUNEMP, SPX): evaluators of sub-agents asked the person ("which budget balance figure",

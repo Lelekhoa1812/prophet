@@ -23,6 +23,8 @@ class Brain:
         self.objections, self.asked, self.plans, self.judged = objections, [], [], []
 
     def decide(self, messages, schema, name):
+        if name == "claim_check":          # the checker has nothing to flag; it is not a plan or a review
+            return {"calculations": [], "claims": []}
         self.asked.append(name)
         if name == "review":
             if isinstance(self.objections, Exception):
