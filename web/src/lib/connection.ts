@@ -13,6 +13,21 @@ export function connectionNotice(wasOnline: boolean, online: boolean): Connectio
   return wasOnline ? null : { tone: "restored", text: RESTORED_TEXT };
 }
 
+// Whether Prophet can be reached. The browser's own flag is only a hint: it can say offline while the server, which usually runs
+// on this computer, answers. So a "no" from the browser is checked with the server before anything is blocked.
+export async function reachable(browserOnline: boolean, askServer: () => Promise<unknown>): Promise<boolean> {
+  if (browserOnline) return true;
+  try {
+    await askServer();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// While the browser says it is offline, the server is asked again this often.
+export const RECHECK_MS = 5000;
+
 // How long the "Back online." line stays before it clears. The offline line stays until the connection returns.
 export const RESTORED_HOLD_MS = 4000;
 

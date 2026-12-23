@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { connectionNotice, RESTORED_HOLD_MS, type ConnectionNotice } from "./connection";
+import { connectionNotice, reachable, RECHECK_MS, RESTORED_HOLD_MS, type ConnectionNotice } from "./connection";
 
-// The current connection notice for the page: the offline line while the browser is offline, "Back online." for a short
-// hold after it returns, otherwise null. Listens to the browser's own online and offline events.
+const askServer = () => fetch("/api/health", { cache: "no-store", signal: AbortSignal.timeout(4000) });
+
+// The current connection notice for the page: the offline line while Prophet cannot be reached, "Back online." for a short
+// hold after it returns, otherwise null. The browser's online and offline events prompt a check; the server's answer decides.
 export function useConnection(): ConnectionNotice | null {
   const [notice, setNotice] = useState<ConnectionNotice | null>(null);
 
@@ -13,15 +15,24 @@ export function useConnection(): ConnectionNotice | null {
       online = next;
       if (n) setNotice(n);
     };
-    const onOffline = () => set(false);
-    const onOnline = () => set(true);
-    // A page opened while offline shows the offline line from the start.
-    if (navigator.onLine === false) set(false);
-    window.addEventListener("offline", onOffline);
-    window.addEventListener("online", onOnline);
+    let latest = 0;                       // only the newest check may change the notice
+    let timer: number | undefined;
+    const check = async () => {
+      const mine = ++latest;
+      window.clearTimeout(timer);
+      const ok = await reachable(navigator.onLine !== false, askServer);
+      if (mine !== latest) return;
+      set(ok);
+      if (navigator.onLine === false) timer = window.setTimeout(check, RECHECK_MS);
+    };
+    void check();                         // a page opened while offline says so from the start
+    window.addEventListener("offline", check);
+    window.addEventListener("online", check);
     return () => {
-      window.removeEventListener("offline", onOffline);
-      window.removeEventListener("online", onOnline);
+      latest = -1;
+      window.clearTimeout(timer);
+      window.removeEventListener("offline", check);
+      window.removeEventListener("online", check);
     };
   }, []);
 
