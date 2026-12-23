@@ -484,8 +484,11 @@ def series_dates(doc: Any) -> Any:
 
 def resolve_series(args: dict) -> list[tuple[str, np.ndarray]]:
     values, source = args.get("values"), args.get("source")
+    if source is not None and isinstance(values, list) and len(values) <= 1:
+        values = None      # one number is never a series: a live run sent the latest reading beside its source (2026-12-23)
     if (values is None) == (source is None):
-        raise ValueError("give exactly one of values or source")
+        raise ValueError("give exactly one of values or source" + ("" if values is None else
+                         ": both were given, so leave values out to read the file, or leave source out to use the list"))
     if values is not None:
         clean = _clean("series", values)
         reason = _refused_copy(clean)
