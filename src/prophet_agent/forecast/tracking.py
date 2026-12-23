@@ -43,3 +43,10 @@ def aligned_actuals(stored: dict[str, Any], current: Sequence[float]) -> dict[st
     arrived = sum(1 for v in actuals if v is not None)
     actuals += [None] * (h - len(actuals))
     return {"trackable": True, "reason": None, "new_steps": arrived, "actuals": actuals}
+
+
+def unread_words(exc: Exception) -> str:
+    """Why a source run could not be read, for a person. The reader's own message tells the planner how to name a run; a person
+    whose run has been cleaned away needs only to know that."""
+    text = str(exc)
+    return "its data is no longer stored" if text.startswith("no run ") else text[:160]

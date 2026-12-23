@@ -22,7 +22,7 @@ from typing import Any, Callable
 
 from prophet_agent.config import DATA
 from prophet_agent.forecast.drift import checkability
-from prophet_agent.forecast.tracking import aligned_actuals
+from prophet_agent.forecast.tracking import aligned_actuals, unread_words
 
 PATH = DATA / "track_record" / "forecast_watches.json"
 STATES = ("waiting", "inside", "outside", "unavailable")
@@ -118,7 +118,7 @@ def evaluate(res: dict[str, Any], args: dict[str, Any], resolve: Callable[[dict]
     try:
         named = resolve(args)
     except ValueError as exc:
-        return unavailable(f"Can't be watched: the source run could not be read ({str(exc)[:160]}).")
+        return unavailable(f"Can't be watched: the source run could not be read ({unread_words(exc)}).")
     al = aligned_actuals(res, named[0][1].tolist())
     if not al["trackable"]:
         return unavailable(f"Can't be watched: {al['reason']}.")

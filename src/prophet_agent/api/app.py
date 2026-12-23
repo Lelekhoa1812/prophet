@@ -47,7 +47,7 @@ from . import activity, idempotency
 from .bundle import build_bundle
 from .data_pack import build_mission_pack, build_notebook_pack, merge_output_files
 from .backtest_windows import backtest_windows
-from .stored_forecasts import stored_forecasts
+from .stored_forecasts import own_forecasts, stored_forecasts
 from ..forecast.data_quality import warnings_of
 from ..forecast.drift import band_drift, checkability
 from .forecast_tracking import track_forecast
@@ -874,8 +874,8 @@ def create_app(service: MissionService) -> FastAPI:
                 "SELECT step_idx, result_json FROM tool_calls WHERE mission_id=? AND tool='backtest_series' AND status='done' "
                 "ORDER BY step_idx", (mission_id,)).fetchall()
         out: list[dict] = []
-        for r in rows:
-            out += backtest_windows(int(r["step_idx"]), json.loads(r["result_json"] or "null"))
+        for step, r in own_forecasts({int(r["step_idx"]): r for r in rows}).items():
+            out += backtest_windows(step, json.loads(r["result_json"] or "null"))
         return out
 
     @app.get("/api/missions/{mission_id}/forecasts")
@@ -887,7 +887,7 @@ def create_app(service: MissionService) -> FastAPI:
         except KeyError:
             raise HTTPException(404, "no such mission")
         with service.store.lock:
-            chosen = stored_forecasts(service.store.conn, mission_id)
+            chosen = own_forecasts(stored_forecasts(service.store.conn, mission_id))
         out: list[dict] = []
         for step in sorted(chosen):
             entry = chosen[step]
@@ -905,7 +905,7 @@ def create_app(service: MissionService) -> FastAPI:
         except KeyError:
             raise HTTPException(404, "no such mission")
         with service.store.lock:
-            chosen = stored_forecasts(service.store.conn, mission_id)
+            chosen = own_forecasts(stored_forecasts(service.store.conn, mission_id))
         return [{**track_forecast(step, entry["args"], entry["result"]), "source": entry["source"]}
                 for step, entry in sorted(chosen.items())]
 

@@ -26,7 +26,7 @@ import { notifyDone } from "../lib/notify";
 import { announcementFor } from "../lib/announce";
 import { decideSpeech, type Spoken } from "../lib/liveSpeech";
 import { researchersOf } from "../lib/researchers";
-import { partialHeadline } from "../lib/partialAnswer";
+import { partialHeadline, reasonDetail } from "../lib/partialAnswer";
 import { readableStep } from "../lib/format";
 import { BUDGET_SPENT_CAUSE, BUDGET_SPENT_HINT, budgetSpent } from "../lib/budgetChoices";
 import { noteEditable, noteStatusLine } from "../lib/noteStatus";
@@ -960,12 +960,12 @@ export function Turn({
             <p className="text-base font-bold text-sand-0 [overflow-wrap:anywhere]">{partialLine}</p>
             {reasons.length > 0 && (
               <ul aria-label="Why this answer is partial" className="grid gap-2.5">
-                {reasons.map((r) => (
+                {reasons.map((r) => ({ r, detail: reasonDetail(partialLine, r) })).map(({ r, detail }) => (
                   <li key={r.code} className="grid gap-1">
-                    <p className="text-caption text-sand-1 [overflow-wrap:anywhere]">{r.user_reason}</p>
-                    {r.checks && r.checks.length > 0 && (
+                    {detail.words && <p className="text-caption text-sand-1 [overflow-wrap:anywhere]">{detail.words}</p>}
+                    {detail.checks.length > 0 && (
                       <ul className="grid gap-0.5 pl-4 text-caption text-sand-1 list-disc">
-                        {r.checks.map((c) => (
+                        {detail.checks.map((c) => (
                           <li key={c.name}>{c.plain}</li>
                         ))}
                       </ul>

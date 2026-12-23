@@ -20,7 +20,7 @@ from prophet_agent.tools.series_io import resolve_series
 
 class WatchIn(BaseModel):
     mission_id: str = Field(min_length=1, max_length=64)
-    step: int = Field(ge=0, le=10000)
+    step: int = Field(ge=0)
 
 
 def add_routes(app: FastAPI, service: Any, *, now: Callable[[], float] = time.time, watch_path=None,

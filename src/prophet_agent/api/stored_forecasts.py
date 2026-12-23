@@ -50,3 +50,14 @@ def stored_forecasts(conn: Any, mission_id: str, step: int | None = None) -> dic
         chosen[row["step_idx"]] = {"source": source, "result": body,
                                    "args": json.loads(row["args_json"] or "null") or {}}
     return chosen
+
+
+def own_forecasts(chosen: dict[int, dict[str, Any]]) -> dict[int, dict[str, Any]]:
+    """The forecasts Prophet itself made, without its researchers' working ones, when it made any.
+
+    Motivation: the console offered a researcher's trial forecast at "step 1101923" beside the delivered one, and the watch
+    button picked it (browser check, 2026-12-23). Logic: a researcher's steps are numbered from BRANCH_BLOCK upwards. When the
+    answer rests on a researcher's forecast alone, those are kept, because there is no other."""
+    from prophet_agent.runtime.goal import BRANCH_BLOCK
+    own = {step: entry for step, entry in chosen.items() if step < BRANCH_BLOCK}
+    return own or chosen

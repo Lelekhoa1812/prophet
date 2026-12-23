@@ -150,3 +150,15 @@ def test_a_quarter_that_had_ended_but_was_not_published_is_scored():
     row = {**ROW, "key": "k", "last_observed": {**ROW["last_observed"], "period": q("2026-06-30")}}
     got = sc.score_records([row], {"T": {q("2026-09-30"): 3.2}})["targets"]["T"]
     assert got["steps_scored"] == 1 and got["excluded_published"] == 0 and got["steps_pending"] == 1
+
+
+def test_a_researchers_trial_forecast_is_not_offered_beside_the_delivered_one():
+    from prophet_agent.api.stored_forecasts import own_forecasts
+    assert list(own_forecasts({25: {"a": 1}, 1101923: {"a": 2}})) == [25]
+    assert list(own_forecasts({1101923: {"a": 2}})) == [1101923]
+
+
+def test_a_run_that_is_gone_is_said_without_the_planners_instructions():
+    from prophet_agent.forecast.tracking import unread_words
+    assert unread_words(ValueError("no run 7332c0eb exists. A run id is the run_id a sandbox_python result returned")) == "its data is no longer stored"
+    assert "non-finite" in unread_words(ValueError("series has a non-finite value"))

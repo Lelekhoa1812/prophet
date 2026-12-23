@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..forecast.drift import band_drift, checkability
-from ..forecast.tracking import aligned_actuals
+from ..forecast.tracking import aligned_actuals, unread_words
 from ..tools.series_io import resolve_series
 
 
@@ -27,7 +27,7 @@ def track_forecast(step: int, args: dict[str, Any], res: dict[str, Any]) -> dict
     try:
         named = resolve_series(args)
     except ValueError as exc:
-        return {**base, "reason": f"the source run's series could not be read: {exc}"}
+        return {**base, "reason": f"the source run's series could not be read: {unread_words(exc)}"}
     al = aligned_actuals(res, named[0][1].tolist())
     if not al["trackable"]:
         return {**base, "reason": al["reason"]}
