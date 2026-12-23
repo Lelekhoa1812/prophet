@@ -85,6 +85,67 @@ fig.savefig("out/driver_map.svg", bbox_inches="tight")
 """
 
 
+def _factor_row(r: dict) -> list[str]:
+    """One impact-map factor as table cells (the document model's markup: links as [label](url))."""
+    size = r.get("size") or {}
+    size_cell = (str(size.get("text") or "sized") if size.get("sized") else
+                 "Not sized: " + str(size.get("reason") or "no reason given"))
+    basis = r.get("basis") or "not sized"
+    conf = r.get("confidence") or "not stated"
+    basis_cell = f"{basis}; confidence {conf}" + (f" ({r['confidence_reason']})" if r.get("confidence_reason") else "")
+    if r.get("basis_note"):
+        basis_cell += f"; shown as judgement: {r['basis_note']}"
+    ev = str(r.get("evidence") or "")
+    if ev.startswith(("http://", "https://")):
+        basis_cell += f"; [source]({ev})"
+    elif ev:
+        basis_cell += f"; source {ev}"
+    route = "; ".join(f"({i}) {s}" for i, s in enumerate(r.get("route") or [], start=1)) or "not recorded"
+    overlaps = ", ".join(o["family"] + ("" if o.get("known") else " (names no factor)") for o in r.get("overlaps") or []) or "none"
+    factor = str(r.get("family") or "").replace("_", " ") + (f" ({r['kind']})" if r.get("kind") else "")
+    if r.get("in_conflict"):
+        factor += " (figure conflict)"
+    return [factor, route, str(r.get("direction_word") or "Unclear"), size_cell, basis_cell, overlaps]
+
+
+def impact_map_blocks(impact: dict) -> list[dict]:
+    """The impact map as document-model blocks (artifacts.document): a heading, the conflicts and notes, one table with a row
+    per factor, and what would change each view. Built from runtime.impact_map.impact_map_for; an older record is shown as one.
+    Pure: no sandbox, no file. An empty map says that no driver map was recorded."""
+    blocks: list[dict] = [{"type": "heading", "level": 2, "text": "Impact map"}]
+    if not impact or impact.get("empty") or not impact.get("factors"):
+        note = (impact or {}).get("notes") or ["No driver map was recorded in this mission, so no factor is mapped."]
+        blocks.append({"type": "para", "text": str(note[0])})
+        return blocks
+    counts = impact.get("counts") or {}
+    blocks.append({"type": "para", "text": (
+        f"{counts.get('factors', 0)} factors are mapped: each with its route to the target, its direction, its size or the reason "
+        f"it is not sized, its basis and its confidence. {counts.get('sized', 0)} are sized. A size is shown as measured or "
+        "published only where a call of this mission prints its evidence; otherwise it is Prophet's judgement.")})
+    conflicts = impact.get("conflicts") or []
+    if conflicts:
+        blocks.append({"type": "callout", "kind": "warn", "title": "Figures given different values",
+                       "items": [str(c.get("note", "")) for c in conflicts[:8]]})
+    rows = [_factor_row(r) for r in impact["factors"]]
+    blocks.append({"type": "table", "caption": "Impact map: factors, routes, sizes and bases",
+                   "columns": ["Factor", "Route to the target", "Direction", "Size", "Basis and confidence", "Overlaps"],
+                   "rows": rows, "align": ["l", "l", "l", "l", "l", "l"],
+                   "source": "Source: driver_map records of this mission. Overlaps are declared by the factors and checked "
+                             "against the other factors."})
+    older = counts.get("older_records", 0)
+    if older:
+        blocks.append({"type": "callout", "kind": "note", "text": f"{older} factor(s) were recorded before the route, size and "
+                                                                  "basis fields existed; their routes and sizes are not recorded."})
+    changes = [f"{r['family'].replace('_', ' ')}: {r['would_change']}" for r in impact["factors"] if r.get("would_change")]
+    if changes:
+        blocks.append({"type": "para", "text": "What would change each view:"})
+        blocks.append({"type": "bullets", "items": changes[:12]})
+    notes = [n for n in (impact.get("notes") or []) if n]
+    if notes:
+        blocks.append({"type": "callout", "kind": "note", "title": "Checks on the map", "items": notes[:8]})
+    return blocks
+
+
 def build_driver_map(payload: dict, timeout_s: int = 90) -> SandboxResult:
     """driver_map.csv, .json, .png and .svg from {title, families, findings, scenarios, benchmarks}."""
     return run_python(_DRIVER_TEMPLATE, timeout_s=timeout_s, mem_mb=2048, file_mb=64,

@@ -25,6 +25,7 @@ from typing import Any
 
 from prophet_agent.forecast.scenarios import _plain_number
 from prophet_agent.research import driver_families as dfam
+from prophet_agent.runtime import impact_map as im
 from prophet_agent.runtime.runner import Tool
 from prophet_agent.sandbox.runner import SANDBOX_ROOT
 
@@ -130,7 +131,18 @@ def _finding(i: int, f: Any) -> dict:
     for key in OPTIONAL_FIELDS:
         if _text(f.get(key), 200):
             rec[key] = _text(f.get(key), 200)
+    # Impact map (owner, 2026-12-23): route, size, basis, confidence and overlaps are read when given. A malformed one is
+    # left out and named in the record result (impact_problems); it never refuses the finding.
+    rec.update(im.parse_impact(f))
     return rec
+
+
+def _figures(raw: Any) -> list[dict]:
+    """Figures a record call gives: a measure, a value at a date and the source it was read from. Those that are not figures
+    are left out (the record result names them); the call is never refused on them."""
+    if not isinstance(raw, list):
+        return []
+    return [fig for fig in (im.parse_figure_fields(x) for x in raw[:40]) if fig]
 
 
 # Round 20261209-072935 (GOLD 8df665f9): the lead wrote {name: "Goldman Sachs", target: "Gold $4,650 by 2027", what, evidence}; the
@@ -166,7 +178,7 @@ def _benchmark(i: int, b: Any) -> dict:
     if len(evidence) < 6:
         raise ValueError(f"benchmark {i}: evidence must be the URL or file it was read from")
     return {"source": _text(_first(b, _BENCH_SOURCE), 80) or "unnamed", "value": _text(value, 60),
-            "what": _text(b.get("what"), 120), "evidence": evidence}
+            "what": _text(b.get("what"), 120), "evidence": evidence, **im.parse_bench_extra(b)}
 
 
 def _benchmarks(raw: Any, rejected: list | None = None) -> list[dict]:
@@ -254,9 +266,10 @@ def _driver_map(args: dict, _key: str) -> dict[str, Any]:
     # The lead sends goal, horizon and place with every call (the same habit scenario_forecast had); they carry nothing this
     # tool reads, so they are dropped rather than refused (the record calls of 20261207-172038 were refused on them).
     args = {k: v for k, v in args.items() if k not in ("goal", "horizon", "place")}
-    extra = sorted(set(args) - {"action", "target", "domain", "findings", "benchmarks", "scenarios", "title"})
+    extra = sorted(set(args) - {"action", "target", "domain", "findings", "benchmarks", "scenarios", "title", "figures"})
     if extra:
-        raise ValueError(f"unknown arguments {extra}; allowed: action, target, domain, findings, benchmarks, scenarios, title")
+        raise ValueError(f"unknown arguments {extra}; allowed: action, target, domain, findings, benchmarks, scenarios, title, "
+                         "figures")
     action = args.get("action", "plan")
     target = _text(args.get("target"), 300)
     domain = args.get("domain")
@@ -283,6 +296,11 @@ def _driver_map(args: dict, _key: str) -> dict[str, Any]:
         raise ValueError("record needs findings: at least one {family, signal, kind, direction, effect, evidence}")
     cov = coverage(findings, benchmarks, scenarios)
     from prophet_agent.artifacts.fundamentals import build_driver_map
+    figures = _figures(args.get("figures"))
+    # The figures of this call that disagree with each other (the mission-wide check is in runtime.impact_map).
+    call_figs = figures + [fig for fig in (im.figure_of(b) for b in benchmarks) if fig]
+    clashes = [{k: v for k, v in c.items() if k != "_m"} for c in im.conflicts(call_figs)]
+    problems = im.impact_problems(args.get("findings"), args.get("benchmarks"), args.get("figures"))
     title = _text(args.get("title"), 110) or f"What drives {target[:70] or 'the forecast'}"
     payload = {"title": title, "families": list(dict.fromkeys(f["family"] for f in findings)),
                "findings": findings, "benchmarks": benchmarks, "scenarios": scenarios}
@@ -298,7 +316,13 @@ def _driver_map(args: dict, _key: str) -> dict[str, Any]:
                            "(they are branches of one future); record a risk that can happen alongside the others as a finding "
                            "of its family, or fold it into one branch, then record again"} if dropped else {}) | (
         {"items_not_recorded": rejected,
-         "items_note": "the other items were recorded; repair these and record them again"} if rejected else {})
+         "items_note": "the other items were recorded; repair these and record them again"} if rejected else {}) | (
+        {"figures": figures} if figures else {}) | (
+        {"impact_conflicts": clashes,
+         "impact_note": "these figures give different values for one measure on one date: settle which is right, or say they "
+                        "may differ, before the answer states either"} if clashes else {}) | (
+        {"impact_notes": problems,
+         "impact_notes_note": "these impact fields were not recorded; the findings and figures above were"} if problems else {})
 
 
 def _observe_map(result: dict) -> dict:
@@ -530,12 +554,20 @@ DRIVER_MAP_SPEC = {
                     "on the target), effect (size and timing in words or numbers), evidence (URL, file name or run id); "
                     "optional lens (economic, political, social or any word that fits), magnitude (the size of the push, as the source "
                     "states it), lag (when it lands), counter (evidence against it), trigger (the dated observable that would "
-                    "change the view)}",
+                    "change the view), route (the steps from cause to effect, in order, as a list), size ({low, high, point, unit, "
+                    "horizon} or {not_sized: the reason}), basis ('measured' only when a test call of this mission printed the "
+                    "evidence, 'published' when a page this mission read gives the figure, else 'judgement'), confidence ('high', "
+                    "'medium' or 'low') with confidence_reason, overlaps (the family names of factors that share a channel with "
+                    "this one, so an effect is not counted twice), measure (the figure this factor relies on, named as in figures)}",
         "benchmarks": "record: list of {source (for example 'RBA SMP November 2026'), value (its forecast of the target, "
                       "the figures exactly as the page writes them), what (measure and date), evidence (the URL, or the "
-                      "call's tool, step and source id such as 'web_research step 8, source S7')}. A value whose figures "
+                      "call's tool, step and source id such as 'web_research step 8, source S7'); optional measure, place, "
+                      "unit, as_of and definition, so the figure can be compared with others on the same date}. A value whose figures "
                       "are not written on a page this mission read, or whose page is dated before the data's last point, "
                       "is left out of the map",
+        "figures": "record: list of {measure (for example 'RBA cash rate target'), place, unit, as_of (the date the value holds), "
+                   "value (one number as the source writes it), source (URL or file), definition}. The same measure at the same "
+                   "date with different values is shown as a conflict; a figure with no source or value is left out",
         "scenarios": "record: list of {name, probability (0 to 1), impact (on the target, in words and numbers), evidence, "
                      "probability_source ('market' when the probability is read from market pricing such as a rate tracker, futures or outright odds, with that URL as evidence; 'model' when it is read from a model with a record, such as recession_probability, citing that call; 'judgement' when neither prices it)}",
         "title": "optional chart title",
