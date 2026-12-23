@@ -40,10 +40,22 @@ const STATUS: Record<string, { label: string; tone: Tone }> = {
   // The app was closed or restarted mid-run. Finished steps are kept; the mission can be resumed from where it stopped.
   interrupted: { label: "Interrupted", tone: "sand" },
   lease_lost: { label: "Moved to another run", tone: "sand" },
+  // Sub-agent (lane) states. They share this map with the mission, so one status reads the same words on every screen.
+  started: { label: "Running", tone: "ember" },
+  done: { label: "Done", tone: "ok" },
+  not_met: { label: "Not finished", tone: "sand" },
+  // A lane that used up its share of calls or time (goal.py "the lane reached its ... allowance").
+  budget: { label: "Ran out of its allowance", tone: "sand" },
+  stopped: { label: "Stopped", tone: "sand" },
 };
 
+// One map for every status the console shows, missions and sub-agents alike (lib/agentState.ts reads it too).
+export function hasStatus(status: string): boolean {
+  return Object.prototype.hasOwnProperty.call(STATUS, status);
+}
+
 export function statusInfo(status: string) {
-  return STATUS[status] ?? { label: "Unknown", tone: "sand" as Tone };
+  return hasStatus(status) ? STATUS[status] : { label: "Unknown", tone: "sand" as Tone };
 }
 
 export function isWorking(status: string): boolean {

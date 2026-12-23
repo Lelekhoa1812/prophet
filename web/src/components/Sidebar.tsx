@@ -30,11 +30,18 @@ export function Sidebar({
   hasMoreNotebooks = false,
   loadingMore = false,
   onShowMoreNotebooks,
+  hasMoreForecasts = false,
+  loadingForecasts = false,
+  onShowMoreForecasts,
 }: {
   // More notebooks are on the server: "Show more" appears and loads the next page.
   hasMoreNotebooks?: boolean;
   loadingMore?: boolean;
   onShowMoreNotebooks?: () => void;
+  // The same for quick forecasts.
+  hasMoreForecasts?: boolean;
+  loadingForecasts?: boolean;
+  onShowMoreForecasts?: () => void;
   notebooks: NotebookRow[];
   missions: MissionRow[];
   selectedNotebookId: string | null;
@@ -193,15 +200,8 @@ export function Sidebar({
             <p className="px-2 text-caption text-sand-2">No notebooks match “{notebookQuery}”.</p>
           )}
           <ul className="grid gap-1">{plainNotebooks.map((n) => <li key={n.id}>{renderNotebook(n)}</li>)}</ul>
-          {hasMoreNotebooks && onShowMoreNotebooks && (
-            <button
-              type="button"
-              onClick={onShowMoreNotebooks}
-              disabled={loadingMore}
-              className="min-h-10 w-full rounded-lg px-2 text-left text-caption text-sand-1 hover:bg-night-2 hover:text-sand-0 disabled:opacity-60"
-            >
-              {loadingMore ? "Loading…" : "Show more notebooks"}
-            </button>
+          {onShowMoreNotebooks && (
+            <ShowMore more={hasMoreNotebooks} loading={loadingMore} what="notebooks" onMore={onShowMoreNotebooks} />
           )}
         </section>
 
@@ -230,6 +230,9 @@ export function Sidebar({
           {missions.length === 0 && <p className="px-2 text-caption text-sand-2">Nothing yet.</p>}
           {missions.length > 0 && shown.length === 0 && <p className="px-2 text-caption text-sand-2">No forecasts match “{query}”.</p>}
           <ul className="grid gap-1">{plainForecasts.map((m) => <li key={m.id}>{renderForecast(m)}</li>)}</ul>
+          {onShowMoreForecasts && (
+            <ShowMore more={hasMoreForecasts} loading={loadingForecasts} what="forecasts" onMore={onShowMoreForecasts} />
+          )}
         </section>
       </div>
 
@@ -356,6 +359,28 @@ function Row({
         />
       </div>
     </div>
+  );
+}
+
+// "Show more" for a paged list. Once it has been pressed it stays in place: when the last page is in it reads "All … shown" and
+// is aria-disabled rather than removed, so keyboard focus does not drop to the top of the page (WCAG 2.4.3).
+function ShowMore({ more, loading, what, onMore }: { more: boolean; loading: boolean; what: string; onMore: () => void }) {
+  const [asked, setAsked] = useState(false);
+  if (!more && !asked) return null;
+  const inert = !more || loading;
+  return (
+    <button
+      type="button"
+      aria-disabled={inert}
+      onClick={() => {
+        if (inert) return;
+        setAsked(true);
+        onMore();
+      }}
+      className="min-h-10 w-full rounded-lg px-2 text-left text-caption text-sand-1 hover:bg-night-2 hover:text-sand-0 aria-disabled:opacity-60 aria-disabled:hover:bg-transparent aria-disabled:hover:text-sand-1"
+    >
+      {loading ? "Loading…" : more ? `Show more ${what}` : `All ${what} shown`}
+    </button>
   );
 }
 

@@ -7,7 +7,7 @@ import { errorMessage } from "../lib/format";
 import { workingBlockReason } from "../lib/queueBlock";
 import { localStore, readFrom, removeFrom, writeTo } from "../lib/storage";
 import { draftKey as composerDraftKey } from "../lib/composerDraft";
-import { stopNote } from "../lib/stopNote";
+import { stopNote, stopReply } from "../lib/stopNote";
 import { rowsLabel } from "../lib/panelText";
 import { SKILLS } from "../lib/skills";
 import { useNotebook } from "../lib/useNotebook";
@@ -60,6 +60,7 @@ export function NotebookView({
   tools,
   onChanged,
   onError,
+  onNotice,
   models,
   catalogStatus,
   model,
@@ -72,6 +73,8 @@ export function NotebookView({
   tools: Record<string, ToolInfo>;
   onChanged: () => void;
   onError: (message: string) => void;
+  // Says what a Stop press found, when there is nothing to stop. Optional: without it the line is not shown.
+  onNotice?: (message: string) => void;
   models: SelectableModel[];
   catalogStatus: "loading" | "ready" | "error";
   model: SelectableModel | null;
@@ -283,7 +286,9 @@ export function NotebookView({
     setStopping(true);
     try {
       const out = await api.cancel(last.id);
-      if (out.status === "cancelling") setStopAsked(last.id);
+      const reply = stopReply(out.status);
+      if (reply.asked) setStopAsked(last.id);
+      else onNotice?.(reply.note);
     } catch (err) {
       onError(errorMessage(err, "Couldn't stop Prophet. Try again."));
     } finally {

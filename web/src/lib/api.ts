@@ -272,6 +272,28 @@ export type NotebookRow = {
   status: string | null;
 };
 
+// One page of a list the API pages (see lib/paging.ts). Works with a paged body, a bare list with X-Next-Offset, and an unpaged list.
+async function pageOf<T>(path: string, page: PageRequest): Promise<Page<T>> {
+  const res = await fetch(pagePath(path, page), { cache: "no-store", headers: { "Content-Type": "application/json" } });
+  if (!res.ok) {
+    let detail = `${res.status} ${res.statusText}`;
+    try {
+      const body = await res.json();
+      if (typeof body?.detail === "string") detail = body.detail;
+    } catch {
+      /* not JSON: keep the status text */
+    }
+    throw new ApiError(detail, res.status);
+  }
+  const body: unknown = await res.json();
+  const items = Array.isArray(body)
+    ? (body as T[])
+    : body && typeof body === "object" && Array.isArray((body as { items?: unknown }).items)
+      ? ((body as { items: T[] }).items)
+      : [];
+  return { items, nextOffset: nextOffsetOf(body, res.headers) };
+}
+
 // An error from the API with its HTTP status, so a poller can stop on 404 or 410 (isGone in format.ts).
 export class ApiError extends Error {
   status: number;
@@ -412,6 +434,8 @@ export const api = {
   skills: () => req<SkillInfo[]>("/api/skills"),
   skill: (name: string) => req<SkillDetail>(`/api/skills/${encodeURIComponent(name)}`),
   missions: (limit = 200) => req<MissionRow[]>(`/api/missions?limit=${limit}`),
+  // A page of quick forecasts. A bare list carries its next offset in X-Next-Offset; "Show more" stays hidden without one.
+  missionsPage: (page: PageRequest): Promise<Page<MissionRow>> => pageOf<MissionRow>("/api/missions", page),
   archiveMission: (id: string) => req<{ id: string }>(`/api/missions/${id}`, { method: "PATCH", body: JSON.stringify({ archived: true }) }),
   unarchiveMission: (id: string) => req<{ id: string }>(`/api/missions/${id}`, { method: "PATCH", body: JSON.stringify({ archived: false }) }),
   mission: (id: string, after = 0) => req<Mission>(`/api/missions/${id}?after=${after}`),
@@ -513,26 +537,7 @@ export const api = {
 
   notebooks: () => req<NotebookRow[]>("/api/notebooks"),
   // A page of notebooks. Works with a paged API (next_offset or X-Next-Offset) and with an unpaged one (no next page).
-  notebooksPage: async (page: PageRequest): Promise<Page<NotebookRow>> => {
-    const res = await fetch(pagePath("/api/notebooks", page), { cache: "no-store", headers: { "Content-Type": "application/json" } });
-    if (!res.ok) {
-      let detail = `${res.status} ${res.statusText}`;
-      try {
-        const body = await res.json();
-        if (typeof body?.detail === "string") detail = body.detail;
-      } catch {
-        /* not JSON: keep the status text */
-      }
-      throw new ApiError(detail, res.status);
-    }
-    const body: unknown = await res.json();
-    const items = Array.isArray(body)
-      ? (body as NotebookRow[])
-      : body && typeof body === "object" && Array.isArray((body as { items?: unknown }).items)
-        ? ((body as { items: NotebookRow[] }).items)
-        : [];
-    return { items, nextOffset: nextOffsetOf(body, res.headers) };
-  },
+  notebooksPage: (page: PageRequest): Promise<Page<NotebookRow>> => pageOf<NotebookRow>("/api/notebooks", page),
   createNotebook: (title: string) =>
     req<Notebook>("/api/notebooks", { method: "POST", body: JSON.stringify({ title }) }),
   // With a version from the last poll, an unchanged notebook answers only { unchanged, version } (audit D8).
