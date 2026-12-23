@@ -48,6 +48,10 @@ ADVISORY_CHECKS = frozenset({
     # by its position in the sentence, and that attribution was misread in several rounds (Man City, Arsenal, a 70% UEFA limit).
     # answer_measures_match and answer_sports_settings_match stay blocking: each compares one labelled figure with a value a tool printed.
     "answer_team_probability",
+    # The market price check pairs a price with an outcome by the words around it: it refused "15% chance of a 25 bp cut", which a
+    # driver record of the same mission held, and an answer that quoted both prices of one threshold (AURATE and SPX, 2026-12-23).
+    # A price no tool printed is still refused, by the figure check.
+    "answer_market_price",
     "analysis_ledger", "answer_average_range", "answer_benchmark_matches", "answer_blend_described_right", "answer_causes_cited",
     "answer_centre_named_right", "answer_cycle_matches_health", "answer_flat_claim_after_tilt", "answer_level_not_summed",
     "answer_level_sentence", "answer_metric_named", "answer_scan_consistent", "answer_shift_count_matches",

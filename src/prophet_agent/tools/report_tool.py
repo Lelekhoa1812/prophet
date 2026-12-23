@@ -970,6 +970,8 @@ def _table(fc: dict) -> dict:
             row["period"] = periods[i]
         rows.append(row)
     out = {"file": "out/forecast.json", "columns": ["step", "date", "point", "q10", "q90"] if dates else ["step", "point", "q10", "q90"]}
+    # Inflation (2026-12-23): the plan asked for a 70% range, the pack gave this one, and it was called "70%" from then on.
+    out["range"] = "q10 to q90 is the 10th to 90th percentile, an 80% range. No other level is made; do not rename it to the one asked for"
     if len(rows) > TABLE_FULL:
         out.update(rows=rows[:TABLE_EDGE] + rows[-TABLE_EDGE:], rows_omitted=len(rows) - 2 * TABLE_EDGE)
     else:

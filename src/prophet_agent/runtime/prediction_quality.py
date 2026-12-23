@@ -648,6 +648,12 @@ def check_answer_ranges(answer: str, history: Any) -> dict | None:
                   "the step it belongs to")
 
 
+_DATE_OR_SPAN = re.compile(
+    r"\b\d{4}-\d{2}(?:-\d{2})?\b|\b\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b"
+    r"|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2}\b(?!\.\d)"
+    r"|\b\d+(?:\.\d+)?[\s-]+(?:day|week|month|quarter|year|step|period)s?\b", re.I)
+
+
 def check_answer_centre(answer: str, history: Any) -> dict | None:
     """A figure given as the forecast beside one of its stored ranges is not outside that range.
 
@@ -666,7 +672,8 @@ def check_answer_centre(answer: str, history: Any) -> dict | None:
                       key=lambda r: abs(r["q10"] - lo) + abs(r["q90"] - hi), default=None)
             if row is None or not 0 < row["q10"] < row["q90"]:
                 continue
-            rest = [m.group(0) for m in _NUMBER.finditer(sent[:pm.start()] + " " + sent[pm.end():])]
+            # A date or a span is not a forecast: "at the final step (2031-11-30)" was read as the figure 11 (AURATE, 2026-12-23).
+            rest = [m.group(0) for m in _NUMBER.finditer(_DATE_OR_SPAN.sub(" ", sent[:pm.start()] + " " + sent[pm.end():]))]
             if any(_rounds_to(t, row["point"]) for t in rest):
                 continue
             for t in rest:

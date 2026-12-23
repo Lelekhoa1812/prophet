@@ -149,6 +149,7 @@ def _drop_labels(text: str) -> str:
         if pair in _LEVEL_PAIRS and band:
             text = _blank(text, (m.start(), band.end()))
     text = _LEVEL.sub(lambda m: " " * len(m.group(0)), text)
+    text = _HTTP_STATUS.sub(lambda m: " " * len(m.group(0)), text)      # "ABS SDMX 503 errors" (AURATE, 2026-12-23) names a reply
     for m in list(_P_THRESHOLD.finditer(text))[::-1]:
         if float(m.group(1)) in _CONVENTIONAL_P:
             text = _blank(text, m.span(1))
@@ -669,6 +670,35 @@ def strip_unverified(answer: str, bad: list[str]) -> tuple[str, list[str]]:
     return "\n".join(kept).strip(), taken
 
 
+_JUDGED = re.compile(r"\bjudge?ment(?:s|al|ally)?\b", re.I)
+_OTHERS_JUDGEMENT = re.compile(r"(?<!Prophet)['\u2019]s?\s+(?:\w+\s+)?judge?ments?\b|\bno(?:t|r)?\s+(?:a\s+|our\s+|my\s+)?judge?ment", re.I)
+_HTTP_STATUS = re.compile(r"\b(?:HTTP|status(?:\s+code)?)\s+[1-5]\d{2}\b|\b[45]\d{2}\s+(?:errors?|responses?|status)\b", re.I)
+
+
+def judged_figures(answer: str) -> set[str]:
+    """Figures the answer introduces as Prophet's own judgement: the sentence of their first mention says so.
+
+    Owner's rule (2026-12-23): a figure marked as judgement, with its reasoning, may be stated; an unmarked figure with no source
+    may not. A cash rate path of 5.20, 2.75 and 4.25, called judgement in the answer, had ended a mission partial. Whether the
+    reasoning is sound, and whether a published fact was passed off as judgement, is for the judge that reads the answer. Another
+    body's judgement ("the Board's judgement") is a claim about a source, so it does not count."""
+    seen: set[str] = set()
+    own: set[str] = set()
+    table_marked = in_table = False
+    for unit in sentences(answer or ""):
+        marked = bool(_JUDGED.search(unit)) and not _OTHERS_JUDGEMENT.search(unit)
+        if unit.lstrip().startswith("|"):          # a table whose heading row says judgement marks its rows
+            table_marked = table_marked if in_table else marked
+            marked, in_table = marked or table_marked, True
+        else:
+            in_table = False
+        for token, _, _ in _figures_in_context(unit):
+            if marked and token not in seen:
+                own.add(token)
+            seen.add(token)
+    return own
+
+
 def unverified(answer: str, history: list, goal: str, today: str | None = None) -> list[str]:
     """Figures in the answer that no number in the evidence or the goal supports. Empty means grounded. ``today`` is the
     run's stored date (YYYY-MM-DD), when known."""
@@ -697,7 +727,10 @@ def unverified(answer: str, history: list, goal: str, today: str | None = None) 
     base_case = _base_case_probabilities(history)
     shifts = _scenario_shifts(history)
     band_edges = _band_edges(evidence_text(history, goal))
+    own = judged_figures(answer)
     for token, approximate, word in _figures_in_context(answer):
+        if token in own:
+            continue
         if _YEAR.fullmatch(token):
             continue                  # a bare year such as 2026 names a period; a forecast period is not in the evidence
         value, decimals, pct = _parse(token)

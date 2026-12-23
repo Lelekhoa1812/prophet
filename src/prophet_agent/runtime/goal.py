@@ -782,6 +782,15 @@ def _evidence_block(history: list[dict], memo: Memo) -> str:
     return "\n\n".join(parts)
 
 
+def _without_own_words(history: list[dict]) -> list[dict]:
+    """The history without what the lead wrote as an answer and what was said of it: an answer is not evidence for itself.
+
+    Sydney rents (2026-12-23): "vacancy 6.8%" stood in no result, only in the lead's own finish, and the claim check, given that
+    finish among its passages, called the figure supported. Places are kept, because the memory counts entries."""
+    return [{"kind": h.get("kind"), "note": "the lead's own draft or a verdict on it: left out, it is not evidence"}
+            if h.get("kind") in ("finish", "evaluation", "blocked") else h for h in history]
+
+
 # A new question is the same question as an earlier one when its header matches or its wording is nearly identical. Two
 # questions about one decision are one decision: the second is dropped and the earlier answer stands.
 SAME_QUESTION_RATIO = 0.75
@@ -2300,7 +2309,7 @@ def _judge_finish(ctx: Ctx, brain: Any, goal: str, judged: list[dict], memo: Mem
     Its findings are advice for the judge and never a verdict. Called inside the evaluator's own stored step, so a replay
     returns the stored verdict and the checker is not asked again."""
     if answer and claim_check.enabled():
-        block = claim_check.findings_block(claim_check.run(ctx, brain, key, goal, answer, _evidence_block(judged, memo)))
+        block = claim_check.findings_block(claim_check.run(ctx, brain, key, goal, answer, _evidence_block(_without_own_words(judged), memo)))
         if block:
             judge_context = block + ("\n\n" + judge_context if judge_context else "")
     return brain.decide(_eval_messages(goal, judged, memo, judge_context, bool(depth)), eval_schema, "eval")
