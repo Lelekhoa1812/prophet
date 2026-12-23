@@ -295,7 +295,7 @@ function FileRow({ runId, file, onPreview }: { runId: string; file: ArtifactFile
         <kind.Icon aria-hidden="true" className="size-6 shrink-0 text-sand-1" />
         <span className="grid min-w-0 flex-1">
           <span className="truncate text-base text-sand-0">{name}</span>
-          <span className="text-caption text-sand-2">
+          <span className="text-caption text-sand-2 [overflow-wrap:anywhere]">
             {kind.label} · {ext.toUpperCase()} · {formatBytes(file.bytes)}
             {file.sha256 && (
               <>
@@ -610,7 +610,7 @@ export function Results({ runs }: { runs: ArtifactRun[] }) {
             ))}
             <div className="grid gap-2">
               <h3 className="text-lg font-bold text-sand-0">Files</h3>
-              <ul className="grid gap-2 sm:grid-cols-2">
+              <ul className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))]">
                 {run.files.map((f) => (
                   <FileRow key={f.path} runId={run.run_id} file={f} onPreview={openPanel} />
                 ))}
