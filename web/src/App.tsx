@@ -199,6 +199,17 @@ export default function App() {
     refreshList();
   }, [refreshList, selectedId, selectedNotebookId, mission?.status]);
 
+  // A sidebar row that says it is working is reloaded until it stops saying so: nothing else tells the list that a run
+  // in another notebook finished or was stopped.
+  const listWorking = [...notebooks, ...missions].some((r) => r.status && isWorking(r.status));
+  useEffect(() => {
+    if (!listWorking) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) refreshList();
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [listWorking, refreshList]);
+
   // Keep the address in step with what is open, so the link can be copied, bookmarked or reloaded.
   useEffect(() => {
     const want = pathFor(routeFor(selectedNotebookId, selectedId));

@@ -162,6 +162,10 @@ export function NotebookView({
     return () => window.removeEventListener("storage", onStorage);
   }, [queueKey]);
   const lastStatus = notebook?.turns[notebook.turns.length - 1]?.status ?? null;
+  // The sidebar shows this notebook's status too, so it is reloaded when the status changes.
+  useEffect(() => {
+    if (lastStatus !== null) onChanged();
+  }, [lastStatus, onChanged]);
   useEffect(() => {
     if (queued === null || lastStatus !== "completed" || sending) return;
     const text = queued;
