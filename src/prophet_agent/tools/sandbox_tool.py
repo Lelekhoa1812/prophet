@@ -178,6 +178,11 @@ def make_run(datasets: dict[str, Path] | None = None):
                "outputs": d["outputs"], "memory_limit_enforced": d["memory_limit_enforced"]}
         if not d["ok"] and "FileNotFoundError" in (d["stderr"] or ""):
             out["mounted_from"] = _mounted_sources(inputs)
+        # Live inflation run (2026-12-24): a cell looked for its carried file under /mnt/data, saw no files and was repeated
+        # until the run was written up. The path is another product's habit; say where the files are.
+        if FOREIGN_ROOT.search(code):
+            names = sorted(f"in/{k}" for k in {**inputs, **carried})
+            out["no_such_root"] = names[:LISTED_INPUTS]
         renamed = {f"in/{k}": f"{v.parent.parent.name}/out/{v.name}" for k, v in carried.items()
                    if k not in (f"carried/{v.name}", f"carried/{OUT_DIR}/{v.name}")}
         if renamed:
@@ -186,6 +191,8 @@ def make_run(datasets: dict[str, Path] | None = None):
     return _run
 
 
+FOREIGN_ROOT = re.compile(r"/mnt/data\b")
+LISTED_INPUTS = 20
 SHAPE_MAX_BYTES = 5_000_000   # a larger written file is named and sized, not read
 SHAPE_KEYS = 12               # how many top-level keys a written JSON file names
 
@@ -241,6 +248,10 @@ def observe(result: dict) -> dict:
         # run stopped as a stall. Say so, and say what to do instead of running the cell again.
         out["note"] = ("the cell printed nothing and wrote no file, so it gave you nothing to act on: print the figures the next "
                        "decision needs, or save them under out/, in the next cell")
+    if "no_such_root" in result:
+        here = ", ".join(result["no_such_root"]) or "none (this call mounted no file)"
+        out["note"] = (f"there is no /mnt/data here: the program runs in its own folder. Files you can open, by these relative "
+                       f"paths: {here}. Write results under out/")
     shapes = {}
     for o in result["outputs"]:
         if str(o.get("path", "")).endswith(".json"):
