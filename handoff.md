@@ -1,6 +1,6 @@
 # Handoff: Prophet after the move to a model-led pipeline (2026-12-23)
 
-_Updated 2026-12-24 after the third round. Replaces the handoff of 2026-12-20 (`git show 59596692:handoff.md`)._
+_Updated 2026-12-24 after the fourth round. Replaces the handoff of 2026-12-20 (`git show 59596692:handoff.md`)._
 
 **Start here:** the pipeline now lets the model plan and the judge weigh, and code blocks only on facts it can prove. Read
 `docs/prophet/ARCHITECTURE.md` section 13 first. It holds the owner's decisions of 2026-12-22 and what was measured.
@@ -95,6 +95,16 @@ _Updated 2026-12-24 after the third round. Replaces the handoff of 2026-12-20 (`
 - Full check: 6,274 Python tests passed, console tests passed, 345 archived missions re-checked (check set `31b8011c56b8`), pass^k
   re-score unchanged at 10, 8, 9 and 8 of 10.
 
+**Fourth round (2026-12-24)**
+- A lead whose research plan rests on outside factors, and that finishes with no impact map, is told once and may finish again
+  at once (`goal.MAP_REMINDER`). Nothing blocks.
+- A sandbox cell that looks under `/mnt/data` is told there is no such folder and which files are mounted. This was the cause of
+  the earlier inflation stall; the fourth-round inflation run used that path twice and did not stall on it.
+- `simulate_season`'s description leads with league title and relegation chances, and `forecast_procedure` sends a league
+  question to `league_season`.
+- Full check: 6,278 Python tests passed, console tests passed, 345 archived missions re-checked (check set `b5644267b2d4`), pass^k
+  re-score unchanged at 10, 8, 9 and 8 of 10.
+
 ## 3. Measured results
 - **Sixteen goals, old against new, one run each.** The old pipeline completed 1 of 16. The new one completed 12; four ended partial
   (electric car share, tennis, Bitcoin, gold), each held back for figures or evidence it could not show.
@@ -140,11 +150,13 @@ _Updated 2026-12-24 after the third round. Replaces the handoff of 2026-12-20 (`
 - Prompts and schemas change what the 550B does in ways tests do not show. Replay a stored step against the live model before and after.
 
 ## 6. Open
-- **No impact map on some runs.** Of four live runs on 2026-12-24, only the Premier League run recorded one (65 factors). Rents and
-  student caps completed without calling `driver_map`, although the prompt asks for it and the stalled lead's last turn repeats it.
-- **The inflation goal still ends partial:** its lead repeated a sandbox cell again after its last turn.
-- **The league run did not simulate the season.** It answered from bookmaker odds, so no match forecasts were recorded live. The
-  record and scoring were checked on real league files by calling the simulator directly.
+- **Runs still stall or run long.** Of three live runs on 2026-12-24 (fourth round), rents and the Premier League ended partial
+  after a repeated step, and inflation was cancelled after three hours (6,300 steps, 71 sub-agents).
+  - Rents: the lead re-read sub-agent reports with `agent_messages` 13 times; it seems to lose them from its view.
+  - League: the lead now reads `league_season`, then repeated a file-reading cell and never ran `simulate_season`, so no match
+    forecasts have been recorded by a live run.
+- **The impact map reminder has not fired live.** No run of the fourth round reached a normal finish without stalling first.
+- **Sub-agent count:** the inflation run started 71, although an earlier run was refused above 24. Unchecked.
 - **Scorecard:** still very few scored steps. A series spliced from several downloads cannot be matched to one source. Season-end
   chances (title, top four, relegation) are not scored, only match chances.
 - **Judge on public debt:** on an earlier run it met an answer with no driver analysis twice, although its instructions say a missing

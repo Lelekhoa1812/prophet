@@ -68,3 +68,4 @@ Where a number could be tested against its cited source, it was absent in all 20
 - The journals are in `.goal-loop/passk.jsonl` and `.goal-loop/passk-failures.jsonl`, which are not committed.
 
 2026-12-24, check set `31b8011c56b8` (a stalled lead's last turn, checker v3): re-scored from copies, unchanged at 10, 8, 9 and 8 clean of 10 (EPL, GOLD, SPX, AURATE).
+2026-12-24, check set `b5644267b2d4` (impact map reminder): re-scored from copies, unchanged at 10, 8, 9 and 8 clean of 10.
