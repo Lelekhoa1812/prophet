@@ -674,7 +674,7 @@ SIMULATE_SEASON_SPEC = {
     "name": "simulate_season",
     "title": "Season simulation",
     "activity": "Simulating the rest of the season",
-    "description": "Fit a sports model on a results file and simulate the rest of the season many times. sport football "
+    "description": "Title and relegation chances for a league, simulated from match results. sport football "
                    "(default): Dixon-Coles Poisson goals with time decay and a low-score correction; the table uses points "
                    "and the usual tie-breaks. sport win_loss (no draws, for example basketball): a score-margin model. Give "
                    "results as a mission CSV (date, home, away, home_goals, away_goals, optional group) or openfootball "

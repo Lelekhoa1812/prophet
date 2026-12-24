@@ -5,6 +5,9 @@ aliases: forecast-procedure
 
 # Forecasting a series, end to end
 
+**A league or season is not a series.** For who wins a league, who goes down or how many points a club gets, read `league_season`
+instead: simulate_season works the chances out from match results, and bookmaker odds are then a check on it, not the answer.
+
 The order below is a good default. Skip what this series does not need, go back when a step surprises you, and say what you skipped.
 
 1. **Frame.** Which decision, which unit, which horizon in the series' own steps, and which error costs more. For trading days, one month is 21 steps and calendar days times 5/7. Count from today: when the data end earlier, cover the gap as well.
