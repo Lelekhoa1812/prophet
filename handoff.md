@@ -1,6 +1,6 @@
 # Handoff: Prophet after the move to a model-led pipeline (2026-12-23)
 
-_Replaces the handoff of 2026-12-20 (`git show 59596692:handoff.md`)._
+_Updated 2026-12-24 after the third round. Replaces the handoff of 2026-12-20 (`git show 59596692:handoff.md`)._
 
 **Start here:** the pipeline now lets the model plan and the judge weigh, and code blocks only on facts it can prove. Read
 `docs/prophet/ARCHITECTURE.md` section 13 first. It holds the owner's decisions of 2026-12-22 and what was measured.
@@ -83,6 +83,18 @@ _Replaces the handoff of 2026-12-20 (`git show 59596692:handoff.md`)._
 - **Checked on the merged commit:** 6,262 Python tests, 269 console tests and all 345 archived missions passed (check set `0b75486ae110`;
   six intended verdict changes were reviewed first).
 
+**Third round (2026-12-24)**
+- A lead that stalls gets one last turn to record its impact map and finish (`goal.LAST_TURN`). Of the live runs, students went
+  from partial to completed after it; inflation did not.
+- Checker `v3` is shown the words around each figure of the answer in the evidence and names an unrelated match. A planted
+  unrelated "100,000" was flagged 3 of 3 times (v2: 0 of 3). It is advice to the judge and blocks nothing.
+- Factor names show as written; a forecast's move is said as a difference, not a relative change; `web_fetch` sent queries and no
+  address now names `web_research`.
+- A league simulation's chances for its next 30 matches are recorded (`runtime/outcome_record.py`) and scored with the Brier
+  score against the usual home/draw/away rates, in Settings under Track record.
+- Full check: 6,274 Python tests passed, console tests passed, 345 archived missions re-checked (check set `31b8011c56b8`), pass^k
+  re-score unchanged at 10, 8, 9 and 8 of 10.
+
 ## 3. Measured results
 - **Sixteen goals, old against new, one run each.** The old pipeline completed 1 of 16. The new one completed 12; four ended partial
   (electric car share, tennis, Bitcoin, gold), each held back for figures or evidence it could not show.
@@ -128,19 +140,15 @@ _Replaces the handoff of 2026-12-20 (`git show 59596692:handoff.md`)._
 - Prompts and schemas change what the 550B does in ways tests do not show. Replay a stored step against the live model before and after.
 
 ## 6. Open
-- **Repeated steps end runs early.** Three of the four live goals of the second audit stopped this way. Free search returning off-topic
-  pages drove one; the lead re-reading lane messages drove another. Not changed: the stop itself was right each time.
-- **A stalled run usually has no impact map**, because the map is recorded just before finishing.
-- **Minor console wording:** impact map factor names are lower-case slugs ("rba monetary policy"), and the chart summary gives a
-  relative change for a series that is itself a percentage ("3.78 to 3.59 (-5.1%)").
-- **Planner arguments:** empty `url` and `query` values were sent several times in one run; the tools refuse them and the run continues.
-- **Scorecard:** two steps scored so far (gold, Australian unemployment), both worse than "no change"; far too few to judge. The 1,164 rows from
-  before this round carry no source, so only the five panel readers score them. Premier League forecasts are not recorded, and probabilities
-  get no Brier score. A series spliced from several downloads cannot be matched to one source.
+- **No impact map on some runs.** Of four live runs on 2026-12-24, only the Premier League run recorded one (65 factors). Rents and
+  student caps completed without calling `driver_map`, although the prompt asks for it and the stalled lead's last turn repeats it.
+- **The inflation goal still ends partial:** its lead repeated a sandbox cell again after its last turn.
+- **The league run did not simulate the season.** It answered from bookmaker odds, so no match forecasts were recorded live. The
+  record and scoring were checked on real league files by calling the simulator directly.
+- **Scorecard:** still very few scored steps. A series spliced from several downloads cannot be matched to one source. Season-end
+  chances (title, top four, relegation) are not scored, only match chances.
 - **Judge on public debt:** on an earlier run it met an answer with no driver analysis twice, although its instructions say a missing
   source does not excuse that. Not seen on the rerun; not changed.
-- **Figure check:** a number counts as supported when it appears anywhere in the research, so "100,000" passed because an unrelated
-  programme carries that name.
 - **Reader's review** stays on trial: keep it only while blind reviews show no loss.
 - **Owner decisions of 2026-12-23:** local `main` updated, so the panel loop moves to this code at its next round; the paid search cap
   stays 400 a day, shared by the loop and the owner's missions (about 2,560 Tavily searches were left that month); an OpenAlex key is
