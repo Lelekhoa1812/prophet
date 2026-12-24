@@ -6072,6 +6072,8 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
             # Every delivered forecast is recorded, not only the panel's topics, with the source it can be scored against.
             from prophet_agent.runtime import track_record
             track_record.record_mission(history, mission_id=ctx.mission_id, today=_today, target=_tk)
+            from prophet_agent.runtime import outcome_record
+            outcome_record.record(history, _today)
         except Exception:                 # noqa: BLE001 - the record is a side effect, never a reason to lose an answer
             pass
         if isinstance(result.get("answer"), str) and result["answer"].strip():

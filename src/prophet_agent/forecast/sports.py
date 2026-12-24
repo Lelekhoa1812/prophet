@@ -994,6 +994,9 @@ def adjustment_offsets(rem: list[Match], adjustments: list[dict]) -> tuple[np.nd
     return off_h, off_a, lines
 
 
+NEXT_MATCHES = 30       # upcoming matches whose probabilities are reported, so they can be scored once played
+
+
 def _football_season(played: list[Match], rem: list[Match], teams: list[str], *, n_sims: int, seed: int,
                      points, half_life_days, prior_sd, interest: list[str], relegation_places: int, top_places: int,
                      fit_extra: list[Match] = (), xg_weight: float = 0.0, market_weight: float = 0.0,
@@ -1037,7 +1040,18 @@ def _football_season(played: list[Match], rem: list[Match], teams: list[str], *,
                 "relegation_places": relegation_places, "n_sims": n_sims, "seed": seed,
                 "xg_weight": xg_weight, "market_weight": market_weight,
                 "signals": {**model.signals, "history_matches": len(fit_extra)}, "adjustments": adj_lines}
+    upcoming = []
+    for j, m in sorted(enumerate(rem), key=lambda x: (str(x[1].date or "9"), x[1].home)):
+        if not m.date or len(upcoming) == NEXT_MATCHES:
+            continue
+        lam, mu = model.rates(m.home, m.away)
+        p = outcome_probs(score_grid(lam * float(np.exp(off_h[j])), mu * float(np.exp(off_a[j])), model.rho))
+        upcoming.append({"date": str(m.date)[:10], "home": m.home, "away": m.away, "p": [round(v / sum(p), 4) for v in p]})
+    pool = [m for m in list(fit_extra) + list(played) if m.played]
+    base_rates = [round(sum(f(m.home_goals, m.away_goals) for m in pool) / len(pool), 4)
+                  for f in (lambda h, a: h > a, lambda h, a: h == a, lambda h, a: h < a)] if pool else None
     return {"totals": total, "prob": prob, "values": values, "ratings": ratings, "settings": settings,
+            "next_matches": upcoming, "base_rates": base_rates,
             "standing": standings(played, points), "groups": None, "metric": "points",
             "finishing": finishing_gaps(played)}
 
@@ -1475,6 +1489,7 @@ def simulate_season(matches: list[Match], fixtures: list[Match] | None = None, *
             "settings": settings, "ratings": core["ratings"], "standings": core["standing"],
             "teams": team_rows, "points_paths": paths, "backtest": bt, "notes": notes,
             **({"finishing": core["finishing"]} if core.get("finishing") else {}),
+            **({"next_matches": core["next_matches"], "base_rates": core["base_rates"]} if core.get("next_matches") else {}),
             "reading": ("Each team's range is its own; do not add ranges across teams. Probabilities and paths are simulated "
                         f"from fitted ratings ({FIGURE_LABEL}), not observed results.")}
 

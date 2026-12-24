@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BUCKETS, aheadWords, fetchScorecard, skillWords, type Scorecard } from "../lib/scorecard";
+import { BUCKETS, aheadWords, fetchScorecard, matchLine, skillWords, type Scorecard } from "../lib/scorecard";
 
 // Prophet's own record: every delivered forecast is scored once the real figure is published, against a plain "no change from
 // the last known figure" guess. Measured from files on this computer; loaded when the section opens. Forecasts of the same
@@ -22,6 +22,15 @@ export function TrackRecordSection() {
   if (!data) return <p className="text-caption text-sand-1">Loading the track record…</p>;
   const name = (t: string) => data.names[t] ?? t;
   const total = Object.values(data.recorded).reduce((n, v) => n + v, 0);
+  const matches = Object.entries(data.outcomes ?? {});
+  const matchList = matches.length > 0 && (
+    <ul className="list-disc pl-5">
+      {matches.map(([league, m]) => (
+        <li key={league}>{matchLine(league, m)}</li>
+      ))}
+    </ul>
+  );
+  if (total === 0 && matches.length > 0) return <div className="text-caption text-sand-1">{matchList}</div>;
   if (total === 0) return <p className="text-caption text-sand-1">No forecast has been recorded yet.</p>;
   const targets = Object.keys(data.targets).sort((a, b) => name(a).localeCompare(name(b)));
   const rows = targets.flatMap((t) =>
@@ -76,6 +85,7 @@ export function TrackRecordSection() {
           </div>
         </>
       )}
+      {matchList}
       {data.scored_at && pending > 0 && <p>{plural(pending, "forecast figure is", "forecast figures are")} waiting for the real one to be published.</p>}
       {excluded > 0 && (
         <p>{plural(excluded, "figure was", "figures were")} already published when the forecast was made, so {excluded === 1 ? "it is" : "they are"} not scored.</p>

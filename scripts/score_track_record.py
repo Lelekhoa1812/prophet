@@ -13,12 +13,13 @@ import json
 import sys
 
 from prophet_agent.runtime import scorecard, track_record
-from prophet_agent.runtime import scorecard_sources
+from prophet_agent.runtime import outcome_record, scorecard_sources
 
 
 def main() -> int:
     obs, failed = scorecard_sources.observed()
-    doc = scorecard.run(obs, failed, legacy_path=track_record.SCORES)
+    outcomes = outcome_record.score(outcome_record.read(), scorecard_sources._get)
+    doc = scorecard.run(obs, failed, legacy_path=track_record.SCORES, outcomes=outcomes)
     print(json.dumps(doc, indent=1, sort_keys=True))
     return 0
 

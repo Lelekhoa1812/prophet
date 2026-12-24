@@ -208,7 +208,7 @@ def _counts(records: list[dict]) -> tuple[dict[str, int], dict[str, str], dict[s
 
 def run(observed: Mapping[str, Mapping[str, float]], failed: Mapping[str, str], *, record_path: Path | None = None,
         first_path: Path | None = None, out_path: Path | None = None, legacy_path: Path | None = None,
-        now: str | None = None) -> dict[str, Any]:
+        now: str | None = None, outcomes: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Update the first-published store, score the record and write the scorecard. ``legacy_path`` also writes the older
     scores file that /api/track-record reads; it is left out when None. Paths default to the live folder: tests pass their own."""
     now = now or dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
@@ -225,7 +225,7 @@ def run(observed: Mapping[str, Mapping[str, float]], failed: Mapping[str, str], 
     # that the scorer does not read its source yet. Nothing is guessed.
     not_scorable = {t: {"recorded": n, "reason": reasons.get(t) or failed.get(t) or "the scorer does not read this source yet"}
                     for t, n in recorded.items() if t not in observed}
-    doc = {"targets": scored["targets"], "names": names, "min_target_months": MIN_TARGET_MONTHS, "recorded": recorded,
+    doc = {"outcomes": dict(outcomes or {}), "targets": scored["targets"], "names": names, "min_target_months": MIN_TARGET_MONTHS, "recorded": recorded,
            "not_scorable": not_scorable, "unscored_sources": dict(failed),
            "observed_to": {k: max(v) for k, v in observed.items() if v},
            "revisions": _load(first_path or FIRST_PUBLISHED, {"revisions": []}).get("revisions", [])[-50:],
@@ -244,6 +244,11 @@ def summary(path: Path | None = None, record_path: Path | None = None) -> dict[s
     doc = _load(path or SCORECARD, None)
     if doc is None:
         recorded, _, names = _counts(tr._read(record_path or tr.PATH))
-        return {"scored": False, "targets": {}, "names": names, "min_target_months": MIN_TARGET_MONTHS, "recorded": recorded, "not_scorable": {},
+        from prophet_agent.runtime import outcome_record
+        pending: dict[str, dict] = {}
+        for r in outcome_record.read():
+            t = pending.setdefault(r["league"], {"scored": 0, "pending": 0, "brier": None, "base_brier": None})
+            t["pending"] += 1
+        return {"scored": False, "outcomes": pending, "targets": {}, "names": names, "min_target_months": MIN_TARGET_MONTHS, "recorded": recorded, "not_scorable": {},
                 "unscored_sources": {}, "observed_to": {}, "revisions": [], "scored_at": None}
-    return {"scored": True, "names": {}, **doc}
+    return {"scored": True, "names": {}, "outcomes": {}, **doc}

@@ -34,8 +34,11 @@ export type RefreshState = {
   last_error: string | null;
 };
 
+export type MatchScore = { scored: number; pending: number; brier: number | null; base_brier: number | null };
+
 export type Scorecard = {
   scored: boolean;
+  outcomes?: Record<string, MatchScore>;
   targets: Record<string, ScoreTarget>;
   names: Record<string, string>;
   min_target_months: number;
@@ -77,4 +80,22 @@ export function skillWords(skill: number | null, verdict = "scored"): string {
   if (verdict === "too few to judge") return "Too few to judge";
   if (skill === null) return "Nothing to compare with";
   return skill >= 0 ? `${Math.round(skill * 100)}% better` : `${Math.round(-skill * 100)}% worse`;
+}
+
+const LEAGUES: Record<string, string> = {
+  E0: "Premier League", E1: "Championship", SP1: "La Liga", D1: "Bundesliga", I1: "Serie A", F1: "Ligue 1",
+  SC0: "Scottish Premiership", N1: "Eredivisie",
+};
+
+// One league's match forecasts in a sentence. The Brier score is the squared miss of the three chances: 0 is perfect.
+export function matchLine(league: string, m: MatchScore): string {
+  const name = LEAGUES[league] ?? league;
+  const waiting = m.pending ? `${m.pending.toLocaleString()} still to be played` : "";
+  if (!m.scored || m.brier === null || m.base_brier === null) return `${name}: ${waiting || "nothing to score yet"}.`;
+  const better = m.brier < m.base_brier ? "better than" : m.brier > m.base_brier ? "worse than" : "level with";
+  return (
+    `${name}: ${m.scored.toLocaleString()} ${m.scored === 1 ? "match" : "matches"} scored, Brier score ${m.brier.toFixed(3)}, ` +
+    `${better} the usual home/draw/away rates (${m.base_brier.toFixed(3)}; lower is better)` +
+    `${waiting ? `; ${waiting}` : ""}.`
+  );
 }

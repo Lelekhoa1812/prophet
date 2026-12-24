@@ -335,7 +335,7 @@ starting a mission or a notebook turn.
 | Call | What it does |
 |---|---|
 | `GET /api/missions/{id}/impact-map` | The factors the run recorded: route to the outcome, direction, size, basis, confidence and source, with any measure given two values. `empty: true` when none were recorded |
-| `GET /api/scorecard` | Past forecasts scored against the published figures and a "no change" guess, as the daily refresh last wrote them, with the state of that refresh |
+| `GET /api/scorecard` | Past forecasts scored against the published figures and a "no change" guess, as the daily refresh last wrote them, with the state of that refresh. `outcomes` holds, per league, the match forecasts from season simulations: matches scored and still to play, their mean Brier score and that of the league's usual home/draw/away rates |
 | `GET /api/forecast-watches` | Each watched forecast: `waiting`, `inside`, `outside` or `unavailable`, with a message and the next date |
 | `POST /api/forecast-watches` `{"mission_id", "step"}` | Watch a stored forecast (`step` from `GET /api/missions/{id}/forecasts`). Watching it again returns the same watch |
 | `DELETE /api/forecast-watches/{watch_id}` | Stop watching |

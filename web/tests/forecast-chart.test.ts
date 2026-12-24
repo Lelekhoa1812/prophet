@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { matchLine } from "../src/lib/scorecard.ts";
 import assert from "node:assert/strict";
 import { bandLabel, bandSource, chartAltText, chartLayout, forecastReading, textWidth } from "../src/lib/forecastChart.ts";
 
@@ -81,4 +82,12 @@ test("a chart with a forecast is described by its numbers, not only by its file 
 
 test("a chart without forecast data gets a readable name, not a raw file name", () => {
   assert.equal(chartAltText("sales-by-region.png", null, fmt), "Chart: sales by region");
+});
+
+test("match forecasts are read as a sentence against the usual rates", () => {
+  assert.equal(matchLine("E0", { scored: 0, pending: 3, brier: null, base_brier: null }), "Premier League: 3 still to be played.");
+  assert.equal(
+    matchLine("E0", { scored: 1, pending: 0, brier: 0.245, base_brier: 0.455 }),
+    "Premier League: 1 match scored, Brier score 0.245, better than the usual home/draw/away rates (0.455; lower is better).",
+  );
 });

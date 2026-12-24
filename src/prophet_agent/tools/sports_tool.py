@@ -602,7 +602,8 @@ def observe_simulate(result: dict, teams_of_interest: list | None = None) -> dic
         named = list(paths_all)
     shown = [r for r in rows if r.get("team") in named] if named else []
     shown = shown or rows[:VIEW_TEAMS]
-    out = {k: v for k, v in result.items() if k not in ("standings", "ratings", "points_paths", "teams", "backtest")}
+    out = {k: v for k, v in result.items() if k not in ("standings", "ratings", "points_paths", "teams", "backtest",
+                                                        "next_matches", "base_rates")}
     if isinstance(result.get("settings"), dict):    # the fields an answer cites; the rest stay in the full result
         out["settings"] = {k: v for k, v in result["settings"].items()
                            if k in ("model", "n_played", "n_remaining", "n_sims", "points_rule", "games_per_team",

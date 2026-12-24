@@ -18,6 +18,7 @@ from typing import Any, Callable
 
 from prophet_agent.config import DATA
 from prophet_agent.runtime import scorecard, scorecard_sources, track_record
+from prophet_agent.runtime import outcome_record
 
 ENV = "PROPHET_SCORECARD_REFRESH"
 DAY_S = 86400.0
@@ -76,9 +77,13 @@ class Refresher:
 
     def __init__(self, observe: Callable[[float], tuple[dict, dict]] | None = None, *, state_path: Path | None = None,
                  clock: Callable[[], float] = time.time, time_limit_s: float = TIME_LIMIT_S,
-                 scorecard_kw: dict[str, Any] | None = None) -> None:
+                 scorecard_kw: dict[str, Any] | None = None,
+                 outcomes: Callable[[float], dict] | None = None) -> None:
         # The default reads the five bespoke series and every recorded open-data source, oldest-checked first.
         self.observe = observe or (lambda deadline: scorecard_sources.observe_all(deadline, clock))
+        # Match forecasts are read again only by the default refresher: a caller with its own observe passes its own too.
+        self.outcomes = outcomes or (lambda deadline: {} if observe else
+                                     outcome_record.score(outcome_record.read(), scorecard_sources._get, deadline, clock))
         self.state_path = state_path or STATE
         self.clock = clock
         self.time_limit_s = time_limit_s
@@ -93,7 +98,8 @@ class Refresher:
         state = _load(self.state_path)
         try:
             observed, failed = self.observe(now + self.time_limit_s)
-            scorecard.run(observed, failed, now=_iso(self.clock()), **self.scorecard_kw)
+            outcomes = self.outcomes(now + self.time_limit_s)
+            scorecard.run(observed, failed, now=_iso(self.clock()), outcomes=outcomes, **self.scorecard_kw)
             ok = bool(observed)
             error = None if ok else "no source could be read: " + "; ".join(f"{k}: {v}" for k, v in failed.items())[:300]
         except Exception as exc:       # noqa: BLE001 - the refresh is a side effect: its failure is recorded, never raised
