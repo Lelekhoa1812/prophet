@@ -22,6 +22,7 @@ export interface ImpactOverlap {
 
 export interface ImpactFactor {
   family: string;
+  name?: string;
   kind: string;
   signal: string;
   direction: string;
@@ -118,8 +119,8 @@ export function overlapLine(overlaps: ImpactOverlap[]): string {
   return overlaps.map((o) => (o.known ? o.family.replace(/_/g, " ") : `${o.family.replace(/_/g, " ")} (names no factor)`)).join(", ");
 }
 
-export function factorName(f: Pick<ImpactFactor, "family">): string {
-  return f.family.replace(/_/g, " ");
+export function factorName(f: Pick<ImpactFactor, "family" | "name">): string {
+  return f.name || f.family.replace(/_/g, " ");
 }
 
 /** The counts as one line, for the heading of the map. */

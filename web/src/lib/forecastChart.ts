@@ -55,8 +55,9 @@ export function forecastReading(point: number[], q10: number[], q90: number[], c
   const first = point[0];
   const last = point[n - 1];
   if (n === 1) return `The forecast is ${fmt(first)}. The ${band} is ${fmt(q10[0])} to ${fmt(q90[0])}.`;
-  const change = first !== 0 ? ((last - first) / Math.abs(first)) * 100 : null;
-  const moved = change !== null ? ` (${change >= 0 ? "+" : ""}${change.toFixed(1)}%)` : "";
+  // The difference, not a relative change: "-5.1%" of an inflation rate read as a fall in prices (live, 2026-12-24).
+  const change = last - first;
+  const moved = change === 0 ? "" : ` (${change > 0 ? "up" : "down"} ${fmt(Math.abs(change))})`;
   return (
     `The forecast moves from ${fmt(first)} to ${fmt(last)} over ${n} periods${moved}. ` +
     `By the end, the ${band} is ${fmt(q10[n - 1])} to ${fmt(q90[n - 1])}.`

@@ -441,7 +441,9 @@ def web_fetch_tool(args: Any, _key: str) -> dict:
     args = _allow(args, FETCH_ARGS)
     url = args.get("url")
     if not isinstance(url, str) or not url.strip():
-        raise ValueError("url must be a non-empty http or https string")
+        raise ValueError("url must be a non-empty http or https string" + ("" if not args.get("queries") else
+                         ": web_fetch reads one page. To search with queries, use web_research; to pick passages from a page, "
+                         "send its url with the queries"))
     queries = args.get("queries")
     if queries is not None:
         queries = _queries(queries, low=1, high=MAX_QUERIES)

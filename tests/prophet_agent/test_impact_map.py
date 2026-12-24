@@ -323,3 +323,11 @@ def test_figures_that_are_not_a_list_are_noted_and_none_recorded():
     notes = im.impact_problems([_finding()], [], "RBA cash rate 4.35")
     assert any("figures must be a list" in n for n in notes)
     assert ft._figures("RBA cash rate 4.35") == []
+
+
+def test_a_factor_keeps_the_name_it_was_given_for_display():
+    # Live map of 2026-12-24: "rba monetary policy". The stored key stays the slug; the name is shown as written.
+    row = im.impact_map_for([_sources(), _record([_finding(family="RBA monetary policy")])], GOAL)["factors"][0]
+    assert row["family"] == "rba_monetary_policy" and row["name"] == "RBA monetary policy"
+    row = im.impact_map_for([_sources(), _record([_finding(family="childcare_cost")])], GOAL)["factors"][0]
+    assert row["name"] == "childcare cost"

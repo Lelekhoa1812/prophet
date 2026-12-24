@@ -49,7 +49,7 @@ test("the reading names the model range, not a likely range, for an unchecked ba
   assert.equal(forecastReading([10], [8], [12], null, fmt), "The forecast is 10.00. The model range is 8.00 to 12.00.");
   assert.equal(
     forecastReading([10, 12], [8, 9], [12, 15], null, fmt),
-    "The forecast moves from 10.00 to 12.00 over 2 periods (+20.0%). By the end, the model range is 9.00 to 15.00.",
+    "The forecast moves from 10.00 to 12.00 over 2 periods (up 2.00). By the end, the model range is 9.00 to 15.00.",
   );
 });
 
@@ -75,7 +75,7 @@ test("before the width is measured the chart uses its design width", () => {
 test("a chart with a forecast is described by its numbers, not only by its file name", () => {
   assert.equal(
     chartAltText("forecast.png", { point: [10, 12], q10: [8, 9], q90: [12, 15], config: null }, fmt),
-    "Forecast chart. The forecast moves from 10.00 to 12.00 over 2 periods (+20.0%). By the end, the model range is 9.00 to 15.00.",
+    "Forecast chart. The forecast moves from 10.00 to 12.00 over 2 periods (up 2.00). By the end, the model range is 9.00 to 15.00.",
   );
 });
 

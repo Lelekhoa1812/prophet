@@ -102,7 +102,7 @@ def _factor_row(r: dict) -> list[str]:
         basis_cell += f"; source {ev}"
     route = "; ".join(f"({i}) {s}" for i, s in enumerate(r.get("route") or [], start=1)) or "not recorded"
     overlaps = ", ".join(o["family"] + ("" if o.get("known") else " (names no factor)") for o in r.get("overlaps") or []) or "none"
-    factor = str(r.get("family") or "").replace("_", " ") + (f" ({r['kind']})" if r.get("kind") else "")
+    factor = str(r.get("name") or r.get("family") or "").replace("_", " ") + (f" ({r['kind']})" if r.get("kind") else "")
     if r.get("in_conflict"):
         factor += " (figure conflict)"
     return [factor, route, str(r.get("direction_word") or "Unclear"), size_cell, basis_cell, overlaps]

@@ -101,7 +101,8 @@ def _findings(raw: Any, rejected: list | None = None) -> list[dict]:
 def _finding(i: int, f: Any) -> dict:
     if not isinstance(f, dict):
         raise ValueError(f"finding {i} must be an object {{family, signal, kind, direction, effect, evidence}}")
-    fam = re.sub(r"[\s-]+", "_", _text(f.get("family"), 60).lower().removeprefix("other:"))
+    written = re.sub(r"^other:\s*", "", _text(f.get("family"), 60), flags=re.I)
+    fam = re.sub(r"[\s-]+", "_", written.lower())
     if not fam:
         raise ValueError(f"finding {i}: family must name the factor in a few words (for example 'childcare cost')")
     kind = _text(f.get("kind"), 12).lower()
@@ -126,6 +127,8 @@ def _finding(i: int, f: Any) -> dict:
         raise ValueError(f"finding {i}: signal must say what was found (for example 'trimmed mean CPI 3.1% y/y, Q3')")
     rec = {"family": fam, "signal": signal, "kind": kind, "direction": direction,
            "effect": _text(f.get("effect"), 300), "evidence": evidence}
+    if written != written.lower():
+        rec["name"] = written.replace("_", " ")     # shown to the reader as written ("RBA monetary policy"); the key is the slug
     # Mission 19: the validity fields of a driver (size, timing, the evidence against it, what would change the view) are
     # kept when given; none is required, so a record without them is stored as before.
     for key in OPTIONAL_FIELDS:

@@ -148,7 +148,7 @@ _Replaces the handoff of 2026-12-20 (`git show 59596692:handoff.md`)._
   Later that day the owner put the panel loop on free search: its notebooks set `paid_search: false` (a notebook sharing setting),
   because one round had used 379 of the day's 400 paid searches.
 - **From the platform audit:** the arithmetic and claim check is new and lightly measured; on a live rents answer it checked two
-  items and left doubtful figures unflagged. The console does not page through a notebook's questions. `HIGH_RISK` still lets a
+  items and left doubtful figures unflagged. (The console gets every question with the notebook, so nothing is hidden there.) `HIGH_RISK` still lets a
   question skip `if_wrong`, and invented-data wording is still refused in question options. Cancelling a vLLM download does not stop
   it (the message now says so).
 - **Forecast quarter labels (corrected):** an earlier version of this note said the new code mislabelled the inflation quarters. It did not:
