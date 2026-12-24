@@ -66,3 +66,5 @@ Where a number could be tested against its cited source, it was absent in all 20
 - Ten rounds per key is a small sample. pass^10 = 0 is an honest reading of these rounds, not a precise rate.
 - The result was measured under `95dae32f0e3b` and re-verified under `029944f2a819`. Each later check-set change (for example the warnings added in 94b52184, ff163f84 and 5e317f0d) should be re-verified the same way before these figures are quoted for a newer tree.
 - The journals are in `.goal-loop/passk.jsonl` and `.goal-loop/passk-failures.jsonl`, which are not committed.
+
+2026-12-24, check set `31b8011c56b8` (a stalled lead's last turn, checker v3): re-scored from copies, unchanged at 10, 8, 9 and 8 clean of 10 (EPL, GOLD, SPX, AURATE).
