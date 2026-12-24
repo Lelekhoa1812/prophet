@@ -52,10 +52,10 @@ from . import grounding
 from .grounding import snap, snap_note, unverified
 from . import a2a, agents, carry
 from .agent_sessions import SessionConflict
-from . import lanes, names, research_plan
+from . import impact_map, lanes, names, research_plan
 from prophet_agent.research import driver_families
 from . import claims as claim_checks
-from . import claim_check
+from . import claim_check, impact_map
 from .questions import QUESTIONS_SCHEMA, expected_shape, repair_questions, validate_for_goal
 from .runner import READ_ONLY, UNCHARGED, ArgumentRejected, BudgetExceeded, Cancelled, Ctx, Paused, ReplayDiverged, Tool
 from .store import LeaseLost, OutcomeUnknown, canonical
@@ -3606,6 +3606,10 @@ LAST_TURN = True       # after the changes of strategy, a stalled lead gets one 
 LAST_TURN_NOTE = ("This is your last turn: the same step keeps coming back, so the run is about to be written up. Do not repeat "
                   "it. If the answer rests on outside factors and you have not recorded them, record them now with driver_map "
                   "(action record); then finish with your conclusion from what you have, naming what is missing.")
+MAP_REMINDER = True    # at finish, a lead whose plan rests on outside factors is told once that none are recorded
+# Live goals of 2026-12-24: three of four finished without an impact map. A reminder, not a check: it may finish again at once.
+MAP_NOTE = ("Before you finish: your plan says this question rests on outside factors, and none are recorded. If they matter to "
+            "the answer, record them with driver_map (action record), then finish. If they do not, finish now.")
 MAX_SUB_PIVOTS = 2     # pivots without progress between them before a sub-agent's report is written from what it has
 SUB_REPEAT_RUN = 2     # answered repeats with no new successful call between them that count as a sub-agent stall
 SUB_REJECTED_FINISHES = 2   # finishes of a sub-agent judged short before it hands back what it has, marked partial
@@ -5031,6 +5035,14 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 obs["conclusion"] = _conclusion(plan)
             if cfg.depth == 0 and (judged := _estimates(plan, history)):
                 obs["estimates"] = judged
+            # A stored run that was judged here is replayed as it was: its next step is the evaluation, not another plan.
+            if (MAP_REMINDER and cfg.depth == 0 and not spent and not cfg.finish_now and i + 1 < cfg.end
+                    and plan_of_record.get("outside_research") and "driver_map" in tools
+                    and not any(h.get("kind") == "map_reminder" for h in history)
+                    and (_stored_step_name(ctx) or "plan:").startswith("plan:")
+                    and impact_map.impact_map_for(history, goal)["empty"]):
+                history += [obs, {"kind": "map_reminder", "note": MAP_NOTE}]
+                continue
             if (cfg.depth == 0 and not spent and not cfg.finish_now and i + 1 < cfg.end
                     and _forecast_owed(plan_of_record, obs, history)):
                 history += [obs, {"kind": "forecast_owed", "note": FORECAST_OWED}]
@@ -5189,7 +5201,8 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             if (cfg.depth == 0 and not cfg.finish_now and not out_of_calls and i < cfg.end - 1
                     and _pivot(history, "stall", _stall_label(_stalled_on(history, cfg.stall_window) or [obs]))):
                 continue
-            if (LAST_TURN and cfg.depth == 0 and not cfg.finish_now and not out_of_calls and i < cfg.end - 1
+            if (LAST_TURN and cfg.depth == 0 and not cfg.finish_now
+                    and not (_stored_step_name(ctx) or "").startswith("evalstall:")     # an older stored run replays as it was and not out_of_calls and i < cfg.end - 1
                     and not any(h.get("kind") == "pivot" and h.get("why") == "last_turn" for h in history)):
                 history.append({"kind": "pivot", "why": "last_turn", "note": LAST_TURN_NOTE})
                 continue
