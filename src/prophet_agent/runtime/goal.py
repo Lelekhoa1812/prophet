@@ -3600,6 +3600,12 @@ SUB_PIVOT_NOTE = ("You sent a call you had already made, and it gave the same re
                   "with what it read listed under 'delivered'. Do not send it again. To read it, call read_observation with that "
                   "step number. Then either search other wording or another source for what is still missing, read one listed "
                   "page with web_fetch or find_in_page, or finish now with your report of what you found and what you could not.")
+LAST_TURN = True       # after the changes of strategy, a stalled lead gets one turn to record its impact map and finish
+# Live goals of 2026-12-23: three of four stopped on a repeated step, and none of those had recorded the map it records just
+# before finishing.
+LAST_TURN_NOTE = ("This is your last turn: the same step keeps coming back, so the run is about to be written up. Do not repeat "
+                  "it. If the answer rests on outside factors and you have not recorded them, record them now with driver_map "
+                  "(action record); then finish with your conclusion from what you have, naming what is missing.")
 MAX_SUB_PIVOTS = 2     # pivots without progress between them before a sub-agent's report is written from what it has
 SUB_REPEAT_RUN = 2     # answered repeats with no new successful call between them that count as a sub-agent stall
 SUB_REJECTED_FINISHES = 2   # finishes of a sub-agent judged short before it hands back what it has, marked partial
@@ -5182,6 +5188,10 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 continue
             if (cfg.depth == 0 and not cfg.finish_now and not out_of_calls and i < cfg.end - 1
                     and _pivot(history, "stall", _stall_label(_stalled_on(history, cfg.stall_window) or [obs]))):
+                continue
+            if (LAST_TURN and cfg.depth == 0 and not cfg.finish_now and not out_of_calls and i < cfg.end - 1
+                    and not any(h.get("kind") == "pivot" and h.get("why") == "last_turn" for h in history)):
+                history.append({"kind": "pivot", "why": "last_turn", "note": LAST_TURN_NOTE})
                 continue
             if (cfg.depth > 0 and not out_of_calls and i < cfg.end - 1
                     and _pivot(history, "stall", _stall_label(_stalled_on(history, cfg.stall_window) or [obs]), note=SUB_PIVOT_NOTE,

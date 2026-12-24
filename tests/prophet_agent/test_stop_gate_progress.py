@@ -91,7 +91,7 @@ def test_a_stall_pivots_before_it_stops_and_the_planner_sees_the_pivot(store):
     out = Runtime(store).run(mid, goal_program("list three facts about the RBA", tools, brain, GoalConfig(max_iterations=30)))
     assert out["status"] != "failed", out
     pivots = [h for h in out["result"]["evidence"] if h.get("kind") == "pivot"]
-    assert len(pivots) == g.MAX_PIVOTS and all(p["why"] == "stall" for p in pivots)
+    assert [p["why"] for p in pivots] == ["stall"] * g.MAX_PIVOTS + ["last_turn"]      # the last turn: 2026-12-24
     assert any("Change strategy" in text for text in brain.seen), "the pivot note reaches the planner"
     assert brain.asked.count("plan") < 30, "the run still stops once the pivots are spent"
 

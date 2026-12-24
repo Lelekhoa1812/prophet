@@ -23,6 +23,7 @@ def old_stop_gate(monkeypatch):
     from prophet_agent.runtime import goal
 
     monkeypatch.setattr(goal, "MAX_PIVOTS", 0)
+    monkeypatch.setattr(goal, "LAST_TURN", False)
     monkeypatch.setattr(goal, "PIVOT_AFTER_REJECTIONS", 99)
     monkeypatch.setattr(goal, "MAX_REJECTED_FINISHES", 3)
 
