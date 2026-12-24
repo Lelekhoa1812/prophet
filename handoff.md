@@ -150,6 +150,12 @@ _Updated 2026-12-24 after the fourth round. Replaces the handoff of 2026-12-20 (
 - Prompts and schemas change what the 550B does in ways tests do not show. Replay a stored step against the live model before and after.
 
 ## 6. Open
+- **Read this first: the main model was down on 2026-12-24.** `nemotron-3-ultra-550b` answered HTTP 404 on all six keys, and by the
+  usage record it served almost none of the calls after about 09:00; the 120B and a 30B fallback planned instead. The live runs of
+  rounds three and four ran in that window, so their stalls, missing impact maps and the unused simulator were almost certainly
+  observed on the fallback models, not the 550B. The panel loop shows the same: stalled missions went from 3 of 20 (code
+  `145e93c`) to 11 of 12 and 12 of 12 today. Rerun the live goals once the 550B answers
+  (`python -m prophet_agent.nim.probe models`) before judging or changing anything on their account.
 - **Runs still stall or run long.** Of three live runs on 2026-12-24 (fourth round), rents and the Premier League ended partial
   after a repeated step, and inflation was cancelled after three hours (6,300 steps, 71 sub-agents).
   - Rents: the lead re-read sub-agent reports with `agent_messages` 13 times; it seems to lose them from its view.
