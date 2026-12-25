@@ -28,6 +28,7 @@ import { useModalFocus } from "../lib/useModalFocus";
 import { WINDOWS } from "../lib/usage";
 import { cn, formatBytes } from "../lib/utils";
 import { BudgetEditor } from "./BudgetEditor";
+import { PriceRow } from "./PriceRow";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { LocalProviderPanel } from "./LocalProviderPanel";
 import { NotificationsSection } from "./NotificationsSection";
@@ -207,6 +208,12 @@ export function SettingsModal({ open, onClose, onDataChanged }: { open: boolean;
               </ErrorBoundary>
               <ErrorBoundary label="Data">
                 <DataSection view={view} onCleared={() => { void load(); onDataChanged(); }} />
+              </ErrorBoundary>
+              <ErrorBoundary label="Advanced">
+                <CollapsibleSection id="settings-advanced" title="Advanced"
+                  description="Model prices for the estimated cost shown in answers. Open this only when you want costs estimated. Prophet never looks prices up.">
+                  <AdvancedPrices view={view} />
+                </CollapsibleSection>
               </ErrorBoundary>
             </div>
           )}
@@ -845,6 +852,35 @@ function ModelsAndTimesFm({ view }: { view: SettingsView }) {
         <dd className="font-mono text-meta text-sand-1 [overflow-wrap:anywhere]">{view.timesfm.checkpoint}</dd>
       </dl>
     </Section>
+  );
+}
+
+// -- Advanced ---------------------------------------------------------------------------------------------------------
+
+// The owner's price per model, for the estimate in answers. Lives under Advanced, collapsed by default.
+function AdvancedPrices({ view }: { view: SettingsView }) {
+  const selectId = useId();
+  const models = view.llm.providers.flatMap((p) => p.models.map((m) => ({ id: m.id, label: `${m.label} (${p.label})` })));
+  const [picked, setPicked] = useState<string | null>(null);
+  const current = models.find((m) => m.id === picked) ?? models[0] ?? null;
+  if (!current) return <p className="text-caption text-sand-1">No models are set up yet.</p>;
+  return (
+    <div className="grid gap-3">
+      <label htmlFor={selectId} className="grid gap-1 text-micro text-sand-2">
+        Model
+        <select
+          id={selectId}
+          value={current.id}
+          onChange={(e) => setPicked(e.target.value)}
+          className="h-11 min-w-0 rounded-lg border border-sand-2/40 bg-night-2 px-3 text-base text-sand-0 focus:border-ember focus:outline-none"
+        >
+          {models.map((m, i) => (
+            <option key={`${i}:${m.id}`} value={m.id}>{m.label}</option>
+          ))}
+        </select>
+      </label>
+      <PriceRow modelId={current.id} modelLabel={current.label} />
+    </div>
   );
 }
 
