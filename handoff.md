@@ -149,6 +149,13 @@ _Updated 2026-12-24 after the fourth round. Replaces the handoff of 2026-12-20 (
 - `corpus_check` prints warnings between its lines. Filter them before reading the list of changes.
 - Prompts and schemas change what the 550B does in ways tests do not show. Replay a stored step against the live model before and after.
 
+## 6a. Round five (2026-12-25): live reruns on the 120B fallback
+- The 550B still returned 404 on all six keys. Three goals ran on `nvidia/nemotron-3.5-super-vl-120b-a12b` with the round-four code (commit `28339100` and earlier). Answers and impact maps: `data/evidence/round5-live/`.
+- Rents: completed, verified, 17 impact factors. The impact-map reminder fired once and the lead then recorded its map. The first live proof of that path.
+- Inflation (UK CPI): partial. Stalled at step 72 on a sandbox cell that printed a pandas Series, the same kind of repeated cell as round three. 32 factors recorded. Not fixed.
+- Premier League: partial. Stalled at step 73 re-reading sub-agent reports. No impact map, and the simulator was not run. Not fixed.
+- Conclusion: the reminder works; the two stalls are unchanged. Both must be rerun on the 550B before any further change is judged.
+
 ## 6. Open
 - **Read this first: the main model was down on 2026-12-24.** `nemotron-3-ultra-550b` answered HTTP 404 on all six keys, and by the
   usage record it served almost none of the calls after about 09:00; the 120B and a 30B fallback planned instead. The live runs of
