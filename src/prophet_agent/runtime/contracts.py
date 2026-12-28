@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from prophet_agent.forecast.timesfm import nonnegative_domain
+from prophet_agent.forecast.rolling import MIN_HISTORY
 from prophet_agent.runtime import grounding
 from prophet_agent.runtime.questions import SYNTHETIC_GOAL, invented_data_phrase, made_up_data_phrase
 from prophet_agent.source_table.diagnose import diagnose_failure
@@ -1355,6 +1356,17 @@ def _delivered_horizon(delivered) -> int | None:
     return len(point) if isinstance(point, list) and point and not isinstance(point[0], (list, dict)) else None
 
 
+def _history_points(delivered) -> int | None:
+    """How many points the forecast was made from, as the tool recorded it (not the context window a control may have cut)."""
+    if not isinstance(delivered, dict):
+        return None
+    config = delivered.get("config") if isinstance(delivered.get("config"), dict) else {}
+    for v in (delivered.get("history_points"), config.get("history_points")):
+        if _is_int(v):
+            return int(v)
+    return None
+
+
 def _baseline_gate(delivered: dict, backtests: list) -> dict:
     """The baseline check for the forecast that stands (audit 2026-11-22, item 4). A backtest counts only if it ran at the
     delivered horizon or longer, so a 14-day check does not vouch for a 60-day forecast. When the centre is TimesFM's own
@@ -1370,6 +1382,15 @@ def _baseline_gate(delivered: dict, backtests: list) -> dict:
         covering = [[b for b in covering if b["horizon"] == nearest][-1]]
     if not covering:
         ran = sorted({b.get("horizon") for b in backtests if _is_int(b.get("horizon"))})
+        # A backtest needs two test windows after the shortest history it can fit (forecast/rolling.py). When the history is
+        # shorter than that for this horizon, no call can satisfy a block, so it is stated to the writer and the judge instead.
+        points = _history_points(delivered)
+        needed = MIN_HISTORY + 2 * fh if _is_int(fh) else None
+        if points is not None and needed is not None and points < needed:
+            return _check("baseline_compared", False,
+                          f"the forecast runs {fh} periods ahead from {points} points; a backtest at that length needs at least "
+                          f"{needed}, so the range beyond the longest tested horizon ({ran}) is untested and the answer must say so",
+                          severity="note")
         return _check("baseline_compared", False,
                       f"the forecast runs {fh} periods ahead but no backtest covers that horizon (backtests ran at {ran})")
     centre = delivered.get("centre") if isinstance(delivered, dict) else None

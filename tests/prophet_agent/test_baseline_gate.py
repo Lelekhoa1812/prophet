@@ -33,3 +33,16 @@ def test_the_same_loss_is_allowed_once_the_centre_is_switched_to_the_rule():
 
 def test_a_flagged_result_is_not_blocked_by_this_gate():
     assert _baseline_gate({"horizon": 14}, [_bt(14, 1.3, 1.1, flagged=True)])["ok"] is True
+
+
+def test_a_horizon_no_backtest_could_cover_is_advice_not_a_block():
+    """Panel round 20261225-1841 (AURATE): 60 months asked from 35 points; no backtest at 60 can exist (it needs 128), yet the
+    gate demanded one and the mission ended partial. The range beyond the longest possible test is stated as untested."""
+    gate = _baseline_gate({"horizon": 60, "config": {"history_points": 35}}, [_bt(12, 0.8, 1.2)])
+    assert gate["severity"] == "note" and gate["ok"] is False
+    assert "untested" in gate["detail"] and "128" in gate["detail"]
+
+
+def test_a_horizon_the_history_could_cover_still_needs_the_backtest():
+    gate = _baseline_gate({"horizon": 60, "config": {"history_points": 200}}, [_bt(14, 0.8, 1.2)])
+    assert gate["ok"] is False and gate["severity"] == "block"
