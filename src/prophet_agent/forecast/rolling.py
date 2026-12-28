@@ -334,8 +334,12 @@ def rolling_backtest(values: list[float] | np.ndarray, horizon: int, *, n_origin
             fits = max(1, (n - 2 * horizon) // 2)
             hint = (f" The season of {m} needs two full cycles of history before the first test window, which is what sets the "
                     f"minimum. With {n} points a season up to {fits} fits; omit season (or pass 1) if the cycle is not that long.")
+        longest = (n - min_hist) // 2
+        fix = (f" With {n} points a horizon up to {longest} can be backtested;" if longest >= 1 else " This series cannot be backtested;")
+        fix += (" for the horizon asked, fetch a longer history (more years of the same series) first. Sending the same call again "
+                "returns this refusal.")
         raise ValueError(f"series of {n} points is too short to backtest a horizon of {horizon} "
-                         f"(needs at least {min_hist + 2 * horizon} with these settings; n_origins does not change that)." + hint)
+                         f"(needs at least {min_hist + 2 * horizon} with these settings; n_origins does not change that)." + hint + fix)
     origins = [n - horizon * (k - j) for j in range(k)]           # oldest origin first, last window ends at n
     if engine is None:
         from prophet_agent.forecast.timesfm import TimesFMEngine
