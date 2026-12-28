@@ -46,6 +46,20 @@ def read_series_names(args: dict) -> dict:
     return out
 
 
+def read_lab_names(args: dict) -> dict:
+    """control_lab names the cycle length period. Live planners also send series and season."""
+    out = dict(args)
+    if "values" not in out and "series" in out:
+        out["values"] = out.pop("series")
+    else:
+        out.pop("series", None)
+    if "period" not in out and "season" in out:
+        out["period"] = out.pop("season")
+    else:
+        out.pop("season", None)
+    return out
+
+
 def _clean(name: str, raw: Any) -> np.ndarray:
     if not isinstance(raw, list) or not raw:
         raise ValueError(f"series {name!r} must be a non-empty list of numbers")

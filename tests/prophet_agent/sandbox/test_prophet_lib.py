@@ -83,7 +83,7 @@ def test_pl_reaches_the_statistics_helpers_and_change_points_give_a_ratio():
 def test_calling_an_agent_tool_from_the_sandbox_says_how_to_call_it():
     import prophet_lib as pl
     import pytest
-    with pytest.raises(AttributeError, match="call backtest_series as its own step"):
+    with pytest.raises(AttributeError, match="backtest_series reads source"):
         pl.backtest_series
 
 

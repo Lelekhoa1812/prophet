@@ -17,7 +17,7 @@ from prophet_agent.forecast.control import build_control
 from prophet_agent.forecast.lab import CANDIDATE_NAMES, MAX_HORIZON, MAX_PERIOD, run_lab
 from prophet_agent.forecast.timesfm import TimesFMEngine
 from prophet_agent.runtime.runner import Tool
-from prophet_agent.tools.series_io import SOURCE_HELP, VALUES_HELP, resolve_series, source_covariates
+from prophet_agent.tools.series_io import SOURCE_HELP, VALUES_HELP, read_lab_names, resolve_series, source_covariates
 
 ALLOWED_ARGS = {"values", "source", "horizon", "period", "candidates", "past_covariates", "future_covariates",
                 "ignore_ranges"}
@@ -43,6 +43,7 @@ class _LazyEngine:
 
 
 def _run(args: dict, _key: str, engine_factory: Callable[[], Any] | None = None) -> dict[str, Any]:
+    args = read_lab_names(args)
     extra = sorted(set(args) - ALLOWED_ARGS)
     if extra:
         raise ValueError(f"unknown arguments {extra}; the model is fixed to TimesFM 3; allowed: {sorted(ALLOWED_ARGS)}")

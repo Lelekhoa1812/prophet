@@ -498,8 +498,8 @@ def web_fetch_tool(args: Any, _key: str) -> dict:
         k = FETCH_PASSAGES if args.get("max_chars") is None else max(FETCH_PASSAGES, max_chars // PASSAGE_SEEN_CHARS)
         out["passages"] = with_spans(select_passages(page, queries, k=k), page.sha256)
         if sum(len(p["text"]) for p in out["passages"]) < 0.9 * len(page.text):
-            out["read_on"] = ("these are the passages nearest the queries; for the running text, call web_fetch with start 0 and then "
-                              "each next_start")
+            out["read_on"] = ("these are the passages nearest the queries; the running text is available from web_fetch "
+                              "with start 0 and each next_start")
         return out
     return _running_text(out, page, start or 0, max_chars)
 
@@ -552,8 +552,8 @@ def find_in_page_tool(args: Any, _key: str) -> dict:
     cached = stored_page(url)
     if cached is None:
         return {"ok": False, "url": url, "in_cache": False,
-                "note": "this page is not in the research cache, so it was not searched and nothing was fetched. Call "
-                        "web_fetch with this url first, then find_in_page again."}
+                "note": "this page is not in the research cache, so it was not searched and nothing was fetched. "
+                        "web_fetch can read this url, and find_in_page searches a stored page."}
     text = cached.get("text") or ""
     if queries is not None:
         passages = [{"text": p["text"], "start": p["start"], "end": p["start"] + len(p["text"]), "score": p["score"]}

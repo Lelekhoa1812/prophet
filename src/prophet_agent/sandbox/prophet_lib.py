@@ -2531,8 +2531,8 @@ def __getattr__(name: str):
         return getattr(prophet_stats, name)
     if name in _AGENT_TOOLS:
         # live retail: six cells called pl.backtest_series
-        raise AttributeError(f"{name} is one of the agent's tools, not a function in the analysis sandbox: save the series "
-                             f"with pl.save_series, then call {name} as its own step with source={{run_id, file}}")
+        raise AttributeError(f"{name} is one of the agent's tools, not a function in the analysis sandbox. "
+                             f"pl.save_series writes the series; {name} reads source={{run_id, file}} as its own step")
     raise AttributeError(f"module 'prophet_lib' has no attribute {name!r} (and neither has prophet_stats)")
 
 

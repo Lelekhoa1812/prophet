@@ -384,7 +384,7 @@ def _month_file_note(source: str, params: dict) -> str:
         before.append(f"{y}{m:02d}")
     return (f"this file holds one month (about 30 days). A daily forecast with a range needs about {MONTHS_FOR_DAILY} "
             f"months: fetch the months before {month} that you do not hold yet ({', '.join(reversed(before))}) with the "
-            "same region, then combine them in one sandbox_python cell")
+            "same region. Those months can be combined in one sandbox_python cell")
 
 
 def _as_table(fetched: dict) -> tuple[bytes, str]:
@@ -743,7 +743,7 @@ DOWNLOAD_WEB_DATA_SPEC = {
                    "__NEXT_DATA__) as CSV, with provenance; a PDF lands its best table (ruled tables first, then aligned "
                    "text columns) as CSV, with its page. The result lists the other tables by index, header and row "
                    "count, and table picks another (a whole number, or a locator such as page3.table1 for a PDF). A page or "
-                   "PDF with no data table is refused: call web_fetch, then extract_page_tables. The stored name comes "
+                   "PDF with no data table is refused. web_fetch and extract_page_tables can read that page. The stored name comes "
                    "from the address. A name you pass is ignored, and series_bound stays false until bind_series accepts "
                    "the file. The full file is mounted at sandbox_file (in/<name>) for sandbox_python. Use this, not "
                    "web_fetch, when the URL is the data file or a page or PDF with a table. Its licence_key is unverified "

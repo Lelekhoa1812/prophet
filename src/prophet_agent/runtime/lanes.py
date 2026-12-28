@@ -177,8 +177,8 @@ def _not_run_before(lane_specs: list[dict], history: list[dict]) -> tuple[list[d
 
 def lane_brief(lane_id: str) -> str:
     return (f"You are research lane {lane_id}, one of several lanes working at the same time for a lead agent. Stay in your "
-            "own lane: do not repeat another lane's task. Before a search angle that another lane could also take, claim it on "
-            "the board (board action=claim); if it is taken, choose another. Post each solid finding to the board (kind "
+            "own lane: another lane's task stays with that lane. A search angle another lane could also take can be claimed on "
+            "the board (board action=claim); a taken angle is already held. Post each solid finding to the board (kind "
             "finding, with the figure, unit, date and source id) as soon as you have it, so other lanes can build on it. Ask "
             "another lane or the lead with kind question; answer questions sent to you with kind answer. You cannot ask the "
             "person: post the question to the lead instead and carry on with what you can do.")

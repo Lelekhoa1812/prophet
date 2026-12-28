@@ -9,10 +9,13 @@ a turn that belongs to a notebook, so a one-off mission never offers it.
 """
 from __future__ import annotations
 
+import csv
+import uuid
 from dataclasses import dataclass
 from typing import Any
 
 from prophet_agent.runtime.runner import Tool
+from prophet_agent.sandbox.runner import OUT_DIR, SANDBOX_ROOT
 
 SEEN_COLUMNS = 30
 MAX_DESCRIPTION = 300      # the notebook store keeps this many characters of a table's description
@@ -42,10 +45,50 @@ SAVE_TABLE_SPEC = {
 _ARGS = {"run_id", "file", "name", "description"}
 
 
+def _read_save_names(args: dict) -> dict:
+    """Live turn 98ecc504 sent columns and table. Those rows are the table; run and path name the run file."""
+    out = dict(args)
+    if "run_id" not in out and "run" in out:
+        out["run_id"] = out.pop("run")
+    else:
+        out.pop("run", None)
+    if "file" not in out:
+        for name in ("path", "filename", "csv"):
+            if name in out:
+                out["file"] = out.pop(name)
+                break
+    for name in ("path", "filename", "csv"):
+        out.pop(name, None)
+    if "name" not in out and "table_name" in out:
+        out["name"] = out.pop("table_name")
+    else:
+        out.pop("table_name", None)
+    rows = out.get("table")
+    if isinstance(rows, list) and rows and all(isinstance(r, dict) for r in rows) and (
+            not out.get("run_id") or not out.get("file")):
+        columns = out.get("columns")
+        if not (isinstance(columns, list) and columns and all(isinstance(c, str) and c for c in columns)):
+            columns = list(rows[0])
+        run_id = uuid.uuid4().hex
+        folder = SANDBOX_ROOT / run_id / OUT_DIR
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / "table.csv"
+        with path.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(columns), extrasaction="ignore")
+            writer.writeheader()
+            writer.writerows(rows)
+        out["run_id"] = run_id
+        out["file"] = f"{OUT_DIR}/table.csv"
+    out.pop("table", None)
+    out.pop("columns", None)
+    return out
+
+
 def make_save(binding: NotebookBinding | None):
     def _save(args: dict, _key: str) -> dict:
         if binding is None or binding.notebooks is None:
             raise ValueError("tables can only be kept inside a notebook")
+        args = _read_save_names(args)
         extra = sorted(set(args) - _ARGS)
         if extra:
             raise ValueError(f"unknown arguments {extra}; allowed: {sorted(_ARGS)}")

@@ -14,7 +14,7 @@ from prophet_agent.forecast.calibrate import calibrate
 from prophet_agent.forecast.control import CONTROL_ARGS, CONTROL_HELP, build_control
 from prophet_agent.forecast.timesfm import TimesFMEngine
 from prophet_agent.runtime.runner import Tool
-from prophet_agent.tools.series_io import SOURCE_HELP, VALUES_HELP, resolve_series, source_covariates
+from prophet_agent.tools.series_io import SOURCE_HELP, VALUES_HELP, read_series_names, resolve_series, source_covariates
 
 # season and centre are accepted and ignored: the planner passes on the arguments of backtest_series and forecast_report.
 # The band is calibrated around TimesFM's centre; forecast_report recentres it on a rule (live WTI: three refused calls
@@ -23,6 +23,7 @@ ALLOWED = {"values", "source", "horizon", "n_origins", "season", "centre"} | CON
 
 
 def _run(args: dict, _key: str, engine_factory=None) -> dict[str, Any]:
+    args = read_series_names(args)
     extra = sorted(set(args) - ALLOWED)
     if extra:
         raise ValueError(f"unknown arguments {extra}; allowed: values or source, horizon, n_origins, and the control options")

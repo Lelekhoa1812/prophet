@@ -17,7 +17,7 @@ import numpy as np
 from prophet_agent.forecast import global_gbm
 from prophet_agent.forecast.timesfm import TimesFMEngine
 from prophet_agent.runtime.runner import Tool
-from prophet_agent.tools.series_io import MAX_NAMED, resolve_series
+from prophet_agent.tools.series_io import MAX_NAMED, read_series_names, resolve_series
 
 ALLOWED = {"source", "horizon", "n_origins", "season", "entities"}
 MAX_PICK = MAX_NAMED    # most entities the person can name in one call: the file reader's own per-call limit (round 6m: was 200)
@@ -36,6 +36,7 @@ def _int(args: dict, key: str, lo: int, hi: int, default: int | None) -> int | N
 
 
 def _run(args: dict, _key: str, engine_factory=None) -> dict[str, Any]:
+    args = read_series_names(args)
     if args.get("source") is None or "values" in args:
         raise ValueError("panel_backtest needs source: {run_id, file} pointing at a series.json with several named series "
                          "(write them with pl.save_panel)")

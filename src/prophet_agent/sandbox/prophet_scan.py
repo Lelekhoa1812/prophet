@@ -1527,8 +1527,8 @@ def scan(df: Any, time_col: str, value_col: str, entity_cols: Any = None, freq: 
         rows = len(df) if isinstance(df, pd.DataFrame) else None
         return _result([_finding(
             "scan.failed", "blocker", "all", {"error": f"{type(exc).__name__}: {exc}"[:400], "rows_in": rows},
-            "The scan could not finish. Fix the input named in the error before any forecast.",
-            "Check the columns with df.dtypes and df.head(), then call sc.scan again.")], {"rows_in": rows})
+            "The scan could not finish. The input named in the error is the gap.",
+            "df.dtypes and df.head() show the columns.")], {"rows_in": rows})
 
 
 def write_scan(result: dict, path: str = "out/scan.json") -> str:
