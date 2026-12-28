@@ -5,7 +5,7 @@ import { clearDraft, offerDraft, peekDraft } from "../lib/checkpoint";
 import { sideTask } from "../lib/commands";
 import { errorMessage } from "../lib/format";
 import { workingBlockReason } from "../lib/queueBlock";
-import { localStore, readFrom, removeFrom, writeTo } from "../lib/storage";
+import { localStore, readFrom, removeFrom, sessionStore, writeTo } from "../lib/storage";
 import { draftKey as composerDraftKey } from "../lib/composerDraft";
 import { stopNote, stopReply } from "../lib/stopNote";
 import { rowsLabel } from "../lib/panelText";
@@ -17,6 +17,7 @@ import { cn, isCheckpoint, isWorking } from "../lib/utils";
 import { Composer } from "./Composer";
 import { ComposerControls } from "./ComposerControls";
 import { NotebookTurn } from "./NotebookTurn";
+import { ApproveActionsToggle } from "./ApproveActionsToggle";
 import { QuickAnswerToggle } from "./QuickAnswerToggle";
 import { plainGoal } from "../lib/mentions";
 import { askNotifyPermission } from "../lib/notify";
@@ -140,6 +141,12 @@ export function NotebookView({
     setQuickAnswerState(on);
     writeTo(localStore, "prophet.quickAnswer", on ? "1" : "0");
   };
+  // Same session choice as the quick-forecast box: a save or send waits for the person.
+  const [approveActions, setApproveActionsState] = useState(() => readFrom(sessionStore, "prophet.approveActions") === "1");
+  const setApproveActions = (on: boolean) => {
+    setApproveActionsState(on);
+    writeTo(sessionStore, "prophet.approveActions", on ? "1" : "0");
+  };
 
   // A saved prompt chosen in the palette goes into this notebook's box.
   useEffect(() => onInsert((text) => setDraft(text)), []);
@@ -237,7 +244,7 @@ export function NotebookView({
         setSideNonce((n) => n + 1);
       } else {
         if (quick) await api.createNotebookQuickAnswer(notebookId, goal, modelId ?? model?.id);
-        else await api.createTurn(notebookId, goal, modelId ?? model?.id);
+        else await api.createTurn(notebookId, goal, modelId ?? model?.id, approveActions);
       }
     } catch (err) {
       throw new Error(errorMessage(err, "Couldn't send that. Try again."));
@@ -623,6 +630,7 @@ export function NotebookView({
             footer={
               <>
               <QuickAnswerToggle on={quickAnswer} onChange={setQuickAnswer} filesNote />
+              <ApproveActionsToggle on={approveActions} onChange={setApproveActions} disabled={quickAnswer} />
               <ComposerControls
                 models={models}
                 catalogStatus={catalogStatus}

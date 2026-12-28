@@ -570,10 +570,10 @@ export const api = {
   patchSource: (notebookId: string, sourceId: string, body: { included?: boolean; removed?: boolean }) =>
     req<Source>(`/api/notebooks/${notebookId}/sources/${sourceId}`, { method: "PATCH", body: JSON.stringify(body) }),
   // The model id is sent only when one is selected, so the server default applies otherwise (as for quick forecasts).
-  createTurn: (notebookId: string, goal: string, model?: string) =>
+  createTurn: (notebookId: string, goal: string, model?: string, approveActions = false) =>
     req<{ id: string; seq: number }>(`/api/notebooks/${notebookId}/turns`, {
       method: "POST",
-      body: JSON.stringify({ goal, ...(model ? { model } : {}) }),
+      body: JSON.stringify({ goal, ...(model ? { model } : {}), ...(approveActions ? { approve_actions: true } : {}) }),
     }),
   createSide: (parentId: string, goal: string, requestKey: string, model?: string) =>
     req<{ id: string; parent_mission_id: string }>(`/api/missions/${parentId}/sides`, {

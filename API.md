@@ -133,6 +133,8 @@ curl -s -X POST localhost:8010/api/notebooks/$NID/turns -H 'content-type: applic
 
 `goal` is 3 to 2000 characters. The planner sees the notebook's instructions, a card per included file, the kept tables and a summary of the last turns, so follow-ups like "now split that by product" work.
 
+`approve_actions` (optional, default false): when true, a tool that saves or sends waits for the person's Approve or Reject before it runs. The same field is accepted on `POST /api/missions`.
+
 **Idempotency-Key** (optional, on this route and on `POST /api/missions`): a key of 1 to 200 characters that you choose and keep for one request. A repeat with the same key and the same body returns the first turn (or mission) and starts nothing. The same key with a different body returns `409`. A key is used once per notebook (for a mission, once for all missions). Keys are kept in the mission database, so they survive a restart. A request that was refused (`422`, `429`, `503`) does not use its key, so retrying it is a fresh attempt. Without the header, every request starts a new turn.
 
 ### Running-mission limit
@@ -233,7 +235,7 @@ curl -s "localhost:8010/api/notebooks/$NID/turns?limit=50&offset=0"    # X-Next-
 Charts, workbooks and reports from a forecast run:
 
 ```bash
-curl -s localhost:8010/api/missions/$TURN/artifacts     # [{"run_id","files":[{"path","sha256","bytes"}],"forecast":{...},"history":[...]}]
+curl -s localhost:8010/api/missions/$TURN/artifacts     # [{"run_id","files":[{"path","sha256","bytes"}],"forecast":{...,"history_note","provenance_label"},"history":[...]}]
 curl -OJ localhost:8010/api/artifacts/$RUN_ID/out/forecast.xlsx
 ```
 
@@ -303,7 +305,7 @@ curl -s -X POST localhost:8010/api/missions -H 'content-type: application/json' 
 curl -s "localhost:8010/api/missions?limit=50&offset=0"
 ```
 
-`POST /api/missions` takes the same `Idempotency-Key` header as a turn (see [Send a turn](#send-a-turn)). Polling, answering, stopping and artifacts are the same as for turns.
+`POST /api/missions` takes the same `Idempotency-Key` header as a turn (see [Send a turn](#send-a-turn)). It also accepts `plan_first` and `approve_actions`. Polling, answering, stopping and artifacts are the same as for turns.
 
 `POST /api/quick-answers` and `POST /api/notebooks/{nid}/quick-answers` (one web search and one cited reply) take the `Idempotency-Key` header in the same way. A retry after a timeout with the same key and body returns the first answer and runs no second search or model call; the same key with another body returns `409`. A refused request does not use its key.
 

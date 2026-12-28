@@ -97,8 +97,8 @@ that repeat get a different model on the next step. Live completion rate on fall
 | D3 | Repeat sends the next plan to the next chain model | tests in `test_repeat_next_model.py` |
 | D4 | Finish stays on offer; stall notice does not order the checklist | tests in `test_loosen_rigid_controls.py` |
 | D5 | Notebook Continue/Resume refreshes notebook state; question cards keep line breaks | `web/tests/question-and-notebook.test.ts` |
-| D6 | Full offline gate (`scripts/check.sh`) | passed 2026-12-29: pytest 6402 passed, 6 skipped; web 285 pass; corpus check PASS |
-| D7 | Probe 550B; if still 404, fairer GLM vs 120B comparison | 550B still HTTP 404 on 2026-12-28; fairer comparison open |
+| D6 | Full offline gate (`scripts/check.sh`) | passed 2026-12-29: pytest 6408 passed, 6 skipped; web 288 pass; corpus check PASS |
+| D7 | Probe 550B; if still 404, fairer GLM vs 120B comparison | 550B still HTTP 404 on all seven slots on 2026-12-29; 120B, nano, Laguna and GLM answered the schema probe; fairer comparison open |
 | D8 | Harder live research missions on non-direct factors | 2026-12-28 evening: GPR `4f08ce3b` and EPL `84cdd371` finished partial on 8017; neither recorded a driver map. 2026-12-29: UK energy `24c477a6` finished partial on 8017, 7339 chars, no driver map, no view block |
 | D9 | Owner decision on GLM ahead of 120B | ask after D7 |
 | D10 | Impact map on stalled runs; scorecard sample size; judge calibration | open |
@@ -151,13 +151,17 @@ that repeat get a different model on the next step. Live completion rate on fall
 | D57 | Retry after start 503 returns the first mission | `test_idempotency_after_start_503.py` |
 | D58 | Remaining stall, repeat, harness and grain notes do not order the next move | `test_remaining_process_notes.py` |
 | D59 | Empty consequences plan is named as thin | `test_consequences_plan_without_factors.py` |
+| D60 | Notebook turns can ask to approve each save or send | `test_notebook_approve_actions.py`, `web/tests/create-turn-body.test.ts`, `web/tests/notebook-approve-actions.test.ts`; console check on 8018 |
+| D61 | Lead listing shows the full `driver_map` contract | `test_driver_map_contract_visible.py` |
+| D62 | Finish-refused, fact-check, stall, repeat and sub-agent pivot notes do not order the next move | `test_finish_notes_name_the_gap.py` |
+| D63 | Plan question does not offer Skip | `web/tests/plan-skip.test.ts` |
 
 ## TODO still open
 
 1. Probe `nvidia/nemotron-3-ultra-550b-a55b`. Still HTTP 404 on all seven key slots on 2026-12-28.
 2. If it is still 404, rerun GLM against 120B on four or more goals, two runs each, one fixed judge, and read the answers.
 3. Ask the owner before changing `NIM_DEFAULT_CHAIN`.
-4. Live harder missions: macro/micro consequences, not only the easy panel goals. Use a port other than 8010.
+4. Live harder missions: macro/micro consequences, not only the easy panel goals. Use a port other than 8010. AU cash-rate mission `e86804d7` is running on 8017 after the 2026-12-29 restart.
 5. Impact map missing on stalled write-ups. The view block now lists unsized traced findings; live proof is still open.
 6. Do not touch `data/panel_loop/`, port 8010, launchd, or SharePoint. Do not deploy.
 7. GPR threats/acts in the view block and VIX family labels are in the working tree; keep them covered by tests.

@@ -112,7 +112,7 @@ export function QuestionCard({ questions, onAnswered }: { questions: OpenQuestio
 
   const skip = (si: number) => {
     const spec = specs[si];
-    if (spec.header === "Approval") return; // Approve or Reject is the choice; Skip would read as best judgement.
+    if (spec.header === "Approval" || spec.header === "Plan") return; // Approve is the choice; Skip would read as best judgement.
     setAnswers((p) => ({ ...p, [spec.key]: spec.multiSelect ? [SKIPPED] : SKIPPED }));
     if (si < lastStep) {
       cancelAdvance();
@@ -362,14 +362,14 @@ export function QuestionCard({ questions, onAnswered }: { questions: OpenQuestio
                 Back
               </Button>
             )}
-            {!onReview && spec.header !== "Approval" && (
+            {!onReview && spec.header !== "Approval" && spec.header !== "Plan" && (
               <Button variant="ghost" onClick={() => skip(step)} aria-label={`Skip this question: ${spec.question}`}>
                 Skip
               </Button>
             )}
           </div>
           <div className="flex items-center gap-3">
-            {!hasReview && !canAdvance && <span className="hidden text-caption text-sand-2 sm:inline">{spec.header === "Approval" ? "Approve or reject to continue" : "Answer or skip to continue"}</span>}
+            {!hasReview && !canAdvance && <span className="hidden text-caption text-sand-2 sm:inline">{spec.header === "Approval" ? "Approve or reject to continue" : spec.header === "Plan" ? "Approve or change the plan to continue" : "Answer or skip to continue"}</span>}
             <Button type="submit" disabled={!canAdvance || busy}>
               {busy && <Spinner />}
               {busy ? "Sending" : nextLabel}

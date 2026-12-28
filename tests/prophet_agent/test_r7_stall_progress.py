@@ -103,7 +103,8 @@ def test_the_planner_is_told_after_one_repeat_that_the_result_already_exists(sto
     assert len(brain.prompts) == 3
     assert "Stall notice" not in brain.prompts[0] and "Stall notice" not in brain.prompts[1], "no repeat yet"
     notice = brain.prompts[2]
-    assert "Stall notice" in notice and "already exists" in notice and "do not run this step again" in notice
+    assert "Stall notice" in notice and "already exists" in notice
+    assert "do not run this step again" not in notice
     assert "sandbox_python at step 1" in notice, "the notice names the step that repeated"
 
 

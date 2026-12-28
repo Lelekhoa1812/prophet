@@ -152,7 +152,7 @@ def tool_lines(tools: dict[str, Tool], history: list[dict]) -> str:
     search them, as Claude Code defers tools behind a search once they exceed a share of the context."""
     from prophet_agent.catalogue import one_line, tool_catalogue
 
-    active = {"load_tools", "notes", "analyst_skill", "read_observation", "context_files", "agent_messages"}
+    active = {"load_tools", "notes", "analyst_skill", "read_observation", "context_files", "agent_messages", "driver_map"}
     for obs in history:
         if obs.get("kind") == "tool":
             active.add(obs.get("tool"))

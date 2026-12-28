@@ -278,6 +278,7 @@ class TurnIn(BaseModel):
     goal: str = Field(min_length=3, max_length=GOAL_STORED_MAX)
     model: str | None = Field(default=None, max_length=120)     # a catalog model id; omitted means the default chain
     temporary: bool = False      # quick forecasts only (a notebook turn is part of the notebook); see MissionIn
+    approve_actions: bool = False  # each tool that saves or sends waits for the person's approval before it runs
 
 
 class SideIn(BaseModel):
@@ -1123,7 +1124,8 @@ def create_app(service: MissionService) -> FastAPI:
                 _planner_gate(body.model)
                 _admit()
                 try:
-                    mission_id = service.create_turn(nid, _checked_goal(body.goal), model=body.model)
+                    mission_id = service.create_turn(nid, _checked_goal(body.goal), model=body.model,
+                                                    approve_actions=body.approve_actions)
                 except KeyError:
                     raise HTTPException(404, "no such notebook")
                 except NotebookBusy as exc:

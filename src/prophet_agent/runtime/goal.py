@@ -1035,7 +1035,7 @@ def _repeat_obs(name: str, args: Any, history: list[dict], pos: int) -> dict:
            # Round 20261204-215931: seven lanes re-sent a call they had made, four or five times each, because "read that
            # result there" named no tool. The note names the one that reads it.
            "note": (f"this call was already made at step {pos}; it gave the same result and was not run again. Its result is "
-                    f"step {pos}: call read_observation with step {pos} to read it again, or change the arguments.")}
+                    f"step {pos}. read_observation can read that step again. Other arguments, another tool, and finish stay available.")}
     if "error" in earlier:
         obs["error"] = earlier["error"]
         obs["note"] = obs["note"].replace("gave the same result", "gave the same error")
@@ -3486,7 +3486,7 @@ def _stall_notice(history: list[dict], next_item: str | None) -> str | None:
     files = set.intersection(*(set(_sandbox_files(h, history)) for h in run)) if run[0].get("tool") == "sandbox_python" else set()
     named = (" Each call reads or writes " + ", ".join(sorted(files)[:6]) + " and prints the same table shape.") if files else ""
     return ("Stall notice: the last " + str(len(run)) + " calls gave " + same + " result as " + _stall_label(run) + "." + named +
-            " That result already exists: do not run this step again, and do not re-parse it with another cell. " + todo +
+            " That result already exists. Other arguments, another tool, and finish stay available. " + todo +
             " If the same result comes back again, the run is stopped with what it has found.")
 
 
@@ -3532,7 +3532,7 @@ def _stalled(history: list[dict], window: int) -> bool:
 
 # Mission GOLD (2026-12-22): the evaluator accepted the answer, a check sent it back for one fault, and the evaluator, not told it had
 # accepted the rest, then refused five times on demands of its own. The answer that left was worse than the one accepted.
-ACCEPTED_NOTE = (" The evaluator accepted the answer apart from this, so change only what this fault needs and keep the rest.")
+ACCEPTED_NOTE = (" The evaluator accepted the answer apart from this. The rest of the answer can stay.")
 
 
 def _may_block_again(history: list[dict], blocked: list[dict]) -> bool:
@@ -3561,8 +3561,8 @@ LEAD_PIVOT_NOTE = ("This path is exhausted. Another source or method for the ope
 # Round 20261204-232717 (AURATE): nine repeat stops in one mission, after this note said "Read that result" and named no tool, as
 # the call note had. The note names read_observation and the step.
 SUB_PIVOT_NOTE = ("You sent a call you had already made, and it gave the same result: that result is at step N in your evidence, "
-                  "with what it read listed under 'delivered'. To read it, call read_observation with that "
-                  "step number. Other wording, another source, a listed page, or a finish with your report of what you found "
+                  "with what it read listed under 'delivered'. read_observation can read that step again. "
+                  "Other wording, another source, a listed page, or a finish with your report of what you found "
                   "and what you could not, are all still available.")
 LAST_TURN = True       # after the changes of strategy, a stalled lead gets one turn to record its impact map and finish
 # Live goals of 2026-12-23: three of four stopped on a repeated step, and none of those had recorded the map it records just
@@ -5392,14 +5392,14 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 contract_blocks += 1
                 history.append({"kind": "evaluation", "verdict": "not_met", "contract": [c["name"] for c in blocked],
                                 "missing": "A required check failed on the evidence: " + contracts.summarise(blocked)
-                                + f". Fix the cause with a tool call before finishing. A repair allowance of {REPAIR_CALLS} "
+                                + f". Finish stays on offer if the answer already holds the repair. A repair allowance of {REPAIR_CALLS} "
                                 "tool calls was granted for this fix only." + ACCEPTED_NOTE + _market_hint(history)})
                 continue
             if blocked and _may_block_again(history, blocked) and not last and not out_of_calls and not cfg.finish_now:
                 contract_blocks += 1
                 history.append({"kind": "evaluation", "verdict": "not_met", "contract": [c["name"] for c in blocked],
                                 "missing": "A required check failed on the evidence: " + contracts.summarise(blocked)
-                                + ". Fix the cause with a tool call before finishing." + ACCEPTED_NOTE + _market_hint(history)})
+                                + ". Finish stays on offer if the answer already holds the repair." + ACCEPTED_NOTE + _market_hint(history)})
                 continue
             if (blocked and (last or out_of_calls) and cfg.depth == 0 and not cfg.finish_now
                     and _may_block_again(history, blocked)):
@@ -5609,8 +5609,8 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             history.append({"kind": "evaluation", "verdict": "not_met", **({"untried_step": nxt} if nxt else {}),
                             "missing": verdict["reason"]
                             + (f" The step still to try: {nxt['tool']}: {nxt['what']}." if nxt else "")
-                            + " Your last finish was refused. Call a tool that closes this gap; if no tool can, finish again and "
-                              "say plainly what is established and what is not." + _market_hint(history)})
+                            + " Your last finish was refused. The gap is named above. Finish stays on offer if the answer already "
+                              "holds the repair, or if it says plainly what is established and what is not." + _market_hint(history)})
         else:
             rejected_finishes = 0
             history.append({"kind": "evaluation", "verdict": "not_met", "missing": verdict["reason"] + _market_hint(history)})
