@@ -35,7 +35,8 @@ def test_two_failures_of_different_classes_do_not_get_the_probe_instruction():
     history = [_failed_cell("KeyError: 'outlier_pct'"), _failed_cell("TypeError: list indices must be integers or slices, not str")]
     note = _budget_note(2, GoalConfig(max_iterations=12), history)
     assert "print(type(x))" not in note, note
-    assert "Do not repeat them" in note, note
+    assert "calls failed" in note, note
+    assert "Do not repeat them" not in note, note
 
 
 def test_a_tool_name_imported_as_a_module_gets_the_call_tool_hint():

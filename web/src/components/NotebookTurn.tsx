@@ -17,6 +17,7 @@ export function NotebookTurn({
   showFollowUps = true,
   models,
   onRerun,
+  onNotebookChange,
 }: {
   missionId: string;
   tools: Record<string, ToolInfo>;
@@ -27,8 +28,13 @@ export function NotebookTurn({
   showFollowUps?: boolean;
   models?: SelectableModel[];
   onRerun?: (modelId: string | null, quick: boolean) => void;
+  onNotebookChange?: () => void;
 }) {
   const { mission, error, refresh } = useMission(missionId);
+  const answered = () => {
+    refresh();
+    onNotebookChange?.();
+  };
   const [runs, setRuns] = useState<ArtifactRun[]>([]);
   const eventCount = mission?.events.length ?? 0;
 
@@ -50,7 +56,16 @@ export function NotebookTurn({
       </p>
     );
   }
-  return <Turn mission={mission} tools={tools} runs={runs} onAnswered={refresh} onRetry={onRetry} onEdit={onEdit} checkpoint={checkpoint}
-    onFollowUp={onFollowUp} showFollowUps={showFollowUps}
-    models={models} onRerun={onRerun ? (id) => onRerun(id, mission.budget?.mode === "quick") : undefined} />;
+  return (
+    <>
+      {error && (
+        <p role="status" className="mb-2 text-caption text-bad">
+          {error}
+        </p>
+      )}
+      <Turn mission={mission} tools={tools} runs={runs} onAnswered={answered} onRetry={onRetry} onEdit={onEdit} checkpoint={checkpoint}
+        onFollowUp={onFollowUp} showFollowUps={showFollowUps}
+        models={models} onRerun={onRerun ? (id) => onRerun(id, mission.budget?.mode === "quick") : undefined} />
+    </>
+  );
 }

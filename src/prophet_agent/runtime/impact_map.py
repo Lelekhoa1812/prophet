@@ -393,9 +393,13 @@ def impact_map_for(history: Any, goal: str = "") -> dict:
     flat = ds["flat"]
     figs_by_key: dict[tuple, dict] = {}
     for h in flat:
-        if _ok_result(h, "driver_map") is None or not isinstance(h.get("args"), dict) or h["args"].get("action") != "record":
+        if _ok_result(h, "driver_map") is None or not isinstance(h.get("args"), dict):
             continue
-        for raw in h["args"].get("figures") or []:
+        from prophet_agent.tools.fundamentals_tool import stored_map_args
+        mapped = stored_map_args(h["args"])
+        if mapped is None or mapped.get("action") != "record":
+            continue
+        for raw in mapped.get("figures") or []:
             fig = parse_figure_fields(raw)
             if fig:
                 k = (_key(fig["measure"]), _key(fig.get("place")), _unit(fig.get("unit")), _iso(fig.get("as_of")),

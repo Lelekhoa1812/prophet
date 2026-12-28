@@ -231,7 +231,7 @@ def test_the_new_checks_are_in_the_prediction_checks_and_the_mechanical_fixes():
 def test_the_composer_prompt_asks_for_the_validity_fields():
     from prophet_agent import prompts
     text = " ".join(prompts.current("composer").text.split())
-    assert prompts.current("composer").version == "composer.v14"
+    assert prompts.current("composer").version == "composer.v15"
     for phrase in ("whether its effect was tested", "whether it comes from a market, a model or judgement", "what would change the view"):
         assert phrase in text, phrase
 

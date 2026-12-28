@@ -2,8 +2,9 @@
 
 A record is (scope, key) -> the request's digest and the response first sent. Scope names the route (and, for a notebook
 turn, the notebook), so one key can be used once per route. The table lives in the mission database, so a key survives a
-restart. A record is written only after the run was created and started: a request that was refused (429, 503, 422) leaves
-no record, so its retry is a fresh attempt.
+restart. A record is written after the run was created. A start that then fails with 503 still binds the key to that mission,
+so a retry returns the first id and creates no second row. A request refused before a row exists (429, 422, or 503
+from the planner gate) leaves no record, so its retry is a fresh attempt.
 """
 from __future__ import annotations
 

@@ -199,12 +199,14 @@ Source: `docs/prophet/goal_mode_rea.md` (mechanism read from the shipped Claude 
 `reports/Principal analyst agent harness design 2.md`. Decisions:
 
 1. **A derived mission checklist rides in every planner prompt.** `contracts.progress` lists what a forecast needs (inspect, ledger
-   stages, baseline comparison, forecast, health, requested files) from the evidence alone, marks the first undone item, and is
-   never stored, so it cannot drift and a resumed run sees the same list. It is the feature-list device of Anthropic's long-running
-   harness and Manus's todo recitation, built from our own deterministic checks. It is shown for forecast goals only.
-2. **Compaction keeps the asks.** `compactor.v2` writes fixed sections (ASKS copied unchanged, FOUND with step references, DONE AND
-   DECIDED, ERRORS, OPEN, SUB-AGENTS, NEXT with a quote), and a memo cut to fit removes its middle, never its head.
-3. **Progress is an event.** One `mission.progress` event per step (step, tool calls, elapsed, checklist done of total, next item).
+   stages, baseline comparison, forecast, health, requested files) from the evidence alone. It does not mark a next item: which
+   open item to do is the planner's judgement. The list is never stored, so it cannot drift and a resumed run sees the same list.
+   It is the feature-list device of Anthropic's long-running harness and Manus's todo recitation, built from our own deterministic
+   checks. It is shown for forecast goals only.
+2. **Compaction keeps the asks.** `compactor.v3` writes fixed sections (ASKS copied unchanged, FOUND with step references, DONE AND
+   DECIDED, ERRORS, OPEN, SUB-AGENTS, NEXT with a quote of where the work stopped), and a memo cut to fit removes its middle, never its head.
+3. **Progress is an event.** One `mission.progress` event per step (step, tool calls, elapsed, checklist done of total). The
+   `next` field stays on the event and is empty, so an older console still reads the payload.
 4. **A mission keeps going by itself.** The service starts the next part when a part ends at a checkpoint, up to
    `AUTO_CONTINUE_PARTS` (2, a proposal) per mission or `budget["auto_continue"]`; after that the person chooses Continue or
    Answer now. Stored steps replay, so nothing is asked of the model twice.
@@ -304,12 +306,25 @@ by less than 0.5 % in 84 % of cases, and the findings added were visible in the 
 2. **Only facts block.** A check may refuse a finish when code can prove the fault: a figure no tool printed, a missing file, a range out
    of order, a horizon that does not match, stale data. The checks in `contracts.ADVISORY_CHECKS` read wording, coverage or counts by
    rule; they reach the evaluator as advice it may set aside.
-3. **A short core prompt.** `planner.v45` holds principles and honesty rules in about 130 lines (v43 had 466). Procedure moved to the
-   playbooks (`analyst_skill`) and to each tool's own description.
+3. **A short core prompt.** `planner.v53` holds principles and honesty rules. Procedure moved to the
+   playbooks (`analyst_skill`) and to each tool's own description. Coverage, the driver map and checklist order stay the
+   planner's judgement; code still blocks on facts. The forecast section names the latest published value and
+   `forecast_procedure` as craft, and does not order the first step. A playbook may be read when that kind of work would
+   help. Hypotheses are weighed, not followed in a required order. A deferred contract may be loaded when its arguments
+   are not shown. A published statistic may be looked up in the catalogue or on the web. When a step teaches nothing,
+   another approach remains available. Finish stays on offer when the pieces are in, and when the budget is nearly spent.
+   `evaluator.v20` names what is missing and does not order the next step.
 4. **A clear request is run, not sent back.** Look-up tools drop an argument they do not have and say so in the result
    (`tools/arguments.py`); names that mean the same thing are accepted; a file downloaded in the mission is traced by its sha256, so
-   its series needs no particular provenance wording. A modelling tool still refuses an unknown argument, because ignoring
-   one would change what its figure means.
+   its series needs no particular provenance wording. A modelling tool still refuses a name that would change the figure (a
+   different model, a control it does not have). Names copied from a neighbouring tool that this tool does not apply
+   (`goal`, `title`, `calibrate`, `tilt`, `price` on `timesfm_forecast`; `series`, `period`, `origins`, `metrics` on
+   `backtest_series`; pack field names on `forecast_report`; `as_of`, `regime` and unused pack fields on `driver_map`;
+   `urls` and `passages_per_page` on `web_fetch`; `queries` on `web_search` (the first angle is searched); `source` on `download_web_data`;
+   `start_date` and `end_date` on `download_market_prices`; space `shared` and `carry` on `context_files`; `angle` on a
+   board claim) are accepted and recorded as ignored, or read as the name this tool already uses. An unknown `driver_map`
+   domain is read from the target.
+   FRED's code `SP500` is read as the index ticker `^GSPC`. A title such as `S&P 500 Index` is still refused.
 5. **Delegation follows the model's intent.** Work runs whichever field the lead writes it in (`task`, `tasks`, `lanes`), also when it is sent
    beside a tool call. Tools named in a brief are added to the sub-agent's own. A sub-agent's evaluator accepts a brief with an
    honest gap: a criterion shown to be unavailable does not hold the report back.

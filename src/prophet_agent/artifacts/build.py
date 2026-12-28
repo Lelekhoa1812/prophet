@@ -60,7 +60,8 @@ for i, ev in enumerate(d.get("events", [])):
         ax.axvspan(xs[max(s0, start)] - step / 2, xs[min(e0, n + h) - 1] + step / 2, color=colour, alpha=0.18, lw=0,
                    label=ev["name"] if first else None)
         first = False
-ax.plot(x[start:], hist[start:], label="Your data", color=INK, linewidth=1.4)
+hist_label = d.get("history_label") or "source not recorded"
+ax.plot(x[start:], hist[start:], label=hist_label, color=INK, linewidth=1.4)
 ign = [i for s0, e0 in d.get("ignored", []) for i in range(max(s0, start), min(e0, n))]
 if ign:
     ax.plot([x[i] for i in ign], [hist[i] for i in ign], "x", color="#767676", markersize=6, label="Ignored by the model")
@@ -81,6 +82,8 @@ else:
 ax.set_ylabel(d.get("unit") or "")
 if start > 0:
     fig.text(0.01, 0.01, f"Showing the last {n - start} of {n} points", fontsize=8, color="#767676", va="bottom")
+if d.get("history_note"):
+    fig.text(0.01, 0.04 if start > 0 else 0.01, str(d["history_note"])[:240], fontsize=8, color="#767676", va="bottom")
 ax.grid(axis="y", color="#e5dccb", linewidth=0.8)
 handles, labels = ax.get_legend_handles_labels()
 ax.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, -0.1), frameon=False, fontsize=9, ncol=min(len(labels), 4))
@@ -136,7 +139,8 @@ def build_forecast_pack(*, history: list[float], point: list[float], q10: list[f
                         title: str, note: str = "", timeout_s: int = 90, dates: list[str] | None = None,
                         future_dates: list[str] | None = None, events: list[dict] | None = None,
                         ignored: list[list[int]] | None = None, q30: list[float] | None = None,
-                        q70: list[float] | None = None, unit: str = "") -> SandboxResult:
+                        q70: list[float] | None = None, unit: str = "", history_note: str = "",
+                        history_label: str = "") -> SandboxResult:
     if not (len(point) == len(q10) == len(q90) > 0):
         raise ValueError("point, q10 and q90 must be non-empty and the same length")
     payload: dict[str, Any] = {"history": [float(v) for v in history], "point": [float(v) for v in point],
@@ -150,6 +154,9 @@ def build_forecast_pack(*, history: list[float], point: list[float], q10: list[f
         payload["ignored"] = [[int(a), int(b)] for a, b in ignored]
     if q30 and q70 and len(q30) == len(q70) == len(point):
         payload.update(q30=[float(v) for v in q30], q70=[float(v) for v in q70])
+    if history_note:
+        payload["history_note"] = str(history_note)[:500]
+    payload["history_label"] = (history_label or "source not recorded")[:200]
     data = json.dumps(payload).encode("utf-8")
     return run_python(_engine() + _TEMPLATE, timeout_s=timeout_s, mem_mb=2048, file_mb=64, files={"data/input.json": data})
 
@@ -321,7 +328,7 @@ def draw(ax, s, left):
     hist, pt, lo, hi = s["history"], s["point"], s["q10"], s["q90"]
     x, fx, dated = axes_x(s)
     ax.fill_between(fx, lo, hi, color=FORECAST, alpha=0.16, lw=0, label="Likely range (8 in 10)")
-    ax.plot(x, hist, color=INK, linewidth=1.2, label="Your data")
+    ax.plot(x, hist, color=INK, linewidth=1.2, label=s.get("history_label") or d.get("history_label") or "source not recorded")
     ax.plot([x[-1]] + fx, [hist[-1]] + pt, color=FORECAST, linewidth=2.0, label="Forecast")
     ax.axvline(x[-1], color="#767676", linewidth=0.8, linestyle=(0, (4, 3)))
     ax.set_title(s["name"], fontsize=10, loc="left")

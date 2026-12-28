@@ -64,6 +64,19 @@ export function forecastReading(point: number[], q10: number[], q90: number[], c
   );
 }
 
+// The pack's note when the history is too short to backtest the asked horizon. Empty when the history can be scored.
+export function historyNote(fc: { history_note?: string | null } | null): string {
+  const note = fc?.history_note;
+  return typeof note === "string" ? note.trim() : "";
+}
+
+// How the chart names the series. An unrecorded source is not called the person's own data.
+export function provenanceCaption(label: string | null | undefined): string {
+  const text = typeof label === "string" ? label.trim() : "";
+  if (!text || text === "source not recorded") return "Source not recorded";
+  return text;
+}
+
 // Alt text for a chart picture. With forecast numbers it describes the forecast; without, it names the chart in words.
 export function chartAltText(
   name: string,

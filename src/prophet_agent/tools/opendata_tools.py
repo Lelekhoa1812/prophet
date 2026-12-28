@@ -195,18 +195,22 @@ def download_open_data_tool(ctx: OpenDataContext, live: LiveMounts) -> Tool:
         url = sources.build_url(source, params)       # validates every parameter
         if url in live.stale:
             raise ValueError(f"this request already came back stale in this mission ({live.stale[url]}), so it is not sent "
-                             "again. Use another source: the provider's own service, or ons_timeseries for UK official "
-                             "statistics (download_open_data with source ons_timeseries and the ONS path as uri)")
+                             "again. The provider's own service remains a route, and ons_timeseries remains a route for UK "
+                             "official statistics (download_open_data with source ons_timeseries and the ONS path as uri)")
         if url in live.failed:
-            raise ValueError(f"this request already failed in this mission ({live.failed[url]}), so it is not sent again. "
-                             + _next_after_failure(source, params))
+            stored = live.failed[url]
+            extra = (" " + _next_after_failure(source, params)
+                     if stored.startswith("HTTP 404") or stored.startswith("HTTP 410") else "")
+            raise ValueError(f"this request already failed in this mission ({stored}), so it is not sent again.{extra}")
         _room(live)
         try:
             meta = download_to_dataset(source, params, store)
         except fetch.DownloadError as exc:
             if PERMANENT_FAILURE.search(str(exc)) or str(exc).startswith("HTTP 5"):
                 live.failed[url] = str(exc)[:160]
-                raise ValueError(f"{exc}. {_next_after_failure(source, params)}") from None
+                extra = (" " + _next_after_failure(source, params)
+                         if str(exc).startswith("HTTP 404") or str(exc).startswith("HTTP 410") else "")
+                raise ValueError(f"{exc}.{extra}") from None
             raise
         dbn = meta.get("provenance", {}).get("dbnomics")
         stale = _stale_mirror(dbn) if source == "dbnomics" and dbn else None
@@ -339,21 +343,22 @@ def _from_rba(store, live: LiveMounts, params: dict, stale: dict) -> dict | None
 def _next_after_failure(source: str, params: dict) -> str:
     """What to call after a source answered that the requested series does not exist. Codes are looked up, not guessed."""
     if source == "fred":
-        return (f"FRED has no series {params.get('id')!r}. FRED codes cannot be guessed: find the code with search_open_data "
-                "or web_search (site:fred.stlouisfed.org and the topic). FRED holds few series for countries outside the "
-                "US; for national statistics use ilostat_sdmx (labour), world_bank (annual indicators) or dbnomics.")
+        return (f"FRED has no series {params.get('id')!r}. FRED codes cannot be guessed. search_open_data and web_search "
+                "(site:fred.stlouisfed.org and the topic) remain catalogue routes. FRED holds few series for countries "
+                "outside the US; ilostat_sdmx (labour), world_bank (annual indicators) and dbnomics remain routes for "
+                "national statistics.")
     if source == "abs_sdmx":
         flow = next((p for p in str(params.get("flow") or "").split(",") if p and p.upper() != "ABS" and not p[0].isdigit()), "<id>")
-        return (f"The ABS has no data for that dataflow and key. Do not write the key yourself: search_open_data with dataset "
+        return (f"The ABS has no data for that dataflow and key. search_open_data with dataset "
                 f"'ABS/{flow}' and the words of the series lists its series, each with the exact download call.")
     if source.endswith("_sdmx"):
         return (f"{source} has no data for that dataflow and key. An SDMX key lists one code per dimension in the "
-                "dataflow's order; OECD covers its members and a few partners only. Find the series with "
-                "search_open_data, or use ilostat_sdmx, world_bank or dbnomics for other countries.")
+                "dataflow's order; OECD covers its members and a few partners only. search_open_data remains a catalogue "
+                "route; ilostat_sdmx, world_bank and dbnomics remain routes for other countries.")
     if source == "world_bank":
-        return ("the World Bank has no such country and indicator pair. Find the indicator code with search_open_data "
-                "(provider WB), for example SL.UEM.TOTL.ZS for the modelled unemployment rate.")
-    return "Find the series with search_open_data, or choose another source from open_data_sources."
+        return ("the World Bank has no such country and indicator pair. search_open_data (provider WB) remains a catalogue "
+                "route, for example SL.UEM.TOTL.ZS for the modelled unemployment rate.")
+    return "search_open_data and open_data_sources remain available for this series."
 
 
 MONTH_FILE_SOURCES = ("aemo_price_demand",)
@@ -539,6 +544,13 @@ def _guard_name(name, body: bytes, url: str) -> None:
 
 def download_web_data_tool(ctx: OpenDataContext, live: LiveMounts) -> Tool:
     def run(args: dict, _key: str) -> dict:
+        if isinstance(args, dict):
+            args = dict(args)
+            # Live AURATE 10e4fec9 (2026-12-25): source held the page address that url takes.
+            if "url" not in args and isinstance(args.get("source"), str) and args["source"].strip():
+                args["url"] = args.pop("source")
+            else:
+                args.pop("source", None)
         args = _arguments(args, {"url", "name", "licence_key", "table"}, {"url"})
         url = args["url"]
         if not isinstance(url, str) or not url.strip():
@@ -571,7 +583,7 @@ def download_web_data_tool(ctx: OpenDataContext, live: LiveMounts) -> Tool:
         else:
             if url in live.failed:
                 raise ValueError(f"this address already failed in this mission ({live.failed[url]}), so it is not fetched "
-                                 "again. Use a data file link that web_fetch listed for the page, or another source")
+                                 "again. A data file link that web_fetch listed for the page remains a route")
             try:
                 fetched = fetch.download(url)      # refuses private addresses, redirects to them, and types or sizes it does not accept
             except fetch.DownloadError as exc:
@@ -797,6 +809,17 @@ def download_market_prices_tool(ctx: OpenDataContext, live: LiveMounts) -> Tool:
     """Daily prices for one symbol through market.fetch_daily_prices, stored with the endpoint that answered. The name is
     checked against the symbol before anything is stored, so a file cannot carry another ticker's name."""
     def run(args: dict, _key: str) -> dict:
+        if isinstance(args, dict):
+            args = dict(args)
+            # Live SPX 57eb17a1 (2026-12-28): start_date and end_date name the same range as start and end.
+            if "start" not in args and "start_date" in args:
+                args["start"] = args.pop("start_date")
+            else:
+                args.pop("start_date", None)
+            if "end" not in args and "end_date" in args:
+                args["end"] = args.pop("end_date")
+            else:
+                args.pop("end_date", None)
         args = _arguments(args, {"symbol", "start", "end", "name"}, {"symbol", "start", "end"})
         symbol = market.normalise_symbol(args["symbol"])
         first, last = market.parse_range(args["start"], args["end"])

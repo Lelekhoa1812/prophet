@@ -68,7 +68,7 @@ _AU_HOUSE = {**_d("financial_conditions", "QAUR628BIS", "Australia real resident
              "lag_days": FRED_QUARTERLY_LAG_DAYS}
 _CN_CLI = _d("global_spillover", "CHNLOLITOAASTSAM", "China OECD composite leading indicator (monthly)")
 _CN_RATE = _d("global_spillover", "IR3TIB01CNM156N", "China 3-month interbank rate (monthly, OECD)")
-_EPU_US = _d("geopolitics", "USEPUINDXM", "US economic policy uncertainty index (monthly)")
+_EPU_US = _d("policy_uncertainty", "USEPUINDXM", "US economic policy uncertainty index (monthly)")
 _GVZ = _d("risk_appetite", "GVZCLS", "CBOE gold volatility index (daily)")
 _BAA = _d("financial_conditions", "BAA10Y", "Moody's Baa corporate yield less 10-year Treasury (daily)")
 _US_CPI = _d("inflation", "CPIAUCSL", "US consumer price index (monthly)")
@@ -83,9 +83,9 @@ CANDIDATES: dict[str, dict[str, list[dict[str, str]]]] = {
         "Australia": [_AU_GDP, _d("monetary_policy", "IRSTCI01AUM156N", "Australia interbank overnight rate (monthly, OECD)"),
                       _d("financial_conditions", "IRLTLT01AUM156N", "Australia 10-year government bond yield (monthly, OECD)"),
                       _US_UNEMP, {**_BRENT, "family": "external_trade"}, _AU_INFLATION, _AU_CLI, _AU_HOUSE, _CN_CLI, _EPU_US,
-                      {**_USD, "family": "financial_conditions"}, {**_VIX, "family": "geopolitics"}],
+                      {**_USD, "family": "financial_conditions"}, _VIX],
         "*": [_US_UNEMP, _US_RATES, {**_BRENT, "family": "external_trade"}, {**_USD, "family": "financial_conditions"}, _CN_CLI, _CN_RATE, _EPU_US,
-              {**_VIX, "family": "geopolitics"}, _US10Y, _US_IP],
+              _VIX, _US10Y, _US_IP],
     },
     "policy_rate": {
         "Australia": [_AU_INFLATION, _AU_GDP,
@@ -93,7 +93,7 @@ CANDIDATES: dict[str, dict[str, list[dict[str, str]]]] = {
                       _d("financial_conditions", "IRLTLT01AUM156N", "Australia 10-year government bond yield (monthly, OECD)"),
                       {**_US_RATES, "family": "global_spillover"}, _AU_CLI, _AU_HOUSE, _CN_CLI,
                       {**_BRENT, "family": "external_trade"}, {**_USD, "family": "financial_conditions"}, _EPU_US,
-                      {**_VIX, "family": "geopolitics"}],
+                      _VIX],
         "*": [{**_US_RATES, "family": "global_spillover"}, _US10Y, _BRENT, _US_CPI, _US_UNEMP, _US_IP,
               {**_USD, "family": "financial_conditions"}, _EPU_US],
     },
@@ -114,7 +114,7 @@ CANDIDATES: dict[str, dict[str, list[dict[str, str]]]] = {
     "equity_index": {
         "*": [{**_US10Y, "family": "monetary_policy"}, _d("financial_conditions", "T10Y2Y", "US 10-year less 2-year yield (daily)"),
               _VIX, {**_USD, "family": "flows_positioning"}, {**_BRENT, "family": "inflation"}, _BAA, _US_CPI,
-              {**_US_UNEMP, "family": "activity"}, _US_IP, _US_SENT, _US_CFNAI, {**_EPU_US, "family": "geopolitics"}],
+              {**_US_UNEMP, "family": "activity"}, _US_IP, _US_SENT, _US_CFNAI, _EPU_US],
     },
     "currency": {
         "*": [{**_USD, "family": "global_spillover"}, _US10Y, _BRENT, {**_VIX, "family": "sentiment"}],
@@ -149,19 +149,19 @@ CANDIDATES.update({
     "growth": {
         "Australia": [_AU_UNEMP, _AU_RATE, {**_AU_INFLATION, "family": "inflation"}, {**_AU_CLI, "family": "activity"},
                       {**_BRENT, "family": "commodities_energy"}, {**_CN_CLI, "family": "global_spillover"}, _AU_10Y,
-                      {**_EPU_US, "family": "geopolitics"}, {**_US_SENT, "family": "sentiment"}],
+                      _EPU_US, {**_US_SENT, "family": "sentiment"}],
         "*": [{**_US_IP, "family": "activity"}, {**_US_CFNAI, "family": "activity"}, {**_US_UNEMP, "family": "labour_market"},
               {**_US_RATES, "family": "monetary_policy"}, _T10Y2Y, {**_US_CPI, "family": "inflation"},
-              {**_BRENT, "family": "commodities_energy"}, {**_EPU_US, "family": "geopolitics"},
+              {**_BRENT, "family": "commodities_energy"}, _EPU_US,
               {**_US_SENT, "family": "sentiment"}, {**_CN_CLI, "family": "global_spillover"}],
     },
     "bond_yield": {
         "Australia": [_AU_RATE, {**_AU_INFLATION, "family": "inflation"}, {**_AU_GDP, "family": "activity"},
                       {**_US_RATES, "family": "global_spillover"}, {**_US10Y, "family": "global_spillover"},
-                      {**_USD, "family": "financial_conditions"}, {**_EPU_US, "family": "geopolitics"},
+                      {**_USD, "family": "financial_conditions"}, _EPU_US,
                       {**_VIX, "family": "sentiment"}],
         "*": [{**_US_RATES, "family": "monetary_policy"}, {**_US_CPI, "family": "inflation"}, _T10YIE, _TERMP,
-              {**_US_IP, "family": "activity"}, _T10Y2Y, {**_VIX, "family": "sentiment"}, {**_EPU_US, "family": "geopolitics"},
+              {**_US_IP, "family": "activity"}, _T10Y2Y, {**_VIX, "family": "sentiment"}, _EPU_US,
               {**_USD, "family": "global_spillover"}],
     },
     "housing": {
@@ -170,18 +170,18 @@ CANDIDATES.update({
                       {**_US_SENT, "family": "sentiment"}, {**_CN_CLI, "family": "external_trade"}],
         "*": [{**_US_RATES, "family": "monetary_policy"}, {**_US10Y, "family": "affordability_credit"},
               {**_US_UNEMP, "family": "labour_market"}, {**_US_CPI, "family": "inflation"}, _T10Y2Y,
-              {**_US_SENT, "family": "sentiment"}, {**_US_IP, "family": "supply_pipeline"}, {**_EPU_US, "family": "geopolitics"}],
+              {**_US_SENT, "family": "sentiment"}, {**_US_IP, "family": "supply_pipeline"}, _EPU_US],
     },
     "crypto": {
         "*": [_WALCL, _REAL10, {**_USD, "family": "liquidity"}, {**_M2, "family": "liquidity"},
               {**_US_RATES, "family": "monetary_policy"}, {**_VIX, "family": "risk_appetite"},
-              {**_BAA, "family": "financial_conditions"}, {**_EPU_US, "family": "geopolitics"}],
+              {**_BAA, "family": "financial_conditions"}, _EPU_US],
     },
 })
 CANDIDATES["single_stock"] = {
     "*": [{**_US10Y, "family": "monetary_policy"}, {**_US_RATES, "family": "monetary_policy"}, _T10Y2Y,
-          {**_BAA, "family": "financial_conditions"}, {**_VIX, "family": "sentiment"}, {**_USD, "family": "geopolitics"},
-          {**_US_SENT, "family": "sentiment"}, {**_US_IP, "family": "industry_cycle"}, {**_EPU_US, "family": "geopolitics"},
+          {**_BAA, "family": "financial_conditions"}, {**_VIX, "family": "sentiment"}, _USD,
+          {**_US_SENT, "family": "sentiment"}, {**_US_IP, "family": "industry_cycle"}, _EPU_US,
           {**_US_CPI, "family": "company_earnings"}],
 }
 LAG_PERIODS = 1

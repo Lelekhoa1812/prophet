@@ -601,7 +601,7 @@ def _web_search(query: str, *, kind: str = "text", max_results: int = 8, timelim
     if use_cache and failed_at is not None and _clock() - failed_at < NEGATIVE_TTL_S:
         return SearchResult([], backend=None, tried=[], answered=[], diagnostics=[
             f"every backend failed on these words {int(_clock() - failed_at)} s ago; not asked again for "
-            f"{int(NEGATIVE_TTL_S)} s. Try other wording or another source"])
+            f"{int(NEGATIVE_TTL_S)} s. Other wording and another source remain available"])
     live = [b for b in names if _cooling_left(b) <= 0]
     for backend in names:
         if backend not in live:

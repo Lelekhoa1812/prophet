@@ -136,17 +136,18 @@ def _lead_stdout(h: dict) -> str:
 
 @_check("first_stall_within_repeats")
 def _(spec: dict, o: Outcome) -> str | None:
-    """The harness's own part of M9-7: the stall rule fires (a rescue or a stop) within max_repeats repeats of the re-parse.
-    What a rescue analyst does next comes from the recording, so it is checked separately (rescues_at_most)."""
+    """The harness's own part of M9-7: the stall rule fires (a pivot or a stop) within max_repeats repeats of the re-parse."""
     if o.result is None:
         return f"the mission produced no result (runtime status {o.runtime_status})"
     evidence = o.result.get("evidence") or []
-    stop = next((i for i, h in enumerate(evidence) if h.get("kind") == "stall_rescue"), len(evidence))
+    stop = next((i for i, h in enumerate(evidence)
+                 if h.get("kind") in ("stall_rescue", "pivot") or (h.get("kind") == "finish")), len(evidence))
     hits = [h for h in evidence[:stop] if h.get("kind") == "tool" and h.get("tool") == spec["tool"]
             and all(m in _lead_stdout(h) for m in spec["contains"])]
     if not hits:
         return f"no {spec['tool']} call before the first stall printed {spec['contains']}"
-    if stop == len(evidence) and o.result.get("status") != "partial":
+    stalled = any(h.get("kind") == "pivot" and h.get("why") in ("stall", "last_turn") for h in evidence)
+    if stop == len(evidence) and o.result.get("status") not in ("partial", "stalled") and not stalled:
         return "the stall rule never fired"
     repeats = len(hits) - 1
     return None if repeats <= spec["max_repeats"] else (
@@ -256,11 +257,9 @@ def test_builder_reads_a_database_read_only(tmp_path):
     ro.close()
 
 
-def test_the_rescue_analyst_is_told_what_the_lead_repeated():
-    """EPL 56465803: after the first stall, the fresh analyst's brief names the repeated step and asks for another route."""
+def test_the_first_stall_pivots_instead_of_starting_a_rescue_analyst():
+    """EPL 56465803: after the first stall the planner is told the result exists; code starts no rescue lane."""
     _, outcome = _replayed("epl_56465803")
     evidence = (outcome.result or {}).get("evidence") or []
-    rescue = next(h for h in evidence if h.get("kind") == "stall_rescue")
-    assert "sandbox_python" in rescue.get("repeated", "")
-    briefs = json.dumps([h for h in evidence if h.get("kind") == "subagent"])
-    assert "The lead stalled repeating" in briefs and "different route" in briefs
+    assert not any(h.get("kind") == "stall_rescue" for h in evidence)
+    assert any(h.get("kind") == "pivot" and h.get("why") in ("stall", "last_turn") for h in evidence)

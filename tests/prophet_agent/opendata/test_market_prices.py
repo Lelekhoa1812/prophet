@@ -360,6 +360,15 @@ def test_live_nvda_returns_a_checked_table_from_some_keyless_endpoint():
     assert got["row_count"] >= 400
 
 
+def test_the_fred_code_sp500_uses_the_same_index_fallback_as_gspc():
+    # Live SPX 57eb17a1 (2026-12-28): the planner sent symbol SP500, FRED's own code for the S&P 500.
+    from datetime import date as _date
+    from prophet_agent.opendata import market as mk
+    assert mk.normalise_symbol("SP500") == "^GSPC"
+    plan = mk.endpoints(mk.normalise_symbol("SP500"), _date(2026, 11, 1), _date(2026, 11, 27))
+    assert plan[-1][0] == "fred_close" and "id=SP500&cosd=2026-11-01&coed=2026-11-27" in plan[-1][1]
+
+
 def test_an_index_falls_back_to_the_fred_close_and_reads_it():
     # Round 20 (2026-11-27): Yahoo answered ^GSPC with 429 and Stooq now challenges every request.
     from datetime import date as _date

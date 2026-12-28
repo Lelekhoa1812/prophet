@@ -106,7 +106,11 @@ def block(plan: dict) -> str:
                    + (f" (from memory: {plan['measured'].get('where')}; it may have moved, ended or been replaced since)"
                       if plan["measured"].get("where") else "")
                    + ": where it stands now and how it has moved come before the forces acting on it")
-    for f in plan.get("factors") or []:
+    factors = plan.get("factors") or []
+    if plan.get("question_type") == "consequences" and not factors:
+        out.append("- This consequences plan listed no factors. Transmission routes, including second-order and knock-on "
+                   "effects, are still open. That is a note, not a requirement.")
+    for f in factors:
         out.append(f"- Factor: {f.get('name')} ({f.get('lens')}, {str(f.get('order')).replace('_', ' ')}): {f.get('mechanism')} "
                    f"Look for: {f.get('look_for')}")
     out += [f"- Set aside: {s.get('name')}: {s.get('why')}" for s in plan.get("set_aside") or []]

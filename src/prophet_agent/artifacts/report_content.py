@@ -403,11 +403,15 @@ def build_model(goal: str, result: dict, history: list[dict], *, today: str, mis
         blocks.append({"type": "heading", "level": 1, "text": "The forecast", "new_page": True})
         blocks.append({"type": "para", "text": _forecast_intro(fc, pr, window)})
         if base_chart:
+            caption = ("History and forecast: centre line with the "
+                       "10 to 90 range (outer band) and the 30 to 70 range (inner band) where given.")
+            if pack_in.get("history_note"):
+                caption = caption + " " + str(pack_in["history_note"])
+            source = "Source: " + str(pack_in.get("history_label") or "measured, this run (forecast_report)")
             blocks.append({"type": "figure", **({"chart": fan} if fan else {"path": base_chart}),
-                           "caption": "History and forecast: centre line with the "
-                           "10 to 90 range (outer band) and the 30 to 70 range (inner band) where given.",
+                           "caption": caption,
                            "alt": "Line chart of the series history followed by the forecast centre line and shaded ranges.",
-                           "source": "Source: measured, this run (forecast_report). Data as cited in section 6."})
+                           "source": source + ". Data as cited in section 6."})
         if rows:
             blocks.append({"type": "table", "caption": "Forecast path by step", "columns": cols, "rows": rows,
                            "source": "Source: measured, this run. " + note})
@@ -654,7 +658,10 @@ def _fan_spec(pack: dict) -> dict | None:
     n = len(pack["history"])
     keep = _window_of(pack)
     spec = {"history": pack["history"][-keep:], "q50": pack["point"], "q10": pack.get("q10"), "q90": pack.get("q90"),
-            "q30": pack.get("q30"), "q70": pack.get("q70"), "unit": pack.get("unit") or ""}
+            "q30": pack.get("q30"), "q70": pack.get("q70"), "unit": pack.get("unit") or "",
+            "history_label": pack.get("history_label") or "source not recorded"}
+    if pack.get("history_note"):
+        spec["history_note"] = pack["history_note"]
     if pack.get("dates") and pack.get("future_dates") and len(pack["dates"]) == n:
         spec.update(dates=pack["dates"][-keep:], future_dates=pack["future_dates"])
     if keep < n:

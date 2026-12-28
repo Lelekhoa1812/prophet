@@ -34,6 +34,13 @@ from prophet_agent.forecast.tsb import expected_volume, is_intermittent, tsb_ban
 
 MIN_HISTORY = 8
 DEFAULT_ORIGINS = 12        # windows tested when the caller does not say; the minimum-length rule still applies
+
+
+def longest_fitting_horizon(n: int, season: int | None = None) -> int:
+    """Longest horizon that still leaves two walk-forward windows in ``n`` points, or 0 when none fits."""
+    m = season if isinstance(season, int) and season > 1 else 1
+    min_hist = max(MIN_HISTORY, 2 * m if m > 1 else MIN_HISTORY)
+    return max(0, (int(n) - min_hist) // 2)
 VOLUME_BIAS_NOTE = 15.0     # percent: a total this far from actual is reported as a volume finding, not left to the reader
 CONFIDENCE = 0.90           # level of the paired bootstrap interval of the relative MASE gain over the best baseline
 RESAMPLES = 2000
@@ -88,16 +95,22 @@ def pick_season(x: np.ndarray, given: int | None) -> int:
 
 
 def season_cut(n: int, horizon: int, n_origins: int) -> int:
-    """The number of leading points that no backtest window can touch: every window starts at or after n - horizon *
-    n_origins, because the backtest tests at most n_origins windows that end at the last point.
+    """The number of leading points that no backtest window can touch: every window that actually runs starts at or after
+    n - horizon * k, where k is the windows that fit, not the count the caller asked for.
 
     Motivation vs Logic
     Motivation: a season measured on the full series reads the windows it is scored on (audit A2-01: a random walk with a
-    weekly pattern in its last 56 points gave season 1 on its history and 7 on the whole series).
-    Logic: the prefix before this cut is shared by every origin the backtest can use, so a season measured on it is known
-    before any test window is forecast. Calibration uses the same cut.
+    weekly pattern in its last 56 points gave season 1 on its history and 7 on the whole series). Using the requested
+    origin count collapsed the prefix to nothing when fewer windows fit (104 points, horizon 20, 12 requested).
+    Logic: k = min(n_origins, (n - MIN_HISTORY) // horizon). The prefix before n - k * horizon is shared by every origin
+    the backtest can use, so a season measured on it is known before any test window is forecast. Calibration uses the
+    same cut.
     """
-    return max(0, int(n) - int(horizon) * int(n_origins))
+    n, horizon, n_origins = int(n), int(horizon), int(n_origins)
+    if horizon < 1 or n_origins < 1:
+        return 0
+    k = min(n_origins, max(0, (n - MIN_HISTORY) // horizon))
+    return max(0, n - horizon * k)
 
 
 def backtest_season(x: np.ndarray, horizon: int, n_origins: int, given: int | None, freq_hint: str | None = None,
@@ -329,11 +342,14 @@ def rolling_backtest(values: list[float] | np.ndarray, horizon: int, *, n_origin
     min_hist = max(MIN_HISTORY, 2 * m if m > 1 else MIN_HISTORY)
     k = min(int(n_origins), (n - min_hist) // horizon)
     if k < 2:
-        hint = ""
+        longest = longest_fitting_horizon(n, m if m > 1 else None)
+        hint = (f" The longest horizon that fits is {longest}." if longest else
+                " No horizon leaves two test windows on this history.")
+        hint += f" Ask for more history, or forecast a horizon of {longest} or shorter." if longest else " Ask for more history."
         if m > 1:
             fits = max(1, (n - 2 * horizon) // 2)
-            hint = (f" The season of {m} needs two full cycles of history before the first test window, which is what sets the "
-                    f"minimum. With {n} points a season up to {fits} fits; omit season (or pass 1) if the cycle is not that long.")
+            hint += (f" The season of {m} needs two full cycles of history before the first test window, which is what sets the "
+                     f"minimum. With {n} points a season up to {fits} fits; omit season (or pass 1) if the cycle is not that long.")
         raise ValueError(f"series of {n} points is too short to backtest a horizon of {horizon} "
                          f"(needs at least {min_hist + 2 * horizon} with these settings; n_origins does not change that)." + hint)
     origins = [n - horizon * (k - j) for j in range(k)]           # oldest origin first, last window ends at n

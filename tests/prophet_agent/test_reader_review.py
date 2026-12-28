@@ -141,7 +141,9 @@ def test_rounds_of_researchers_lead_to_a_draft_and_open_again_after_it(store, mo
     tool = Tool("look", lambda args, key: {"ok": 1}, idempotent=True)
     Runtime(store, owner="r1").run(mid, goal_program(GOAL, {"look": tool}, brain, GoalConfig(max_iterations=10)))
     offered = [o for _, o in brain.plans]
-    assert offered[:9] == [True] * 5 + [False] + [True] * 2 + [False]
-    assert "the next step is the draft" in brain.plans[5][0] and "the next step is the draft" not in brain.plans[4][0]
+    assert offered and all(offered), "lanes stay on offer; the draft note does not strip them"
+    assert "A draft of what their reports established is worth writing now" in brain.plans[5][0]
+    assert "A draft of what their reports established is worth writing now" not in brain.plans[4][0]
+    assert "the next step is the draft" not in brain.plans[5][0]
     assert "not from memory" in brain.plans[5][0]
-    assert "been out 1 time since" in brain.plans[1][0] and "been out" not in brain.plans[6][0]
+    assert "been out 1 time since" in brain.plans[1][0]

@@ -27,3 +27,9 @@ test("a stop that finds the run already over still says so, whatever status the 
   assert.deepEqual(stopReply("something_new"), { asked: false, note: "That run is no longer working." });
   assert.deepEqual(stopReply(""), { asked: false, note: "That run is no longer working." });
 });
+
+test("Stop while waiting or running reports that this press stopped the question", () => {
+  assert.deepEqual(stopReply("cancelled", "waiting_user"), { asked: false, note: "Stopped." });
+  assert.deepEqual(stopReply("cancelled", "running"), { asked: false, note: "Stopped." });
+  assert.deepEqual(stopReply("cancelled", "cancelled"), { asked: false, note: "This question was already stopped." });
+});

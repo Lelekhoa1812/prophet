@@ -169,25 +169,23 @@ def refuse_walled_hosts(fn):
             if copy is not None:
                 return copy
             raise ValueError(f"{host} answered with a {walled[host]} earlier in this mission, and the Internet Archive has "
-                             "no readable copy of this page; do not fetch it again. Choose another source, such as "
-                             "search_open_data for the same figures")
+                             "no readable copy of this page; do not fetch it again. search_open_data remains a route for "
+                             "the same figures")
         if address in failed:
-            raise ValueError(f"this address already answered {failed[address]} in this mission; do not fetch it again. "
-                             "Choose another page or source")
+            raise ValueError(f"this address already answered {failed[address]} in this mission; do not fetch it again.")
         seen = same.get(address, [None, 0, 10 ** 9]) if address else [None, 0, 10 ** 9]
         further = isinstance(args.get("start") if isinstance(args, dict) else None, int) and args["start"] not in shown.get(address, ())
         if address and not further and seen[1] >= (EMPTY_PAGE_FETCHES if seen[2] < EMPTY_PAGE_CHARS else SAME_PAGE_FETCHES):
             if seen[2] < EMPTY_PAGE_CHARS:
                 raise ValueError(f"this address returned the same {seen[2]} characters {seen[1]} times in this "
                                  "mission: a page script or an empty shell, not the document. Fetching it again returns the same "
-                                 "text. Get the figure another way: web_research with the figure's own words, the press release or "
-                                 "an HTML page about it instead of the PDF, or search_open_data")
+                                 "text. web_research, an HTML page, or search_open_data remain available")
             raise ValueError(f"the last {same[address][1]} reads of this page brought nothing new. What was asked for is not in the parts "
-                             "matching those queries: read on with start, follow one of its links, or choose another source")
+                             "matching those queries. A later start, a listed link, or another source remain available")
         if host and timeouts.get(host, 0) >= DEAD_HOST_TIMEOUTS:
-            raise ValueError(f"{host} did not answer {timeouts[host]} times in this mission; do not fetch it again. Choose "
-                             "another source for the same figures (search_open_data, an official statistics table, or a "
-                             "page a search returned)")
+            raise ValueError(f"{host} did not answer {timeouts[host]} times in this mission; do not fetch it again. "
+                             "search_open_data, an official statistics table, or a page a search returned remain available "
+                             "for the same figures")
         out = fn(args, key)
         note = str(out.get("note") or "") if isinstance(out, dict) else ""
         sha = out.get("sha256") if isinstance(out, dict) and out.get("ok") else None

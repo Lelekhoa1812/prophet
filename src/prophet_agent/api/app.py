@@ -291,12 +291,22 @@ DISPLAY_EXTS = (".png", ".svg", ".jpg", ".jpeg", ".gif", ".webp", ".xlsx", ".csv
 
 def _history(args: dict) -> list[float]:
     """The series behind a forecast, for the chart: from the call's own numbers or from the analysis run it named."""
-    from prophet_agent.tools.series_io import resolve_series
+    from prophet_agent.tools.series_io import read_series_names, resolve_series
     try:
-        _, arr = resolve_series({k: args[k] for k in ("values", "source") if k in args})[0]
+        named = read_series_names(args)
+        _, arr = resolve_series({k: named[k] for k in ("values", "source") if k in named})[0]
     except (ValueError, KeyError, IndexError):
         return []
     return [float(v) for v in arr[-400:]]
+
+
+def _provenance_label(args: dict) -> str:
+    """Where the forecast series came from, for the chart caption. An unreadable block is named as unrecorded."""
+    from prophet_agent.tools.series_io import provenance_label, read_series_names, series_provenance
+    try:
+        return provenance_label(series_provenance(read_series_names(args)))
+    except (ValueError, OSError, KeyError, TypeError):
+        return "source not recorded"
 
 
 LIST_MAX = 200              # most quick forecasts one /api/missions page returns
@@ -445,7 +455,18 @@ def create_app(service: MissionService) -> FastAPI:
                 if prior["digest"] != body_digest:
                     raise HTTPException(409, "this Idempotency-Key was already used for a different request")
                 return prior["response"]
-            response = make()
+            try:
+                response = make()
+            except HTTPException as exc:
+                created = getattr(exc, "mission_id", None)
+                if created:
+                    remembered = {"id": created}
+                    try:
+                        remembered["seq"] = service.store.mission(created)["seq"]
+                    except KeyError:
+                        pass
+                    idempotency.remember(service.store, scope, key, body_digest, remembered)
+                raise
             idempotency.remember(service.store, scope, key, body_digest, response)
             return response
 
@@ -610,10 +631,14 @@ def create_app(service: MissionService) -> FastAPI:
             service.start(mission_id)
         except NotConfigured:
             service.store.set_status(mission_id, "failed")
-            raise HTTPException(503, planner_problem() or "the planner is not configured")
+            err = HTTPException(503, planner_problem() or "the planner is not configured")
+            err.mission_id = mission_id
+            raise err
         except PolicyRefused as exc:
             service.store.set_status(mission_id, "failed")
-            raise HTTPException(409, str(exc))
+            err = HTTPException(409, str(exc))
+            err.mission_id = mission_id
+            raise err
         except Exception:
             service.store.set_status(mission_id, "failed")
             raise
@@ -830,7 +855,10 @@ def create_app(service: MissionService) -> FastAPI:
                         "forecast": {"config": band_config(fc), "point": fc.get("point"),
                                      "q10": q.get("0.1"), "q50": q.get("0.5"), "q90": q.get("0.9"),
                                      # What each step is for: a named quarter, else its date. The chart's table shows it.
-                                     "periods": step_labels(fc)}})
+                                     "periods": step_labels(fc),
+                                     # Thin dated history still delivers a forecast; the chart says why it was not backtested.
+                                     "history_note": fc.get("history_note"),
+                                     "provenance_label": _provenance_label(args)}})
         return out
 
     def _panel_runs(mission_id: str) -> list[tuple[int, dict]]:

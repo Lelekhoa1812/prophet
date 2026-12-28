@@ -107,7 +107,7 @@ def agent_messages_tool(sessions: AgentSessions, mission_id: str, scope: str) ->
     # mission stays out of reach. Which figures of a report count as evidence is settled in runtime/grounding.py.
     def checked_run(args: dict, key: str) -> dict:
         if isinstance(args, dict) and args.get("action") == "report" and "agent_id" in args:
-            permitted = {"action", "agent_id"}
+            permitted = {"action", "agent_id", "report"}  # SPX 57eb17a1 copied the help text into a report field
             if extra := sorted(set(args) - ALLOWED - permitted):
                 raise ValueError(f"unknown arguments {extra}; allowed: {', '.join(sorted(permitted))}")
             agent_id = args.get("agent_id")

@@ -111,8 +111,9 @@ def test_the_notice_names_the_next_unfinished_item_when_there_is_one():
     hist = [_sandbox_obs("print(1)", "1\n", 1), _sandbox_obs("print(1)  # b", "1\n", 2)]
     text = G._stall_notice(hist, "fit the forecast on the cleaned series")
     assert text is not None
-    assert "already exists" in text and "must be done now" in text and "fit the forecast on the cleaned series" in text
-    assert "must be done now" not in G._stall_notice(hist, None)
+    assert "already exists" in text and "fit the forecast on the cleaned series" in text
+    assert "must be done now" not in text
+    assert "must be done now" not in (G._stall_notice(hist, None) or "")
     assert G._stall_notice(hist[:1], "fit the forecast") is None, "one call is not a repeat"
 
 

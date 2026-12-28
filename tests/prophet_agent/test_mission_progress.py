@@ -24,11 +24,11 @@ def _ledger(tmp_path, stages, run_id="r1"):
 
 def test_the_checklist_starts_with_everything_to_do_and_marks_the_first_item_next(tmp_path):
     # Owner decision, 2026-12-22: the scan, ledger and outside context are the lead's judgement, so they start "optional".
+    # 2026-12-28: the list does not pick a next step.
     items = contracts.progress([], run_root=tmp_path)
     assert all(it["status"] in ("todo", "optional") for it in items)
-    assert items[0]["status"] == "todo" and items[0].get("next")
-    assert [it.get("next") for it in items].count(True) == 1
-    assert not any(it.get("next") for it in items if it["status"] == "optional")
+    assert items[0]["status"] == "todo"
+    assert not any(it.get("next") for it in items)
 
 
 def test_the_checklist_ticks_items_from_the_evidence_and_counts_ledger_stages(tmp_path):
@@ -99,12 +99,13 @@ def test_a_question_researched_from_the_web_is_not_told_to_save_a_series_until_t
         assert series(history)["status"] == "optional" and not any(it.get("next") for it in items)
         assert goal_mod._idle_note(20, items) == ""          # and it is not told that everything is ticked, so finish
     held = series([researcher, _sandbox_ok(outputs=("out/table.csv",))])
-    assert held["status"] == "todo" and held["next"]
+    assert held["status"] == "todo" and not held.get("next")
 
 
 def test_render_progress_marks_boxes_and_next(tmp_path):
     text = contracts.render_progress(contracts.progress([], run_root=tmp_path))
-    assert "[ ]" in text and "<- next" in text and "Mission checklist" in text
+    assert "[ ]" in text and "Mission checklist" in text
+    assert "<- next" not in text
 
 
 def test_the_planner_sees_the_checklist_for_a_forecast_goal_and_status_events_are_written(store):
@@ -126,8 +127,7 @@ def test_the_planner_sees_the_checklist_for_a_forecast_goal_and_status_events_ar
     assert len(events) >= 2
     payload = events[0]["payload"]
     # The total counts the items the lead must do (optional ones are not counted): inspect the data and the series.
-    assert payload["checklist_total"] == 2 and payload["next"]
-    assert "backtest_series" not in payload["next"]
+    assert payload["checklist_total"] == 2 and payload.get("next") in (None, "")
 
 
 def test_a_goal_that_is_not_a_forecast_gets_no_checklist(store):
@@ -183,9 +183,9 @@ def test_a_memory_cut_to_fit_keeps_the_asks_at_its_head(store):
     assert "were folded out of this memory to fit" in last or "part of the memory was cut to fit" in last
 
 
-def test_compactor_v2_has_fixed_sections_and_is_current():
+def test_compactor_v3_has_fixed_sections_and_is_current():
     c = prompts.current("compactor")
-    assert c.version == "compactor.v2"
+    assert c.version == "compactor.v3"
     for head in ("ASKS:", "FOUND:", "DONE AND DECIDED:", "ERRORS:", "OPEN:", "SUB-AGENTS:", "NEXT:"):
         assert head in c.text
     assert ASKS_KEEP_CHARS > 0
@@ -376,7 +376,7 @@ def test_idle_calls_name_the_next_item_and_clipped_output_keeps_its_tail():
     from prophet_agent.tools.sandbox_tool import SEEN_STDOUT, observe
     items = [{"item": "scan", "status": "done"}, {"item": "analysis ledger", "status": "open", "next": True}]
     assert _idle_note(7, items) == "" and "analysis ledger" in _idle_note(8, items)
-    assert "Finish now" in _idle_note(20, [{"item": "scan", "status": "done"}])     # all ticked: the note says finish
+    assert "You can finish" in _idle_note(20, [{"item": "scan", "status": "done"}])     # all ticked: the note says finish is available
     text = "HEAD\n" + "x" * 9000 + "\nSUMMARY TABLE"
     seen = observe({"ok": True, "run_id": "a" * 32, "stdout": text, "outputs": [], "stderr": "", "timed_out": False})
     assert seen["stdout"].startswith("HEAD") and seen["stdout"].endswith("SUMMARY TABLE") and len(seen["stdout"]) < SEEN_STDOUT + 100
@@ -410,7 +410,7 @@ def test_a_panel_pack_counts_as_the_forecast_and_is_held_only_by_a_timesfm_line_
 def test_a_complete_checklist_with_calls_still_going_says_finish():
     from prophet_agent.runtime.goal import _idle_note
     done = [{"item": "scan", "status": "done"}, {"item": "pack", "status": "done"}]
-    assert _idle_note(3, done) == "" and "Finish now" in _idle_note(4, done)
+    assert _idle_note(3, done) == "" and "You can finish" in _idle_note(4, done)
     assert _idle_note(10, []) == ""
 
 

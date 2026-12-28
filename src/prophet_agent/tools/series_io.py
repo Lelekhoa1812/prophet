@@ -32,6 +32,20 @@ SOURCE_HELP = ("object {run_id: id of the analysis run that wrote the file, file
                "series name} to read the series from that run instead of values")
 
 
+def read_series_names(args: dict) -> dict:
+    """Live GOLD f27de9ee sent series and period, the names backtest_series already reads. They name values and season."""
+    out = dict(args)
+    if "values" not in out and "series" in out:
+        out["values"] = out.pop("series")
+    else:
+        out.pop("series", None)
+    if "season" not in out and "period" in out:
+        out["season"] = out.pop("period")
+    else:
+        out.pop("period", None)
+    return out
+
+
 def _clean(name: str, raw: Any) -> np.ndarray:
     if not isinstance(raw, list) or not raw:
         raise ValueError(f"series {name!r} must be a non-empty list of numbers")

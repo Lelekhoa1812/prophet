@@ -153,11 +153,11 @@ def test_a_quarterly_horizon_longer_than_the_history_is_refused_with_its_span(tm
     from prophet_agent.tools import report_tool as rt
     dates = [f"{2020 + k // 4}-{3 * (k % 4) + 1:02d}-01" for k in range(27)]
     monkeypatch.setattr(rt, "run_dates", lambda args, name: dates)
-    with pytest.raises(ValueError, match="6.0 years.*quarterly series is 8"):
-        rt._horizon_within_history({"horizon": 24, "source": {}}, [("u", [2.2] * 27)])
-    rt._horizon_within_history({"horizon": 8, "source": {}}, [("u", [2.2] * 27)])
+    note = rt._horizon_within_history({"horizon": 24, "source": {}}, [("u", [2.2] * 27)])
+    assert note and "6.0 years" in note and "longest horizon" in note
+    assert rt._horizon_within_history({"horizon": 8, "source": {}}, [("u", [2.2] * 27)]) is None
     monkeypatch.setattr(rt, "run_dates", lambda args, name: None)
-    rt._horizon_within_history({"horizon": 150, "values": []}, [("s", [1.0] * 60)])   # undated: not judged
+    assert rt._horizon_within_history({"horizon": 150, "values": []}, [("s", [1.0] * 60)]) is None   # undated: not judged
 
 
 def _season(clubs, start, played_rounds, rng):

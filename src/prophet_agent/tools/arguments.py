@@ -19,8 +19,22 @@ def settle(args: dict, allowed: set[str]) -> dict:
         if len(known) == 1:
             out[known[0]] = out.pop(name)
     if "queries" not in allowed and "query" in allowed and "query" not in out and isinstance(out.get("queries"), list) \
-            and len(out["queries"]) == 1:
-        out["query"] = out.pop("queries")[0]
+            and out["queries"]:
+        first = out["queries"][0]
+        if isinstance(first, str) and first.strip():
+            # Live EPL 84cdd371 (2026-12-28): web_search was sent several queries. The first angle is searched.
+            if len(out["queries"]) == 1:
+                out["query"] = out.pop("queries")[0]
+            else:
+                out["query"] = first
+    if "url" in allowed and "url" not in out and isinstance(out.get("urls"), list) and out["urls"]:
+        first = out["urls"][0]
+        if isinstance(first, str) and first.strip():
+            # Live GPR 4f08ce3b (2026-12-28): web_fetch was sent urls. The first address is the page.
+            if len(out["urls"]) == 1:
+                out["url"] = out.pop("urls")[0]
+            else:
+                out["url"] = first
     if "symbol" in allowed and "symbol" not in out and "symbols" not in allowed and isinstance(out.get("symbols"), list) \
             and len(out["symbols"]) == 1:
         out["symbol"] = out.pop("symbols")[0]

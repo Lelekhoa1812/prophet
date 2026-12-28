@@ -1159,8 +1159,9 @@ def driver_state(history: Any, goal: str = "", domain: str | None = None) -> dic
     for h in flat:
         if _ok_result(h, "driver_map") is None or not isinstance(h.get("args"), dict):
             continue
-        a = h["args"]
-        if a.get("action") != "record":
+        from prophet_agent.tools.fundamentals_tool import stored_map_args
+        a = stored_map_args(h["args"])
+        if a is None or a.get("action") != "record":
             continue
         try:
             # A record call keeps its valid items when others are refused (round 20261209-072935); the stored arguments may
@@ -2111,8 +2112,11 @@ def ground_benchmarks(args: Any, history: Any) -> tuple[Any, list[str]]:
     """A driver_map record keeps only the benchmarks whose value is written in a page this mission read, newer than the
     data. Decided from the stored history, so a replay builds the same arguments. Returns the arguments and one note per
     benchmark left out. A benchmark found on another page than the one cited keeps that page as its evidence."""
-    if not isinstance(args, dict) or args.get("action") != "record" or not isinstance(args.get("benchmarks"), list):
+    from prophet_agent.tools.fundamentals_tool import stored_map_args
+    read = stored_map_args(args) if isinstance(args, dict) else None
+    if read is None or read.get("action") != "record" or not isinstance(read.get("benchmarks"), list):
         return args, []
+    args = {**args, **{k: read[k] for k in ("action", "benchmarks") if k in read}}
     from prophet_agent.tools.fundamentals_tool import normalise_benchmark
     end = data_end(history)
     kept, notes = [], []

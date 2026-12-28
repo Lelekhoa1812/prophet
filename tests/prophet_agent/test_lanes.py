@@ -129,6 +129,19 @@ def test_each_lane_prompt_names_the_other_lane_tasks(store):
         assert f"- {sibling_id}:" in prompt
 
 
+def test_a_board_claim_reads_angle_as_the_topic(store):
+    mid = store.create_mission("g", {})
+
+    class _Ctx:
+        def __init__(self):
+            self.store, self.mission_id = store, mid
+
+    a1 = lanes.board_tool(_Ctx(), "a1", ["a2"])
+    got = a1.fn({"action": "claim", "angle": "forecast and intervals"}, "k-angle")
+    assert got["claimed"] is True
+    assert got["topic"] == "forecast and intervals"
+
+
 def test_the_board_posts_reads_and_claims_topics_once(store):
     mid = store.create_mission("g", {})
 
@@ -177,6 +190,17 @@ def test_a_lane_cannot_start_lanes():
     class Cfg:
         depth = 1
     assert "cannot start lanes" in lanes.run_lanes(None, None, _fan_out(2), {}, Cfg(), "", [], None, 100_000)[0]["error"]
+
+
+def test_a_repeated_lane_plan_does_not_order_the_next_step():
+    class Cfg:
+        depth = 0
+    spec = {"task": "angle 0", "agent_type": "researcher"}
+    history = [{"kind": "subagent", "lane": True, "status": "partial", "task": "angle 0",
+                "brief": lanes.brief_key(spec)}]
+    err = lanes.run_lanes(None, None, {"action": "lanes", "lanes": [spec]}, {}, Cfg(), "", history, None, 100_000)[0]["error"]
+    assert "already ran" in err
+    assert "next step" not in err
 
 
 def test_a_nested_planner_is_not_offered_lanes_or_delegate():
@@ -292,7 +316,9 @@ def test_a_researcher_lane_gets_driver_map_and_is_told_to_record_what_it_finds(s
     out = Runtime(store).run(store.create_mission("g", {}), goal_program("g", tools, brain))
     sub = next(h for h in out["result"]["evidence"] if h.get("kind") == "subagent")
     assert "driver_map" in sub["tools"] and sub["task"] == task
-    assert "Before you finish, record each driver" in brain.seen[marker][0], "the lane's prompt carries the record line"
+    prompt = brain.seen[marker][0]
+    assert "driver_map" in prompt and "record" in prompt, "the lane's prompt still names the record route"
+    assert "Before you finish, record each driver" not in prompt
     assert any(e.get("tool") == "driver_map" for e in sub.get("evidence") or [])
 
 

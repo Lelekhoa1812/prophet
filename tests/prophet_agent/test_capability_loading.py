@@ -137,3 +137,12 @@ def test_every_sub_agent_role_starts_with_its_contracts_in_full():
         listing = capabilities.tool_lines(own, [])
         assert "deferred" not in listing and "nothing to load" in listing, name
         assert all(t.doc in listing for t in own.values()), name
+
+
+def test_a_deferred_listing_does_not_require_a_load_before_the_call():
+    from prophet_agent.runtime import capabilities
+    from prophet_agent.tools import default_tools
+    listing = capabilities.tool_lines(default_tools(), [])
+    assert "deferred" in listing
+    assert "before calling it" not in listing
+    assert "load_tools" in listing

@@ -65,6 +65,9 @@ def context_files_tool(store, mission_id: str, scope: str, workspace: ContextWor
         return out
 
     def run(args: dict, _key: str) -> dict:
+        args = dict(args)
+        # Live AURATE 10e4fec9 (2026-12-25): carry is a sandbox field and does not change a workspace read.
+        args.pop("carry", None)
         extra = sorted(set(args) - ALLOWED)
         if extra:
             raise ValueError(f"unknown arguments {extra}; allowed: {', '.join(sorted(ALLOWED))}")
@@ -75,6 +78,10 @@ def context_files_tool(store, mission_id: str, scope: str, workspace: ContextWor
             return {"doc_types": {k: {"folder": v[0], "template": v[1]} for k, v in DOC_TYPES.items()},
                     "index_file": INDEX_FILE, "spaces": list(SPACES)}
         kind = args.get("space", "mission")
+        # Live AURATE 251c7e4e and panel AURATE 07799be4: space "shared" is the mission shared scope, not a space name.
+        if kind == "shared":
+            kind = "mission"
+            args.setdefault("scope", "shared")
         key = space_key(kind, mission_id, nb)
         persistent = kind != "mission"
         default_scope = "shared" if persistent else scope
@@ -110,7 +117,14 @@ def context_files_tool(store, mission_id: str, scope: str, workspace: ContextWor
         if action == "read_version":
             return workspace.read_version(key, target_scope, path, int(args.get("version")))
         if action == "write":
-            return workspace.write(key, target_scope, path, args.get("content"), args.get("description"), args.get("purpose"),
+            description, purpose = args.get("description"), args.get("purpose")
+            # Live SPX 57eb17a1 (2026-12-28): a write with content and a path was refused for missing description and purpose.
+            stem = path.rsplit("/", 1)[-1] if isinstance(path, str) else "note"
+            if not isinstance(description, str) or not description.strip():
+                description = stem
+            if not isinstance(purpose, str) or not purpose.strip():
+                purpose = f"notes stored at {path}" if isinstance(path, str) else "mission notes"
+            return workspace.write(key, target_scope, path, args.get("content"), description, purpose,
                                    args.get("expected_version"), args.get("expected_hash"), _key, fence=fence,
                                    doc_type=args.get("doc_type"))
         if action == "append":

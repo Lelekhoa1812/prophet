@@ -258,6 +258,7 @@ def test_words_every_backend_refused_are_not_asked_again_at_once(fake_ddgs, monk
     again = search.web_search("brent forecast 2027", backoff_s=0)
     assert len(again) == 0 and len(fake_ddgs.calls) == asked          # no new call
     assert "not asked again" in " ".join(again.diagnostics)
+    assert "Try other wording" not in " ".join(again.diagnostics)
     now[0] += search.NEGATIVE_TTL_S + 1
     search.web_search("brent forecast 2027", backoff_s=0)
     assert len(fake_ddgs.calls) > asked                                # after the window it is asked again

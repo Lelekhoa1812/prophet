@@ -73,6 +73,9 @@ def board_tool(ctx: Ctx, sender: str, roster: list[str]) -> Tool:
 
     def run(args: dict, key: str) -> dict:
         # A lane signs its message (lane, by, agent); the sender is already known from the run, so the extra word changes nothing.
+        # Live SPX d21e5caa: a claim sent `angle` and no `topic`. The neighbouring name is read; an empty topic is still refused.
+        if isinstance(args, dict) and not str(args.get("topic") or "").strip() and isinstance(args.get("angle"), str):
+            args = {**args, "topic": args["angle"]}
         args = {k: v for k, v in settle(args, BOARD_ARGS).items() if k in BOARD_ARGS}
         action = args.get("action") or "read"
         if action == "read":
@@ -359,7 +362,7 @@ def handoff_task(task: str, obs: dict, agent_id: str) -> str:
 # the researcher type has no driver_map and only lanes whose brief happened to list it could record. A researcher lane in a
 # mission with driver_map gets it, and its lane brief ends with this line (the task stays the lead's own words, as the
 # activity panel shows it and the repeat check compares it).
-RECORD_NOTE = (" Before you finish, record each driver of the target you found with driver_map action record: its family, "
+RECORD_NOTE = (" Each driver of the target you found can be recorded with driver_map action record: its family, "
                "the signal, how it acts on the target, and the evidence (the URL or run id of the call where you read it). "
                "Where you can, give its route (the steps from cause to effect), its size with unit and horizon or why it is not sized, "
                "what that size rests on, how sure you are, and any factor it overlaps; and give the figures it rests on as figures.")
@@ -395,8 +398,8 @@ def run_lanes(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Any
     lane_specs, skipped = _not_run_before(lane_specs, history)
     if not lane_specs:
         return [{"kind": "lanes", "error": "every lane in this plan already ran in this mission ("
-                 + "; ".join(skipped[:8]) + "). Read their reports (kind subagent), then take the next step yourself or start "
-                 "lanes that go about it another way: other sources, another method or a narrower task"}]
+                 + "; ".join(skipped[:8]) + "). Their reports are available (kind subagent). Lanes that go about it another "
+                 "way remain available: other sources, another method or a narrower task"}]
     ids = [f"a{started + 1 + k}" for k in range(len(lane_specs))]
     # Each lane draws on the delegated allowance; a fan-out adds its share for this part, the same on every replay.
     budget = ctx.rt.budget

@@ -47,7 +47,7 @@ def test_a_downloaded_results_file_sends_the_checklist_to_the_season_simulation(
            {"kind": "tool", "tool": "sandbox_python", "args": {"code": "print(1)"}, "result": {"ok": True, "run_id": "r"}}]
     items = c.progress(obs, run_root="/nonexistent")
     todo = [it for it in items if it["status"] == "todo"]
-    assert len(todo) == 1 and "simulate_season" in todo[0]["item"] and todo[0].get("next")
+    assert len(todo) == 1 and "simulate_season" in todo[0]["item"] and not todo[0].get("next")
     assert not any("ledger" in it["item"] or "scan" in it["item"] for it in items)
 
 

@@ -1,6 +1,6 @@
-"""A run whose plan rests on outside factors is told once, at finish, that none are recorded (owner, 2026-12-24).
+"""A run whose plan rests on outside factors is told that none are recorded. Finish is not intercepted.
 
-Three of four live goals that day finished without an impact map. A reminder, not a check: the lead may finish again at once.
+Three of four live goals on 2026-12-24 finished without an impact map. The note is advice: the lead may finish without a map.
 """
 from __future__ import annotations
 
@@ -19,8 +19,8 @@ def test_a_finish_without_a_map_gets_one_reminder_and_may_finish_again(store):
     brain = Brain()
     out = _run(store, brain)
     assert out["result"]["status"] == "met"
-    assert brain.asked.count("plan") == 2 and brain.asked.count("eval") == 1
-    assert "driver_map" in brain.seen["plan"][-1] and "none are recorded" in brain.seen["plan"][-1]
+    assert brain.asked.count("plan") == 1 and brain.asked.count("eval") == 1
+    assert "driver_map" in brain.seen["plan"][0] and "none are recorded" in brain.seen["plan"][0]
 
 
 def test_a_question_without_outside_factors_gets_no_reminder(store):

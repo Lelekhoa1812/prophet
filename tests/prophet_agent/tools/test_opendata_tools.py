@@ -573,7 +573,9 @@ def test_a_commodity_search_names_the_world_bank_workbook_first(monkeypatch):
         raise RuntimeError("HTTP 404")
     monkeypatch.setattr(catalogue, "_get", down)
     out = catalogue.search("gold price US dollars per troy ounce monthly")
-    assert out["direct"][0]["call"]["args"]["source"] == "world_bank_pink_sheet" and "call it first" in out["note"]
+    assert out["direct"][0]["call"]["args"]["source"] == "world_bank_pink_sheet"
+    assert "direct holds a source" in out["note"]
+    assert "call it first" not in out["note"]
     direct = catalogue.search("RBA cash rate target")["direct"]           # the history first (round 20261129-111603)
     assert direct[0]["call"]["args"]["source"] == "rba_cash_rate"
     assert direct[1]["call"] == {"tool": "market_benchmark", "args": {"kind": "au_cash_rate"}}
@@ -599,6 +601,7 @@ def test_a_request_that_came_back_stale_is_not_sent_again_in_the_same_mission(se
         tool.fn(args, "k2")
     assert served["calls"] == calls_after_first, "the stale request is not sent again"
     assert "stale" in str(refused.value) and "ons_timeseries" in str(refused.value)
+    assert "Use another source" not in str(refused.value)
 
 
 def test_the_stale_hint_names_the_ons_timeseries_source_for_uk_figures(served, mission, monkeypatch):

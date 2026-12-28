@@ -262,8 +262,8 @@ class Ctx:
                                  f"{rec.error or 'no detail'}")
         if tool.name in denied_tools(self.store, self.mission_id):
             # Refused before anything is recorded: the call never ran, so nothing is left to replay or to mark as unknown.
-            raise ArgumentRejected(f"{tool.name} is turned off for this answer, so it was not run. Use another tool, or say "
-                                   "in the answer what it could not check.")
+            raise ArgumentRejected(f"{tool.name} is turned off for this answer, so it was not run. Another tool remains "
+                                   "available, and the answer can name what this tool could not check.")
         if tool.effect and approval_required(self.store, self.mission_id):
             # Asked before anything is recorded, so a rejected call leaves no record to replay. An answer already given is read
             # back by ask(), so a resumed run does not ask again.

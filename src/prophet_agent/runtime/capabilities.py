@@ -119,9 +119,12 @@ def load_tools_tool(tools: dict[str, Tool]) -> Tool:
                 raise ValueError(missing)
         query = args.get("query", "")
         group = args.get("group")
+        if query is None:
+            query = ""
         if not isinstance(query, str) or (group is not None and not isinstance(group, str)):
             raise ValueError("query and group must be text")
-        offset, limit = args.get("offset", 0), args.get("limit", 10)
+        offset = 0 if args.get("offset") is None else args.get("offset", 0)
+        limit = 10 if args.get("limit") is None else args.get("limit", 10)
         if type(offset) is not int or type(limit) is not int or offset < 0 or not 1 <= limit <= 30:
             raise ValueError("offset must be nonnegative; limit must be 1..30")
         matches = [row for row in rows if (not names or row["name"] in names)
@@ -163,7 +166,7 @@ def tool_lines(tools: dict[str, Tool], history: list[dict]) -> str:
     deferred = {r["name"]: one_line(r["summary"] or tools[r["name"]].doc or "") for r in rows if r["name"] not in active}
     compact = sum(len(n) + len(d) + 4 for n, d in deferred.items()) > DEFERRED_BUDGET
     if deferred:
-        lines = ["Use load_tools to read a deferred tool's complete arguments before calling it"
+        lines = ["load_tools remains a route for a deferred tool's complete arguments"
                  + (" (names only below; load_tools with query= finds a tool by what it does)." if compact else ".")]
     else:
         lines = ["Every tool is listed with its complete arguments: call it directly, there is nothing to load."]

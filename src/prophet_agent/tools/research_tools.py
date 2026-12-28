@@ -306,6 +306,14 @@ def web_research_tool(args: Any, key: str) -> dict:
 
 
 def _web_search_tool(args: Any, _key: str) -> dict:
+    if isinstance(args, dict):
+        args = dict(args)
+        # Live SPX c621cbb1 (2026-12-25): the planner sent queries, a list, instead of query. The first angle is searched.
+        if "query" not in args and isinstance(args.get("queries"), list) and args["queries"]:
+            first = args["queries"][0]
+            if isinstance(first, str):
+                args["query"] = first
+        args.pop("queries", None)
     args = _allow(args, SEARCH_ARGS)
     query = _query(args.get("query"))
     kind = _kind(args)
@@ -438,6 +446,18 @@ def _running_text(out: dict, page: Page, start: int, max_chars: int) -> dict:
 
 
 def web_fetch_tool(args: Any, _key: str) -> dict:
+    if isinstance(args, dict):
+        args = dict(args)
+        # Live SPX 57eb17a1 (2026-12-28): the planner sent urls, a list, instead of url. The first address is the page.
+        if "url" not in args and isinstance(args.get("urls"), list) and args["urls"]:
+            first = args["urls"][0]
+            if isinstance(first, str):
+                args["url"] = first
+        args.pop("urls", None)
+        if args.get("queries") == []:
+            args.pop("queries")
+        # Live SPX baee24a6 (2026-12-25): passages_per_page belongs to web_research and does not change this page read.
+        args.pop("passages_per_page", None)
     args = _allow(args, FETCH_ARGS)
     url = args.get("url")
     if not isinstance(url, str) or not url.strip():

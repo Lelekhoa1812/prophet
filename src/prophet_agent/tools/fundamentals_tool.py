@@ -105,11 +105,17 @@ def _finding(i: int, f: Any) -> dict:
     fam = re.sub(r"[\s-]+", "_", written.lower())
     if not fam:
         raise ValueError(f"finding {i}: family must name the factor in a few words (for example 'childcare cost')")
-    kind = _text(f.get("kind"), 12).lower()
+    kind = _text(f.get("kind"), 80).lower()
     # Round 20261201-221845 (SPX): two record calls failed whole on one finding with kind "model" (a model's probability, read
     # from a call), and the mission ended partial with "no driver map". A word that names one of the three kinds is read as
     # it; whether a "tested" finding counts is still decided by its evidence (a call that measured it), not its word.
+    # AURATE 251c7e4e copied the help text: "researched (read in a source)".
     kind = KIND_SYNONYMS.get(kind, kind)
+    if kind not in KINDS:
+        lead = re.match(r"[a-z]+", kind)
+        if lead:
+            word = lead.group(0)
+            kind = KIND_SYNONYMS.get(word, word)
     if kind not in KINDS:
         raise ValueError(f"finding {i}: kind must be one of {list(KINDS)}: researched (read in a source), tested "
                          "(measured against the target: a covariate backtest, a lead-lag or regression test), or "
@@ -265,11 +271,85 @@ def coverage(findings: list[dict], benchmarks: list[dict], scenarios: list[dict]
             "benchmarks": len(benchmarks) + sum(1 for f in findings if f["kind"] == "benchmark"), "scenarios": len(scenarios)}
 
 
+_MAP_KEYS = {"action", "target", "domain", "findings", "benchmarks", "scenarios", "title", "figures"}
+_FINDING_LIST_ALIASES = ("records", "drivers", "factors")
+_DROP_MAP_KEYS = ("goal", "horizon", "place", "driver_map", "as_of", "regime",
+                  "coverage", "files", "manifest", "note", "run_id")
+
+
+def _coerce_finding(raw: Any) -> Any:
+    """Read the names live planners send for a finding. Kind defaults to researched: a missing word is not a test."""
+    if not isinstance(raw, dict):
+        return raw
+    f = dict(raw)
+    if not _text(f.get("family"), 60) and f.get("name"):
+        f["family"] = f["name"]
+    if not _text(f.get("signal"), 120):
+        f["signal"] = f.get("latest_level") or f.get("measure") or f.get("family") or f.get("name")
+    if not _text(f.get("evidence"), 300) and f.get("source"):
+        f["evidence"] = f["source"]
+    if not _text(f.get("evidence"), 300):
+        basis = _text(f.get("basis"), 300)
+        if basis and basis.lower() not in ("measured", "published", "judgement", "judgment"):
+            f["evidence"] = basis
+    if not _text(f.get("effect"), 300):
+        f["effect"] = f.get("how_it_acts") or f.get("direction_on_gold") or ""
+    if not f.get("direction") and f.get("direction_on_gold"):
+        f["direction"] = f["direction_on_gold"]
+    if not _text(f.get("kind"), 12):
+        f["kind"] = "researched"
+    if f.get("overlaps") in (None, "", []) and f.get("overlap") not in (None, "", []):
+        f["overlaps"] = f["overlap"]
+    if not f.get("lag") and f.get("timing"):
+        f["lag"] = f["timing"]
+    if not f.get("counter") and f.get("weakest_link"):
+        f["counter"] = f["weakest_link"]
+    if not f.get("confidence") and f.get("certainty"):
+        f["confidence"] = f["certainty"]
+    return f
+
+
+def _normalise_map_args(args: dict) -> dict:
+    """Live missions refused records, drivers, a driver_map wrapper and a finding written at the top level."""
+    out = {k: v for k, v in args.items() if k not in _DROP_MAP_KEYS}
+    if "findings" not in out:
+        for alias in _FINDING_LIST_ALIASES:
+            if alias in out:
+                out["findings"] = out.pop(alias)
+                break
+    leftover = {k: out.pop(k) for k in list(out) if k not in _MAP_KEYS}
+    if leftover and "findings" not in out and ({"family", "signal", "evidence", "name", "source"} & set(leftover)):
+        out["findings"] = [leftover]
+        leftover = {}
+    if leftover:
+        raise ValueError(f"unknown arguments {sorted(leftover)}; allowed: action, target, domain, findings, benchmarks, "
+                         "scenarios, title, figures")
+    findings = out.get("findings")
+    if isinstance(findings, dict):
+        findings = [findings]
+    if isinstance(findings, list):
+        out["findings"] = [_coerce_finding(x) for x in findings]
+    if out.get("findings") and not out.get("action"):
+        out["action"] = "record"
+    return out
+
+
+def stored_map_args(args: Any) -> dict | None:
+    """The names a stored driver_map call actually ran with. The ledger keeps the planner's original arguments, so a
+    record sent as `records` or with action omitted is read the same way the tool read it. Unreadable args return None."""
+    if not isinstance(args, dict):
+        return None
+    try:
+        return _normalise_map_args(dict(args))
+    except ValueError:
+        return None
+
+
 def _driver_map(args: dict, _key: str) -> dict[str, Any]:
     # The lead sends goal, horizon and place with every call (the same habit scenario_forecast had); they carry nothing this
     # tool reads, so they are dropped rather than refused (the record calls of 20261207-172038 were refused on them).
-    args = {k: v for k, v in args.items() if k not in ("goal", "horizon", "place")}
-    extra = sorted(set(args) - {"action", "target", "domain", "findings", "benchmarks", "scenarios", "title", "figures"})
+    args = _normalise_map_args(args)
+    extra = sorted(set(args) - _MAP_KEYS)
     if extra:
         raise ValueError(f"unknown arguments {extra}; allowed: action, target, domain, findings, benchmarks, scenarios, title, "
                          "figures")
@@ -279,14 +359,15 @@ def _driver_map(args: dict, _key: str) -> dict[str, Any]:
     if isinstance(domain, str):
         # Round 20261201-135440 (GOLD): "precious metal" was refused; the spelling with a space or hyphen names the same domain.
         domain = re.sub(r"[\s-]+", "_", domain.strip().lower()) or None
-    if domain is not None and domain not in dfam.DOMAINS:
-        raise ValueError(f"domain must be one of {sorted(dfam.DOMAINS)}, or left out to read it from the target")
+    if isinstance(domain, str) and domain not in dfam.DOMAINS:
+        # Live AURATE 10e4fec9 (2026-12-25): domain "rates" was refused. The target already names the catalogue.
+        domain = None
     if action == "plan":
         if not target:
             raise ValueError("plan needs target: the forecast asked for, in words (for example 'RBA cash rate, next 5 years')")
         p = dfam.plan(target, domain)
-        return {**p, "next": ("These are suggestions from a catalogue: use what fits this question, leave the rest, and add the "
-                              "factors it does not list. Record what you find with driver_map action record.")}
+        return {**p, "advice": ("These are suggestions from a catalogue: use what fits this question, leave the rest, and add the "
+                                "factors it does not list. Findings can be recorded with driver_map action record.")}
     if action != "record":
         raise ValueError("action must be plan (families, data and queries for the target) or record (the findings)")
     dom = domain or dfam.detect(target)

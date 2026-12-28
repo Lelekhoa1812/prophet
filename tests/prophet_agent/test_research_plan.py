@@ -72,7 +72,8 @@ def test_a_number_with_a_history_is_looked_up_before_the_forces(store):
     assert "Being forecast: Electric share of new car sales" in brain.seen["plan"][0]
     assert "from memory: monthly sales reports; it may have moved, ended or been replaced" in brain.seen["plan"][0]
     items = contracts.progress([], external=True, measured=rp.measured(SHARE))
-    assert items[0]["item"].startswith("look up where this stands now") and items[0]["next"]
+    assert items[0]["item"].startswith("look up where this stands now") and items[0]["status"] == "todo"
+    assert not items[0].get("next")
     assert not any(it["status"] == "todo" for it in items[1:]), "whether a full series is needed is the lead's judgement"
     back = [{"kind": "subagent", "agent_id": "a1", "status": "partial", "answer": "0.7% in 2020, 9.5% in 2024, 25.7% in November"}]
     after = contracts.progress(back, external=True, measured=rp.measured(SHARE))

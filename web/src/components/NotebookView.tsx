@@ -13,7 +13,7 @@ import { SKILLS } from "../lib/skills";
 import { useNotebook } from "../lib/useNotebook";
 import type { SelectableModel } from "../lib/useModels";
 import { useUploads } from "../lib/useUploads";
-import { cn, isWorking } from "../lib/utils";
+import { cn, isCheckpoint, isWorking } from "../lib/utils";
 import { Composer } from "./Composer";
 import { ComposerControls } from "./ComposerControls";
 import { NotebookTurn } from "./NotebookTurn";
@@ -200,9 +200,12 @@ export function NotebookView({
     );
   }
 
+  const pollError = error;
+
   const last = notebook.turns[notebook.turns.length - 1] ?? null;
   const working = last !== null && isWorking(last.status);
   const waiting = last?.status === "waiting_user";
+  const paused = last !== null && (isCheckpoint(last.status) || last.status === "interrupted");
   // With a question already queued, a second one is not taken: the reason says so and the text stays in the box.
   const blockedReason = offlineReason
     ? offlineReason
@@ -210,7 +213,9 @@ export function NotebookView({
       ? workingBlockReason(queued !== null)
       : waiting
         ? "Answer the question above to continue."
-        : null;
+        : paused
+          ? "Continue or resume the paused question above, or press Stop."
+          : null;
   const hasFiles = notebook.sources.length > 0;
   // Usable: at least one included file has been read. Checking: some file is still being read. Otherwise nothing is in use.
   const ready = notebook.sources.some((s) => s.included && (s.status === "ready" || s.status === "needs_attention"));
@@ -286,7 +291,7 @@ export function NotebookView({
     setStopping(true);
     try {
       const out = await api.cancel(last.id);
-      const reply = stopReply(out.status);
+      const reply = stopReply(out.status, last.status);
       if (reply.asked) setStopAsked(last.id);
       else onNotice?.(reply.note);
     } catch (err) {
@@ -351,6 +356,11 @@ export function NotebookView({
       onDrop={onDrop}
     >
       {pickers}
+      {pollError && (
+        <p role="status" className="px-4 py-2 text-caption text-bad sm:px-6">
+          {pollError}
+        </p>
+      )}
       <div id={THREAD_SCROLL_ID} className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-6 px-4 pt-6 pb-8 sm:px-6">
           <header className="grid gap-3">
@@ -501,10 +511,11 @@ export function NotebookView({
                     showFollowUps={i === notebook.turns.length - 1}
                     onRetry={(goal) => void send(goal).catch((err) => onError(errorMessage(err, "Couldn't send that. Try again.")))}
                     onEdit={setDraft}
+                    onNotebookChange={refresh}
                     checkpoint={{
                       onFork: () => forkFrom(t.id),
                       onRewind: () => rewindTo(t.id),
-                      rewindBlocked: working || waiting ? "Rewind is off while Prophet is working. Press Stop first." : null,
+                      rewindBlocked: working || waiting || paused ? "Rewind is off while Prophet is working. Press Stop first." : null,
                     }}
                   />
                   <SideRequests rootId={t.id} refreshKey={sideNonce} tools={tools} onEdit={setDraft} />
@@ -596,7 +607,7 @@ export function NotebookView({
             busy={sending}
             blockedReason={blockedReason}
             initial={draft}
-            working={working}
+            working={working || waiting || paused}
             onStop={() => void stop()}
             stopping={stopping}
             quick={{

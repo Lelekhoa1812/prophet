@@ -4,7 +4,7 @@ import { artifactUrl, type ArtifactFile, type ArtifactRun } from "../lib/api";
 import { clipNote, fileVersions, HTML_PREVIEW_LIMIT, previewKind, TEXT_PREVIEW_LIMIT, type PreviewKind } from "../lib/artifactPreview";
 import { focusReturnTarget } from "../lib/modalFocus";
 import { INERT_LINKS_NOTE, previewDocument } from "../lib/previewLinks";
-import { bandLabel, bandSource, capitalise, chartAltText, chartLayout, forecastReading, textWidth } from "../lib/forecastChart";
+import { bandLabel, bandSource, capitalise, chartAltText, chartLayout, forecastReading, historyNote, provenanceCaption, textWidth } from "../lib/forecastChart";
 import { CSV_HEADINGS, RANGE_NAME, forecastCsv, forecastRows } from "../lib/forecastTable";
 import { formatNumber, shortHash } from "../lib/format";
 import { formatBytes } from "../lib/utils";
@@ -71,6 +71,8 @@ export function ForecastChart({ history, fc }: { history: number[]; fc: Fc }) {
   const flip = hist.length > 0 && x(off) + textWidth(startLabel, fontSize) + 12 > W - padR;
   const reading = forecastReading(point, lo10, hi90, fc.config, formatNumber);
   const source = bandSource(fc.config);
+  const thinHistory = historyNote(fc);
+  const seriesSource = provenanceCaption(fc.provenance_label);
   const bandName = capitalise(bandLabel(fc.config));
   const plotMid = (padT + H - padB) / 2;
   const rows = forecastRows(point, lo10, hi90, fc.periods ?? null);
@@ -119,13 +121,14 @@ export function ForecastChart({ history, fc }: { history: number[]; fc: Fc }) {
       <figcaption className="grid gap-2 text-caption text-sand-1">
         <span className="flex flex-wrap gap-x-5 gap-y-1">
           {hist.length > 0 && (
-            <span><span aria-hidden="true" className="mr-1.5 inline-block h-0.5 w-5 bg-sand-1 align-middle" />Your data</span>
+            <span><span aria-hidden="true" className="mr-1.5 inline-block h-0.5 w-5 bg-sand-1 align-middle" />{seriesSource}</span>
           )}
           <span><span aria-hidden="true" className="mr-1.5 inline-block h-0.5 w-5 bg-ember align-middle" />Forecast</span>
           <span><span aria-hidden="true" className="mr-1.5 inline-block h-2.5 w-5 bg-sand-1/60 align-middle" />{bandName} (10th to 90th percentile)</span>
         </span>
         <span className="text-sand-0">{reading}</span>
         <span className="text-sand-2">Band source: {source}.</span>
+        {thinHistory ? <span className="text-sand-2">{thinHistory}</span> : null}
       </figcaption>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <button

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, type Notebook } from "./api";
 import { errorMessage, isGone } from "./format";
 import { NOTEBOOK_POLL_MIN_MS, nextNotebookDelay } from "./pollDelay";
-import { isWorking } from "./utils";
+import { isCheckpoint, isWorking } from "./utils";
 
 // Loads one notebook: its sources, kept tables and turns. Polls while a source is being checked or a turn is running or
 // waiting for an answer, and stops when everything is settled. Each turn's own events are followed by useMission. Each poll sends
@@ -43,7 +43,9 @@ export function useNotebook(id: string | null) {
         delay.current = nextNotebookDelay(changed, delay.current);
         const nb = latest.current;
         const checking = nb ? nb.sources.some((s) => s.status === "profiling") : false;
-        const active = nb ? nb.turns.some((t) => isWorking(t.status) || t.status === "waiting_user") : false;
+        const active = nb
+          ? nb.turns.some((t) => isWorking(t.status) || t.status === "waiting_user" || isCheckpoint(t.status) || t.status === "interrupted")
+          : false;
         if (checking || active) timer = setTimeout(run, delay.current);
       } catch (err) {
         if (cancelled) return;

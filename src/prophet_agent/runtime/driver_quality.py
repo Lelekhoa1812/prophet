@@ -560,26 +560,54 @@ def _cell(text: Any, n: int) -> str:
     return re.sub(r"\s+", " ", str(text or "")).replace("|", "/").strip()[:n]
 
 
+def _display_size(f: dict, sized_ok: bool) -> str:
+    """The size cell: a traced magnitude, else the stored reason or size text, else that no source sized it."""
+    if sized_ok and _size_text(f):
+        return _cell(_size_text(f), 90)
+    size = f.get("size")
+    if isinstance(size, dict):
+        reason = size.get("reason") or size.get("text") or ""
+        if reason:
+            return _cell(reason, 90)
+        if size.get("sized") is False:
+            return "not sized from a source"
+    if isinstance(size, str) and size.strip():
+        return _cell(size, 90)
+    if _size_text(f):
+        return _cell(_size_text(f), 90)
+    return "not sized from a source"
+
+
 def transmission_table(history: Any, goal: str = "") -> list[str]:
-    """Rows of the sized and countered findings, every cell a stored field of a traced record."""
+    """Rows of the traced findings, every cell a stored field. An unsized finding still appears, with why it is not sized."""
     t = transmission(history, goal)
     if t is None:
         return []
     from prophet_agent.research import driver_families as dfam
+    from prophet_agent.runtime.prediction_quality import driver_state
+    st = driver_state(history, goal)
+    good = [f for f in st["good"] if not is_empty_finding(f)]
+    sized_ids = {id(f) for f in t["sized"]}
     rows, seen = [], set()
-    for f in t["sized"] + [f for f in t["countered"] if f not in t["sized"]]:
+    ordered = t["sized"] + [f for f in t["countered"] if f not in t["sized"]] + [
+        f for f in good if f not in t["sized"] and f not in t["countered"]]
+    for f in ordered:
         key = (f["family"], f["signal"])
         if key in seen:
             continue
         seen.add(key)
-        size = _cell(_size_text(f), 90) if f in t["sized"] else "not sized from a source"
-        rows.append(f"| {f['family'].replace('_', ' ')} | {f.get('lens') or dfam.dimension_of(f['family'])} | {f['direction']} | {size} | "
+        route = f.get("route")
+        if isinstance(route, list):
+            route = " -> ".join(str(x) for x in route if x)
+        size = _display_size(f, id(f) in sized_ids or f in t["sized"])
+        rows.append(f"| {f['family'].replace('_', ' ')} | {f.get('lens') or dfam.dimension_of(f['family'])} | "
+                    f"{_cell(route, 80) or '-'} | {f['direction']} | {size} | "
                     f"{_cell(f.get('lag'), 50) or '-'} | {_cell(f.get('counter'), 110) or '-'} | {_cell(f['evidence'], 60)} |")
     if not rows:
         return []
     return ["", "How the main drivers act on the target (from the driver records; a size counts only when the page cited prints it):",
-            "", "| Family | Dimension | Push | Size and basis | Timing | Evidence against | Source |",
-            "|---|---|---|---|---|---|---|"] + rows[:10]
+            "", "| Family | Dimension | Route | Push | Size and basis | Timing | Evidence against | Source |",
+            "|---|---|---|---|---|---|---|---|"] + rows[:16]
 
 
 # ---------------------------------------------------------------------------------------------------- the driver table
@@ -722,10 +750,11 @@ def view_block(history: Any, goal: str = "") -> str:
         table.append(f"| {fam.replace('_', ' ')} | {dfam.dimension_of(fam)} | {grade} | {stored} |")
     for r in risks:
         idx = str(r["index"])
-        if idx not in ("gpr", "epu_us", "epu_au", "epu_global") or not r.get("month"):
+        # Headline GPR and EPU, plus the stored GPR parts and country indices the dashboard already reads.
+        if not (idx.startswith("gpr") or idx.startswith("epu")) or not r.get("month"):
             continue
         p = r.get("percentile_10y")
-        table.append(f"| {r.get('label') or idx} | {'geopolitical' if idx == 'gpr' else 'political'} | read from its source, "
+        table.append(f"| {r.get('label') or idx} | {'geopolitical' if idx.startswith('gpr') else 'political'} | read from its source, "
                      f"not tested against the target | {r.get('value')} in {r.get('month')}"
                      + (f", {_ordinal(round(100 * p))} percentile of ten years" if isinstance(p, (int, float)) else "")
                      + f", regime {r.get('regime')} |")

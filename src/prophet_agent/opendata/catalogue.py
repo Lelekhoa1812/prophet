@@ -236,8 +236,8 @@ def search(query: Any, dataset: Any = None, limit: Any = 10, provider: Any = Non
     if dataset is None and provider in PUBLISHERS:
         found = abs_catalogue.datasets(query, limit)
         return {"query": query, "provider": "ABS", "datasets": found,
-                "note": ("pick a dataset and call search_open_data again with dataset set to it: the series inside are listed "
-                         "with their latest period" if found else "no ABS dataset uses these words; try the measure alone")}
+                "note": ("a listed dataset remains a route: search_open_data with dataset set to it lists the series inside "
+                         "with their latest period" if found else "no ABS dataset uses these words; the measure alone remains a route")}
     if dataset is None:
         direct = direct_sources(query)
         try:
@@ -250,15 +250,15 @@ def search(query: Any, dataset: Any = None, limit: Any = 10, provider: Any = Non
         if direct:
             out["direct"] = direct
         if direct:
-            out["note"] = ("direct holds a source that answers this measure itself: call it first. "
-                           + ("Otherwise pick a dataset and call search_open_data again with dataset set to its provider/dataset"
+            out["note"] = ("direct holds a source that answers this measure itself. "
+                           + ("A listed dataset remains a route: search_open_data with dataset set to its provider/dataset"
                               if found else "The mirror's catalogue matched nothing."))
         elif not found:
-            out["note"] = ("no dataset matched; for Australia set provider to ABS to search the statistics bureau's own catalogue; "
-                           "otherwise use fewer words (the measure and the country's UN name, such as 'Viet Nam' "
+            out["note"] = ("no dataset matched; for Australia, provider ABS searches the statistics bureau's own catalogue; "
+                           "fewer words remain a route (the measure and the country's UN name, such as 'Viet Nam' "
                            "or 'Korea, Republic of'), or the measure alone")
         else:
-            out["note"] = "pick a dataset and call search_open_data again with dataset set to its provider/dataset"
+            out["note"] = "a listed dataset remains a route: search_open_data with dataset set to its provider/dataset"
         if provider is not None and found and found[0]["provider"].upper() != provider:
             out["note"] = f"{provider} is not a provider code of this catalogue, so every provider was searched. " + out["note"]
         return out

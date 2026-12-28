@@ -19,7 +19,7 @@ from prophet_agent.forecast.control import CONTROL_ARGS, CONTROL_HELP, build_con
 from prophet_agent.forecast.rolling import rolling_backtest
 from prophet_agent.runtime.runner import Tool
 from prophet_agent.sandbox.runner import run_python
-from prophet_agent.tools.series_io import SOURCE_HELP, VALUES_HELP, resolve_series, source_covariates
+from prophet_agent.tools.series_io import SOURCE_HELP, VALUES_HELP, read_series_names, resolve_series, run_dates, source_covariates
 
 PROFILE_CODE = '''
 import json
@@ -149,7 +149,7 @@ class _RecordingEngine:
 
 
 def _rolling_with_price(series: Any, horizon: int, n_origins: int, season: int | None, control: Any, combine: bool,
-                        price: bool | None) -> dict[str, Any]:
+                        price: bool | None, dates: Any = None, freq_hint: str | None = None) -> dict[str, Any]:
     """rolling_backtest, plus the price baselines on the same origins when the series is price-like (or price is forced).
 
     Motivation vs Logic
@@ -163,13 +163,13 @@ def _rolling_with_price(series: Any, horizon: int, n_origins: int, season: int |
     x = np.asarray(series, dtype=float)
     if not detect_price_series(x, force=price)["is_price"]:
         return rolling_backtest(series, horizon, n_origins=n_origins, season=season, control=control,
-                                combine_forecasts=combine)
+                                combine_forecasts=combine, dates=dates, freq_hint=freq_hint)
     if not (np.isfinite(x).all() and (x > 0).all()):
         raise ValueError("price baselines need positive, finite values; pass price false to backtest this series as it is")
     from prophet_agent.forecast.timesfm import TimesFMEngine
     rec = _RecordingEngine(TimesFMEngine.get())
     out = rolling_backtest(series, horizon, n_origins=n_origins, season=season, control=control, combine_forecasts=combine,
-                           engine=rec)
+                           engine=rec, dates=dates, freq_hint=freq_hint)
     k = int(out["origins"])
     timesfm = None
     if "timesfm_median" not in out["models"]:      # lumpy demand swaps TimesFM's point for expected volume: no price comparison
@@ -183,6 +183,15 @@ def _rolling_with_price(series: Any, horizon: int, n_origins: int, season: int |
 
 
 def _backtest(args: dict, _key: str) -> dict[str, Any]:
+    # Live GOLD f27de9ee (2026-12-28): the planner sent series, period, origins, methods, name and carry. series/period/origins
+    # name the same things as values/season/n_origins; the rest do not change the backtest and are dropped.
+    args = read_series_names(args)
+    if "n_origins" not in args and "origins" in args:
+        args["n_origins"] = args.pop("origins")
+    else:
+        args.pop("origins", None)
+    for unused in ("carry", "methods", "metrics", "name", "title", "goal"):
+        args.pop(unused, None)
     extra = sorted(set(args) - {"values", "source", "horizon", "n_origins", "season", "combine", "price"} - CONTROL_ARGS)
     if extra:
         raise ValueError(f"unknown arguments {extra}")
@@ -213,7 +222,8 @@ def _backtest(args: dict, _key: str) -> dict[str, Any]:
     if len(named) == 1:
         series = named[0][1]
         control = build_control(args, len(series), horizon, source_covariates(args))
-        return _rolling_with_price(series, horizon, n_origins, season, control, combine, price)
+        dates = run_dates(args, named[0][0]) if args.get("source") else None
+        return _rolling_with_price(series, horizon, n_origins, season, control, combine, price, dates=dates)
     # Several named series (a panel saved with pl.save_panel): the same backtest on each, in one call, with a summary table.
     # Live, a 12-station mission spent its whole budget on 23 one-series calls and forecast only 8 stations.
     if any(k in args for k in CONTROL_ARGS if args.get(k) not in (None, [], False)):
@@ -221,7 +231,8 @@ def _backtest(args: dict, _key: str) -> dict[str, Any]:
     per: dict[str, Any] = {}
     for name, series in named:
         try:
-            per[name] = _rolling_with_price(series, horizon, n_origins, season, None, combine, price)
+            dates = run_dates(args, name) if args.get("source") else None
+            per[name] = _rolling_with_price(series, horizon, n_origins, season, None, combine, price, dates=dates)
         except ValueError as exc:
             per[name] = {"error": str(exc)[:200]}
     rows = {n: {"timesfm_mase": (r.get("models") or {}).get("timesfm", {}).get("mase"), "best_baseline": r.get("best_baseline"),

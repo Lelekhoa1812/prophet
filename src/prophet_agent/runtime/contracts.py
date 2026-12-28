@@ -1107,11 +1107,11 @@ def series_item_detail(history, run_root=None) -> str:
     urls = extract_target_urls(history)
     if html_download_urls(history) and urls and not _extract_found_a_table(history):
         named = ", ".join(f"'{url}'" for url in urls)
-        return f"call extract_page_tables with url {named}. The page is already stored."
+        return f"the stored page is not extracted yet; extract_page_tables can read {named}."
     if _extract_found_a_table(history):
-        return "map the candidate and call bind_series, or write out/series.json with save_series."
-    return ("write out/series.json with save_series or save_panel, or accept a table with bind_series. "
-            "A scan or a ledger is not a series.")
+        return "a table candidate is extracted; bind_series or out/series.json would make it a numeric series."
+    return ("no numeric series is saved yet. out/series.json from save_series or save_panel, or an accepted bind_series, "
+            "would make one. A scan or a ledger is not a series.")
 
 
 _HOME = re.compile(r"^(?:home(?:[ _]?team)?|hometeam|team ?1|team1)$", re.I)
@@ -1210,11 +1210,11 @@ def progress(history, *, run_root=None, wants_files: bool = False, external: boo
     """The mission checklist: what a finished forecast needs, each item done or still to do, from the evidence alone.
 
     Motivation: a model that sees only what it has done tends to finish when it has done something. Showing the whole list on
-    every step, with the next undone item named, is the same device as a feature list a long-running agent works down. The
-    list is derived, never stored: it cannot drift from the evidence, and a resumed run reads the same list.
+    every step is the same device as a feature list a long-running agent works down. The list is derived, never stored: it
+    cannot drift from the evidence, and a resumed run reads the same list.
     Logic: items are ordered as an analyst would do them. ``status`` is "done", "todo", or "optional" for work whose need is the
     lead's judgement (owner decision, 2026-12-22): an optional item is never the next step and never hands work to an analyst.
-    ``next`` marks the first todo."""
+    Items are not marked as next: the list is evidence, and the planner chooses the step."""
     obs = [h for h in history if isinstance(h, dict)] if isinstance(history, list) else []
     forecasts = [(i, r) for i, h in enumerate(obs) if (r := _forecast_record(h)) is not None]
     # Round 20261211-065938 (SPX): an analyst inspected, scanned and prepared the series, the lead forecast from the analyst's
@@ -1262,9 +1262,6 @@ def progress(history, *, run_root=None, wants_files: bool = False, external: boo
                                   "recommends one",
                           "status": "done" if band_status["applied"] else "todo",
                           "detail": band_status["detail"]})
-        first = next((it for it in items if it["status"] == "todo"), None)
-        if first is not None:
-            first["next"] = True
         return items
     if run_root is not None:
         items.append({"agent": "analyst", "item": "scan the data and save it (prophet_scan: sc.scan(...) then sc.write_scan(r))",
@@ -1285,9 +1282,6 @@ def progress(history, *, run_root=None, wants_files: bool = False, external: boo
     if not ready:
         # A scan and a ledger are not the series the model tools read. Asking for a backtest here sends a modeler
         # at a file that does not exist (measured mission 56465803efa547009cc7e054312ea7ab).
-        first = next((it for it in items if it["status"] == "todo"), None)
-        if first is not None:
-            first["next"] = True
         return items
     items.append({"agent": "modeler", "item": "compare the forecast method with the simple baselines (backtest_series)",
                   "status": "done" if backtested else "todo"})
@@ -1321,21 +1315,18 @@ def progress(history, *, run_root=None, wants_files: bool = False, external: boo
         items.append({"agent": "modeler", "item": f"the backtest found {best} more accurate than TimesFM: build the pack with centre '{best}' "
                               "(TimesFM's band around it), or 'blend' for one series, or say plainly why not",
                       "status": "done" if recentred or not packs and not wants_files else "todo"})
-    first = next((it for it in items if it["status"] == "todo"), None)
-    if first is not None:
-        first["next"] = True
     return items
 
 
 def render_progress(items: list[dict]) -> str:
-    """The checklist as plain lines for the planner, the next undone item marked."""
+    """The checklist as plain lines for the planner. No item is marked as next."""
     if not items:
         return ""
     lines = []
     for it in items:
         mark = {"done": "[x]", "optional": "[?]"}.get(it["status"], "[ ]")
         tail = f" ({it['detail']})" if it.get("detail") else ""
-        lines.append(f"{mark} {it['item']}{tail}" + ("   <- next" if it.get("next") else ""))
+        lines.append(f"{mark} {it['item']}{tail}")
     return ("Mission checklist (derived from the evidence: [x] done, [ ] a forecast needs it, [?] do it if this question needs it):\n"
             + "\n".join(lines))
 
@@ -1353,6 +1344,51 @@ def _delivered_horizon(delivered) -> int | None:
             return int(v)
     point = delivered.get("point")
     return len(point) if isinstance(point, list) and point and not isinstance(point[0], (list, dict)) else None
+
+
+def _history_points(rec: dict | None, args: dict | None) -> int | None:
+    """How many history points the delivered forecast started from, when the record or the call says."""
+    if isinstance(rec, dict):
+        if _is_int(rec.get("history_length")):
+            return int(rec["history_length"])
+        cfg = rec.get("config") if isinstance(rec.get("config"), dict) else {}
+        if _is_int(cfg.get("history_points")):
+            return int(cfg["history_points"])
+    if isinstance(args, dict) and isinstance(args.get("values"), list):
+        return len(args["values"])
+    return None
+
+
+def _history_season(rec: dict | None, args: dict | None) -> int | None:
+    for src in ((rec or {}).get("config") if isinstance(rec, dict) else None, args):
+        if isinstance(src, dict) and _is_int(src.get("season")) and int(src["season"]) > 1:
+            return int(src["season"])
+        if isinstance(src, dict) and _is_int(src.get("season_used")) and int(src["season_used"]) > 1:
+            return int(src["season_used"])
+    return None
+
+
+def _cannot_backtest_horizon(n: int | None, horizon: int | None, season: int | None) -> bool:
+    """True when no walk-forward backtest can cover this horizon on this history."""
+    if not _is_int(n) or not _is_int(horizon) or int(n) <= 0 or int(horizon) <= 0:
+        return False
+    from prophet_agent.forecast.rolling import longest_fitting_horizon
+    return longest_fitting_horizon(int(n), season) < int(horizon)
+
+
+def _short_backtest_refusal(obs: list) -> bool:
+    return any(isinstance(h, dict) and h.get("tool") == "backtest_series"
+               and "too short to backtest" in str(h.get("error") or "") for h in obs)
+
+
+def _baseline_unavailable(rec: dict, args: dict, obs: list) -> dict | None:
+    """Advice, not a block, when the history cannot cover the delivered horizon. A long history with no backtest still blocks."""
+    n, fh, season = _history_points(rec, args), _delivered_horizon(rec), _history_season(rec, args)
+    if _short_backtest_refusal(obs) or _cannot_backtest_horizon(n, fh, season):
+        return _check("baseline_compared", False,
+                      f"the history is too short to ever backtest a horizon of {fh}; say so, and do not invent a comparison",
+                      "note")
+    return None
 
 
 def _baseline_gate(delivered: dict, backtests: list) -> dict:
@@ -1614,10 +1650,19 @@ def check_evidence(history, *, run_root=None) -> list[dict]:
         checks.append(_check("baseline_compared", True,
                              "the panel forecast was compared with each entity's simple rules in panel_backtest"))
     elif not backtests:
-        checks.append(_check("baseline_compared", False,
-                             "the forecast was never compared with the simple baselines (no successful backtest)"))
+        rec, args = forecasts[-1][1], forecasts[-1][2]
+        if (advice := _baseline_unavailable(rec, args, obs)) is not None:
+            checks.append(advice)
+        else:
+            checks.append(_check("baseline_compared", False,
+                                 "the forecast was never compared with the simple baselines (no successful backtest)"))
     else:
-        checks.append(_baseline_gate(forecasts[-1][1], backtests))
+        gate = _baseline_gate(forecasts[-1][1], backtests)
+        if not gate["ok"] and "no backtest covers that horizon" in gate["detail"]:
+            rec, args = forecasts[-1][1], forecasts[-1][2]
+            if (advice := _baseline_unavailable(rec, args, obs)) is not None:
+                gate = advice
+        checks.append(gate)
     if (panel_centre := check_panel_centre(obs)) is not None:
         checks.append(panel_centre)
 

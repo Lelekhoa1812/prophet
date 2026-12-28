@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { api, type Mission } from "./api";
+import { api, ApiError, type Mission } from "./api";
 import { errorMessage, isGone } from "./format";
 import { pollMs } from "./pollPolicy";
+import { isCheckpoint } from "./utils";
 
 // A hidden tab is not on screen, so it polls less often. Read at each scheduling, so a tab that comes back is current.
 const pageHidden = () => typeof document !== "undefined" && document.hidden;
@@ -22,7 +23,7 @@ async function fetchNewer(id: string, seq: number, step: number): Promise<Missio
     } catch {
       /* not JSON: keep the status text */
     }
-    throw new Error(detail);
+    throw new ApiError(detail, res.status);
   }
   return (await res.json()) as Mission;
 }
@@ -97,9 +98,11 @@ export function useMission(id: string | null) {
         failures = 0;
         const live = snap.status === "created" || snap.status === "running";
         const waiting = snap.status === "waiting_user";
+        const paused = isCheckpoint(snap.status) || snap.status === "interrupted";
         // Short while the mission runs, so answer text appears as the model writes it; slower in a hidden tab.
+        // A checkpoint or interrupted turn can continue on its own or from another tab, so polling stays on.
         if (live) timer = setTimeout(run, pollMs({ base: 300, hiddenBase: 3000, hidden: pageHidden(), failures: 0 }));
-        else if (waiting) timer = setTimeout(run, pollMs({ base: 4000, hiddenBase: 15000, hidden: pageHidden(), failures: 0 }));
+        else if (waiting || paused) timer = setTimeout(run, pollMs({ base: 4000, hiddenBase: 15000, hidden: pageHidden(), failures: 0 }));
       } catch (err) {
         if (cancelled) return;
         if (isGone(err)) {

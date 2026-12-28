@@ -354,7 +354,8 @@ def test_a_spent_tool_budget_ends_in_a_judgement_not_a_runtime_stop(store):
     assert out["result"]["draft"] == "So far 3 steps."
     plans = [text for name, text in seen if name == "plan"]
     assert "Budget: step 1 of this part of the work; 3 steps left in it." in plans[0] and "Stop exploring" not in plans[0]
-    assert "Stop exploring" in plans[2], "with two or fewer steps left the planner is told to finish"
+    assert "finish" in plans[2].lower() and "Stop exploring" not in plans[2], (
+        "with two or fewer steps left a finish stays on offer")
     assert len(plans) == 3, "no fourth plan is requested once the calls are used"
 
 
@@ -690,7 +691,8 @@ def test_repeated_refused_questions_change_the_planner_note():
     streak, err, kind = _failure_streak(history)
     assert (streak, kind) == (2, "ask_user") and "near-duplicates" in err
     note = _budget_note(3, GoalConfig(max_iterations=20), history)
-    assert "questions were refused" in note and "Do not send that question again" in note
+    assert "questions were refused" in note
+    assert "Do not send that question again" not in note
     # A tool failure keeps the old wording.
     tool_fail = [{"kind": "tool", "error": "boom"}, {"kind": "tool", "error": "boom"}]
     assert "calls failed" in _budget_note(2, GoalConfig(max_iterations=20), tool_fail)

@@ -27,7 +27,6 @@ import { announcementFor } from "../lib/announce";
 import { decideSpeech, type Spoken } from "../lib/liveSpeech";
 import { researchersOf } from "../lib/researchers";
 import { partialHeadline, reasonDetail } from "../lib/partialAnswer";
-import { readableStep } from "../lib/format";
 import { BUDGET_SPENT_CAUSE, BUDGET_SPENT_HINT, budgetSpent } from "../lib/budgetChoices";
 import { noteEditable, noteStatusLine } from "../lib/noteStatus";
 import { noteToSave } from "../lib/runNote";
@@ -930,8 +929,7 @@ export function Turn({
           <p className="text-caption text-sand-2 tabular-nums">
             {mission.progress && mission.progress.checklist_total > 0 && (
               <>
-                {mission.progress.checklist_done} of {mission.progress.checklist_total} checks done
-                {mission.progress.next ? `. Next: ${readableStep(mission.progress.next)}` : ""}.{" "}
+                {mission.progress.checklist_done} of {mission.progress.checklist_total} checks done.{" "}
               </>
             )}
             {mission.budget?.mode === "quick"

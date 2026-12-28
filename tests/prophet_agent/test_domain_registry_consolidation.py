@@ -38,7 +38,7 @@ def _strict(key):
     return next((dim for word, dim in d._OTHER_DIMENSION if word in key), None)
 
 
-LEAGUE_KEYS = {"multi_season_strength", "chance_quality", "squad_and_transfers", "management", "fixture_load"}
+LEAGUE_KEYS: set[str] = set()
 
 
 def test_every_family_has_an_explicit_dimension_except_a_leagues_own():

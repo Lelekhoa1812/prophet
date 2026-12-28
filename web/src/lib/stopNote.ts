@@ -7,8 +7,11 @@ export function stopNote(cancelRequested: boolean, status: string): string | nul
 
 // What a Stop press tells the person, whatever the server answered. "cancelling" is the only answer that leaves a stop in
 // progress; any other answer means the run had already ended, and the person is told that rather than seeing nothing happen.
-export function stopReply(status: string): { asked: boolean; note: string } {
+export function stopReply(status: string, before?: string): { asked: boolean; note: string } {
   if (status === "cancelling") return { asked: true, note: "Stopping after the current step" };
+  if (status === "cancelled" && (before === "waiting_user" || before === "running" || before === "created")) {
+    return { asked: false, note: "Stopped." };
+  }
   if (status === "cancelled") return { asked: false, note: "This question was already stopped." };
   if (["completed", "met", "partial", "failed", "impossible", "completed_with_gaps", "stalled", "outcome_unknown"].includes(status)) {
     return { asked: false, note: "That run had already finished." };

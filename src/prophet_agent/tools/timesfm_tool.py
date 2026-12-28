@@ -20,7 +20,7 @@ from prophet_agent.forecast.data_quality import profile
 from prophet_agent.forecast.timesfm import CHECKPOINT, TimesFMEngine
 from prophet_agent.forecast.tsb import INTERMITTENT_ADI, expected_volume, is_intermittent, tsb_band  # noqa: F401
 from prophet_agent.runtime.runner import Tool
-from prophet_agent.tools.series_io import SOURCE_HELP, VALUES_HELP, resolve_series, run_dates, source_covariates
+from prophet_agent.tools.series_io import SOURCE_HELP, VALUES_HELP, read_series_names, resolve_series, run_dates, source_covariates
 
 QUANTILE_LEVELS = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
 MAX_HORIZON = 512
@@ -31,7 +31,7 @@ LONG_HORIZON_HINT = ("; for a longer outlook of a daily or weekly series, resamp
                      "or mean), so five years is 60 monthly steps")
 # season and centre are accepted and ignored: the planner passes them on from backtest_series and forecast_report, as it
 # does for calibrate_intervals (live WTI rep2: a refused "season" cost a call of a 20-call allowance).
-ALLOWED_ARGS = {"values", "source", "horizon", "season", "centre"} | CONTROL_ARGS
+ALLOWED_ARGS = {"values", "source", "horizon", "season", "centre", "goal", "title", "calibrate", "tilt", "price"} | CONTROL_ARGS
 SHOWN = 30      # points of a forecast shown to the planner before it is thinned
 FULL_SHOWN = 120   # a forecast up to this many periods is shown in full: thinning hid hours the planner needed (48 h live)
 # One definition of intermittent demand, shared with the backtest and calibration (forecast/tsb.py): the backtest must score
@@ -42,6 +42,11 @@ IGNORED_REASON = {
     "season": "ignored by timesfm_forecast: TimesFM reads the cycle from the history and takes no season here; "
               "backtest_series and control_lab take one, and health.period gives the measured cycle",
     "centre": "ignored by timesfm_forecast: this point is TimesFM's median; forecast_report applies a rule centre",
+    "goal": "ignored by timesfm_forecast: the goal is read by forecast_report when it sizes the horizon",
+    "title": "ignored by timesfm_forecast: the title is used by forecast_report",
+    "calibrate": "ignored by timesfm_forecast: band calibration is forecast_report or calibrate_intervals",
+    "tilt": "ignored by timesfm_forecast: a flat centre is tilted by forecast_report",
+    "price": "ignored by timesfm_forecast: a price comparison is scored by backtest_series",
 }
 
 
@@ -106,6 +111,7 @@ def _engine_crossings(engine: Any) -> list[int] | None:
 def _run(args: dict, _key: str) -> dict[str, Any]:
     # The checkpoint is fixed to TimesFM 3. Unknown keys are refused, so a planner cannot pass a different model and
     # believe it was used.
+    args = read_series_names(args)
     extra = sorted(set(args) - ALLOWED_ARGS)
     if extra:
         raise ValueError(f"unknown arguments {extra}; the model is fixed to TimesFM 3; allowed: values or source, horizon, "

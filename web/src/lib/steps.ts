@@ -152,7 +152,7 @@ export function currentActivity(mission: Mission, tools: Record<string, ToolInfo
   const last = passes(mission.steps).at(-1);
   if (!last) return "Reading your request";
   const plan: Obj = last.plan?.output ?? {};
-  if (last.eval) return "Planning the next step";
+  if (last.eval) return "Planning";
   if (last.act) return "Checking the result";
   if (plan.action === "call_tool") {
     const name = String(plan.tool ?? "");

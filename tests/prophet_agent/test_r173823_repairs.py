@@ -74,7 +74,8 @@ def test_a_refused_sub_agent_must_try_the_step_the_evaluator_named():
         g._decide_plan(Brain(), "g", {}, [last], g.Memo(), "", "", finish_now=False, out_of_calls=False, nested=True)
         return asked[-1]
     refused = {"kind": "evaluation", "verdict": "not_met", "missing": "x"}
-    assert "finish" not in plan({**refused, "untried_step": {"tool": "web_fetch", "what": "the pilot report"}})
+    named = plan({**refused, "untried_step": {"tool": "web_fetch", "what": "the pilot report"}})
+    assert "finish" in named, "finish stays on offer; the named step is advice in the note"
     assert "finish" in plan(refused), "with nothing left to try it may hand back what it has"
 
 

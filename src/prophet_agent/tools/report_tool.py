@@ -17,7 +17,8 @@ from prophet_agent.forecast.combine import equal_blend
 from prophet_agent.forecast.control import CONTROL_ARGS, CONTROL_HELP
 from prophet_agent.runtime.contracts import _level_domain, is_level_name
 from prophet_agent.runtime.runner import Tool
-from prophet_agent.tools.series_io import SOURCE_HELP, VALUES_HELP, resolve_series, run_dates, source_covariates
+from prophet_agent.tools.series_io import (SOURCE_HELP, VALUES_HELP, provenance_label, read_series_names, resolve_series,
+                                          run_dates, series_provenance, source_covariates)
 from prophet_agent.tools.timesfm_tool import _run as timesfm_run
 
 MAX_TITLE = 120
@@ -102,6 +103,9 @@ def _event_spans(args: dict, n: int, horizon: int) -> list[dict]:
             out.append({"name": str(name), "spans": spans})
     return out
 ALLOWED_ARGS = {"values", "source", "horizon", "title", "calibrate", "centre", "season", "tilt", "goal"} | CONTROL_ARGS
+# GOLD f27de9ee (2026-12-28): the lead copied the pack's own output names back as arguments. They name files the pack
+# already writes; they do not change the forecast. A different model name is still refused.
+_PACK_FIELD_ARGS = {"chart", "docx", "forecast", "manifest", "notes", "pdf", "subtitle", "unit", "xlsx"}
 # Every simple rule backtest_series can name as best, so the pack can deliver the one that won (live retail: the backtest's
 # best rule was mean_last_season, the pack refused it, and the planner fell back to naive). "blend" is the equal-weight
 # blend of TimesFM and one of those rules, delivered only when this tool's backtest says it wins (see _blend_centre).
@@ -422,7 +426,9 @@ def _blend_centre(fc: dict, values: list[float], args: dict) -> dict:
     h = len(fc["point"])
     try:
         control = build_control(args, len(values), h, source_covariates(args))
-        bt = rolling_backtest(values, h, season=season, control=control, blend_centre=True)
+        name = str((args.get("source") or {}).get("name") or "series") if isinstance(args.get("source"), dict) else "series"
+        dates = run_dates(args, name) if args.get("source") else None
+        bt = rolling_backtest(values, h, season=season, control=control, blend_centre=True, dates=dates)
     except ValueError as exc:
         return {**fc, "blend_check": {"adopt": False, "reason": str(exc)[:200]}}
     ce = bt["centre_choice"]
@@ -456,7 +462,9 @@ def _rule_fallback(fc: dict, values: list[float], args: dict, reason: str, notes
     from prophet_agent.tools.data_tools import _rolling_with_price
     h = len(fc["point"])
     try:
-        bt = _rolling_with_price(values, h, 12, _season_arg(args), None, False, None)
+        name = str((args.get("source") or {}).get("name") or "series") if isinstance(args.get("source"), dict) else "series"
+        dates = run_dates(args, name) if args.get("source") else None
+        bt = _rolling_with_price(values, h, 12, _season_arg(args), None, False, None, dates=dates)
     except (ValueError, RuntimeError):
         return None
     models = bt.get("models") if isinstance(bt.get("models"), dict) else {}
@@ -557,31 +565,34 @@ def _season_arg(args: dict) -> int | None:
     return v
 
 
-def _horizon_within_history(args: dict, named: list) -> None:
-    """Refuses a horizon no backtest can score on a dated monthly-or-coarser history, naming the span it covers in time.
+def _horizon_within_history(args: dict, named: list) -> str | None:
+    """When a dated monthly-or-coarser history cannot be backtested at this horizon, say so. The forecast still runs.
 
     Motivation (round 20261129-111603, VNUNEMP): the user asked for 24 months; the planner forecast 24 steps of a series of
-    27 quarters, 24 quarters to 2032, which no backtest could score (backtest_series refused it: 56 points needed). A short
-    daily history may still be forecast further than it reaches; a month or a quarter per step makes the span years."""
+    27 quarters, 24 quarters to 2032, which no backtest could score. Live GOLD (2026-12-28): 25 monthly points, horizon 12,
+    and refusing the pack made the planner retry the same call until the mission stalled. Thin history widens the range;
+    it does not cancel a forecast that was asked for. Grain stays a finish check (`grain_matches_request`)."""
     import datetime as _dt
     h = args.get("horizon")
     n = len(named[0][1]) if named else 0
-    from prophet_agent.forecast.rolling import MIN_HISTORY
+    from prophet_agent.forecast.rolling import MIN_HISTORY, longest_fitting_horizon
     if not isinstance(h, int) or isinstance(h, bool) or n < 3 or n >= MIN_HISTORY + 2 * h:
-        return
+        return None
     dates = run_dates(args, named[0][0])
     if not dates or len(dates) != n:
-        return
+        return None
     try:
         d = [_dt.date.fromisoformat(str(x)[:10]) for x in dates]
     except ValueError:
-        return
+        return None
     step = sorted((b - a).days for a, b in zip(d, d[1:]))[(n - 1) // 2]
     if step < MONTH_DAYS:
-        return
-    raise ValueError(f"horizon {h} needs at least {MIN_HISTORY + 2 * h} values to be backtested and the series has {n}. The series "
-                     f"steps every {step} days, so {h} steps run about {h * step / 365.25:.1f} years: give the horizon in "
-                     "the series' own steps (two years of a quarterly series is 8, of a monthly one 24)")
+        return None
+    longest = longest_fitting_horizon(n)
+    span = (f"horizon {h} needs at least {MIN_HISTORY + 2 * h} values to be backtested and the series has {n}. The series "
+            f"steps every {step} days, so {h} steps run about {h * step / 365.25:.1f} years")
+    fit = (f" The longest horizon that fits is {longest}." if longest else " No horizon leaves two test windows on this history.")
+    return (span + "." + fit + " The forecast is still delivered; the backtest cannot score this horizon. Ask for more history.")
 
 
 MONTH_DAYS = 28
@@ -629,9 +640,7 @@ def _horizon_to_request(args: dict, named: list, today=None) -> tuple[dict, dict
     if needed <= h or needed - h > MAX_HORIZON_EXTENSION:
         return args, None
     raised = {**args, "horizon": needed}
-    try:
-        _horizon_within_history(raised, named)
-    except ValueError:
+    if _horizon_within_history(raised, named):
         return args, None
     end = f"{end_m // 12:04d}-{end_m % 12 + 1:02d}"
     return raised, {"asked": h, "used": needed,
@@ -640,6 +649,7 @@ def _horizon_to_request(args: dict, named: list, today=None) -> tuple[dict, dict
 
 
 def _run(args: dict, key: str) -> dict[str, Any]:
+    args = read_series_names({k: v for k, v in args.items() if k not in _PACK_FIELD_ARGS})
     extra = sorted(set(args) - ALLOWED_ARGS)
     if extra:
         raise ValueError(f"unknown arguments {extra}; allowed: values or source, horizon, title, "
@@ -648,7 +658,7 @@ def _run(args: dict, key: str) -> dict[str, Any]:
     if len(named) > 1:
         return _panel(args, named, key)
     args, horizon_note = _horizon_to_request(args, named)
-    _horizon_within_history(args, named)
+    history_note = _horizon_within_history(args, named)
     title = str(args.get("title", "Forecast"))[:MAX_TITLE] or "Forecast"
     centre = args.get("centre", "timesfm")
     if centre not in CENTRES:
@@ -703,11 +713,16 @@ def _run(args: dict, key: str) -> dict[str, Any]:
     if ahead:
         fc = {**fc, "future_dates": ahead}     # the table's date column, read by observe from the same forecast
     q = fc["quantiles"]
+    try:
+        hist_label = provenance_label(series_provenance(args))
+    except Exception:
+        hist_label = "source not recorded"
     pack = build_forecast_pack(history=values, point=fc["point"], q10=q["0.1"], q90=q["0.9"], title=title,
                                note=_method_note(fc["config"], fc.get("centre")) + _health_note(fc.get("health")) + _floor_note(fc),
                                dates=hist_dates if ahead else None, future_dates=ahead,
                                events=_event_spans(args, len(values), len(fc["point"])),
-                               ignored=args.get("ignore_ranges"), q30=q.get("0.3"), q70=q.get("0.7"))
+                               ignored=args.get("ignore_ranges"), q30=q.get("0.3"), q70=q.get("0.7"),
+                               history_note=history_note or "", history_label=hist_label)
     if not pack.ok:
         raise RuntimeError(f"artefact build failed: {pack.stderr[-500:]}")
     members = (fc.get("centre") or {}).get("members_final") if isinstance(fc.get("centre"), dict) else None
@@ -720,6 +735,8 @@ def _run(args: dict, key: str) -> dict[str, Any]:
             target.write_text(_json.dumps(members), encoding="utf-8")
     if horizon_note:
         fc = {**fc, "horizon_adjusted": horizon_note}
+    if history_note:
+        fc = {**fc, "history_note": history_note}
     return {
         "forecast": {**fc, "level": _is_level(args, title)},
         "run_id": pack.run_id,

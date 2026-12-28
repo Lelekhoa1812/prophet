@@ -1,5 +1,5 @@
-"""The harness starts sub-agents itself in two situations the planner left alone live: panels and repeat failures. It starts no
-researcher (owner decision, 2026-12-22): which factors to research is the model's decision."""
+"""The harness starts a repair analyst after five identical sandbox failures. It starts no researcher and no panel fan-out
+(architecture section 13): which factors to research, and how to split a panel, is the model's decision."""
 from prophet_agent.runtime import contracts
 from prophet_agent.runtime.goal import _harness_plan
 
@@ -22,22 +22,16 @@ def test_a_market_goal_gets_no_researcher_from_the_harness():
     assert _harness_plan("Forecast the WTI spot price", [FLAT, {"kind": "subagent", "agent_type": "researcher"}], TOOLS) is None
 
 
-def test_a_panel_gets_parallel_analysts_on_slices_before_any_forecast():
-    # A goal the research trigger does not match, so the panel rule is the first to fire (PM2.5 now triggers research first,
-    # round 3 follow-up: the Beijing mission was never researched).
-    plan = _harness_plan("Forecast sensor readings for every station", [INSPECT], TOOLS)
-    assert plan["auto"] == "panel" and len(plan["tasks"]) == 4
-    assert "ranked 1 to 3" in plan["tasks"][0]["task"] and "ranked 10 to 12" in plan["tasks"][3]["task"]
-    assert all(t["agent_type"] == "analyst" for t in plan["tasks"])
+def test_a_panel_is_left_for_the_planner_to_split():
+    assert _harness_plan("Forecast sensor readings for every station", [INSPECT], TOOLS) is None
     done = [INSPECT] + [{"kind": "subagent", "agent_type": "analyst", "auto": "panel"}]
     assert _harness_plan("Forecast sensor readings for every station", done, TOOLS) is None
 
 
-def test_a_pollution_panel_goes_straight_to_the_slices_with_no_harness_research():
-    # Owner decision, 2026-12-22: no research step is started before the slices; the panel rule is the first the harness starts.
-    assert _harness_plan("Forecast PM2.5 for every station", [INSPECT], TOOLS)["auto"] == "panel"
+def test_a_pollution_panel_gets_no_harness_research_and_no_forced_slices():
+    assert _harness_plan("Forecast PM2.5 for every station", [INSPECT], TOOLS) is None
     researched = [INSPECT, {"kind": "subagent", "agent_type": "researcher", "auto": "research"}]
-    assert _harness_plan("Forecast PM2.5 for every station", researched, TOOLS)["auto"] == "panel"
+    assert _harness_plan("Forecast PM2.5 for every station", researched, TOOLS) is None
 
 
 def test_five_identical_failures_hand_the_cell_to_a_fresh_analyst_once_per_error():
@@ -103,7 +97,7 @@ def test_the_panel_trigger_reads_the_full_profile_from_the_ledger_when_history_h
     compact = {"kind": "tool", "tool": "inspect_data", "args": {}, "result": {"file": "a.csv", "columns": ["text unique=12"]}}
     assert _harness_plan("Forecast sensor readings for every station", [compact], TOOLS) is None
     plan = _harness_plan("Forecast sensor readings for every station", [compact], TOOLS, lambda t: [INSPECT["result"]] if t == "inspect_data" else [])
-    assert plan["auto"] == "panel"
+    assert plan is None
 
 
 def test_newest_data_outputs_are_carried_into_every_sandbox_run():
@@ -119,14 +113,11 @@ def test_newest_data_outputs_are_carried_into_every_sandbox_run():
     assert _auto_carry({"code": "x"}, []) == {"code": "x"}
 
 
-def test_a_stuck_checklist_item_goes_to_a_fresh_analyst_once_and_its_ledger_counts(tmp_path):
+def test_a_stuck_checklist_item_stays_with_the_planner_and_its_ledger_counts(tmp_path):
     import json
     from prophet_agent.runtime import contracts
-    plan = _harness_plan("Forecast daily sales", [FLAT], TOOLS, stuck=("analysis ledger: at least 4 stages", True))
-    assert plan["auto"] == "stuck:analysis ledger: at least 4 stages" and "Do exactly this step" in plan["task"]
+    assert _harness_plan("Forecast daily sales", [FLAT], TOOLS, stuck=("analysis ledger: at least 4 stages", True)) is None
     assert _harness_plan("Forecast daily sales", [FLAT], TOOLS, stuck=("analysis ledger: at least 4 stages", False)) is None
-    done = [FLAT, {"kind": "subagent", "agent_type": "analyst", "auto": plan["auto"]}]
-    assert _harness_plan("Forecast daily sales", done, TOOLS, stuck=("analysis ledger: at least 4 stages", True)) is None
     run = "c" * 32
     (tmp_path / run / "out").mkdir(parents=True)
     (tmp_path / run / "out" / "ledger.json").write_text(json.dumps(
@@ -137,12 +128,9 @@ def test_a_stuck_checklist_item_goes_to_a_fresh_analyst_once_and_its_ledger_coun
     assert contracts.ledger_stages([], tmp_path) == 0
 
 
-def test_the_rescue_brief_carries_the_items_recipe():
-    # live retail_biz rep6 (2026-11-23): the analyst got the ledger item's name only and printed the scan 14 times
+def test_the_rescue_brief_is_not_started_by_the_harness():
     recipe = "0 of 4 recorded; One cell does it: led = ps.Ledger(); led.decide('calendar.closed_days', '<your decision>')"
-    plan = _harness_plan("Forecast daily sales", [FLAT], TOOLS, stuck=("analysis ledger: at least 4 stages", 16, recipe))
-    assert plan["auto"] == "stuck:analysis ledger: at least 4 stages"          # the dedup key is the item alone
-    assert "led.decide('calendar.closed_days'" in plan["task"]
+    assert _harness_plan("Forecast daily sales", [FLAT], TOOLS, stuck=("analysis ledger: at least 4 stages", 16, recipe)) is None
 
 
 def test_repeated_download_failures_are_not_handed_to_an_analyst_who_cannot_download():

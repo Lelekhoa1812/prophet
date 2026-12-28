@@ -19,5 +19,5 @@ def test_v18_is_drafted_from_v16_and_adds_the_two_rules_only():
 
 def test_the_active_evaluator_carries_both_rules():
     text = " ".join(prompts.current("evaluator").text.split())
-    assert prompts.CURRENT["evaluator"] == "evaluator.v19"
+    assert prompts.CURRENT["evaluator"] == "evaluator.v20"
     assert "contradict" in text

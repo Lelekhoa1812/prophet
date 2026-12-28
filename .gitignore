@@ -18,3 +18,6 @@ reports/
 
 # generated code-graph index (local tooling)
 graphify-out/
+
+# continuous-refine-loop journal (local)
+.goal-loop/

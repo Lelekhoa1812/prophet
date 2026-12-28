@@ -328,8 +328,15 @@ class _InOrder(random.Random):
         return None
 
 
-def test_freerouter_is_one_key_at_the_verified_endpoint_with_four_text_aliases(monkeypatch):
+def _no_dotenv(monkeypatch):
+    # resolve_base_url reads the git-ignored .env when the process env has no override. A local FREEROUTE_BASE_URL
+    # must not change the default-endpoint assertion.
     monkeypatch.delenv("FREEROUTE_BASE_URL", raising=False)
+    monkeypatch.setattr("prophet_agent.nim.providers.load_dotenv_values", lambda path=None: {})
+
+
+def test_freerouter_is_one_key_at_the_verified_endpoint_with_four_text_aliases(monkeypatch):
+    _no_dotenv(monkeypatch)
     spec = PROVIDERS["freerouter"]
     assert spec.label == "FreeRouter" and spec.key_list_var == "FREEROUTE_API_KEY" and not spec.multi_key
     assert spec.resolve_base_url() == "https://free-router-olive.vercel.app/v1"
@@ -344,7 +351,7 @@ def test_freerouter_endpoint_can_be_overridden(monkeypatch):
 
 
 def test_freerouter_request_sends_only_fields_the_gateway_accepts(monkeypatch):
-    monkeypatch.delenv("FREEROUTE_BASE_URL", raising=False)
+    _no_dotenv(monkeypatch)
     seen: dict = {}
 
     def handler(request: httpx.Request) -> httpx.Response:

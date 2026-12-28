@@ -304,7 +304,16 @@ def test_good_mission_passes_with_no_blocking_failures(tmp_path):
 
 
 def test_mission_without_a_backtest_blocks_on_baseline_compared():
-    history = [_inspect(), _forecast(), _report()]
+    long = [float(v) for v in range(1, 61)]
+    rec = _forecast_result()
+    rec["history_length"] = 60
+    rec["config"] = {**rec["config"], "history_points": 60}
+    history = [_inspect(),
+               _tool("timesfm_forecast", rec, {"values": long, "horizon": HORIZON}),
+               _tool("forecast_report", {"forecast": rec, "run_id": "run1",
+                                         "files": ["chart.png", "chart.svg", "forecast.xlsx", "report.docx", "report.pdf"],
+                                         "manifest": "/runs/run1/manifest.json"},
+                     {"values": long, "horizon": HORIZON, "title": "Test"})]
     blocked = blocking(check_evidence(history))
     assert [c["name"] for c in blocked] == ["baseline_compared"]
 

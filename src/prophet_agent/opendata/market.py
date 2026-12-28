@@ -61,6 +61,9 @@ def normalise_symbol(symbol) -> str:
     if not isinstance(symbol, str) or not symbol.strip():
         raise ValueError("symbol must be a ticker such as NVDA, SPY or ^GSPC")
     text = symbol.strip().upper()
+    # Live SPX 57eb17a1 (2026-12-28): the planner sent FRED's code SP500. That is the same index as ^GSPC, which has the
+    # FRED close fallback. A title such as "S&P 500 Index" is still refused: it is not a ticker.
+    text = {"SP500": "^GSPC", "SPX": "^GSPC"}.get(text, text)
     if not SYMBOL.fullmatch(text):
         raise ValueError("symbol must be a ticker such as NVDA, SPY, ^GSPC, GC=F (gold futures) or AUDUSD=X")
     return text

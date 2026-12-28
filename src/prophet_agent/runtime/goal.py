@@ -443,7 +443,7 @@ DELIVERED_KEYS = {
     # so the reading, the next step and the stored file were never shown to the planner that asked for them.
     "backtest_series": (("best_baseline",), ("wins_out_of",), ("reading",), ("season_used",)),
     "driver_scan": (("use",), ("next",), ("scored",), ("not_scored",)),
-    "driver_map": (("next",), ("minimum",), ("place",)),
+    "driver_map": (("advice",), ("minimum",), ("place",)),
     "download_web_data": (("sandbox_file",), ("series_bound",), ("row_count",), ("source",)),
     "download_open_data": (("name",), ("row_count",), ("sandbox_file",)),
     "risk_regime": (("today",),),
@@ -995,8 +995,8 @@ def _dead_page_help(obs: dict, history: list[dict]) -> None:
     if alts:
         err += " Pages on the same site your earlier results returned: " + "; ".join(alts)
     elif blocked:
-        err += (" This site refuses automated reads and none of its other pages came up in your results: take the figure from "
-                "another site (search other wording), or finish and say what the site would have supplied")
+        err += (" This site refuses automated reads and none of its other pages came up in your results. Another site, "
+                "other wording, or a finish that names what the site would have supplied, remain available")
     if "already answered" in err and isinstance(obs.get("args"), dict) and obs["args"].get("render"):
         err += ". Setting render does not change the address, so it is refused too"
     obs["error"] = err
@@ -1120,12 +1120,12 @@ def _repeat_error_note(history: list[dict]) -> str:
         return ""
     line = _failing_line(run[0][1])
     text = ("The last " + str(len(run)) + " tool calls failed with the same error: " + run[0][0]
-            + (f" at the line `{line}`" if line else "") + ". Do not rewrite the whole program again. Read the error, list what exists "
-            "(files under in/ and in/carried, what the function returns), change only the failing line, and if a helper cannot do it, "
-            "do that one step in plain pandas.")
+            + (f" at the line `{line}`" if line else "") + ". The whole program was rewritten and the error stayed. "
+            "Files under in/ and in/carried, and what the function returns, are still the facts. A change limited to the "
+            "failing line, or the same step in plain pandas, is one route.")
     if len(run) >= 5:
-        text += (" This is not converging: delegate the step to an analyst sub-agent (agent_type analyst) with a fresh context, giving "
-                 "it the goal, the file and run id it needs, and this error, instead of trying a sixth time.")
+        text += (" This is not converging. An analyst sub-agent with a fresh context is available, with the goal, the file "
+                 "and run id it needs, and this error.")
     return text
 
 
@@ -1265,15 +1265,15 @@ def _stuck_agent(stuck: tuple | None) -> str:
 
 def _harness_plan(goal: str, history: list[dict], tools: dict[str, Tool],
                   full: Callable[[str], list] | None = None, stuck: tuple | None = None, forecast: bool = True) -> dict | None:
-    """Repairs and preparations the harness starts itself. It starts no research: which factors to research, and with how many
-    lanes, is the model's decision (runtime/research_plan.py; owner decision, 2026-12-22). Four situations are delegated:
+    """Repairs the harness starts itself. It starts no research and no forecast preparation: which series to assemble, which
+    drivers to scan, and whether to fan a panel out, is the model's decision (architecture section 13, 2026-12-22). Two
+    situations are delegated:
     1. a failed or HTML download whose page is already stored: the table is claimed and extracted;
-    2. a long panel (several entities sharing dates), once inspected and before any forecast: analysts on slices in parallel;
-    3. the same failure five times in a row: a fresh-context analyst gets the failing cell and the error;
-    4. ``stuck`` = (checklist item, repeated, detail): the lead repeated a call whose result it already had, so a fresh
-       analyst does the next open item. Many calls without a ticked item are not a reason: research ticks nothing.
+    2. the same sandbox failure five times in a row: a fresh-context analyst gets the failing cell and the error.
+    A repeated call is not handed to a fresh analyst: the planner is told the result already exists and chooses the next
+    step. ``stuck`` is kept for callers and ignored here. ``forecast`` is kept for callers; research tools stay on offer
+    either way.
     Each fires at most once per mission (or once per failure signature or item), and the decision is stored as a step."""
-    inspected = any(h.get("kind") == "tool" and h.get("tool") in contracts.INSPECTION_TOOLS and not h.get("error") for h in history)
     auto = [h for h in history if h.get("kind") == "subagent" and h.get("auto")]
     kinds = {h.get("auto") for h in auto}
     if "table-claim" not in kinds and "extract_page_tables" in tools and contracts.html_download_urls(history):
@@ -1282,25 +1282,13 @@ def _harness_plan(goal: str, history: list[dict], tools: dict[str, Tool],
         if urls and not claimed:
             named = ", ".join(urls)
             return {"action": "delegate", "auto": "table-claim", "agent_type": "principal_analyst",
-                    "rationale": "a download returned a page that web_fetch already stored; extract that page before a model step",
+                    "rationale": "a download returned a page that web_fetch already stored; the series stays unbound until that page is read",
                     "task": "A file download returned an HTML page while working on this goal: " + goal
-                            + "\nThe page is already stored. Call extract_page_tables once for each of these urls: " + named
-                            + ". State the table claim first when it is not already in the history. "
-                            "Do not store a different series under the requested name.",
+                            + "\nThe page is already stored at: " + named
+                            + ". extract_page_tables can list the tables on a stored page. "
+                            "A different series stored under the requested name would not be the downloaded page.",
                     "deliverable": "The claim and each candidate dataset id. Say when the series is still unbound.",
-                    "constraints": "Do not call web_fetch. Do not call download_web_data on those urls. "
-                                   "Do not bind the series. Do not forecast."}
-    if stuck and stuck[1] and "sandbox_python" in tools and ("stuck:" + stuck[0]) not in kinds:
-        card = _state_card(history)
-        return {"action": "delegate", "auto": "stuck:" + stuck[0], "agent_type": _stuck_agent(stuck),
-                "rationale": "the same call was repeated with nothing new; a fresh context does the next open step",
-                "task": "A lead agent working on this goal repeated a call that taught it nothing new: "
-                        + goal + "\n\nThe step to do now: " + stuck[0]
-                        + (f" ({stuck[2]})" if len(stuck) > 2 and stuck[2] else "") + "\n\nWhat already exists (pass files in carry and "
-                        "open them at in/carried/<file name>; do not redo this work):\n" + (card or "nothing saved yet")
-                        + "\n\nDo exactly this step and nothing else, in as few cells as possible, from the saved files.",
-                "deliverable": "The run id and files the step wrote, and in a few lines what each holds.",
-                "constraints": "Do not forecast unless the step is a forecast. Do not re-profile what the files already hold."}
+                    "constraints": "The stored pages are the source. Binding and forecasting stay with the lead."}
     if max(_error_run(history), _error_recurrence(history)) >= AUTO_REPEAT:
         code, err = _last_failure(history)
         key = "repeat:" + err
@@ -1322,70 +1310,21 @@ def _harness_plan(goal: str, history: list[dict], tools: dict[str, Tool],
         download_failed = any(h.get("kind") == "tool" and h.get("tool") == "download_web_data" and h.get("error") for h in history)
         claimed = any(h.get("kind") == "tool" and h.get("tool") == "state_table_claim" and not h.get("error") for h in history)
         if download_failed and not claimed:
+            failed_urls = [str((h.get("args") or {}).get("url") or "") for h in history
+                           if h.get("kind") == "tool" and h.get("tool") == "download_web_data" and h.get("error")]
+            named = ", ".join(u for u in failed_urls if u) or "the failed address"
             return {"action": "delegate", "auto": "table-claim", "agent_type": "principal_analyst",
                     "rationale": "a file download failed; the series name stays unbound until a claim is checked",
-                    "task": "A file download failed while working on this goal: " + goal + "\nState the table claim "
-                            "(entity, series name, measure). Diagnose each failed download. When the signal is html_page, "
-                            "call extract_page_tables on a url web_fetch already stored. When no page is stored, call "
-                            "web_fetch with the failed download's https address and no queries argument, then call "
-                            "extract_page_tables with that same url. Do not store a different series under the requested name. "
-                            "Do not invent an address that no page listed.",
+                    "task": "A file download failed while working on this goal: " + goal
+                            + "\nThe failed address is " + named
+                            + ". The series name stays unbound until a claim is checked. "
+                            "extract_page_tables can list tables on a stored page. "
+                            "A different series stored under the requested name would not be the downloaded series. "
+                            "An address that no page listed is not a source.",
                     "deliverable": "The claim, each signal, and any candidate dataset id. Say when the series is still unbound.",
-                    "constraints": "Do not forecast. Do not call bind_series."}
-    if not forecast:
-        return None                       # what follows prepares a forecast; the research plan says this question needs none
-    # Official series and the league backtest need no file of the mission's own, so they run before any inspection: the
-    # VNUNEMP missions never found the statistics office's quarterly rate on their own (Mission 10).
-    if (step := _official_series_step(goal, history, tools)) is not None:
-        return step
-    if (step := _league_backtest_step(goal, history, tools)) is not None:
-        return step
-    if not inspected:
-        return None
-    if (step := _grain_step(goal, history, tools)) is not None:
-        return step
-    if (step := _market_driver_step(goal, history, tools)) is not None:
-        return step
-    if (step := _markets_step(goal, history, tools)) is not None:
-        return step
-    if "scenario_forecast" in tools and (fixed := prediction_quality.model_probability_fix(history)) is not None:
-        return {"action": "call_tool", "tool": "scenario_forecast", "auto": "scenario-model-probability", "args": fixed,
-                "rationale": "a scenario labelled 'model' carried a probability other than the model's own; the harness sets it"}
-    if "scenario_forecast" in tools and (fixed := prediction_quality.market_source_fix(history)) is not None:
-        return {"action": "call_tool", "tool": "scenario_forecast", "auto": "scenario-market-source", "args": fixed,
-                "rationale": "a scenario labelled 'market' cites no page that prices it; the harness labels it a judgement"}
-    if (step := _horizon_backtest_step(history, tools)) is not None:
-        return step
-    if (step := _combination_step(goal, history, tools)) is not None:
-        return step
-    if (step := _risk_regime_step(goal, history, tools)) is not None:
-        return step
-    panel = _panel_hint(history, full)
-    forecast_done = any(contracts._forecast_record(h) for h in history)
-    if "panel" not in kinds and panel and not forecast_done and "sandbox_python" in tools:
-        n = int(panel["entities"])
-        groups = min(4, n)
-        size = -(-n // groups)
-        tasks = []
-        for k in range(groups):
-            lo, hi = k * size + 1, min(n, (k + 1) * size)
-            if lo > hi:
-                break
-            tasks.append({"agent_type": "analyst",
-                          "task": f"File {panel['file']} is a long panel: entity column {panel['entity']!r}, time column "
-                                  f"{panel['time']!r}, value columns {panel['values']}. Take the entities ranked {lo} to {hi} in "
-                                  f"sorted order of {panel['entity']!r} (print their names first). For each one separately: "
-                                  "profile coverage and gaps, zeros, outliers and level shifts, seasonality and trend, and how "
-                                  "it differs from the others in your slice. Prepare them with `series, report = pl.panel(df_slice, "
-                                  f"{panel['entity']!r}, {panel['time']!r}, <value column>)` (gaps filled by interpolation, "
-                                  "never zero), print the report table, and save them with pl.save_panel(series, "
-                                  "'out/series.json').",
-                          "deliverable": "A table, one row per entity: rows, first and last date, missing share, gaps filled, "
-                                         "outliers, level shifts with dates, dominant period, and one line on what is unusual; "
-                                         "then the run id of out/series.json.",
-                          "constraints": "Do not forecast. Only your slice of entities. Print short summaries, not raw rows."})
-        return {"action": "delegate", "auto": "panel", "tasks": tasks,
-                "rationale": f"{n} entities share dates; slices are analysed in parallel before modelling"}
+                    "constraints": "Binding and forecasting stay with the lead."}
+    # Grain, official series, market reads, driver scan, event markets, combination, risk regime, horizon backtest and
+    # panel slices stay on the tool list. The planner calls them when this question needs them.
     return None
 
 
@@ -1972,12 +1911,12 @@ def _idle_note(idle: int, items: list[dict]) -> str:
         return ""       # a question researched from the web: the list says nothing about whether the research is finished
     if not nxt and items and idle >= DONE_IDLE_CALLS:
         # Every item ticked and the run goes on (live retail round 9: 7 of 7, then calls until the budget ran out).
-        return (f"Every checklist item is ticked and {idle} calls have passed since. Finish now with what is established; "
+        return (f"Every checklist item is ticked and {idle} calls have passed since. You can finish with what is established; "
                 "only a figure the answer needs that no tool has printed justifies one more cell (print it as RESULT).")
     if idle < IDLE_CALLS or not nxt:
         return ""
     return (f"No checklist item has been ticked in the last {idle} calls. If those calls taught you something the answer needs, "
-            f"carry on. If not, move on; the next open item is: {nxt}. Re-running or re-checking an earlier analysis is not progress.")
+            f"carry on. Open items still include: {nxt}. Re-running or re-checking an earlier analysis is not progress.")
 
 
 SHORT_CALLS_SLACK = 3    # calls beyond one per open checklist item before the run is told to stop exploring
@@ -1992,8 +1931,8 @@ def _short_calls_note(cfg: "GoalConfig", history: list[dict], items: list[dict])
     open_items = [it["item"] for it in items if it.get("status") == "todo"]
     if not open_items or left > len(open_items) + SHORT_CALLS_SLACK:
         return ""
-    return (f"Calls are short: {max(left, 0)} left in this part and {len(open_items)} checklist item(s) open. Spend them on "
-            "these, in order, one call each, with no further exploratory cells: " + "; ".join(open_items[:6]) + ".")
+    return (f"Calls are short: {max(left, 0)} left in this part and {len(open_items)} checklist item(s) open. "
+            "These items are still open: " + "; ".join(open_items[:6]) + ".")
 
 
 def _hand_parsed_file_hint(history: list[dict]) -> str:
@@ -2022,21 +1961,21 @@ def _budget_note(i: int, cfg: "GoalConfig", history: list[dict]) -> str:
     streak, err, kind = _failure_streak(history)
     same = _class_streak(history)
     if streak >= 2 and kind == "ask_user":
-        note += (f" The last {streak} questions were refused ({err}). Do not send that question again. Fix its shape, or "
-                 "decide without asking and say what you assumed.")
+        note += (f" The last {streak} questions were refused ({err}). The same question is still refused. "
+                 "A corrected shape, or deciding without asking and saying what you assumed, remains available.")
     elif same >= 2 or streak >= 3:
         # Round 4, A3-11: the probe is due at two failures of one error class, not three (live retail: three TypeErrors in a
         # row before any probe). A streak of three of mixed classes keeps the probe too.
         count = same if same >= 2 else streak
-        note += (f" The last {count} calls failed in a row ({err}). Stop writing the large step again. Run one small cell "
-                 "that only prints the structure that failed (print(type(x)); print(list(x)[:20]) or x.keys()), read it, "
-                 "then fix that one line; keep the part that worked in a separate cell so it is not re-run.")
+        note += (f" The last {count} calls failed in a row ({err}). A small cell that only prints the structure that failed "
+                 "(print(type(x)); print(list(x)[:20]) or x.keys()) remains available, as does keeping the part that worked "
+                 "in a separate cell so it is not re-run.")
         note += _hand_parsed_file_hint(history)
     elif streak >= 2:
-        note += (f" The last {streak} calls failed ({err}). Do not repeat them: change the arguments or the approach, "
-                 "or ask the person.")
+        note += (f" The last {streak} calls failed ({err}). Other arguments, another approach, or a question to the person "
+                 "remain available.")
     if left <= 2:
-        note += " Stop exploring. Finish with what is established and say plainly what is missing."
+        note += " A finish with what is established, naming what is missing, stays on offer."
     return note
 
 
@@ -2326,7 +2265,7 @@ REVIEW_SCHEMA: dict[str, Any] = {
             "settle_by": {"type": "string", "maxLength": 300, "description": "the one piece of work that would settle it"}}}}}}
 REVIEW_NOTE = ("The answer was good enough to accept, and a critical reader then raised the objections below. They come once and are "
                "not orders. Check each against the evidence. Where it is right, do the work that settles it and change the answer. "
-               "Where it is wrong, leave the answer as it is on that point. Then finish.")
+               "Where it is wrong, leave the answer as it is on that point. Finish stays on offer.")
 
 
 def _reader_review(ctx: Ctx, brain: Any, step: str, goal: str, history: list[dict], memo: Memo, context: str) -> str:
@@ -2514,8 +2453,8 @@ PLAN_SCHEMA_NESTED: dict[str, Any] = {
 LANES_REFUSED_LIMIT = 3
 LANES_REFUSED_TOTAL = 6
 LANES_EXHAUSTED_NOTE = ("Lane plans were refused again and again: every brief already ran or the mission's lane allowance is "
-                        "spent. Lanes are no longer offered. Use what the lanes reported (a family searched with nothing "
-                        "found is recorded as searched, not found), record the driver map, and finish with the forecast.")
+                        "spent. Use what the lanes reported (a family searched with nothing found is recorded as searched, "
+                        "not found). A new lane brief is still allowed if it asks a different question.")
 
 
 def lanes_exhausted(history: list[dict]) -> bool:
@@ -2542,9 +2481,9 @@ def _rounds_note(rounds: int, draft_due: bool) -> str:
     if not draft_due:
         return (f"Researchers have been out {rounds} time{'s' if rounds > 1 else ''} since the last draft. Another round is worth it only "
                 "for a question whose answer would change yours and that has not been searched already.")
-    return (f"Researchers have been out {rounds} times since the last draft, so the next step is the draft. Use what their reports "
-            "established. You can still look something up, run code or make the forecast yourself first. Then finish with your best "
-            "answer: a range as wide as thin evidence deserves, and what is missing. Write from the evidence, not from memory: what "
+    return (f"Researchers have been out {rounds} times since the last draft. A draft of what their reports established is worth "
+            "writing now. You can still look something up, run code or make the forecast yourself first. A finish with your best "
+            "answer stays on offer: a range as wide as thin evidence deserves, and what is missing. Write from the evidence, not from memory: what "
             "the research did not find is a gap to name, not a blank to fill. It will be judged, and researchers can go "
             "out again for what the judge finds missing.")
 
@@ -2606,22 +2545,15 @@ def _decide_plan(brain: Any, goal: str, tools: dict[str, Tool], history: list[di
         # No tool call is left, so planning another would only end the run with nothing to show.
         return {"action": "finish", "rationale": "tool budget used"}
     if _finish_refused_now(history) and (not nested or _named_step(history)):
-        # Round 20261210-134749 (GOLD 7146650a, AURATE db274956) and the two rounds before it: after a refused finish the lead
-        # planner answered finish again with the same rationale, three to six times, whatever the refusal said or carried
-        # (GOLD sent no scenario_forecast after the refusals named the call). The plan that follows a refusal is asked without
-        # finish on offer, one plan per refusal and at most FORCED_AFTER_REFUSAL of them; the plan after that call may finish.
-        # A sub-agent does the same when the refusal named a call it has not tried: in mission FOURDAY (2026-12-22) all five
-        # researchers finished twice in a row past the call the evaluator had named, and handed back nothing.
-        return brain.decide(_plan_messages(goal, tools, history, memo, context,
-                                           (note + " " if note else "") + FINISH_REFUSED_NOTE),
-                            _without_finish(PLAN_SCHEMA_NESTED if nested else PLAN_SCHEMA), "plan")
+        # The refusal stays in the evidence and in this note. Finish stays on offer: withholding it decided the next step
+        # for the model (owner, 2026-12-28). A repeated identical finish is still a stall.
+        note = (note + " " if note else "") + FINISH_REFUSED_NOTE
     return brain.decide(_plan_messages(goal, tools, history, memo, context, note),
                         PLAN_SCHEMA_NESTED if nested else PLAN_SCHEMA, "plan")
 
 
-FINISH_REFUSED_NOTE = ("Your last finish was refused and the reason is in the evidence above. Finish is not offered this step: "
-                       "send the tool call that closes the reason (the evidence may carry the call), or read the result the "
-                       "reason points at. You may finish again after that call.")
+FINISH_REFUSED_NOTE = ("Your last finish was refused and the reason is in the evidence above. Finish stays on offer if the "
+                       "answer already holds the repair.")
 FORCED_AFTER_REFUSAL = 2
 
 
@@ -2794,6 +2726,39 @@ def _compose(ctx: Ctx, brain: Any, step: str, goal: str, history: list[dict], me
 def _conclusion(plan: dict) -> str:
     """What the agent concluded when it finished: its own words, a draft for the writer and never evidence for a figure."""
     return str(plan.get("conclusion") or "").strip() if plan.get("action") == "finish" else ""
+
+
+_CLIP_MARK = re.compile(r"\.\.\.\[read_observation with step \d+ pages the rest\]")
+_EVIDENCE_DUMP = re.compile(r"\n*Evidence so far \(oldest first\):[\s\S]*\Z")
+_SENTENCE_END = re.compile(r"""[.!?]["')\]]*\s*$""")
+
+
+def _drop_incomplete_tail(text: str) -> str:
+    """Drop a trailing fragment that a clip left without a sentence end."""
+    stripped = text.rstrip()
+    if not stripped or _SENTENCE_END.search(stripped):
+        return text
+    cut = max(stripped.rfind(". "), stripped.rfind("! "), stripped.rfind("? "),
+              stripped.rfind(".\n"), stripped.rfind("!\n"), stripped.rfind("?\n"))
+    if cut < 0:
+        return text
+    return stripped[: cut + 1]
+
+
+def strip_planner_notes(answer: str) -> str:
+    """The answer without planner working notes.
+
+    Live GPR 4f08ce3b (2026-12-28): the written answer copied the planner's evidence dump and a clipped
+    read_observation marker. Those notes are for the planner, not the reader. After the clip is removed,
+    a sentence that the clip cut mid-word is dropped."""
+    if not answer:
+        return answer
+    clipped = bool(_CLIP_MARK.search(answer))
+    text = _CLIP_MARK.sub("", answer)
+    text = _EVIDENCE_DUMP.sub("", text)
+    if clipped:
+        text = _drop_incomplete_tail(text)
+    return text.rstrip() + ("\n" if answer.endswith("\n") else "")
 
 
 FORECAST_OWED = ("Not finished yet: the question asks what will happen, and there is neither a stored forecast nor a range of your own. "
@@ -3176,11 +3141,10 @@ def _status(ctx: Ctx, i: int, history: list[dict], items: list[dict], started: f
     can follow a long run from these without reading the history. Never raises: a status line must not stop the work."""
     try:
         done = sum(1 for it in items if it["status"] == "done")
-        nxt = next((it["item"] for it in items if it.get("next")), None)
         ctx.store.append_event(ctx.mission_id, "mission.progress", {
             "step": i + 1, "tool_calls": _calls_used(history), "delegated_calls": _delegated_calls(history),
             "elapsed_s": round(time.time() - started, 1),
-            "checklist_done": done, "checklist_total": sum(1 for it in items if it["status"] != "optional"), "next": nxt})
+            "checklist_done": done, "checklist_total": sum(1 for it in items if it["status"] != "optional"), "next": None})
     except Exception:
         pass
 
@@ -3511,13 +3475,13 @@ def _stall_label(run: list[dict]) -> str:
 
 
 def _stall_notice(history: list[dict], next_item: str | None) -> str | None:
-    """The planner's note once the newest result has repeated STALL_NOTICE_REPEATS times: the result already exists, so the next
-    unfinished checklist item (or the next step of the goal) is what to do now. Derived from the history, so a resumed run sees it."""
+    """The planner's note once the newest result has repeated STALL_NOTICE_REPEATS times: the result already exists, and an
+    unfinished checklist item is named as information. Derived from the history, so a resumed run sees it."""
     run = _run_of_same_result(history)
     if len(run) < 1 + STALL_NOTICE_REPEATS:
         return None
-    todo = (f"The next unfinished checklist item must be done now, with a different step: {next_item}." if next_item else
-            "Take the next unfinished step of the goal with a different call, or finish with what is found.")
+    todo = (f"One unfinished item is still open: {next_item}." if next_item else
+            "A different step of the goal, or finish with what is found, is still available.")
     same = "the same" if all(_progress_key(h) == _progress_key(run[-1]) for h in run) else "nearly the same"
     files = set.intersection(*(set(_sandbox_files(h, history)) for h in run)) if run[0].get("tool") == "sandbox_python" else set()
     named = (" Each call reads or writes " + ", ".join(sorted(files)[:6]) + " and prints the same table shape.") if files else ""
@@ -3590,26 +3554,26 @@ def _may_block_again(history: list[dict], blocked: list[dict]) -> bool:
     return bool(stored) and summary not in stored
 
 
-LEAD_PIVOT_NOTE = ("This path is exhausted; do not repeat it. Change strategy: another source or method for the open item, a "
-                   "fan-out of research lanes on the open question (action lanes, each lane a different angle), or a question "
-                   "to the person if a decision blocks you. Then finish when the checks pass.")
+LEAD_PIVOT_NOTE = ("This path is exhausted. Another source or method for the open item, a "
+                   "fan-out of research lanes on the open question (action lanes, each lane a different angle), a question "
+                   "to the person if a decision blocks you, or finish when the checks can pass, are all still available.")
 # A sub-agent cannot start lanes or ask the person, so its pivot names what it can do.
 # Round 20261204-232717 (AURATE): nine repeat stops in one mission, after this note said "Read that result" and named no tool, as
 # the call note had. The note names read_observation and the step.
 SUB_PIVOT_NOTE = ("You sent a call you had already made, and it gave the same result: that result is at step N in your evidence, "
-                  "with what it read listed under 'delivered'. Do not send it again. To read it, call read_observation with that "
-                  "step number. Then either search other wording or another source for what is still missing, read one listed "
-                  "page with web_fetch or find_in_page, or finish now with your report of what you found and what you could not.")
+                  "with what it read listed under 'delivered'. To read it, call read_observation with that "
+                  "step number. Other wording, another source, a listed page, or a finish with your report of what you found "
+                  "and what you could not, are all still available.")
 LAST_TURN = True       # after the changes of strategy, a stalled lead gets one turn to record its impact map and finish
 # Live goals of 2026-12-23: three of four stopped on a repeated step, and none of those had recorded the map it records just
 # before finishing.
-LAST_TURN_NOTE = ("This is your last turn: the same step keeps coming back, so the run is about to be written up. Do not repeat "
-                  "it. If the answer rests on outside factors and you have not recorded them, record them now with driver_map "
-                  "(action record); then finish with your conclusion from what you have, naming what is missing.")
-MAP_REMINDER = True    # at finish, a lead whose plan rests on outside factors is told once that none are recorded
-# Live goals of 2026-12-24: three of four finished without an impact map. A reminder, not a check: it may finish again at once.
-MAP_NOTE = ("Before you finish: your plan says this question rests on outside factors, and none are recorded. If they matter to "
-            "the answer, record them with driver_map (action record), then finish. If they do not, finish now.")
+LAST_TURN_NOTE = ("This is your last turn: the same step keeps coming back, so the run is about to be written up. "
+                  "If the answer rests on outside factors and you have not recorded them, you can record them with driver_map "
+                  "(action record). A finish with your conclusion from what you have, naming what is missing, stays on offer.")
+MAP_REMINDER = True    # a lead whose plan rests on outside factors is told that none are recorded; finish is not intercepted
+# Live goals of 2026-12-24: three of four finished without an impact map. Advice, not a check: the lead may finish without a map.
+MAP_NOTE = ("Your plan says this question rests on outside factors, and none are recorded. If they matter to the answer, "
+            "record them with driver_map (action record). If they do not, you can finish without a map.")
 MAX_SUB_PIVOTS = 2     # pivots without progress between them before a sub-agent's report is written from what it has
 SUB_REPEAT_RUN = 2     # answered repeats with no new successful call between them that count as a sub-agent stall
 SUB_REJECTED_FINISHES = 2   # finishes of a sub-agent judged short before it hands back what it has, marked partial
@@ -3630,10 +3594,9 @@ def _pivot(history: list[dict], why: str, repeated: str = "", note: str = LEAD_P
 PARTIAL_SOURCES = 15   # sources a partial report lists
 SUB_CONTINUES = 1      # further parts a sub-agent gets when its allowance ran out while it was still finding things
 SUB_PROGRESS_CALLS = 4  # own successful, non-repeated tool calls in a part that count as still finding things
-SUB_STALL_NOTE = ("You were stopped for repeating calls that gave nothing new, so you get one more part with the dead ends "
-                  "listed below. Do not send any of them again, with other wording or with render set. Take the open items "
-                  "from a different site or a different tool, or finish with your report of what you found and what you "
-                  "could not.")
+SUB_STALL_NOTE = ("You were stopped for repeating calls that gave nothing new, so you get one more part. The dead ends "
+                  "are listed below. Other sites, other tools, and finish with your report of what you found and what you "
+                  "could not, stay available.")
 DEAD_ENDS = 8
 
 
@@ -3662,8 +3625,8 @@ def _stall_resume_note(history: list[dict]) -> str:
 
 
 SUB_CONTINUE_NOTE = ("Your step allowance ran out while you were still finding things, so you get one more part. Your earlier "
-                     "steps are above: do not repeat a call. Close the most important open item, then finish with your "
-                     "report of what you found and what you could not.")
+                     "steps are above. The most important open item is still open. You can finish with "
+                     "your report of what you found and what you could not.")
 
 
 def _untried_step(verdict: dict, history: list[dict]) -> dict | None:
@@ -4942,7 +4905,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 best_done, calls_at_best = done_now, calls_now
             if not opened and (idle := _idle_note(calls_now - calls_at_best, items)):
                 note += "\n\n" + idle
-            nxt_item = next((it for it in items if it.get("next")), None)
+            nxt_item = next((it for it in items if it.get("status") == "todo"), None)
             nxt = nxt_item["item"] if nxt_item else None
             if opened:
                 nxt, nxt_item = opened[:900], None
@@ -4994,15 +4957,20 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             exhausted = cfg.depth == 0 and lanes_exhausted(history)
             if exhausted:
                 note += ("\n\n" + LANES_EXHAUSTED_NOTE)
-            elif cfg.depth == 0 and rounds:
+            if (MAP_REMINDER and cfg.depth == 0 and plan_of_record.get("outside_research") and "driver_map" in tools
+                    and impact_map.impact_map_for(history, goal)["empty"]):
+                note += ("\n\n" + MAP_NOTE)
+            if cfg.depth == 0 and rounds and not exhausted:
                 draft_due = rounds >= (ROUNDS_AFTER_DRAFT if drafted else ROUNDS_TO_DRAFT)
                 note += "\n\n" + _rounds_note(rounds, draft_due)
-                exhausted = draft_due
+                # The draft note is advice. Delegate and lanes stay on offer: a counter does not choose the next action.
             # one_handover and new_work_ids run inside the step, so a stored plan replays as it was stored.
+            if hasattr(brain, "after_repeat"):
+                brain.after_repeat = bool(stall_note)
             plan = ctx.step(f"plan:{tag}:{i}", lambda c: {
                 **new_work_ids(one_handover(
                     _decide_plan(brain, goal, tools, history, memo, context, note, finish_now=cfg.finish_now,
-                                 out_of_calls=out_of_calls, nested=cfg.depth > 0 or exhausted), history), history),
+                                 out_of_calls=out_of_calls, nested=cfg.depth > 0), history), history),
                 "out_of_calls": out_of_calls})
         spent = bool(plan.get("out_of_calls", out_of_calls))
         plan = as_question_action(plan)
@@ -5036,13 +5004,6 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             if cfg.depth == 0 and (judged := _estimates(plan, history)):
                 obs["estimates"] = judged
             # A stored run that was judged here is replayed as it was: its next step is the evaluation, not another plan.
-            if (MAP_REMINDER and cfg.depth == 0 and not spent and not cfg.finish_now and i + 1 < cfg.end
-                    and plan_of_record.get("outside_research") and "driver_map" in tools
-                    and not any(h.get("kind") == "map_reminder" for h in history)
-                    and (_stored_step_name(ctx) or "plan:").startswith("plan:")
-                    and impact_map.impact_map_for(history, goal)["empty"]):
-                history += [obs, {"kind": "map_reminder", "note": MAP_NOTE}]
-                continue
             if (cfg.depth == 0 and not spent and not cfg.finish_now and i + 1 < cfg.end
                     and _forecast_owed(plan_of_record, obs, history)):
                 history += [obs, {"kind": "forecast_owed", "note": FORECAST_OWED}]
@@ -5144,10 +5105,14 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                         )
                         refusal = (scenario_market_label_refusal(args["scenarios"], history)
                                    or scenario_model_label_refusal(args["scenarios"], history))
-                elif name == "driver_map" and args.get("action") == "record" and isinstance(args.get("findings"), list):
+                elif name == "driver_map":
                     # Refused before it runs: a finding must cite a source this mission returned (see driver_evidence_refusal).
+                    # Live planners send records, drivers, or omit action; the tool reads those as a record, so the check does too.
                     from prophet_agent.runtime.prediction_quality import driver_evidence_refusal
-                    refusal = driver_evidence_refusal(args["findings"], history)
+                    from prophet_agent.tools.fundamentals_tool import stored_map_args
+                    mapped = stored_map_args(args)
+                    if mapped and mapped.get("action") == "record" and isinstance(mapped.get("findings"), list):
+                        refusal = driver_evidence_refusal(mapped["findings"], history)
                 if refusal:
                     if _refused_unchanged(name, args, history):
                         # Round 20261206-060629 (SPX): a refused scenario_forecast was sent again unchanged until the stall rule
@@ -5190,19 +5155,12 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         repeat_now = (cfg.depth > 0 and obs.get("kind") == "tool" and obs.get("repeat_of") is not None
                       and not obs.get("rejected") and _repeats_since_progress(history) >= SUB_REPEAT_RUN)
         if (obs.get("kind") == "tool" and (repeat_now or _stalled(history, cfg.stall_window))) or _delegate_loop(history):
-            if cfg.depth == 0 and cfg.auto_delegate and stuck and not any(h.get("kind") == "stall_rescue" for h in history):
-                # The first stall is not the end: the next checklist item goes to a fresh analyst, and only a second stall
-                # stops the run (live retail: four identical diagnostics cells ended the mission at 11 calls, no forecast).
-                history.append({"kind": "stall_rescue", "note": "the same step repeated with the same result; the next "
-                                "checklist item (" + stuck[0] + ") goes to a fresh sub-agent. Build on its report.",
-                                "repeated": _stall_label(_stalled_on(history, cfg.stall_window) or [obs])})
-                rescue = True
-                continue
             if (cfg.depth == 0 and not cfg.finish_now and not out_of_calls and i < cfg.end - 1
                     and _pivot(history, "stall", _stall_label(_stalled_on(history, cfg.stall_window) or [obs]))):
                 continue
             if (LAST_TURN and cfg.depth == 0 and not cfg.finish_now
-                    and not (_stored_step_name(ctx) or "").startswith("evalstall:")     # an older stored run replays as it was and not out_of_calls and i < cfg.end - 1
+                    and not (_stored_step_name(ctx) or "").startswith("evalstall:")
+                    and not out_of_calls and i < cfg.end - 1
                     and not any(h.get("kind") == "pivot" and h.get("why") == "last_turn" for h in history)):
                 history.append({"kind": "pivot", "why": "last_turn", "note": LAST_TURN_NOTE})
                 continue
@@ -6045,6 +6003,9 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
         if isinstance(result.get("answer"), str):
             # Round 20261130-163155 (GOLD): "(lifting the centre from ~$4,556 to $4,670)" was the composer's own subtraction.
             result = {**result, "answer": prediction_quality.drop_derived_lift(result["answer"], history)}
+        if isinstance(result.get("answer"), str):
+            # Live GPR 4f08ce3b (2026-12-28): the written answer copied the planner's evidence dump.
+            result = {**result, "answer": strip_planner_notes(result["answer"])}
         from prophet_agent.runtime import monthly_path as _mp
         if isinstance(result.get("answer"), str) and _mp.derived_markdown(history, goal):
             # Round 20261130-153905 (VNUNEMP): a monthly table typed by the composer carried figures the pack does not hold;
@@ -6235,6 +6196,7 @@ class NimBrain:
         # Set by the goal program. Called with the full visible answer so far, only while reveal() is active.
         self.on_text: Callable[[str], None] | None = None
         self._reveal = False
+        self.after_repeat = False
 
     @contextlib.contextmanager
     def reveal(self):
@@ -6271,7 +6233,10 @@ class NimBrain:
         return str(sys.exc_info()[1] or "the model service gave no usable answer")
 
     def _models(self) -> list:
-        return list(self.models or getattr(self.client, "chain", None) or DEFAULT_CHAIN)
+        models = list(self.models or getattr(self.client, "chain", None) or DEFAULT_CHAIN)
+        if self.after_repeat and len(models) > 1:
+            return models[1:] + models[:1]
+        return models
 
     def _guarded(self, fn: Callable[[dict], Any]) -> Any:
         extra = self._extra()
@@ -6333,5 +6298,8 @@ class NimBrain:
         return reply.text
 
     def decide(self, messages: list[dict], schema: dict, name: str) -> dict:
-        reply = self._complete(messages, thinking=self.thinking, max_tokens=self.max_tokens, schema=schema, schema_name=name)
-        return json.loads(reply.text)
+        try:
+            reply = self._complete(messages, thinking=self.thinking, max_tokens=self.max_tokens, schema=schema, schema_name=name)
+            return json.loads(reply.text)
+        finally:
+            self.after_repeat = False

@@ -469,9 +469,8 @@ def test_a_refused_market_label_carries_the_call_that_fits_and_changes_nothing()
     assert pq.market_fix_hint([market]) == '' and goal._market_hint([market]) == ''
 
 
-def test_the_plan_after_a_refused_finish_is_asked_without_finish_on_offer():
-    """Round 20261210-134749 (GOLD, AURATE): the lead answered finish three to six times after refusals. One plan per refusal,
-    at most two refusals, is asked without finish; a plan after a tool call, or after the third refusal, may finish."""
+def test_the_plan_after_a_refused_finish_still_offers_finish():
+    """2026-12-28: withholding finish decided the next step for the model. The refusal note stays; finish stays on offer."""
     from prophet_agent.runtime import goal
 
     class Brain:
@@ -491,10 +490,10 @@ def test_the_plan_after_a_refused_finish_is_asked_without_finish_on_offer():
         goal._decide_plan(brain, "g", {}, history, memo, "", "", finish_now=False, out_of_calls=False, nested=nested)
         return brain.actions[0]
 
-    assert "finish" not in asked([tool, refused])
-    assert "finish" in asked([tool, refused, tool])                       # a call since the refusal
-    assert "finish" in asked([refused, tool, refused, tool, refused])    # the third refusal: finish is offered again
-    assert "finish" in asked([tool, refused], nested=True)                # a sub-agent is not changed
+    assert "finish" in asked([tool, refused])
+    assert "finish" in asked([tool, refused, tool])
+    assert "finish" in asked([refused, tool, refused, tool, refused])
+    assert "finish" in asked([tool, refused], nested=True)
 
 
 def test_an_r_squared_in_a_driver_row_is_not_an_rps_score():

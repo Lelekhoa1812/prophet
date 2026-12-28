@@ -41,3 +41,18 @@ def test_a_lead_that_repeats_again_on_its_last_turn_is_stopped(store):
     _, out = run(store, _program(brain))
     assert out["result"]["status"] == "stalled"
     assert brain.calls["plan"] == repeats
+
+
+def test_the_last_turn_is_not_offered_when_no_step_remains(store):
+    """A stall on the final allowed iteration writes up; it does not record a last-turn pivot that never runs."""
+    repeats = 3 + goal_mod.MAX_PIVOTS
+    brain = Seeing(plans=[call("a", {"k": 1})] * (repeats + 2), evals=[{"verdict": "not_met", "reason": "stuck"}])
+    program = goal_program("g", {"a": _tool("a", lambda args, key: {"same": True})}, brain,
+                           GoalConfig(max_iterations=repeats, stall_window=3))
+    _, out = run(store, program)
+    evidence = out["result"].get("evidence") or []
+    last_turns = [h for h in evidence if h.get("kind") == "pivot" and h.get("why") == "last_turn"]
+    # If a last-turn pivot is recorded, the lead must have been asked again; a pivot with no following plan is the eaten-guard bug.
+    if last_turns:
+        assert brain.calls["plan"] > repeats
+    assert out["result"]["status"] in ("stalled", "partial", "met")

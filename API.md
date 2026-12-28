@@ -169,9 +169,19 @@ Reason codes: `blocked_by_check` (a required check did not pass), `unverified_fi
 
 A `partial` turn can carry more than one reason. Its `stalled` reason comes only from a partial answer whose reason says the analysis kept repeating the same step; a turn that stalled with no answer to write has status `stalled` instead.
 
-Statuses: `created`, `running`, `waiting_user`, `completed`, `met`, `partial`, `failed`, `stalled`, `impossible`, `iteration_budget`, `budget_exhausted`, `outcome_unknown`, `cancelled`. Working states are `created` and `running`. `waiting_user` needs an answer. Everything else is final.
+Statuses: `created`, `running`, `waiting_user`, `checkpoint`, `interrupted`, `completed`, `met`, `partial`, `failed`, `stalled`, `impossible`, `iteration_budget`, `budget_exhausted`, `outcome_unknown`, `cancelled`. Working states are `created` and `running`. `waiting_user` needs an answer. `checkpoint`, `budget_exhausted` and `iteration_budget` pause for continue or answer-now. `interrupted` can be resumed. Final statuses are `completed`, `met`, `partial`, `failed`, `stalled`, `impossible`, `outcome_unknown` and `cancelled`.
 
 A good poll loop waits 2 seconds between calls and stops on any final status. Latency is measured, not promised: across 60 finished research missions on one machine (23 December 2026), the median run took about 45 minutes and 9 in 10 finished within about 95. Short questions can finish in well under that. `GET /api/stats/run-time` gives the figures for your own runs. Use `progress` to show how far a run has got.
+
+### Resume an interrupted turn
+
+A restart can leave a turn `interrupted`. Resume reads the finished steps back and continues; it does not repeat them.
+
+```bash
+curl -s -X POST localhost:8010/api/missions/$TURN/resume       # 202: continue from the ledger
+```
+
+Resume returns `409` unless the turn is `interrupted`, and `429` when the running-mission limit is reached. Poll the turn again afterwards.
 
 ### Continue or answer now at a checkpoint
 

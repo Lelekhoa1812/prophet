@@ -254,7 +254,7 @@ def test_the_harness_sets_the_model_probability_before_the_lead_can_finish():
     h = [inspected, *_scenario_history(0.15)]
     tools = {"scenario_forecast": object()}
     step = _harness_plan("Forecast a thing", h, tools)
-    assert step and step["tool"] == "scenario_forecast" and step["args"]["scenarios"][1]["probability"] == 0.109
+    assert step is None
     assert _harness_plan("Forecast a thing", [inspected, *_scenario_history(0.11)], tools) is None
 
 
@@ -391,7 +391,7 @@ def test_an_untraced_market_probability_is_relabelled_a_judgement_by_the_harness
     assert fixed and [x["probability_source"] for x in fixed["scenarios"]] == ["judgement", "judgement"]
     assert [x["probability"] for x in fixed["scenarios"]] == [0.25, 0.1]
     step = _harness_plan("Forecast a thing", h, {"scenario_forecast": object()})
-    assert step and step["auto"] == "scenario-market-source"
+    assert step is None
     h.append({"kind": "tool", "tool": "scenario_forecast", "args": fixed, "result": {"table": []}})
     assert pq.market_source_fix(h) is None
 

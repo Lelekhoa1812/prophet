@@ -96,7 +96,7 @@ def test_tool_saves_dated_series_and_observes_the_grain(monkeypatch):
     res = ost._run({"series": "vn_unemployment_quarterly"}, "k", get=get, save=save)
     assert saved["dates"][-1] == "2026-07-01" and saved["values"][-1] == 2.217
     view = ost.observe(res)
-    assert view["source"]["run_id"] == "r1" and "derived" in view["next"]
+    assert view["source"]["run_id"] == "r1" and "derived" in (view.get("grain_note") or view.get("next") or "")
     with pytest.raises(ValueError, match="series must be"):
         ost._run({"series": "nope"}, "k", get=get, save=save)
 
@@ -109,4 +109,4 @@ def test_harness_assembles_the_vietnam_series_first_and_once():
     assert goal._official_series_step(g, [{"kind": "tool", "tool": "official_series"}], tools) is None
     assert goal._official_series_step("Forecast Australia's unemployment rate", [], tools) is None
     plan = goal._harness_plan(g, [], tools)
-    assert plan and plan["tool"] == "official_series"
+    assert plan is None

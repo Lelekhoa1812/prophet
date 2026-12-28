@@ -112,6 +112,7 @@ export function QuestionCard({ questions, onAnswered }: { questions: OpenQuestio
 
   const skip = (si: number) => {
     const spec = specs[si];
+    if (spec.header === "Approval") return; // Approve or Reject is the choice; Skip would read as best judgement.
     setAnswers((p) => ({ ...p, [spec.key]: spec.multiSelect ? [SKIPPED] : SKIPPED }));
     if (si < lastStep) {
       cancelAdvance();
@@ -247,7 +248,7 @@ export function QuestionCard({ questions, onAnswered }: { questions: OpenQuestio
               </>
             ) : (
               <>
-                <h3 className="text-lead font-bold text-sand-0 text-balance">{spec.question}</h3>
+                <h3 className="text-lead font-bold text-sand-0 text-balance whitespace-pre-wrap [overflow-wrap:anywhere]">{spec.question}</h3>
                 <p className="text-caption text-sand-2">{spec.multiSelect ? "Select all that apply" : "Select one"}</p>
               </>
             )}
@@ -261,7 +262,7 @@ export function QuestionCard({ questions, onAnswered }: { questions: OpenQuestio
                 return (
                   <div key={`${s.header}-${i}`} className="flex items-start justify-between gap-3 px-3.5 py-3">
                     <div className="grid min-w-0 gap-0.5">
-                      <dt className="text-caption text-sand-1 text-balance">{s.question}</dt>
+                      <dt className="text-caption text-sand-1 text-balance whitespace-pre-wrap [overflow-wrap:anywhere]">{s.question}</dt>
                       <dd className={cn("text-base [overflow-wrap:anywhere]", wasSkipped ? "text-sand-1 italic" : "text-sand-0")}>
                         {wasSkipped ? "Skipped, Prophet will use its best judgement" : values.join(", ")}
                       </dd>
@@ -361,14 +362,14 @@ export function QuestionCard({ questions, onAnswered }: { questions: OpenQuestio
                 Back
               </Button>
             )}
-            {!onReview && (
+            {!onReview && spec.header !== "Approval" && (
               <Button variant="ghost" onClick={() => skip(step)} aria-label={`Skip this question: ${spec.question}`}>
                 Skip
               </Button>
             )}
           </div>
           <div className="flex items-center gap-3">
-            {!hasReview && !canAdvance && <span className="hidden text-caption text-sand-2 sm:inline">Answer or skip to continue</span>}
+            {!hasReview && !canAdvance && <span className="hidden text-caption text-sand-2 sm:inline">{spec.header === "Approval" ? "Approve or reject to continue" : "Answer or skip to continue"}</span>}
             <Button type="submit" disabled={!canAdvance || busy}>
               {busy && <Spinner />}
               {busy ? "Sending" : nextLabel}

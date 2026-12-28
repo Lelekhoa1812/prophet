@@ -161,18 +161,16 @@ def _observe(result: dict, vals: list) -> dict:
                 "splice": result.get("splice"), "measure": result.get("measure"), "provenance": result.get("provenance"),
                 "figure_label": result.get("figure_label"), "failures": result.get("failures", [])[:3],
                 **({"valuation": _valuation_line(result["valuation"])} if isinstance(result.get("valuation"), dict) else {}),
-                "next": ("use this source for backtest_series, calibrate_intervals and forecast_report (monthly, 24 steps "
-                         "for two years from the last complete month): its 1,800-odd months give the backtest and the "
-                         "interval calibration enough past windows, which FRED's ten years of SP500 do not")}
+                "grain_note": ("monthly, about 1,800 months from 1871: enough past windows for a backtest and interval "
+                               "calibration, which FRED's ten years of SP500 do not give")}
     tail = [f"{r['period']}: {r['value']}" for r in vals[-8:]]          # oldest first
     return {"series": result.get("label"), "source": result.get("source"), "grain": result.get("grain"),
             "span": f"{result.get('first')} to {result.get('last')} ({result.get('points')} quarters)",
             "gaps": result.get("gaps"), "latest": tail, "measure": result.get("measure"),
             "provenance": result.get("provenance"), "figure_label": result.get("figure_label"),
             "release_addresses": sorted({r["source"] for r in vals[-4:]}), "failures": result.get("failures", [])[:3],
-            "next": ("this is the published grain (quarterly) up to the latest release: backtest and forecast source = this "
-                     "source in quarters; a monthly path, when asked for, is derived from the quarterly forecast and must be "
-                     "labelled as derived, never as published")}
+            "grain_note": ("published grain is quarterly, up to the latest release. A monthly path, when asked for, is "
+                           "derived from the quarterly series and is not a published monthly figure")}
 
 
 def official_series_tool(get: Callable[[str], bytes] | None = None, save: Callable[..., dict] | None = None) -> Tool:

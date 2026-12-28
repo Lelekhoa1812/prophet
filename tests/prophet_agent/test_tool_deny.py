@@ -47,6 +47,7 @@ def test_a_denied_tool_is_refused_and_its_function_never_runs(tmp_path):
     assert out["status"] == "completed"
     assert calls["n"] == 0, "the denied tool's function was called"
     assert "turned off for this answer" in out["result"]["answer"], "the program was told the call was refused"
+    assert "Use another tool" not in out["result"]["answer"]
     assert service.store.tool_results(mid, "web_fetch") == []
     assert service.store.tool_args(mid, "web_fetch") == [], "a refused call left a ledger row"
 

@@ -22,7 +22,7 @@ def _text() -> str:
 
 def test_the_core_prompt_is_short_and_keeps_the_honesty_rules():
     planner = prompts.current("planner")
-    assert planner.version == "planner.v47"
+    assert planner.version == "planner.v53"
     assert "never generate, simulate" in planner.text.lower() and "Never type a figure from memory" in " ".join(planner.text.split())
     assert len(planner.text) < 12_000 and "http" not in planner.text, "series codes and addresses belong in a playbook"
 
@@ -81,7 +81,7 @@ def test_a_coarser_grain_is_used_and_said_never_interpolated():
 
 def test_the_composer_keeps_tested_read_and_inferred_apart():
     text = " ".join(prompts.current("composer").text.split())
-    assert prompts.current("composer").version == "composer.v14"
+    assert prompts.current("composer").version == "composer.v15"
     assert '"Tested" is only for something the analysis tested' in text
     assert "a coarser published grain" in text and "an archived source" in text
 

@@ -25,6 +25,8 @@ Order: `sports_league`, `tournament_sport`, `crypto`, `housing`, `single_stock`,
 | `management` | (league) | manager changes, tactics, form under the current manager |
 | `fixture_load` | (league) | remaining schedule strength, European games, congestion |
 | `regulation_finance` | (league) | squad cost rules, ownership and financial sanctions, broadcast income: what limits a club's squad and can cost points |
+| `social_conditions` | (league) | households and society: real-income squeeze and cost of living, household debt stress, migration and population shifts, strikes and industrial action, public opinion and unrest |
+| `political_regulatory` | (league) | export controls, sanctions, subsidies, licensing, environmental rules and elections that change supply or demand |
 
 ## `tournament_sport`
 
@@ -58,8 +60,9 @@ Order: `sports_league`, `tournament_sport`, `crypto`, `housing`, `single_stock`,
 | `liquidity` | economic | global dollar liquidity, Fed balance sheet and real yields that fund risk assets |
 | `monetary_policy` | economic | the Fed's path and the market's pricing of cuts or hikes |
 | `financial_conditions` | economic | equity risk appetite (Nasdaq), credit spreads and funding stress |
-| `risk_appetite` | social | equity drawdowns, volatility and correlation with technology shares |
+| `risk_appetite` | economic | equity drawdowns, volatility and correlation with technology shares |
 | `geopolitics` | geopolitical | wars, sanctions and capital controls that raise haven or settlement demand |
+| `policy_uncertainty` | political | economic policy uncertainty: tax, spending, regulation and election platforms |
 | `adoption` | industrial | wallet and stablecoin use, payment adoption, institutional custody and corporate treasuries |
 | `social_conditions` | social | households and society: real-income squeeze and cost of living, household debt stress, migration and population shifts, strikes and industrial action, public opinion and unrest |
 
@@ -82,6 +85,7 @@ Order: `sports_league`, `tournament_sport`, `crypto`, `housing`, `single_stock`,
 | `external_trade` | economic | foreign demand, trade-linked incomes and capital inflows into property |
 | `sentiment` | social | consumer and business confidence, surveys of expectations, news tone |
 | `geopolitics` | geopolitical | wars, sanctions, trade disputes, elections and policy shocks that move risk and prices |
+| `policy_uncertainty` | political | economic policy uncertainty: tax, spending, regulation and election platforms |
 | `social_conditions` | social | households and society: real-income squeeze and cost of living, household debt stress, migration and population shifts, strikes and industrial action, public opinion and unrest |
 
 ## `single_stock`
@@ -99,6 +103,8 @@ Order: `sports_league`, `tournament_sport`, `crypto`, `housing`, `single_stock`,
 | `balance_sheet` | economic | debt, refinancing needs, cash, buybacks and dividend cover |
 | `regulation_finance` | political | antitrust, tax, licensing, product safety and environmental rules that bind the company |
 | `geopolitics` | geopolitical | sanctions, export controls, tariffs and conflicts that hit its supply chain or its markets |
+| `policy_uncertainty` | political | economic policy uncertainty: tax, spending, regulation and election platforms |
+| `us_dollar` | economic | the dollar's strength, which moves overseas earnings and import costs |
 | `monetary_policy` | economic | the policy rate and liquidity that set the discount rate and funding costs |
 | `financial_conditions` | economic | yields, credit spreads and equity market risk appetite |
 | `flows_positioning` | social | fund flows, index inclusion, insider trades and crowding |
@@ -122,9 +128,11 @@ Order: `sports_league`, `tournament_sport`, `crypto`, `housing`, `single_stock`,
 | `fiscal_policy` | political | budget stance, public spending, tax changes, stimulus, election promises |
 | `external_trade` | economic | exports, terms of trade, tariffs, trading partners' demand (China, US), FDI |
 | `geopolitics` | geopolitical | wars, sanctions, trade disputes, elections and policy shocks that move risk and prices |
+| `policy_uncertainty` | political | economic policy uncertainty: tax, spending, regulation and election platforms |
 | `commodities_energy` | industrial | oil, gas, metals and food prices feeding costs, incomes and inflation |
 | `sentiment` | social | consumer and business confidence, surveys of expectations, news tone |
 | `social_conditions` | social | households and society: real-income squeeze and cost of living, household debt stress, migration and population shifts, strikes and industrial action, public opinion and unrest |
+| `volatility` | economic | VIX, realised volatility and drawdown regimes |
 
 ## `labour_market`
 
@@ -140,11 +148,13 @@ Order: `sports_league`, `tournament_sport`, `crypto`, `housing`, `single_stock`,
 | `fiscal_policy` | political | budget stance, public spending, tax changes, stimulus, election promises |
 | `external_trade` | economic | exports, terms of trade, tariffs, trading partners' demand (China, US), FDI |
 | `geopolitics` | geopolitical | wars, sanctions, trade disputes, elections and policy shocks that move risk and prices |
+| `policy_uncertainty` | political | economic policy uncertainty: tax, spending, regulation and election platforms |
 | `structural` | industrial | population, migration, participation trends, productivity, sector mix and reforms |
 | `sentiment` | social | consumer and business confidence, surveys of expectations, news tone |
 | `financial_conditions` | economic | bond yields, credit spreads, equity and housing prices, bank lending |
 | `global_spillover` | economic | the Fed, ECB, China and global growth acting through rates, currency and demand |
 | `social_conditions` | social | households and society: real-income squeeze and cost of living, household debt stress, migration and population shifts, strikes and industrial action, public opinion and unrest |
+| `volatility` | economic | VIX, realised volatility and drawdown regimes |
 
 ## `inflation`
 
@@ -160,6 +170,7 @@ Order: `sports_league`, `tournament_sport`, `crypto`, `housing`, `single_stock`,
 | `external_trade` | economic | exports, terms of trade, tariffs, trading partners' demand (China, US), FDI |
 | `fiscal_policy` | political | budget stance, public spending, tax changes, stimulus, election promises |
 | `geopolitics` | geopolitical | wars, sanctions, trade disputes, elections and policy shocks that move risk and prices |
+| `policy_uncertainty` | political | economic policy uncertainty: tax, spending, regulation and election platforms |
 | `structural` | industrial | population, migration, participation trends, productivity, sector mix and reforms |
 | `global_spillover` | economic | the Fed, ECB, China and global growth acting through rates, currency and demand |
 | `sentiment` | social | consumer and business confidence, surveys of expectations, news tone |
@@ -201,6 +212,7 @@ Order: `sports_league`, `tournament_sport`, `crypto`, `housing`, `single_stock`,
 | `financial_conditions` | economic | bond yields, credit spreads, equity and housing prices, bank lending |
 | `commodities_energy` | industrial | oil, gas, metals and food prices feeding costs, incomes and inflation |
 | `geopolitics` | geopolitical | wars, sanctions, trade disputes, elections and policy shocks that move risk and prices |
+| `policy_uncertainty` | political | economic policy uncertainty: tax, spending, regulation and election platforms |
 | `structural` | industrial | population, migration, participation trends, productivity, sector mix and reforms |
 | `global_spillover` | economic | the Fed, ECB, China and global growth acting through rates, currency and demand |
 | `inflation` | economic | headline and underlying inflation, expectations and wages |
@@ -222,6 +234,7 @@ Order: `sports_league`, `tournament_sport`, `crypto`, `housing`, `single_stock`,
 | `global_spillover` | economic | the Fed, ECB, China and global growth acting through rates, currency and demand |
 | `financial_conditions` | economic | bond yields, credit spreads, equity and housing prices, bank lending |
 | `geopolitics` | geopolitical | wars, sanctions, trade disputes, elections and policy shocks that move risk and prices |
+| `policy_uncertainty` | political | economic policy uncertainty: tax, spending, regulation and election platforms |
 | `sentiment` | social | consumer and business confidence, surveys of expectations, news tone |
 | `structural` | industrial | population, migration, participation trends, productivity, sector mix and reforms |
 | `term_premium` | economic | supply of government debt, auction demand, central bank balance sheet runoff and foreign holdings |
@@ -241,7 +254,8 @@ Order: `sports_league`, `tournament_sport`, `crypto`, `housing`, `single_stock`,
 | `monetary_policy` | economic | the Fed's path and the market's pricing of cuts or hikes |
 | `inflation` | economic | inflation and inflation expectations: the hedge demand |
 | `geopolitics` | geopolitical | wars, sanctions, reserve freezes and elections that raise safe-haven demand |
-| `risk_appetite` | social | equity drawdowns and volatility that send money to havens |
+| `policy_uncertainty` | political | economic policy uncertainty: tax, spending, regulation and election platforms |
+| `risk_appetite` | economic | equity drawdowns and volatility that send money to havens |
 | `fiscal_policy` | political | US deficits, debt ceiling and debasement worries |
 | `supply` | industrial | mine output, recycling and costs |
 
@@ -258,10 +272,11 @@ Order: `sports_league`, `tournament_sport`, `crypto`, `housing`, `single_stock`,
 | `financial_conditions` | economic | yields, credit spreads and liquidity |
 | `activity` | economic | growth, PMIs and recession odds |
 | `inflation` | economic | headline and underlying inflation, expectations and wages |
-| `volatility` | social | VIX, realised volatility and drawdown regimes |
+| `volatility` | economic | VIX, realised volatility and drawdown regimes |
 | `concentration_themes` | industrial | mega-cap and AI capital spending concentration |
 | `fiscal_policy` | political | tax, tariffs, deficits and elections |
 | `geopolitics` | geopolitical | wars, sanctions, trade disputes, elections and policy shocks that move risk and prices |
+| `policy_uncertainty` | political | economic policy uncertainty: tax, spending, regulation and election platforms |
 | `flows_positioning` | social | buybacks, fund flows, positioning and sentiment surveys |
 | `social_conditions` | social | households and society: real-income squeeze and cost of living, household debt stress, migration and population shifts, strikes and industrial action, public opinion and unrest |
 

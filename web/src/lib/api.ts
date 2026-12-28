@@ -175,6 +175,10 @@ export type ArtifactRun = {
     q90: number[] | null;
     // A name per forecast period when the API gives one (for example "December quarter 2026 (Oct to Dec)"); null when not.
     periods?: (string | null)[] | null;
+    // Present when a dated history is too short to backtest the asked horizon. The forecast is still delivered.
+    history_note?: string | null;
+    // Where the series came from: a named source, user-supplied, synthetic, or "source not recorded".
+    provenance_label?: string | null;
   } | null;
 };
 

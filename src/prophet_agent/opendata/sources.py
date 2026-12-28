@@ -693,8 +693,8 @@ SOURCES: dict[str, Source] = {
     "dbnomics": Source(
         key="dbnomics",
         title=("DBnomics mirror of 80+ providers (IMF, ILO, OECD, Eurostat, World Bank, central banks, national statistics "
-               "offices): one series by provider, dataset and series code, as CSV of period and value. Find the codes with "
-               "search_open_data. The mirror can lag its provider; the result says when it was indexed"),
+               "offices): one series by provider, dataset and series code, as CSV of period and value. search_open_data "
+               "remains a catalogue route for the codes. The mirror can lag its provider; the result says when it was indexed"),
         url_template="https://api.db.nomics.world/v22/series/{provider}/{dataset}/{series}",
         fixed_query=(("observations", "1"),),
         params={

@@ -608,7 +608,7 @@ export default function App() {
     try {
       const out = await api.cancel(selectedId);
       // Whatever the server answers, the person is told: a stop in progress, or that the run had already ended.
-      const reply = stopReply(out.status);
+      const reply = stopReply(out.status, mission?.status);
       if (reply.asked) setStopAsked(selectedId);
       else setNotice({ id: Date.now(), message: reply.note, tone: "info", ttlMs: 5000 });
     } catch (err) {
@@ -932,7 +932,7 @@ export default function App() {
                 }}
                 busy={sending}
                 blockedReason={blockedReason}
-                working={current !== null && isWorking(current.status)}
+                working={current !== null && (isWorking(current.status) || current.status === "waiting_user")}
                 onStop={() => void stopForecast()}
                 stopping={stopping}
                 footer={
