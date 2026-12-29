@@ -354,6 +354,71 @@ starting a mission or a notebook turn.
 | `POST /api/forecast-watches` `{"mission_id", "step"}` | Watch a stored forecast (`step` from `GET /api/missions/{id}/forecasts`). Watching it again returns the same watch |
 | `DELETE /api/forecast-watches/{watch_id}` | Stop watching |
 
+## Other routes, by area
+
+These routes are served as well. Each line gives the method and path, what it does, and the status codes it can return beyond `200` (a read or an action that succeeds returns `200`; a create returns `201`, a start `202`, a delete with no body `204`).
+
+### Notebooks, turns and rewinds
+
+- `POST /api/notebooks/{nid}/turns/{turn_id}/rewind`: returns the notebook to the point before this question. Later questions are hidden, not deleted, and Undo restores them until a question is sent. The reply carries the text to put back in the message box. `404` no such question; `409` the checkpoint is busy or refused.
+- `POST /api/notebooks/{nid}/turns/{turn_id}/fork` (`201`): a new notebook that starts from the point before this question. The original is not changed. `404`, `409` as for rewind. Body (optional): `{"title": "..."}`.
+- `GET /api/notebooks/{nid}/rewinds`: the rewinds of a notebook that Undo can still restore.
+- `GET /api/notebooks/{nid}/activity`: the panel for a notebook. This round is its newest question; files come from every question, grouped by it.
+- `GET /api/notebooks/{nid}/export.md`: the notebook as Markdown. `404` no such notebook.
+- `DELETE /api/notebooks/{nid}`: permanently removes the notebook, its kept tables, its turns' run folders and the files it added. A dataset a quick forecast still uses is kept. `409` while Prophet is still working in the notebook (stop it first) or still reading its files (try again in a moment).
+
+### Quick forecasts and missions
+
+- `POST /api/missions/{mission_id}/rewind`: hides a quick forecast and gives back its message, with Undo. For a notebook question use the notebook route. `404`, `409` as above.
+- `POST /api/rewinds/{rewind_id}/undo`: restores a rewound question or forecast. `404`, `409`.
+- `DELETE /api/missions/{mission_id}`: deletes a quick forecast. `404` no such quick forecast; `409` while it is running.
+- `GET /api/missions/{mission_id}`: one mission's snapshot. `404` no such mission.
+- `GET /api/missions/{mission_id}/export.md`: the run as Markdown. `404`.
+- `GET /api/missions/{mission_id}/same-question`: other runs of the same question in the same place, newest first, each with its model and answer text. `404`.
+- `GET /api/missions/{mission_id}/usage`: model calls and tokens this run used, its sub-agents included, as the providers reported them. `404`.
+- `GET /api/missions/{mission_id}/activity`: the right-hand panel for one mission: main thread, code runs, sub-agents, files, tools and skills. `404`.
+- `GET /api/missions/{mission_id}/artifacts`: the forecast and analysis runs that produced files, each with its forecast figures and, for a panel run, one chart-ready series per entity (`panel_series`).
+- `GET /api/artifacts/{run_id}/{name}`: one produced file, by its run and its name (the name may contain slashes). `404` no such file.
+- `GET /api/missions/{mission_id}/backtests`: the window rows of each single-series backtest the run ran, one block per series. `404`.
+- `GET /api/missions/{mission_id}/drift/tracked`: each stored forecast, checked against the actuals that have arrived in its source run since it was made. `404`.
+- `POST /api/missions/{mission_id}/drift`: whether the actuals since a stored forecast fell outside its 80 percent band more or less often than 20 percent. `404`, `422` invalid input.
+- `POST /api/missions/{mission_id}/sides` (`202`): starts a `/btw` side request beside a full run. Body: `{"goal": "/btw ...", "request_key": "...", "model": "<catalogue id>"}`. `404` no such run; `409` the running-mission limit or the policy refuses it; `422` the goal is not a `/btw` request or is invalid; `503` the planner is not configured.
+- `GET /api/missions/{mission_id}/sides`: the side requests started from this run. `404`.
+- `GET /api/missions/{mission_id}/agents`: the sub-agent roster of a run. `404`, `422`.
+- `GET /api/missions/{mission_id}/agents/{agent_id}`: one sub-agent's brief, status, report and whole session (plans, tool results, board reads, evaluations). `404`.
+- `GET /api/missions/{mission_id}/agents/{agent_id}/transcript`: a sub-agent's transcript. `404`, `422`.
+- `GET /api/needs-you`: runs waiting for the person's answer, quick forecasts and notebook questions alike.
+- `GET /api/research/span?...`: the text a citation span names, read from the stored page. No network: a span that matches no stored text is reported as not found.
+
+### Data, files and open data
+
+- `GET /api/datasets/{dataset_id}`: one uploaded or open-data file's record. `404`.
+- `GET /api/datasets/{dataset_id}/file`: the uploaded file itself, so it can be saved or shown. `404`.
+- `POST /api/datasets/{dataset_id}/refresh` (`201`): fetches an open-data file again from its source as a new snapshot. The old file is kept as it was. `404` no such file; `409` an upload, which has no source to fetch from; `422` invalid input; `502` the source did not answer.
+
+### Feedback, flags, notes and prompts
+
+- `GET /api/feedback/summary`: counts of the current ratings across all answers, with the reasons given for a thumbs down.
+- `GET /api/missions/{mission_id}/feedback`: the feedback given on one run. `404`.
+- `POST /api/missions/{mission_id}/feedback` (`201`): records a rating (`rating`, `reason`, `note`, each a string). `404`, `409`, `422` a wrong type or value.
+- `POST /api/missions/{mission_id}/flags` (`201`): flags a passage of an answer (`quote`, `note`). `404` no such answer; `409` refused for this run; `422` invalid input.
+- `DELETE /api/missions/{mission_id}/flags/{flag_id}`: removes a flag. `404`.
+- `GET /api/missions/{mission_id}/notes`: notes the person sent to this run while it worked, each with when the planner first read it (`null`: not yet).
+- `POST /api/missions/{mission_id}/notes` (`201`): a note for a full run that is working, or paused at a checkpoint; the planner reads it at its next step. A quick answer has no next step, and a run that has ended has none either (`409`: ask a follow-up instead). `404`, `422`.
+- `PATCH /api/missions/{mission_id}/notes/{note_id}`: changes the text of a note the planner has not read yet. `404`, `409` already read, `422`.
+- `DELETE /api/missions/{mission_id}/notes/{note_id}`: withdraws a note the planner has not read yet. `404`, `409` already read.
+- `GET /api/prompts`: saved prompts, most recently used first, each with the `{{placeholders}}` it asks for.
+- `POST /api/prompts` (`201`): saves a prompt (`title`, `body`). `422` invalid input.
+- `PATCH /api/prompts/{pid}`: changes a prompt, including `used` (`true` or `false`). `404`, `422`.
+- `DELETE /api/prompts/{pid}` (`204`): deletes a prompt. `404`.
+
+### Playbooks, statistics and history
+
+- `GET /api/skills`: the analysis playbooks a person can invoke with `/`: name, title and a one-line summary.
+- `GET /api/skills/{name}`: one playbook, with its body. `404`.
+- `GET /api/stats/overview`: how Prophet has been used here: runs by outcome and kind, per day, run times, ratings and the commonest failures.
+- `GET /api/track-record`: delivered forecasts recorded per target, with their latest scores against what was published since.
+
 ## Settings, usage and export
 
 | route | what it does |
