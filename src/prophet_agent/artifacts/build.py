@@ -394,7 +394,7 @@ _blocks = [{"type": "heading", "level": 1, "text": "Forecasts"}]
 for _i, stem in enumerate(stems):
     _blocks.append({"type": "figure", "path": f"out/{stem}.png", "caption": f"Forecast panels, part {_i + 1} of {len(stems)}: "
                     "history, centre line and 10 to 90 range.", "alt": "Small multiple line charts of each series.",
-                    "source": "Source: measured, this run."})
+                    "source": panel_source(d.get("history_label"))})
 _blocks += [{"type": "heading", "level": 1, "text": "Summary"},
             {"type": "table", "caption": "Each series at the first and last forecast step",
              "columns": ["Series", "Last value", "Step 1", "Last step", "P10, last", "P90, last"], "rows": _sum,
@@ -412,7 +412,8 @@ print("built", sorted(os.listdir("out")))
 '''
 
 
-def build_panel_pack(*, series: list[dict], title: str, note: str = "", timeout_s: int = 180, unit: str = "") -> SandboxResult:
+def build_panel_pack(*, series: list[dict], title: str, note: str = "", timeout_s: int = 180, unit: str = "",
+                     history_label: str = "") -> SandboxResult:
     """One pack for a panel of 1 to MAX_PANEL series, all in one sandbox run.
 
     Each series dict: ``name``, ``history``, ``point``, ``q10``, ``q90``, optional ``dates`` and ``future_dates`` (both
@@ -446,7 +447,8 @@ def build_panel_pack(*, series: list[dict], title: str, note: str = "", timeout_
         if s.get("centre_note"):
             item["centre_note"] = str(s["centre_note"])[:200]
         items.append(item)
-    payload = {"title": title, "note": note, "unit": unit[:40], "per_figure": PANEL_PER_FIGURE, "series": items}
+    payload = {"title": title, "note": note, "unit": unit[:40], "per_figure": PANEL_PER_FIGURE, "series": items,
+               "history_label": (history_label or "source not recorded")[:200]}
     data = json.dumps(payload).encode("utf-8")
     return run_python(_engine() + _PANEL_TEMPLATE, timeout_s=timeout_s, mem_mb=2048, file_mb=64, files={"data/input.json": data})
 
@@ -461,7 +463,8 @@ def _engine() -> str:
             "_docmod = _types.ModuleType('prophet_document')\n"
             "_sys.modules['prophet_document'] = _docmod\n"
             f"exec(compile({source!r}, 'document.py', 'exec'), _docmod.__dict__)\n"
-            "render_docx, render_pdf, draw_charts = _docmod.render_docx, _docmod.render_pdf, _docmod.draw_charts\n")
+            "render_docx, render_pdf, draw_charts = _docmod.render_docx, _docmod.render_pdf, _docmod.draw_charts\n"
+            "panel_source = _docmod.panel_source\n")
 
 
 _REPORT_DRIVER = r'''

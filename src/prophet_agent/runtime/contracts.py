@@ -315,6 +315,7 @@ def _forecast_record(h: dict) -> dict | None:
         # the band is TimesFM's either way (A6-03, live retail rep4: a naive centre on a flat_unexpected band was delivered).
         lost = [n for n, ln in res["series"].items() if isinstance(ln, dict) and ln.get("health") == "flat_unexpected"]
         return {"panel": True, "n_series": res["n_series"],
+                "history_length": res.get("history_length"), "horizon": res.get("horizon"),
                 "health": {"verdict": "flat_unexpected" if lost else "ok", "causes": [f"cycle lost: {', '.join(lost[:6])}"] if lost else []}}
     return None
 

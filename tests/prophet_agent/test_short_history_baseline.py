@@ -48,3 +48,23 @@ def test_a_refused_short_backtest_is_enough_to_make_the_gate_advice():
                _tool("backtest_series", error="series of 20 points is too short to backtest a horizon of 12")]
     gate = next(c for c in check_evidence(history) if c["name"] == "baseline_compared")
     assert gate["ok"] is False and gate["severity"] == "note"
+
+
+def test_a_short_panel_forecast_makes_the_missing_comparison_advice():
+    # A panel of 30-point histories forecasting 12 steps: no walk-forward backtest can cover that, so the missing
+    # comparison is advice, as it is for one series.
+    panel = {"ok": True, "n_series": 3, "history_length": 30, "horizon": 12,
+             "series": {name: {"health": {"verdict": "ok"}} for name in ("a", "b", "c")}}
+    history = [_inspect(), _tool("forecast_report", panel, {"source": {"name": "panel"}})]
+    gate = next(c for c in check_evidence(history) if c["name"] == "baseline_compared")
+    assert gate["ok"] is False
+    assert gate["severity"] == "note"
+    assert "too short" in gate["detail"]
+
+
+def test_a_long_panel_forecast_without_a_comparison_still_blocks():
+    panel = {"ok": True, "n_series": 3, "history_length": 120, "horizon": 12,
+             "series": {name: {"health": {"verdict": "ok"}} for name in ("a", "b", "c")}}
+    history = [_inspect(), _tool("forecast_report", panel, {"source": {"name": "panel"}})]
+    blocked = blocking(check_evidence(history))
+    assert any(c["name"] == "baseline_compared" and c["severity"] == "block" for c in blocked)

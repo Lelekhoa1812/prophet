@@ -905,12 +905,19 @@ def _panel(args: dict, named: list[tuple[str, Any]], key: str) -> dict[str, Any]
     if floored:
         note += " Days below zero were floored at zero (history never negative) in: " + ", ".join(floored[:20]) + "."
     withheld = [n for n in names if _headline(out_fc[n])["total"] is None]
-    pack = build_panel_pack(series=items, title=title, note=note)
+    try:
+        hist_label = provenance_label(series_provenance(args))
+    except Exception:
+        hist_label = "source not recorded"
+    pack = build_panel_pack(series=items, title=title, note=note, history_label=hist_label)
     if not pack.ok:
         raise RuntimeError(f"artefact build failed: {pack.stderr[-500:]}")
     return {
         "forecast": {"series": out_fc},
         "n_series": len(named),
+        # The shortest history and the horizon, so the contracts can tell whether a backtest could ever cover this panel.
+        "history_length": min(len(arr) for _, arr in named),
+        "horizon": horizon,
         "run_id": pack.run_id,
         "manifest": f"{pack.workdir}/manifest.json",
         "files": [{"path": o.path, "sha256": o.sha256, "bytes": o.bytes} for o in pack.outputs],

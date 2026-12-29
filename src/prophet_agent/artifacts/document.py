@@ -42,6 +42,16 @@ _INLINE = re.compile(r"(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|(?<![\w/])_[^_\s][^_]*_(?!
                      r"\[[^\]]+\]\((?:https?://|mailto:)[^)\s]+\))")
 
 
+def panel_source(label):
+    """The source line of a panel figure: the series' own label, never a bare 'measured'. Runs in the sandbox and on the host."""
+    label = label or "source not recorded"
+    if "synthetic" in label.lower():
+        return "Source: synthetic replay (" + label + "), computed by this run."
+    if label == "source not recorded":
+        return "Source: measured, computed by this run from a series whose source is not recorded."
+    return "Source: measured, computed by this run from " + label + "."
+
+
 def is_number(text: str) -> bool:
     t = str(text).strip()
     return bool(t) and len(t) <= 32 and bool(_NUM.match(t))
