@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react";
-import { Download, File, FileImage, FileSpreadsheet, FileText } from "lucide-react";
+import { Check, ClipboardCopy, Download, File, FileImage, FileSpreadsheet, FileText } from "lucide-react";
 import { artifactUrl, type ArtifactFile, type ArtifactRun } from "../lib/api";
 import { clipNote, fileVersions, HTML_PREVIEW_LIMIT, previewKind, TEXT_PREVIEW_LIMIT, type PreviewKind } from "../lib/artifactPreview";
 import { focusReturnTarget } from "../lib/modalFocus";
@@ -9,7 +9,7 @@ import { CSV_HEADINGS, RANGE_NAME, forecastCsv, forecastRows } from "../lib/fore
 import { formatNumber, shortHash } from "../lib/format";
 import { formatBytes } from "../lib/utils";
 import { Markdown } from "./Markdown";
-import { Card } from "./ui";
+import { Card, IconButton } from "./ui";
 
 // The width of an element in px, kept current as it resizes. Zero until it is first measured.
 function useMeasuredWidth(ref: RefObject<HTMLElement | null>): number {
@@ -141,13 +141,17 @@ export function ForecastChart({ history, fc }: { history: number[]; fc: Fc }) {
           {showTable ? "Hide the table" : "Show figures as a table"}
         </button>
         {showTable && (
-          <button
-            type="button"
-            onClick={copyCsv}
-            className="inline-flex min-h-10 items-center rounded-md px-2 text-sm text-sand-1 underline hover:text-sand-0 focus-visible:outline-2 focus-visible:outline-ember"
-          >
-            {copy === "done" ? "Copied as CSV" : copy === "failed" ? "Couldn't copy. Try again." : "Copy as CSV"}
-          </button>
+          <>
+            <IconButton
+              label={copy === "done" ? "Copied as CSV" : copy === "failed" ? "Couldn't copy. Try again." : "Copy as CSV"}
+              tone={copy === "failed" ? "danger" : "neutral"}
+              onClick={copyCsv}
+              icon={copy === "done" ? <Check aria-hidden="true" className="size-5 text-ok" /> : <ClipboardCopy aria-hidden="true" className="size-5" />}
+            />
+            <span role="status" className="sr-only">
+              {copy === "done" ? "Copied as CSV" : copy === "failed" ? "Couldn't copy. Try again." : ""}
+            </span>
+          </>
         )}
       </div>
       {showTable && (
