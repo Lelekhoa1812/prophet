@@ -2264,8 +2264,8 @@ REVIEW_SCHEMA: dict[str, Any] = {
             "changes_decision": {"type": "boolean"},
             "settle_by": {"type": "string", "maxLength": 300, "description": "the one piece of work that would settle it"}}}}}}
 REVIEW_NOTE = ("The answer was good enough to accept, and a critical reader then raised the objections below. They come once and are "
-               "not orders. Check each against the evidence. Where it is right, do the work that settles it and change the answer. "
-               "Where it is wrong, leave the answer as it is on that point. Finish stays on offer.")
+               "not orders. Check each against the evidence. Where it is right, the answer changes on that point once the evidence "
+               "settles it. Where it is wrong, the answer stays as it is on that point. Finish stays on offer.")
 
 
 def _reader_review(ctx: Ctx, brain: Any, step: str, goal: str, history: list[dict], memo: Memo, context: str) -> str:
@@ -2568,7 +2568,7 @@ def _finish_refused_now(history: list[dict]) -> bool:
     return refused <= FORCED_AFTER_REFUSAL
 
 
-OPEN_POINT_NOTE = ("The answer has been judged. What was said then is the open work, ahead of any usual step of a forecast; a saved file "
+OPEN_POINT_NOTE = ("The answer has been judged. What was said then is the open point; a saved file "
                    "or a rerun that does not bear on it changes nothing:")
 
 
@@ -2762,8 +2762,8 @@ def strip_planner_notes(answer: str) -> str:
 
 
 FORECAST_OWED = ("Not finished yet: the question asks what will happen, and there is neither a stored forecast nor a range of your own. "
-                 "When there is a history, run forecast_report on it. When there is none, finish again with estimates: your low, central "
-                 "and high, as wide as the evidence is thin, each with its basis.")
+                 "A history gives the range a basis; with none, the range is your estimates: low, central and high, as wide as the "
+                 "evidence is thin, each with its basis.")
 
 
 def _forecast_owed(plan: dict, finish: dict, history: list[dict]) -> bool:
@@ -4877,7 +4877,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
         pending = pending_tools(list(cfg.selections), history) if cfg.depth == 0 else []
         if pending:
             note += ("\n\nExplicitly selected tools still awaiting successful execution: " + ", ".join(pending)
-                     + ". Their contracts are loaded in the brief. Establish missing inputs and invoke them. "
+                     + ". Their contracts are loaded in the brief. "
                        "The task cannot be marked met while any remain unexecuted.")
         if (read_note := _skills_read_note(ctx)):
             note += "\n\n" + read_note
@@ -4916,9 +4916,9 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 # EPL 56465803 replay: the rescue analyst re-parsed the same 11-club table three more times. It is told
                 # what the lead repeated, so it takes another route instead.
                 detail = (detail + " " if detail else "") + (
-                    f"The lead stalled repeating {last.get('repeated', 'one step')}. That result already exists: do not "
-                    "re-read or re-parse it. Take a different route (another source, find_in_page on a page already "
-                    "fetched, or a complete table), or report what is missing.")
+                    f"The lead stalled repeating {last.get('repeated', 'one step')}. That result already exists, and a "
+                    "second read or parse of it returns the same rows. Routes still open: another source, find_in_page on a "
+                    "page already fetched, or a complete table; or the answer can say what is missing.")
             stuck = (nxt, rescue, detail, nxt_item.get("agent") if nxt_item else None) if nxt else None
             rescue = False
             _status(ctx, i, history, items, started)
@@ -4986,8 +4986,8 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 continue
         if pending and plan["action"] == "finish" and not cfg.finish_now:
             history.append({"kind": "selection_required", "tools": pending,
-                            "note": "Finish refused: invoke the selected tools using established inputs. "
-                                    "If inputs are missing, find them or ask a specific question."})
+                            "note": "Finish refused: the selected tools have not run successfully yet. The task stays open "
+                                    "until they do; any input they need can be found, or asked about."})
             if i + 1 >= cfg.end or spent:
                 return {"status": "checkpoint", "iterations": i + 1, "evidence": history,
                         "reason": "selected tools have not run: " + ", ".join(pending), "pending_tools": pending}
