@@ -7,7 +7,7 @@ aliases: data-sources
 
 Pick the tool by what the source is. A figure reaches your analysis only as a file: never retype numbers from a page into a cell.
 
-**Published statistics (jobs, prices, output, trade, population, rates).** Call search_open_data first. It lists datasets, then the series inside one with their frequencies and the exact download call. Look a code up, never guess it: a 404 means the code does not exist.
+**Published statistics (jobs, prices, output, trade, population, rates).** search_open_data is the usual route: it lists datasets, then the series inside one with their frequencies and the exact download call. Look a code up, never guess it: a 404 means the code does not exist.
 - `ilostat_sdmx`: labour statistics for every country, for example dataflow DF_UNE_DEAP_SEX_AGE_RT, key `<ISO3>.<A, Q or M>.UNE_DEAP_RT.SEX_T.AGE_YTHADULT_YGE15`.
 - `world_bank`: annual indicators by country. SL.UEM.TOTL.ZS is a modelled estimate; do not join it to a survey series.
 - `dbnomics`: mirrors the IMF, OECD, Eurostat, central banks and national offices. A mirror can be years behind: read the last date before using it.

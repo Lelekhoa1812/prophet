@@ -42,7 +42,7 @@ def test_prices_statistics_tables_and_pages_each_have_a_named_route():
     for fact in ("download_market_prices with symbol, start and end", "End no later than today", "extract_page_tables lists the tables",
                  "extract_page_charts reads the data embedded in a chart", "Set `render` for a page whose text needs JavaScript",
                  "Never save one entity's data under another's name", "do not try to pass a login, a paywall or a bot check",
-                 "Call search_open_data first", "Look a code up, never guess it", "`ilostat_sdmx`"):
+                 "search_open_data is the usual route", "Look a code up, never guess it", "`ilostat_sdmx`"):
         assert fact in text, fact
 
 

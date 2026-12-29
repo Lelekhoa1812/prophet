@@ -5,7 +5,7 @@ aliases: first-contact-profile
 
 # First contact: profile before you model
 
-Use this at the start of every analysis, before cleaning, forecasting or charting. Its job is to decide whether the data can be forecast at all.
+Use this for a dataset the run has not profiled yet, before cleaning, forecasting or charting it. Its job is to decide whether the data can be forecast at all.
 
 1. Record provenance: what one row means, the unit, the currency, the timezone, and whether values are period totals or cumulative. If any of these is unknown for a value column, stop and ask.
 2. Load with `pl.load`. Read `df.attrs["report"]` for converted columns, failed cells and ambiguous dates. Never ignore the report.
@@ -33,11 +33,11 @@ Decision rules:
 
 Record the profile as a short table (rows, keys, date range, coverage, flags) and add it to the ledger. A clean-looking plot is a hypothesis, not a finding.
 
-Do not model before the profile is recorded. Do not drop series silently. Do not treat a complete-looking table as complete. Do not ignore the loader's report. Do not assume a unit or a timezone that nobody stated.
+Record the profile in the ledger, so every later number traces to what was checked. Do not drop series silently. Do not treat a complete-looking table as complete. Do not ignore the loader's report. Do not assume a unit or a timezone that nobody stated.
 
-## Run the scan first
+## The scan
 
-Before the steps above, run the scan. It reads the table and changes nothing.
+The scan reads the table and changes nothing, so it is a safe look at the blockers before you decide anything.
 
 ```python
 import prophet_scan as sc; r = sc.scan(df, "date", "units", entity_cols=["sku"], freq="D")
