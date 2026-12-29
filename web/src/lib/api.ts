@@ -1,3 +1,5 @@
+import type { PanelSeries } from "./panelSeries";
+
 import type { ImpactMapData } from "../components/ImpactMapModel";
 import type { BudgetChoice } from "./budgetChoices";
 import type { RunCost } from "./usageCost";
@@ -180,6 +182,8 @@ export type ArtifactRun = {
     // Where the series came from: a named source, user-supplied, synthetic, or "source not recorded".
     provenance_label?: string | null;
   } | null;
+  // A panel run: one chart-ready series per entity, so the results view can draw any of them.
+  panel_series?: PanelSeries[];
 };
 
 export type SourceStatus = "profiling" | "ready" | "needs_attention" | "failed";

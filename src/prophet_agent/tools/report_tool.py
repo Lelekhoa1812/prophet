@@ -281,6 +281,21 @@ def _short_series_band(fc: dict, values: list[float], args: dict) -> dict:
             "band_widening": {"factor": k, "points": len(values), "note": note}}
 
 
+def panel_series(pack_input: dict) -> list[dict]:
+    """The series of a panel pack, chart-ready: name, history, centre line and 10 to 90 band, as the pack drew them. The results
+    view draws one interactive chart per series from a picker, so a panel run is not only its static grid picture."""
+    rows = pack_input.get("series") if isinstance(pack_input, dict) else None
+    if not isinstance(rows, list):
+        return []
+    out = []
+    for s in rows[:MAX_PANEL]:
+        if not isinstance(s, dict) or not all(isinstance(s.get(k), list) for k in ("history", "point", "q10", "q90")):
+            continue
+        out.append({"name": str(s.get("name") or ""), "history": s["history"], "point": s["point"],
+                    "q10": s["q10"], "q90": s["q90"]})
+    return out
+
+
 def band_config(fc: dict) -> dict | None:
     """The forecast's config with where its delivered band came from, for the chart's caption.
 

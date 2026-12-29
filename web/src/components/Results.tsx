@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react";
+import { panelChartInput, type PanelSeries } from "../lib/panelSeries";
 import { Check, ClipboardCopy, Download, File, FileImage, FileSpreadsheet, FileText } from "lucide-react";
 import { artifactUrl, type ArtifactFile, type ArtifactRun } from "../lib/api";
 import { clipNote, fileVersions, HTML_PREVIEW_LIMIT, previewKind, TEXT_PREVIEW_LIMIT, type PreviewKind } from "../lib/artifactPreview";
@@ -29,6 +30,29 @@ type Fc = NonNullable<ArtifactRun["forecast"]>;
 // The shaded band: the sand tone at 60 per cent over the card. It reaches 3 to 1 against the card in both themes (checked by
 // tests/forecast-table.test.ts). The ember forecast line keeps a dark halo beneath it so it stays visible on the band.
 const bandFill = "fill-sand-1/60";
+
+// A panel run's series, one interactive chart at a time: a picker names each entity, and the chart is the same one a single
+// forecast gets (its table and CSV included).
+function PanelChartPicker({ series }: { series: PanelSeries[] }) {
+  const [picked, setPicked] = useState(0);
+  const pickId = useId();
+  const index = Math.min(picked, series.length - 1);
+  const input = panelChartInput(series[index]);
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <label htmlFor={pickId} className="text-caption text-sand-1">Series in this panel</label>
+        <select id={pickId} value={index} onChange={(e) => setPicked(Number(e.target.value))}
+          className="max-w-64 rounded-md border border-sand-2/30 bg-night-1 px-2 py-1 text-caption text-sand-0">
+          {series.map((s, i) => (
+            <option key={`${i}:${s.name}`} value={i}>{s.name || `Series ${i + 1}`}</option>
+          ))}
+        </select>
+      </div>
+      {input && <ForecastChart history={input.history} fc={input.fc} />}
+    </div>
+  );
+}
 
 // The forecast, drawn from the numbers in the run: the series so far in sand, the forecast in ember, and the shaded band
 // between the 10th and 90th percentile of the model's outcomes. It is drawn at the width it has on screen, so its labels
@@ -613,6 +637,7 @@ export function Results({ runs }: { runs: ArtifactRun[] }) {
             {run.forecast?.point && run.forecast.q10 && run.forecast.q90 && (
               <ForecastChart history={run.history ?? []} fc={run.forecast} />
             )}
+            {run.panel_series && run.panel_series.length > 0 && <PanelChartPicker series={run.panel_series} />}
             {pictures.map((f) => (
               <ChartFigure key={f.path} runId={run.run_id} file={f} forecast={pictures.length === 1 ? run.forecast : null} />
             ))}
