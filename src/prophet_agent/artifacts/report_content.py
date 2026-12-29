@@ -311,6 +311,15 @@ def _image(run_id: str | None, name: str, images: dict, sandbox_root: Any) -> st
     return key
 
 
+def _series_stamp(hist_label: str, what: str) -> str:
+    """The source line of a table or figure computed from this run's series: the series' own label, never a bare 'measured'."""
+    if "synthetic" in hist_label.lower():
+        return f"Source: synthetic replay ({hist_label}), computed by this run ({what})."
+    if hist_label == "source not recorded":
+        return f"Source: measured, computed by this run ({what}) from a series whose source is not recorded."
+    return f"Source: measured, computed by this run ({what}) from {hist_label}."
+
+
 def build_model(goal: str, result: dict, history: list[dict], *, today: str, mission_id: str, sandbox_root: Any,
                 title: str | None = None) -> tuple[dict, dict]:
     """(document model, {sandbox path: source file}) for one finished mission."""
@@ -424,7 +433,7 @@ def build_model(goal: str, result: dict, history: list[dict], *, today: str, mis
                            "source": source + ". Data as cited in section 6."})
         if rows:
             blocks.append({"type": "table", "caption": "Forecast path by step", "columns": cols, "rows": rows,
-                           "source": "Source: measured, this run. " + note})
+                           "source": _series_stamp(hist_label, "forecast_report") + " " + note})
 
     league = [(_image(sres.get("run_id"), name, images, sandbox_root), cap) for name, cap in (
         ("league_forecast.png", "Expected final standing of each club: median (dot), 10 to 90 range (bar) and today (tick), "
@@ -471,7 +480,7 @@ def build_model(goal: str, result: dict, history: list[dict], *, today: str, mis
             blocks.append({"type": "figure", **({"chart": scen_fan} if scen_fan else {"path": chart}),
                            "caption": "Scenario-weighted forecast against the "
                            "unadjusted one.", "alt": "Chart comparing the scenario-weighted forecast with the base forecast.",
-                           "source": "Source: measured, this run (scenario_forecast)."})
+                           "source": _series_stamp(hist_label, "scenario_forecast")})
         end, base = sr.get("end") or {}, sr.get("base_end") or {}
         if end and base:
             blocks.append({"type": "table", "caption": "End of horizon: unadjusted and scenario-weighted",
@@ -480,7 +489,7 @@ def build_model(goal: str, result: dict, history: list[dict], *, today: str, mis
                                      fmt(base.get("q90"))],
                                     ["Scenario-weighted", str(end.get("date", "–")), fmt(end.get("median")),
                                      fmt(end.get("q10")), fmt(end.get("q90"))]],
-                           "source": "Source: measured, this run."})
+                           "source": _series_stamp(hist_label, "scenario_forecast end of horizon")})
 
     # 4 Accuracy -----------------------------------------------------------------------------------------------------
     br = (bt or {}).get("result") or {}
@@ -496,7 +505,7 @@ def build_model(goal: str, result: dict, history: list[dict], *, today: str, mis
                           fmt(m.get("volume_bias_pct"), 1), str(m.get("wins_vs_best_baseline", "–"))])
         blocks.append({"type": "table", "caption": "Backtest by method (lower MASE is better)",
                        "columns": ["Method", "MASE", "WAPE", "Bias %", f"Wins of {br.get('wins_out_of', br.get('origins', '–'))}"],
-                       "rows": mrows, "source": "Source: measured, backtest_series over rolling origins of this series."})
+                       "rows": mrows, "source": _series_stamp(hist_label, "backtest_series over rolling origins")})
         iv = br.get("timesfm_vs_best_baseline_interval") or {}
         facts_rows = [["Origins scored", str(br.get("origins", "–"))], ["Horizon", str(br.get("horizon", "–"))],
                       ["Best simple rule", str(br.get("best_baseline", "–"))],
@@ -505,7 +514,7 @@ def build_model(goal: str, result: dict, history: list[dict], *, today: str, mis
                           if isinstance(iv.get("interval_pct"), list) and len(iv["interval_pct"]) == 2 else "")],
                       ["Verdict", str(br.get("verdict", "–")).replace("_", " ")],
                       ["10 to 90 range coverage", _pct(br.get("timesfm_range_coverage_80")) + " (target 80%)"]]
-        blocks.append({"type": "table", "caption": "Accuracy facts", "columns": ["Measure", "Value"], "rows": facts_rows, "align": ["l", "l"], "source": "Source: measured, backtest_series."})
+        blocks.append({"type": "table", "caption": "Accuracy facts", "columns": ["Measure", "Value"], "rows": facts_rows, "align": ["l", "l"], "source": _series_stamp(hist_label, "backtest_series")})
         if br.get("origins_note"):
             blocks.append({"type": "callout", "kind": "note", "text": str(br["origins_note"])})
 

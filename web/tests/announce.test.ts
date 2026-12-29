@@ -23,12 +23,12 @@ test("writing begins is announced once, on the change into it", () => {
 
 test("an answer that finishes is announced as ready, with a desktop notification", () => {
   const said = announcementFor({ ...running, writing: true }, now({ status: "completed", answered: true }), isCheckpoint);
-  assert.deepEqual(said, { text: "Answer ready.", notify: "Answer ready" });
+  assert.deepEqual(said, { text: "Prophet finished this question.", notify: "Answer ready" });
 });
 
 test("a question for the person is announced with a notification", () => {
   assert.deepEqual(announcementFor(running, now({ status: "waiting_user" }), isCheckpoint),
-    { text: "Prophet needs your answer.", notify: "Prophet needs your answer" });
+    { text: "Prophet needs your answer to continue.", notify: "Prophet needs your answer" });
 });
 
 test("a stop with a partial answer says so and that it was not checked", () => {
@@ -42,7 +42,7 @@ test("a stop after a checked answer says it was complete before the stop", () =>
 });
 
 test("a stop with nothing kept says only that it stopped", () => {
-  assert.equal(announcementFor(running, now({ status: "cancelled" }), isCheckpoint)?.text, "Stopped.");
+  assert.equal(announcementFor(running, now({ status: "cancelled" }), isCheckpoint)?.text, "You stopped this question.");
 });
 
 test("a stopped answer that gains its text later is not announced as ready", () => {
@@ -52,7 +52,7 @@ test("a stopped answer that gains its text later is not announced as ready", () 
 
 test("a failure is announced once, with a notification", () => {
   assert.deepEqual(announcementFor(running, now({ status: "failed" }), isCheckpoint),
-    { text: "Prophet couldn't finish.", notify: "Prophet couldn't finish" });
+    { text: "Prophet stopped before this question finished.", notify: "Prophet couldn't finish" });
   assert.equal(announcementFor({ status: "failed", answered: false, writing: false }, now({ status: "failed" }), isCheckpoint), null);
 });
 
