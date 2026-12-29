@@ -200,6 +200,8 @@ CREATE TABLE IF NOT EXISTS rewinds (
 CREATE INDEX IF NOT EXISTS rewinds_by_notebook ON rewinds(notebook_id, created);
 """
 ACTIVE = ("created", "running", "waiting_user")
+# Paused turns are unfinished. Cancel closes them; they are not "active" for notebook occupancy or the wipe check.
+CANCELLABLE = ACTIVE + ("checkpoint", "budget_exhausted", "iteration_budget", "interrupted")
 # A turn that is "created" with no lease has not been started yet. The sweep leaves it alone until it has waited this long
 # (round 6m): a fresh turn is about to start, and freeing its notebook would let a second turn begin beside it.
 STARTUP_GRACE_S = 300.0
@@ -401,10 +403,11 @@ class Store:
         return dict(row) if row else None
 
     def request_cancel(self, mission_id: str) -> bool:
-        """Ask a running mission to stop at its next step. False if it is not active."""
+        """Ask a running or paused mission to stop. False if it is already finished."""
         with self._tx() as c:
-            cur = c.execute("UPDATE missions SET cancel_requested=1, updated=? WHERE id=? AND status IN (?,?,?)",
-                            (time.time(), mission_id, *ACTIVE))
+            marks = ",".join("?" * len(CANCELLABLE))
+            cur = c.execute(f"UPDATE missions SET cancel_requested=1, updated=? WHERE id=? AND status IN ({marks})",
+                            (time.time(), mission_id, *CANCELLABLE))
             return cur.rowcount == 1
 
     def is_cancel_requested(self, mission_id: str) -> bool:

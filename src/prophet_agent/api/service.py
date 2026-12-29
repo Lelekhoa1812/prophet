@@ -28,7 +28,7 @@ from prophet_agent.notebooks import Notebooks
 from prophet_agent.settings import Settings
 from prophet_agent.runtime.goal import GoalConfig, goal_program
 from prophet_agent.runtime.runner import DELEGATED_CALLS, UNCHARGED, Runtime, Tool
-from prophet_agent.runtime.store import ACTIVE, LeaseHeld, LeaseLost, Store, purge_missions
+from prophet_agent.runtime.store import ACTIVE, CANCELLABLE, LeaseHeld, LeaseLost, Store, purge_missions
 from prophet_agent.tools.notebook_tools import NotebookBinding
 from prophet_agent.tools.opendata_tools import OpenDataContext
 from prophet_agent.api.outcome import outcome_for
@@ -911,8 +911,9 @@ class MissionService:
 
     def cancel(self, mission_id: str) -> str:
         """Ask a mission to stop. A run that holds the mission (here, or in another process) stops at its next step and
-        records the cancel itself; a mission that nothing holds (waiting for an answer, or never started) is closed here.
-        Returns the resulting state: cancelled, cancelling, or the status of a mission that is no longer active."""
+        records the cancel itself; a mission that nothing holds (waiting for an answer, paused at a checkpoint, interrupted,
+        or never started) is closed here.
+        Returns the resulting state: cancelled, cancelling, or the status of a mission that is already finished."""
         mission = self.store.mission(mission_id)
         if not self.store.request_cancel(mission_id):
             return mission["status"]
@@ -932,7 +933,7 @@ class MissionService:
             row = c.execute("SELECT status, lease_owner, lease_until FROM missions WHERE id=?", (mission_id,)).fetchone()
             if row is None:
                 raise KeyError(mission_id)
-            if row["status"] not in ACTIVE:
+            if row["status"] not in CANCELLABLE:
                 return row["status"]
             if row["lease_owner"] is not None and row["lease_until"] > now:
                 return "cancelling"

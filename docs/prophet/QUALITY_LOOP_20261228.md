@@ -99,7 +99,7 @@ that repeat get a different model on the next step. Live completion rate on fall
 | D3 | Repeat sends the next plan to the next chain model | tests in `test_repeat_next_model.py` |
 | D4 | Finish stays on offer; stall notice does not order the checklist | tests in `test_loosen_rigid_controls.py` |
 | D5 | Notebook Continue/Resume refreshes notebook state; question cards keep line breaks | `web/tests/question-and-notebook.test.ts` |
-| D6 | Full offline gate (`scripts/check.sh`) | passed 2026-12-29: pytest 6426 passed, 6 skipped; web 290 pass; typecheck; corpus check PASS |
+| D6 | Full offline gate (`scripts/check.sh`) | passed 2026-12-29: pytest 6432 passed, 6 skipped; web 290 pass; typecheck; corpus check PASS |
 | D7 | Probe 550B; if still 404, fairer GLM vs 120B comparison | 550B still HTTP 404 on all seven slots on 2026-12-29; 120B, nano, Laguna and GLM answered the schema probe; fairer comparison open |
 | D8 | Harder live research missions on non-direct factors | 2026-12-28 evening: GPR `4f08ce3b` and EPL `84cdd371` finished partial on 8017; neither recorded a driver map. 2026-12-29: UK energy `24c477a6` finished partial on 8017, 7339 chars, no driver map, no view block. China steel `c781690c` is still running on 8017 after the computer restart; steps 142, 231 and 266 recorded traced findings and the code-written view block is 6096 characters |
 | D9 | Owner decision on GLM ahead of 120B | ask after D7 |
@@ -164,6 +164,7 @@ that repeat get a different model on the next step. Live completion rate on fall
 | D68 | Report cover names the series source and does not claim nothing is synthetic | `test_report_cover_provenance.py` |
 | D69 | Notebook turns can ask to approve a plan before the first tool runs | `test_notebook_plan_first.py`, `web/tests/create-turn-body.test.ts`, `web/tests/notebook-plan-first.test.ts` |
 | D70 | `driver_map` reads findings, benchmarks and figures wrapped as `{record: [...]}`, and kind `judgement` as researched | `test_driver_map_record_wrappers.py` |
+| D71 | Cancel closes a paused `checkpoint`, `budget_exhausted`, `iteration_budget` or `interrupted` turn | `test_cancel_paused_turns.py` |
 
 ## TODO still open
 

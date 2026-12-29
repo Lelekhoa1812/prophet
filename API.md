@@ -222,7 +222,7 @@ Keys are the question `header`. A single-choice answer is a string and a multi-s
 curl -s -X POST localhost:8010/api/missions/$TURN/cancel     # {"status":"cancelling"} or the final status
 ```
 
-Safe to call on a finished turn.
+Safe to call on a finished turn. A paused turn (`checkpoint`, `budget_exhausted`, `iteration_budget` or `interrupted`) is closed the same way and ends `cancelled`.
 
 ### List the thread
 
@@ -376,7 +376,7 @@ starting a mission or a notebook turn.
 
 Give your agent this brief and the routes above:
 
-> You can use Prophet to analyse and forecast spreadsheets. Create a notebook, upload the user's files, wait until none is `profiling`, then send one turn per question in plain language. Poll the turn until it reaches a final status. If it is `waiting_user`, either answer from what the user already told you or relay the question to the user, then post the answer. Quote Prophet's `answer` faithfully, including its row counts and caveats, and offer the produced files. Never invent figures that are not in the answer. If a turn ends `stalled`, `impossible` or `iteration_budget`, tell the user why in plain words and suggest what to add (more history, a clearer column, a narrower question).
+> You can use Prophet to analyse and forecast spreadsheets. Create a notebook, upload the user's files, wait until none is `profiling`, then send one turn per question in plain language. Poll the turn until it reaches a final status. If it is `waiting_user`, either answer from what the user already told you or relay the question to the user, then post the answer. Quote Prophet's `answer` faithfully, including its row counts and caveats, and offer the produced files. Never invent figures that are not in the answer. If a turn pauses as `iteration_budget`, continue it or ask for the answer now. If a turn ends `stalled` or `impossible`, tell the user why in plain words and suggest what to add (more history, a clearer column, a narrower question).
 
 Practical advice for calling agents:
 
