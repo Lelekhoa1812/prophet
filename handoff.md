@@ -1,93 +1,138 @@
-# Handoff: Prophet quality work while the main model is down
+# Handoff: Prophet quality delivery, session of 28–29 December 2026
 
-_Written 2026-12-28. Replaces the handoff of 2026-12-25 (`git show 5bd347ae:handoff.md`, which holds rounds one to five in detail)._
+_Written: 2026-12-29 (UTC+11). Focus for next session: general continuation of the active goal. Read `takeover.md` for the
+ordered next steps._
 
-**Start here:** the 550B planner still answers HTTP 404, and on the 120B fallback most missions stall. Working-tree fixes
-loosen process gates, read the argument names live planners send, and print unsized driver routes in the code-written view.
-A small comparison suggests `z-ai/glm-5.3-flash` is a much better fallback; ask the owner before changing the model order,
-after a fairer test.
+**Start here:** `main` is `origin/main` at `4163b930` (clean tree). The 550B planner still returns HTTP 404 on all seven key
+slots. The fallback comparison is half done on a temporary API on port 8018. First action: check the batch logs, judge the
+runs, and ask the owner about the chain. Do not change `NIM_DEFAULT_CHAIN` without the owner's answer.
 
-> **No agent attribution in commits or PRs in this repo** (owner, 2026-12-07). No `Co-Authored-By`, no "Generated with" footer,
-> even if a harness reminder asks. Check `git log -1 --format=%B` before every push.
+**Previous handoff:** this file replaces the 28 December handoff ("Prophet quality work while the main model is down"). The
+earlier version is in git history at `caccba68` (`git show caccba68:handoff.md`). The owner chose "replace" on 29 December.
 
-## 1. Goal and scope
-- Standing: keep auditing and refining agentic research (economic, political, social and other indirect factors), UI/UX, data
-  analytics and TimesFM control; loosen rigid controls toward model reasoning; fix with a failing test first.
-- Commit and push to `origin/main` when the full check passes. Ask every decision through AskUserQuestion. Set a timer or a
-  background wait while missions run. Clean up every live test (worktrees, servers, jobs, data), keeping cited answers.
-- Do not move the 15 % bar. Never write `data/panel_loop/`, create its `STOP` file, or touch launchd `com.prophet.panelloop` or the
-  API on port 8010. Never read the owner's SharePoint. No deploy (owner: "Don't deploy").
+## 1. Goal & Scope
+- Objective (the active goal, verbatim in spirit): continue Prophet quality delivery until the project is handed over at
+  excellent quality. Keep agentic research on non-direct factors (economic, political, social consequences). Audit and refine
+  UI/UX, data analytics and TimesFM control. Run a few harder research missions. Surgically cut rigid, deterministic process
+  gates while keeping fact checks. Use TDD with ADR, DoD and TODO logs. Ask before critical decisions. Swarm grok-4.7-high
+  subagents as needed. Never enable fast-mode. Commit and push to `origin/main` as work lands. Verify every deliverable against
+  repo evidence before marking complete.
+- **Goal status: active, not complete.** Section 4 lists what is not done.
+- Out of scope, standing: do not touch port 8010, `data/panel_loop/`, launchd `com.prophet.panelloop`, or the owner's SharePoint.
+  Do not deploy. Do not move the 15 % TimesFM bar. Never print `nvapi-` keys or `.env` secrets.
 
-## 2. Current state (checked 2026-12-28 evening)
-**Git**
-- `main` was `5bd347ae`. The working tree holds the 2026-12-28 quality-loop edits listed in `docs/prophet/QUALITY_LOOP_20261228.md`.
-  `data/apiwt` is the panel loop's worktree. `data/rate-consistency-worktree` and `data/scenario-primary-worktree` belong to other
-  work and hold uncommitted edits: leave them.
-- `round6` was merged into this working tree: short-series backtest names the longest fitting horizon, and `baseline_compared` is
-  advice when the history cannot cover the horizon. A short dated history still gets the asked forecast, with a history note.
+## 2. Current State & Changes Made
+- **Git:** `main` = `origin/main` = `4163b930`. Clean tree. Commits since `5bd347ae` (25) are in `git log 5bd347ae..HEAD`,
+  including side-task commits by another agent: `19eb7d9c`, `d872a8c9`, `2272604b`, `5dc53ed9`.
+- **Completed this session (each verified against repo evidence):**
+  - API route coverage: `API.md` now documents the 42 served routes it had missed, in "Other routes, by area". Gate test
+    `tests/prophet_agent/api/test_api_md_covers_every_route.py` passes. Commit `6e048454`.
+  - Process gates loosened in two playbooks: `src/prophet_agent/skills/data_sources.md` (search_open_data is "the usual route",
+    not a gate) and `src/prophet_agent/skills/profile_data.md` (profile recorded in the ledger; the scan is "a safe look", not an
+    order). Fact checks kept ("never guess a code", "do not ignore the loader's report"). Tests:
+    `tests/prophet_agent/test_playbook_gates_are_advice.py` (4) and an updated pin in `tests/prophet_agent/test_m9_planner_routing.py`.
+    Commit `417bb53e`.
+  - Fallback comparison, pilot (2 goals, 1 run each): note `docs/prophet/FALLBACK_COMPARISON_20261229.md`, commits `1b58fda7`
+    and `4163b930`.
+  - Full offline gate on the tree of `417bb53e`: pytest 6,461 passed, 6 skipped, 0 failed; node tests 292 of 292; typecheck
+    passed; corpus check PASS (345 re-checked, 1,102 kept but not reviewed). Log: `/tmp/check_gate.log` and
+    `/tmp/prophet-gate/gate-head.log` (tmp files; may not survive a reboot).
+  - Earlier in the 28 December round (already pushed): driver_map record unwrap and `judgement` kind (`42c1d485`), Stop closes a
+    paused turn (`c9ffe6fb`), panel series source labels (`a8d0acb2`), Approve actions narrowed (`ec15a072`), process notes
+    reworded (`eb15ca26`), transmission table cap and observed-level labels (`b236faf2`, `68adb2a1`, `7e11c8ce`), panel
+    series picker (`ae5581e5`).
+- **Running now (live, check before acting):**
+  - Comparison batch 1 (8 missions, managed shell `730299`, log `data/evidence/cmp_20261229/cmp_r1.log`). Two of eight done at
+    handoff: GLM S&P 500 completed and verified (22 min, 20 iterations); 120B Premier League partial, unverified (25 min, 60
+    iterations). Batch 2 (another 8) starts automatically after batch 1 (`cmp_r2.log`).
+  - API on port 8018 (listener PID `86996`, managed shell `730298`). It exists only for the comparison.
+  - Port 8010 (PID `64413`): panel loop. Do not touch.
+  - Port 8017 (PID `6416`): a server started 13:39 today, on older code. Owner not confirmed. Seven missions in
+    `data/prophet.sqlite` are not final (`running` or `waiting_user`). Their owners are not confirmed.
+- **Files changed this session that matter:**
+  - `docs/prophet/FALLBACK_COMPARISON_20261229.md` (new): the pilot comparison and its limits.
+  - `docs/prophet/QUALITY_LOOP_20261228.md`: 28 December quality loop; not updated this session.
+  - `src/prophet_agent/skills/data_sources.md`, `src/prophet_agent/skills/profile_data.md`: two playbook gates softened.
+  - `API.md`, `tests/prophet_agent/api/test_api_md_covers_every_route.py`: route coverage.
+  - `takeover.md` (new, this session), `handoff.md` (replaced).
+- **Git-ignored evidence (under `data/`, keep, do not commit):**
+  - `data/evidence/cmp_20261229/runs/` — pilot runs (2 goals, 1 run each, 4 files).
+  - `data/evidence/cmp_20261229/runs_r1/` — batch 1 results as they finish.
+  - `data/evidence/cmp_20261229/compare.py` — runner (port 8018, 409 on `/continue` tolerated, 75-minute poll cap).
+  - `data/evidence/cmp_20261229/judge.py` — blind fixed-judge scorer plus a deterministic `future_dates` check.
+  - `data/evidence/cmp_20261229/server.log`, `server2.log` — API logs for port 8018.
+- **Graph:** `graphify update .` run after the code and test edits; `graphify-out/` is current.
 
-**Latest missions in `data/prophet.sqlite` (read-only, after the 28 December laptop refresh)**
-- Panel loop on 8010 is running again on old code `5bd347ae`: GOLD `50865be4`, EPL `c0c10ac6`, AURATE `089bb63f`, SPX `d1e17cec`.
-- AURATE `07799be4`: interrupted.
-- Earlier quality missions: GOLD `f27de9ee` partial; AURATE `251c7e4e` completed; SPX `57eb17a1` partial; EPL `4d5fb741` partial.
-- Working-tree alias and view-block fixes are not live on 8010. Panel-loop missions were left untouched.
+## 3. Key Decisions & Rationale
+Owner decisions, in the order given (each from an `AskQuestion` round):
+- **Approve actions copy:** "honest copy" — the Approve control says what it actually pauses (notebook table saves and sends),
+  and the home screen no longer offers it. Why: the owner chose not to widen approval. Source: `ec15a072`, `API.md`.
+- **Sized-row labelling:** "keep the number, label it 'current level, not an effect'". Why: a current observed value is not a
+  size of a push. Source: `68adb2a1`.
+- **Workspace:** the Prophet repo at `/Users/liamle/Downloads/prophet`.
+- **Panel chart:** a series picker (one interactive chart per series). Source: `ae5581e5`.
+- **Fallback comparison, first round:** "run the smaller version first" (2 goals, 1 run each). Done: pilot.
+- **Fallback comparison, second round:** "run the bigger comparison: four goals, two runs each, one fixed judge". In progress.
+- **Chain order:** not decided. The owner has not approved moving GLM 5.3 Flash ahead of the 120B. Ask again after the bigger
+  run is judged.
+- **Trailers:** leave the `Co-authored-by: Grok Build` trailers on `84801d22` and `a8d0acb2`. Do not force-push.
+- **Handoff files (29 December):** replace the old `handoff.md` (old content kept in git history at `caccba68`), and commit and
+  push both `handoff.md` and `takeover.md` to `origin/main`.
+- Standing (from earlier sessions, still in force):
+  - Keep the 550B as default; rotate keys before falling back; no Claude as fallback (owner, 28 December).
+  - Facts block, wording and coverage are advice; the model plans coverage and the judge weighs it (owner).
+  - Panel loop uses free search only; paid cap 400 a day for the owner's own missions; console writes from 8010 only
+    (5173 with `PROPHET_CONSOLE_DEV=1`); keep all database detail; labelled judgement figures allowed.
+  - Model prices live in Settings, under a collapsed Advanced section.
+  - Fast-mode stays off.
+- **A FreeRouter key was offered in chat on 28 December. It was not used or stored, and must not be written to any file.**
 
-**Panel loop on 28 December** (`data/panel_loop/rounds.jsonl`, code `5bd347ae`, fallback models): 12 rounds, 48 missions, 6
-completed. The rest ended partial, mostly `stalled`; some also `blocked_by_check` or `unverified_figures`.
+## 4. Failed Attempts & Gotchas
+- **Background children die when a command ends.** Servers and runners started with plain `&` or `nohup` were killed. Start
+  them in a managed background shell (`block_until_ms: 0`); the long gate job survived that way.
+- **Killing a managed shell wrapper stops its server.** It worked as a stop, but find the listening Python PID with `lsof`
+  first.
+- **`timeout` is not installed** on this Mac. Use the managed shell instead.
+- **`git rev-parse --short A B`** fails on two refs. Run it once per ref.
+- **Comparison runner:** `/continue` returns 409 while a run is still going. Tolerate it and keep polling. Earlier runner
+  died on that 409.
+- **Judge limits:** the nano-omni judge gave overall 4 to the GLM S&P 500 answer that dates a measured close 2026-12-31 (after
+  the run date). Do not trust `overall` alone; read `future_dates` and the answers.
+- **Pilot results are n=1 per cell.** Do not rank the models on the pilot.
+- **The 550B still answers HTTP 404** (probe, 29 December, all seven slots). It is the default in the chain.
+- **Gate timing:** `scripts/check.sh` takes about 27 minutes (pytest about 15, corpus about 28). Run it in a managed
+  background shell.
+- **zsh word splitting:** `pytest $FILES` passes one argument. Use `${=FILES}`.
+- **The shared database** has live missions from the panel loop. A new server on the same database runs the same sweep. It only
+  marks expired leases, so live missions are not affected, but check before running a second server.
+- **Editing `contracts.py`, `prediction_quality.py`, `grounding.py`, `goal.py`, `driver_quality.py` or `market_block.py`**
+  changes the check set. Rescore with `scripts/variance_repeats.py --rescore`, review `corpus_check`, and commit `--update`.
+- **Unverified:** whether the 120B's S&P 500 MAE error (0.0267 index points, see the note) is one error or a pattern. One run only.
+- **Unverified:** planner adoption of `magnitude_kind` on new missions. Not checked on a live mission.
+- **Not verified in a browser:** the panel series picker and the removed Approve toggle on home. Only offline tests cover them.
 
-**Models** (probe: `PYTHONPATH=src .venv/bin/python -m prophet_agent.nim.probe models`)
-- `nvidia/nemotron-3-ultra-550b-a55b`: HTTP 404 on all seven key slots on 2026-12-28.
-- Answering: `nemotron-3.5-super-vl-120b`, `nemotron-3-nano-omni-30b`, `poolside/laguna-xs-2.1`, `z-ai/glm-5.3-flash`.
+## 5. Next Steps
+Full ordered list with commands, done-tests and owner gates is in `takeover.md`. Summary:
+1. Check batches 1 and 2 (`data/evidence/cmp_20261229/cmp_r*.log`). Judge with `data/evidence/cmp_20261229/judge.py`.
+2. Add a "Larger run" section to `docs/prophet/FALLBACK_COMPARISON_20261229.md`. Commit and push.
+3. Stop the port 8018 listener after batch 2 ends. Leave 8010 and the 8017 question for the owner.
+4. Ask the owner about the chain order with `AskQuestion`. Do not change `NIM_DEFAULT_CHAIN` without the answer.
+5. Work the goal's open items: about 40 process-order sites, API wording gaps, console UI items, browser checks, the
+   owner items from the side-task handover (payload size, production OpenMP, a time budget for the loopback check, the
+   1,102 unreviewed corpus missions, no hosted CI, text-only controls).
+6. Run the harder research missions the goal asks for, and the TimesFM, UI/UX and analytics audits. None was done in this
+   session beyond what is listed here.
+7. Write ADR, DoD and TODO logs under `docs/prophet/`. Only commit messages and the comparison note exist so far.
 
-**Fallback comparison, 28 December** (port 8017, `round6` code, free search; evidence in `data/evidence/round6-live/`)
+**Definition of done (for the goal):** every requirement in section 1 is proven against current repo evidence. Not done yet.
 
-| Model chosen | S&P 500 goal | Premier League goal |
-|---|---|---|
-| GLM 5.3 Flash | completed, verified; 16 min; 74 model calls, 1.3 M tokens | completed, verified; 25 min; 117 calls, 2.3 M tokens |
-| 120B | unfinished when cancelled; 548 calls, 9.9 M tokens | partial, stalled; 208 calls, 4.2 M tokens |
-| Laguna | unfinished when cancelled (379 calls) | cancelled while waiting on a question (217 calls) |
-
-- Limits: one run per cell; the chosen model also judged its own answers; the GLM answers have not been read for quality.
-
-## 3. Key decisions and rationale
-- Owner: keep the 550B as default, rotate keys before falling back; do not add Claude as a fallback for now.
-- Owner: facts block, wording and coverage are advice; the model plans coverage and the judge weighs it.
-- Active prompts (`prompts/__init__.py`): `planner.v53`, `evaluator.v20`, `composer.v15`, `compactor.v3`, `checker.v3`.
-- Owner: panel loop uses free search only; paid cap 400 a day for the owner's own missions; console writes from 8010 only (5173
-  with `PROPHET_CONSOLE_DEV=1`); keep all database detail; labelled judgement figures allowed.
-- Model prices live in Settings, under a collapsed Advanced section (`28339100`).
-- Fast-mode stays off.
-
-## 4. Failed attempts and gotchas
-- Stalls on fallbacks: of 76 repeated identical calls in recent panel missions, about 58 had their first result within the last few
-  steps and under 32 k characters, so memory compaction is not the main cause. Median planner prompt is about 18 k tokens. The
-  planner is sampled at temperature 0.2 (`nim/transport.py`), so it tends to resend the same action after a stall notice.
-  After a repeated identical result, the next planner step starts at the next model in the chain. Chain order is unchanged.
-- `planner.v44` lost, but mostly on the 120B, so it proves little. A claim-check variant missed unsupported rent figures.
-- `preview_start` reads the main checkout's `.claude/launch.json`: add the test entry there and revert it afterwards.
-- A comparison runner must tolerate 409 on `/continue` and keep polling.
-- `GET /api/notebooks` returns 50 by default; use `?limit=500`. Deleting a busy notebook returns 409.
-- Editing `contracts.py`, `prediction_quality.py`, `grounding.py`, `goal.py`, `driver_quality.py` or `market_block.py` changes the
-  check set: rescore (`scripts/variance_repeats.py --rescore`, in the main checkout), review `corpus_check`, commit its `--update`.
-- Full gate: `scripts/check.sh`. FreeRouter default-endpoint tests must ignore a local `.env` `FREEROUTE_BASE_URL`.
-- Live missions must use a port other than 8010.
-
-## 5. Next steps
-1. Probe the 550B. If it answers, rerun the three goals (rents, UK CPI, Premier League) and the panel loop will recover on its own.
-2. If still down: rerun GLM against the 120B on four or more goals, two runs each, judged by one fixed judge model; read the GLM
-   answers for quality and figure support. Then ask the owner whether GLM goes ahead of the 120B in `NIM_DEFAULT_CHAIN`
-   (`nim/providers.py`). Note the order is also used for judging.
-3. Finish the full offline gate on this working tree, review `corpus_check`, then commit and push.
-4. Live harder missions on a non-8010 port: macro and micro consequences, not only the easy panel goals. On 28 December evening, GPR `4f08ce3b` and EPL `84cdd371` finished partial on 8017. Neither recorded `driver_map`, so the view block was empty. The GPR answer copied the planner's evidence dump and a clip that ended mid-word; delivery now strips that dump and drops the incomplete sentence. Live `web_search` with several `queries` and `web_fetch` with `urls` were refused until the lookup wrapper read those names. Last-turn, pivot, and failure-streak notes now name the fact without ordering against a repeat. A researcher lane brief names `driver_map` as a record route without ordering a record before finish. Alias `driver_map` records now survive read-back. Forecast tools read `series` and `period`. The console chart shows the history note and provenance label, and a waiting quick forecast keeps Stop. UK energy transmission mission `24c477a6` finished partial on 8017: 7339 characters, measured starting points separated from judgement, political and social responses named, no `driver_map`, no view block. The lead asked the person for published CPI, Bank Rate, pay and retail figures. An approval question no longer offers Skip. The pack chart names the source and prints the history note. A retry after start 503 returns the first mission. Notebook turns now carry Approve actions, so `save_table` can pause. On 8018 the Approval card showed Approve and Reject, no Skip, and the table `totals` was kept after Approve. The lead listing now shows the full `driver_map` contract. Finish-refused, fact-check, stall and repeat notes name the gap and leave finish on offer. A Plan card no longer offers Skip. AU cash-rate mission `e86804d7` completed on 8017: 6177 characters, unemployment named as the only measured channel, political and social responses named, no `driver_map`, no view block. `save_table` now keeps the live inline `columns`/`table` call. `control_lab`, `calibrate_intervals` and `panel_backtest` read `series` and `period`. Remaining lookup, download, lane, sandbox and scan notes name the fact. The report cover now names the series source and does not claim nothing is synthetic. Notebook turns accept `plan_first`, and the notebook composer shows Plan first. China steel mission `c781690c` is still running on 8017 after the computer restart: steps 142, 231 and 266 recorded traced `driver_map` findings, and the code-written view block lists them, including political and social responses. Early records failed on `{record: [...]}` wrappers; `driver_map` now reads those lists, and kind `judgement` is read as researched. Cancel now closes a paused checkpoint or interrupted turn.
-5. Older open items: season simulator never seen live; very few scored forecasts in the scorecard; 45 judge-calibration
-   disagreements (evaluator draft v18 not active); the 3 busy notebooks from 20 December on 8010; 21 Claude sessions listed,
-   none a Prophet test, nothing archived.
-
-Definition of done: missions on the models actually serving complete at least as often as the 550B baseline (about 72 % from 17 to
-22 December), the full check passes, and nothing from a live test is left behind.
-
-## 6. Relevant files and skills
-- Inspect first: `docs/prophet/ARCHITECTURE.md` section 13, `src/prophet_agent/runtime/goal.py` (stall handling: `_stalled`,
-  `_stall_notice`, `_pivot`; brain: `NimBrain`), `src/prophet_agent/nim/providers.py`, `scripts/workflows/research_panel.py`.
-- Evidence: `data/evidence/round3-live` to `round6-live` (git-ignored). Quality loop: `docs/prophet/QUALITY_LOOP_20261228.md`.
-- Skills: `liam-skills:continuous-refine-loop`, `liam-skills:qa-tester`, `liam-skills:ask-before-deciding`.
+## 6. Relevant Files & Skills
+- Inspect first: `takeover.md` (next steps), `docs/prophet/FALLBACK_COMPARISON_20261229.md` (comparison),
+  `docs/prophet/QUALITY_LOOP_20261228.md` (28 December loop), `docs/prophet/ARCHITECTURE.md` (locked decisions),
+  `docs/prophet/GOAL.md` (completion criteria).
+- Code: `src/prophet_agent/nim/providers.py` (chain at lines 22–28), `src/prophet_agent/runtime/goal.py` (loop notes),
+  `src/prophet_agent/api/app.py` (routes), `src/prophet_agent/skills/` (playbooks).
+- Evidence (git-ignored): `data/evidence/cmp_20261229/`, earlier `data/evidence/round6-live/`.
+- Reference: `CLAUDE.md` (commands and invariants), `scripts/check.sh` (gate).
+- Skills to load: `continuous-refine-loop` and `ask-before-deciding` for the goal loop; `handoff` only to rewrite this file.
+  `graphify` is required before code exploration and `graphify update .` after code edits (see the repo's graphify rule).
