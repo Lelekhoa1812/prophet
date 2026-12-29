@@ -354,3 +354,34 @@ def test_the_transmission_table_shows_every_traced_driver_not_only_the_first_six
     for i in range(20):
         assert f"driver {i:02d}" in table, f"driver {i:02d} was cut from the transmission table"
     assert "more traced rows" not in table
+
+
+def _level_history(magnitude_kind):
+    url = "https://www.stats.example/steel"
+    fetch = {"kind": "tool", "tool": "web_fetch", "args": {"url": url},
+             "result": {"ok": True, "url": url, "text": "Chinese crude steel output was 67.88 million tonnes in November."}}
+    finding = {"family": "chinese steel demand", "signal": "crude steel output 67.88 million tonnes in November", "kind": "researched",
+               "direction": "down", "effect": "lower steel output means less iron ore demand", "evidence": url,
+               "magnitude": "67.88 million tonnes monthly", "lag": "within 1 to 3 months",
+               "counter": "infrastructure steel use may offset part of the property weakness"}
+    if magnitude_kind is not None:
+        finding["magnitude_kind"] = magnitude_kind
+    rec = {"kind": "tool", "tool": "driver_map", "args": {"action": "record", "target": "iron ore price",
+                                                         "domain": "commodity", "findings": [finding]},
+           "result": {"ok": True, "coverage": {}}}
+    return [fetch, rec, {"kind": "tool", "tool": "forecast_report", "args": {}, "result": {"ok": True}}]
+
+
+def test_an_observed_level_is_not_counted_as_a_size_of_the_push():
+    t = dq.transmission(_level_history("level"), "iron ore price")
+    assert t["families_sized"] == []
+
+
+def test_an_observed_level_is_labelled_in_the_size_cell():
+    table = "\n".join(dq.transmission_table(_level_history("level"), "iron ore price"))
+    assert "current level, not an effect" in table and "67.88 million tonnes monthly" in table
+
+
+def test_a_magnitude_without_a_kind_still_counts_as_an_effect_as_before():
+    t = dq.transmission(_level_history(None), "iron ore price")
+    assert t["families_sized"] == ["chinese_steel_demand"]

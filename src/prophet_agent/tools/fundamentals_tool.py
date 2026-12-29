@@ -37,7 +37,7 @@ DIRECTIONS = ("up", "down", "mixed", "none")
 DIRECTION_SYNONYMS = {"positive": "up", "higher": "up", "rising": "up", "negative": "down", "lower": "down", "falling": "down",
                       "neutral": "none", "flat": "none", "uncertain": "mixed", "unclear": "mixed"}
 MAX_FINDINGS = 60
-OPTIONAL_FIELDS = ("lens", "magnitude", "lag", "counter", "trigger")
+OPTIONAL_FIELDS = ("lens", "magnitude", "magnitude_kind", "lag", "counter", "trigger")
 RUN_ID = re.compile(r"^[0-9a-f]{32}$")
 
 
@@ -662,7 +662,8 @@ DRIVER_MAP_SPEC = {
                     "backtest, lead-lag or regression, 'benchmark'), direction ('up', 'down', 'mixed', 'none': its push "
                     "on the target), effect (size and timing in words or numbers), evidence (URL, file name or run id); "
                     "optional lens (economic, political, social or any word that fits), magnitude (the size of the push, as the source "
-                    "states it), lag (when it lands), counter (evidence against it), trigger (the dated observable that would "
+                    "states it), magnitude_kind ('effect' when magnitude is the push on the target, 'level' when it is a current "
+                    "observed value of the driver, which is not the push), lag (when it lands), counter (evidence against it), trigger (the dated observable that would "
                     "change the view), route (the steps from cause to effect, in order, as a list), size ({low, high, point, unit, "
                     "horizon} or {not_sized: the reason}), basis ('measured' only when a test call of this mission printed the "
                     "evidence, 'published' when a page this mission read gives the figure, else 'judgement'), confidence ('high', "

@@ -521,6 +521,8 @@ def sized(f: dict, texts: list[str], history: Any = None) -> bool:
     Round 20261212-033325 (EPL ca923a4c): the lead cited "simulate_season step 7" for every tested family; this read text only,
     so a size printed by that step could not count, and the run ended partial on driver_transmission."""
     from prophet_agent.runtime.prediction_quality import _call_text, _cited_calls, _traced
+    if _is_level(f):
+        return False            # a current observed value of the driver is not how far it pushes the target
     size = _size_text(f)
     nums = [n for n in re.findall(r"\d+(?:\.\d+)?", size) if not _YEAR.match(n) and n not in ("0", "1")]
     if not nums or not _UNIT.search(size) or not (f.get("lag") or _TIMING.search(size)):
@@ -528,6 +530,11 @@ def sized(f: dict, texts: list[str], history: Any = None) -> bool:
     evidence = str(f.get("evidence") or "")
     held = [t for t in texts if _traced(evidence, [t])] + [_call_text(c) for c in _cited_calls(evidence, history)]
     return any(re.search(rf"(?<![\d.]){re.escape(n)}(?![\d])", t) for n in nums for t in held)
+
+
+def _is_level(f: dict) -> bool:
+    """A magnitude the planner marked as a current observed level (magnitude_kind 'level'), not the push on the target."""
+    return str(f.get("magnitude_kind") or "").strip().lower() == "level"
 
 
 def _size_numbers(f: dict) -> list[str]:
@@ -562,6 +569,8 @@ def _cell(text: Any, n: int) -> str:
 
 def _display_size(f: dict, sized_ok: bool) -> str:
     """The size cell: a traced magnitude, else the stored reason or size text, else that no source sized it."""
+    if _is_level(f) and _size_text(f):
+        return _cell("current level, not an effect: " + _size_text(f), 90)
     if sized_ok and _size_text(f):
         return _cell(_size_text(f), 90)
     size = f.get("size")
