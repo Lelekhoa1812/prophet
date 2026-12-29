@@ -97,9 +97,9 @@ that repeat get a different model on the next step. Live completion rate on fall
 | D3 | Repeat sends the next plan to the next chain model | tests in `test_repeat_next_model.py` |
 | D4 | Finish stays on offer; stall notice does not order the checklist | tests in `test_loosen_rigid_controls.py` |
 | D5 | Notebook Continue/Resume refreshes notebook state; question cards keep line breaks | `web/tests/question-and-notebook.test.ts` |
-| D6 | Full offline gate (`scripts/check.sh`) | passed 2026-12-29: pytest 6417 passed, 6 skipped; web 288 pass; corpus check PASS |
+| D6 | Full offline gate (`scripts/check.sh`) | passed 2026-12-29: pytest 6420 passed, 6 skipped; web 290 pass; corpus check PASS |
 | D7 | Probe 550B; if still 404, fairer GLM vs 120B comparison | 550B still HTTP 404 on all seven slots on 2026-12-29; 120B, nano, Laguna and GLM answered the schema probe; fairer comparison open |
-| D8 | Harder live research missions on non-direct factors | 2026-12-28 evening: GPR `4f08ce3b` and EPL `84cdd371` finished partial on 8017; neither recorded a driver map. 2026-12-29: UK energy `24c477a6` finished partial on 8017, 7339 chars, no driver map, no view block |
+| D8 | Harder live research missions on non-direct factors | 2026-12-28 evening: GPR `4f08ce3b` and EPL `84cdd371` finished partial on 8017; neither recorded a driver map. 2026-12-29: UK energy `24c477a6` finished partial on 8017, 7339 chars, no driver map, no view block. China steel `c781690c` is still running on 8017; step 142 recorded six traced findings and the code-written view block is 2569 characters |
 | D9 | Owner decision on GLM ahead of 120B | ask after D7 |
 | D10 | Impact map on stalled runs; scorecard sample size; judge calibration | open |
 | D11 | Finish is not intercepted for an empty driver map | tests in `test_loosen_remaining_controls.py` |
@@ -159,14 +159,16 @@ that repeat get a different model on the next step. Live completion rate on fall
 | D65 | `save_table` keeps the live inline `columns`/`table` call | `test_save_table_live_names.py` |
 | D66 | `control_lab`, `calibrate_intervals` and `panel_backtest` read `series` and `period` | `test_timesfm_lab_aliases.py` |
 | D67 | Remaining lookup, download, lane, sandbox and scan notes name the fact | `test_remaining_notes_name_facts.py` |
+| D68 | Report cover names the series source and does not claim nothing is synthetic | `test_report_cover_provenance.py` |
+| D69 | Notebook turns can ask to approve a plan before the first tool runs | `test_notebook_plan_first.py`, `web/tests/create-turn-body.test.ts`, `web/tests/notebook-plan-first.test.ts` |
 
 ## TODO still open
 
 1. Probe `nvidia/nemotron-3-ultra-550b-a55b`. Still HTTP 404 on all seven key slots on 2026-12-29.
 2. If it is still 404, rerun GLM against 120B on four or more goals, two runs each, one fixed judge, and read the answers.
 3. Ask the owner before changing `NIM_DEFAULT_CHAIN`.
-4. Live harder missions: macro/micro consequences, not only the easy panel goals. Use a port other than 8010. AU cash-rate mission `e86804d7` completed on 8017: 6177 characters, measured unemployment channel separated from judgement, political and social responses named, no `driver_map`, no view block.
-5. Impact map missing on stalled write-ups. The view block now lists unsized traced findings; live proof is still open.
+4. Live harder missions: macro/micro consequences, not only the easy panel goals. Use a port other than 8010. AU cash-rate mission `e86804d7` completed on 8017: 6177 characters, measured unemployment channel separated from judgement, political and social responses named, no `driver_map`, no view block. China steel `c781690c` is still running on 8017; a successful `driver_map` record is stored and the view block lists the six traced findings. Early records failed because findings arrived as `{record: [...]}` wrappers.
+5. Impact map missing on stalled write-ups. The view block now lists unsized traced findings. Live China steel already prints that block from the stored record; the delivered answer is still open.
 6. Do not touch `data/panel_loop/`, port 8010, launchd, or SharePoint. Do not deploy.
 7. GPR threats/acts in the view block and VIX family labels are in the working tree; keep them covered by tests.
 8. `if_wrong` still refuses a question that does not say what a wrong guess would change (decision R1, 2026-11-22).

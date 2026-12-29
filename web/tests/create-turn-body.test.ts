@@ -23,3 +23,10 @@ test("a notebook turn sends approve_actions only when it is on", async () => {
   const on = await bodyOf(() => api.createTurn("nb1", "Save a table of the totals", undefined, true));
   assert.equal(on.approve_actions, true);
 });
+
+test("a notebook turn sends plan_first only when it is on", async () => {
+  const off = await bodyOf(() => api.createTurn("nb1", "Forecast the cash rate"));
+  assert.equal("plan_first" in off, false);
+  const on = await bodyOf(() => api.createTurn("nb1", "Forecast the cash rate", undefined, false, true));
+  assert.equal(on.plan_first, true);
+});

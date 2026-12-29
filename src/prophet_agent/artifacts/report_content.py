@@ -358,8 +358,18 @@ def build_model(goal: str, result: dict, history: list[dict], *, today: str, mis
     if window:
         facts.append(["Forecast window", f"{window.get('first')} to {window.get('last')}, {window.get('steps')} steps"])
     facts.append(["Status", status_text])
-    facts.append(["Basis of figures", "Measured: computed by this run from the downloaded data. Source claim: a figure a "
-                  "named publisher states, with its address. Nothing in this report is synthetic or typed in by hand."])
+    pack_in = _pack_input(pr.get("run_id"), sandbox_root)
+    hist_label = str(pack_in.get("history_label") or "source not recorded")
+    if "synthetic" in hist_label.lower():
+        basis = (f"Series source: {hist_label}. Figures computed from that series are synthetic replay, "
+                 "not observed results.")
+    elif hist_label == "source not recorded":
+        basis = ("Series source: source not recorded. Source claim: a figure a named publisher states, "
+                 "with its address.")
+    else:
+        basis = (f"Series source: {hist_label}. Measured: computed by this run from that series. "
+                 "Source claim: a figure a named publisher states, with its address.")
+    facts.append(["Basis of figures", basis])
     facts.append(["Prepared by", f"Prophet forecasting agent, {today}"])
     cover = {"facts": facts, "notice": "Forecasts are uncertain. The range is the main guide: read the centre line with "
              "its 10 to 90 band, the scenarios and the accuracy check in section 4 before acting on a single number."}

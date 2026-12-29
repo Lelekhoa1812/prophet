@@ -388,7 +388,7 @@ class MissionService:
     # -- notebook turns ------------------------------------------------------------------------------------------
 
     def create_turn(self, notebook_id: str, goal: str, model: str | None = None,
-                    approve_actions: bool = False) -> str:
+                    approve_actions: bool = False, plan_first: bool = False) -> str:
         """A new question in a notebook. Raises KeyError for an unknown notebook and NotebookBusy while one runs."""
         self.notebooks.get(notebook_id)
         from prophet_agent.runtime.capabilities import expand_selections
@@ -411,6 +411,8 @@ class MissionService:
             budget["model"] = chosen
         if approve_actions:
             budget["approve_actions"] = True    # each tool that saves or sends waits for the person's approval before it runs
+        if plan_first:
+            budget["plan_first"] = True         # a plan is written and the person approves it before the first tool runs
         scale_for_local(budget)
         turn_id = self.store.create_mission(goal, budget, notebook_id=notebook_id,
                                             parent_turn_id=last["id"] if last else None)

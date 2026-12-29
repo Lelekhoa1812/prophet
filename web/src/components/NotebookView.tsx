@@ -18,6 +18,7 @@ import { Composer } from "./Composer";
 import { ComposerControls } from "./ComposerControls";
 import { NotebookTurn } from "./NotebookTurn";
 import { ApproveActionsToggle } from "./ApproveActionsToggle";
+import { PlanFirstToggle } from "./PlanFirstToggle";
 import { QuickAnswerToggle } from "./QuickAnswerToggle";
 import { plainGoal } from "../lib/mentions";
 import { askNotifyPermission } from "../lib/notify";
@@ -147,6 +148,11 @@ export function NotebookView({
     setApproveActionsState(on);
     writeTo(sessionStore, "prophet.approveActions", on ? "1" : "0");
   };
+  const [planFirst, setPlanFirstState] = useState(() => readFrom(sessionStore, "prophet.planFirst") === "1");
+  const setPlanFirst = (on: boolean) => {
+    setPlanFirstState(on);
+    writeTo(sessionStore, "prophet.planFirst", on ? "1" : "0");
+  };
 
   // A saved prompt chosen in the palette goes into this notebook's box.
   useEffect(() => onInsert((text) => setDraft(text)), []);
@@ -244,7 +250,7 @@ export function NotebookView({
         setSideNonce((n) => n + 1);
       } else {
         if (quick) await api.createNotebookQuickAnswer(notebookId, goal, modelId ?? model?.id);
-        else await api.createTurn(notebookId, goal, modelId ?? model?.id, approveActions);
+        else await api.createTurn(notebookId, goal, modelId ?? model?.id, approveActions, planFirst);
       }
     } catch (err) {
       throw new Error(errorMessage(err, "Couldn't send that. Try again."));
@@ -624,6 +630,7 @@ export function NotebookView({
             footer={
               <>
               <QuickAnswerToggle on={quickAnswer} onChange={setQuickAnswer} filesNote />
+              <PlanFirstToggle on={planFirst} onChange={setPlanFirst} disabled={quickAnswer} />
               <ApproveActionsToggle on={approveActions} onChange={setApproveActions} disabled={quickAnswer} />
               <ComposerControls
                 models={models}
