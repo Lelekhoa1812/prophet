@@ -112,7 +112,7 @@ def source_table_tools(ctx: OpenDataContext, live: LiveMounts) -> dict[str, tupl
             page = stored_page(got["url"].strip())
             if page is None:
                 return {"tool": "extract_page_tables", "candidates": [], "file_links": [],
-                        "note": "no stored page for that url; call web_fetch first"}
+                        "note": "no stored page for that url; web_fetch is the usual way to store one"}
             final_url = str(page.get("final_url") or got["url"])
             cached_tables = page.get("tables") or []
             if not cached_tables:

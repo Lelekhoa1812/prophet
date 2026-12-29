@@ -78,8 +78,8 @@ def brief_sections(spec: dict, decisions: list[str], budget: dict) -> list[str]:
             else f"up to {parts_cap} more part(s) while each part finds new results" if parts_cap else "no further parts")
     parts.append(f"Budget and stop rules: {steps} steps per part, {more}. A call you already made is answered from its stored "
                  f"result and costs nothing; {budget.get('repeat_run', 2)} such repeats with nothing new between them count as "
-                 "a stall. Finish when every criterion is met or shown unavailable; do not stop earlier, and do not keep "
-                 "searching for a source after real tries show it is not published or cannot be read.")
+                 "a stall. The usual finish is when every criterion is met or shown unavailable. A criterion counts as unavailable only "
+                 "after real tries show it is not published or cannot be read.")
     return parts
 
 

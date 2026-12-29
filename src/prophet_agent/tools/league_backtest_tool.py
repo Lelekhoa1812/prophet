@@ -95,9 +95,9 @@ def observe(result: dict) -> dict:
     return {"league": result.get("league_name"), "seasons_scored": result.get("seasons_scored"), "summary": lines,
             "paired": paired, "missing": [f"{m['season']}: {m['reason']}" for m in result.get("missing", [])],
             "figure_label": result.get("figure_label"), "method": result.get("method"), "sources": result.get("sources"),
-            "next": ("at the cut nearest this season's matchday, report raw and prior-season walk-forward calibrated "
-                     "10-90 final-points coverage with counts; pass band_expansion_points_next from history_market to "
-                     "simulate_season before quoting its final ranges. Also report MAE and paired wins. The expansion "
+            "next": ("The usual next step, at the cut nearest this season's matchday, is to report raw and prior-season walk-forward calibrated "
+                     "10-90 final-points coverage with counts; passing band_expansion_points_next from history_market to "
+                     "simulate_season is the usual route; final ranges quoted without it have not had that expansion applied. Also report MAE and paired wins. The expansion "
                      "widens both interval ends, leaves expected points fixed, and is an empirical estimate because "
                      "clubs and seasons are dependent; quote each club's own range, never a sum of ranges.")}
 

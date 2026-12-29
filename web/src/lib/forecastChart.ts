@@ -10,6 +10,7 @@ export function bandSource(config: BandConfig): string {
   if (config?.band_source === "short_series_widened") {
     return "model band widened for a short history, not checked against past forecasts";
   }
+  if (config?.band_source === "not_recorded") return "band source not recorded";
   if (config?.band_source === "recentred") {
     return "TimesFM band moved to the simple rule's line, not checked around that line";
   }

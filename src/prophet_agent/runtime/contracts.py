@@ -479,7 +479,7 @@ def check_scan_decisions(history, run_root) -> dict | None:
     return _check("scan_decisions_recorded", False,
                   f"the scan has blocker or major findings with no ledger decision: {', '.join(missing[:8])}"
                   + (f" and {len(missing) - 8} more" if len(missing) > 8 else "")
-                  + "; record each one with ps.Ledger().add(stage, finding, decision) and put the finding id in the text"
+                  + "; the usual way to record each one is ps.Ledger().add(stage, finding, decision), with the finding id in the text"
                   + _decision_recipe(findings, missing, history, run_root))
 
 
@@ -555,8 +555,8 @@ def _decision_recipe(findings: list[dict], missing: list[str], history, run_root
                     for p in [_output_path(o) for o in (h["result"].get("outputs") or [])] if SCAN_FILE.fullmatch(p)), None)
     scan_carry = (f" Carry the scan too ({{run_id: '{scan_at[0]}', file: '{scan_at[1]}'}}) so decide can read it."
                   if scan_at else "")
-    return (f". One cell does it: {carry}; {adds}; led.save(). Write no code that reads the scan file and no if around the "
-            f"calls: decide finds each finding itself, and one call covers every series it names.{scan_carry}")
+    return (f". The usual route is one cell: {carry}; {adds}; led.save(). led.decide reads the stage and the finding text from "
+            f"the saved scan itself, so your code need not parse the scan file, and one call covers every series it names.{scan_carry}")
 
 
 def scan_ran(history) -> bool:
@@ -586,8 +586,8 @@ def check_scan(history, run_root) -> dict | None:
     ok = scan_ran(history)
     return _check("data_scanned", ok,
                   "the dataset scan was run and saved" if ok else
-                  "the dataset scan was never saved; run `import prophet_scan as sc; r = sc.scan(df, time_col, value_col); "
-                  "sc.write_scan(r)` in a sandbox step, read every blocker and major finding, and record a ledger decision for each")
+                  "the dataset scan was never saved; the usual route is `import prophet_scan as sc; r = sc.scan(df, time_col, value_col); "
+                  "sc.write_scan(r)` in a sandbox step, then the blocker and major findings each get a ledger decision")
 
 
 CONTROL_OPTIONS = ("context_points", "ignore_ranges", "znorm", "symmetric_averaging")   # drivers (covariates) are inputs, not tuning
@@ -747,8 +747,8 @@ def check_ledger(history, run_root) -> dict | None:
     return _check("analysis_ledger", ok,
                   f"the analysis ledger records {best} stages with a finding and a decision" if ok else
                   f"the analysis ledger records {best} stages; a forecast needs at least {MIN_LEDGER_STAGES} (time index, coverage, "
-                  "zeros and censoring, outliers and level shifts, seasonality) with a finding and a decision each, saved with "
-                  "ps.Ledger().save() in a sandbox step")
+                  "zeros and censoring, outliers and level shifts, seasonality) with a finding and a decision each; the usual way to save "
+                  "them is ps.Ledger().save() in a sandbox step")
 
 
 RESEARCH_TOOLS = ("web_research", "web_search", "web_fetch")
@@ -4824,7 +4824,7 @@ def _signal_search_missing(obs: list) -> dict | None:
         return None
     return _check("answer_signal_search", False,
                   "the pack's centre line is flat (the history alone gives no direction) and no driver beyond the series was "
-                  "tested. Search for signal: a related series (a peer, the index, rates, a leading indicator), weather or the "
+                  "tested. The usual route is a signal search: a related series (a peer, the index, rates, a leading indicator), weather or the "
                   "calendar, saved with the series as covariates and scored with control_lab (with_covariates); then rebuild the "
                   "pack. If a test shows nothing helps, say what was tested and that the range is the forecast")
 
@@ -5204,7 +5204,7 @@ def _series_shorter_than_file(obs: list) -> dict | None:
     if longer and not any(used >= 0.5 * n for n, _how in official):
         return _check("series_covers_download", False,
                       f"the forecast used {used} points, but {longer[-1]} holds the same series over a far longer span. "
-                      "Pass that source to backtest_series, calibrate_intervals and forecast_report, then rebuild the pack")
+                      "The usual route is to pass that source to backtest_series, calibrate_intervals and forecast_report, then rebuild the pack")
     # Round 20261207-172038 (SPX 8b981423): 2609 daily FRED rows were resampled to 121 monthly points, about ten years, and the
     # check compared months with days and blocked a full forecast. Aggregating a download is not pasting it: an aggregated
     # history of at least two years of periods is the file's own series. A short paste of the file is still blocked.

@@ -287,13 +287,28 @@ def panel_series(pack_input: dict) -> list[dict]:
     rows = pack_input.get("series") if isinstance(pack_input, dict) else None
     if not isinstance(rows, list):
         return []
+    # The source is the pack's own record for the run, and None when it recorded none: a series is never given a source it lacks.
+    label = pack_input.get("history_label") if isinstance(pack_input, dict) else None
+    label = label if isinstance(label, str) and label.strip() else None
     out = []
     for s in rows[:MAX_PANEL]:
         if not isinstance(s, dict) or not all(isinstance(s.get(k), list) for k in ("history", "point", "q10", "q90")):
             continue
+        band = s.get("band_config") if isinstance(s.get("band_config"), dict) else None
         out.append({"name": str(s.get("name") or ""), "history": s["history"], "point": s["point"],
-                    "q10": s["q10"], "q90": s["q90"]})
+                    "q10": s["q10"], "q90": s["q90"], "provenance_label": label, "config": band})
     return out
+
+
+_BAND_KEYS = ("band_source", "band_coverage", "band_windows")
+
+
+def panel_band(fc: dict) -> dict | None:
+    """The band a panel series is drawn with, as the chart reads it. None when the forecast records no band source, so the
+    chart says the band was not recorded rather than guessing."""
+    cfg = band_config(fc) or {}
+    band = {k: cfg[k] for k in _BAND_KEYS if cfg.get(k) is not None}
+    return band if "band_source" in band else None
 
 
 def band_config(fc: dict) -> dict | None:
@@ -899,6 +914,9 @@ def _panel(args: dict, named: list[tuple[str, Any]], key: str) -> dict[str, Any]
                                 "q10": fc["quantiles"]["0.1"], "q90": fc["quantiles"]["0.9"]}
         if ahead:
             item.update(dates=dates, future_dates=ahead)
+        band = panel_band(fc)
+        if band:
+            item["band_config"] = band
         if global_mode:
             item["centre_note"] = GLOBAL_ITEM_NOTE[global_mode]
         elif rule != "timesfm":

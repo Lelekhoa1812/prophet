@@ -145,6 +145,10 @@ def _nested_shift_message(name: str, raw: dict) -> str:
     elif v is not None and any(k in raw for k in ("value_pct", "pct", "percent")):
         pct = v * 100 if abs(v) <= 1 else v
         hint = f" For {pct:+g} per cent of the base median write shift_pct {pct:g}."
+        if abs(v) <= 1 and v != 0:
+            # The field's name says per cent, but a value of 1 or less is read as a fraction (the 2026-12-09 lead meant -0.25
+            # as minus 25 per cent). Say so, and give the other reading, so a per-cent value is not silently multiplied.
+            hint += f" That reads {v:+g} as a fraction; if you meant {v:+g} per cent, write shift_pct {v:g}."
     return (f"scenario {name!r}: shift is one number, not an object. Use the flat fields: shift_pct (per cent of the base "
             "median, -25 for minus 25 per cent), or shift (in the series' own units), with start, end, ramp and band_scale "
             "beside it." + hint)

@@ -280,6 +280,24 @@ class ToolRecord:
     error: str | None
 
 
+# Each attempt already waits the connection's busy timeout (10 s), so a run survives about a minute of another process
+# holding the ledger. Live, 30 December 2026: one locked heartbeat ended five long runs.
+BUSY_RETRIES = 5
+BUSY_PAUSE_S = 0.5
+
+
+def _begin(conn: sqlite3.Connection) -> None:
+    """Start a write transaction, waiting out a database another process holds. Nothing has run yet, so a retry is safe."""
+    for attempt in range(1, BUSY_RETRIES + 1):
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            return
+        except sqlite3.OperationalError as err:
+            if attempt == BUSY_RETRIES or not any(w in str(err).lower() for w in ("locked", "busy")):
+                raise
+            time.sleep(BUSY_PAUSE_S * attempt)
+
+
 class Store:
     def __init__(self, path: str | Path):
         self.path = Path(path)
@@ -336,7 +354,7 @@ class Store:
             def __enter__(self):
                 store.lock.acquire()
                 try:
-                    store.conn.execute("BEGIN IMMEDIATE")
+                    _begin(store.conn)
                 except BaseException:
                     store.lock.release()
                     raise
@@ -409,6 +427,11 @@ class Store:
             cur = c.execute(f"UPDATE missions SET cancel_requested=1, updated=? WHERE id=? AND status IN ({marks})",
                             (time.time(), mission_id, *CANCELLABLE))
             return cur.rowcount == 1
+
+    def clear_cancel(self, mission_id: str) -> None:
+        """Drop a stop that was never honoured, when the person now asks for the run to go on."""
+        with self._tx() as c:
+            c.execute("UPDATE missions SET cancel_requested=0 WHERE id=?", (mission_id,))
 
     def is_cancel_requested(self, mission_id: str) -> bool:
         with self.lock:

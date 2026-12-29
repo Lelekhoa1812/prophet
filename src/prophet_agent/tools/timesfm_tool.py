@@ -19,7 +19,7 @@ from prophet_agent.forecast.control import CONTROL_ARGS, CONTROL_HELP, Control, 
 from prophet_agent.forecast.health import assess, business_day_calendar, season_check
 from prophet_agent.forecast.tracking import history_digest
 from prophet_agent.forecast.data_quality import profile
-from prophet_agent.forecast.timesfm import CHECKPOINT, TimesFMEngine
+from prophet_agent.forecast.timesfm import CHECKPOINT, OUTPUT_PATCH, TimesFMEngine
 from prophet_agent.forecast.tsb import INTERMITTENT_ADI, expected_volume, is_intermittent, tsb_band  # noqa: F401
 from prophet_agent.runtime.runner import Tool
 from prophet_agent.tools.series_io import SOURCE_HELP, VALUES_HELP, read_series_names, resolve_series, run_dates, source_covariates
@@ -63,9 +63,30 @@ def ignored_arguments(args: dict) -> dict[str, str]:
     return {k: v for k, v in IGNORED_REASON.items() if k in args}
 
 
+SHORT_HISTORY = 8     # usable points below which the controlled path refuses (forecast/timesfm.py); the default path flags instead (audit 3)
+
+
+def _band_fact(lumpy: bool) -> dict[str, Any]:
+    """The band's nominal level and whether it was calibrated. This tool never calibrates (calibrate is ignored here), so the
+    band is always uncalibrated; forecast/calibrate.py records 72 percent live coverage for an 80 percent band (audit 2)."""
+    return {"nominal": 0.8, "range": "10 to 90 percent", "calibrated": False,
+            "basis": "TSB quantiles (tsb_band)" if lumpy else "TimesFM quantiles",
+            "note": "not measured against held-out coverage by this tool; calibrate_intervals or forecast_report measure and "
+                    "repair it"}
+
+
 def _one(series: np.ndarray, point: np.ndarray, q: np.ndarray, horizon: int, engine: Any, control: Control | None = None,
          crossings: int | None = None) -> dict[str, Any]:
     cfg_extra = {"control": control.describe()} if control is not None and not control.is_default else {}
+    if len(series) < SHORT_HISTORY:
+        cfg_extra["history_short"] = {"points": len(series), "minimum": SHORT_HISTORY,
+                                      "note": "very few points; the forecast is returned, but a "
+                                              "history this short says little about the series, so widen the band in any claim"}
+    if horizon > OUTPUT_PATCH:
+        patches = -(-horizon // OUTPUT_PATCH)
+        cfg_extra["horizon_check"] = {"over_output_patch": True, "output_patch": OUTPUT_PATCH, "patches": patches,
+                                      "note": f"{horizon} steps span {patches} output patches of {OUTPUT_PATCH}; the model "
+                                              "stitches patches, so check horizons this long separately (skills/timesfm_control.md)"}
     median = [round(float(v), 4) for v in point]
     lumpy = is_intermittent(series)
     # For intermittent demand the median is zero or near it, so the point is the expected demand (mean under TSB).
@@ -97,6 +118,7 @@ def _one(series: np.ndarray, point: np.ndarray, q: np.ndarray, horizon: int, eng
             "quantile_levels": QUANTILE_LEVELS,
             "history_points": len(series),
             "point_basis": "expected demand (mean under TSB)" if lumpy else "median",
+            "band": _band_fact(lumpy),
             **cfg_extra,
             # A6-12: how many adjacent quantile pairs TimesFM returned out of order (sorted afterwards); absent if not reported
             **({"quantile_crossings": crossings} if crossings is not None else {}),
@@ -244,11 +266,15 @@ def _typical_step(dates: list[str] | None) -> float | None:
     return round(float(np.median(gaps)), 4)
 
 
+def _shown_index(n: int) -> list[int]:
+    """The positions of the points shown for a forecast of n periods: all of them up to FULL_SHOWN, else SHOWN evenly spaced."""
+    if n <= FULL_SHOWN:
+        return list(range(n))
+    return np.linspace(0, n - 1, SHOWN).round().astype(int).tolist()
+
+
 def _thin(v: list[float]) -> list[float]:
-    if len(v) <= FULL_SHOWN:
-        return [round(x, 3) for x in v]
-    idx = np.linspace(0, len(v) - 1, SHOWN).round().astype(int)
-    return [round(v[i], 3) for i in idx]
+    return [round(v[i], 3) for i in _shown_index(len(v))]
 
 
 def _compact(r: dict) -> dict:
@@ -256,6 +282,10 @@ def _compact(r: dict) -> dict:
     out = {"config": {k: v for k, v in r["config"].items() if k != "quantile_levels"},
            "health": r.get("health"),
            "point": _thin(r["point"]), "q10": _thin(q["0.1"]), "q90": _thin(q["0.9"])}
+    fut = r.get("future_dates")
+    if fut and len(fut) == len(r["point"]):
+        # Audit 5: a thinned forecast shows every SHOWN-th period, so each shown point carries its own date
+        out["point_dates"] = [fut[i] for i in _shown_index(len(r["point"]))]
     if r.get("window"):
         out["window"] = r["window"]           # the first and last forecast dates, so an answer can state the period it covers
     if r.get("last_observed"):

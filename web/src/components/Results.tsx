@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react";
-import { panelChartInput, type PanelSeries } from "../lib/panelSeries";
+import { NO_FORECAST_TEXT, panelChartInput, type PanelSeries } from "../lib/panelSeries";
 import { Check, ClipboardCopy, Download, File, FileImage, FileSpreadsheet, FileText } from "lucide-react";
 import { artifactUrl, type ArtifactFile, type ArtifactRun } from "../lib/api";
 import { clipNote, fileVersions, HTML_PREVIEW_LIMIT, previewKind, TEXT_PREVIEW_LIMIT, type PreviewKind } from "../lib/artifactPreview";
@@ -49,7 +49,7 @@ function PanelChartPicker({ series }: { series: PanelSeries[] }) {
           ))}
         </select>
       </div>
-      {input && <ForecastChart history={input.history} fc={input.fc} />}
+      {input ? <ForecastChart history={input.history} fc={input.fc} /> : <p className="text-caption text-sand-2">{NO_FORECAST_TEXT}</p>}
     </div>
   );
 }

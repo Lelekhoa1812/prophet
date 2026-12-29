@@ -21,6 +21,7 @@ Goal: never let a missing feed look like demand. Fill only what is provably a sh
 import prophet_lib as pl
 import prophet_stats as ps
 s, rep = pl.prepare_series(df, value="units", time="date", freq="D")
+# if rows share a date, name the method: agg="mean", "last" or "sum" (only for parts of one total)
 filled, rep2 = ps.impute(s, method="auto", max_gap=3, causal=True)
 print(rep2)                                  # method, count filled, gaps left open
 ```

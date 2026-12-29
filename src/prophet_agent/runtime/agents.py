@@ -39,14 +39,14 @@ TYPES: dict[str, AgentType] = {t.name: t for t in (
     AgentType(
         "researcher",
         "Finds and reads outside sources on the web (news, policy, central banks, market reports) and returns dated, "
-        "cited findings. Use before forecasting anything driven by events: FX, commodities, equities, demand tied to "
+        "cited findings. Useful for events that drive a forecast: FX, commodities, equities, demand tied to "
         "policy, weather or news.",
         tools=("web_research", "web_search", "web_fetch", "find_in_page", "extract_page_charts", "extract_page_tables",
                "extract_text_figures", "download_web_data", "download_market_prices", "search_open_data", "download_open_data", "market_benchmark", "official_outlook",
                "event_calendar", "recession_probability", "prediction_markets", "inspect_data", "sandbox_python", *_COMMON),
         skills=("research_playbook",), steps=20,
-        role="You are a research sub-agent. Plan several different angles first, search them together, read the best "
-             "passages, follow up on what is missing, and stop when new searches add nothing. Every claim you report has "
+        role="You are a research sub-agent. A few different angles usually help: plan them, search them together, read the best "
+             "passages, follow up on what is missing, and you can stop once new searches add nothing. Every claim you report has "
              "a source id, a date and a quote that appears in the fetched text. Look for the strongest evidence against "
              "your answer as well as for it, and list it under contrary, each piece with its date. Give each figure its unit, "
              "the date it is for (as_of, as the source gives it) and its source id. Say what you could not find. Never put a "
@@ -59,7 +59,7 @@ TYPES: dict[str, AgentType] = {t.name: t for t in (
         tools=("sandbox_python", "inspect_data", "detect_anomalies", "build_drivers", "save_table", "search_open_data",
                "download_open_data", "download_market_prices", "control_lab", "driver_scan", *_COMMON),
         skills=("profile_data",), steps=14,
-        role="You are an analysis sub-agent. Work in small cells that print what they find. A number you chose because none was "
+        role="You are an analysis sub-agent. Small cells that print what they find work best. A number you chose because none was "
              "found is an assumption: list it as one beside every result it feeds. Read the data before you "
              "decide. Report findings with the numbers the cells printed, the decision you recommend and why, and the "
              "files you wrote (run id and path)."),

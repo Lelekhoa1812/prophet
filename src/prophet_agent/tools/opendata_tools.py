@@ -118,7 +118,7 @@ def _room(live: LiveMounts) -> None:
     if len(live) >= MAX_MISSION_FILES:
         held = ", ".join(f"in/{name}" for name in sorted(live.mounts()))
         raise ValueError(f"this mission already holds {MAX_MISSION_FILES} files ({held}); sandbox_python can read them, "
-                         "but no more can be added. Do not ask for a download again: work with the files held, or read "
+                         "but no more can be added. Asking for another download will not add a file: work with the files held, or read "
                          "the table you need with web_fetch (it returns the text) and use the figures it prints")
 
 
@@ -383,7 +383,7 @@ def _month_file_note(source: str, params: dict) -> str:
             y, m = y - 1, 12
         before.append(f"{y}{m:02d}")
     return (f"this file holds one month (about 30 days). A daily forecast with a range needs about {MONTHS_FOR_DAILY} "
-            f"months: fetch the months before {month} that you do not hold yet ({', '.join(reversed(before))}) with the "
+            f"months; the usual way is to fetch the months before {month} that you do not hold yet ({', '.join(reversed(before))}) with the "
             "same region. Those months can be combined in one sandbox_python cell")
 
 

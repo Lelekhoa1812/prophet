@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
     "test:mentions": "node --experimental-strip-types --test tests/mentions.test.ts",
     "test:gone": "node --experimental-strip-types --test tests/gone.test.ts",
     "test:plain": "node --experimental-strip-types --test tests/plain-answer.test.ts",

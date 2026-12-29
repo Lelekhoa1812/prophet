@@ -446,6 +446,15 @@ def build_panel_pack(*, series: list[dict], title: str, note: str = "", timeout_
             item.update(dates=[str(t) for t in dates][-keep:], future_dates=[str(t) for t in fdates])
         if s.get("centre_note"):
             item["centre_note"] = str(s["centre_note"])[:200]
+        # The band this series was drawn with, as the run recorded it. Only the known keys are kept, and only with a source.
+        band = s.get("band_config")
+        if isinstance(band, dict) and isinstance(band.get("band_source"), str) and band["band_source"]:
+            kept = {"band_source": band["band_source"][:40]}
+            for k in ("band_coverage", "band_windows"):
+                v = band.get(k)
+                if isinstance(v, (int, float)) and not isinstance(v, bool):
+                    kept[k] = v
+            item["band_config"] = kept
         items.append(item)
     payload = {"title": title, "note": note, "unit": unit[:40], "per_figure": PANEL_PER_FIGURE, "series": items,
                "history_label": (history_label or "source not recorded")[:200]}

@@ -97,11 +97,12 @@ Package: `.venv/lib/python3.12/site-packages/timesfm3/mlx/`. Paths below are rel
 
 Prophet's side, `src/prophet_agent/forecast/timesfm.py`:
 
-- `:41-55` loads the checkpoint once (`CHECKPOINT = "google/timesfm-3.0-pytorch"`), and `TimesFMEngine.get()` is the
-  process-wide singleton. The experiment reuses it, so it runs the same checkpoint with the same MLX backend.
-- `:80` truncates to `global_context` (15,360 points). The histories here are about 1,400 days, far below the cap.
-- `:81-82` runs `predict_batch` under `_infer_lock`. The script takes the same lock for its direct calls.
-- `:89-93` applies the non-negative floor, which `finalise` copies.
+- `:19` sets the checkpoint (`CHECKPOINT = "google/timesfm-3.0-pytorch"`). `__init__` loads it once (`:71-78`), and
+  `TimesFMEngine.get()` (`:80-86`) is the process-wide singleton. The experiment reuses it, so it runs the same checkpoint
+  with the same MLX backend.
+- `:110` truncates to `global_context` (15,360 points). The histories here are about 1,400 days, far below the cap.
+- `:111-112` runs `predict_batch` under `_infer_lock`. The script takes the same lock for its direct calls.
+- `:119-122` applies the non-negative floor, which `finalise` copies.
 
 Other source facts used:
 

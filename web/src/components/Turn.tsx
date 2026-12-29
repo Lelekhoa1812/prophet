@@ -925,7 +925,7 @@ export function Turn({
           </ul>
         )}
 
-        {working && !draft && (
+        {working && (
           <p className="text-caption text-sand-2 tabular-nums">
             {mission.progress && mission.progress.checklist_total > 0 && (
               <>
@@ -983,7 +983,7 @@ export function Turn({
 
         {draft && (
           <div aria-busy="true">
-            <p className="text-caption text-sand-2">Draft being written. Not yet checked.</p>
+            <p className="text-caption text-sand-2" role="status">Draft being written. Not yet checked.</p>
             <Markdown text={draft} className="text-lead leading-[1.7]" />
             <span className="stream-caret" aria-hidden="true" />
           </div>

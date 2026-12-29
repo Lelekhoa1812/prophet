@@ -734,7 +734,7 @@ class _Battery:
             "the other weekdays trade. Confirm the closure before choosing a calendar: forecast the trading days rather than a "
             "Monday-to-Friday grid by default, and never fill closed days with zero or by interpolation.",
             f"s, rep = pl.prepare_series(df, {self.value_name!r}, {self.time_name!r}, closed={closed!r})  "
-            "# closed days stay empty; .dropna() before save_series",
+            "# closed days stay empty; .dropna() before save_series; if rows share a date, add agg= (mean, last or sum)",
         )
 
     def _values(self, label: str, ut: np.ndarray, vs: np.ndarray, prof: dict) -> None:

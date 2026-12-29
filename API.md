@@ -38,6 +38,7 @@ Only one turn runs at a time per notebook (a second one returns `409`). A turn c
 - Ids are opaque strings. Do not parse them.
 - Errors are `{"detail": "<message in words>"}` with a meaningful status: `404` unknown id; `409` busy, conflicting, or an `Idempotency-Key` reused for a different request; `413` too large (a file over 50 MB, a JSON body over 1 MB, or a zip download over 512 MB); `415` a body that is not JSON; `422` invalid input (a validation error is worded in `detail`, one phrase per problem, not as a list of error objects); `429` the running-mission limit is reached (send again after `Retry-After`); `503` no model key; `500` an error nobody planned for, in the same JSON shape (the server log has the details); `502` an open-data source did not answer a refresh.
 - Timestamps are Unix seconds.
+- A response of 1 KB or more is gzip-compressed when the request sends `Accept-Encoding: gzip`. Zip and image downloads are not recompressed.
 - Paging: `limit` (default 50, at most 200) and `offset`. `GET /api/notebooks`, `GET /api/datasets` and `GET /api/notebooks/{nid}/turns` return a bare JSON array and send the next offset in an `X-Next-Offset` header when another page exists. The header is absent on the last page. `GET /api/missions` pages the same way: `X-Next-Offset` is sent when another page exists, and the header is absent on the last page. Its `limit` is at most 200.
 - `GET /api/search?q=` takes at most 200 characters of `q`.
 

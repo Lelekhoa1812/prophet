@@ -1299,9 +1299,9 @@ def _harness_plan(goal: str, history: list[dict], tools: dict[str, Tool],
             return {"action": "delegate", "auto": key, "agent_type": "analyst",
                     "rationale": "the same step failed five times in a row; a fresh context gets it working",
                     "task": "A lead agent working on this goal could not get one analysis step to run: " + goal + "\n\nIts last "
-                            "attempt failed with: " + err + "\n\nThe cell was:\n```python\n" + code + "\n```\nMake this step "
-                            "work. Read the error, check what the inputs and helpers really are (print df.columns, df.dtypes, the "
-                            "helper's return value), change what is wrong, and use plain pandas where a helper is unclear. Save "
+                            "attempt failed with: " + err + "\n\nThe cell was:\n```python\n" + code + "\n```\nGetting this step to work usually means "
+                            "reading the error, checking what the inputs and helpers really are (print df.columns, df.dtypes, the "
+                            "helper's return value), changing what is wrong, and using plain pandas where a helper is unclear. Save "
                             "what the step was meant to produce under out/.",
                     "deliverable": "The run id and the files the working cell wrote, what each holds, the key figures it "
                                    "printed, and one sentence on what was wrong before.",
@@ -2481,8 +2481,8 @@ def _rounds_note(rounds: int, draft_due: bool) -> str:
     if not draft_due:
         return (f"Researchers have been out {rounds} time{'s' if rounds > 1 else ''} since the last draft. Another round is worth it only "
                 "for a question whose answer would change yours and that has not been searched already.")
-    return (f"Researchers have been out {rounds} times since the last draft. A draft of what their reports established is worth "
-            "writing now. You can still look something up, run code or make the forecast yourself first. A finish with your best "
+    return (f"Researchers have been out {rounds} times since the last draft. A draft of what their reports established is one option now. "
+            "You can still look something up, run code or make the forecast yourself first. A finish with your best "
             "answer stays on offer: a range as wide as thin evidence deserves, and what is missing. Write from the evidence, not from memory: what "
             "the research did not find is a gap to name, not a blank to fill. It will be judged, and researchers can go "
             "out again for what the judge finds missing.")
@@ -3573,7 +3573,7 @@ LAST_TURN_NOTE = ("This is your last turn: the same step keeps coming back, so t
 MAP_REMINDER = True    # a lead whose plan rests on outside factors is told that none are recorded; finish is not intercepted
 # Live goals of 2026-12-24: three of four finished without an impact map. Advice, not a check: the lead may finish without a map.
 MAP_NOTE = ("Your plan says this question rests on outside factors, and none are recorded. If they matter to the answer, "
-            "record them with driver_map (action record). If they do not, you can finish without a map.")
+            "driver_map (action record) is the usual way to record them. If they do not, you can finish without a map.")
 MAX_SUB_PIVOTS = 2     # pivots without progress between them before a sub-agent's report is written from what it has
 SUB_REPEAT_RUN = 2     # answered repeats with no new successful call between them that count as a sub-agent stall
 SUB_REJECTED_FINISHES = 2   # finishes of a sub-agent judged short before it hands back what it has, marked partial
@@ -3925,12 +3925,12 @@ def _brief(spec: dict, agent: agents.AgentType, agent_id: str, resumed: bool,
                  "unit=<unit> | as_of=<date the source gives> | entity=<what it is about> | source_id=<the S-id of the source> | "
                  "quote=\"<the words of the page around the value, copied exactly>\". Add locator=<a label next to the quote> only "
                  "when the value appears more than once on that page. A claim without a quote from a page a tool read is not checked.")
-    parts.append("You do not see the lead agent's conversation: this brief and the context below are all you have. Keep "
-                 "anything you must not lose (a decision, a run id and file, open questions) in your notes. Report only "
+    parts.append("You do not see the lead agent's conversation: this brief and the context below are all you have. Your notes are the place for "
+                 "anything you must not lose (a decision, a run id and file, open questions). Report only "
                  "figures a tool printed. The lead agent reads your final report and nothing else; it can read your notes.")
-    parts.append("Use context_files for durable Markdown findings and decisions in folders; list and search it after "
-                 "compaction. Your own scope and shared are writable. Use agent_messages action=roster to discover "
-                 "siblings, action=report to read what a finished one handed over, and send findings or questions to their IDs or main. Keep working while awaiting replies.")
+    parts.append("context_files holds durable Markdown findings and decisions in folders; listing and searching it after "
+                 "compaction is the usual way back to them. Your own scope and shared are writable. Use agent_messages action=roster to discover "
+                 "siblings, action=report to read what a finished one handed over, and send findings or questions to their IDs or main. You can keep working while awaiting replies.")
     if resumed:
         parts.append("You are continuing earlier work: your earlier steps are in the evidence. Build on them.")
     return "\n\n".join(parts)

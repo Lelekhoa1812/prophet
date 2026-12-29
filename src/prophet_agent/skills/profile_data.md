@@ -20,6 +20,7 @@ import prophet_lib as pl
 df = pl.load("in/sales.csv")
 print(df.attrs["report"])                              # converted columns, failed cells
 s, rep = pl.prepare_series(df, value="units", time="date", freq="D")
+# if rows share a date, name the method: agg="mean", "last" or "sum" (only for parts of one total)
 print(rep)                                             # every choice made, including trimmed tails
 period, strength = pl.dominant_period(s.to_numpy())
 print(period, strength)

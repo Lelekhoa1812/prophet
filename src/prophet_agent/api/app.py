@@ -27,6 +27,7 @@ from fastapi import Body, FastAPI, HTTPException, Query, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
+from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 from starlette.background import BackgroundTask
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -379,6 +380,13 @@ def _bool_field(body: dict, key: str) -> bool:
     return value
 
 
+# Starlette's list (zip, images, audio, video, event streams) plus the document types Prophet serves.
+GZIP_SKIP = DEFAULT_EXCLUDED_CONTENT_TYPES + (
+    "application/pdf", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation")
+
+
 def _zip_file(data: bytes, filename: str) -> Response:
     """A zip download, written to a temporary file and streamed; the file is removed after the response. Over the cap: 413."""
     if len(data) > ZIP_MAX_BYTES:
@@ -400,6 +408,10 @@ def create_app(service: MissionService) -> FastAPI:
         service.close()                              # stop the orphan sweeper when the app shuts down
 
     app = FastAPI(title="Prophet", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    # Added first, so it is the innermost layer and sees whole bodies, which makes the size floor apply. A mission snapshot
+    # can be tens of megabytes of repeated evidence and compresses to about a seventh; zip and image downloads are left as
+    # they are, and so are PDF and Office files, which are compressed already.
+    app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5, exclude_content_types=GZIP_SKIP)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
     app.state.service = service
 
@@ -1227,8 +1239,12 @@ def create_app(service: MissionService) -> FastAPI:
         if mission["status"] != "interrupted":
             raise HTTPException(409, "only an interrupted mission can be resumed")
         _admit()
+        stop_pending = bool(mission.get("cancel_requested"))
+        service.store.clear_cancel(mission_id)    # Resume is newer than a Stop the dead process never honoured
+        resumed = False
         try:
             service.start(mission_id)
+            resumed = True
         except KeyError:                       # deleted between the read above and the start (audit F-07)
             raise HTTPException(404, "no such mission")
         except ValueError as exc:
@@ -1239,6 +1255,9 @@ def create_app(service: MissionService) -> FastAPI:
             raise HTTPException(409, str(exc))
         except NotConfigured:
             raise HTTPException(503, planner_problem() or "the planner is not configured")
+        finally:
+            if stop_pending and not resumed:
+                service.store.request_cancel(mission_id)     # a refused resume leaves the Stop as it was
         return {"id": mission_id, "status": "running"}
 
     def _checkpoint_action(mission_id: str, action) -> dict:

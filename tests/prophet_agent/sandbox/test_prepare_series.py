@@ -51,7 +51,7 @@ def test_empty_edges_are_cut_off_and_reported():
 def test_duplicates_are_combined_and_reported():
     idx = list(pd.date_range("2024-01-01", periods=60, freq="D"))
     idx += [idx[10]]
-    s, rep = pl.prepare_series(_frame(idx, [1.0] * 61), "v", "d")
+    s, rep = pl.prepare_series(_frame(idx, [1.0] * 61), "v", "d", agg="sum")
     assert rep["duplicate_dates"] == 1 and s.iloc[10] == 2.0
 
 

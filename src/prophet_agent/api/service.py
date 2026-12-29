@@ -987,6 +987,7 @@ class MissionService:
         self._top_up(mission_id, budget)
         budget["finish_now"] = False
         self._store_budget(mission_id, budget)
+        self.store.clear_cancel(mission_id)
         self.start(mission_id)
 
     def answer_now(self, mission_id: str) -> None:
@@ -998,6 +999,7 @@ class MissionService:
         budget = self._sharing_budget(mission)
         budget["finish_now"] = True
         self._store_budget(mission_id, budget)
+        self.store.clear_cancel(mission_id)
         self.start(mission_id)
 
     def wait(self, mission_id: str, timeout: float | None = None) -> None:

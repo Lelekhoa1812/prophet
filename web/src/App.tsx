@@ -42,6 +42,7 @@ import { stopNote, stopReply } from "./lib/stopNote";
 import { latestGate } from "./lib/latestRequest";
 import { appendPage } from "./lib/paging";
 import { sendBlockReason } from "./lib/connection";
+import type { ForecastListStatus } from "./lib/forecastList";
 
 // Notebooks and quick forecasts load in pages of this size; "Show more" loads the next one.
 const NOTEBOOK_PAGE = 50;
@@ -59,6 +60,8 @@ export default function App() {
   // The same for quick forecasts: where the next page starts, null when the list is complete (or the API does not page).
   const [missionsNext, setMissionsNext] = useState<number | null>(null);
   const [loadingMissions, setLoadingMissions] = useState(false);
+  // Whether the forecast list has arrived: the sidebar says "Loading" until it has, and "failed" if the fetch failed.
+  const [forecastsStatus, setForecastsStatus] = useState<ForecastListStatus>("loading");
   const missionCount = useRef(MISSION_PAGE);
   // How many notebooks are shown, so a refresh keeps the pages already loaded.
   const notebookCount = useRef(NOTEBOOK_PAGE);
@@ -180,8 +183,12 @@ export default function App() {
         missionCount.current = p.items.length;
         setMissions(p.items);
         setMissionsNext(p.nextOffset);
+        setForecastsStatus("ready");
       })
-      .catch(failed);
+      .catch(() => {
+        setForecastsStatus("failed");
+        failed();
+      });
     api
       .notebooksPage({ limit: Math.max(NOTEBOOK_PAGE, notebookCount.current), offset: 0 })
       .then((p) => {
@@ -491,7 +498,6 @@ export default function App() {
     setPlanFirstState(on);
     writeTo(sessionStore, "prophet.planFirst", on ? "1" : "0");
   };
-  // Approve actions is offered only in a notebook (a quick forecast from home has no notebook to save to), so home sends it off.
 
   const start = async (goal: string, datasetIds: string[] = [], modelId?: string) => {
     askNotifyPermission();
@@ -654,6 +660,7 @@ export default function App() {
       hasMoreForecasts={missionsNext !== null}
       loadingForecasts={loadingMissions}
       onShowMoreForecasts={showMoreMissions}
+      forecastsStatus={forecastsStatus}
     />
   );
 

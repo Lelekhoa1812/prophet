@@ -50,7 +50,7 @@ def test_a_full_file_budget_names_the_files_held_and_another_route(tmp_path):
     live = od.LiveMounts({f"E0_{i}.csv": tmp_path / f"{i}.csv" for i in range(od.MAX_MISSION_FILES)})
     with pytest.raises(ValueError) as e:
         od._room(live)
-    assert "in/E0_0.csv" in str(e.value) and "web_fetch" in str(e.value) and "Do not ask for a download again" in str(e.value)
+    assert "in/E0_0.csv" in str(e.value) and "web_fetch" in str(e.value) and "Asking for another download will not add a file" in str(e.value)
 
 
 def test_a_decade_beside_the_scan_dates_spans_its_ten_years(tmp_path, monkeypatch):

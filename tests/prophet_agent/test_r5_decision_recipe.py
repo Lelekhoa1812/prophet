@@ -29,7 +29,7 @@ def test_the_failing_check_gives_the_cell_with_the_ledger_to_carry_and_each_scop
     assert LEDGER_RUN in d and "Ledger.open('in/carried/ledger.json')" in d
     # Changed in round 5 (live electricity rep9): one add per finding id, its scopes listed together
     assert "# 2 series: Dongsi, Tiantan" in d and d.count("led.decide(") == 1
-    assert "led.decide('changepoints.level_shift'" in d and "led.save()" in d and "no if around" in d
+    assert "led.decide('changepoints.level_shift'" in d and "led.save()" in d and "led.decide reads the stage and the finding text from the saved scan" in d
     assert SCAN_RUN in d                                  # the scan to carry, so decide can read it
     assert "values.spikes" not in d                       # minor findings are not asked for
 

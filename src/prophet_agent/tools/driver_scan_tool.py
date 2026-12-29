@@ -290,7 +290,7 @@ DRIVER_SCAN_SPEC = {
                    "series (rates, yields, the dollar, oil, volatility, the place's own labour or rate series) are fetched, "
                    "aligned to the target's dates one period behind (no look-ahead), and each is scored as a past covariate "
                    "of TimesFM against TimesFM alone on the same rolling origins (MASE and pinball gain, wins, decision). "
-                   "Each row also gives the correlation of period changes and its direction. Use the rows as tested driver "
+                   "Rows also give the period-change correlation and direction. The rows can be recorded as tested driver "
                    "findings (driver_map record, kind 'tested', the row's url as evidence).",
     "args": {"source": SOURCE_HELP + " The file must hold the series' dates.",
              "goal": "the forecast asked for, in words; it names the target and the place (domain and place are read from it)",

@@ -9,6 +9,7 @@ import { NeedsYou } from "./NeedsYou";
 import { ActionMenu, type MenuItem } from "./ActionMenu";
 import { Button, IconButton, StatusBadge } from "./ui";
 import { filterByTitle } from "../lib/notebookFilter";
+import { emptyForecastList, type ForecastListStatus } from "../lib/forecastList";
 
 export type ItemKind = "notebook" | "forecast";
 
@@ -33,7 +34,10 @@ export function Sidebar({
   hasMoreForecasts = false,
   loadingForecasts = false,
   onShowMoreForecasts,
+  forecastsStatus = "ready",
 }: {
+  // Whether the forecast list has arrived, so an empty list is not shown as "Nothing yet." while it loads or after it fails.
+  forecastsStatus?: ForecastListStatus;
   // More notebooks are on the server: "Show more" appears and loads the next page.
   hasMoreNotebooks?: boolean;
   loadingMore?: boolean;
@@ -227,7 +231,7 @@ export function Sidebar({
             </label>
           )}
 
-          {missions.length === 0 && <p className="px-2 text-caption text-sand-2">Nothing yet.</p>}
+          {missions.length === 0 && <p className="px-2 text-caption text-sand-2" role="status">{emptyForecastList(forecastsStatus)}</p>}
           {missions.length > 0 && shown.length === 0 && <p className="px-2 text-caption text-sand-2">No forecasts match “{query}”.</p>}
           <ul className="grid gap-1">{plainForecasts.map((m) => <li key={m.id}>{renderForecast(m)}</li>)}</ul>
           {onShowMoreForecasts && (

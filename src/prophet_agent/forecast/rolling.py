@@ -443,6 +443,13 @@ def rolling_backtest(values: list[float] | np.ndarray, horizon: int, *, n_origin
                                  "wape": round(abs_err[nm] / act_sum, 4) if act_sum > 0 else None,
                                  "volume_bias_pct": round(signed[nm] / act_sum * 100, 1) if act_sum > 0 else None}
         entry["mse_scaled"] = round(float(np.nanmean(sq_scaled[nm])), 4) if not np.all(np.isnan(sq_scaled[nm])) else None
+        # Audit item 1: say what the row scores. For lumpy demand "timesfm" is the delivered TSB object (A6-01), not TimesFM's median.
+        if nm == "timesfm":
+            entry["basis"] = ("TSB expected volume, the delivered point for intermittent demand, scored with the TSB band "
+                              "(not TimesFM's median; that row is timesfm_median)" if lumpy
+                              else "TimesFM median, scored with TimesFM's quantile band")
+        elif nm == "timesfm_median":
+            entry["basis"] = "TimesFM median, kept as its own model for intermittent demand"
         if best is not None and nm != best:
             entry["wins_vs_best_baseline"] = int(sum(1 for a, b in zip(v, errs[best])
                                                      if np.isfinite(a) and np.isfinite(b) and a < b))

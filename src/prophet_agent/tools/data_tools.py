@@ -78,21 +78,38 @@ def make_inspect(datasets: dict[str, Path]):
 
 def _col_line(c: dict) -> str:
     bits = [c["kind"]]
-    for k in ("first", "last", "typical_step", "missing_periods", "min", "max", "mean", "zero_share", "missing", "unique"):
+    for k in ("first", "last", "typical_step", "missing_periods", "duplicate_timestamps", "min", "max", "mean", "zero_share",
+              "missing", "unique"):
         if k in c and c[k] not in (None, 0, 0.0):
             v = c[k]
             bits.append(f"{k}={str(v)[:19] if k in ('first', 'last') else v}")
-    for k in ("sentinel_candidate", "decimal_comma_values", "unparsed_values", "ambiguous_day_month", "looks_like_year"):
+    if "is_sorted" in c:
+        bits.append(f"is_sorted={c['is_sorted']}")
+    for k in ("sentinel_candidate", "decimal_comma_values", "unparsed_values", "ambiguous_day_month", "looks_like_year",
+              "values_without_percent_sign", "dot_could_be_thousands", "comma_could_be_decimal"):
         if k in c:
             bits.append(f"{k}={c[k]}")
     return f"{c['name']}: " + ", ".join(bits) + f"; e.g. {c.get('sample', [])[:2]}"
 
 
+def _order_issues(columns: list[dict]) -> list[str]:
+    """Facts about dates in each time column. Repeats are stated, not judged: several entities may share a date."""
+    found = []
+    for c in columns:
+        if c.get("kind") != "time":
+            continue
+        if c.get("duplicate_timestamps"):
+            found.append(f"column {c['name']!r}: {c['duplicate_timestamps']} rows share a date with an earlier row")
+        if c.get("is_sorted") is False:
+            found.append(f"column {c['name']!r}: the dates are not in ascending order in the file")
+    return found
+
+
 def observe_inspect(result: dict) -> dict:
     p = result["profile"]
     out = {"file": result["file"], "rows": p["rows"], "read": {k: v for k, v in p["read"].items() if k != "file"},
-           "columns": [_col_line(c) for c in p["columns"][:40]], "issues": p["issues"], "layout_hints": p["layout_hints"],
-           "analysis_run_id": result["run_id"]}
+           "columns": [_col_line(c) for c in p["columns"][:40]], "issues": list(p["issues"]) + _order_issues(p["columns"]),
+           "layout_hints": p["layout_hints"], "analysis_run_id": result["run_id"]}
     if len(p["columns"]) > 40:
         # Round 6m: the column cut was silent; a wide file looked as if it had only 40 columns.
         out["note"] = f"{len(p['columns'])} columns; the first 40 shown. The full profile is kept in the ledger"

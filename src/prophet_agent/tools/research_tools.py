@@ -274,8 +274,8 @@ def _page_view(page, url: str) -> dict:
             "cached": page.cached}
 
 
-_FILE_LINK_NOTE = ("file_links are the data files this page links to. Call download_web_data with one of those "
-                   "urls. Do not invent a path.")
+_FILE_LINK_NOTE = ("file_links are the data files this page links to. download_web_data with one of those "
+                   "urls is the usual way to land one. Do not invent a path.")
 
 
 def _with_file_links(out: dict, page: Page) -> dict:
@@ -399,12 +399,12 @@ def _data_preview(page: Page) -> str:
 
 
 _DATA_FILE_NOTE = ("this is a data table, not an article. preview is the first rows only. "
-                   "Call download_web_data with this url if the file is not already mounted. "
+                   "download_web_data with this url is the usual way to get the full file if it is not already mounted. "
                    "Do not paste rows into sandbox code and do not build a stand-in series.")
 
 
-_TABLE_NOTE = ("tables are the data tables on this page, by index, with header, row_count and locator. Call "
-               "download_web_data with this url and table set to an index to land one as a file.")
+_TABLE_NOTE = ("tables are the data tables on this page, by index, with header, row_count and locator. "
+               "download_web_data with this url and table set to an index is the usual way to land one as a file.")
 
 
 def _table_view(tables: list, sha256: str = "") -> list[dict]:
@@ -817,7 +817,7 @@ WEB_FETCH_SPEC = {
                    "sha256 of the text. With queries, returns the best-matching quotable passages (each with start offset "
                    "and score); without them, max_chars of the running text, with next_start to read on. links are the links in the "
                    "page's own text, so a table or report it points to can be opened. When the page is a data table, data_file is "
-                   "set and only a short preview is returned: call download_web_data with the same url for the full file, "
+                   "set and only a short preview is returned: download_web_data with the same url gets the full file; the preview is not the whole file, "
                    "and do not paste the preview into sandbox code. A page that is an adblock notice, consent screen, bot "
                    "check, CAPTCHA, login wall or paywall returns ok false with the kind in note; it is not read, and it "
                    "is not a source. When the Internet Archive holds a copy of such a page, that copy is returned instead, "

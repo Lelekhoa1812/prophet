@@ -475,6 +475,8 @@ def to_number(s: pd.Series, *, na: set[str] | None = None) -> tuple[pd.Series, d
     t = parts[1].where(fine, "x").fillna("x")
     # "1.2M" is 1.2 million, not 1.2 metres. Only the scale is applied here; the count is reported in the info.
     pct = t.str.endswith("%")
+    # "1.234" with no comma is 1.234 or 1234 (dotted thousands); the same ambiguity a lone comma has, reported not guessed.
+    dot_thousands = ~t.str.contains(",") & t.str.match(r"^-?\d{1,3}\.\d{3}$")
     t = t.str.rstrip("%")
     # Both marks present: the last one is the decimal point ("1.234,56" is European, "1,234.56" is not). A lone comma
     # followed by 1-2 digits at the end is a decimal ("12,5"); otherwise a comma is a thousands mark.
@@ -505,6 +507,12 @@ def to_number(s: pd.Series, *, na: set[str] | None = None) -> tuple[pd.Series, d
             "parenthesised_negatives": int(neg.sum()), "scaled_by_suffix": int(scaled.sum())}
     if ambiguous.any() and not comma_column and not (both & ~european).any():
         info["comma_could_be_decimal"] = int(ambiguous.sum())
+    # A percent sign on some cells only: the plain cells are read as they are (6 -> 6.0), so the mix is reported as a fact.
+    plain_beside_pct = int((num.notna() & ~pct).sum())
+    if pct.any() and plain_beside_pct:
+        info["values_without_percent_sign"] = plain_beside_pct
+    if dot_thousands.any():
+        info["dot_could_be_thousands"] = int(dot_thousands.sum())
     return num, info
 
 
@@ -819,6 +827,9 @@ def profile(path: str | Path, sheet: str | int | None = None, block: int | None 
                 out["issues"].append(f"column {name!r}: value {top.index[0]:g} repeats {int(top.iloc[0])} times and looks like a missing-data code")
             if ninfo["decimal_comma_values"]:
                 info["decimal_comma_values"] = ninfo["decimal_comma_values"]
+            for flag in ("values_without_percent_sign", "dot_could_be_thousands", "comma_could_be_decimal"):
+                if ninfo.get(flag):
+                    info[flag] = ninfo[flag]
             if ninfo["unparsed"]:
                 info["unparsed_values"] = ninfo["unparsed"]
             if len(v) > 2 and (v % 1 == 0).all() and v.between(1800, 2200).all() and v.is_monotonic_increasing and v.is_unique:
@@ -1079,18 +1090,23 @@ def _grid_freq(index: pd.DatetimeIndex, freq: str | None) -> str | None:
                      "days stay empty and can be dropped with .dropna(), and the dates are kept.")
 
 
-def _refuse_repeated_stamps(index: pd.DatetimeIndex, agg_given: bool) -> None:
-    """Sub-daily rows that share a timestamp are refused unless the caller names the combination.
+def _refuse_repeated_stamps(index: pd.DatetimeIndex, agg_given: bool, combines: bool = True) -> None:
+    """Rows that share a timestamp are refused unless the caller names the combination.
 
     Motivation vs Logic: at a clock change a local hour can occur twice. Summing it doubled the hour silently (Sydney
-    fall-back repro gave 20 for one hour, measured-repro, A1-11). Daily duplicates keep the sum default that prepare_series
-    documents, so existing daily callers are unchanged.
+    fall-back repro gave 20 for one hour, measured-repro, A1-11). Daily duplicates were summed until 30 December 2026, which
+    doubled a price quoted twice; the owner decided the method must be named. ``combines`` is False when nothing is
+    added up (build_series with no freq keeps both rows).
     """
     if agg_given or not index.has_duplicates:
         return
     rep = index[index.duplicated(keep=False)]
     if not np.any((rep.hour != 0) | (rep.minute != 0)):
-        return
+        if not combines:
+            return
+        raise ValueError(f"{int(index.duplicated().sum())} rows share a date with another row (for example {rep[0].date()}), "
+                         "and adding them would double a price or a rate. Pass agg='mean', 'last' or 'first' to choose one "
+                         "value per date, or agg='sum' only if the rows are parts of one total.")
     raise ValueError(f"{int(index.duplicated().sum())} sub-daily rows share a timestamp (for example {rep[0]}). At a clock change "
                      "a local hour can occur twice, and summing it would double that hour. Pass agg='sum' only if the rows are "
                      "parts of one total, or agg='mean', 'first' or 'last' to choose. A column whose offsets differ (+11:00 and "
@@ -1134,26 +1150,36 @@ def _closed_candidates(index: pd.DatetimeIndex, missing: np.ndarray) -> dict[str
 PARTIAL_EDGE = 0.5      # an edge period with fewer rows than this share of the usual count is partial
 
 
-def _drop_partial_edges(s: pd.Series, counts: pd.Series) -> pd.Series:
-    """The aggregated series without a first or last period that holds only part of its rows.
+def _partial_edges(s: pd.Series, counts: pd.Series, *, tail: bool = True, min_periods: int = 3) -> tuple[pd.Series, list]:
+    """Remove a first (and, when ``tail``, a last) period that holds only part of its rows. Returns (series, dropped), where
+    dropped is a list of (period, rows in it, usual rows per period).
 
     Motivation: panel round 9 (NEM). The month file of 5-minute demand ended at 00:00 on 27 November, so the last "daily
     mean" was that one reading; the 14-day forecast repeated it and the answer called it 150 days of daily averages.
-    Logic: when most periods hold several rows, an edge period with fewer than PARTIAL_EDGE of the median count is dropped,
-    and a note is printed so the answer can say so. Interior periods are left alone (a gap is the caller's decision).
+    Logic: when most periods hold several rows, an edge period with fewer than PARTIAL_EDGE of the median count is dropped.
+    ``min_periods`` is the fewest periods needed to judge an edge (build_series keeps 3; prepare_series uses 2).
+    Interior periods are left alone (a gap is the caller's decision).
     """
-    if len(counts) < 3:
-        return s
+    if len(counts) < min_periods:
+        return s, []
     usual = float(counts[counts > 0].median()) if (counts > 0).any() else 0.0
     if usual < 2:
-        return s
+        return s, []
     dropped = []
-    for at in (counts.index[0], counts.index[-1]):
+    edges = [counts.index[0]] + ([counts.index[-1]] if tail else [])
+    for at in edges:
         if 0 < counts[at] < PARTIAL_EDGE * usual and at in s.index:
-            dropped.append(f"{at} ({int(counts[at])} of about {int(usual)} rows)")
+            dropped.append((at, int(counts[at]), int(usual)))
             s = s.drop(at)
+    return s, dropped
+
+
+def _drop_partial_edges(s: pd.Series, counts: pd.Series) -> pd.Series:
+    """build_series' rule: the aggregated series without a partial first or last period, with a printed note."""
+    s, dropped = _partial_edges(s, counts)
     if dropped:
-        print(f"note: build_series left out partial edge periods: {'; '.join(dropped)}")
+        print(f"note: build_series left out partial edge periods: "
+              f"{'; '.join(f'{at} ({n} of about {u} rows)' for at, n, u in dropped)}")
     return s
 
 
@@ -1194,7 +1220,7 @@ def build_series(df: pd.DataFrame, value: str, time: str | None = None, *, freq:
     ts, _ = to_datetime(df[time])
     s = pd.Series(num.values, index=ts).dropna(axis=0, how="all")
     s = s[s.index.notna()].sort_index()
-    _refuse_repeated_stamps(s.index, agg_given)
+    _refuse_repeated_stamps(s.index, agg_given, combines=bool(freq))
     if freq:
         freq = _grid_freq(s.index, freq)
         grouped = s.groupby(pd.Grouper(freq=freq))
@@ -1648,6 +1674,7 @@ def prepare_series(data: Any, value: str | None = None, time: str | None = None,
     is given, this raises ValueError, because a sum would mix them.
 
     The step is inferred from the dates unless ``freq`` is given; rows that share a period are combined with ``agg``.
+    Two rows on the very same date need ``agg`` named (see _refuse_repeated_stamps).
     Missing periods stay missing until the end: a gap is never turned into zero. Leading and trailing gaps are cut off
     (a tail that is not observed is not data; ``trim_tail=False`` keeps it, and the report says what was dropped). A gap
     inside the series is filled by straight-line interpolation, and one longer than ``max_short_gap`` periods is also
@@ -1706,6 +1733,11 @@ def prepare_series(data: Any, value: str | None = None, time: str | None = None,
     grouped = raw.groupby(pd.Grouper(freq=freq))
     s = grouped.sum(min_count=1) if agg == "sum" else getattr(grouped, agg)()
     s = s.astype(float)
+    if agg not in ("last", "first"):        # a partial first or last period is not summed as a full one (audit 2026-12-30)
+        s, edge_drops = _partial_edges(s, grouped.count(), tail=trim_tail, min_periods=2)
+        for at, n_rows, usual_rows in edge_drops:
+            notes.append(f"partial edge period left out of the series: {at.date()} ({n_rows} rows, against about "
+                         f"{usual_rows} in a usual period)")
     n_periods = int(s.size)
     observed = s.notna()
     first, last = (int(np.argmax(observed.values)), int(len(s) - np.argmax(observed.values[::-1]) - 1)) if observed.any() else (0, -1)
@@ -1796,9 +1828,11 @@ def prepare_series(data: Any, value: str | None = None, time: str | None = None,
     return s, report
 
 
-def panel(df: pd.DataFrame, entity: str, time: str, value: str, freq: str | None = None) -> tuple[dict, pd.DataFrame]:
+def panel(df: pd.DataFrame, entity: str, time: str, value: str, freq: str | None = None,
+          agg: str | None = None) -> tuple[dict, pd.DataFrame]:
     """Split a long table by ``entity`` and prepare one series per entity with prepare_series.
 
+    ``agg`` combines rows of one entity that share a date; without it such rows are refused (see prepare_series).
     Returns (series, report). ``series`` maps each entity label (as text) to its forecast-ready series. ``report`` has one
     row per entity: rows read, first and last date, periods, gaps filled, zero share, missing share, and the step used.
     Rows with no entity label are left out and the report table says so in ``attrs['dropped_rows']``. Save the whole
@@ -1811,7 +1845,10 @@ def panel(df: pd.DataFrame, entity: str, time: str, value: str, freq: str | None
     series: dict[str, pd.Series] = {}
     rows: list[dict] = []
     for label, sub in labelled.groupby(entity, sort=True):
-        s, rep = prepare_series(sub, value, time, freq=freq)
+        try:
+            s, rep = prepare_series(sub, value, time, freq=freq, agg=agg)
+        except ValueError as err:
+            raise ValueError(f"{entity} {str(label)!r}: {err}") from err
         series[str(label)] = s
         periods = rep["periods"]
         rows.append({

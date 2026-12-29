@@ -152,6 +152,23 @@ def _record_carried_from(run_id: str, carried: dict[str, Path]) -> None:
         pass
 
 
+# A transform that moves a series off its own units, and an error figure that carries units. MASE, WAPE and MAPE are
+# ratios, so they are left out.
+SCALE_TRANSFORM = re.compile(r"\bnp\.log(?:1p|2|10)?\(|\.pct_change\(|\.diff\(|\bzscore\(|\b(?:Standard|MinMax|Robust)Scaler\b"
+                             r"|/\s*[\w.\[\]'\"]+\.std\(")
+SCALED_ERROR = re.compile(r"(?i)\b(?:MAE|RMSE|MSE)\b\W{0,4}(?:=|:)?\W{0,4}-?\d")
+
+
+def error_scale_note(code: str, stdout: str) -> str | None:
+    """A fact for the planner when a cell both transforms data and prints MAE, RMSE or MSE; None otherwise. Live: a 120B
+    cell reported an MAE of 0.0267 index points on a series near 7,400."""
+    found = SCALE_TRANSFORM.search(code)
+    if not found or not SCALED_ERROR.search(stdout):
+        return None
+    return (f"this cell applies a transform ({found.group(0).strip()}) and prints MAE, RMSE or MSE. If the error was computed "
+            "on the transformed values, it is on that scale and not in the series' units")
+
+
 def make_run(datasets: dict[str, Path] | None = None):
     inputs = dict(datasets or {})
 
@@ -176,6 +193,9 @@ def make_run(datasets: dict[str, Path] | None = None):
         out = {"ok": d["ok"], "returncode": d["returncode"], "timed_out": d["timed_out"],
                "stdout": d["stdout"], "stderr": d["stderr"], "run_id": d["run_id"],
                "outputs": d["outputs"], "memory_limit_enforced": d["memory_limit_enforced"]}
+        note = error_scale_note(code, d["stdout"])
+        if note:
+            out["error_scale_note"] = note
         if not d["ok"] and "FileNotFoundError" in (d["stderr"] or ""):
             out["mounted_from"] = _mounted_sources(inputs)
         # Live inflation run (2026-12-24): a cell looked for its carried file under /mnt/data, saw no files and was repeated
@@ -240,8 +260,8 @@ def observe(result: dict) -> dict:
     out = {"ok": result["ok"], "run_id": result["run_id"], "stdout": text,
            "outputs": [f"{o['path']} ({o['bytes']} bytes)" for o in result["outputs"]]}
     if len(result["stdout"]) > SEEN_STDOUT:
-        out["stdout_note"] = (f"{len(result['stdout'])} characters printed; the middle is cut. Do not re-run this cell to see "
-                              "it: save the figures to a file under out/ (csv or json) and print only the lines the next "
+        out["stdout_note"] = (f"{len(result['stdout'])} characters printed; the middle is cut. The usual way to see more is to "
+                              "save the figures to a file under out/ (csv or json) and print only the lines the next "
                               "decision needs, one per entity")
     if result["ok"] and not result["stdout"].strip() and not result["outputs"]:
         # Live Beijing 0137871e (2026-11-23): two silent cells with the same code gave the planner nothing to act on, and the
@@ -272,8 +292,8 @@ def observe(result: dict) -> dict:
         if PREAMBLE_ERROR.search(err):
             # Panel round 10 (NGSTORAGE): pd.read_csv on an EIA file with title lines above its table failed four times
             # ("Expected 1 fields in line 5, saw 14"), and the run stopped as a stall.
-            out["hint"] = ("the file has lines above its table (a title or notes), so pd.read_csv sees too few fields. Read "
-                           "it with df = pl.load(path), which finds the table block, or print its first 10 lines "
+            out["hint"] = ("the file has lines above its table (a title or notes), so pd.read_csv sees too few fields. The usual fix is "
+                           "df = pl.load(path), which finds the table block; or print its first 10 lines "
                            "and pass skiprows")
     hint = _error_hint(result)
     if hint and "hint" not in out:
@@ -286,6 +306,8 @@ def observe(result: dict) -> dict:
         out["hint"] = NETWORK_HINT
     if result["timed_out"]:
         out["timed_out"] = True
+    if result.get("error_scale_note"):
+        out["error_scale_note"] = result["error_scale_note"]
     return out
 
 
@@ -306,9 +328,9 @@ FREQ_HINT = ("pandas 3 removed the old frequency codes: use 'YE' (year end) or '
 
 
 DATE_HINT = ("pd.to_datetime was given a format that the strings do not match (a time of day or a timezone after the date, "
-             "for example '21/08/2026 20:00' against '%d/%m/%Y'). Add the rest to the format ('%d/%m/%Y %H:%M'), or for "
+             "for example '21/08/2026 20:00' against '%d/%m/%Y'). The usual fix is to add the rest to the format ('%d/%m/%Y %H:%M'), or for "
              "day-first text use pd.to_datetime(s, dayfirst=True, format='mixed') (not pl.as_dates, which reads 03/12/2026 "
-             "month first); print s.head() first to see the strings. Do not run the same format again")
+             "month first); printing s.head() first shows the strings. Running the same format again gives the same error")
 
 
 def _mounted_sources(inputs: dict[str, Path]) -> dict[str, str]:

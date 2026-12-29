@@ -107,5 +107,9 @@ def test_a_numeric_measure_that_varies_within_a_date_is_not_mistaken_for_entitie
     from prophet_agent.sandbox import prophet_lib as pl
     days = pd.date_range("2024-01-01", periods=5, freq="D").strftime("%Y-%m-%d").tolist()
     rows = [{"date": d, "sales_units": 3.0, "quantity": float(q)} for d in days for q in (1.0, 2.0)]
-    s, _ = pl.prepare_series(pd.DataFrame(rows), value="sales_units", time="date", freq="D")   # no refusal
+    import pytest
+    with pytest.raises(ValueError, match="agg=") as refused:      # two rows on one date: name the method, not an entity
+        pl.prepare_series(pd.DataFrame(rows), value="sales_units", time="date", freq="D")
+    assert "names several entities" not in str(refused.value)
+    s, _ = pl.prepare_series(pd.DataFrame(rows), value="sales_units", time="date", freq="D", agg="sum")
     assert len(s) == 5

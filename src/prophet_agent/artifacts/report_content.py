@@ -198,6 +198,11 @@ def fmt(v: Any, digits: int | None = None) -> str:
         a = abs(v)
         if digits is None:
             digits = 0 if a >= 1000 else 1 if a >= 100 else 2 if a >= 1 else 3
+        if v != 0 and float(f"{v:.{digits}f}") == 0:
+            # A non-zero value must not print as zero (0.0004 is not 0.000): two significant figures instead.
+            digits = 1 - math.floor(math.log10(a))
+            if digits > 12:
+                return f"{v:.1e}"
         return f"{v:,.{digits}f}"
     return str(v)
 

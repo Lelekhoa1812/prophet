@@ -12,6 +12,7 @@ import { api, type ResearchSpan } from "../lib/api";
 import { linkSpans, spanFromHref } from "../lib/spanTokens";
 import { copyStatusLabel, shouldLoadSpan, type CopyStatus } from "../lib/markdownState";
 import { imageSource } from "../lib/remoteImage";
+import { isSafeUrl } from "../lib/safeUrl";
 
 // Answers are written as Markdown by the composer. This renders it as a document: bold, italic, links, lists, tables,
 // footnote references, fenced snippets with a copy button, LaTeX maths ($inline$ and $$display$$), and Mermaid
@@ -49,7 +50,6 @@ export function escapeCurrency(text: string): string {
     .join("");
 }
 
-const SAFE_URL = /^(https?:|mailto:|#|\/)/i;
 
 // A citation is a link whose text is a number ("[[2]](https://...)" renders as "[2]"). Its source's title and date are in the
 // answer's own Sources list ("2. [Title](https://...), 2026-12-09"), so a hover or focus card can show them without a fetch.
@@ -484,7 +484,7 @@ const components: Components = {
     const span = spanFromHref(href ?? "");
     if (span) return <SpanChip token={span}>{children}</SpanChip>;
     const url = href ?? "";
-    if (!SAFE_URL.test(url)) return <span>{children}</span>;
+    if (!isSafeUrl(url)) return <span>{children}</span>;
     const external = /^https?:/i.test(url);
     if (external && CITATION_TEXT.test(textOf(children).trim())) return <Citation url={url}>{children}</Citation>;
     return (

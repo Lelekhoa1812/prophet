@@ -380,7 +380,7 @@ def test_idle_calls_name_the_next_item_and_clipped_output_keeps_its_tail():
     text = "HEAD\n" + "x" * 9000 + "\nSUMMARY TABLE"
     seen = observe({"ok": True, "run_id": "a" * 32, "stdout": text, "outputs": [], "stderr": "", "timed_out": False})
     assert seen["stdout"].startswith("HEAD") and seen["stdout"].endswith("SUMMARY TABLE") and len(seen["stdout"]) < SEEN_STDOUT + 100
-    assert "Do not re-run" in seen["stdout_note"]
+    assert "The usual way to see more is to save the figures" in seen["stdout_note"]
 
 
 def test_a_rule_centre_line_is_not_held_by_timesfms_lost_cycle():

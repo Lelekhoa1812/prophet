@@ -358,3 +358,24 @@ by less than 0.5 % in 84 % of cases, and the findings added were visible in the 
 
 What did not change: the ledger and replay rules, idempotency, budgets, the sandbox, key handling, the figure checks, and the rule that
 synthetic numbers are never presented as observed.
+
+## 14. Data correctness, run robustness and payload (2026-12-30)
+
+Decisions from the delivery loop of 29 and 30 December. The check and test names are the evidence.
+
+| Decision | Why | Rejected | Owner |
+|---|---|---|---|
+| The series helpers refuse two values on one date until the caller names a method (`agg`) | Adding two price quotes doubles a price, and a printed note did not stop it | Keep summing with a note | chosen 30 December |
+| A first or last period that is only partly covered is left out of a resampled series, with a note | A half month summed as a month reads as a fall | Keep it and mark it | |
+| A cell that transforms the data and prints an error score gets one plain note, and nothing is blocked | A run reported an error score of 0.0267 on a series near 7,400 | Leave it to the model | chosen 30 December |
+| Responses are gzip-compressed and no field changes | Mission responses reach about 40 MB; clients and the corpus format stay as they are | Trim by default; store evidence once | chosen 30 December |
+| `BEGIN IMMEDIATE` is retried while the ledger is locked | A 10-second wait ran out under load and ended mission threads through the lease heartbeat | A longer timeout only | |
+| Resume clears a Stop that was asked for and never carried out, and restores it if the run does not resume | A process that died after Stop made Resume end the mission at once | Require a second Stop | |
+| `agg` can be passed to `panel()`, and its errors name the entity | A panel with two rows on one date had no way to choose a method | | |
+| Order-style playbook and tool text is advice; fact checks still block | Continues section 13 | | |
+| Corpus expectations keep the reviewed missions; `--update` output for unreviewed missions is not committed | 345 verdicts were identical under check set `62b2cac1a57a`; adding 1,110 unreviewed ones would about triple the gate | Commit all 1,455 | |
+
+Tests: `tests/prophet_agent/sandbox/test_repeated_dates_need_a_method.py`,
+`sandbox/test_audit_20261230_data_correctness.py`, `tools/test_error_scale_note.py`,
+`api/test_responses_are_compressed.py`, `api/test_resume_after_stop.py`, `runtime/test_busy_database_is_retried.py`,
+`test_playbook_gates_are_advice_round2.py`.
