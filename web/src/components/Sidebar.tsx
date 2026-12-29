@@ -325,7 +325,7 @@ function Row({
               onCancelRename();
             }
           }}
-          className="min-h-10 w-full rounded-md border border-ember bg-night-0/60 px-2 text-base text-sand-0 focus:outline-none"
+          className="min-h-10 w-full rounded-md border border-ember bg-night-0/60 px-2 text-base text-sand-0 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
         />
         <span className="text-micro text-sand-2">Enter to save · Esc to cancel</span>
       </form>

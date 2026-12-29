@@ -344,6 +344,7 @@ export function CommandPalette({
         </div>
         <ul id="palette-list" role="listbox" aria-label="Results" className="max-h-[50vh] overflow-y-auto p-1.5">
           {rows.map((r, i) => (
+            // ui-lint: ignore click-on-static-element an option of the palette's listbox: focus stays in the search box (aria-activedescendant), so it needs no tab stop
             <li
               key={r.key}
               id={`palette-${r.key}`}

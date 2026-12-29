@@ -539,6 +539,7 @@ export function ImagePreview({ src, name, alt }: { src: string; name: string; al
   return (
     <figure className="m-0 grid gap-2">
       <a href={src} target="_blank" rel="noopener noreferrer" title={`Open ${name}`} className="block overflow-hidden rounded-xl border border-sand-2/50 bg-white shadow-[var(--shadow-composer)]">
+        {/* ui-lint: ignore img-missing-dimensions the size comes from the saved file and is not known before it loads; width is fixed by the figure */}
         <img src={src} alt={alt ?? `Image ${name}`} loading="lazy" className="block h-auto w-full" />
       </a>
       <div className="flex items-center justify-between gap-3">

@@ -29,6 +29,25 @@ export function Button({
   return <button ref={ref} type="button" className={cn(buttonVariants({ variant, size }), className)} {...props} />;
 }
 
+const iconControlBase =
+  "grid size-10 place-items-center transition-[background-color,color,border-color,transform] duration-150 ease-out active:scale-95 disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100 motion-reduce:transition-none motion-reduce:active:scale-100";
+
+// The tooltip on an icon-only control. It shows on hover and on keyboard focus, never on touch-only devices. Above the
+// control for controls near the bottom of the screen (the message box), below it everywhere else.
+function IconTip({ text, placement = "below" }: { text: string; placement?: "above" | "below" }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "pointer-events-none absolute left-1/2 z-50 w-max max-w-60 -translate-x-1/2 rounded-md border border-sand-2/30 bg-night-3 px-2 py-1 text-left text-micro whitespace-normal text-sand-0 opacity-0 shadow-lg transition-opacity duration-150 group-hover/tip:opacity-100 group-focus-within/tip:opacity-100 motion-reduce:transition-none [@media(hover:none)]:hidden",
+        placement === "below" ? "top-full mt-1.5" : "bottom-full mb-1.5",
+      )}
+    >
+      {text}
+    </span>
+  );
+}
+
 // Icon-only action. The label is both the accessible name and the visible tooltip, so a sighted person and a screen
 // reader user get the same words. The tooltip appears on hover and on keyboard focus, never on touch-only devices.
 export function IconButton({
@@ -53,7 +72,8 @@ export function IconButton({
         aria-label={label}
         disabled={disabled}
         className={cn(
-          "grid size-10 place-items-center rounded-lg transition-[background-color,color,transform] duration-150 ease-out active:scale-95 disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100 motion-reduce:transition-none motion-reduce:active:scale-100",
+          "rounded-lg",
+          iconControlBase,
           tone === "neutral" && "text-sand-1 hover:bg-night-2 hover:text-sand-0",
           tone === "danger" && "text-sand-1 hover:bg-bad/15 hover:text-bad",
           tone === "primary" && "bg-ember text-night-0 hover:bg-ember-strong",
@@ -63,12 +83,74 @@ export function IconButton({
       >
         {icon}
       </button>
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute top-full left-1/2 z-50 mt-1.5 -translate-x-1/2 rounded-md border border-sand-2/30 bg-night-3 px-2 py-1 text-micro max-w-60 text-left whitespace-normal text-sand-0 opacity-0 shadow-lg transition-opacity duration-150 group-hover/tip:opacity-100 group-focus-within/tip:opacity-100 motion-reduce:transition-none [@media(hover:none)]:hidden"
+      <IconTip text={label} />
+    </span>
+  );
+}
+
+// Icon-only link, for a download or an export. Same size, tooltip and focus ring as IconButton, so a file action in a
+// header reads like any other icon action.
+export function IconLink({
+  label,
+  icon,
+  href,
+  download,
+  className,
+}: {
+  label: string;
+  icon: ReactNode;
+  href: string;
+  download?: boolean;
+  className?: string;
+}) {
+  return (
+    <span className={cn("group/tip relative inline-flex shrink-0", className)}>
+      <a href={href} download={download} aria-label={label} className={cn("rounded-lg text-sand-1 hover:bg-night-2 hover:text-sand-0", iconControlBase)}>
+        {icon}
+      </a>
+      <IconTip text={label} />
+    </span>
+  );
+}
+
+// Icon-only on/off switch (a role="switch" button), for the options under a message box. The icon names the option;
+// the coloured fill and aria-checked say whether it is on, so the state never depends on colour alone. `tip` is the
+// tooltip and the accessible description: the option, its state and what pressing does.
+export function IconToggle({
+  label,
+  tip,
+  icon,
+  on,
+  disabled,
+  onChange,
+  className,
+}: {
+  label: string;
+  tip: string;
+  icon: ReactNode;
+  on: boolean;
+  disabled?: boolean;
+  onChange: (on: boolean) => void;
+  className?: string;
+}) {
+  return (
+    <span className={cn("group/tip relative inline-flex shrink-0", className)}>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label={label}
+        disabled={disabled}
+        onClick={() => onChange(!on)}
+        className={cn(
+          "rounded-full border",
+          iconControlBase,
+          on ? "border-sand-0/60 bg-sand-0/10 text-sand-0" : "border-sand-2/30 text-sand-1 hover:bg-night-2 hover:text-sand-0",
+        )}
       >
-        {label}
-      </span>
+        {icon}
+      </button>
+      <IconTip text={tip} placement="above" />
     </span>
   );
 }

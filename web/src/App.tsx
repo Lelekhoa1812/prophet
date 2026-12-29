@@ -681,7 +681,7 @@ export default function App() {
       <aside style={{ width: left.width }} className={cn("relative shrink-0 flex-col gap-5 border-r border-sand-2/20 bg-night-1/50 p-4", sidebarHidden ? "hidden" : "hidden lg:flex", left.dragging && "select-none")} inert={navOpen}>
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5 px-2">
-            <img src={logo} alt="" aria-hidden="true" className="size-8 shrink-0 rounded-md object-cover" />
+            <img src={logo} alt="" aria-hidden="true" width={32} height={32} className="size-8 shrink-0 rounded-md object-cover" />
             <h1 className="font-display text-2xl font-semibold">Prophet</h1>
           </div>
           <div className="flex items-center">
@@ -705,7 +705,7 @@ export default function App() {
           >
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-2.5 px-2">
-                <img src={logo} alt="" aria-hidden="true" className="size-8 shrink-0 rounded-md object-cover" />
+                <img src={logo} alt="" aria-hidden="true" width={32} height={32} className="size-8 shrink-0 rounded-md object-cover" />
                 <span className="font-display text-2xl font-semibold">Prophet</span>
               </span>
               <div className="flex items-center">
@@ -728,7 +728,7 @@ export default function App() {
         )}
         <header className="flex items-center justify-between gap-2 border-b border-sand-2/20 px-3 py-2 lg:hidden">
           <IconButton ref={menuButton} label="Open" aria-expanded={navOpen} icon={<Menu aria-hidden="true" className="size-5" />} onClick={() => setNavOpen(true)} />
-          <span className="flex items-center gap-2"><img src={logo} alt="" aria-hidden="true" className="size-7 rounded-md object-cover" /><span className="font-display text-xl font-semibold">Prophet</span></span>
+          <span className="flex items-center gap-2"><img src={logo} alt="" aria-hidden="true" width={28} height={28} className="size-7 rounded-md object-cover" /><span className="font-display text-xl font-semibold">Prophet</span></span>
           <div className="flex items-center">
             <ThemeToggle />
             <IconButton label="Notebook" icon={<Plus aria-hidden="true" className="size-5" />} onClick={() => void newNotebook()} />

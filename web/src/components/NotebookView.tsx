@@ -27,7 +27,7 @@ import { InstructionsPanel } from "./InstructionsPanel";
 import { SharingPanel } from "./SharingPanel";
 import { SourcesPanel } from "./SourcesPanel";
 import { SideRequests } from "./SideRequests";
-import { IconButton, Spinner, buttonVariants } from "./ui";
+import { IconButton, IconLink, Spinner } from "./ui";
 
 export const THREAD_SCROLL_ID = "thread-scroll";
 
@@ -374,14 +374,8 @@ export function NotebookView({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <h1 className="min-w-0 flex-1 text-2xl leading-tight font-bold [overflow-wrap:anywhere] sm:text-3xl">{notebook.title}</h1>
               <div className="flex flex-wrap gap-2">
-                <a className={buttonVariants({ variant: "secondary", size: "sm" })} href={notebookMarkdownUrl(notebookId)} download>
-                  <FileText aria-hidden="true" className="size-4" />
-                  Export as Markdown
-                </a>
-                <a className={buttonVariants({ variant: "secondary", size: "sm" })} href={notebookDataUrl(notebookId)} download>
-                  <Download aria-hidden="true" className="size-4" />
-                  Download all files
-                </a>
+                <IconLink label="Export as Markdown" href={notebookMarkdownUrl(notebookId)} download icon={<FileText aria-hidden="true" className="size-5" />} />
+                <IconLink label="Download all files" href={notebookDataUrl(notebookId)} download icon={<Download aria-hidden="true" className="size-5" />} />
               </div>
             </div>
 

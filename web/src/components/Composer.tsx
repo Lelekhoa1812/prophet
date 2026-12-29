@@ -300,6 +300,7 @@ export function Composer({
                 {g.name}
               </p>
               {g.items.map(({ option: o, index: i }) => (
+                // ui-lint: ignore click-on-static-element an option of a combobox: focus stays in the editor (aria-activedescendant), so the option needs no tab stop
                 <div
                   key={o.key}
                   id={`${listId}-${i}`}

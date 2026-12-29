@@ -50,7 +50,7 @@ function providerHint(detail: string): string | null {
   return hints.length ? `${hints.join(" ")} Continuing later, or choosing another model, usually works.` : null;
 }
 
-import { Button, Card, Spinner, buttonVariants } from "./ui";
+import { Button, Card, IconLink, Spinner } from "./ui";
 
 function StepIcon({ state }: { state: StepView["state"] }) {
   if (state === "running") return <Spinner className="text-ember" />;
@@ -1028,10 +1028,7 @@ export function Turn({
 
         {!working && <ImpactMapSection missionId={mission.id} />}
 
-        <a className={buttonVariants({ variant: "secondary", size: "sm" })} href={sessionDataUrl(mission.id)} download>
-          <Download aria-hidden="true" className="size-4" />
-          Download all files
-        </a>
+        <IconLink label="Download all files" href={sessionDataUrl(mission.id)} download icon={<Download aria-hidden="true" className="size-5" />} />
 
         <PanelTable missionId={mission.id} working={working} />
 

@@ -450,10 +450,12 @@ function MarkdownImage({ src, alt }: { src?: string; alt?: string }) {
   const [loadRequested, setLoadRequested] = useState(false);
   const source = imageSource(src ?? "");
   if (source.kind === "local" || source.kind === "data") {
+    // ui-lint: ignore img-missing-dimensions a local picture's size is unknown until it loads; max-w-full keeps it in the column
     return <img src={source.src} alt={alt ?? ""} loading="lazy" className="max-w-full rounded-md" />;
   }
   if (source.kind === "remote") {
     if (loadRequested) {
+      // ui-lint: ignore img-missing-dimensions a remote picture's size is unknown until it loads; max-w-full keeps it in the column
       return <img src={source.src} alt={alt ?? ""} loading="lazy" referrerPolicy="no-referrer" className="max-w-full rounded-md" />;
     }
     return (

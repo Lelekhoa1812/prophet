@@ -240,7 +240,7 @@ export function QuestionCard({ questions, onAnswered }: { questions: OpenQuestio
 
         {/* One step at a time. A fresh key replays the short slide in the direction of travel. */}
         <div key={step} className={cn("grid gap-4", moved.current && (dir === 1 ? "step-in-fwd" : "step-in-back"))}>
-          <div ref={headingRef} tabIndex={-1} className="grid gap-1 outline-none">
+          <div ref={headingRef} tabIndex={-1} className="grid gap-1 outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ember">
             {onReview ? (
               <>
                 <h3 className="text-lead font-bold text-sand-0 text-balance">Review your answers</h3>
