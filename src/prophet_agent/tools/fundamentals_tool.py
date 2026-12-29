@@ -50,7 +50,8 @@ KIND_SYNONYMS = {"model": "researched", "modelled": "researched", "modeled": "re
                  "estimate": "researched", "signal": "researched", "research": "researched", "news": "researched",
                  "measured": "tested", "test": "tested", "backtest": "tested", "backtested": "tested", "scored": "tested",
                  "regression": "tested", "market": "benchmark", "official": "benchmark", "outlook": "benchmark",
-                 "forecast": "benchmark", "consensus": "benchmark"}
+                 "forecast": "benchmark", "consensus": "benchmark",
+                 "judgement": "researched", "judgment": "researched"}
 
 
 def _direction(raw: Any) -> str | None:
@@ -110,6 +111,7 @@ def _finding(i: int, f: Any) -> dict:
     # from a call), and the mission ended partial with "no driver map". A word that names one of the three kinds is read as
     # it; whether a "tested" finding counts is still decided by its evidence (a call that measured it), not its word.
     # AURATE 251c7e4e copied the help text: "researched (read in a source)".
+    # China steel c781690c wrote kind "judgement" for who gains and loses; labelled judgement stays researched, not a test.
     kind = KIND_SYNONYMS.get(kind, kind)
     if kind not in KINDS:
         lead = re.match(r"[a-z]+", kind)
@@ -273,6 +275,7 @@ def coverage(findings: list[dict], benchmarks: list[dict], scenarios: list[dict]
 
 _MAP_KEYS = {"action", "target", "domain", "findings", "benchmarks", "scenarios", "title", "figures"}
 _FINDING_LIST_ALIASES = ("records", "drivers", "factors")
+_LIST_WRAP_KEYS = ("record", "records", "items")
 _DROP_MAP_KEYS = ("goal", "horizon", "place", "driver_map", "as_of", "regime",
                   "coverage", "files", "manifest", "note", "run_id")
 
@@ -309,6 +312,17 @@ def _coerce_finding(raw: Any) -> Any:
     return f
 
 
+def _unwrap_record_list(raw: Any, *also: str) -> Any:
+    """A live planner wrapped a list as {record: [...]}. A dict that is itself one finding or benchmark stays as it is."""
+    if not isinstance(raw, dict):
+        return raw
+    for key in _LIST_WRAP_KEYS + also:
+        inner = raw.get(key)
+        if isinstance(inner, list):
+            return inner
+    return raw
+
+
 def _normalise_map_args(args: dict) -> dict:
     """Live missions refused records, drivers, a driver_map wrapper and a finding written at the top level."""
     out = {k: v for k, v in args.items() if k not in _DROP_MAP_KEYS}
@@ -326,9 +340,20 @@ def _normalise_map_args(args: dict) -> dict:
                          "scenarios, title, figures")
     findings = out.get("findings")
     if isinstance(findings, dict):
-        findings = [findings]
+        inner = _unwrap_record_list(findings, "findings")
+        if inner is not findings:
+            # China steel c781690c step 13: findings held the record list and the benchmarks and figures beside it.
+            for lift in ("benchmarks", "figures", "scenarios"):
+                if lift not in out and lift in findings:
+                    out[lift] = findings[lift]
+            findings = inner
+        else:
+            findings = [findings]
     if isinstance(findings, list):
         out["findings"] = [_coerce_finding(x) for x in findings]
+    for key in ("benchmarks", "figures", "scenarios"):
+        if key in out:
+            out[key] = _unwrap_record_list(out[key], key)
     if out.get("findings") and not out.get("action"):
         out["action"] = "record"
     return out
