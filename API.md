@@ -183,7 +183,7 @@ A restart can leave a turn `interrupted`. Resume reads the finished steps back a
 curl -s -X POST localhost:8010/api/missions/$TURN/resume       # 202: continue from the ledger
 ```
 
-Resume returns `409` unless the turn is `interrupted`, and `429` when the running-mission limit is reached. Poll the turn again afterwards.
+Resume returns `429` when the running-mission limit is reached, before it checks the state, so a turn that is not `interrupted` can get `429` while the limit is full; otherwise it returns `409` unless the turn is `interrupted`. Poll the turn again afterwards.
 
 ### Continue or answer now at a checkpoint
 
@@ -194,7 +194,7 @@ curl -s -X POST localhost:8010/api/missions/$TURN/continue       # 202: next par
 curl -s -X POST localhost:8010/api/missions/$TURN/answer-now    # 202: write the answer now, labelled partial
 ```
 
-Both return `409` unless the turn is at a checkpoint (`checkpoint`, or the older `budget_exhausted` and `iteration_budget`), and `429` when the running-mission limit is reached. Poll the turn again afterwards.
+Both check the running-mission limit first, so they return `429` when it is reached, whatever the turn's state. Otherwise they return `409` unless the turn is at a checkpoint (`checkpoint`, or the older `budget_exhausted` and `iteration_budget`). Poll the turn again afterwards.
 
 ### Answer a question
 

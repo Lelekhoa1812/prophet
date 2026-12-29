@@ -54,3 +54,9 @@ def test_api_md_says_cancel_closes_a_paused_turn():
     brief = text.split("## Driving Prophet from another agent", 1)[1]
     assert "iteration_budget" in brief
     assert "continue" in brief.lower()
+
+
+def test_api_md_says_the_limit_is_checked_before_the_state_for_continue_and_resume():
+    text = (ROOT / "API.md").read_text(encoding="utf-8")
+    assert "before it checks the state" in text
+    assert "check the running-mission limit first" in text
