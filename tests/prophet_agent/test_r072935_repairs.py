@@ -385,3 +385,9 @@ def test_an_observed_level_is_labelled_in_the_size_cell():
 def test_a_magnitude_without_a_kind_still_counts_as_an_effect_as_before():
     t = dq.transmission(_level_history(None), "iron ore price")
     assert t["families_sized"] == ["chinese_steel_demand"]
+
+
+def test_the_drivers_playbook_tells_the_planner_to_mark_an_observed_level():
+    from pathlib import Path
+    book = (Path(dq.__file__).resolve().parents[1] / "skills" / "drivers_and_scenarios.md").read_text(encoding="utf-8")
+    assert "magnitude_kind" in book and "'level'" in book
