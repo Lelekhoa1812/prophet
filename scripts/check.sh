@@ -9,6 +9,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 PY=".venv/bin/python"
 export PYTHONPATH=src
+# OpenMP (sklearn's HistGradientBoosting, threadpoolctl) spin-waits by default. On a busy machine that turned a 1 s fit
+# into minutes and stalled the run. PASSIVE only changes how idle threads wait; results are unchanged.
+export OMP_WAIT_POLICY="${OMP_WAIT_POLICY:-PASSIVE}"
+# Two OpenMP threads per process, the same as global_gbm's own threadpool limit. The default (one per core) across the
+# xdist workers oversubscribed the machine and stalled the run.
+export OMP_NUM_THREADS="${OMP_NUM_THREADS:-2}"
 
 # Test files run four at a time when pytest-xdist is installed (a dev dependency); PROPHET_TEST_WORKERS=0 runs them in order.
 SPREAD=()

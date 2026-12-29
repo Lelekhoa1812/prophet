@@ -450,10 +450,12 @@ def test_the_scan_meets_the_time_ceiling_on_100k_rows_and_200_entities():
                                     "units": _pattern(n_t, 10 + e % 50, 300 + e)}))
     df = pd.concat(frames, ignore_index=True)
     assert len(df) == 100_000
-    t0 = time.perf_counter()
+    # CPU time of this process, not wall-clock: a shared machine under load stretched the wall time past the ceiling
+    # with no change to the scan (same approach as decision D3 for the panel cost guard).
+    t0 = time.process_time()
     r = _scan(df, freq="D")
-    elapsed = time.perf_counter() - t0
-    assert elapsed < 20.0, f"scan took {elapsed:.1f}s"
+    elapsed = time.process_time() - t0
+    assert elapsed < 20.0, f"scan used {elapsed:.1f}s of CPU"
     assert r["summary"]["entities_analysed"] == 200 and r["summary"]["sampled"] is False
 
 
