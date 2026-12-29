@@ -1131,6 +1131,15 @@ def observe(result: dict) -> dict:
                      "(the share of outcomes below the 10th and above the 90th percentile, and any widening), the coverage by "
                      "risk regime and today's regime, and whether the gain over each comparator is significant (both tests "
                      "below 0.05) or not; a candidate with little weight still bounds the scenarios"}
+        loc = centre.get("location") or {}
+        if loc.get("adopted"):
+            # Live, 30 December 2026 (gold): the answer presented the weighted members as producing a centre they were
+            # about 300 USD below, because only forecast.centre.location said the centre had been moved.
+            unit = (lambda v: f"{100 * v:+.1f}%") if (centre.get("shrinkage") or {}).get("relative", True) else "{:+.3g}".format
+            out["combination"]["centre_shift"] = (
+                "after weighting, the centre and range were moved by the median past error, by horizon third: "
+                f"{', '.join(unit(v) for v in loc.get('shift_by_third') or [])}. The weights and member medians alone do not "
+                "reproduce the delivered centre")
     if "blend_check" in result["forecast"]:       # the blend was asked for: say whether its own backtest adopted it, and why
         out["blend_check"] = result["forecast"]["blend_check"]
     if result["forecast"].get("tilt_check"):      # the centre was flat: what trend rules were tried, and whether one was delivered

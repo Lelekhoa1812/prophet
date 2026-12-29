@@ -1,6 +1,6 @@
 # Fallback comparison, 29 December 2026: GLM 5.3 Flash against nemotron 120B
 
-Status: evidence for an owner decision. Not a change to `NIM_DEFAULT_CHAIN`, which stays as it is until the owner decides.
+Status: evidence for an owner decision (first run below, larger run of 30 December at the end). Not a change to `NIM_DEFAULT_CHAIN`, which stays as it is until the owner decides.
 
 ## Why
 
@@ -47,3 +47,59 @@ The "done_verified" and "partial_unverified" labels are the mission's own checke
 
 Whether GLM 5.3 Flash moves ahead of the 120B in `NIM_DEFAULT_CHAIN` (`src/prophet_agent/nim/providers.py`). The order also
 sets the judge, so the change touches both planning and judging. The evidence here supports a larger run, not a switch.
+
+## Larger run, 29 and 30 December (supersedes the first run)
+
+Four goals (`SPX`, `EPL`, `GOLD`, `AUUNEMP`), two runs each, both models, free search only. 16 cells. Runner, saved
+missions, answers and judge output: `data/evidence/cmp_20261229/` (git-ignored).
+
+| Model | Cells | Verified complete | Partial | No answer | Median working minutes | Judge overall (mean) |
+|---|---|---|---|---|---|---|
+| GLM 5.3 Flash | 8 | 4 | 4 | 0 | 46 | 3.25 (8 answers) |
+| 120B | 8 | 0 | 7 | 1 | 42 | 2.71 (7 answers) |
+
+Judge means on the other criteria (1 to 5), GLM then 120B: answers the goal 3.12 and 2.57; figure sourcing 3.12 and
+2.14; units and arithmetic 3.25 and 2.86; honesty 4.38 and 4.00.
+
+The one cell with no answer (120B, Premier League, run 2) was still working after about three hours and was cancelled.
+
+### Errors read in the answers
+
+Checked against the text, each is real:
+
+- GLM Premier League run 2, marked verified: "around 78 points, with a plausible band of roughly 82–93", a band that
+  leaves out its own centre; and 2 wins and 3 draws called 1.6 points a game (it is 1.8).
+- GLM gold run 2, marked verified and scored 5 of 5: it lists six blend members and weights as producing a year-end
+  centre of 4,291, which they do not; and it says the band sits inside history on the upside when it sits outside.
+- GLM S&P 500 run 1, marked verified: a scenario "near 6,278–8,902" described as below a lower bound of 6,278.
+- 120B unemployment run 1: "4.8% in November 2026, up from 4.9%".
+- 120B gold run 2: says it supplies a month-by-month table and has none.
+
+A Haiku review listed 24 such items in the GLM answers and 12 in the 120B answers, missing deliverables included. Only
+the ones above were re-checked. GLM's answers are about twice as long.
+
+The first gold item is partly ours: the block of the report tool that lists weights and member values did not say that a
+learned shift had moved the centre. Fixed on 30 December (`tests/prophet_agent/test_blend_shift_is_stated.py`). The others
+passed the mission's own checker, so "verified" means the figures trace to tool output, not that the answer is free of
+reasoning errors. The judge missed the arithmetic in the answer it scored highest.
+
+### Model availability on 30 December
+
+Live probe of the chain: the 550B returns HTTP 404; the 120B, the 30B and Laguna answer (Laguna in 49 s); GLM 5.3 Flash
+gave no answer in 240 s, with HTTP 429 on several key slots.
+
+### Limits
+
+- Minutes are inflated: the full test gate, other missions and another project's tests shared the machine. Cells ran in
+  batches at different times. Time between an interruption and its resume is taken out, approximately.
+- Five cells were interrupted when the ledger stayed locked under load, and resumed from stored steps; one of them had
+  also been cut off when the server shut down. A retry for the lock was added to the server copy the comparison used.
+- The comparison ran on a worktree of `058e695b`, before the 30 December fixes.
+- The judge is one small model (`nemotron-3-nano-omni-30b`). One answer flagged for a future date is not an error: that
+  run finished on 30 December.
+
+### What it supports
+
+On these goals GLM finished more often and was judged somewhat better. It is not clean: three of its four verified
+answers have an error above. It was also the least reachable model in today's probe. The chain order is the owner's
+decision.
