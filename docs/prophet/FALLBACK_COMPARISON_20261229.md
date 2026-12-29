@@ -21,7 +21,7 @@ The chain's next models are the 120B and then GLM 5.3 Flash. The handoff asked f
 | Goal | Model | Status | Stop reason | Minutes | Iterations | Steps | Answer chars |
 |---|---|---|---|---|---|---|---|
 | S&P 500 | GLM 5.3 Flash | completed | done_verified | 13 | 28 | 116 | 3,553 |
-| S&P 500 | 120B | partial | partial_unverified | 62 | 31 | - | 5,400 |
+| S&P 500 | 120B | partial | partial_unverified | 62 | 31 | 469 | 5,400 |
 | Premier League | GLM 5.3 Flash | completed | done_verified | 25 | 29 | 325 | 6,533 |
 | Premier League | 120B | partial | partial_unverified | 25 | 56 | 439 | 3,403 |
 
