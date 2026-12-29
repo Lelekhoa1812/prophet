@@ -578,6 +578,11 @@ def _display_size(f: dict, sized_ok: bool) -> str:
     return "not sized from a source"
 
 
+# Rows printed in the answer's transmission table. A driver map of a real question holds up to about 30 traced findings;
+# the table shows them all, and a line says how many it could not show.
+TRANSMISSION_ROW_CAP = 40
+
+
 def transmission_table(history: Any, goal: str = "") -> list[str]:
     """Rows of the traced findings, every cell a stored field. An unsized finding still appears, with why it is not sized."""
     t = transmission(history, goal)
@@ -605,9 +610,12 @@ def transmission_table(history: Any, goal: str = "") -> list[str]:
                     f"{_cell(f.get('lag'), 50) or '-'} | {_cell(f.get('counter'), 110) or '-'} | {_cell(f['evidence'], 60)} |")
     if not rows:
         return []
+    shown = rows[:TRANSMISSION_ROW_CAP]
+    more = len(rows) - len(shown)
+    tail = [f"| {more} more traced rows | | | | | | | the driver map holds them |"] if more > 0 else []
     return ["", "How the main drivers act on the target (from the driver records; a size counts only when the page cited prints it):",
             "", "| Family | Dimension | Route | Push | Size and basis | Timing | Evidence against | Source |",
-            "|---|---|---|---|---|---|---|---|"] + rows[:16]
+            "|---|---|---|---|---|---|---|---|"] + shown + tail
 
 
 # ---------------------------------------------------------------------------------------------------- the driver table

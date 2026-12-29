@@ -333,3 +333,24 @@ def test_other_tables_and_code_written_blocks_are_untouched():
     assert dq.tidy_driver_tables(other) == other
     block = dq.HEADER + ":\n\n| Driver | Channel |\n|---|---|\n| x | no direct impact |"
     assert dq.tidy_driver_tables("Intro.\n\n" + block) == "Intro.\n\n" + block
+
+
+def _many_drivers_history(n: int):
+    url = "https://www.rba.gov.au/smp/2026/nov/"
+    fetch = {"kind": "tool", "tool": "web_fetch", "args": {"url": url},
+             "result": {"ok": True, "url": url, "text": "RBA SMP: each driver below is printed on this page."}}
+    findings = [{"family": f"driver_{i:02d}", "signal": f"signal {i} printed on the page", "kind": "researched",
+                 "direction": "up", "effect": f"effect {i} moves the rate", "evidence": url,
+                 "magnitude": f"+{i + 1} bp", "lag": "within 2 quarters", "counter": f"counter {i} argues the other way"}
+                for i in range(n)]
+    rec = {"kind": "tool", "tool": "driver_map", "args": {"action": "record", "target": "RBA cash rate",
+                                                         "domain": "policy_rate", "findings": findings},
+           "result": {"ok": True, "coverage": {}}}
+    return [fetch, rec, {"kind": "tool", "tool": "forecast_report", "args": {}, "result": {"ok": True}}]
+
+
+def test_the_transmission_table_shows_every_traced_driver_not_only_the_first_sixteen():
+    table = "\n".join(dq.transmission_table(_many_drivers_history(20), "RBA cash rate, next 5 years"))
+    for i in range(20):
+        assert f"driver {i:02d}" in table, f"driver {i:02d} was cut from the transmission table"
+    assert "more traced rows" not in table
