@@ -3,7 +3,7 @@
 _Written: 2026-12-29 (UTC+11). Focus for next session: general continuation of the active goal. Read `takeover.md` for the
 ordered next steps._
 
-**Start here:** `main` is `origin/main` at `4163b930` (clean tree). The 550B planner still returns HTTP 404 on all seven key
+**Start here:** `main` matches `origin/main` (clean tree; last code commit `e4917010`). The 550B planner still returns HTTP 404 on all seven key
 slots. The fallback comparison is half done on a temporary API on port 8018. First action: check the batch logs, judge the
 runs, and ask the owner about the chain. Do not change `NIM_DEFAULT_CHAIN` without the owner's answer.
 
@@ -22,8 +22,8 @@ earlier version is in git history at `caccba68` (`git show caccba68:handoff.md`)
   Do not deploy. Do not move the 15 % TimesFM bar. Never print `nvapi-` keys or `.env` secrets.
 
 ## 2. Current State & Changes Made
-- **Git:** `main` = `origin/main` = `4163b930`. Clean tree. Commits since `5bd347ae` (25) are in `git log 5bd347ae..HEAD`,
-  including side-task commits by another agent: `19eb7d9c`, `d872a8c9`, `2272604b`, `5dc53ed9`.
+- **Git:** commits since `5bd347ae` are in `git log 5bd347ae..HEAD`, including side-task commits by another agent: `19eb7d9c`,
+  `d872a8c9`, `2272604b`, `5dc53ed9`.
 - **Completed this session (each verified against repo evidence):**
   - API route coverage: `API.md` now documents the 42 served routes it had missed, in "Other routes, by area". Gate test
     `tests/prophet_agent/api/test_api_md_covers_every_route.py` passes. Commit `6e048454`.
@@ -41,14 +41,14 @@ earlier version is in git history at `caccba68` (`git show caccba68:handoff.md`)
     paused turn (`c9ffe6fb`), panel series source labels (`a8d0acb2`), Approve actions narrowed (`ec15a072`), process notes
     reworded (`eb15ca26`), transmission table cap and observed-level labels (`b236faf2`, `68adb2a1`, `7e11c8ce`), panel
     series picker (`ae5581e5`).
-- **Running now (live, check before acting):**
-  - Comparison batch 1 (8 missions, managed shell `730299`, log `data/evidence/cmp_20261229/cmp_r1.log`). Two of eight done at
-    handoff: GLM S&P 500 completed and verified (22 min, 20 iterations); 120B Premier League partial, unverified (25 min, 60
-    iterations). Batch 2 (another 8) starts automatically after batch 1 (`cmp_r2.log`).
-  - API on port 8018 (listener PID `86996`, managed shell `730298`). It exists only for the comparison.
-  - Port 8010 (PID `64413`): panel loop. Do not touch.
-  - Port 8017 (PID `6416`): a server started 13:39 today, on older code. Owner not confirmed. Seven missions in
-    `data/prophet.sqlite` are not final (`running` or `waiting_user`). Their owners are not confirmed.
+- **Final defect sweep (`e4917010`), each with a test:** a period label after today is marked unfinished instead of being
+  reported as a measurement day (the GLM S&P 500 run had reported 28 December's close as 31 December); the stop note survives
+  a reload (`cancel_requested` in the snapshot and turn rows); the live draft says "Not yet checked"; the API and sandbox
+  set `OMP_WAIT_POLICY=PASSIVE`; `API.md` describes the missing bodies, fields and status codes. Full gate on that tree:
+  pytest 6,469 passed, 6 skipped; web 292 of 292; typecheck ok; corpus check PASS (345 re-checked, 1,106 unreviewed).
+- **Running now:** comparison batch 2 and its API on port 8018. Gaps from HTTP 429 and the 75-minute cap, and how to fill them,
+  are in `takeover.md` section A. The git-ignored runner and judge were fixed for both.
+- **Stopped:** the old 8017 test server (this session's own; it was running no mission). Port 8010 is the panel loop.
 - **Files changed this session that matter:**
   - `docs/prophet/FALLBACK_COMPARISON_20261229.md` (new): the pilot comparison and its limits.
   - `docs/prophet/QUALITY_LOOP_20261228.md`: 28 December quality loop; not updated this session.
@@ -76,6 +76,7 @@ Owner decisions, in the order given (each from an `AskQuestion` round):
 - **Chain order:** not decided. The owner has not approved moving GLM 5.3 Flash ahead of the 120B. Ask again after the bigger
   run is judged.
 - **Trailers:** leave the `Co-authored-by: Grok Build` trailers on `84801d22` and `a8d0acb2`. Do not force-push.
+- **Stop and hand over (29 December, late):** clear every known defect first, then stop; the next agent takes the goal.
 - **Handoff files (29 December):** replace the old `handoff.md` (old content kept in git history at `caccba68`), and commit and
   push both `handoff.md` and `takeover.md` to `origin/main`.
 - Standing (from earlier sessions, still in force):
@@ -108,21 +109,16 @@ Owner decisions, in the order given (each from an `AskQuestion` round):
 - **Editing `contracts.py`, `prediction_quality.py`, `grounding.py`, `goal.py`, `driver_quality.py` or `market_block.py`**
   changes the check set. Rescore with `scripts/variance_repeats.py --rescore`, review `corpus_check`, and commit `--update`.
 - **Unverified:** whether the 120B's S&P 500 MAE error (0.0267 index points, see the note) is one error or a pattern. One run only.
+- **The comparison runner lost two batch 1 cells to HTTP 429** (running-mission limit), and three batch 2 cells were saved
+  while still running. Fixed in the runner; see `takeover.md`.
 - **Unverified:** planner adoption of `magnitude_kind` on new missions. Not checked on a live mission.
-- **Not verified in a browser:** the panel series picker and the removed Approve toggle on home. Only offline tests cover them.
+- **Not verified in a browser:** the panel series picker, the removed Approve toggle on home, the draft label and the stop note
+  after reload. Only offline checks cover them.
 
 ## 5. Next Steps
-Full ordered list with commands, done-tests and owner gates is in `takeover.md`. Summary:
-1. Check batches 1 and 2 (`data/evidence/cmp_20261229/cmp_r*.log`). Judge with `data/evidence/cmp_20261229/judge.py`.
-2. Add a "Larger run" section to `docs/prophet/FALLBACK_COMPARISON_20261229.md`. Commit and push.
-3. Stop the port 8018 listener after batch 2 ends. Leave 8010 and the 8017 question for the owner.
-4. Ask the owner about the chain order with `AskQuestion`. Do not change `NIM_DEFAULT_CHAIN` without the answer.
-5. Work the goal's open items: about 40 process-order sites, API wording gaps, console UI items, browser checks, the
-   owner items from the side-task handover (payload size, production OpenMP, a time budget for the loopback check, the
-   1,102 unreviewed corpus missions, no hosted CI, text-only controls).
-6. Run the harder research missions the goal asks for, and the TimesFM, UI/UX and analytics audits. None was done in this
-   session beyond what is listed here.
-7. Write ADR, DoD and TODO logs under `docs/prophet/`. Only commit messages and the comparison note exist so far.
+`takeover.md` is the only work list: (A) finish, fill, judge and record the comparison, then ask about the chain; (B) known
+items not cleared; (C) goal work not yet done. The owner asked on 29 December that the previous agent stop after the defect
+sweep and hand over.
 
 **Definition of done (for the goal):** every requirement in section 1 is proven against current repo evidence. Not done yet.
 

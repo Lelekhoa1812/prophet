@@ -1,130 +1,89 @@
 # Takeover: next steps for Prophet, from 29 December 2026
 
-_Written: 2026-12-29, evening (UTC+11). Read `handoff.md` first for the decisions and session rules. This file lists what to
-do next, in order, with the commands and the done-tests._
+_Written: 2026-12-29, about 23:30 (UTC+11). Read `handoff.md` for decisions and session rules. This file is the ordered work
+list._
 
-**Start here:** the fallback comparison (16 missions) is half done. Check its batch logs, then judge it, then ask the owner
-about the model order. Do not change `NIM_DEFAULT_CHAIN` without the owner's answer.
+**Start here:** wait for comparison batch 2 to print `ALL DONE`, fill its gaps with one command, judge it, then ask the owner
+about the model order. Do not change `NIM_DEFAULT_CHAIN` without that answer. The previous agent has stopped working.
 
-## A. Live jobs to check first (do not kill anything blindly)
+## A. The running comparison
 
-1. **Comparison batch 1 and batch 2** (managed background shell, ID 730299, runs `r1` then `r2` in one loop).
-   - Log: `data/evidence/cmp_20261229/cmp_r1.log`; batch 2 writes `cmp_r2.log` only after batch 1 ends.
-   - Done so far in batch 1: `SPX-glm-5.3-flash` completed, `done_verified`, 22 min. `EPL-nemotron-3.5-s` partial,
-     `partial_unverified`, 25 min. Six cells left in batch 1 (SPX and EPL 120B, EPL GLM, GOLD and AUUNEMP for both models),
-     then all of batch 2.
-   - Check: `grep "^DONE\|ALL DONE" data/evidence/cmp_20261229/cmp_r*.log`. Batch 1 ends with `ALL DONE`, and batch 2 then starts.
-   - Each cell polls every 30 s and stops polling at 75 min. At that point the runner writes the last status it saw and moves on.
-     The mission itself keeps running on the server, so a run can still be `running` in the database after its log line.
-2. **API on port 8018** (managed shell ID 730298; the listening Python process is PID `86996`). It serves the comparison only,
-   on code at `417bb53e` (later commits are documentation only).
-   - Health: `curl -s http://127.0.0.1:8018/api/health`.
-   - Stop it after both batches end. Find the listener with `lsof -nP -iTCP:8018 -sTCP:LISTEN`, then stop that PID. Confirm
-     the port is free afterwards. Stopping the managed shell wrapper also stopped the server once (the earlier 8018 stop), but
-     the listener PID is the one to check.
-3. **Do not touch**: port 8010 (PID `64413`, panel loop, `data/panel_loop/`, launchd `com.prophet.panelloop`).
-4. **Port 8017 (PID `6416`)**: a server started on 13:39 today, on code older than today's later commits. Its owner is not
-   confirmed. Seven missions in `data/prophet.sqlite` are not final (`running` or `waiting_user`). Ask the owner before stopping
-   it. Check whether these missions belong to 8010 or 8017 before anything else:
-   `sqlite3 -readonly data/prophet.sqlite "select id,status from missions where status in ('running','created','waiting_user','paused','checkpoint');"`
-
-## B. Judge the comparison (when batch 2 has finished, or stop batch 2 and judge what exists)
-
-5. Run the blind judge over the two batch folders. It is a fixed judge, `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning`,
-   and it does not see which model wrote an answer:
+1. Processes (find them by port and name; PIDs can change):
+   - Runner loop: batch 2, `compare.py ... runs_r2`. Log `data/evidence/cmp_20261229/cmp_r2.log`.
+   - API on port 8018 (`lsof -nP -iTCP:8018 -sTCP:LISTEN`). It exists only for this comparison. **Do not restart it before the
+     gaps are filled**: it still runs the code the other cells ran on.
+2. State at about 23:30:
+   - Batch 1 (`runs_r1`): six cells final. Two never ran (`SPX` and `AUUNEMP` on the 120B): HTTP 429, the running-mission
+     limit, which the runner did not handle then.
+   - Batch 2 (`runs_r2`): six cells logged, of which three hit the 75-minute poll cap while still `running` (`EPL` 120B and
+     GLM, `AUUNEMP` 120B). One cell was still polling and one was lost to the same 429.
+3. Fill the gaps, after batch 2 prints `ALL DONE`. The fixed runner skips final cells, collects unfinished ones from their
+   original mission, and waits on 429. Run it in a managed background shell (plain background children die):
    ```bash
    cd /Users/liamle/Downloads/prophet
-   PYTHONPATH=src .venv/bin/python data/evidence/cmp_20261229/judge.py \
-     data/evidence/cmp_20261229/judged_r1_r2.json \
+   for r in r1 r2; do PYTHONPATH=src .venv/bin/python data/evidence/cmp_20261229/compare.py \
+     data/evidence/cmp_20261229/runs_$r z-ai/glm-5.3-flash,nvidia/nemotron-3.5-super-vl-120b-a12b SPX,EPL,GOLD,AUUNEMP \
+     > data/evidence/cmp_20261229/fill_$r.log 2>&1; done
+   ```
+   Done when both fill logs end `ALL DONE` with no `Traceback`, and each folder holds 8 files with a final status.
+4. Judge:
+   ```bash
+   PYTHONPATH=src .venv/bin/python data/evidence/cmp_20261229/judge.py data/evidence/cmp_20261229/judged_r1_r2.json \
      data/evidence/cmp_20261229/runs_r1 data/evidence/cmp_20261229/runs_r2
    ```
-   - Output: `rows` with `scores` (`answers_goal`, `figure_sourcing`, `units_and_arithmetic`, `honesty`, `overall`, `notes`),
-     plus `future_dates`, which lists dates after 2026-12-29 that a sentence presents as measured or latest. Forecast horizons
-     are not counted, and that check is deterministic.
-   - Known limit: on a test of the first four answers (not kept), the judge gave `overall` 4 to the GLM S&P 500 answer, which has
-     the 2026-12-31 "measured close" error. Read `future_dates` and the answers yourself. Do not trust `overall` alone.
-6. Compare by cell (goal × model, two runs each). Report: status counts, `stop_reason`, minutes, iterations, steps, answer
-   characters, the judge means, and the `future_dates` findings. Put the table in `docs/prophet/FALLBACK_COMPARISON_20261229.md`
-   under a new section "Larger run". Keep the pilot table as it is.
-7. Read at least one answer per model on the goal where the models differ most, and note any figure error by hand.
+   The judge is one fixed model (nemotron nano-omni), blind to the writer. It also lists dates after 29 December that a sentence
+   presents as measured. On a trial it gave 4 of 5 to an answer with such a date, so read the answers too.
+5. Add a "Larger run" section to `docs/prophet/FALLBACK_COMPARISON_20261229.md` (status, stop reason, minutes, iterations,
+   steps, characters, judge means, date findings, hand-read errors). State these limits: **minutes are inflated** (two full
+   gates ran on the same machine between about 21:42 and 22:47), the two batches filled gaps at different times, and the judge
+   is one small model. Commit and push.
+6. Stop the 8018 server. Then `graphify update .` if code changed.
+7. Ask the owner (AskQuestion) whether GLM 5.3 Flash goes ahead of the 120B in `NIM_DEFAULT_CHAIN`
+   (`src/prophet_agent/nim/providers.py`, lines 22–28). The order also sets the judge. Probe the 550B first:
+   `PYTHONPATH=src .venv/bin/python -m prophet_agent.nim.probe models` (HTTP 404 on 29 December).
 
-**Done-test for B:** the new section has the full table, every cell is labelled as run-by-status, and the note says the judge
-is a fixed model with its limits. Commit and push.
+**Do not touch:** port 8010, `data/panel_loop/`, launchd `com.prophet.panelloop`. The old 8017 test server was stopped.
 
-## C. Owner decision (ask, do not decide)
+## B. Known and not cleared (each needs an owner decision or more work)
 
-8. Ask with `AskQuestion` whether GLM 5.3 Flash moves ahead of `nvidia/nemotron-3.5-super-vl-120b-a12b` in `NIM_DEFAULT_CHAIN`
-   (`src/prophet_agent/nim/providers.py`, lines 22–28). The chain order also sets the judge, so it touches judging.
-   - The owner's last answer was "run the bigger comparison". It did not approve a chain change.
-   - The 550B still returns 404 on all seven key slots (probe at 29 December).
-   - Probe again before asking: `PYTHONPATH=src .venv/bin/python -m prophet_agent.nim.probe models`.
+8. **Payload size.** Mission and notebook payloads reach about 40 MB and 15 MB (reported by a side agent, not re-measured).
+   Needs server-side paging or trimming: an API contract change, so ask first.
+9. **Model arithmetic errors.** A 120B answer reported an MAE of 0.0267 index points on a series near 7,400. The model's own
+   cell computed it. No harness fix was made. Consider it in the model choice.
+10. **Commits `84801d22` and `a8d0acb2`** carry a `Co-authored-by: Grok Build` trailer. The owner chose to leave them.
+11. **Old answers** keep what they printed (level-as-size cells, the future-dated close). New runs use the fixed code.
+12. **Not verified in a browser:** panel series picker, removed home Approve toggle, live "Not yet checked" draft label, stop
+    note after reload. Offline tests, typecheck and the gate cover them. Check on a non-8010 port (5173 console needs
+    `PROPHET_CONSOLE_DEV=1`).
+13. **Not verified live:** that planners mark observed values `magnitude_kind: level`, and that a new run with an unfinished
+    month reports it as such.
+14. No hosted CI (local `scripts/check.sh` only). About 1,106 kept corpus missions are unreviewed. Two old panel missions from
+    20 December wait on a question.
+15. Looked at and not changed: the loopback render refusal took 1.9 s here (reported slowness did not reproduce); offline
+    mode already retries by itself (no manual Retry button); the checklist counts line is not in the chat states spec.
 
-## D. Gaps the owner has to decide (from the side-task handover, not yet actioned)
+## C. Goal work still to do
 
-9. Mission and notebook payloads are about 40 MB and 15 MB. They need server-side pagination or trimming.
-10. The production API runs default OpenMP settings. The gate was changed (`scripts/check.sh` sets `OMP_WAIT_POLICY=PASSIVE`,
-    `OMP_NUM_THREADS=2`), but the production API was not. The same stall can happen under load.
-11. `test_production_check_refuses_a_loopback_page` takes about 28 s alone and over 3 min under load. It needs a time budget.
-12. The corpus has 1,102 kept missions that are not reviewed (`corpus check: 345 re-checked, 1102 kept but not reviewed`).
-13. No hosted CI: there is no `.github` directory and no check runs on GitHub. The gate is local `scripts/check.sh`.
-14. "Show figures as a table" and "Change sharing" are text controls by design. Confirm the owner still wants that.
-15. Commits `84801d22` and `a8d0acb2` on `origin/main` still carry a `Co-authored-by: Grok Build` trailer. The owner chose
-    to leave them. Record this in any PR or release notes. Do not force-push.
+16. About 40 order-style process sites (keep the fact check, drop the order; fail-first test each):
+    `runtime/goal.py` (five-failure brief near 1302; loop notes near 508, 2148, 2571, 5120, 5134), tool results in
+    `research_tools.py`, `opendata_tools.py`, `sandbox_tool.py`, `source_table_tools.py`, `driver_scan_tool.py`,
+    `league_backtest_tool.py`, `data_tools.py`; briefs in `lanes.py`, `agents.py`, `a2a.py` (pinned by
+    `test_subagent_durability.py:181`, `test_harness_delegation.py:132`); recipes in `contracts.py` (481, 557, 588, 749,
+    4826, 5206); `next_step` in `prophet_scan.py` (1243, 1288). Line numbers predate today's commits: search before editing.
+    Method orders that protect data correctness (for example `missing_data.md`) should stay.
+17. Harder research missions (macro, micro, economic, political, social). None was run on the current code.
+18. TimesFM control, UI/UX and data analytics audits. Not done this session.
+19. ADR, DoD and TODO logs under `docs/prophet/`. Only commit messages and the comparison note exist.
+20. Reverse-engineering top products and a best-practice research pass. Not done.
 
-## E. Process gates still to audit (the agentic-architecture goal)
+## D. Working notes
 
-16. About 40 order-style sites remain. Each needs a fail-first test, then a change that keeps the fact check and drops the
-    order. Known sites and the test that pins each one:
-    - `src/prophet_agent/skills/analysis_cells.md:8` ("read the output before the next one"): style, keep or rephrase.
-    - `src/prophet_agent/skills/outlier_shifts.md:8` ("Flag first, decide by cause"): method order, review against the
-      skill's own rules before changing.
-    - `src/prophet_agent/skills/missing_data.md:10` ("Put the series on a regular grid first"): data-correctness order, keep.
-    - `src/prophet_agent/runtime/goal.py` (harness brief around line 1302, the five-failure brief): a loop note.
-    - `goal.py` loop notes around lines 2148, 2571, 5120, 508, 5134.
-    - Tool results: `research_tools.py`, `opendata_tools.py`, `sandbox_tool.py`, `source_table_tools.py`,
-      `driver_scan_tool.py`, `league_backtest_tool.py`, `data_tools.py`.
-    - Lane and sub-agent briefs: `lanes.py`, `agents.py`, `a2a.py`. Some are pinned by
-      `tests/prophet_agent/test_subagent_durability.py:181` and `test_harness_delegation.py:132`.
-    - Contract recipes: `contracts.py` lines 481, 557, 588, 749, 4826, 5206.
-    - Scan `next_step`: `prophet_scan.py` lines 1243, 1288.
-    Done so far: `data_sources.md` and `profile_data.md` (commit `417bb53e`, test `tests/prophet_agent/test_playbook_gates_are_advice.py`).
-17. Before deleting an order, check which test pins the phrase: `rg -n "<phrase>" tests`.
-
-## F. Open UI and API items
-
-18. API.md wording and status codes still have gaps: the notebook turn body (`model`, `temporary`), mission create body
-    (`model`, `temporary`, `denied_tools`), quick-answer bodies, 201 and 202 codes on creates, 404 and 503 on resume, continue
-    and answer-now, the poll `after_step`, notebook list counts, the notebook `version` and `?since=`, `PATCH
-    /api/missions/{id}` fields, the artifact `forecast` field, `GET /api/tools` fields, and conventions 500 and 502.
-    Route coverage is done (`6e048454`). Wording is not.
-19. Console UI: an unmarked live draft says "not yet checked"; a checklist counts line is not in the spec; the stop note is
-    lost on reload (needs `cancel_requested` in the snapshot); the offline Retry control.
-20. Browser verification: the panel picker (`ae5581e5`) and the home Approve toggle removal (`ec15a072`) have only offline
-    tests. Run the API on a non-8010 port and check them in the browser. Use the console dev server only with
-    `PROPHET_CONSOLE_DEV=1`.
-21. Planner adoption of `magnitude_kind`: confirm on new missions that a current observed value is marked `level`.
-22. Legacy answers: old China steel answer `data/quality_live/china_steel_c781690c_answer.md` (git-ignored) still shows
-    level-as-size cells.
-
-## G. Goal items not yet started (be honest about these)
-
-23. Harder research missions: the goal asks for a few. Only the comparison ran this session. None of the macro or micro
-    (economic, political, social) harder missions was run again on the current code.
-24. TimesFM audit, UI/UX audit, data-analytics audit: none done this session beyond the items above.
-25. ADR, DoD and TODO logs: only commit messages and the comparison note are written for this session. Make a decision log
-    under `docs/prophet/` before claiming the TDD-with-logs requirement is met.
-26. Reverse-engineering top products and the agentic-researcher best-practice pass: not done.
-
-## H. Commands the next agent will need
-
-- Full gate, run in the background (about 27 minutes: pytest 15 min, node, typecheck, corpus about 28 min):
-  `scripts/check.sh > /tmp/check.log 2>&1` (use a managed background shell; plain background children are killed when a
-  command ends).
-- Trailer strip before every push: `git log -1 --format=%B` then, if needed,
+- Gate: `scripts/check.sh`, 19 to 35 minutes, in a managed background shell. It stops at the first failing step.
+- Before every push: `git log -1 --format=%B`; strip `Co-authored-by` with
   `MSG=$(git log -1 --format=%B | grep -v '^Co-authored-by:'); NEW=$(git commit-tree 'HEAD^{tree}' -p HEAD^ -m "$MSG"); git reset --soft "$NEW"`.
-- Graph after code edits: `graphify update .`.
-- Check a revision without a two-argument `rev-parse` (it fails on two refs): `git rev-parse --short origin/main`.
+- While missions run from this checkout, edit in a worktree (skills and sandbox libraries are read from disk).
+- Editing `contracts.py`, `prediction_quality.py`, `grounding.py`, `goal.py`, `driver_quality.py` or `market_block.py` changes
+  the corpus check set (see `handoff.md` section 4).
 
-**Definition of done for this takeover:** batch results judged and in the note, the chain question answered by the owner,
-and every item in sections D to G either done with evidence or explicitly handed to the owner. The goal stays active until
-the full objective is verified against current repo state. Do not call it complete earlier.
+**Definition of done:** section A finished and the chain question answered; sections B and C done with evidence or explicitly
+accepted by the owner. The goal is not complete.
