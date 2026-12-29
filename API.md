@@ -196,6 +196,8 @@ curl -s -X POST localhost:8010/api/missions/$TURN/answer-now    # 202: write the
 
 Both check the running-mission limit first, so they return `429` when it is reached, whatever the turn's state. Otherwise they return `409` unless the turn is at a checkpoint (`checkpoint`, or the older `budget_exhausted` and `iteration_budget`). Poll the turn again afterwards.
 
+Continue takes an optional body, `{"model": "<catalogue id>"}`, that plans the next part on that model instead of the notebook's default. An unknown or unavailable model returns `422`, and a planner that is not configured returns `503`. A success returns `202` with `{"id", "status": "running"}`.
+
 ### Answer a question
 
 When `status` is `waiting_user`, `questions` holds items in the AskUserQuestion shape:

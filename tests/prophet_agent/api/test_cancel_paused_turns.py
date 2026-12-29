@@ -60,3 +60,10 @@ def test_api_md_says_the_limit_is_checked_before_the_state_for_continue_and_resu
     text = (ROOT / "API.md").read_text(encoding="utf-8")
     assert "before it checks the state" in text
     assert "check the running-mission limit first" in text
+
+
+def test_api_md_documents_the_optional_model_body_of_continue():
+    text = (ROOT / "API.md").read_text(encoding="utf-8")
+    assert '{"model": "<catalogue id>"}' in text
+    assert "plans the next part on that model" in text
+    assert "`422`" in text and "`503`" in text
