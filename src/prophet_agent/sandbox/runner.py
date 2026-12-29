@@ -571,6 +571,7 @@ def _scrubbed_env(home: Path) -> dict[str, str]:
         "LANG": "C.UTF-8",
         "MPLCONFIGDIR": str(home / ".mpl"),
         "PYTHONDONTWRITEBYTECODE": "1",
+        "OMP_WAIT_POLICY": "PASSIVE",     # idle threads sleep instead of spinning; results are unchanged
     }
 
 

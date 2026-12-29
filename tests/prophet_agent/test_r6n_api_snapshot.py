@@ -12,7 +12,7 @@ from prophet_agent.api import titles
 from prophet_agent.api.service import MissionService
 from prophet_agent.tools import default_tools
 
-SUMMARY_KEYS = {"id", "goal", "status", "budget", "notebook_id", "seq", "datasets", "answer", "draft", "outcome",
+SUMMARY_KEYS = {"id", "goal", "status", "cancel_requested", "budget", "notebook_id", "seq", "datasets", "answer", "draft", "outcome",
                 "progress", "events", "steps", "questions", "answered_questions", "budget_choices"}
 
 

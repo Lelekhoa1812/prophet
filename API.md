@@ -36,7 +36,7 @@ Only one turn runs at a time per notebook (a second one returns `409`). A turn c
 
 - Base URL `http://127.0.0.1:8010`, JSON bodies, UTF-8. A JSON write must send `Content-Type: application/json`; any other body type gets `415`. The two raw file-upload routes take file bytes and are exempt.
 - Ids are opaque strings. Do not parse them.
-- Errors are `{"detail": "<message in words>"}` with a meaningful status: `404` unknown id; `409` busy, conflicting, or an `Idempotency-Key` reused for a different request; `413` too large (a file over 50 MB, a JSON body over 1 MB, or a zip download over 512 MB); `415` a body that is not JSON; `422` invalid input (a validation error is worded in `detail`, one phrase per problem, not as a list of error objects); `429` the running-mission limit is reached (send again after `Retry-After`); `503` no model key.
+- Errors are `{"detail": "<message in words>"}` with a meaningful status: `404` unknown id; `409` busy, conflicting, or an `Idempotency-Key` reused for a different request; `413` too large (a file over 50 MB, a JSON body over 1 MB, or a zip download over 512 MB); `415` a body that is not JSON; `422` invalid input (a validation error is worded in `detail`, one phrase per problem, not as a list of error objects); `429` the running-mission limit is reached (send again after `Retry-After`); `503` no model key; `500` an error nobody planned for, in the same JSON shape (the server log has the details); `502` an open-data source did not answer a refresh.
 - Timestamps are Unix seconds.
 - Paging: `limit` (default 50, at most 200) and `offset`. `GET /api/notebooks`, `GET /api/datasets` and `GET /api/notebooks/{nid}/turns` return a bare JSON array and send the next offset in an `X-Next-Offset` header when another page exists. The header is absent on the last page. `GET /api/missions` pages the same way: `X-Next-Offset` is sent when another page exists, and the header is absent on the last page. Its `limit` is at most 200.
 - `GET /api/search?q=` takes at most 200 characters of `q`.
@@ -71,7 +71,9 @@ curl -s localhost:8010/api/notebooks
 curl -s localhost:8010/api/notebooks/$NID
 ```
 
-Returns the notebook plus `sources`, `tables` (kept tables) and `turns`.
+Returns the notebook plus `sources`, `tables` (kept tables), `turns` and `version`, a digest of that body. Send it back as `?since=<version>` and an unchanged notebook answers `{"unchanged": true, "version": ...}` without the body. `404` no such notebook.
+
+Each row of `GET /api/notebooks` has `id`, `title`, `created`, `updated`, `pinned`, `turns` and `sources` (counts) and `status` (of the newest turn).
 
 ### Rename, set standing instructions, archive
 
@@ -131,6 +133,8 @@ curl -s -X POST localhost:8010/api/notebooks/$NID/turns -H 'content-type: applic
 # {"id":"<turn id>","seq":1}
 ```
 
+A turn returns `201` with `{"id","seq"}`. Besides `goal`, the body takes `model` (a catalogue id), `plan_first` and `approve_actions`; `temporary` applies to quick forecasts only and is ignored here. `404` no such notebook; `409` busy or conflicting; `422` invalid input; `429` running limit; `503` no usable planner.
+
 `goal` is 3 to 2000 characters. The planner sees the notebook's instructions, a card per included file, the kept tables and a summary of the last turns, so follow-ups like "now split that by product" work.
 
 `approve_actions` (optional, default false): when true, a step that saves a table to the notebook or sends text outside this machine waits for the person's Approve or Reject before it runs. Web search, page fetches and downloads never wait, and a quick forecast with no notebook has nothing to save to, so it never asks. `plan_first` (optional, default false): when true, a plan is written and waits for Approve or a change before the first tool runs. The same fields are accepted on `POST /api/missions`.
@@ -158,6 +162,10 @@ A turn is a mission. Fields:
 | `events` | ordered records; pass `after=<last seq>` to read only new ones |
 | `steps` | the ledger of plan, act, ask and evaluate steps with their outputs |
 | `questions` | open questions awaiting you |
+| `cancel_requested` | `true` once a stop was asked for; the run may still be finishing its step. Turn rows carry it too |
+| `draft` | the answer text while it is being written, not yet checked; `null` once the answer is stored |
+
+`after_step=<idx>` returns only the steps with a larger index; without it every step is returned. An unknown id returns `404`.
 
 Reason codes: `blocked_by_check` (a required check did not pass), `unverified_figures` (figures not traced to a tool result), `stalled` (the same step kept repeating), `answered_now` (you asked for the answer now), `budget_spent` (a checkpoint), `not_settled`, `impossible`, `failed`, `outcome_unknown`, `cancelled`. A `met` or `completed` turn has no reasons.
 
@@ -183,7 +191,7 @@ A restart can leave a turn `interrupted`. Resume reads the finished steps back a
 curl -s -X POST localhost:8010/api/missions/$TURN/resume       # 202: continue from the ledger
 ```
 
-Resume returns `429` when the running-mission limit is reached, before it checks the state, so a turn that is not `interrupted` can get `429` while the limit is full; otherwise it returns `409` unless the turn is `interrupted`. Poll the turn again afterwards.
+Resume returns `404` for an unknown id and `503` when no planner is configured. It returns `429` when the running-mission limit is reached, before it checks the state, so a turn that is not `interrupted` can get `429` while the limit is full; otherwise it returns `409` unless the turn is `interrupted`. Poll the turn again afterwards.
 
 ### Continue or answer now at a checkpoint
 
@@ -307,11 +315,13 @@ curl -s -X POST localhost:8010/api/missions -H 'content-type: application/json' 
 curl -s "localhost:8010/api/missions?limit=50&offset=0"
 ```
 
-`POST /api/missions` takes the same `Idempotency-Key` header as a turn (see [Send a turn](#send-a-turn)). It also accepts `plan_first` and `approve_actions`. Polling, answering, stopping and artifacts are the same as for turns.
+`POST /api/missions` returns `201` with `{"id"}`. Its body is `goal`, and optionally `dataset_ids` (up to 10), `model` (a catalogue id), `temporary` (kept out of history and search, deleted after it ends), `denied_tools` (tools turned off for this answer), `plan_first` and `approve_actions`. An unknown model or a missing dataset returns `422`; no usable planner returns `503`. It takes the same `Idempotency-Key` header as a turn (see [Send a turn](#send-a-turn)). Polling, answering, stopping and artifacts are the same as for turns.
 
-`POST /api/quick-answers` and `POST /api/notebooks/{nid}/quick-answers` (one web search and one cited reply) take the `Idempotency-Key` header in the same way. A retry after a timeout with the same key and body returns the first answer and runs no second search or model call; the same key with another body returns `409`. A request refused before a row exists does not use its key. A `503` after the answer was created still binds the key and returns the first id.
+`POST /api/quick-answers` and `POST /api/notebooks/{nid}/quick-answers` (one web search and one cited reply) return `201` with `{"id"}`. Their body is `goal`, and optionally `model` and `temporary` (quick forecasts only). They take the `Idempotency-Key` header in the same way. A retry after a timeout with the same key and body returns the first answer and runs no second search or model call; the same key with another body returns `409`. A request refused before a row exists does not use its key. A `503` after the answer was created still binds the key and returns the first id.
 
-`PATCH /api/missions/{id}` with a blank `title` returns `422` (it was `409` before 2026-12-23), the same class of error as a name over 60 characters.
+`PATCH /api/missions/{id}` changes `archived`, `title` (at most 60 characters) and `pinned`; only the fields you send change, and the reply is `{"id", ...the changed fields}`. A blank `title` returns `422` (it was `409` before 2026-12-23), the same class of error as a name over 60 characters.
+
+In `GET /api/missions/{id}/artifacts`, `forecast` holds `config`, `point`, `q10`, `q50`, `q90`, `periods`, `history_note` and `provenance_label`, and is `null` for an analysis run. A panel run has `forecast: null` and `panel_series`, one `{name, history, point, q10, q90}` per series.
 
 `GET /api/missions/{id}/suggestions` returns rules-only follow-ups, with `"pending": false` and no model call, when every model the planner could use is over its token budget (see Settings, usage and export). Otherwise a model's proposal may follow in a later read (`pending: true` first).
 
@@ -437,7 +447,7 @@ These routes are served as well. Each line gives the method and path, what it do
 | route | purpose |
 |---|---|
 | `GET /api/health` | `{"ok":true,"nim_keys_configured":bool}` |
-| `GET /api/tools` | what the agent can do: `name`, `title`, `activity`, `description` |
+| `GET /api/tools` | what the agent can do: `name`, `id`, `title`, `activity`, `description`, `summary`, `group`, `usage`, `command`, `visibility` (`user` entries are the ones a picker shows) |
 
 ## Driving Prophet from another agent
 

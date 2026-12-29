@@ -9,6 +9,8 @@ lazily on the first call, so importing the runtime never loads MLX.
 """
 from __future__ import annotations
 
+from datetime import date
+
 from typing import Any
 
 import numpy as np
@@ -187,7 +189,7 @@ def _attach_window(r: dict, dates: list[str] | None, n_history: int, horizon: in
         r["window"] = {"first": ahead[0], "last": ahead[-1], "steps": len(ahead)}
 
 
-def _last_observed(values: Any, dates: list[str] | None) -> dict | None:
+def _last_observed(values: Any, dates: list[str] | None, *, today: date | None = None) -> dict | None:
     """The last observed point of the history the forecast starts from: its date (when known) and value.
 
     Motivation: panel round 9 audit. NGSTORAGE gave the first forecast step (3,813) as "this week" and the data end a week
@@ -205,6 +207,18 @@ def _last_observed(values: Any, dates: list[str] | None) -> dict | None:
     out: dict[str, Any] = {"value": round(v[i], 6)}
     if dates is not None and len(dates) == len(v):
         out["date"] = str(dates[i])[:19]
+        # A month-end (or quarter-end) grid labels the running period with a day that has not come. The label stays, as the
+        # series' period key; the record says the period had not ended, so nobody reports it as the day of a measurement.
+        day = out["date"][:10]
+        now = today or date.today()
+        try:
+            unfinished = date.fromisoformat(day) > now
+        except ValueError:
+            unfinished = False
+        if unfinished:
+            out["period_unfinished"] = True
+            out["note"] = (f"{day} labels a period that had not ended on {now.isoformat()}: the value is the latest in that "
+                           f"period so far, not a measurement taken on {day}.")
     return out
 
 

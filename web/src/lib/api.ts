@@ -53,6 +53,8 @@ export type Mission = {
   notebook_id?: string | null;
   goal: string;
   status: string;
+  // A stop was asked for; the run may still be finishing its step.
+  cancel_requested?: boolean;
   budget: Record<string, unknown>;
   answer: any;
   // The answer text while the model is still writing it. Null once the stored answer is in place.
@@ -233,6 +235,7 @@ export type KeptTable = {
 };
 
 export type TurnRow = {
+  cancel_requested?: boolean;
   id: string;
   seq: number;
   goal: string;

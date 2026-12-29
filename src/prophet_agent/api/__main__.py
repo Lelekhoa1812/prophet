@@ -10,7 +10,11 @@ from __future__ import annotations
 
 import os
 
-import uvicorn
+# Before anything loads OpenMP: idle threads sleep instead of spin-waiting, which under load turned a one-second fit into
+# minutes. An operator's own setting wins. Results are unchanged.
+os.environ.setdefault("OMP_WAIT_POLICY", "PASSIVE")
+
+import uvicorn  # noqa: E402
 
 from prophet_agent.config import DATA, DB_PATH, ensure_dirs
 from prophet_agent.tools import default_tools, tool_catalogue

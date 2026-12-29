@@ -34,6 +34,12 @@ _BOLD_LINE = re.compile(r"^\*\*([^*]{2,120})\*\*:?\s*$")
 _SEP = re.compile(r"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$")
 
 
+def observed_when(lo: dict) -> str:
+    """When the last value was observed, in words: a day, or the period it belongs to when that period is not over."""
+    day = lo.get("date", "–")
+    return f"in the period ending {day} (not over yet)" if lo.get("period_unfinished") else f"on {day}"
+
+
 def _cells(line: str) -> list[str]:
     s = line.strip()
     if s.startswith("|"):
@@ -363,7 +369,7 @@ def build_model(goal: str, result: dict, history: list[dict], *, today: str, mis
                       + (f", source {d0.get('source')}" if d0.get("source") else "")])
     lo = fc.get("last_observed")
     if isinstance(lo, dict) and lo.get("value") is not None:
-        facts.append(["Last observation", f"{fmt(lo.get('value'))} on {lo.get('date', '–')}"])
+        facts.append(["Last observation", f"{fmt(lo.get('value'))} {observed_when(lo)}"])
     if window:
         facts.append(["Forecast window", f"{window.get('first')} to {window.get('last')}, {window.get('steps')} steps"])
     facts.append(["Status", status_text])
@@ -757,7 +763,8 @@ def _kpis(fc: dict, pr: dict, sr: dict, trust: dict, bt: dict | None) -> list[di
     items = []
     lo = fc.get("last_observed")
     if isinstance(lo, dict) and lo.get("value") is not None:
-        items.append({"label": "Last observed", "value": fmt(lo["value"]), "sub": str(lo.get("date") or "")})
+        items.append({"label": "Last observed", "value": fmt(lo["value"]),
+                      "sub": observed_when(lo) if lo.get("period_unfinished") else str(lo.get("date") or "")})
     rows = (pr.get("table") or {}).get("rows") or []
     if rows:
         items.append({"label": "Next step", "value": fmt(rows[0].get("point")),
@@ -838,7 +845,7 @@ def _forecast_intro(fc: dict, pr: dict, window: dict) -> str:
     lo = fc.get("last_observed") if isinstance(fc.get("last_observed"), dict) else {}
     bits = []
     if lo:
-        bits.append(f"The series last stood at {fmt(lo.get('value'))} on {lo.get('date')}.")
+        bits.append(f"The series last stood at {fmt(lo.get('value'))} {observed_when(lo)}.")
     if window:
         bits.append(f"The forecast runs {window.get('steps')} steps, from {window.get('first')} to {window.get('last')}.")
     bits.append("The centre line is the median path; the shaded band holds 8 in 10 outcomes if the future behaves like the "

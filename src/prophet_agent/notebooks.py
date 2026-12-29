@@ -409,12 +409,13 @@ class Notebooks:
     def turns(self, nid: str) -> list[dict]:
         with self.store.lock:
             rows = self.store.conn.execute(
-                "SELECT id, seq, goal, status, created, updated, answer_json, budget_json FROM missions "
+                "SELECT id, seq, goal, status, created, updated, answer_json, budget_json, cancel_requested FROM missions "
                 "WHERE notebook_id=? AND dropped_by IS NULL ORDER BY seq",
                 (nid,)).fetchall()
         # The model a question was sent with is kept in its budget; None means the default chain was used.
         return [{"id": r["id"], "seq": r["seq"], "goal": r["goal"], "status": r["status"], "created": r["created"],
                  "updated": r["updated"], "answer": json.loads(r["answer_json"] or "null"),
+                 "cancel_requested": bool(r["cancel_requested"]),
                  "model": json.loads(r["budget_json"] or "{}").get("model"),
                  "mode": json.loads(r["budget_json"] or "{}").get("mode")} for r in rows]
 

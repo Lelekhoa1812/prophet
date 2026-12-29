@@ -607,7 +607,7 @@ export function NotebookView({
           )}
           <Composer
             draftKey={composerDraftKey({ notebookId, missionId: null })}
-            stopNote={stopNote(stopAsked !== null && stopAsked === last?.id, last?.status ?? "")}
+            stopNote={stopNote((stopAsked !== null && stopAsked === last?.id) || last?.cancel_requested === true, last?.status ?? "")}
             suggestQuick={quickAnswer ? undefined : () => setQuickAnswer(true)}
             onSend={send}
             onQueue={queued === null ? setQueued : undefined}

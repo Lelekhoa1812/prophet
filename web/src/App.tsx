@@ -911,7 +911,7 @@ export default function App() {
               <Composer
                 key={composerDraftKey({ notebookId: null, missionId: selectedId })}
                 draftKey={composerDraftKey({ notebookId: null, missionId: selectedId })}
-                stopNote={stopNote(stopAsked !== null && stopAsked === selectedId, current?.status ?? "")}
+                stopNote={stopNote((stopAsked !== null && stopAsked === selectedId) || current?.cancel_requested === true, current?.status ?? "")}
                 suggestQuick={!quickAnswer && readyDatasetIds().length === 0 ? () => setQuickAnswer(true) : undefined}
                 onSend={(text) => (quickAnswer && readyDatasetIds().length === 0 ? startQuick(text) : start(text, readyDatasetIds()))}
                 quick={{

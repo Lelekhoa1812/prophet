@@ -1028,6 +1028,8 @@ class MissionService:
             "id": mission_id,
             "goal": mission["goal"],
             "status": mission["status"],
+            # A stop was asked for and the run may still be finishing its step; kept so a reload still says so.
+            "cancel_requested": bool(mission.get("cancel_requested")),
             "budget": mission["budget"],
             "notebook_id": mission.get("notebook_id"),
             "seq": mission.get("seq"),
