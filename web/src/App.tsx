@@ -27,7 +27,6 @@ import { QuickAnswerToggle } from "./components/QuickAnswerToggle";
 import { TemporaryToggle } from "./components/TemporaryToggle";
 import { ToolsToggle } from "./components/ToolsToggle";
 import { PlanFirstToggle } from "./components/PlanFirstToggle";
-import { ApproveActionsToggle } from "./components/ApproveActionsToggle";
 import { OFF_TOOLS_KEY, parseOffTools } from "./lib/offTools";
 import { plainGoal } from "./lib/mentions";
 import { askNotifyPermission } from "./lib/notify";
@@ -492,18 +491,13 @@ export default function App() {
     setPlanFirstState(on);
     writeTo(sessionStore, "prophet.planFirst", on ? "1" : "0");
   };
-  // Approve actions: a step that saves or sends something waits for the person. Kept for this browser session.
-  const [approveActions, setApproveActionsState] = useState(() => readFrom(sessionStore, "prophet.approveActions") === "1");
-  const setApproveActions = (on: boolean) => {
-    setApproveActionsState(on);
-    writeTo(sessionStore, "prophet.approveActions", on ? "1" : "0");
-  };
+  // Approve actions is offered only in a notebook (a quick forecast from home has no notebook to save to), so home sends it off.
 
   const start = async (goal: string, datasetIds: string[] = [], modelId?: string) => {
     askNotifyPermission();
     setSending(true);
     try {
-      const { id } = await api.createMission(goal, datasetIds, modelId ?? model?.id, temporary, offTools, planFirst, approveActions);
+      const { id } = await api.createMission(goal, datasetIds, modelId ?? model?.id, temporary, offTools, planFirst, false);
       stick.current = true;
       setSelectedNotebookId(null);
       setSelectedId(id);
@@ -941,7 +935,6 @@ export default function App() {
                     <QuickAnswerToggle on={quickAnswer} onChange={setQuickAnswer} disabled={attachments.length > 0} />
                     <ToolsToggle off={offTools} onChange={setOffTools} disabled={quickAnswer} />
                     <PlanFirstToggle on={planFirst} onChange={setPlanFirst} disabled={quickAnswer} />
-                    <ApproveActionsToggle on={approveActions} onChange={setApproveActions} disabled={quickAnswer} />
                     <ComposerControls
                       models={catalog.selectable}
                       catalogStatus={catalog.status}
