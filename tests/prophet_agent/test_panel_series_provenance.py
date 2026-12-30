@@ -62,3 +62,24 @@ def test_a_band_with_unknown_or_invented_keys_is_kept_only_as_recorded():
     assert res.ok, res.stderr
     out = panel_series(_pack_input(res.run_id, SANDBOX_ROOT))
     assert out[0]["config"] == {"band_source": "calibrated", "band_coverage": 0.79}
+
+
+def test_a_plain_timesfm_panel_series_records_a_raw_band():
+    """Live, 30 December 2026: a three-region pack drawn with TimesFM's own quantiles showed "band source not recorded",
+    though the forecast records what the band is."""
+    from prophet_agent.tools.report_tool import panel_band
+    fc = {"config": {"band": {"basis": "TimesFM quantiles", "calibrated": False, "nominal": 0.8}}}
+    assert panel_band(fc) == {"band_source": "raw"}
+
+
+def test_a_forecast_that_records_no_band_is_still_not_given_one():
+    from prophet_agent.tools.report_tool import panel_band
+    assert panel_band({"config": {"backend": "mlx"}}) is None
+    assert panel_band({}) is None
+
+
+def test_a_pooled_model_band_is_not_called_a_recentred_timesfm_band():
+    from prophet_agent.tools.report_tool import panel_band
+    config = {"band": {"basis": "TimesFM quantiles"}}
+    assert panel_band({"config": config, "centre": {"rule": "global_gbm"}}) == {"band_source": "pooled"}
+    assert panel_band({"config": config, "centre": {"rule": "global_blend"}}) == {"band_source": "pooled_blend"}

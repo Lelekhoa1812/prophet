@@ -308,7 +308,12 @@ def panel_band(fc: dict) -> dict | None:
     chart says the band was not recorded rather than guessing."""
     cfg = band_config(fc) or {}
     band = {k: cfg[k] for k in _BAND_KEYS if cfg.get(k) is not None}
-    return band if "band_source" in band else None
+    if "band_source" in band:
+        return band
+    # Live, 30 December 2026: a panel drawn with TimesFM's own quantiles showed "band source not recorded", though the
+    # forecast's config records the band's basis.
+    recorded = cfg.get("band") if isinstance(cfg.get("band"), dict) else {}
+    return {"band_source": "raw"} if recorded.get("basis") == "TimesFM quantiles" and not fc.get("centre") else None
 
 
 def band_config(fc: dict) -> dict | None:
@@ -320,6 +325,8 @@ def band_config(fc: dict) -> dict | None:
     cfg = fc.get("config") if isinstance(fc.get("config"), dict) else None
     centre = fc.get("centre") if isinstance(fc.get("centre"), dict) else {}
     band = centre.get("band") if isinstance(centre.get("band"), dict) else {}
+    if centre.get("rule") in ("global_gbm", "global_blend"):    # the pooled model's quantiles, alone or averaged in
+        return {**(cfg or {}), "band_source": "pooled" if centre["rule"] == "global_gbm" else "pooled_blend"}
     if centre.get("rule") == "combination":
         windows = (band.get("calibration") or {}).get("windows") if isinstance(band.get("calibration"), dict) else None
         return {**(cfg or {}), "band_source": "combination", "band_coverage": band.get("coverage_scored"),
