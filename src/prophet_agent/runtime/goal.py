@@ -2247,6 +2247,9 @@ def _judge_finish(ctx: Ctx, brain: Any, goal: str, judged: list[dict], memo: Mem
     printed. The checker re-computes the arithmetic and reads the cited claims against the evidence (runtime/claim_check.py).
     Its findings are advice for the judge and never a verdict. Called inside the evaluator's own stored step, so a replay
     returns the stored verdict and the checker is not asked again."""
+    ran = "" if depth else _completed_forecast_tools(ctx)
+    if ran:
+        judge_context = ran + ("\n\n" + judge_context if judge_context else "")
     if answer and claim_check.enabled():
         block = claim_check.findings_block(claim_check.run(ctx, brain, key, goal, answer, _evidence_block(_without_own_words(judged), memo)))
         if block:
@@ -2299,6 +2302,22 @@ def _repair_messages(goal: str, history: list[dict], memo: Memo, answer: str, ba
             "figures that appear in the evidence above, and say plainly when a figure is not available. Return the "
             "verdict met with the rewritten answer.")
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
+
+
+FORECAST_TOOLS = ("backtest_series", "timesfm_forecast", "forecast_report", "calibrate_intervals")
+
+
+def _completed_forecast_tools(ctx: Ctx | None) -> str:
+    """One ledger fact: the forecast tools that completed, sub-agents included; "" when none did.
+
+    Motivation (S&P 500 run, 2026-12-30): three backtests and a forecast pack completed in sub-agents, later sub-agents without
+    those tools reported them unavailable, and the accepted answer said no backtest had run."""
+    store = getattr(ctx, "store", None)
+    ran = [] if store is None else [t for t in FORECAST_TOOLS if store.tool_results(ctx.mission_id, t)]
+    if not ran:
+        return ""
+    return (f"Forecast tools that completed in this mission, sub-agents included (from the run ledger): {', '.join(ran)}. "
+            "A sub-agent saying a tool is unavailable speaks of its own tool list only.")
 
 
 OUTSIDE_SOURCES = 8        # web sources shown to the composer
@@ -2359,6 +2378,9 @@ def _compose_messages(goal: str, history: list[dict], memo: Memo, context: str, 
                       bad: list[str] | None = None, ctx: Ctx | None = None, fixes: str | None = None) -> list[dict]:
     system = prompts.current("composer").text
     outside = _outside_block(ctx)
+    ran = _completed_forecast_tools(ctx)
+    if ran:
+        outside = ran + ("\n\n" + outside if outside else "")
     trust = contracts.trust_statement(history)
     if trust:
         outside = ("Accuracy facts (computed; an accuracy paragraph with exactly these figures is appended after your answer, so "
