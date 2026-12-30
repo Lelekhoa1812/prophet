@@ -281,6 +281,7 @@ class TurnIn(BaseModel):
     temporary: bool = False      # quick forecasts only (a notebook turn is part of the notebook); see MissionIn
     plan_first: bool = False     # write a plan and wait for the person's approval before the first tool runs
     approve_actions: bool = False  # each tool that saves or sends waits for the person's approval before it runs
+    time_limit: bool = True      # false: the run keeps working until it finishes, with no 90-minute partial answer
 
 
 class SideIn(BaseModel):
@@ -1145,7 +1146,7 @@ def create_app(service: MissionService) -> FastAPI:
                 try:
                     mission_id = service.create_turn(nid, _checked_goal(body.goal), model=body.model,
                                                     approve_actions=body.approve_actions,
-                                                    plan_first=body.plan_first)
+                                                    plan_first=body.plan_first, time_limit=body.time_limit)
                 except KeyError:
                     raise HTTPException(404, "no such notebook")
                 except NotebookBusy as exc:

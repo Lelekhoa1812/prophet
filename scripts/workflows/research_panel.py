@@ -220,7 +220,8 @@ def run_one(key: str, out_root: Path) -> dict:
         nid = nb["id"]
         record["notebook_id"] = nid
         call("PUT", f"/api/notebooks/{nid}/sharing", {"web_research": True, "paid_search": False})
-        turn = call("POST", f"/api/notebooks/{nid}/turns", {"goal": spec["goal"]})
+        # No time limit: the panel runs each mission until it finishes (owner, 2026-11-27 and 2026-12-30).
+        turn = call("POST", f"/api/notebooks/{nid}/turns", {"goal": spec["goal"], "time_limit": False})
         tid = turn["id"]
         record["turn_id"] = tid
         deadline = time.time() + MAX_MINUTES * 60

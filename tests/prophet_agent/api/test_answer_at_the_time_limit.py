@@ -7,7 +7,10 @@ from __future__ import annotations
 import itertools
 import time
 
+from fastapi.testclient import TestClient
+
 from prophet_agent.api import service as service_module
+from prophet_agent.api.app import create_app
 from prophet_agent.api.service import ANSWER_AFTER_S, MissionService
 from prophet_agent.runtime.goal import GoalConfig
 from prophet_agent.runtime.runner import Tool
@@ -85,3 +88,15 @@ def test_a_notebook_question_carries_the_limit_and_answers_at_it(tmp_path, monke
     snap = service.snapshot(turn)
     assert snap["status"] == "partial", snap["status"]
     assert "answered_at_limit" in [r["code"] for r in snap["outcome"]["reasons"]]
+
+
+# Owner, 30 December 2026: the panel loop runs its missions with no boundary; it asks for that on each question.
+def test_a_question_can_be_sent_with_no_time_limit(tmp_path):
+    service = _service(tmp_path, SlowBrain())
+    client = TestClient(create_app(service))
+    nid = service.notebooks.create("Sales")["id"]
+
+    res = client.post(f"/api/notebooks/{nid}/turns", json={"goal": "Find the values", "time_limit": False})
+
+    assert res.status_code == 201, res.text
+    assert service.store.mission(res.json()["id"])["budget"]["answer_after_s"] is None

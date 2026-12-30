@@ -398,7 +398,7 @@ class MissionService:
     # -- notebook turns ------------------------------------------------------------------------------------------
 
     def create_turn(self, notebook_id: str, goal: str, model: str | None = None,
-                    approve_actions: bool = False, plan_first: bool = False) -> str:
+                    approve_actions: bool = False, plan_first: bool = False, time_limit: bool = True) -> str:
         """A new question in a notebook. Raises KeyError for an unknown notebook and NotebookBusy while one runs."""
         self.notebooks.get(notebook_id)
         from prophet_agent.runtime.capabilities import expand_selections
@@ -414,7 +414,10 @@ class MissionService:
         # The notebook's provider rule is checked before any row is written. With every provider allowed this is the model as sent.
         chosen = self._allowed_model(self.get_sharing(notebook_id), model)
         budget = self.default_budget()
-        budget.setdefault("answer_after_s", ANSWER_AFTER_S)
+        if time_limit:
+            budget.setdefault("answer_after_s", ANSWER_AFTER_S)
+        else:
+            budget["answer_after_s"] = None
         from prophet_agent.runtime.capabilities import selected_capabilities
         if any(p.kind in ("skill", "tool") for p in mentions.parse(goal)):
             budget["capability_selections"] = selected_capabilities(goal, tools_allowed(self.tools, self.get_sharing(notebook_id)))
