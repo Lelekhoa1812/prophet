@@ -29,6 +29,9 @@ deployment, moving the 15 % TimesFM bar, fast mode.
 - Two old panel missions from 20 December that were waiting on a question: delete them and run the two goals again as
   new missions on free search. Deleted on 30 December (ids `7be2354a…`, `28a89331…`); the rows are gone from the ledger.
 - No hosted CI. The gate stays local.
+- Responses stay as they are apart from compression; a transformed-scale error gets a note; two values on one date
+  need a method.
+- Model order: check the 550B again before deciding (it answered again on 30 December).
 
 ## TODO log
 
@@ -38,11 +41,16 @@ deployment, moving the 15 % TimesFM bar, fast mode.
 | Analytics: partial periods, duplicate dates, mixed percent, dotted thousands | fixed, `sandbox/test_audit_20261230_data_correctness.py`, `sandbox/test_repeated_dates_need_a_method.py` |
 | TimesFM: intermittent row label, band status, short series, long horizons | fixed, `tools/test_audit_timesfm_tool_facts.py`, `forecast/test_audit_timesfm_row_label.py` |
 | Metrics with missing forecasts, scenario hint scale, small-figure formatting | fixed, `test_audit_20261230_metrics_scenarios_fmt.py` |
-| Web console: panel labels, sidebar states, draft progress, empty series, links | fixed, web tests (305 pass) |
+| Web console: panel labels, sidebar states, draft progress, empty series, links | fixed, web tests |
 | Order-style process text | softened, `test_playbook_gates_are_advice_round2.py` |
 | Comparison cells lost to "database is locked" | retry added, `runtime/test_busy_database_is_retried.py`; cells resumed |
 | Mission response size | gzip, no field change (owner choice) |
-| Full gate on the code | passed: 6576 passed, 6 skipped; web 305; typecheck; corpus check 345 |
-| Browser checks | home toggle and Stop note passed; panel series picker and live draft label still open |
-| Judge and write up the comparison; ask about the chain | waiting on the fill |
-| Re-run gold and S&P 500; harder research missions | after the push |
+| Fallback comparison, 16 cells, judged and written up | done, `FALLBACK_COMPARISON_20261229.md` |
+| Blend answer presented members as producing a shifted centre | fixed, `test_blend_shift_is_stated.py` |
+| Own file named as a series origin was refused with no fix, leaving a panel unfinished | fixed, `tools/test_origin_error_states_the_fix.py` |
+| Panel band shown as "not recorded" for raw and pooled bands; doubled caption | fixed, `test_panel_series_provenance.py`, web tests |
+| Browser checks: home toggle, Stop note, panel series picker | passed |
+| Browser check: live draft label | open, waiting for a run to draft |
+| 550B answers again (30 December); chain unchanged, it is already first | test runs on the four goals in progress |
+| Re-run gold and S&P 500; harder research missions | gold and S&P 500 done on the 120B; the other five to re-run |
+| Chain order | owner asked for a 550B retest first; ask again with its results |
