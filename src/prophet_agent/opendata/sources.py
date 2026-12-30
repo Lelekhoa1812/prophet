@@ -761,6 +761,11 @@ def resolve(source_key: Any, params: Any) -> tuple[str, Any, list[str]]:
             else:
                 fixed[name] = value
         params = fixed
+        # "format": "csv" on a source whose request already asks for CSV says nothing new; any other value is refused.
+        if ("format" not in allowed and str(params.get("format", "")).lower() == "csv"
+                and dict(SOURCES[key].fixed_query).get("format", "").startswith("csv")):
+            params = {name: value for name, value in params.items() if name != "format"}
+            notes.append(f"parameter 'format' is not needed for {key}: the request already asks for CSV")
     return key, params, notes
 
 

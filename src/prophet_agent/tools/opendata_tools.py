@@ -180,6 +180,9 @@ def search_open_data_tool() -> Tool:
 
 def download_open_data_tool(ctx: OpenDataContext, live: LiveMounts) -> Tool:
     def run(args: dict, _key: str) -> dict:
+        if isinstance(args, dict) and "source" not in args and "url" in args:
+            raise ArgumentRejected("this tool takes a source key from open_data_sources and that source's params; to "
+                                   "download a web address call download_web_data with url")
         if isinstance(args, dict) and isinstance(args.get("params", {}), dict):
             # A source's own parameter written beside ``source`` belongs in params, where it is checked. A file name is not a
             # parameter: the file is named for its series.

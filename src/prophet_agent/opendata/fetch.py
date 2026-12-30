@@ -142,6 +142,10 @@ def _read(final_url: str, response: httpx.Response, *, max_bytes: int, deadline:
     if response.status_code != 200:
         raise DownloadError(f"HTTP {response.status_code}; only a 200 response is used")
     media = media_type(response.headers.get("content-type", ""))
+    # A structured-syntax suffix (RFC 6839) names the syntax: ABS answers application/vnd.sdmx.data+json.
+    suffixed_json = media.endswith("+json")
+    if suffixed_json:
+        media = "application/json"
     if media not in TEXT_TYPES and media not in SNIFF_TYPES and media not in CONTAINER_TYPES and media not in HTML_TYPES \
             and media not in PDF_TYPES and media not in XLS_TYPES:
         raise DownloadError(f"content type {media or '(none)'} is not allowed; use CSV, plain text, JSON, HTML, PDF, ZIP, "
@@ -177,6 +181,8 @@ def _read(final_url: str, response: httpx.Response, *, max_bytes: int, deadline:
             raise DownloadError(f"content type {media} is accepted only when the body parses as CSV or JSON")
     elif text is None:
         raise DownloadError("the body is not UTF-8 text")
+    elif suffixed_json and not _json_like(text):
+        raise DownloadError("a +json content type is accepted only when the body parses as JSON")
     return {"bytes": body, "content_type": media, "final_url": final_url, "retrieved_at": _now()}
 
 
