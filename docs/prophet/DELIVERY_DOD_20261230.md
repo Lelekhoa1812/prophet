@@ -33,7 +33,7 @@ deployment, moving the 15 % TimesFM bar, fast mode.
   need a method.
 - Model order: check the 550B again before deciding (it answered again on 30 December). After its eight runs: keep the
   order (550B, then 120B, then GLM).
-- A run answers after 90 minutes of working time with a partial answer.
+- A run answers after 90 minutes of working time with a partial answer; the panel loop is exempt.
 - A cell's numbers presented as TimesFM's: state TimesFM's returned values to the writer and final check; no block.
 - The baseline check blocks only when the backtest says the simple rule is clearly better.
 
@@ -75,3 +75,8 @@ catches these: they are claims the model wrote, not numbers the harness can trac
 - AUD/USD: iron ore is called the strongest leading signal with no overlapping data for it, and the dollar index is
   called unusable although it has the strongest correlation in the run; seven band values differ by 0.001 to 0.002.
 - Inflation: the rent weight, rebate amount and rent growth are not supported by, or contradict, what was fetched.
+- Migration: an annual total (about 286,000) is forecast and reported as "people per quarter"; the answer's own text
+  gives 44,702 for the June quarter. Marked partial for another reason.
+- Retail: no official series could be fetched; the level is a judgement, and the answer says so.
+- Inflation with paid search: stalled at 58 minutes re-reading a loaded file, never called the forecast tool, and gave
+  Reserve Bank projections with no range. More search did not make a better answer in this one pair.
