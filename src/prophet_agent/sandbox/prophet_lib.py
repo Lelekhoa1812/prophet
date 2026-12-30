@@ -1355,6 +1355,11 @@ def _frame_to_series(df: pd.DataFrame) -> pd.Series:
     return values.set_axis(df[pick].to_numpy())
 
 
+# The origin words the forecast tools accept (tools/series_io.py; a test keeps the two in step).
+KNOWN_ORIGINS = frozenset({"retrieved", "user", "synthetic", "market", "download", "downloaded", "official", "api",
+                           "open data", "open_data", "web", "fetched", "measured", "observed", "primary"})
+
+
 def save_series(series: pd.Series | list[float] | dict[str, Any] | None = None, path: str = "out/series.json", *,
                 freq: str | None = None, covariates: dict[str, Any] | None = None, name: str | None = None,
                 provenance: dict[str, Any] | None = None, dates: Any = None, values: Any = None,
@@ -1388,6 +1393,11 @@ def save_series(series: pd.Series | list[float] | dict[str, Any] | None = None, 
         raise ValueError("name= labels one series; for a dict of series, the dict keys are the names")
     if isinstance(provenance, str):      # EVSHARE (2026-12-23): a plain sentence here crashed eight runs in a row
         provenance = {"origin": provenance}
+    origin = (provenance or {}).get("origin")
+    if provenance is not None and str(origin).strip().lower() not in KNOWN_ORIGINS:
+        # Said here, where the cell can still be changed; the forecast tools refuse the file later.
+        print(f"note: the forecast tools will refuse origin {origin!r}. Use 'retrieved' (with source_name and sources), "
+              "'synthetic', or for the person's own file provenance={'origin': 'user', 'source_name': <file name>}")
     if (measure or unit) and provenance is not None:
         provenance = {**provenance, **({"measure": str(measure)} if measure else {}), **({"unit": str(unit)} if unit else {})}
     elif measure or unit:

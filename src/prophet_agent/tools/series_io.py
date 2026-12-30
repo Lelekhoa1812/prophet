@@ -235,7 +235,11 @@ def check_provenance(raw: Any, name: str = "series") -> dict | None:
     if isinstance(origin, str) and origin.strip().lower() in RETRIEVED_SYNONYMS:
         origin = "retrieved"
     if origin not in PROVENANCE_ORIGINS:
-        raise ValueError(f"provenance of {name!r} needs origin: one of {', '.join(PROVENANCE_ORIGINS)}")
+        # Live, 30 December 2026: a cell named the person's own file as the origin and the run never found the fix.
+        hint = (f". For the person's own file pass provenance={{'origin': 'user', 'source_name': '{origin}'}}"
+                if isinstance(origin, str) and re.search(r"\.(csv|tsv|txt|xlsx|xlsm|xlsb|xls|ods|parquet|feather|json)$", origin, re.I)
+                else "")
+        raise ValueError(f"provenance of {name!r} needs origin: one of {', '.join(PROVENANCE_ORIGINS)}{hint}")
     source_name = raw.get("source_name")
     if source_name is not None and (not isinstance(source_name, str) or not source_name.strip()):
         raise ValueError(f"provenance of {name!r}: source_name is the source's name, as text")
