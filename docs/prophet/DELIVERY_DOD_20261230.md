@@ -56,7 +56,8 @@ deployment, moving the 15 % TimesFM bar, fast mode.
 | Browser checks: home toggle, Stop note, panel series picker, live draft label | passed |
 | 550B answers again (30 December); eight runs on the four goals | done, `FALLBACK_COMPARISON_20261229.md` |
 | Chain order | kept (owner, after the 550B results) |
-| 90-minute answer limit | done, `api/test_answer_at_the_time_limit.py`, pushed |
+| 90-minute answer limit | done, `api/test_answer_at_the_time_limit.py`. The first version missed notebook questions, so the research runs of the evening worked past it; fixed the same day |
+| A partial answer named its failed check only as "a required check did not pass" | fixed for every blocking check, `test_every_blocking_check_has_plain_words.py` |
 | Three download calls models phrase slightly wrong; writer and final check told which forecast tools completed | done, pushed |
 | One notebook delete held the ledger's write lock for minutes: three of five research runs failed and panel rounds returned nothing | fixed, `notebooks/test_delete_does_not_block_the_ledger.py`; a locked run is now resumable; pushed |
 | Re-run gold and S&P 500; harder research missions | gold and S&P 500 done on the 120B; macro (`e7c23dce…`) and economic (`522678d5…`) answered partial at 134 to 148 minutes of wall time; micro, political and social failed on the lock and are re-running |
