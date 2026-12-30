@@ -20,7 +20,6 @@ NOTES_PER_RUN = 20
 
 _lock = threading.Lock()
 _store: Any = None
-_ready: set[int] = set()        # stores whose table exists, so a plan step does not re-run the CREATE
 
 
 def attach(store: Any) -> None:
@@ -33,13 +32,13 @@ def attach(store: Any) -> None:
 
 
 def _ensure(store: Any) -> None:
-    if id(store) in _ready:
+    if getattr(store, "_notes_ready", False):     # kept on the store: an address can be reused by a later one
         return
     with store.lock, store.conn:
         store.conn.execute("CREATE TABLE IF NOT EXISTS run_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, mission_id TEXT "
                            "NOT NULL, ts REAL NOT NULL, text TEXT NOT NULL, delivered REAL)")
         store.conn.execute("CREATE INDEX IF NOT EXISTS run_notes_mission ON run_notes(mission_id)")
-    _ready.add(id(store))
+    store._notes_ready = True
 
 
 def add(store: Any, mission_id: str, text: str) -> dict:
