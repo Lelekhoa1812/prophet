@@ -382,6 +382,12 @@ class Runtime:
         self.budget = dict(mission["budget"])
         self.budget.setdefault("max_delegated_calls", DELEGATED_CALLS)
         max_s = self.budget.get("max_seconds")
+        # A run with a time limit for its answer stops the part when the limit is reached; the part that writes the answer
+        # (finish_now) has its normal allowance.
+        limit = self.budget.get("answer_after_s")
+        if limit and not self.budget.get("finish_now"):
+            left = max(float(limit) - float(self.budget.get("worked_s", 0)), 1.0)
+            max_s = min(float(max_s), left) if max_s else left
         # Panel round 20261129-232627: the laptop hibernated for ten hours on a flat battery and every mission woke with its
         # thirty-minute allowance spent. The allowance is in-process only and counts working time: the monotonic clock,
         # which does not advance while the machine sleeps (mach_absolute_time on macOS).

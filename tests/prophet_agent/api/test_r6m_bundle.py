@@ -135,7 +135,7 @@ def test_budget_entries_that_look_like_secrets_are_left_out(tmp_path):
     mid, _ = _run(service, sandbox, "forecast the regional demand", {"program.py": b"pass\n"},
                   budget={"max_tool_calls": 5, "api_key": "x", "password_hint": "y", "secret_word": "z"})
     budget = json.loads(_read(build_bundle(service.store, mid, sandbox))["mission.json"])["budget"]
-    assert budget == {"max_tool_calls": 5}
+    assert budget == {"max_tool_calls": 5, "answer_after_s": 5400}      # the run's time limit is a setting, not a secret
 
 
 def test_an_unknown_mission_is_a_key_error(tmp_path):

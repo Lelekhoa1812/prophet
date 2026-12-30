@@ -52,6 +52,11 @@ DEFAULT_BUDGET = {"max_seconds": 1800}
 # Owner, 2026-11-27 (later): no boundary. A mission runs part after part, days and nights, until it finishes, waits for the
 # person or is cancelled. A number in budget["auto_continue"] still caps one mission when the person sets it.
 AUTO_CONTINUE_PARTS = None   # None: no limit on the parts a mission starts by itself
+# Owner, 2026-12-30: runs on the planner model took 3 to 4 hours and one still had no answer. After this much working time
+# (waiting on the person does not count) the run writes a partial answer from what it has; a follow-up carries the work on.
+# budget["answer_after_s"] overrides it for one run; None or 0 means no limit.
+ANSWER_AFTER_S = 5400
+ANSWER_SLACK_S = 60.0      # a part that stops this close to the limit has reached it (a model call needs MIN_CALL_S)
 # Statuses a person can continue or answer now from. The two legacy names are missions that stopped at a limit before
 # checkpoints existed; their stored steps are intact, so they resume the same way instead of being stranded.
 RESUMABLE_AT_CHECKPOINT = ("checkpoint", "budget_exhausted", "iteration_budget")
@@ -80,6 +85,8 @@ def scale_for_local(budget: dict) -> dict:
     model = str(budget.get("model") or "")
     if model.startswith(("ollama/", "vllm/")) and not budget.get("local_time_scaled") and budget.get("max_seconds"):
         budget["max_seconds"] = min(14400, int(budget["max_seconds"]) * LOCAL_TIME_FACTOR)
+        if budget.get("answer_after_s"):
+            budget["answer_after_s"] = min(14400, budget["answer_after_s"] * LOCAL_TIME_FACTOR)
         budget["local_time_scaled"] = True
     return budget
 
@@ -213,6 +220,7 @@ class MissionService:
             if command.kind == "btw":
                 raise ValueError("/btw needs an existing session; send it from that session's composer")
         budget = dict(budget or self.default_budget())
+        budget.setdefault("answer_after_s", ANSWER_AFTER_S)
         # A file picked with @ is attached even when it was not in the attachment list; one that no longer exists is text.
         dataset_ids = self._with_mentioned_files(goal, dataset_ids)
         if dataset_ids:
@@ -266,6 +274,7 @@ class MissionService:
         # Start from a fresh mission budget. Root iteration/checkpoint state and chosen capabilities belong to the
         # parent turn and must never constrain or silently broaden this side request.
         budget = dict(self.default_budget())
+        budget.setdefault("answer_after_s", ANSWER_AFTER_S)
         # A copied allowlist is an immutable ceiling. The root's live sharing policy is checked again on every start.
         root_budget = root["budget"]
         budget["dataset_ids"] = list(root_budget.get("dataset_ids", []))
@@ -773,7 +782,9 @@ class MissionService:
     def _run_parts(self, runtime: Runtime, mission_id: str, program: Callable) -> None:
         try:
             while True:
+                began = self._clock()
                 runtime.run(mission_id, program)
+                self._count_work(mission_id, self._clock() - began)
                 program = self._next_part(mission_id) or self._after_pause(mission_id)
                 if program is None:
                     return
@@ -788,6 +799,12 @@ class MissionService:
         finally:
             from prophet_agent.api.side_agents import notify_completion
             notify_completion(self.store, mission_id)
+
+    def _count_work(self, mission_id: str, seconds: float) -> None:
+        """Add one part's working time to the run's total, which its time limit is measured against."""
+        budget = dict(self.store.mission(mission_id)["budget"])
+        budget["worked_s"] = round(float(budget.get("worked_s", 0)) + seconds, 3)
+        self._store_budget(mission_id, budget)
 
     def _after_pause(self, mission_id: str) -> Callable | None:
         """Called by a worker whose run has stopped, just before it exits. A run that paused on a question releases the lease
@@ -830,8 +847,12 @@ class MissionService:
             self.store.append_event(mission_id, "mission.auto_continue_stopped", {"reason": str(exc)})
             return None
         used = int(budget.get("auto_continued", 0))
+        limit = float(budget.get("answer_after_s") or 0)
+        due = limit > 0 and float(budget.get("worked_s", 0)) >= limit - min(ANSWER_SLACK_S, limit / 2)
+        if due and budget.get("answered_at_limit"):
+            return None          # the answering part itself stopped (a model service fault): the person decides
         cap = budget.get("auto_continue", AUTO_CONTINUE_PARTS)
-        if cap is not None and used >= int(cap):
+        if not due and cap is not None and used >= int(cap):
             return None
         done = self._checklist_done(mission_id)
         if used >= 1 and done <= int(budget.get("auto_progress", -1)):
@@ -844,7 +865,11 @@ class MissionService:
         budget["auto_continued"] = used + 1
         budget["segment"] = int(budget.get("segment", 0)) + 1
         self._top_up(mission_id, budget)
-        budget["finish_now"] = False
+        budget["finish_now"] = due
+        if due:
+            budget["answered_at_limit"] = True
+            self.store.append_event(mission_id, "mission.answer_at_limit", {"limit_s": limit,
+                                                                            "worked_s": budget.get("worked_s")})
         self._store_budget(mission_id, budget)
         self.store.append_event(mission_id, "mission.auto_continue", {"part": budget["segment"] + 1,
                                                                       "automatic_parts_used": used + 1})
@@ -986,6 +1011,8 @@ class MissionService:
         budget["segment"] = int(budget.get("segment", 0)) + 1
         self._top_up(mission_id, budget)
         budget["finish_now"] = False
+        budget["worked_s"] = 0             # the person asked for more work: the time limit starts again
+        budget.pop("answered_at_limit", None)
         self._store_budget(mission_id, budget)
         self.store.clear_cancel(mission_id)
         self.start(mission_id)

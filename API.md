@@ -168,7 +168,7 @@ A turn is a mission. Fields:
 
 `after_step=<idx>` returns only the steps with a larger index; without it every step is returned. An unknown id returns `404`.
 
-Reason codes: `blocked_by_check` (a required check did not pass), `unverified_figures` (figures not traced to a tool result), `stalled` (the same step kept repeating), `answered_now` (you asked for the answer now), `budget_spent` (a checkpoint), `not_settled`, `impossible`, `failed`, `outcome_unknown`, `cancelled`. A `met` or `completed` turn has no reasons.
+Reason codes: `blocked_by_check` (a required check did not pass), `unverified_figures` (figures not traced to a tool result), `stalled` (the same step kept repeating), `answered_now` (you asked for the answer now), `answered_at_limit` (the run worked for its time limit), `budget_spent` (a checkpoint), `not_settled`, `impossible`, `failed`, `outcome_unknown`, `cancelled`. A `met` or `completed` turn has no reasons.
 
 `partial` means the run finished with a best answer that was not verified as met. The turn's `status` and the answer's `status` are both `partial`, and `answer` holds the text, labelled as partial. It is a final status, not a failure: the answer and every step are kept, and the person can ask again with more detail. A `partial` turn happens when:
 
@@ -176,6 +176,7 @@ Reason codes: `blocked_by_check` (a required check did not pass), `unverified_fi
 - a figure in the answer could not be traced to a tool result, including a met answer that fails this trace (reason `unverified_figures`, with `figures`);
 - the planner kept repeating the same step, and the answer was written from the findings made before that (reason `stalled`);
 - the person asked for the answer now, with `answer-now` (reason `answered_now`);
+- the run worked for 90 minutes (waiting for an answer from you does not count), so the answer was written from what it had (reason `answered_at_limit`);
 - the answer was otherwise not settled (reason `not_settled`).
 
 A `partial` turn can carry more than one reason. Its `stalled` reason comes only from a partial answer whose reason says the analysis kept repeating the same step; a turn that stalled with no answer to write has status `stalled` instead.
@@ -197,6 +198,9 @@ Resume returns `404` for an unknown id and `503` when no planner is configured. 
 ### Continue or answer now at a checkpoint
 
 A part of the work ends at a checkpoint when its time or tool-call allowance is spent. Nothing is lost: every step is kept.
+A turn also has 90 minutes of working time in all: at that point it writes a partial answer by itself and starts no further
+sub-agents. Ask a follow-up turn in the same notebook to carry the work on. Pressing continue at an earlier checkpoint
+starts the 90 minutes again.
 
 ```bash
 curl -s -X POST localhost:8010/api/missions/$TURN/continue       # 202: next part with a fresh allowance

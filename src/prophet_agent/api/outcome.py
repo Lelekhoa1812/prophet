@@ -47,6 +47,7 @@ NEXT_STEP = {
     "unverified_figures": "Check the listed figures against the results. Ask again so they are worked out from the files.",
     "stalled": "Add detail to the request (the column to forecast, the time range, or what the numbers mean) and try again.",
     "answered_now": "Continue the work if the missing parts matter to you.",
+    "answered_at_limit": "Ask a follow-up in this notebook to carry the work on.",
     "budget_spent": "Continue to let Prophet keep going, or answer now with what it has found.",
     "not_settled": "Read the answer as partial. Ask again with more detail to close the gap.",
     "impossible": "Add more history or more detail, or change what you are asking for.",
@@ -60,6 +61,7 @@ USER_REASON = {
     "unverified_figures": "Some figures in the answer could not be traced to the analysis results. They are listed below.",
     "stalled": "Prophet kept repeating the same step, so it stopped with what it had found.",
     "answered_now": "You asked for the answer now, so it was written from the evidence found so far.",
+    "answered_at_limit": "This run reached its working time limit, so it was written from the evidence found so far.",
     "budget_spent": "This part of the work used up its allowance. Every step so far is kept.",
     "not_settled": "The checks did not all settle, so the answer says what was established and what was not.",
     "impossible": "The data or the request does not support a reliable forecast.",
@@ -99,7 +101,9 @@ def _partial_reasons(answer: dict, budget: dict) -> list[dict]:
     reason_text = answer.get("reason") if isinstance(answer.get("reason"), str) else ""
     if STALL_MARK in reason_text:
         out.append(_reason("stalled"))
-    if budget.get("finish_now"):
+    if budget.get("answered_at_limit"):
+        out.append(_reason("answered_at_limit"))
+    elif budget.get("finish_now"):
         out.append(_reason("answered_now"))
     if not out:
         out.append(_reason("not_settled"))
