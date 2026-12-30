@@ -26,7 +26,8 @@ RUN_ID = re.compile(r"^[0-9a-f]{32}$")
 # canonical() writes JSON without spaces, json.dumps with them; accept both.
 _RUN_REF = re.compile(r'"run_id"\s*:\s*"([0-9a-f]{32})"')
 
-_HEX_RUN = re.compile(r"[0-9a-f]{32,}")
+# Every hex digit to "h" and every other byte to a space, so a long run of hex is found by a plain byte search.
+_HEX_MASK = bytes(ord("h") if chr(i) in "0123456789abcdef" else ord(" ") for i in range(256))
 
 # (table, column) pairs of the ledger that can name a run folder, all keyed by mission_id.
 _MISSION_LEDGER = (("tool_calls", "result_json"), ("steps", "output_json"), ("events", "payload_json"))
@@ -59,6 +60,17 @@ def ledger_reader(path: str | Path):
         conn.close()
 
 
+def _hex_runs(raw: bytes):
+    """The runs of 32 or more hex digits in this text. A regular expression took seven seconds over 170 MB; this is C speed."""
+    mask = raw.translate(_HEX_MASK)
+    start = mask.find(b"h" * 32)
+    while start != -1:
+        end = mask.find(b" ", start)
+        end = len(mask) if end == -1 else end
+        yield raw[start:end]
+        start = mask.find(b"h" * 32, end)
+
+
 def runs_still_named(c, run_ids: Iterable[str]) -> set[str]:
     """The run ids among these that something still in the ledger names. Call after the owner's rows are deleted and
     committed, on a ledger_reader: the search reads the whole ledger.
@@ -66,16 +78,16 @@ def runs_still_named(c, run_ids: Iterable[str]) -> set[str]:
     A fork shares run folders with the turns it was copied from, so deleting one side must leave a folder the other still
     uses. Each column is read once, whatever the number of ids. One search per id held the write lock for minutes on a
     1.6 GB ledger (30 December 2026)."""
-    wanted = {r for r in run_ids if RUN_ID.match(r)}
-    kept: set[str] = set()
+    wanted = {r.encode() for r in run_ids if RUN_ID.match(r)}
+    kept: set[bytes] = set()
     for table, column in (*_MISSION_LEDGER, ("sources", "run_id"), ("derived_versions", "lineage_json")):
         if len(kept) == len(wanted):
             break
-        for (text,) in c.execute(f"SELECT {column} FROM {table}"):
-            for hexes in _HEX_RUN.findall(text or ""):
+        for (raw,) in c.execute(f"SELECT CAST({column} AS BLOB) FROM {table}"):
+            for hexes in _hex_runs(raw or b""):
                 # An id can sit inside a longer run of hex digits, so every 32-character window counts.
                 kept.update(w for i in range(len(hexes) - 31) if (w := hexes[i:i + 32]) in wanted)
-    return kept
+    return {r.decode() for r in kept}
 
 
 def unreferenced_datasets(c, dataset_ids: Iterable[str]) -> list[str]:

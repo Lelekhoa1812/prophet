@@ -6,6 +6,7 @@ result and event for each run folder), and three runs that were working at the t
 from __future__ import annotations
 
 import sqlite3
+import time
 import uuid
 
 import pytest
@@ -115,3 +116,28 @@ def test_an_id_named_only_in_a_path_is_still_kept(service):
     service.store.append_event(turn, "tool.result", {"path": f"runs/{rid}/out/table.csv"})
 
     assert cleanup.runs_still_named(service.store.conn, [rid]) == {rid}
+
+
+def test_an_id_inside_a_longer_run_of_hex_and_beside_other_text_is_kept(service):
+    nid = service.notebooks.create("A")["id"]
+    first, last, inside, absent = (uuid.uuid4().hex for _ in range(4))
+    turn = _turn(service, nid, [])
+    service.store.append_event(turn, "tool.result", {"a": f"{first}abc123", "b": f"é—{'f' * 40}{inside}{'0' * 7}"})
+    service.store.append_event(turn, "tool.result", {"c": f"0123456789{last}"})
+
+    assert cleanup.runs_still_named(service.store.conn, [first, last, inside, absent]) == {first, last, inside}
+
+
+def test_the_search_stays_quick_on_a_large_ledger(service):
+    """Live, 30 December 2026: a delete spent 22 to 25 seconds here on about 200 MB of stored results."""
+    nid = service.notebooks.create("A")["id"]
+    turn = _turn(service, nid, [])
+    filler = ("The forecast range was wide and no series was found for this region. " * 15000)     # about 1 MB of text
+    for _ in range(60):
+        service.store.append_event(turn, "tool.result", {"text": filler})
+    service.store.append_event(turn, "tool.result", {"run_id": (rid := uuid.uuid4().hex)})
+
+    started = time.perf_counter()
+    assert cleanup.runs_still_named(service.store.conn, [rid, uuid.uuid4().hex]) == {rid}
+
+    assert time.perf_counter() - started < 1.0
