@@ -60,10 +60,11 @@ deployment, moving the 15 % TimesFM bar, fast mode.
 | A partial answer named its failed check only as "a required check did not pass" | fixed for every blocking check, `test_every_blocking_check_has_plain_words.py` |
 | Three download calls models phrase slightly wrong; writer and final check told which forecast tools completed | done, pushed |
 | One notebook delete held the ledger's write lock for minutes: three of five research runs failed and panel rounds returned nothing | fixed, `notebooks/test_delete_does_not_block_the_ledger.py`; a locked run is now resumable; pushed |
-| Re-run gold and S&P 500; harder research missions | gold and S&P 500 done on the 120B; macro (`e7c23dce…`) and economic (`522678d5…`) answered partial at 134 to 148 minutes of wall time; micro, political and social failed on the lock and are re-running |
+| Re-run gold and S&P 500; harder research missions | gold and S&P 500 done on the 120B; macro (`e7c23dce…`) and economic (`522678d5…`) answered partial at 134 to 148 minutes of wall time; micro, political and social failed on the lock and were run again: retail and migration answered partial (142 and 127 minutes); the oil run was stopped by this work at 150 minutes with no answer. All three started before the limit fix |
 | A sub-agent's four-month average reported as TimesFM's forecast (AUD/USD run) | fixed by stating TimesFM's values, `test_completed_forecast_tools_are_stated.py` |
 | Lower baseline score over two windows made a run partial, and the reader was told no comparison ran | fixed, `test_baseline_gate.py` |
 | A delete still spent 22 to 25 seconds searching for run folders a fork uses (the panel loop gives a delete 30) | fixed: a byte search, 22.4 s to 1.2 s with the same 200 ids on the live ledger |
+| Real TimesFM 3 tests (`pytest -m timesfm`) after the TimesFM tool changes | 4 passed on 31 December |
 
 ## Live checks and one disturbance (30 December, night)
 
