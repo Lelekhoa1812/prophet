@@ -49,8 +49,7 @@ deployment, moving the 15 % TimesFM bar, fast mode.
 | Blend answer presented members as producing a shifted centre | fixed, `test_blend_shift_is_stated.py` |
 | Own file named as a series origin was refused with no fix, leaving a panel unfinished | fixed, `tools/test_origin_error_states_the_fix.py` |
 | Panel band shown as "not recorded" for raw and pooled bands; doubled caption | fixed, `test_panel_series_provenance.py`, web tests |
-| Browser checks: home toggle, Stop note, panel series picker | passed |
-| Browser check: live draft label | open, waiting for a run to draft |
+| Browser checks: home toggle, Stop note, panel series picker, live draft label | passed |
 | 550B answers again (30 December); chain unchanged, it is already first | test runs on the four goals in progress |
 | Re-run gold and S&P 500; harder research missions | gold and S&P 500 done on the 120B; the other five to re-run |
 | Chain order | owner asked for a 550B retest first; ask again with its results |
