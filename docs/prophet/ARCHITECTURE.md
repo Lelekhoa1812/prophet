@@ -373,7 +373,7 @@ Decisions from the delivery loop of 29 and 30 December. The check and test names
 | Resume clears a Stop that was asked for and never carried out, and restores it if the run does not resume | A process that died after Stop made Resume end the mission at once | Require a second Stop | |
 | `agg` can be passed to `panel()`, and its errors name the entity | A panel with two rows on one date had no way to choose a method | | |
 | Order-style playbook and tool text is advice; fact checks still block | Continues section 13 | | |
-| Corpus expectations keep the reviewed missions; `--update` output for unreviewed missions is not committed | 345 verdicts were identical under check set `62b2cac1a57a`; adding 1,110 unreviewed ones would about triple the gate | Commit all 1,455 | |
+| Corpus expectations keep the reviewed missions; `--update` output for unreviewed missions is not committed | 345 verdicts were identical under check sets `62b2cac1a57a` and `a0ff01d074dc`; adding 1,110 unreviewed ones would about triple the gate | Commit all 1,455 | |
 
 Tests: `tests/prophet_agent/sandbox/test_repeated_dates_need_a_method.py`,
 `sandbox/test_audit_20261230_data_correctness.py`, `tools/test_error_scale_note.py`,
