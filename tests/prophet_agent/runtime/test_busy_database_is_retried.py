@@ -11,6 +11,7 @@ import time
 
 import pytest
 
+from prophet_agent.runtime.runner import Runtime
 from prophet_agent.runtime.store import Store
 
 
@@ -58,3 +59,26 @@ def test_a_lock_that_never_lifts_still_raises_and_leaves_the_store_usable(store,
     t.join()
     store.set_status(mid, "completed")            # the in-process lock was released
     assert store.mission(mid)["status"] == "completed"
+
+
+def test_a_run_stopped_by_a_locked_database_can_be_resumed_not_failed(store, monkeypatch):
+    mid = store.create_mission("goal", {"max_seconds": 60})
+
+    def program(ctx):
+        raise sqlite3.OperationalError("database is locked")
+
+    result = Runtime(store).run(mid, program)
+
+    assert result["status"] == "interrupted"
+    assert store.mission(mid)["status"] == "interrupted"
+    again = Runtime(store).run(mid, lambda ctx: {"ok": True})
+    assert again["status"] == "completed"
+
+
+def test_another_database_error_still_fails_the_run(store):
+    mid = store.create_mission("goal", {"max_seconds": 60})
+
+    def program(ctx):
+        raise sqlite3.OperationalError("no such column: x")
+
+    assert Runtime(store).run(mid, program)["status"] == "failed"

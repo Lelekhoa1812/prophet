@@ -286,6 +286,11 @@ BUSY_RETRIES = 5
 BUSY_PAUSE_S = 0.5
 
 
+def is_busy(err: BaseException) -> bool:
+    """Whether this error says another connection holds the database, which passes, rather than a fault in the request."""
+    return isinstance(err, sqlite3.OperationalError) and any(w in str(err).lower() for w in ("locked", "busy"))
+
+
 def _begin(conn: sqlite3.Connection) -> None:
     """Start a write transaction, waiting out a database another process holds. Nothing has run yet, so a retry is safe."""
     for attempt in range(1, BUSY_RETRIES + 1):
@@ -293,7 +298,7 @@ def _begin(conn: sqlite3.Connection) -> None:
             conn.execute("BEGIN IMMEDIATE")
             return
         except sqlite3.OperationalError as err:
-            if attempt == BUSY_RETRIES or not any(w in str(err).lower() for w in ("locked", "busy")):
+            if attempt == BUSY_RETRIES or not is_busy(err):
                 raise
             time.sleep(BUSY_PAUSE_S * attempt)
 

@@ -28,7 +28,7 @@ import numpy as np
 
 from prophet_agent.nim.errors import TOOL_ERROR_CHARS, redact
 
-from .store import LeaseBound, LeaseHeld, LeaseLost, OutcomeUnknown, Store, idem_key
+from .store import LeaseBound, LeaseHeld, LeaseLost, OutcomeUnknown, Store, idem_key, is_busy
 
 
 class Paused(Exception):
@@ -437,6 +437,13 @@ class Runtime:
                         "reason": f"this part of the work reached its {exc.which} allowance"}
             except Exception as exc:
                 msg = redact(f"{type(exc).__name__}: {exc}")
+                if is_busy(exc):
+                    # Another process held the ledger past every retry. The stored steps are sound, so the run can be
+                    # resumed. Live, 30 December 2026: three working runs ended "failed" behind one long delete.
+                    self.store.set_status(mission_id, "interrupted")
+                    self.store.append_event(mission_id, "service.error", {"error": msg})
+                    self.store.release_lease(mission_id, self.owner)
+                    return {"status": "interrupted", "error": msg}
                 self.store.set_status(mission_id, "failed")
                 self.store.append_event(mission_id, "mission.failed", {"error": msg})
                 self.store.release_lease(mission_id, self.owner)

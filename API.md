@@ -187,7 +187,7 @@ A good poll loop waits 2 seconds between calls and stops on any final status. La
 
 ### Resume an interrupted turn
 
-A restart can leave a turn `interrupted`. Resume reads the finished steps back and continues; it does not repeat them.
+A restart, or another process holding the database past every retry, can leave a turn `interrupted`. Resume reads the finished steps back and continues; it does not repeat them.
 
 ```bash
 curl -s -X POST localhost:8010/api/missions/$TURN/resume       # 202: continue from the ledger
