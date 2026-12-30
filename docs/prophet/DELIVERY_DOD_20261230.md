@@ -63,6 +63,19 @@ deployment, moving the 15 % TimesFM bar, fast mode.
 | Re-run gold and S&P 500; harder research missions | gold and S&P 500 done on the 120B; macro (`e7c23dce…`) and economic (`522678d5…`) answered partial at 134 to 148 minutes of wall time; micro, political and social failed on the lock and are re-running |
 | A sub-agent's four-month average reported as TimesFM's forecast (AUD/USD run) | fixed by stating TimesFM's values, `test_completed_forecast_tools_are_stated.py` |
 | Lower baseline score over two windows made a run partial, and the reader was told no comparison ran | fixed, `test_baseline_gate.py` |
+| A delete still spent 22 to 25 seconds searching for run folders a fork uses (the panel loop gives a delete 30) | fixed: a byte search, 22.4 s to 1.2 s with the same 200 ids on the live ledger |
+
+## Live checks and one disturbance (30 December, night)
+
+- The limit, shortened to 4 minutes on a test server: a notebook question answered partially with `answered_at_limit`
+  after 6.3 minutes of working time (the part in progress finishes first).
+- The exemption: the four missions of the panel round that started 23:45 carry no time limit.
+- Test runs deleted with the owner's approval: 54 notebooks, 3 quick forecasts and one probe notebook.
+- Disturbance caused by this work: while the 54 notebooks were being deleted (22:57 to 23:23, with the gate running on
+  the same Mac), the panel round stalled. No mission wrote anything for 5.5 minutes from 23:07, their leases lapsed,
+  the test server sharing the ledger marked EPL, GOLD and AURATE interrupted, and the round recorded them as timed out.
+  The next round started normally. The mechanism is not proven: a delete held the write lock for 1 to 2 seconds when
+  replayed on a copy, and the deleted rows cannot be replayed. Delete many notebooks only between panel rounds.
 
 ## Research answer faults seen and not fixed
 
