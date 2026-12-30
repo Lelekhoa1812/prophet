@@ -5,7 +5,8 @@ Motivation: deleting something in the app should delete what it owns. Sandbox ru
 outputs of every run, and dataset folders keep the uploaded file. Left behind, they are still downloadable and take up
 disk, and they outlive the thing the person deleted.
 Logic: callers delete the database rows inside their own transaction, while they still know which run ids and dataset
-ids belonged to the item. They then call the helpers here after the commit, so a failed delete never removes files.
+ids belonged to the item. After the commit they search for run folders something else still names (without the write
+lock) and remove the rest, so a failed delete never removes files.
 A dataset is removed only when no remaining source or mission still names it. Run ids are read from the stored ledger
 JSON, so the lookup needs no new bookkeeping for runs created by mission tools.
 """
@@ -13,6 +14,8 @@ from __future__ import annotations
 
 import re
 import shutil
+import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterable
 
@@ -22,6 +25,8 @@ from prophet_agent.sandbox.runner import SANDBOX_ROOT
 RUN_ID = re.compile(r"^[0-9a-f]{32}$")
 # canonical() writes JSON without spaces, json.dumps with them; accept both.
 _RUN_REF = re.compile(r'"run_id"\s*:\s*"([0-9a-f]{32})"')
+
+_HEX_RUN = re.compile(r"[0-9a-f]{32,}")
 
 # (table, column) pairs of the ledger that can name a run folder, all keyed by mission_id.
 _MISSION_LEDGER = (("tool_calls", "result_json"), ("steps", "output_json"), ("events", "payload_json"))
@@ -44,21 +49,32 @@ def mission_run_ids(c, mission_ids: Iterable[str]) -> set[str]:
     return found
 
 
+@contextmanager
+def ledger_reader(path: str | Path):
+    """A read-only connection of its own, for a long search that must not hold the ledger's write lock or the shared connection."""
+    conn = sqlite3.connect(f"{Path(path).resolve().as_uri()}?mode=ro", uri=True, timeout=10.0)
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
 def runs_still_named(c, run_ids: Iterable[str]) -> set[str]:
-    """The run ids among these that some mission still in the ledger names. Call after the owner's rows are deleted.
+    """The run ids among these that something still in the ledger names. Call after the owner's rows are deleted and
+    committed, on a ledger_reader: the search reads the whole ledger.
 
     A fork shares run folders with the turns it was copied from, so deleting one side must leave a folder the other still
-    uses. Each ledger column is searched once for each id."""
+    uses. Each column is read once, whatever the number of ids. One search per id held the write lock for minutes on a
+    1.6 GB ledger (30 December 2026)."""
+    wanted = {r for r in run_ids if RUN_ID.match(r)}
     kept: set[str] = set()
-    for rid in dict.fromkeys(r for r in run_ids if RUN_ID.match(r)):
-        for table, column in _MISSION_LEDGER:
-            if c.execute(f"SELECT 1 FROM {table} WHERE {column} LIKE ? LIMIT 1", (f"%{rid}%",)).fetchone():
-                kept.add(rid)
-                break
-        else:
-            if c.execute("SELECT 1 FROM sources WHERE run_id=? LIMIT 1", (rid,)).fetchone() or \
-               c.execute("SELECT 1 FROM derived_versions WHERE lineage_json LIKE ? LIMIT 1", (f"%{rid}%",)).fetchone():
-                kept.add(rid)
+    for table, column in (*_MISSION_LEDGER, ("sources", "run_id"), ("derived_versions", "lineage_json")):
+        if len(kept) == len(wanted):
+            break
+        for (text,) in c.execute(f"SELECT {column} FROM {table}"):
+            for hexes in _HEX_RUN.findall(text or ""):
+                # An id can sit inside a longer run of hex digits, so every 32-character window counts.
+                kept.update(w for i in range(len(hexes) - 31) if (w := hexes[i:i + 32]) in wanted)
     return kept
 
 

@@ -27,7 +27,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from prophet_agent.cleanup import mission_run_ids, remove_datasets, remove_runs, run_ids_in, runs_still_named, unreferenced_datasets
+from prophet_agent.cleanup import ledger_reader, mission_run_ids, remove_datasets, remove_runs, run_ids_in, runs_still_named, unreferenced_datasets
 from prophet_agent.datasets import DatasetStore, MAX_BYTES
 from prophet_agent.mentions import plain
 from prophet_agent.runtime.store import ACTIVE, Store, purge_missions
@@ -185,9 +185,10 @@ class Notebooks:
             c.execute("DELETE FROM sources WHERE notebook_id=?", (nid,))
             c.execute("DELETE FROM notebooks WHERE id=?", (nid,))
             orphans = unreferenced_datasets(c, dataset_ids)
-            # A forked notebook shares run folders with the one it came from: keep any that a remaining turn still names.
-            run_ids -= runs_still_named(c, run_ids)
         # Files go after the commit, so a failed delete removes nothing from disk.
+        # A forked notebook shares run folders with the one it came from: keep any that a remaining turn still names.
+        with ledger_reader(self.store.path) as read:
+            run_ids -= runs_still_named(read, run_ids)
         remove_runs(run_ids)
         shutil.rmtree(self.root / nid, ignore_errors=True)
         remove_datasets(self.datasets.root, orphans)

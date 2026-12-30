@@ -20,7 +20,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable
 
-from prophet_agent.cleanup import mission_run_ids, remove_datasets, remove_runs, runs_still_named, unreferenced_datasets
+from prophet_agent.cleanup import ledger_reader, mission_run_ids, remove_datasets, remove_runs, runs_still_named, unreferenced_datasets
 from prophet_agent.datasets import DatasetStore
 from prophet_agent import mentions
 from prophet_agent.checkpoints import Checkpoints
@@ -385,8 +385,9 @@ class MissionService:
                 purge_missions(c, purge_ids)
                 dataset_ids.extend(child_datasets)
                 orphans = unreferenced_datasets(c, dataset_ids)
-                run_ids -= runs_still_named(c, run_ids)   # a fork may still use a run folder this forecast made
         # Files go after the commit: the run folder (outputs, copies of inputs) and any attached file nothing else uses.
+        with ledger_reader(self.store.path) as read:
+            run_ids -= runs_still_named(read, run_ids)   # a fork may still use a run folder this forecast made
         remove_runs(run_ids)
         remove_datasets(self.datasets.root, orphans)
         with self._lock:
