@@ -2317,7 +2317,35 @@ def _completed_forecast_tools(ctx: Ctx | None) -> str:
     if not ran:
         return ""
     return (f"Forecast tools that completed in this mission, sub-agents included (from the run ledger): {', '.join(ran)}. "
-            "A sub-agent saying a tool is unavailable speaks of its own tool list only.")
+            "A sub-agent saying a tool is unavailable speaks of its own tool list only." + _timesfm_values(store, ctx.mission_id))
+
+
+TIMESFM_SHOWN = 6          # distinct TimesFM forecasts stated to the final check and the writer, newest first
+
+
+def _timesfm_values(store, mission_id: str) -> str:
+    """What TimesFM itself returned, from the ledger, so a cell's own numbers cannot pass as its forecast; "" when unknown.
+
+    Motivation (AUD/USD run, 2026-12-30): a sub-agent's cell replaced TimesFM's centre with a four-month average, kept its
+    range, saved the file as timesfm_forecast.json, and the answer gave 0.679 as TimesFM's forecast (it had returned 0.651)."""
+    lines: dict[str, None] = {}
+    for result in reversed(store.tool_results(mission_id, "timesfm_forecast")):
+        if not isinstance(result, dict):
+            continue
+        for name, r in (result.get("series") or {"": result}).items():
+            point = r.get("point") if isinstance(r, dict) else None
+            if not isinstance(point, list) or not point:
+                continue
+            dates = r.get("point_dates") or r.get("future_dates") or []
+            def at(i: int) -> str:
+                return f"{point[i]} ({dates[i]})" if len(dates) == len(point) else f"{point[i]}"
+            last = (r.get("last_observed") or {}).get("value")
+            lines[(f"{name}: " if name else "") + f"{at(0)} to {at(-1)}"
+                  + (f", after a last observed {last}" if last is not None else "")] = None
+    if not lines:
+        return ""
+    return (" TimesFM returned: " + "; ".join(list(lines)[:TIMESFM_SHOWN]) + ". A different number is not TimesFM's forecast: "
+            "it is a simple rule, a combination or a cell's own calculation, and is named as that.")
 
 
 OUTSIDE_SOURCES = 8        # web sources shown to the composer
