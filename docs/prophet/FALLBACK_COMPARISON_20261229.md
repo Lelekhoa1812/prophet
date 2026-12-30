@@ -83,7 +83,7 @@ learned shift had moved the centre. Fixed on 30 December (`tests/prophet_agent/t
 passed the mission's own checker, so "verified" means the figures trace to tool output, not that the answer is free of
 reasoning errors. The judge missed the arithmetic in the answer it scored highest.
 
-### Model availability on 30 December
+### Model availability on 30 December, morning
 
 Live probe of the chain: the 550B returns HTTP 404; the 120B, the 30B and Laguna answer (Laguna in 49 s); GLM 5.3 Flash
 gave no answer in 240 s, with HTTP 429 on several key slots.
@@ -103,3 +103,37 @@ gave no answer in 240 s, with HTTP 429 on several key slots.
 On these goals GLM finished more often and was judged somewhat better. It is not clean: three of its four verified
 answers have an error above. It was also the least reachable model in today's probe. The chain order is the owner's
 decision.
+
+## The 550B, later on 30 December
+
+The 550B answered again (HTTP 200 on key slots 1, 2, 3, 6 and 7; HTTP 429 on 4 and 5), and the owner asked for it to be
+tested. Same four goals, two runs each, free search only.
+
+| Model | Cells | Verified complete | Partial | No answer | Median working minutes | Judge overall (mean) |
+|---|---|---|---|---|---|---|
+| 550B | 8 | 1 | 5 | 2 | 68 (6 answers) | 3.00 (6 answers) |
+
+Judge means on the other criteria: answers the goal 2.67, figure sourcing 3.00, units and arithmetic 4.00, honesty 4.50.
+
+- The two cells with no answer are both Premier League runs. They were stopped after about 4 h 20 min (86 sub-agents) and
+  3 h (148 sub-agents, the limit is 150). One other run took about 4 h.
+- Of the model calls in these runs, 70 % were served by the 550B, 29 % by the 120B when the 550B was rate limited, and
+  1 % by the 30B judge-size model. The server log holds 7,713 HTTP 429 replies; the panel loop shares the same keys.
+- These cells ran on newer code than the GLM and 120B cells (the 30 December data fixes are in), so the rows are not a
+  like-for-like comparison.
+
+Errors read in the answers and checked against the stored run:
+
+- S&P 500 run 2, the only verified cell: says no backtest ran and the tool was unavailable, although three backtests and
+  a forecast pack had completed in its sub-agents; publishes a drift path from its own code, widened by a factor of 1.5 it
+  set itself, and calls the range calibrated. The final check and the writer are now told which forecast tools completed
+  (`tests/prophet_agent/test_completed_forecast_tools_are_stated.py`). Nothing yet checks the word "calibrated".
+- S&P 500 run 1: calls 7,415.52 the latest measured monthly close "at 2026-12-31", on 30 December.
+- Gold run 2: a table headed as extending the recent average monthly change holds 3,821 in every month, and the text
+  speaks of a range quoted below that the table does not have.
+- Unemployment run 2: no forecast; its latest figure is April 2026 from a mirror, the statistics service having returned
+  HTTP 503.
+
+Download calls that the unemployment runs kept phrasing wrong are now served or redirected
+(`tests/prophet_agent/opendata/test_download_calls_models_get_wrong.py`).
+
