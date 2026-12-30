@@ -1395,8 +1395,8 @@ def _baseline_unavailable(rec: dict, args: dict, obs: list) -> dict | None:
 def _baseline_gate(delivered: dict, backtests: list) -> dict:
     """The baseline check for the forecast that stands (audit 2026-11-22, item 4). A backtest counts only if it ran at the
     delivered horizon or longer, so a 14-day check does not vouch for a 60-day forecast. When the centre is TimesFM's own
-    line and a simple rule beat it in such a backtest, the gate blocks it; a centre switch (forecast_report centre=rule)
-    is the repair."""
+    line and such a backtest finds a simple rule clearly better, the gate blocks it; a centre switch (forecast_report
+    centre=rule) is the repair. A lower score the backtest does not separate is a note."""
     fh = _delivered_horizon(delivered)
     covering = [b for b in backtests if _is_int(b.get("horizon")) and (not _is_int(fh) or b["horizon"] >= fh)]
     if covering:
@@ -1419,6 +1419,11 @@ def _baseline_gate(delivered: dict, backtests: list) -> dict:
         tm = _finite(tmodel.get("mase")) if isinstance(tmodel, dict) else None
         bm = _finite(bmodel.get("mase")) if isinstance(bmodel, dict) else None
         if on_timesfm and tm is not None and bm is not None and tm > bm and not _flagged(b):
+            # Owner, 2026-12-30: a lower score blocks only when the backtest's own paired test calls the rule better.
+            if b.get("verdict", "baseline_better") != "baseline_better":
+                return _check("baseline_compared", False,
+                              f"{best} scored lower than TimesFM (MASE {bm:.3f} against {tm:.3f}), but the backtest does not "
+                              "separate the two over its windows; state both scores", "note")
             return _check("baseline_compared", False,
                           f"the forecast keeps TimesFM's centre line, but the backtest found {best} more accurate "
                           f"(MASE {bm:.3f} against {tm:.3f}); switch the centre to that rule")
