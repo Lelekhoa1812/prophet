@@ -31,7 +31,11 @@ deployment, moving the 15 % TimesFM bar, fast mode.
 - No hosted CI. The gate stays local.
 - Responses stay as they are apart from compression; a transformed-scale error gets a note; two values on one date
   need a method.
-- Model order: check the 550B again before deciding (it answered again on 30 December).
+- Model order: check the 550B again before deciding (it answered again on 30 December). After its eight runs: keep the
+  order (550B, then 120B, then GLM).
+- A run answers after 90 minutes of working time with a partial answer.
+- A cell's numbers presented as TimesFM's: state TimesFM's returned values to the writer and final check; no block.
+- The baseline check blocks only when the backtest says the simple rule is clearly better.
 
 ## TODO log
 
@@ -50,6 +54,23 @@ deployment, moving the 15 % TimesFM bar, fast mode.
 | Own file named as a series origin was refused with no fix, leaving a panel unfinished | fixed, `tools/test_origin_error_states_the_fix.py` |
 | Panel band shown as "not recorded" for raw and pooled bands; doubled caption | fixed, `test_panel_series_provenance.py`, web tests |
 | Browser checks: home toggle, Stop note, panel series picker, live draft label | passed |
-| 550B answers again (30 December); chain unchanged, it is already first | test runs on the four goals in progress |
-| Re-run gold and S&P 500; harder research missions | gold and S&P 500 done on the 120B; the other five to re-run |
-| Chain order | owner asked for a 550B retest first; ask again with its results |
+| 550B answers again (30 December); eight runs on the four goals | done, `FALLBACK_COMPARISON_20261229.md` |
+| Chain order | kept (owner, after the 550B results) |
+| 90-minute answer limit | done, `api/test_answer_at_the_time_limit.py`, pushed |
+| Three download calls models phrase slightly wrong; writer and final check told which forecast tools completed | done, pushed |
+| One notebook delete held the ledger's write lock for minutes: three of five research runs failed and panel rounds returned nothing | fixed, `notebooks/test_delete_does_not_block_the_ledger.py`; a locked run is now resumable; pushed |
+| Re-run gold and S&P 500; harder research missions | gold and S&P 500 done on the 120B; macro (`e7c23dce…`) and economic (`522678d5…`) answered partial at 134 to 148 minutes of wall time; micro, political and social failed on the lock and are re-running |
+| A sub-agent's four-month average reported as TimesFM's forecast (AUD/USD run) | fixed by stating TimesFM's values, `test_completed_forecast_tools_are_stated.py` |
+| Lower baseline score over two windows made a run partial, and the reader was told no comparison ran | fixed, `test_baseline_gate.py` |
+
+## Research answer faults seen and not fixed
+
+Checked against the run records (a Haiku agent listed them; the first two were confirmed by hand). No current check
+catches these: they are claims the model wrote, not numbers the harness can trace.
+
+- AUD/USD: every Granger test raised an error in the sandbox, yet the answer says which signals are "significant".
+- Inflation: "cash rate held at 4.35%" beside the Reserve Bank table it cites, which assumes 4.7% for December 2026;
+  sources in the run give both 4.35% and 4.85%.
+- AUD/USD: iron ore is called the strongest leading signal with no overlapping data for it, and the dollar index is
+  called unusable although it has the strongest correlation in the run; seven band values differ by 0.001 to 0.002.
+- Inflation: the rent weight, rebate amount and rent growth are not supported by, or contradict, what was fetched.
