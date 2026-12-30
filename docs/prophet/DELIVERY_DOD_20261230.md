@@ -65,6 +65,7 @@ deployment, moving the 15 % TimesFM bar, fast mode.
 | Lower baseline score over two windows made a run partial, and the reader was told no comparison ran | fixed, `test_baseline_gate.py` |
 | A delete still spent 22 to 25 seconds searching for run folders a fork uses (the panel loop gives a delete 30) | fixed: a byte search, 22.4 s to 1.2 s with the same 200 ids on the live ledger |
 | Real TimesFM 3 tests (`pytest -m timesfm`) after the TimesFM tool changes | 4 passed on 31 December |
+| Significance claimed after every test raised inside its cell (AUD/USD run) | the writer and final check are told which calculations reported errors, caught ones first, non-blocking (owner, 31 December), `test_cell_errors_are_stated.py`. This covers that fault only; the other research answer faults below stay |
 
 ## Live checks and one disturbance (30 December, night)
 

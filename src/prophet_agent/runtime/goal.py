@@ -2247,7 +2247,7 @@ def _judge_finish(ctx: Ctx, brain: Any, goal: str, judged: list[dict], memo: Mem
     printed. The checker re-computes the arithmetic and reads the cited claims against the evidence (runtime/claim_check.py).
     Its findings are advice for the judge and never a verdict. Called inside the evaluator's own stored step, so a replay
     returns the stored verdict and the checker is not asked again."""
-    ran = "" if depth else _completed_forecast_tools(ctx)
+    ran = "" if depth else _ledger_facts(ctx)
     if ran:
         judge_context = ran + ("\n\n" + judge_context if judge_context else "")
     if answer and claim_check.enabled():
@@ -2348,6 +2348,52 @@ def _timesfm_values(store, mission_id: str) -> str:
             "it is a simple rule, a combination or a cell's own calculation, and is named as that.")
 
 
+CELL_ERRORS_SHOWN = 8     # distinct errors stated to the final check and the writer, newest cell first
+CELL_ERROR_CHARS = 160
+# An exception name followed by its message, the word ERROR, or "failed:". Error measures ("Standard error: 0.4") match none.
+_CELL_ERROR = re.compile(r"\bERROR\b|\b\w+(?:Error|Exception)\b\s*[:(]|(?i:\bfailed\s*:)")
+
+
+def _cell_errors(ctx: Ctx | None) -> str:
+    """The errors this mission's calculations reported, crashed cells and caught errors alike; "" when none did.
+
+    Motivation (AUD/USD run, 2026-12-30): every significance test raised inside its cell, the cell printed the error and
+    finished ok, and the answer said which signals were significant."""
+    store = getattr(ctx, "store", None)
+    if store is None:
+        return ""
+    caught: dict[str, list] = {}                      # message -> [sentence, lines that carried it]; cells that finished ok
+    crashed: dict[str, list] = {}
+    for result in reversed(store.tool_results(ctx.mission_id, "sandbox_python")):
+        if not isinstance(result, dict):
+            continue
+        failed = result.get("ok") is False
+        hits = [(line.strip(), m.start()) for line in str(result.get("stdout") or "").splitlines()
+                if (m := _CELL_ERROR.search(line.strip()))]
+        if failed:
+            tail = [ln.strip() for ln in str(result.get("stderr_tail") or "").splitlines() if ln.strip()]
+            hits += [(tail[-1], 0)] if tail else []
+        verb = "failed with" if failed else "printed"
+        for line, start in hits:
+            entry = (crashed if failed else caught).setdefault(
+                line[start:][:CELL_ERROR_CHARS], [f"run {result.get('run_id')} {verb} \u00ab{line[:CELL_ERROR_CHARS]}\u00bb", 0])
+            entry[1] += 1
+    # A crash is seen by the model that ran the cell; an error caught inside a cell that finished ok is the one read past.
+    found = [*caught.values(), *(v for k, v in crashed.items() if k not in caught)]
+    if not found:
+        return ""
+    shown = [text + (f" ({n} such lines)" if n > 1 else "") for text, n in found[:CELL_ERRORS_SHOWN]]
+    more = len(found) - len(shown)
+    return ("Calculations that reported an error in this mission (from the run ledger; a later cell may have done them "
+            "again): " + "; ".join(shown) + (f"; and {more} more" if more > 0 else "")
+            + ". A result stands only where a cell printed or saved it.")
+
+
+def _ledger_facts(ctx: Ctx | None) -> str:
+    """What the ledger says about the calls themselves, for the final check and the writer; "" when there is nothing."""
+    return "\n\n".join(part for part in (_completed_forecast_tools(ctx), _cell_errors(ctx)) if part)
+
+
 OUTSIDE_SOURCES = 8        # web sources shown to the composer
 OUTSIDE_PASSAGE = 320      # characters of the best passage per source
 
@@ -2406,7 +2452,7 @@ def _compose_messages(goal: str, history: list[dict], memo: Memo, context: str, 
                       bad: list[str] | None = None, ctx: Ctx | None = None, fixes: str | None = None) -> list[dict]:
     system = prompts.current("composer").text
     outside = _outside_block(ctx)
-    ran = _completed_forecast_tools(ctx)
+    ran = _ledger_facts(ctx)
     if ran:
         outside = ran + ("\n\n" + outside if outside else "")
     trust = contracts.trust_statement(history)
