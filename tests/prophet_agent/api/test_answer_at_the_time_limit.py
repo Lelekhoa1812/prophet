@@ -7,6 +7,7 @@ from __future__ import annotations
 import itertools
 import time
 
+from prophet_agent.api import service as service_module
 from prophet_agent.api.service import ANSWER_AFTER_S, MissionService
 from prophet_agent.runtime.goal import GoalConfig
 from prophet_agent.runtime.runner import Tool
@@ -66,3 +67,21 @@ def test_a_side_question_carries_the_limit_too(tmp_path):
     parent = service.create("a", budget={"max_seconds": 30})
     side = service.create_side_mission(parent, "what about b", "k1")
     assert service.store.mission(side)["budget"]["answer_after_s"] == ANSWER_AFTER_S
+
+
+# Live, 30 December 2026: notebook questions, which the console asks, had no limit; three runs worked past 100 minutes.
+def test_a_notebook_question_carries_the_limit_and_answers_at_it(tmp_path, monkeypatch):
+    service = _service(tmp_path, SlowBrain())
+    nid = service.notebooks.create("Sales")["id"]
+    first = service.create_turn(nid, "Find the values")
+    assert service.store.mission(first)["budget"]["answer_after_s"] == ANSWER_AFTER_S
+    service.store.set_status(first, "cancelled")
+
+    monkeypatch.setattr(service_module, "ANSWER_AFTER_S", 1)
+    turn = service.create_turn(nid, "Find the values again")
+    service.start(turn)
+    service.wait(turn, timeout=40)
+
+    snap = service.snapshot(turn)
+    assert snap["status"] == "partial", snap["status"]
+    assert "answered_at_limit" in [r["code"] for r in snap["outcome"]["reasons"]]

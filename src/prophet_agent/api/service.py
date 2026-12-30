@@ -414,6 +414,7 @@ class MissionService:
         # The notebook's provider rule is checked before any row is written. With every provider allowed this is the model as sent.
         chosen = self._allowed_model(self.get_sharing(notebook_id), model)
         budget = self.default_budget()
+        budget.setdefault("answer_after_s", ANSWER_AFTER_S)
         from prophet_agent.runtime.capabilities import selected_capabilities
         if any(p.kind in ("skill", "tool") for p in mentions.parse(goal)):
             budget["capability_selections"] = selected_capabilities(goal, tools_allowed(self.tools, self.get_sharing(notebook_id)))
