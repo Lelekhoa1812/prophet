@@ -32,7 +32,7 @@ Items keep their earlier numbers.
    keep the current check (31 December, see the delivery log). Closing this needs tools that label each number they return.
 11. The third live run tried sentence trimming: reports were kept, with a few process sentences cut over small numbers.
     The range statement, the accuracy paragraph and the month-end note could not fire, since no forecast tool ran.
-12. Not tried live: the "TimesFM was not run" line, the one-step pause, and the 31 December gap fixes (unfinished month
+12. Not tried live: the one-step pause, and the 31 December gap fixes (unfinished month
     from daily rows, the two facts below, the two-way driver-row mark, the slow-write log).
 13. A published release listed as upcoming: the answer writer is now told a past date is never listed as coming up
     (composer.v16). Whether the writer follows it is untested; an automatic check was wrong too often (5 of 14 flags real).
@@ -41,11 +41,11 @@ Items keep their earlier numbers.
 15. The driver-row mark fires on about 29% of sized rows on saved runs, mostly "not in the cited source" (the figure is
     printed elsewhere in the run, sometimes only by coincidence).
 
-16. A stated range that no forecast or backtest tool returned now gets a note under the answer (0d20370e); nothing is
-    blocked. It appears on 42 of 422 saved answers, many of them judgement ranges. Table rows and other wordings are not
-    read. Not seen on a live run.
-17. Answers written at the 90-minute limit, or on "answer now", are now checked like finished ones and stay partial
-    (0d20370e). Not seen on a live run. If the time budget ends during the checks, the written answer is returned unchecked.
+16. The model can write figures nothing calculated, up to a whole backtest (short live run of 31 December). They are now
+    named under the answer (2a43be51), not removed; some named figures are correct sums. The range note (0d20370e) was
+    seen on the same run.
+17. The checks on answers written at the time limit ran on that live run, with the limit cut to 10 minutes. If the time
+    budget ends during the checks, the written answer is returned unchecked. The figures note itself has not run live.
 
 Items 5 and 9 were seen on live runs, and item 10 is fixed for series built from finer rows: see the delivery log.
 

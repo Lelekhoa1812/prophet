@@ -337,3 +337,17 @@ It also flagged that an early answer could show as verified, which was reversed.
 Evidence: gate 6,832 passed and 6 skipped, web 307/0, corpus PASS 345. The note fires on the live run's typed band and on
 42 of 422 saved answers since 24 December. No live run of this change.
 
+### Short live run of these checks (mission 99c6fcca, AUD/USD, code 3388a7c3, limit cut to 10 minutes)
+
+The limit and the 30-minute part length were both cut to 600 s, in the test server's own copy of the code only. At the
+limit the answer was composed, rewritten without unprinted figures, claim-checked and judged, and stayed partial with the
+judge's reason. The "TimesFM was not run" line and the range note appeared. Faults found:
+
+- The answer's backtest (MAE, RMSE, directional accuracy, 72% coverage) was written by the model; no cell had printed any
+  error score. The console does not show the result's list of unprinted figures. Owner: name them under the answer.
+- The range note also named the centre range of the same sentence. Fixed.
+- The "TimesFM was not run" line said the figures came from the run's own code. Reworded to "code or the model's judgement".
+
+All three are in 2a43be51: gate 6,837 passed and 6 skipped, web 307/0, corpus PASS 345. The figures note would appear on
+90 of 426 saved answers since 24 December. It has not run live.
+
