@@ -323,3 +323,17 @@ no repeated-step note, no slow ledger write, and the refused-finish rewrite was 
 - An answer written at the time limit gets no figure removal, claim checks or second verdict, and its stated gap
   describes the draft. On this answer the checks, run afterwards, would have changed nothing.
 
+### The two faults the live run showed (owner, 31 December; 0d20370e)
+
+| Owner choice | Change |
+| --- | --- |
+| Same checks for time-limit answers | Unprinted figures rewritten out, claims checked, quoted review removed, final text judged once. The answer stays partial (the 90-minute choice); if it passes, the reason says it was written before the run finished. |
+| Note under a typed range | `untooled_ranges`: a stated prediction, forecast or confidence range that no forecast, backtest, scenario or market tool returned is named under the answer. Never blocks. |
+
+A Haiku review of the first version found five faults, fixed test first: a time budget ending during the checks lost the
+written answer; ranges in millions, thousands or percentages were noted wrongly; an oversized number in a result raised.
+It also flagged that an early answer could show as verified, which was reversed.
+
+Evidence: gate 6,832 passed and 6 skipped, web 307/0, corpus PASS 345. The note fires on the live run's typed band and on
+42 of 422 saved answers since 24 December. No live run of this change.
+

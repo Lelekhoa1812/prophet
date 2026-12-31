@@ -41,9 +41,11 @@ Items keep their earlier numbers.
 15. The driver-row mark fires on about 29% of sized rows on saved runs, mostly "not in the cited source" (the figure is
     printed elsewhere in the run, sometimes only by coincidence).
 
-16. A range typed into a code cell can be reported as a prediction interval (live run of 31 December: a flat 0.02 either
-    side stated as 80%).
-17. Answers written at the 90-minute limit, or on "answer now", run none of the answer checks.
+16. A stated range that no forecast or backtest tool returned now gets a note under the answer (0d20370e); nothing is
+    blocked. It appears on 42 of 422 saved answers, many of them judgement ranges. Table rows and other wordings are not
+    read. Not seen on a live run.
+17. Answers written at the 90-minute limit, or on "answer now", are now checked like finished ones and stay partial
+    (0d20370e). Not seen on a live run. If the time budget ends during the checks, the written answer is returned unchecked.
 
 Items 5 and 9 were seen on live runs, and item 10 is fixed for series built from finer rows: see the delivery log.
 
