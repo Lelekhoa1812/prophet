@@ -396,3 +396,17 @@ All figures below come from the panel records. Nothing was changed in code.
   did). The lead reread the empty report and stalled.
 - GOLD 024033: the judge refused a drift forecast with an under-covering band and missing driver series, which the answer
   itself states.
+
+## Fixes from the rounds of 1 January (owner's picks, built test first)
+
+- b872013c: a downloaded table's `first_rows` and ranked club names are read; a figure wrong only for its table row
+  removes that row alone; a trimmed report shows what the sub-agent's calls printed; a report names tools whose every
+  call failed; the sum check reads a dash minus; a final answer whose claim check flags a figure is rewritten once (up to
+  two more model calls when it triggers).
+- 9985295e: only a forecast range tied to a step blocks. Ranges tied to none, wrong centre spans among them, are a note
+  under the answer. All 7 missions failed by the range check since 27 December were on untied ranges.
+- Both passed the full gate (6,858 tests, 307 web, corpus 345). Neither had run in a panel round when this was written.
+- Reading downloaded rows newly flags 48 table cells in four saved Premier League answers; one of those runs was checked
+  and the flagged row had been printed by no tool. The other three were not checked the same way.
+- Round 20270101-043011: 2 verified, 2 partial, 97 minutes. Round 20270101-060717 (old code): 4 partial, 162 minutes,
+  245 sub-agents in the cash rate mission.
