@@ -8,6 +8,7 @@ from prophet_agent.forecast.sports import Match
 from prophet_agent.opendata import sp500_long, store
 from prophet_agent.prompts import current
 from prophet_agent.runtime import contracts, goal, league_table
+from prophet_agent.runtime import answer_facts
 from prophet_agent.runtime import prediction_quality as pq
 from prophet_agent.tools import report_tool, sports_tool
 
@@ -99,9 +100,12 @@ def test_d_a_range_tied_to_the_wrong_step_is_found_and_fixed():
 
 
 def test_d_unnamed_ranges_market_ranges_and_rounding():
+    # Owner, 1 January 2027: a range tied to no step no longer blocks. Panel missions failed only because the check read a
+    # central bank's target band and banks' own forecasts as forecast ranges. It is a note under the answer instead.
     unnamed = "The likely range is 2,000 to 3,000 over the year."
     c = pq.check_answer_ranges(unnamed, [GOLD_PACK])
-    assert c["ok"] is False and "no step" in c["detail"]
+    assert c["ok"] is True
+    assert "2,000 to 3,000" in (answer_facts.untooled_ranges(unnamed, [GOLD_PACK]) or "")
     assert pq.fix_named_ranges(unnamed, [GOLD_PACK]) == unnamed               # left for the composer
     market = "The options market implies a range of 3,029 to 5,563 a year ahead."
     assert pq.check_answer_ranges(market, [GOLD_PACK]) is None or pq.check_answer_ranges(market, [GOLD_PACK])["ok"]
@@ -232,3 +236,11 @@ def test_a_wrong_range_for_a_month_of_a_daily_pack_becomes_that_months_last():
     assert not pq.check_answer_ranges(answer, history)["ok"]
     assert "3,009 to $4,683" in pq.fix_named_ranges(answer, history)
     assert not pq.check_answer_ranges("The 10-90% range is $3,009 to $4,683 by May 2027.", history)["ok"], "another month's range"
+
+
+# Panel round 20270101-060717 (GOLD): the one failed check of the mission.
+def test_d_a_banks_own_forecast_range_does_not_block():
+    text = ("Ten major-bank forecasts for 2027 (published Oct to Dec 2026, per a summary) average ~$4,400 to 4,500 (range "
+            "$4,100 to 5,000), above this forecast's range.")
+    c = pq.check_answer_ranges(text, [GOLD_PACK])
+    assert c is None or c["ok"] is True

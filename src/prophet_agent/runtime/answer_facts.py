@@ -259,6 +259,11 @@ def untooled_ranges(answer: str, history: list) -> str | None:
                            and (pq._rounds_to(b, hi * k) or abs(y - hi * k) <= slack * abs(hi * k))
                            for lo, hi in returned for k in _scales(said)):
                     loose.append(f"{a} to {b}")
+    # A range tied to no step and held by no step of the pack: the pack check no longer blocks on it (owner, 2027-01-01).
+    for found in (pq._range_findings(answer or "", history) or ([], []))[1]:
+        a, b = (t.rstrip(",.") for t in found["tokens"])
+        if not any(pq._rounds_to(a, lo) and pq._rounds_to(b, hi) for lo, hi in returned):
+            loose.append(f"{a} to {b}")
     if not loose:
         return None
     named = list(dict.fromkeys(loose))[:RANGES_NAMED]

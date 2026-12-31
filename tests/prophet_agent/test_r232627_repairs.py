@@ -4,6 +4,7 @@ Every series, page, figure and forecast here is synthetic and built in the test;
 """
 from prophet_agent.nim.schema import validate
 from prophet_agent.runtime import goal, runner
+from prophet_agent.runtime import answer_facts
 from prophet_agent.runtime import prediction_quality as pq
 from prophet_agent.runtime.runner import Runtime
 from prophet_agent.runtime.store import Store
@@ -495,7 +496,8 @@ def test_r_the_centre_lines_span_and_a_spike_response_are_not_refused():
           "in November 2026 to 2.848–5.921% by October 2028.")
     assert pq.check_answer_ranges(ok, [fc])["ok"]
     wide = "Over the next two years the forecast centre stays near 3.9–5.9%, with a range of 2.848–5.921% by October 2028."
-    assert not pq.check_answer_ranges(wide, [fc])["ok"]
+    # Owner, 1 January 2027: tied to no step, so a note under the answer and not a block.
+    assert pq.check_answer_ranges(wide, [fc])["ok"] and "3.9 to 5.9" in answer_facts.untooled_ranges(wide, [fc])
     assert grounding.denied_findings("High-EPU regimes showed wider bands; no separate spike response was measured.") == []
     assert grounding.denied_findings("There were no outliers in the series.")
 
@@ -676,4 +678,4 @@ def test_r_stay_near_describes_the_centre_span():
     ok = "The rate is forecast to stay near 4.8–5.1% over the next two years, with a 10–90% range of 3.14–6.68% by October 2028."
     assert pq.check_answer_ranges(ok, [fc])["ok"]
     bad = "The rate is forecast to stay near 3.0–6.0% over the next two years, with a 10–90% range of 3.14–6.68% by October 2028."
-    assert not pq.check_answer_ranges(bad, [fc])["ok"]
+    assert pq.check_answer_ranges(bad, [fc])["ok"] and "3.0 to 6.0" in answer_facts.untooled_ranges(bad, [fc])

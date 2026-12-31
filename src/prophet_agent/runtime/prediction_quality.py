@@ -624,7 +624,10 @@ def _range_findings(answer: str, history: Any) -> tuple[list[dict], list[dict]] 
 
 
 def check_answer_ranges(answer: str, history: Any) -> dict | None:
-    """Every range the answer's lead gives for the forecast is a range the delivered pack holds, at the step it names.
+    """Every range the answer's lead ties to a step is the delivered pack's range for that step.
+
+    Owner, 1 January 2027: only a range tied to a step blocks. The 7 missions failed since 27 December were all on ranges tied
+    to none, mostly the central bank's target band and banks' own forecasts; those are a note (answer_facts.untooled_ranges).
 
     Round 20261129-163137 (GOLD): the pack ran from 3,911-4,396 in November 2026 to 3,649-5,730 in October 2027; the answer
     said the range "starts at $3,649 - $5,730 in month 1 and widens to $2,710 - $5,333 by month 12". The end-of-horizon check
@@ -633,14 +636,13 @@ def check_answer_ranges(answer: str, history: Any) -> dict | None:
     found = _range_findings(answer, history)
     if found is None:
         return None
-    named, unnamed = found
-    if not named and not unnamed:
+    named, _unnamed = found
+    if not named:
         return None if not _RANGE_WORD.search(_lead_text(answer or "")) else \
-            _check("answer_ranges_match_pack", True, "every range in the answer is one the delivered pack holds")
+            _check("answer_ranges_match_pack", True, "no range tied to a step differs from the delivered pack")
     rows = delivered_rows(history) or []
     parts = [f"{f['text']} is given for step {f['step'] + 1} ({f['row']['date']}), whose range is {f['row']['q10']:.4g} to "
              f"{f['row']['q90']:.4g}" for f in named]
-    parts += [f"{f['text']} is the range of no step of the delivered pack" for f in unnamed]
     first, last = rows[0], rows[-1]
     return _check("answer_ranges_match_pack", False,
                   "; ".join(parts) + f". The pack's first step ({first['date']}) is {first['q10']:.4g} to {first['q90']:.4g} and "
