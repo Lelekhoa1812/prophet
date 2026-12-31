@@ -1063,6 +1063,19 @@ REPEAT_EXCERPT = 6000   # characters of an earlier result a repeated call is ans
                         # re-sent a call here saw 1,500 characters of it and asked again (panel round 20261206-160415).
 
 
+# Python's own wording only: "3 missing files were skipped" in a cell's printed text is not a file that was not there.
+_MISSING_FILE = re.compile(r"FileNotFoundError|\[Errno 2\] No such file or directory")
+
+
+def _missing_file_line(obs: dict) -> str:
+    """The line in which a code cell said a file is not there; "" when none did."""
+    res = obs.get("full") if isinstance(obs.get("full"), dict) else obs.get("result")
+    if obs.get("tool") != "sandbox_python" or not isinstance(res, dict):
+        return ""
+    lines = "\n".join(str(res.get(k) or "") for k in ("stdout", "stderr", "stderr_tail")).splitlines()
+    return next((ln.strip()[:200] for ln in reversed(lines) if _MISSING_FILE.search(ln)), "")
+
+
 def _repeat_obs(name: str, args: Any, history: list[dict], pos: int) -> dict:
     earlier = history[pos - 1]
     obs = {"kind": "tool", "tool": name, "args": args, "repeat_of": pos, "sig": _signature(earlier),
@@ -1082,6 +1095,10 @@ def _repeat_obs(name: str, args: Any, history: list[dict], pos: int) -> dict:
         whole = canonical(earlier.get("full", earlier["result"]))
         obs["earlier_result"] = whole[:REPEAT_EXCERPT] + ("...[read_observation pages the rest]" if len(whole) > REPEAT_EXCERPT
                                                          else "")
+    if missing := _missing_file_line(earlier):
+        # Panel rounds to 2026-12-31: a cell that had printed a missing file was sent again unchanged.
+        obs["note"] += (f" That run reported: \u00ab{missing}\u00bb. A run starts in an empty folder: a file from an earlier "
+                        "run is there only when 'carry' names that run and the file.")
     if earlier.get("rejected"):
         obs["rejected"] = True     # an identical refused call is refused again, and is not charged
     if earlier.get("coverage_note"):
@@ -2494,6 +2511,25 @@ def _ledger_facts(ctx: Ctx | None) -> str:
     return "\n\n".join(part for part in (_completed_forecast_tools(ctx), _cell_errors(ctx)) if part)
 
 
+SUMS_SHOWN = 6             # wrong sums named to the writer
+
+
+def _sum_facts(ctx: Ctx | None) -> str:
+    """What the newest arithmetic check of an earlier draft recomputed differently, for the writer; "" when nothing.
+
+    Motivation: panel rounds of 30 and 31 December 2026. 3 of the 7 real faults in refused answers were wrong sums, and the
+    checker's findings reached the judge only. A fact with its doubt stated: the checker can pick the wrong expression."""
+    latest = getattr(getattr(ctx, "store", None), "latest_step", None)
+    # The lead's checks only: a sub-agent's (d1.*) are numbered higher and are about its own report.
+    found = latest(ctx.mission_id, "claimcheck:d0:", "claimcheck:final:d0:") if latest is not None else None
+    wrong = [str(f.get("detail") or "") for f in (found or {}).get("findings") or [] if f.get("kind") == "calculation"]
+    if not wrong:
+        return ""
+    return ("Sums in an earlier draft that code recomputed differently (the check can be wrong: compare each with the evidence; "
+            "correct the figure or leave it out, and do not mention this check):\n"
+            + "\n".join(f"- {' '.join(w.split())[:400]}" for w in wrong[:SUMS_SHOWN]))
+
+
 OUTSIDE_SOURCES = 8        # web sources shown to the composer
 OUTSIDE_PASSAGE = 320      # characters of the best passage per source
 
@@ -2518,6 +2554,87 @@ def _outside_block(ctx: Ctx | None) -> str:
     return "Outside sources read by the research step (cite by site and date; context, never a forecast input):\n" + "\n".join(list(seen.values())[:OUTSIDE_SOURCES])
 
 
+def _without_figures(reason: str) -> str:
+    """A verdict's reason without its figures. Live WTI rep10 (2026-11-23): the composer copied the unsupported figures the
+    reason named into the answer, and the answer failed the figure check on them."""
+    reason = re.sub(r"\s*\([^()]*\d[^()]*\)", "", reason or "")
+    reason = re.sub(r"[$\u00a3\u20ac]?-?\d[\d,]*(?:\.\d+)?\s?%?", "", reason)
+    return re.sub(r"\s{2,}", " ", reason).strip()
+
+
+def _rejected_draft(verdict: dict) -> str:
+    """The composer's draft after too many refused finishes: the content, then what the last review found, to act on.
+
+    Panel rounds of 30 and 31 December 2026: asked to write the gap under 'Not settled', the composer quoted the evaluator's
+    complaint about an earlier draft in 7 of 23 answers, where it no longer described the text."""
+    draft = str(verdict.get("answer") or "").strip() or (
+        "(No draft was written.) Write the answer from the evidence above: every result the analysis established for the goal "
+        "(data checks, backtest scores against the simple rules, the forecast and its range, files), as fully as for a finished "
+        "answer.")
+    found = _without_figures(str(verdict.get("reason") or ""))
+    if not found:
+        return draft
+    return (f"{draft}\n\nA review of an earlier draft found: {found}\nCorrect the text where the evidence allows, and leave out "
+            "what it does not support. Do not mention the review or quote it. End with a short section headed 'Not settled' that "
+            "says in plain words what the evidence does not establish.")
+
+
+# A sentence that talks about the answer itself, as a review does ("The written answer claims ...").
+_COMPLAINT = re.compile(r"^[-*+\s]*(?:\*\*)?(?:not settled:?\s*)?(?:\*\*\s*)?the (?:written |delivered )?(?:answer|draft)(?:'s own text)? "
+                        r"(?:(?:still|also|correctly|previously|then|instead) )*"
+                        r"(?:states|claims|cites|presents|misstates|misstated|contains|reports|acknowledges|must|omits|fails|says|"
+                        r"claimed|stated)\b", re.I)
+_REVIEW_WORDS = 7          # consecutive words shared with the review that make such a sentence a quotation of it
+_FOLLOW_ON_WORDS = 10      # ...and the longer run that takes a later sentence of the same line with it
+_HEADING = re.compile(r"^\s*(?:#{1,6}\s|\*\*[^*]+\*\*:?\s*$)")
+
+
+def _without_review_talk(text: str, reason: str) -> str:
+    """``text`` without the sentences that quote the review of an earlier draft.
+
+    Logic: a sentence goes only when it speaks about "the answer" the way a review does and repeats the review's words; later
+    sentences of the same line that go on quoting it go with it. Table rows are never touched, and a 'Not settled' heading
+    left with nothing under it goes too. Sharing the review's words alone is not enough: the review quotes the draft."""
+    def words(t: str) -> list[str]:
+        return re.findall(r"[a-z0-9]+", t.lower())
+
+    said = words(reason)
+
+    def grams(n: int) -> set[tuple]:
+        return {tuple(said[k:k + n]) for k in range(len(said) - n + 1)}
+
+    short, long = grams(_REVIEW_WORDS), grams(_FOLLOW_ON_WORDS)
+
+    def quotes(sentence: str, found: set, n: int) -> bool:
+        w = words(sentence)
+        return any(tuple(w[k:k + n]) in found for k in range(len(w) - n + 1))
+
+    lines, cut = [], False
+    for line in text.split("\n"):
+        if line.lstrip().startswith("|"):
+            lines.append(line)
+            continue
+        kept, inside = [], False
+        for sentence in re.split(r"(?<=[.!?])\s+", line):
+            if _COMPLAINT.match(sentence) and quotes(sentence, short, _REVIEW_WORDS):
+                inside = cut = True
+            elif not (inside and quotes(sentence, long, _FOLLOW_ON_WORDS)):
+                kept.append(sentence)
+        joined = " ".join(kept)
+        if joined != line and joined.strip() in ("", "-", "*", "+"):
+            continue
+        lines.append(joined if inside else line)
+    if not cut:
+        return text
+
+    def empty_below(at: int) -> bool:
+        below = next((x for x in lines[at + 1:] if x.strip()), None)
+        return below is None or bool(_HEADING.match(below))
+
+    out = [x for k, x in enumerate(lines) if not (_HEADING.match(x) and "settled" in x.lower() and empty_below(k))]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).rstrip()
+
+
 def _gap_draft(verdict: dict) -> str:
     """The composer's draft when the run stops short of "met". The evaluator's answer when it wrote one; otherwise an instruction
     to write up what the evidence establishes, with the open gap last. Live electricity rep9 (2026-11-23): the draft was the
@@ -2528,9 +2645,7 @@ def _gap_draft(verdict: dict) -> str:
         return answer
     # The gap is described without its figures. Live WTI rep10 (2026-11-23): the reason named the unsupported figures ("2.1%
     # outliers, drift MASE 7.12"), the composer copied it into 'Not settled', and the answer failed the figure check on them.
-    reason = re.sub(r"\s*\([^()]*\d[^()]*\)", "", reason)
-    reason = re.sub(r"[$\u00a3\u20ac]?-?\d[\d,]*(?:\.\d+)?\s?%?", "", reason)
-    reason = re.sub(r"\s{2,}", " ", reason).strip()
+    reason = _without_figures(reason)
     return ("(No draft was written.) Write the answer from the evidence above: every result the analysis established for the "
             "goal (data checks, backtest scores against the simple rules, the forecast and its range, files), as fully as for a "
             "finished answer. End with a short section headed 'Not settled' that says, in plain words: " + (reason or "the goal is "
@@ -2552,7 +2667,7 @@ def _compose_messages(goal: str, history: list[dict], memo: Memo, context: str, 
                       bad: list[str] | None = None, ctx: Ctx | None = None, fixes: str | None = None) -> list[dict]:
     system = prompts.current("composer").text
     outside = _outside_block(ctx)
-    ran = _ledger_facts(ctx)
+    ran = "\n\n".join(part for part in (_ledger_facts(ctx), _sum_facts(ctx)) if part)
     if ran:
         outside = ran + ("\n\n" + outside if outside else "")
     trust = contracts.trust_statement(history)
@@ -3675,15 +3790,19 @@ def _stalled_on(history: list[dict], window: int) -> list[dict]:
     return same
 
 
-def _stall_label(run: list[dict]) -> str:
+def _stall_label(run: list[dict], history: list[dict] | None = None) -> str:
     """Names the repeated step: its tool, the step it first ran at, and what that call gave (a run is newest first). Two calls
     that took turns are both named."""
     kinds = list(dict.fromkeys(str(h.get("tool") or h.get("kind")) for h in run))
     if len(run) >= 3 and len(kinds) == 2:
         return f"{kinds[1]} and {kinds[0]} taking turns, last at step {run[0].get('step', '?')}, each giving what it gave before"
-    src = next((h for h in reversed(run) if "result" in h or "error" in h), run[-1])
+    # A pointer to an earlier call carries no output of its own: the call it points to does.
+    calls = [_resolved(h, history or []) for h in run]
+    src = next((h for h in reversed(calls) if "result" in h or "error" in h), run[-1])
     line = _outcome_line(src)
-    return f"{src.get('tool') or src.get('kind')} at step {src.get('step', '?')}" + (f", which gave: {line}" if line else "")
+    label = f"{src.get('tool') or src.get('kind')} at step {src.get('step', '?')}" + (f", which gave: {line}" if line else "")
+    missing = _missing_file_line(src)
+    return label + (f", and reported: {missing}" if missing and missing not in label else "")
 
 
 def _stall_notice(history: list[dict], next_item: str | None) -> str | None:
@@ -3697,7 +3816,7 @@ def _stall_notice(history: list[dict], next_item: str | None) -> str | None:
     same = "the same" if all(_progress_key(h) == _progress_key(run[-1]) for h in run) else "nearly the same"
     files = set.intersection(*(set(_sandbox_files(h, history)) for h in run)) if run[0].get("tool") == "sandbox_python" else set()
     named = (" Each call reads or writes " + ", ".join(sorted(files)[:6]) + " and prints the same table shape.") if files else ""
-    return ("Stall notice: the last " + str(len(run)) + " calls gave " + same + " result as " + _stall_label(run) + "." + named +
+    return ("Stall notice: the last " + str(len(run)) + " calls gave " + same + " result as " + _stall_label(run, history) + "." + named +
             " That result already exists. Other arguments, another tool, and finish stay available. " + todo +
             " If the same result comes back again, the run is stopped with what it has found.")
 
@@ -5373,7 +5492,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                       and not obs.get("rejected") and _repeats_since_progress(history) >= SUB_REPEAT_RUN)
         if (obs.get("kind") == "tool" and (repeat_now or _stalled(history, cfg.stall_window))) or _delegate_loop(history):
             if (cfg.depth == 0 and not cfg.finish_now and not out_of_calls and i < cfg.end - 1
-                    and _pivot(history, "stall", _stall_label(_stalled_on(history, cfg.stall_window) or [obs]))):
+                    and _pivot(history, "stall", _stall_label(_stalled_on(history, cfg.stall_window) or [obs], history))):
                 continue
             if (LAST_TURN and cfg.depth == 0 and not cfg.finish_now
                     and not (_stored_step_name(ctx) or "").startswith("evalstall:")
@@ -5382,7 +5501,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 history.append({"kind": "pivot", "why": "last_turn", "note": LAST_TURN_NOTE})
                 continue
             if (cfg.depth > 0 and not out_of_calls and i < cfg.end - 1
-                    and _pivot(history, "stall", _stall_label(_stalled_on(history, cfg.stall_window) or [obs]), note=SUB_PIVOT_NOTE,
+                    and _pivot(history, "stall", _stall_label(_stalled_on(history, cfg.stall_window) or [obs], history), note=SUB_PIVOT_NOTE,
                                limit=MAX_SUB_PIVOTS, since_progress=True)):
                 # Mission 16: batch 97 withdrew the re-sent tool here. The lane survey found 36 of 40 repeat-stopped lanes
                 # re-sent the withdrawn tool, 71 unknown-tool errors in all, so a pivot no longer removes tools. Histories
@@ -5395,7 +5514,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             if cfg.depth > 0:
                 # A sub-agent's report goes to the lead, not to the person: the lead's answer writer turned a stalled research
                 # lane into an S&P 500 forecast (round 20261201-100524, SPX a3). Its report is what it found, marked partial.
-                why = ("it kept repeating the same step (" + _stall_label(_stalled_on(history, cfg.stall_window) or [obs]) + ")")
+                why = ("it kept repeating the same step (" + _stall_label(_stalled_on(history, cfg.stall_window) or [obs], history) + ")")
                 settled = _stall_settles(verdict, history)
                 if settled is not None:
                     return {"status": "met", "iterations": i + 1, "evidence": history, "answer": settled,
@@ -5416,7 +5535,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 if fixed is not None and fixed.strip():
                     text = fixed
             # Round 7: the reason names the repeated step, and keeps the words the outcome mapping reads as reason "stalled".
-            reason = ("The analysis kept repeating the same step (" + _stall_label(_stalled_on(history, cfg.stall_window) or [obs])
+            reason = ("The analysis kept repeating the same step (" + _stall_label(_stalled_on(history, cfg.stall_window) or [obs], history)
                       + "), so this answer rests on what was found before that.")
             failures: list[str] = []
             if text.strip() and verdict["verdict"] != "impossible" and cfg.depth == 0:
@@ -5804,7 +5923,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             if rejected_finishes >= MAX_REJECTED_FINISHES:
                 # The planner keeps saying it is done and the evaluator keeps saying it is not: more passes will not settle
                 # it. Write up what is established, say what is not, and label it partial (seen live: 90 rejected finishes).
-                draft = _gap_draft(verdict)
+                draft = _rejected_draft(verdict)
                 written = _compose(ctx, brain, f"composeloop:{tag}:{i}", goal, history, memo, context, draft)
                 text = written if written is not None and written.strip() else verdict.get("answer", "")
                 if text.strip() and cfg.depth == 0:
@@ -5815,6 +5934,12 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                            "reason": "The analysis could not close this gap: " + verdict["reason"]}
                     if cfg.depth == 0:
                         text, wrong = _checked_gap_answer(ctx, brain, tag, i, goal, history, memo, context, text)
+                        if written is not None and written.strip():
+                            cleaned = _without_review_talk(text, str(verdict.get("reason") or ""))
+                            if cleaned != text:      # the checks speak for the text the person gets
+                                text, wrong = cleaned, _gap_answer_claims(cleaned, history, goal)
+                            return _judged_rewrite(ctx, brain, tag, i, goal, history, memo, context, text, wrong,
+                                                   _forecast_from(plan_of_record, run_today), run_today)
                         out["answer"] = text
                         if wrong:
                             out["reason"] += " The answer still states something the analysis output does not support: " \
@@ -5913,6 +6038,45 @@ def _checked_gap_answer(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, histo
         text = _mechanical_fixes(text, history, wrong)
         wrong = _gap_answer_claims(text, history, goal)
     return text, wrong
+
+
+def _judged_rewrite(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, history: list[dict], memo: Memo, context: str,
+                    text: str, wrong: list[dict], forecast_today: str | None, today: str | None) -> dict:
+    """The outcome of an answer written after too many refused finishes: the evaluator reads the text the person gets.
+
+    Motivation: panel rounds of 30 and 31 December 2026. All 23 such answers were rewritten after the evaluator judged a draft
+    and the rewrite was never judged, so the stated gap described the draft. Logic: one more verdict on the final text. It is
+    verified only when that verdict is "met" and the checks a finished answer passes hold too."""
+    settled_map, notes = judge_facts(text, history, goal, today, pages=_web_evidence(ctx))
+    settled_map = settled_map if evaluator_reads_settled() else {}
+    parts = [context, advice_block(notes),
+             SETTLED_HEADER + "\n" + "\n".join(f"- {k}: {v}" for k, v in settled_map.items()) if settled_map else "",
+             "Written answer to judge:\n" + text.strip()]
+    judge_context = "\n\n".join(x for x in parts if x)
+    judged = [h for h in history if not h.get("review")]
+    verdict = ctx.step(f"evalfinal:{tag}:{i}", lambda c: _judge_finish(c, brain, goal, judged, memo, judge_context,
+                                                                      eval_schema_for(), f"final:{tag}:{i}", 0, answer=text))
+    verdict, _ = drop_settled_gaps(verdict, set(settled_map))
+    out = {"status": "partial", "iterations": i + 1, "answer": text, "evidence": history}
+    unsupported = contracts.summarise(wrong) if wrong else ""
+    if verdict["verdict"] != "met":
+        out["reason"] = "The analysis could not close this gap: " + str(verdict.get("reason") or "")
+        if wrong:
+            out["reason"] += " The answer still states something the analysis output does not support: " + unsupported
+            out["contract_failures"] = [c["name"] for c in wrong]
+        return out
+    if wrong:
+        return {**out, "reason": "This answer states something the analysis output does not support: " + unsupported,
+                "contract_failures": [c["name"] for c in wrong]}
+    gate = horizon_checks(goal, history, forecast_today) + prediction_quality.prediction_checks(history, goal, text)
+    _record_check_errors(ctx, gate)
+    blocked = contracts.blocking(contracts.check_evidence(_gated_history(history, 0), run_root=SANDBOX_ROOT) + gate)
+    if blocked:
+        return {**out, "reason": "This answer did not pass every required check: " + contracts.summarise(blocked),
+                "contract_failures": [c["name"] for c in blocked]}
+    if bad := _untraced(ctx, text, history, goal, today):
+        return {**out, "reason": UNVERIFIED_REASON, "unverified": bad}
+    return {"status": "met", "iterations": i + 1, "answer": text, "evidence": history}
 
 
 STATED_FIXES = frozenset({"combination_stated", "calibration_stated", "risk_stated", "members_stated", "scenarios_traced",

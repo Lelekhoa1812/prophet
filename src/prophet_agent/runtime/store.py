@@ -682,6 +682,14 @@ class Store:
                                     (mission_id, name)).fetchone()
         return (json.loads(row["output_json"]) or {}).get("v") if row and row["output_json"] else None
 
+    def latest_step(self, mission_id: str, *prefixes: str) -> Any:
+        """The stored output of the last finished step whose name starts with one of ``prefixes``; None when there is none."""
+        like = " OR ".join("name LIKE ?" for _ in prefixes)
+        with self.lock:
+            row = self.conn.execute(f"SELECT output_json FROM steps WHERE mission_id=? AND status='done' AND ({like}) "
+                                    "ORDER BY idx DESC LIMIT 1", (mission_id, *(p + "%" for p in prefixes))).fetchone()
+        return (json.loads(row["output_json"]) or {}).get("v") if row and row["output_json"] else None
+
     def steps(self, mission_id: str) -> list[dict]:
         with self.lock:
             rows = self.conn.execute("SELECT idx, name, status, output_json FROM steps WHERE mission_id=? "

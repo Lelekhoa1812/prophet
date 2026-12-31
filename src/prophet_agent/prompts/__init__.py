@@ -15,7 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 CURRENT = {"planner": "planner.v53", "evaluator": "evaluator.v20", "composer": "composer.v16", "compactor": "compactor.v3",
-           "strategist": "strategist.v1", "reviewer": "reviewer.v1", "checker": "checker.v3"}
+           "strategist": "strategist.v1", "reviewer": "reviewer.v1", "checker": "checker.v4"}
 
 
 @dataclass(frozen=True)
