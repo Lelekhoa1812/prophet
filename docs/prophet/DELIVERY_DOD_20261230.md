@@ -261,3 +261,25 @@ The line also stays silent after a season simulation, whose figures come from it
 even one that scored nothing: saying nothing is preferred to a line that could be false.
 
 31 December: the owner accepted the open items (takeover.md section B) as known gaps and closed this round of work.
+
+## Gap work after the close (31 December)
+
+The owner asked to go further into the accepted gaps. Each was measured on saved runs first; the owner chose all four
+fixes, proven by tests and saved runs, with no live run.
+
+| Gap | Measured | Change | Test |
+| --- | --- | --- | --- |
+| A running month labelled by its first day is not marked | 54 saved runs had an unflagged current-month label; how many were unfinished is not known | `build_series` and `prepare_series` record how far the last period got; the forecast record marks it while the period runs | `test_open_period_is_marked.py` |
+| A lane starts beside the lanes it depends on | 331 of 10,786 lane reports say another's work was missing (138 of 807 runs; regex count, 8 hand-checked) | Stated to lanes and to the planner; order not enforced | `test_started_together_and_past_dates.py` |
+| A past release listed as upcoming | About 5 real cases in 1,511 answers; the best rule was right on 5 of 14 flags | One line for the answer writer (composer.v16) | same file |
+| Nothing said what held the ledger on 30 December | The round's records were deleted by the loop's own clean-up | A write waiting or holding 30 s or more is logged with file, line and function | `test_slow_ledger_writes_are_logged.py` |
+
+Checking the two marks never seen live (scripted mission, offline) showed both wordings in the console, and found the
+answer's own driver table printing an unfound size with no mark. The table now marks it. On saved runs, 29% of rows that
+state a size are marked (305 of 1,038 over 66 missions); about 98 in 100 of the marked figures appear elsewhere in the
+run. Owner decision: word the two apart, "not in the cited source" and "not found in this run", in the answer table, the
+console and the driver map file (`test_answer_driver_table_marks_unfound_sizes.py`, `impact-map.test.ts`).
+
+Limits: the slow-write log covers the main ledger writer only, and for another process's lock it can only say so; that
+process logs itself when its write ends. A series whose pandas attributes are lost before saving is not marked.
+

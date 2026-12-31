@@ -604,6 +604,54 @@ def _cell(text: Any, n: int) -> str:
     return re.sub(r"\s+", " ", str(text or "")).replace("|", "/").strip()[:n]
 
 
+_GROUPED = re.compile(r"(?<![\d.,])\d{1,3}(?:[ \u00a0\u2009\u202f]\d{3})+(?!\d)")
+
+
+def _joined(value: Any) -> Any:
+    """``value`` with thousands written with spaces ("1 234") closed up, so both spellings read as one figure."""
+    if isinstance(value, str):
+        return _GROUPED.sub(lambda m: re.sub(r"\D", "", m.group(0)), value)
+    if isinstance(value, dict):
+        return {k: _joined(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_joined(v) for v in value]
+    return value
+
+
+def cited_unfound(text: str, evidence: str, state: dict, history: Any, goal: str) -> list[str]:
+    """The figures of ``text`` that the calls behind a row's evidence do not print; [] when no call is found.
+
+    Corpus review 2026-12-31: rows stated a Fed funds rate and a borrowing cut their sources did not, and only the source
+    itself was ever checked. A mark, never a refusal."""
+    from prophet_agent.runtime import grounding
+    from prophet_agent.runtime.prediction_quality import _cited_calls, _traced
+    cited = [h for h, t in zip(state["calls"], state["texts"]) if _traced(evidence, [t])] + _cited_calls(evidence, history)
+    return grounding.unverified(_joined(text), _joined(cited), goal, None) if cited else []
+
+
+def unfound_figures(rows: list[tuple[str, str]], state: dict, history: Any, goal: str) -> list[tuple[list[str], list[str]]]:
+    """For each (text, evidence) row: the figures its cited calls do not print, and those of them no call of the run prints.
+
+    Saved runs, 31 December 2026: 29% of sized rows named a figure the cited source lacks, and about 98 in 100 of those
+    figures were printed elsewhere in the run, so the two are worded apart (owner decision)."""
+    from prophet_agent.runtime import grounding
+    missing = [cited_unfound(t, e, state, history, goal) for t, e in rows]
+    marked = "\n".join(_joined(t) for (t, _), m in zip(rows, missing) if m)
+    nowhere = set(grounding.unverified(marked, _joined(state["calls"]), goal, None)) if marked else set()
+    return [(m, [x for x in m if x in nowhere]) for m in missing]
+
+
+def unfound_note(unfound: list[str], not_in_run: list[str]) -> str:
+    """The mark's words, without brackets; "" when every figure is in the cited source."""
+    elsewhere = [x for x in unfound if x not in not_in_run]
+    parts = []
+    if elsewhere:
+        parts.append(f"not in the cited source: {', '.join(elsewhere)}")
+    if not_in_run:
+        parts.append(f"not found in this run: {', '.join(not_in_run)}")
+    return "; ".join(parts)
+
+
 def _display_size(f: dict, sized_ok: bool) -> str:
     """The size cell: a traced magnitude, else the stored reason or size text, else that no source sized it."""
     if _is_level(f) and _size_text(f):
@@ -642,7 +690,11 @@ def transmission_table(history: Any, goal: str = "") -> list[str]:
     rows, seen = [], set()
     ordered = t["sized"] + [f for f in t["countered"] if f not in t["sized"]] + [
         f for f in good if f not in t["sized"] and f not in t["countered"]]
-    for f in ordered:
+    cells = [_display_size(f, id(f) in sized_ids or f in t["sized"]) for f in ordered]
+    # Only a cell that shows the magnitude, not a stored reason, is checked against the source.
+    marks = unfound_figures([(_size_text(f) if _size_text(f) and _cell(_size_text(f), 40) in c else "",
+                              str(f.get("evidence") or "")) for f, c in zip(ordered, cells)], st, history, goal)
+    for f, size, mark in zip(ordered, cells, marks):
         key = (f["family"], f["signal"])
         if key in seen:
             continue
@@ -650,7 +702,8 @@ def transmission_table(history: Any, goal: str = "") -> list[str]:
         route = f.get("route")
         if isinstance(route, list):
             route = " -> ".join(str(x) for x in route if x)
-        size = _display_size(f, id(f) in sized_ids or f in t["sized"])
+        if note := unfound_note(*mark):
+            size += f" ({note})"
         rows.append(f"| {f['family'].replace('_', ' ')} | {f.get('lens') or dfam.dimension_of(f['family'])} | "
                     f"{_cell(route, 80) or '-'} | {f['direction']} | {size} | "
                     f"{_cell(f.get('lag'), 50) or '-'} | {_cell(f.get('counter'), 110) or '-'} | {_cell(f['evidence'], 60)} |")

@@ -322,7 +322,7 @@ def _size_view(size: Any, older: bool) -> dict:
 
 
 def build(findings: list[dict], figs: list[dict], traced_of, test_traced_of, empty_note: str = "",
-          unfound_of=lambda finding: []) -> dict:
+          unfound_of=lambda finding: ([], [])) -> dict:
     """The map from the mission's records. ``findings`` are the latest record per family and signal; ``figs`` the figures and
     benchmark figures; ``traced_of(evidence)`` and ``test_traced_of(evidence)`` tell whether a call of the mission prints it."""
     notes: list[str] = []
@@ -342,11 +342,12 @@ def build(findings: list[dict], figs: list[dict], traced_of, test_traced_of, emp
             step_owners.setdefault(_key(step), []).append(f["family"])
         if not traced:
             notes.append(f"{f['family']}: its evidence is not found in a call of this mission; check it before it is relied on")
+        unfound, not_in_run = unfound_of(f)
         row = {"family": f["family"], "name": f.get("name") or f["family"].replace("_", " "), "kind": f.get("lens") or "", "signal": f.get("signal", ""),
                "direction": f.get("direction", "none"), "direction_word": DIRECTION_WORD.get(f.get("direction", "none"), "Unclear"),
                "route": list(f.get("route", [])), "size": _size_view(f.get("size"), older), "basis": basis, "basis_recorded": f.get("basis"),
                "basis_note": basis_note, "evidence": f.get("evidence", ""), "evidence_kind": f.get("kind", ""),
-               "traced": traced, "unfound": unfound_of(f), "confidence": f.get("confidence"), "confidence_reason": f.get("confidence_reason", ""),
+               "traced": traced, "unfound": unfound, "not_in_run": not_in_run, "confidence": f.get("confidence"), "confidence_reason": f.get("confidence_reason", ""),
                "would_change": f.get("trigger", ""), "counter": f.get("counter", ""), "overlaps": overlaps,
                "measure": f.get("measure", ""), "in_conflict": False, "older_record": older}
         rows.append(row)
@@ -387,7 +388,7 @@ def lead_note(impact: dict) -> str | None:
 def impact_map_for(history: Any, goal: str = "") -> dict:
     """The impact map of a mission, read from its stored history (a finished mission). Reads only; it changes nothing and
     refuses nothing. Records of the same family and signal count once, the newest entry (driver_state's rule)."""
-    from prophet_agent.runtime import grounding, prediction_quality as pq
+    from prophet_agent.runtime import driver_quality, prediction_quality as pq
     from prophet_agent.runtime.contracts import _ok_result
 
     ds = pq.driver_state(history, goal)
@@ -414,15 +415,8 @@ def impact_map_for(history: Any, goal: str = "") -> dict:
                      empty_note="No driver map was recorded in this mission.")
     texts, test_texts = ds["texts"], ds["test_texts"]
 
-    def unfound(f: dict) -> list[str]:
-        """The figures of a row's signal that the calls behind its own evidence do not print; [] when no call is found.
-
-        Corpus review 2026-12-31: rows stated a Fed funds rate and a borrowing cut their sources did not, and only the
-        source itself was ever checked. A mark, never a refusal."""
-        evidence = f.get("evidence", "")
-        cited = [h for h, t in zip(ds["calls"], texts) if pq._traced(evidence, [t])] + pq._cited_calls(evidence, history)
-        return grounding.unverified(f.get("signal", ""), cited, goal, None) if cited else []
-
+    marks = dict(zip(map(id, findings), driver_quality.unfound_figures(
+        [(f.get("signal", ""), f.get("evidence", "")) for f in findings], ds, history, goal)))
     return build(findings, all_figs,
                  lambda e: pq._finding_traced(e, texts, history),
-                 lambda e: pq._traced(e, test_texts), unfound_of=unfound)
+                 lambda e: pq._traced(e, test_texts), unfound_of=lambda f: marks.get(id(f), ([], [])))

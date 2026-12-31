@@ -22,22 +22,26 @@ of failed calculations).
 
 Items keep their earlier numbers.
 
-4. A planner marking an observed value `magnitude_kind: level` on a live mission: still not seen.
-6. Why the panel round stalled on 30 December while test notebooks were being deleted: timing matches, mechanism not
-   proven.
-7. The driver-row mark as shown in the console: no live run has had an unfound figure to mark.
+4. A planner marking an observed value `magnitude_kind: level` on a live mission: still not seen. The display was
+   checked with a scripted mission (31 December).
+6. Why the panel round stalled on 30 December: cannot be proven, because the panel loop has since deleted that round's
+   notebooks. A slow ledger write is now logged with where it is in the code, so a repeat should name its holder.
+7. The driver-row mark was checked in the console with a scripted mission, not yet on a live one.
 8. A wrong figure that also appears elsewhere in the run passes the figure check (second live run: "household debt about
    180%" matched a backtest window number). Three stricter versions were measured and none was reliable; the owner chose to
    keep the current check (31 December, see the delivery log). Closing this needs tools that label each number they return.
-10. A month-start label (for example 2026-12-01) for a month that has not ended is not marked unfinished: it cannot be
-    told apart from a publisher's finished monthly figure.
 11. The third live run tried sentence trimming: reports were kept, with a few process sentences cut over small numbers.
     The range statement, the accuracy paragraph and the month-end note could not fire, since no forecast tool ran.
-12. The fixes after the third run (the "TimesFM was not run" line, the one-step pause) have not been tried live.
-13. An answer can list an already published release as upcoming, although the writer is told the date (third live run).
-14. A lane can start beside the lanes it depends on and finish short of its brief (third live run).
+12. Not tried live: the "TimesFM was not run" line, the one-step pause, and the 31 December gap fixes (unfinished month
+    from daily rows, the two facts below, the two-way driver-row mark, the slow-write log).
+13. A published release listed as upcoming: the answer writer is now told a past date is never listed as coming up
+    (composer.v16). Whether the writer follows it is untested; an automatic check was wrong too often (5 of 14 flags real).
+14. A lane starting beside the lanes it depends on: lanes and the planner are now told that those started together cannot
+    read a report that has not been handed over. The order is not enforced.
+15. The driver-row mark fires on about 29% of sized rows on saved runs, mostly "not in the cited source" (the figure is
+    printed elsewhere in the run, sometimes only by coincidence).
 
-Items 5 and 9 were seen on live runs: see the delivery log.
+Items 5 and 9 were seen on live runs, and item 10 is fixed for series built from finer rows: see the delivery log.
 
 ## C. Left as they are by choice
 

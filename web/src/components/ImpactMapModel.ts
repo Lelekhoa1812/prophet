@@ -37,6 +37,8 @@ export interface ImpactFactor {
   traced: boolean;
   /** Figures in the signal that the cited source does not print. */
   unfound?: string[];
+  /** Those of them that no call of the run prints. */
+  not_in_run?: string[];
   confidence: ImpactConfidence | null;
   confidence_reason: string;
   would_change: string;
@@ -114,6 +116,16 @@ export function basisLine(f: Pick<ImpactFactor, "basis" | "basis_note" | "size">
 export function confidenceLine(f: Pick<ImpactFactor, "confidence" | "confidence_reason">): string {
   const base = f.confidence ? `Confidence: ${f.confidence}` : "Confidence: not stated";
   return f.confidence_reason ? `${base}, ${f.confidence_reason}` : base;
+}
+
+/** The mark's words for figures the cited source does not print; "" when there are none. */
+export function unfoundLine(f: Pick<ImpactFactor, "unfound" | "not_in_run">): string {
+  const nowhere = f.not_in_run ?? [];
+  const elsewhere = (f.unfound ?? []).filter((x) => !nowhere.includes(x));
+  const parts: string[] = [];
+  if (elsewhere.length) parts.push(`not in the cited source: ${elsewhere.join(", ")}`);
+  if (nowhere.length) parts.push(`not found in this run: ${nowhere.join(", ")}`);
+  return parts.join("; ");
 }
 
 export function overlapLine(overlaps: ImpactOverlap[]): string {

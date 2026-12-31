@@ -1183,6 +1183,32 @@ def _drop_partial_edges(s: pd.Series, counts: pd.Series) -> pd.Series:
     return s
 
 
+# Dates a usual period must hold before its last one counts as built from finer rows: two release days in a month (two
+# publishers, a mid-month revision) are not finer data; weeks in a month and months in a quarter are.
+MIN_ROWS_PER_OPEN_PERIOD = 3
+
+
+def _open_period(s: pd.Series, stamps: pd.DatetimeIndex, freq: Any) -> dict | None:
+    """How far the rows of the last period reach, for a month, quarter or year labelled by its first day.
+
+    Motivation: daily rows to 15 December, aggregated, give a "2026-12-01" point that looks like a publisher's finished
+    figure, and only the rows say otherwise. None when the rows are as coarse as the period (a publisher's own figures), and
+    for period-end grids, whose label already is the period's end."""
+    offset = pd.tseries.frequencies.to_offset(freq)
+    if not len(s) or not len(stamps) or not offset.name.startswith(("MS", "QS", "YS")):
+        return None
+    days = stamps.normalize().unique()
+    per = pd.Series(1, index=days).groupby(pd.Grouper(freq=freq)).count()
+    if per[per > 0].median() < MIN_ROWS_PER_OPEN_PERIOD:
+        return None
+    label = s.index[-1]
+    ends = label + offset - pd.Timedelta(days=1)
+    inside = days[(days >= label) & (days <= ends)]
+    if not len(inside):
+        return None
+    return {"label": label.date().isoformat(), "ends": ends.date().isoformat(), "observed_through": inside.max().date().isoformat()}
+
+
 def build_series(df: pd.DataFrame, value: str, time: str | None = None, *, freq: str | None = None,
                  agg: str | None = None, fill: str = "keep", sentinel: list[float] | None = None,
                  entity: str | None = None, key: Any = None) -> pd.Series:
@@ -1229,11 +1255,15 @@ def build_series(df: pd.DataFrame, value: str, time: str | None = None, *, freq:
         s = grouped.sum(min_count=1) if agg == "sum" else getattr(grouped, agg)()
         if agg not in ("last", "first"):       # a month's last close is still that month's close
             s = _drop_partial_edges(s, counts)
+        stamps = pd.Series(num.values, index=ts).dropna()
+        opened = _open_period(s, stamps.index[stamps.index.notna()], freq)
         if fill == "zero":
             s = s.fillna(0.0)
         elif fill == "interpolate":
             _refuse_sparse_fill(s, freq)
             s = s.interpolate(limit_direction="both")
+        if opened:
+            s.attrs["open_period"] = opened
     return s
 
 
@@ -1477,6 +1507,11 @@ def save_series(series: pd.Series | list[float] | dict[str, Any] | None = None, 
         out["step"] = step_val
     if kind:
         out["calendar"] = kind
+    open_periods = {key: o for key, x in items.items()
+                    if isinstance(x, pd.Series) and isinstance(x.index, pd.DatetimeIndex) and len(x)
+                    and (o := x.attrs.get("open_period")) and x.index[-1].date().isoformat() == o.get("label")}
+    if open_periods:
+        out["open_period"] = open_periods
     for name, s in items.items():
         if isinstance(s, pd.Series):
             vals = s.astype(float).tolist()
@@ -1835,6 +1870,8 @@ def prepare_series(data: Any, value: str | None = None, time: str | None = None,
     if period and len(observed_vals) / period < 3:
         notes.append(f"the history holds only {len(observed_vals) / period:.1f} cycles of length {period}; a model cannot learn a cycle from fewer than three")
     s.attrs["calendar"] = report["calendar"]          # save_series records the kind; dropna() keeps the attrs
+    if opened := _open_period(s, raw.dropna().index, freq):
+        s.attrs["open_period"] = opened
     return s, report
 
 

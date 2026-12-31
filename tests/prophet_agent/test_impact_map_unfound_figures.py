@@ -28,6 +28,14 @@ def test_a_figure_the_source_does_not_print_is_marked():
     assert row["unfound"] == ["4.33%"]
 
 
+def test_the_row_says_which_figures_no_call_of_the_run_prints():
+    assert _rows("Fed funds rate 4.33% in November 2026")[0]["not_in_run"] == ["4.33%"]
+    row = _rows("Support 54.0 per cent, rate 6.71%")[0]
+    assert row["not_in_run"] == ["6.71%"] and "6.71%" in row["unfound"] and len(row["unfound"]) == 2, row
+    cells = " ".join(art._factor_row(row))
+    assert "not in the cited source: 54.0" in cells and "not found in this run: 6.71%" in cells, cells
+
+
 def test_a_figure_only_another_call_prints_is_marked():
     assert _rows("Borrowing cut 54 billion dollars")[0]["unfound"]
 
@@ -44,5 +52,14 @@ def test_a_row_whose_source_is_not_found_is_left_to_the_existing_note():
 def test_the_document_table_says_so():
     row = _rows("Fed funds rate 4.33% in November 2026")[0]
     cells = " ".join(art._factor_row(row))
-    assert "4.33%" in cells and "not found in the cited source" in cells
-    assert "not found in the cited source" not in " ".join(art._factor_row(_rows("Fed funds rate 3.88%")[0]))
+    assert "4.33%" in cells and "not found in this run" in cells
+    assert "not found in this run" not in " ".join(art._factor_row(_rows("Fed funds rate 3.88%")[0]))
+
+
+# Review, 31 December: a source that writes thousands with a space prints the figure.
+def test_thousands_written_with_a_space_are_the_same_figure():
+    spaced = {"kind": "tool", "tool": "web_fetch", "step": 1, "args": {"url": "https://example.test/output"},
+              "result": {"text": "Mine output table: output 1 234 tonnes, stocks 5\u00a0678 tonnes"}}
+    for signal in ("output 1,234 tonnes", "stocks 5,678 tonnes", "output 1 234 tonnes"):
+        record = _history(signal, evidence="Mine output table")[-1]
+        assert im.impact_map_for([spaced, record], "gold price")["factors"][0]["unfound"] == [], signal

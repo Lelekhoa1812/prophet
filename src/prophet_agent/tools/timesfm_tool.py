@@ -22,7 +22,7 @@ from prophet_agent.forecast.data_quality import profile
 from prophet_agent.forecast.timesfm import CHECKPOINT, OUTPUT_PATCH, TimesFMEngine
 from prophet_agent.forecast.tsb import INTERMITTENT_ADI, expected_volume, is_intermittent, tsb_band  # noqa: F401
 from prophet_agent.runtime.runner import Tool
-from prophet_agent.tools.series_io import SOURCE_HELP, VALUES_HELP, read_series_names, resolve_series, run_dates, source_covariates
+from prophet_agent.tools.series_io import SOURCE_HELP, VALUES_HELP, read_series_names, resolve_series, run_dates, source_covariates, run_open_period
 
 QUANTILE_LEVELS = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
 MAX_HORIZON = 512
@@ -179,7 +179,7 @@ def _run(args: dict, _key: str) -> dict[str, Any]:
         r["data_quality"] = profile(s, dates)     # what is wrong with the history, before the forecast is read as if it were right
         r["history_length"] = len(s)                   # how many observations the forecast started from; later actuals align to it
         r["history_sha256"] = history_digest(s)        # the history's own values, so a later revision anywhere in it is detected
-        if (last := _last_observed(s, dates)) is not None:
+        if (last := _last_observed(s, dates, open_period=run_open_period(args, name))) is not None:
             r["last_observed"] = last
         step = _typical_step(dates)
         if step is not None:
@@ -221,7 +221,8 @@ def _month_end_grid(previous: str, at: date) -> bool:
     return all((d + timedelta(days=1)).month != d.month for d in (before, at))
 
 
-def _last_observed(values: Any, dates: list[str] | None, *, today: date | None = None) -> dict | None:
+def _last_observed(values: Any, dates: list[str] | None, *, today: date | None = None,
+                   open_period: dict | None = None) -> dict | None:
     """The last observed point of the history the forecast starts from: its date (when known) and value.
 
     Motivation: panel round 9 audit. NGSTORAGE gave the first forecast step (3,813) as "this week" and the data end a week
@@ -252,6 +253,10 @@ def _last_observed(values: Any, dates: list[str] | None, *, today: date | None =
             out["period_unfinished"] = True
             out["note"] = (f"{day} labels a period that had not ended on {now.isoformat()}: the value is the latest in that "
                            f"period so far, not a measurement taken on {day}.")
+        elif open_period and open_period.get("label") == day and str(open_period.get("ends", "")) >= now.isoformat():
+            out["period_unfinished"] = True
+            out["note"] = (f"The period labelled {day} had not ended on {now.isoformat()}: its value is built from rows up "
+                           f"to {open_period.get('observed_through')}, so it is the period so far.")
     return out
 
 

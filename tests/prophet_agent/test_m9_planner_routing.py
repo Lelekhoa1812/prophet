@@ -81,7 +81,7 @@ def test_a_coarser_grain_is_used_and_said_never_interpolated():
 
 def test_the_composer_keeps_tested_read_and_inferred_apart():
     text = " ".join(prompts.current("composer").text.split())
-    assert prompts.current("composer").version == "composer.v15"
+    assert prompts.current("composer").version == "composer.v16"
     assert '"Tested" is only for something the analysis tested' in text
     assert "a coarser published grain" in text and "an archived source" in text
 

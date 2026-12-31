@@ -10,6 +10,7 @@ import {
   overlapLine,
   routeSteps,
   sizeLine,
+  unfoundLine,
   type ImpactFactor,
   type ImpactMapData,
 } from "../src/components/ImpactMapModel.ts";
@@ -99,4 +100,13 @@ test("the map's counts read as one line, with the older records named", () => {
     counts: { factors: 2, sized: 1, measured: 0, published: 0, judgement: 1, older_records: 1, untraced: 0, figures: 3, conflicts: 1 },
   };
   assert.equal(countsLine(impact), "2 factors, 1 sized, 1 figure conflict, 1 older record without routes or sizes");
+});
+
+test("figures the cited source does not print are named apart from figures the run never printed", () => {
+  assert.equal(unfoundLine({}), "");
+  assert.equal(unfoundLine({ unfound: ["4.33%"] }), "not in the cited source: 4.33%");
+  assert.equal(
+    unfoundLine({ unfound: ["4.33%", "6.71%"], not_in_run: ["6.71%"] }),
+    "not in the cited source: 4.33%; not found in this run: 6.71%",
+  );
 });

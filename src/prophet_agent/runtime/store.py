@@ -14,9 +14,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import sqlite3
+import sys
 import threading
 import time
+import traceback
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -291,13 +294,42 @@ def is_busy(err: BaseException) -> bool:
     return isinstance(err, sqlite3.OperationalError) and any(w in str(err).lower() for w in ("locked", "busy"))
 
 
-def _begin(conn: sqlite3.Connection) -> None:
+# Live, 30 December 2026: a panel round wrote nothing for five minutes and no record said what held the ledger.
+log = logging.getLogger(__name__)
+SLOW_WRITE_S = 30.0                  # a write waiting, or holding the ledger, this long is logged with where it is in the code
+_HOLDERS: dict[int, float] = {}      # thread -> when it took the write lock (this process only)
+
+
+def _where(frame: Any = None) -> str:
+    """The nearest code lines of a thread: file, line and function only, never values."""
+    skip = ("_where", "_log_wait", "_holding", "_begin", "__enter__", "__exit__", "_tx")
+    near = [f for f in traceback.extract_stack(frame) if f.name not in skip][-4:]
+    return " < ".join(f"{Path(f.filename).name}:{f.lineno} {f.name}" for f in reversed(near))
+
+
+def _holding() -> str:
+    frames = sys._current_frames()
+    found = [f"{time.monotonic() - since:.0f} s at {_where(frames[ident])}"
+             for ident, since in list(_HOLDERS.items()) if ident in frames and ident != threading.get_ident()]
+    return "; ".join(found) or "no thread of this process, so another process"
+
+
+def _log_wait(asked: float) -> None:
+    log.warning("ledger write waiting %.0f s at %s; held by %s", time.monotonic() - asked, _where(), _holding())
+
+
+def _begin(conn: sqlite3.Connection, asked: float | None = None) -> None:
     """Start a write transaction, waiting out a database another process holds. Nothing has run yet, so a retry is safe."""
+    asked = time.monotonic() if asked is None else asked
+    told = False
     for attempt in range(1, BUSY_RETRIES + 1):
         try:
             conn.execute("BEGIN IMMEDIATE")
             return
         except sqlite3.OperationalError as err:
+            if not told and is_busy(err) and time.monotonic() - asked >= SLOW_WRITE_S:
+                told = True
+                _log_wait(asked)
             if attempt == BUSY_RETRIES or not is_busy(err):
                 raise
             time.sleep(BUSY_PAUSE_S * attempt)
@@ -357,12 +389,23 @@ class Store:
 
         class _Tx:
             def __enter__(self):
-                store.lock.acquire()
+                asked = time.monotonic()
+                if not store.lock.acquire(timeout=SLOW_WRITE_S):
+                    _log_wait(asked)
+                    store.lock.acquire()
+                # Named as holder from here: this thread may now wait for another process while others wait for it.
+                ident = threading.get_ident()
+                outermost = ident not in _HOLDERS
+                if outermost:
+                    _HOLDERS[ident] = time.monotonic()
                 try:
-                    _begin(store.conn)
+                    _begin(store.conn, asked)
                 except BaseException:
+                    if outermost:
+                        _HOLDERS.pop(ident, None)
                     store.lock.release()
                     raise
+                self.began = time.monotonic()
                 return store.conn
 
             def __exit__(self, exc_type, exc, tb):
@@ -379,7 +422,10 @@ class Store:
                                 store.conn.execute("ROLLBACK")
                             raise
                 finally:
+                    _HOLDERS.pop(threading.get_ident(), None)
                     store.lock.release()
+                    if (held := time.monotonic() - self.began) >= SLOW_WRITE_S:
+                        log.warning("ledger write held the lock %.0f s at %s", held, _where())
                 return False
 
         return _Tx()

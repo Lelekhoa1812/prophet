@@ -87,6 +87,7 @@ fig.savefig("out/driver_map.svg", bbox_inches="tight")
 
 def _factor_row(r: dict) -> list[str]:
     """One impact-map factor as table cells (the document model's markup: links as [label](url))."""
+    from prophet_agent.runtime.driver_quality import unfound_note
     size = r.get("size") or {}
     size_cell = (str(size.get("text") or "sized") if size.get("sized") else
                  "Not sized: " + str(size.get("reason") or "no reason given"))
@@ -95,8 +96,8 @@ def _factor_row(r: dict) -> list[str]:
     basis_cell = f"{basis}; confidence {conf}" + (f" ({r['confidence_reason']})" if r.get("confidence_reason") else "")
     if r.get("basis_note"):
         basis_cell += f"; shown as judgement: {r['basis_note']}"
-    if r.get("unfound"):
-        basis_cell += f"; not found in the cited source: {', '.join(r['unfound'])}"
+    if note := unfound_note(r.get("unfound") or [], r.get("not_in_run") or []):
+        basis_cell += f"; {note}"
     ev = str(r.get("evidence") or "")
     if ev.startswith(("http://", "https://")):
         basis_cell += f"; [source]({ev})"

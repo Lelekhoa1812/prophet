@@ -11,6 +11,7 @@ import {
   overlapLine,
   routeSteps,
   sizeLine,
+  unfoundLine,
   type ImpactFactor,
   type ImpactMapData,
 } from "./ImpactMapModel";
@@ -123,7 +124,7 @@ function FactorItem({ factor: f }: { factor: ImpactFactor }) {
                 f.evidence || "Not recorded"
               )}
               {f.traced ? "" : " (not found in a call of this mission)"}
-              {f.unfound?.length ? ` (not found in this source: ${f.unfound.join(", ")})` : ""}
+              {unfoundLine(f) ? ` (${unfoundLine(f)})` : ""}
             </dd>
           </div>
           {f.would_change && (

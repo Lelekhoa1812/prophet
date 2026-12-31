@@ -70,7 +70,8 @@ PLAN_TOKENS = 6_144          # one reply: a full conclusion with figures runs to
 
 # BTC and ELECTION, 2026-12-22: with the research back, the lead sent agents to fetch earlier reports or write the "final synthesis".
 # The lead already holds every report, so those rounds added nothing.
-NEW_WORK = ("New things to find out or check, one each. A sub-agent sees only its own brief. If it must build on earlier work, give "
+NEW_WORK = ("New things to find out or check, one each. A sub-agent sees only its own brief. Those listed together work side "
+            "by side, so another's report cannot be read until that one has finished. If one must build on earlier work, give "
             "the ids of the agents whose reports it should read. Bringing the reports together into the final view is your work.")
 
 PLAN_SCHEMA: dict[str, Any] = {

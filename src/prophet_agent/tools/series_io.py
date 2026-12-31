@@ -635,6 +635,20 @@ def source_covariates(args: dict) -> dict[str, Any]:
     return cov if isinstance(cov, dict) else {}
 
 
+def run_open_period(args: dict, name: str) -> dict | None:
+    """What the saved series says about its last period when it was built from finer rows (prophet_lib.save_series)."""
+    source = args.get("source")
+    if not isinstance(source, dict) or not RUN_ID.match(str(source.get("run_id", ""))):
+        return None
+    try:
+        target = _out_file(source["run_id"], str(source.get("file", f"{OUT_DIR}/series.json")))
+        found = json.loads(target.read_text(encoding="utf-8")).get("open_period")
+    except (OSError, ValueError, AttributeError):
+        return None
+    got = found.get(name) if isinstance(found, dict) else None
+    return got if isinstance(got, dict) else None
+
+
 def run_dates(args: dict, name: str) -> list[str] | None:
     """Dates saved next to a series, if any, for chart axes."""
     source = args.get("source")
