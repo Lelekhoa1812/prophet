@@ -73,3 +73,24 @@ def test_scaled_and_percent_wordings_match_the_tools_figures(returned, line):
 def test_an_absurd_number_in_a_result_is_skipped_not_raised():
     tool = {"kind": "tool", "tool": "timesfm_forecast", "args": {}, "result": {"q10": [10**400], "q90": [1]}}
     assert untooled_ranges(HEADLINE, [tool])
+
+
+# Live run of 31 December: the centre range in the same sentence was named beside the interval.
+def test_a_centre_range_is_not_named_as_an_interval():
+    note = untooled_ranges("The forecast is centred on 0.62–0.63, with an 80 % interval of roughly 0.59–0.66.", [TSFM])
+    assert note.endswith("returned the range 0.59 to 0.66."), note
+
+
+def test_the_not_run_line_does_not_claim_code_made_the_figures():
+    from prophet_agent.runtime.answer_facts import timesfm_not_run
+    line = timesfm_not_run([{"kind": "tool", "tool": "sandbox_python", "args": {}, "result": {"stdout": "saved"}}])
+    assert line == ("TimesFM was not run for this answer: any forecast figures here come from the run's own code or the "
+                    "model's judgement."), line
+
+
+def test_a_long_list_of_unprinted_figures_is_cut_and_only_figures_still_in_the_answer_are_named():
+    from prophet_agent.runtime.answer_facts import unprinted_figures
+    text = " ".join(f"0.{n:03d}" for n in range(101, 126))
+    note = unprinted_figures(text, [f"0.{n:03d}" for n in range(101, 126)] + ["7.77"])
+    assert "0.101" in note and "0.121" not in note and note.endswith("and 5 more.") and "7.77" not in note, note
+    assert unprinted_figures("no figures here", ["7.77"]) is None and unprinted_figures(text, []) is None

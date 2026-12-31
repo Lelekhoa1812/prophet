@@ -6494,6 +6494,11 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
             loose = answer_facts.untooled_ranges(model_text, history)
             if loose and loose not in result["answer"]:
                 result = {**result, "answer": result["answer"].rstrip() + "\n\n" + loose}
+        if cfg.depth == 0 and isinstance(result.get("answer"), str) and result["answer"].strip():
+            # Owner, 2026-12-31: figures no call printed are named under the answer, since the console shows no mark on them.
+            unprinted = answer_facts.unprinted_figures(model_text, result.get("unverified"))
+            if unprinted and unprinted not in result["answer"]:
+                result = {**result, "answer": result["answer"].rstrip() + "\n\n" + unprinted}
         report = _report_document(ctx, goal, result, history, cfg, brief)
         if report:
             result = {**result, "report": report}

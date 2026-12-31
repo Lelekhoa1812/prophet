@@ -137,7 +137,7 @@ def timesfm_not_run(history: list) -> str | None:
     head = ("TimesFM gave no result for this answer" if any(h.get("tool") in _FORECASTERS for h in calls)
             else "TimesFM was not run for this answer")
     code = any(h.get("tool") == "sandbox_python" and not h.get("error") for h in calls)
-    return head + (": any forecast figures worked out here come from the run's own code." if code else ".")
+    return head + (": any forecast figures here come from the run's own code or the model's judgement." if code else ".")
 
 
 def month_end_given_as_average(goal: str, history: list) -> str | None:
@@ -189,6 +189,7 @@ _BOUND_KEYS = (("q10", "q90"), ("0.1", "0.9"), ("0.05", "0.95"), ("lower", "uppe
                ("q05", "q95"), ("q025", "q975"), ("lower_80", "upper_80"), ("lower_95", "upper_95"))
 RANGES_NAMED = 3
 _COUNT_BEFORE = re.compile(r"\b(?:month|step|day|week|quarter|year|horizon)s?\s*\**$", re.I)   # "month 1 to 9,948" is no range
+_CENTRE_BEFORE = re.compile(r"\b(?:cent(?:re|er)(?:d|s)?|central|point)\b[^,;()]{0,24}$", re.I)   # a centre, not an interval
 _HEDGED = re.compile(r"(?:\broughly|\babout|\baround|\bapproximately|~)\s*\**\$?$", re.I)
 _HEDGE_SLACK = 0.02      # a bound said as "roughly" may be a tool's figure rounded to two or three digits
 _UNIT_AFTER = re.compile(r"\b(thousand|million|billion|trillion|bn|mn)\b|(?<=\d)\s?([km])\b|(%|\bper ?cent)", re.I)
@@ -246,6 +247,8 @@ def untooled_ranges(answer: str, history: list) -> str | None:
                 if pq._OTHER_RANGE.search(sentence[max(0, m.start() - 80):m.start()]):
                     continue
                 before = sentence[max(0, m.start() - 20):m.start()]
+                if _CENTRE_BEFORE.search(sentence[max(0, m.start() - 40):m.start()]):
+                    continue
                 a, b = m.group(1).rstrip(",."), m.group(2).rstrip(",.")
                 x, y = float(a.replace(",", "")), float(b.replace(",", ""))
                 if x >= y or _COUNT_BEFORE.search(before):
@@ -261,3 +264,18 @@ def untooled_ranges(answer: str, history: list) -> str | None:
     named = list(dict.fromkeys(loose))[:RANGES_NAMED]
     return f"Note: no forecast or backtest tool in this run returned the range {', '.join(named)}."
 
+
+FIGURES_LISTED = 20
+
+
+def unprinted_figures(answer: str, figures: list) -> str | None:
+    """The line naming the figures in the answer that no call printed; None when there is none.
+
+    Motivation (AUD/USD run, 2026-12-31): the model wrote a whole backtest no cell had run. The answer was partial and the
+    figures were listed on the result, which the console does not show. A note, never a block: some are correct sums."""
+    held = [f for f in dict.fromkeys(str(f) for f in figures or []) if f in (answer or "")]
+    if not held:
+        return None
+    more = len(held) - FIGURES_LISTED
+    named = ", ".join(held[:FIGURES_LISTED]) + (f" and {more} more" if more > 0 else "")
+    return f"Note: these figures were not printed by any tool in this run, so check them before relying on them: {named}."

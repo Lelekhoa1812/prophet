@@ -19,7 +19,8 @@ def call(tool, ok=True):
 
 def test_code_figures_are_named_as_the_runs_own():
     line = answer_facts.timesfm_not_run([call("sandbox_python")])
-    assert line == ("TimesFM was not run for this answer: any forecast figures worked out here come from the run's own code.")
+    assert line == ("TimesFM was not run for this answer: any forecast figures here come from the run's own code or the "
+                    "model's judgement.")
 
 
 def test_without_code_nothing_is_said_about_code():

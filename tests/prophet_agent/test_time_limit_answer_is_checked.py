@@ -80,3 +80,21 @@ def test_a_time_budget_that_ends_during_the_checks_keeps_the_written_answer(stor
     monkeypatch.setattr(g, "_checked_rewrite", over)
     result = _run(store, Writer([NO]))
     assert result["status"] == "partial" and "It targets inflation." in result["answer"], result
+
+
+# Live run of 31 December (owner: note under the answer): a whole backtest was made up and the console showed no mark.
+class Stubborn(Writer):
+    def write(self, messages):
+        self.written.append(messages[-1]["content"])
+        return self.first                               # keeps the invented figures however it is told
+
+
+def test_figures_no_tool_printed_are_listed_under_the_answer(store):
+    brain = Stubborn([NO, {"verdict": "not_met", "reason": "unsupported"}], first=CLEAN + " The backtest MAE was 0.018.")
+    result = _run(store, brain)
+    assert "were not printed by any tool in this run" in result["answer"] and result["answer"].rstrip().endswith("0.018."), result
+
+
+def test_an_answer_with_no_such_figures_has_no_note(store):
+    result = _run(store, Writer([NO, {"verdict": "not_met", "reason": "only two facts"}]))
+    assert "were not printed" not in result["answer"], result["answer"]
