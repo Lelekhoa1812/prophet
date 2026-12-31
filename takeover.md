@@ -9,17 +9,24 @@ _Read `handoff.md` for rules and state. This file is the ordered work list._
 3. A sample of 50 unreviewed corpus missions was checked; results and fixes are under "Corpus review and research gaps"
    in `docs/prophet/DELIVERY_DOD_20261230.md`. The other unreviewed missions stay unreviewed.
 
+4. A live check found faults in an answer stored as verified (see "Live check of the 31 December changes" in the delivery
+   log); the five fixes the owner chose are built.
+
 Not built: research gaps 5 to 7, and a claim checker that reads the whole answer (the owner chose the cheaper statement
 of failed calculations).
 
 ## B. Not verified
 
-4. A planner marking an observed value `magnitude_kind: level` on a live mission: not seen in the research runs.
-5. A live answer reporting an unfinished month as unfinished: not seen.
+Items keep their earlier numbers.
+
+4. A planner marking an observed value `magnitude_kind: level` on a live mission: still not seen.
 6. Why the panel round stalled on 30 December while test notebooks were being deleted: timing matches, mechanism not
    proven.
-7. On a live mission: the period and link notes, the driver-row mark and the backtest table in the console.
+7. The driver-row mark as shown in the console: the live run had no unfound figure to mark.
 8. A wrong figure that also appears elsewhere in the run still passes the figure check.
+9. The five fixes made after the live check have not been tried on a live mission.
+
+Item 5 (an unfinished month reported as unfinished) was seen to fail on the live run and is fixed in code.
 
 ## C. Left as they are by choice
 

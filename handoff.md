@@ -20,11 +20,11 @@ TDD with ADR, DoD and TODO logs, owner asked before critical decisions.
 
 ## State
 
-- `main` matched `origin/main` at `bbcdda8a` before this file was written.
-- Offline gate on that code: pytest 6,618 passed, 6 skipped; web tests 306 of 306; typecheck passed; corpus check PASS
-  (345 missions re-checked, 1,143 kept but not reviewed).
-- No test server or test job of this work is running. Test notebooks and quick forecasts were deleted with the owner's
-  approval. The panel loop is running on its own.
+- `main` matches `origin/main`; `git log` has the latest commits.
+- The console on port 8010 was rebuilt once on 31 December (`scripts/workflows/web_sync.py --once`). Nothing keeps it
+  rebuilt: run that again after a change under `web/`.
+- No test server or test job of this work is running. The panel loop is running on its own.
+- The Mac restarted twice on 31 December and cleared the temporary folders. Keep anything needed later under `data/`.
 
 ## What changed
 
@@ -41,6 +41,9 @@ The full list, with the test for each fix, is the TODO log in `docs/prophet/DELI
   figures; two false alarms fixed; lagging fixtures no longer replayed; driver rows mark unfound figures; advisory notes
   for year totals stated per quarter and for unread links; every backtest writes a window table; scenario
   probabilities are logged for scoring (a person enters the outcome).
+- 31 December, after a live check: a sub-agent's report loses the lines with figures its own tools never printed; a note
+  when a question asks for period averages and month-end values were used; the writer and final check are told each
+  period's range, an unfinished last period and the dates the backtests tested.
 
 ## Owner decisions (30 December)
 
@@ -53,6 +56,8 @@ The full list, with the test for each fix, is the TODO log in `docs/prophet/DELI
 
 - State the failed calculations. Do a short research pass and build its gaps 1 to 4. Review a corpus sample. Mark driver
   rows whose figures are not found.
+- After the live check: remove unprinted figures from sub-agent reports, add the month-end note, state the three facts.
+  Rebuild the old console once.
 
 ## Gotchas
 
@@ -64,7 +69,9 @@ The full list, with the test for each fix, is the TODO log in `docs/prophet/DELI
 - Editing `contracts.py`, `prediction_quality.py`, `grounding.py`, `goal.py`, `driver_quality.py` or `market_block.py`
   changes the corpus check set.
 - The gate takes 25 to 55 minutes on this Mac.
+- A test server for a live check: set `PROPHET_HOME` to its own folder under `data/` and `PROPHET_API_PORT`, and point
+  any script at it with `PROPHET_API` (without it, scripts talk to port 8010).
 
 ## Evidence (git-ignored, keep)
 
-`data/evidence/cmp_20261229/`, `data/evidence/research_20261230/`, loop journal `.goal-loop/journal-delivery-20261229.jsonl`.
+`data/evidence/cmp_20261229/`, `data/evidence/research_20261230/`, `data/evidence/live_20261231/`, loop journal `.goal-loop/journal-delivery-20261229.jsonl`.
