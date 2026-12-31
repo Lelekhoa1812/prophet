@@ -371,3 +371,28 @@ What still bounds a run: the 90-minute answer limit (not on panel notebooks), th
 step budget, the mission's delegated-call allowance and the model quotas. A memory the model wrote itself at a part
 boundary may still hold a verdict in prose. Neither change has run live.
 
+
+## Panel rounds 20270101-010427 and 20270101-024033 (read on 1 January)
+
+Round 010427 (code 2001c8b, 96 minutes): EPL verified; AURATE, GOLD and SPX partial. Round 024033 (code ebdee5c, the
+first without the sub-agent caps, 110 minutes): AURATE (131 sub-agents) and SPX verified; EPL (39) and GOLD (25) partial.
+All figures below come from the panel records. Nothing was changed in code.
+
+- AURATE 010427: a sub-agent stated an 80% band of 2.75% to 4.92% for January 2027; its forecast returned 3.56% to
+  3.61%. Both numbers appear elsewhere in the run, so the trimming kept them. The final claim check flagged them, no
+  rewrite followed it, and the final judge refused the answer.
+- SPX 010427: all five simple rules ran. A sub-agent mistyped several table rows (24-month RWD RMSE 683.2 against a
+  printed 550). The trimming rightly removed them, the lead did not get the printed values and wrote that only two rules
+  were tested.
+- GOLD 010427: a sub-agent reported that its forecast pack was built; its three `forecast_report` calls had all failed.
+  The lead looked for the files, repeated one step and stalled. Since 27 December 39 of 5,272 sub-agent reports came from
+  an agent for which a forecast or driver tool never succeeded; few claimed success.
+- The sum check reads an en dash used as a minus sign as positive: 2 of 132 sum findings since 30 December are this false
+  alarm, one on AURATE 010427.
+- EPL 024033: a resumed sub-agent's report reached the lead with all 20 standings rows removed. Two faults in our code:
+  `table_cells.evidence_cells` does not read a downloaded table's `first_rows`, or a club written with its rank
+  ("1 Arsenal"), so the real rows were compared only with blank and earlier-season tables; and the trimming removes any
+  line holding a flagged value, so the values of rows 6 to 20 (which no tool printed) also removed rows 1 to 5 (which one
+  did). The lead reread the empty report and stalled.
+- GOLD 024033: the judge refused a drift forecast with an under-covering band and missing driver series, which the answer
+  itself states.
