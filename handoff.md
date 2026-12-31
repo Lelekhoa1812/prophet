@@ -23,7 +23,8 @@ TDD with ADR, DoD and TODO logs, owner asked before critical decisions.
 - `main` matches `origin/main`; `git log` has the latest commits.
 - The console on port 8010 was rebuilt once on 31 December (`scripts/workflows/web_sync.py --once`). Nothing keeps it
   rebuilt: run that again after a change under `web/`.
-- No test server or test job of this work is running. The panel loop is running on its own.
+- No test server or test job of this work is running, and its test ledger is removed. The panel loop is running on its
+  own.
 - The Mac restarted twice on 31 December and cleared the temporary folders. Keep anything needed later under `data/`.
 
 ## What changed
@@ -44,6 +45,9 @@ The full list, with the test for each fix, is the TODO log in `docs/prophet/DELI
 - 31 December, after a live check: a sub-agent's report loses the lines with figures its own tools never printed; a note
   when a question asks for period averages and month-end values were used; the writer and final check are told each
   period's range, an unfinished last period and the dates the backtests tested.
+- 31 December, after a second live run: trimming is by sentence and keeps figures given in the sub-agent's task; an
+  uncalibrated or untested range is stated; the accuracy paragraph names the delivered line; tool catalogues no longer
+  count as readings.
 
 ## Owner decisions (30 December)
 
@@ -58,6 +62,8 @@ The full list, with the test for each fix, is the TODO log in `docs/prophet/DELI
   rows whose figures are not found.
 - After the live check: remove unprinted figures from sub-agent reports, add the month-end note, state the three facts.
   Rebuild the old console once.
+- After the second live run: trim by sentence and keep task figures; state an uncalibrated range; design a stricter figure
+  check, then, on its measured results, keep the current one.
 
 ## Gotchas
 

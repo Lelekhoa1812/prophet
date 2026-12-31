@@ -213,3 +213,22 @@ its measured effect before anything changes.
 
 None of the second round's fixes has been tried on a live mission.
 
+A review of this round found four faults before the gate, all fixed with tests: a calibrated range would have been
+called uncalibrated; "not scored" could appear beside a score; a small number in a task could keep the same number
+anywhere in the report; "Dr." split a sentence. Gate on 0070111a: pytest 6744 passed, 6 skipped; web 306 passed; corpus
+check passed (345).
+
+### Stricter figure check: measured, not built (31 December)
+
+Read-only, on 249 saved answers sampled at random (seed 7). "Newly flagged" means flagged by the version and not by the
+current check. Scripts and lists: `data/evidence/live_20261231/stricter*.py`, `stricter*.json`.
+
+| Version | Answers newly flagged | Figures | Stored verified among them | Judgement |
+|---|---|---|---|---|
+| A: counters and positions no longer count as readings | 15 | 57 | 11 | Flags real league-table figures ("points" was wrongly treated as a counter); misses the 180% case |
+| B: a figure with a unit or decimals must sit near a word its line uses | 43 | 145 | 22 | Mostly real table rows: number lists carry no words |
+| C: as B, only percentages and money stated in prose | 52 | 78 | 29 | Catches the 180% case; at least 7 of 12 sampled flags were the run's own forecast figures |
+
+Tool results store most numbers without a label, so a figure cannot be traced to its subject. Owner decision (31
+December): keep the current check and record the limit.
+

@@ -24,7 +24,8 @@ Items keep their earlier numbers.
    proven.
 7. The driver-row mark as shown in the console: no live run has had an unfound figure to mark.
 8. A wrong figure that also appears elsewhere in the run passes the figure check (second live run: "household debt about
-   180%" matched a backtest window number). The owner chose to design a stricter check and see its measured effect first.
+   180%" matched a backtest window number). Three stricter versions were measured and none was reliable; the owner chose to
+   keep the current check (31 December, see the delivery log). Closing this needs tools that label each number they return.
 10. A month-start label (for example 2026-12-01) for a month that has not ended is not marked unfinished: it cannot be
     told apart from a publisher's finished monthly figure.
 11. The second round of 31 December fixes (trimming by sentence, keeping task figures, the range statement, catalogues,
