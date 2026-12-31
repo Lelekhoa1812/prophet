@@ -48,6 +48,8 @@ The full list, with the test for each fix, is the TODO log in `docs/prophet/DELI
 - 31 December, after a second live run: trimming is by sentence and keeps figures given in the sub-agent's task; an
   uncalibrated or untested range is stated; the accuracy paragraph names the delivered line; tool catalogues no longer
   count as readings.
+- 31 December, after a third live run: a forecast answered without TimesFM says so; after three refused requests for
+  sub-agents in a row, the next step is not offered them.
 
 ## Owner decisions (30 December)
 
@@ -64,6 +66,8 @@ The full list, with the test for each fix, is the TODO log in `docs/prophet/DELI
   Rebuild the old console once.
 - After the second live run: trim by sentence and keep task figures; state an uncalibrated range; design a stricter figure
   check, then, on its measured results, keep the current one.
+- Run a third live mission before closing. After it: say in the answer when TimesFM was not run; pause sub-agents for one
+  step after three refusals (amends the 28 December choice only that far).
 
 ## Gotchas
 

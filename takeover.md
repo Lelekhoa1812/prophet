@@ -15,6 +15,9 @@ _Read `handoff.md` for rules and state. This file is the ordered work list._
 Not built: research gaps 5 to 7, and a claim checker that reads the whole answer (the owner chose the cheaper statement
 of failed calculations).
 
+5. A third live run found that no forecast tool ran and the answer did not say so, and that the lead repeated refused
+   requests for sub-agents. Both fixes the owner chose are built (see "Third live run" in the delivery log).
+
 ## B. Not verified
 
 Items keep their earlier numbers.
@@ -28,8 +31,11 @@ Items keep their earlier numbers.
    keep the current check (31 December, see the delivery log). Closing this needs tools that label each number they return.
 10. A month-start label (for example 2026-12-01) for a month that has not ended is not marked unfinished: it cannot be
     told apart from a publisher's finished monthly figure.
-11. The second round of 31 December fixes (trimming by sentence, keeping task figures, the range statement, catalogues,
-    the accuracy paragraph) has not been tried on a live mission; the month-end note has not fired on one.
+11. The third live run tried sentence trimming: reports were kept, with a few process sentences cut over small numbers.
+    The range statement, the accuracy paragraph and the month-end note could not fire, since no forecast tool ran.
+12. The fixes after the third run (the "TimesFM was not run" line, the one-step pause) have not been tried live.
+13. An answer can list an already published release as upcoming, although the writer is told the date (third live run).
+14. A lane can start beside the lanes it depends on and finish short of its brief (third live run).
 
 Items 5 and 9 were seen on live runs: see the delivery log.
 
