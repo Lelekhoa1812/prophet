@@ -259,3 +259,5 @@ Not built: the line is not written when only a backtest ran and the delivered fi
 Listing already-published releases as upcoming, and a lane starting beside the lanes it depends on, stay open.
 The line also stays silent after a season simulation, whose figures come from its own labelled block, and after a driver scan,
 even one that scored nothing: saying nothing is preferred to a line that could be false.
+
+31 December: the owner accepted the open items (takeover.md section B) as known gaps and closed this round of work.

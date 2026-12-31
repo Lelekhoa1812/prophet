@@ -44,3 +44,4 @@ Items 5 and 9 were seen on live runs: see the delivery log.
 - Old answers keep what they printed. Commits `84801d22` and `a8d0acb2` keep their trailers (owner).
 
 **Definition of done:** section B checked or accepted by the owner.
+**Met on 31 December:** the owner accepted what remains in section B as known gaps and closed this work.

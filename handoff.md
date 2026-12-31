@@ -3,7 +3,7 @@
 _Written: 2026-12-31 (UTC+11). Read `takeover.md` for the ordered next steps. The 29 December handoff that this file
 replaces is in git history (`git show 058e695b:handoff.md`)._
 
-## Goal (still active, not complete)
+## Goal (closed by the owner on 31 December, with known gaps in takeover.md section B)
 
 Continue Prophet quality delivery until it can be handed over: agentic research on non-direct factors, UI/UX, data
 analytics and TimesFM control audited, harder research missions run, rigid process gates cut while fact checks stay,
