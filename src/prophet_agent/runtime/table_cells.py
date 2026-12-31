@@ -35,6 +35,7 @@ GROUPS: dict[str, set[str]] = {
 }
 _PROJECTED = re.compile(r"expected|median|projected|predicted|forecast|final|p10|p90|10-90|probab|title|relegation", re.I)
 _BY_LABEL = {label: group for group, labels in GROUPS.items() for label in labels}
+_RANK = re.compile(r"^\s*\d{1,3}[.)]?\s+(?=[^\d\s])")     # "1 Arsenal": the rank some pages put before the name
 _NAME_FIELDS = {"team", "club", "name", "entity", "country", "region", "series", "squad", "home", "player"}
 
 
@@ -109,7 +110,7 @@ def answer_cells(answer: str) -> list[dict]:
             if projected and group_of(header[j]) == "position":
                 continue
             out.append({"entity": cells[at].strip("* "), "key": _key(cells[at]), "label": header[j], "group": group_of(header[j]),
-                        "stated": c.strip().strip("*"), "value": v[0], "decimals": v[1]})
+                        "stated": c.strip().strip("*"), "value": v[0], "decimals": v[1], "line": i})
     return out
 
 
@@ -211,12 +212,15 @@ def evidence_cells(history: list, keys: set[str]) -> dict[tuple[str, str], list[
                             if isinstance(n, (int, float)) and not isinstance(n, bool):
                                 found.setdefault((_key(k), group_of(f)), []).append(float(n))
                 cols = x.get("columns")
-                rows = x.get("rows") or x.get("preview") or x.get("sample")
+                # "first_rows" is how a downloaded table shows its rows. Unread, the real standings of panel round
+                # 20270101-024033 were compared only with a blank table of the new season.
+                rows = x.get("rows") or x.get("preview") or x.get("sample") or x.get("first_rows")
                 if isinstance(cols, list) and isinstance(rows, list):
                     for r in rows[:2000]:
                         if not isinstance(r, list) or len(r) != len(cols):
                             continue
-                        ent = next((_key(c) for c in r if isinstance(c, str) and _key(c) in plain), None)
+                        ent = next((k for c in r if isinstance(c, str) for k in (_key(c), _key(_RANK.sub("", c)))
+                                    if k in plain), None)
                         if ent:
                             for h, c in zip(cols, r):
                                 if (v := _value(str(c))) is not None:

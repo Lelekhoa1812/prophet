@@ -414,6 +414,69 @@ def _marked(text: Any, bad: Any) -> Any:
     return text
 
 
+PRINTED_CHARS = 1500      # of each printed output shown to the lead beside a trimmed report
+PRINTED_SHOWN = 2
+
+
+def _printed_instead(evidence: list, removed: list[str]) -> str:
+    """What a sub-agent's calls did print about the rows taken out of its report; "" when nothing was printed.
+
+    Motivation (panel round 20270101-010427, S&P): the trimming removed rows the sub-agent had mistyped, and the lead, left
+    without the real values, wrote that rules which had run were never tested. The outputs naming most of the removed rows
+    are shown, newest first among equals, each cut to its end where the summaries are printed."""
+    labels = []
+    for line in removed:
+        if line.lstrip().startswith("|"):
+            cells = (c.strip().strip("*") for c in line.strip().strip("|").split("|"))
+            label = next((c for c in cells if re.search(r"[A-Za-z]{2}", c)), "")
+            if label and label.lower() not in labels:
+                labels.append(label.lower())
+    found = []
+    for order, h in enumerate(evidence):
+        result = h.get("result") if isinstance(h, dict) and h.get("kind") == "tool" else None
+        if not isinstance(result, dict):
+            continue
+        if h.get("tool") == "sandbox_python":
+            text = str(result.get("stdout") or "").strip()
+        elif isinstance(result.get("columns"), list) and isinstance(result.get("first_rows"), list):
+            rows = [result["columns"], *(r for r in result["first_rows"] if isinstance(r, list))]
+            text = "\n".join(", ".join(str(c) for c in r) for r in rows)
+        else:
+            continue
+        score = sum(1 for label in labels if label in text.lower())
+        if text and (score or not labels):
+            found.append((score, order, text))
+    shown = []
+    for _, _, text in sorted(found, reverse=True)[:PRINTED_SHOWN]:
+        shown.append(text if len(text) <= PRINTED_CHARS else text[-PRINTED_CHARS:].partition("\n")[2])
+    return ("\n\nPrinted by this sub-agent's calls (use these values, not the removed lines):\n" + "\n---\n".join(shown)
+            if shown else "")
+
+
+def _removed_lines(written: str, kept: str) -> list[str]:
+    left = set(kept.split("\n"))
+    return [line for line in written.split("\n") if line not in left]
+
+
+def _never_succeeded(evidence: list) -> str:
+    """The tools this sub-agent called and never got a result from, as a note for its report; "" when there are none.
+
+    Motivation (panel round 20270101-010427, GOLD): a report said forecast_report had "completed successfully" and built
+    the pack after three failed calls. The lead searched for the files and stalled."""
+    calls: dict[str, list[str]] = {}
+    for h in evidence:
+        if not (isinstance(h, dict) and h.get("kind") == "tool" and not h.get("seeded") and "repeat_of" not in h):
+            continue
+        result = h.get("result")
+        failed = h.get("error") or (isinstance(result, dict) and result.get("ok") is False
+                                    and (result.get("error") or result.get("stderr_tail") or "it returned no result"))
+        calls.setdefault(str(h.get("tool")), []).append(" ".join(str(failed).split())[:160] if failed else "")
+    dead = [(tool, errors) for tool, errors in calls.items() if errors and all(errors)]
+    return "".join(f"\n\n[From the run record: every call this sub-agent made to {tool} failed ({len(errors)} "
+                   f"call{'s' if len(errors) > 1 else ''}; last error: {errors[-1]}). No result of {tool} exists for this "
+                   "report.]" for tool, errors in dead[:4])
+
+
 def _leave_out_rejected(obs: dict, bad: list) -> None:
     """Takes out of a sub-agent's report every line and finding that states a figure its own tools never printed.
 
@@ -435,8 +498,11 @@ def _leave_out_rejected(obs: dict, bad: list) -> None:
         return
     obs["unverified"] = list(dict.fromkeys((obs.get("unverified") or []) + bad))
     text = str(obs.get("answer") or "")
-    kept, taken = grounding.strip_unverified(text, figures, by_sentence=True)
-    said = [f for f in findings if not grounding.strip_unverified(str(f), figures)[1]]
+    evidence = obs.get("evidence") or []
+    kept, taken = grounding.strip_unverified(text, figures, by_sentence=True, history=evidence)
+    # A finding is prose: a figure that is wrong only for some table row does not remove it.
+    printed = grounding.cell_only_figures(text, evidence, figures)
+    said = [f for f in findings if not grounding.strip_unverified(str(f), [x for x in figures if x not in printed])[1]]
     if said != findings:
         obs["findings"] = said
     if not taken:
@@ -445,7 +511,7 @@ def _leave_out_rejected(obs: dict, bad: list) -> None:
         kept = "Every line of this report held a figure its tools did not print."
     obs["answer_as_written"] = text
     obs["answer"] = (f"{kept}\n\n[Left out: the sentences and rows stating {', '.join(taken[:12])}. No tool call of this sub-agent "
-                     "printed these figures.]")
+                     "printed these figures.]" + _printed_instead(evidence, _removed_lines(text, kept)))
 
 
 def _view(obs: dict) -> dict:
@@ -2301,7 +2367,7 @@ def _eval_messages(goal: str, history: list[dict], memo: Memo, context: str = ""
 
 
 def _judge_finish(ctx: Ctx, brain: Any, goal: str, judged: list[dict], memo: Memo, judge_context: str, eval_schema: dict,
-                  key: str, depth: int, *, answer: str | None) -> dict:
+                  key: str, depth: int, *, answer: str | None, checked: dict | None = None) -> dict:
     """The evaluator's verdict on a finish. With a written answer, the checker's findings on it go in as notes first.
 
     Motivation (tennis, 2026-12-23): the judge accepted "removing a bookmaker's margin takes 63.6 % down to 45 %", which no call
@@ -2312,7 +2378,9 @@ def _judge_finish(ctx: Ctx, brain: Any, goal: str, judged: list[dict], memo: Mem
     if ran:
         judge_context = ran + ("\n\n" + judge_context if judge_context else "")
     if answer and claim_check.enabled():
-        block = claim_check.findings_block(claim_check.run(ctx, brain, key, goal, answer, _evidence_block(_without_own_words(judged), memo)))
+        found = checked if checked is not None else claim_check.run(ctx, brain, key, goal, answer,
+                                                                    _evidence_block(_without_own_words(judged), memo))
+        block = claim_check.findings_block(found)
         if block:
             judge_context = block + ("\n\n" + judge_context if judge_context else "")
     return brain.decide(_eval_messages(goal, judged, memo, judge_context, bool(depth)), eval_schema, "eval")
@@ -4594,6 +4662,7 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
         checked = ctx.step(f"claims:{agent_id}", lambda _c: claim_checks.check_report_claims(answer, sub_history))
         obs["claims"], obs["claim_summary"] = checked["claims"], checked["summary"]
     _leave_out_rejected(obs, bad)
+    obs["answer"] = str(obs.get("answer") or "") + _never_succeeded(sub_history)
     sessions.append(ctx.mission_id, agent_id, "report", obs, idem_key=f"report{sfx}")
     current = sessions.get(ctx.mission_id, agent_id)["status"]
     if current == "running":
@@ -5847,9 +5916,10 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             if bad and cfg.depth > 0:
                 # Mission 19: a lane's report goes to the lead, which cites only what a call printed. Lines whose figures no call
                 # printed are left out and named in the limits; the rest of the report stands as met with those limits.
-                stripped, taken = grounding.strip_unverified(answer, bad)
+                stripped, taken = grounding.strip_unverified(answer, bad, history=history)
                 if (stripped and taken and len(stripped) >= 0.4 * len(answer) and _own_progress(history) > 0
                         and not unverified(stripped, history, goal, run_today)):
+                    stripped += _printed_instead(history, _removed_lines(answer, stripped))
                     return {"status": "met", "iterations": i + 1, "answer": stripped, "evidence": history,
                             "findings": verdict.get("findings") or [], "figures": verdict.get("figures") or [],
                             "criteria": verdict.get("criteria") or [],
@@ -6069,6 +6139,33 @@ def _checked_rewrite(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, history:
     return _judged_rewrite(ctx, brain, tag, i, goal, history, memo, context, text, wrong, forecast_today, today, lead)
 
 
+FLAGGED_FIXES = ("A check found these statements unsupported by what the research gathered. Correct each from the evidence, or "
+                 "leave it out. The check can be wrong: keep a statement the evidence does show. Do not mention this check:")
+
+
+def _rewritten_for_flags(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, history: list[dict], memo: Memo, context: str,
+                         text: str, wrong: list[dict], found: dict, today: str | None) -> tuple[str, list[dict]] | None:
+    """The answer written once more where the claim check flagged a stated figure; None keeps the text as it is.
+
+    Motivation (panel round 20270101-010427, AURATE): the check flagged a band no forecast had returned, nothing rewrote the
+    answer, and it reached the person with it. A rewrite is taken only when it keeps at least half the text and adds no
+    failed check and no figure that no call printed."""
+    flagged = [str(f.get("detail") or "") for f in found.get("findings") or []
+               if f.get("kind") == "claim" and re.search(r"\d", str(f.get("quote") or ""))]
+    if not flagged:
+        return None
+    rewritten = _compose(ctx, brain, f"flaggedfix:{tag}:{i}", goal, history, memo, context, text,
+                         fixes=FLAGGED_FIXES + "\n" + "\n".join(f"- {' '.join(d.split())[:400]}" for d in flagged[:6]))
+    if rewritten is None or not rewritten.strip():
+        return None
+    new = contracts.finishing_sentences(rewritten, history)
+    new_wrong = _gap_answer_claims(new, history, goal)
+    if (len(new) < 0.5 * len(text) or len(new_wrong) > len(wrong)
+            or not set(_untraced(ctx, new, history, goal, today)) <= set(_untraced(ctx, text, history, goal, today))):
+        return None
+    return new, new_wrong
+
+
 def _judged_rewrite(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, history: list[dict], memo: Memo, context: str,
                     text: str, wrong: list[dict], forecast_today: str | None, today: str | None, lead: str) -> dict:
     """The outcome of an answer written after too many refused finishes: the evaluator reads the text the person gets.
@@ -6076,18 +6173,23 @@ def _judged_rewrite(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, history: 
     Motivation: panel rounds of 30 and 31 December 2026. All 23 such answers were rewritten after the evaluator judged a draft
     and the rewrite was never judged, so the stated gap described the draft. Logic: one more verdict on the final text. It is
     verified only when that verdict is "met" and the checks a finished answer passes hold too."""
+    # Earlier drafts and verdicts are left out: the judge of the EPL answer gave one of its own old refusals as the gap
+    # (panel round 20261231-221815). Owner, 1 January 2027.
+    judged = _without_own_words([h for h in history if not h.get("review")])
+    memo = _memo_without_verdicts(memo)
+    key, found = f"final:{tag}:{i}", None
+    if claim_check.enabled():
+        found = claim_check.run(ctx, brain, key, goal, text, _evidence_block(_without_own_words(judged), memo))
+        if again := _rewritten_for_flags(ctx, brain, tag, i, goal, history, memo, context, text, wrong, found, today):
+            (text, wrong), key, found = again, f"flagged:{tag}:{i}", None
     settled_map, notes = judge_facts(text, history, goal, today, pages=_web_evidence(ctx))
     settled_map = settled_map if evaluator_reads_settled() else {}
     parts = [context, advice_block(notes),
              SETTLED_HEADER + "\n" + "\n".join(f"- {k}: {v}" for k, v in settled_map.items()) if settled_map else "",
              "Written answer to judge:\n" + text.strip()]
     judge_context = "\n\n".join(x for x in parts if x)
-    # Earlier drafts and verdicts are left out: the judge of the EPL answer gave one of its own old refusals as the gap
-    # (panel round 20261231-221815). Owner, 1 January 2027.
-    judged = _without_own_words([h for h in history if not h.get("review")])
-    memo = _memo_without_verdicts(memo)
     verdict = ctx.step(f"evalfinal:{tag}:{i}", lambda c: _judge_finish(c, brain, goal, judged, memo, judge_context,
-                                                                      eval_schema_for(), f"final:{tag}:{i}", 0, answer=text))
+                                                                      eval_schema_for(), key, 0, answer=text, checked=found))
     verdict, _ = drop_settled_gaps(verdict, set(settled_map))
     out = {"status": "partial", "iterations": i + 1, "answer": text, "evidence": history}
     unsupported = contracts.summarise(wrong) if wrong else ""

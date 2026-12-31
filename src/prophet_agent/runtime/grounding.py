@@ -713,7 +713,8 @@ _SENTENCE_END = re.compile(r"(?<=[.!?])(?<!e\.g\.)(?<!i\.e\.)(?<!vs\.)(?<!U\.S\.
 _BULLET = re.compile(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)?")
 
 
-def strip_unverified(answer: str, bad: list[str], by_sentence: bool = False) -> tuple[str, list[str]]:
+def strip_unverified(answer: str, bad: list[str], by_sentence: bool = False,
+                     history: list | None = None) -> tuple[str, list[str]]:
     """The answer without the lines that state a figure no call printed, and the figures taken out.
 
     Mission 19 (owner, 2026-12-07): 7 of 24 lane reports that ended partial were otherwise complete reports whose figures no tool
@@ -721,14 +722,18 @@ def strip_unverified(answer: str, bad: list[str], by_sentence: bool = False) -> 
     the honest repair is to leave the unsupported line out and say it was left out. A line is dropped whole (a table row, a bullet,
     a sentence line): editing a number out of a sentence would leave a claim without its figure. Headings are kept.
     With ``by_sentence`` a line that is not a table row loses only the sentences at fault: a report written as one long
-    paragraph lost all of it for one figure (owner, 2026-12-31)."""
+    paragraph lost all of it for one figure (owner, 2026-12-31).
+    With ``history`` a figure that is wrong only for its table row removes that row alone: a flagged "18" in an invented
+    row took every real row that said 18 with it (owner, 2027-01-01)."""
     if not bad:
         return answer, []
     kept, taken = [], []
     # Each figure is matched whole: "5" is not found inside "2015", "0.31" inside "0.3159", nor "500" inside "5,500".
     # A comma before a figure is a thousands separator only when exactly three digits follow it.
     patterns = [(t, _whole_figure(t)) for t in bad if t]
-    for line in answer.split("\n"):
+    rows = row_flags(answer, history) if history is not None else {}
+    cell_only = cell_only_figures(answer, history, bad) if rows else set()
+    for number, line in enumerate(answer.split("\n")):
         if line.lstrip().startswith("#"):
             kept.append(line)
             continue
@@ -736,7 +741,8 @@ def strip_unverified(answer: str, bad: list[str], by_sentence: bool = False) -> 
         parts = _SENTENCE_END.split(line[len(mark):]) if by_sentence and not line.lstrip().startswith("|") else [line[len(mark):]]
         good = []
         for part in parts:
-            hit = [t for t, pattern in patterns if pattern.search(part)]
+            hit = [t for t, pattern in patterns
+                   if pattern.search(part) and (t not in cell_only or t in rows.get(number, ()))]
             taken.extend(t for t in hit if t not in taken)
             if not hit:
                 good.append(part)
@@ -788,9 +794,9 @@ def _is_reply_code(token: str, answer: str, evidence: str) -> bool:
     return len(bare.findall(answer)) == len(re.findall(rf"(?<![\d.,]){token}(?![\d%]|[.,]\d)", answer))
 
 
-def unverified(answer: str, history: list, goal: str, today: str | None = None) -> list[str]:
+def unverified(answer: str, history: list, goal: str, today: str | None = None, row_checks: bool = True) -> list[str]:
     """Figures in the answer that no number in the evidence or the goal supports. Empty means grounded. ``today`` is the
-    run's stored date (YYYY-MM-DD), when known."""
+    run's stored date (YYYY-MM-DD), when known. Without ``row_checks`` a figure printed for another row passes."""
     # Magnitudes: "a loss of 1,683.5" or "-\u00a31,683.5" is the printed -1683.5, whose sign the prose carries in its words.
     pool = _evidence_pool(history, goal)
     # The distance between the combination's highest and lowest member end is a difference of two printed figures the checks
@@ -855,14 +861,14 @@ def unverified(answer: str, history: list, goal: str, today: str | None = None) 
             continue
         if token not in missing:
             missing.append(token)
-    for token in entity_row_mismatches(answer, history):
+    for token in entity_row_mismatches(answer, history) if row_checks else []:
         if token not in missing:
             missing.append(token)
     for token in untraced_dates(answer, history, goal, today):
         if token not in missing:
             missing.append(token)
     from prophet_agent.runtime import table_cells
-    for cell in table_cells.mismatches(answer, history):
+    for cell in table_cells.mismatches(answer, history) if row_checks else []:
         if cell["stated"] not in missing:
             missing.append(cell["stated"])
     return missing
@@ -1963,9 +1969,14 @@ def source_bound_mismatches(answer: str, history: list) -> list[str]:
 def entity_row_mismatches(answer: str, history: list) -> list[str]:
     """Numbers in answer table rows that do not match the records of the entity the row names. A row whose entity has no
     record in the evidence is not judged here (the bag-of-numbers check still covers it)."""
+    return list(dict.fromkeys(token for _, token in _entity_row_flags(answer, history)))
+
+
+def _entity_row_flags(answer: str, history: list) -> list[tuple[int, str]]:
+    """(line number, figure) for each such mismatch."""
     lines = (answer or "").splitlines()
     cache: dict[str, tuple[list[float], list[float]] | None] = {}
-    out: list[str] = []
+    out: list[tuple[int, str]] = []
     header = ""
     for i, line in enumerate(lines):
         if not line.lstrip().startswith("|"):
@@ -2000,9 +2011,28 @@ def entity_row_mismatches(answer: str, history: list) -> list[str]:
                 # the number), so a recorded -5 or -206.437 is its magnitude too (Gold round 20261204-025143: the scenario row
                 # "\u2212$206/oz" was flagged against the call's own last_shift of -206.437).
                 if not any(_near(abs(r), o, decimals + (2 if (pct and o != value) else 0)) for r in records for o in options):
-                    if token not in out:
-                        out.append(token)
+                    out.append((i, token))
     return out
+
+
+def row_flags(answer: str, history: list) -> dict[int, set[str]]:
+    """Line number -> the figures the table checks hold wrong on that row."""
+    from prophet_agent.runtime import table_cells
+    flags: dict[int, set[str]] = {}
+    for line, token in _entity_row_flags(answer, history):
+        flags.setdefault(line, set()).add(token)
+    for cell in table_cells.mismatches(answer, history):
+        flags.setdefault(cell["line"], set()).add(cell["stated"])
+    return flags
+
+
+def cell_only_figures(answer: str, history: list, bad: list[str]) -> set[str]:
+    """The figures in ``bad`` that a call did print, and that are wrong only for the table row stating them."""
+    flagged = set().union(*row_flags(answer, history).values())
+    if not flagged & set(bad):
+        return set()
+    anywhere = set(unverified(answer, history, "", row_checks=False))
+    return {t for t in bad if t in flagged and t not in anywhere}
 
 
 # Round 20261208 (AURATE, see handoff 2026-12-09): the finish evaluator refused a finish because "the cash rate was 4.35% on

@@ -148,12 +148,17 @@ def check_calculations(items: list[dict]) -> tuple[list[dict], int, int]:
             unchecked += 1
             continue
         checked += 1
+        said = float(stated.group(0))
+        # "\u20133.56 SD" is minus 3.56 (round 20270101-010427). Only for a negative result, and never for a range's dash.
+        if value < 0 < said and re.search(r"(?<![\d%\w)])[-\u2212\u2013]\$?" + re.escape(stated.group(0)) + r"(?!\d)",
+                                          str(item.get("quote", "")).replace(",", "")):
+            said = -said
         decimals = len(stated.group(0).partition(".")[2])
         rounding = 0.5 * 10 ** (-decimals) + 1e-9 * max(1.0, abs(value))
         slack = _input_slack(str(item.get("expression")), value)
         # "68.97 %" is the fraction 0.689655 written as a percentage: compare on the stated scale.
         percent = _PERCENT.search(f"{item.get('quote', '')} {item.get('stated_result', '')}")
-        if all(abs(value * k - float(stated.group(0))) > rounding + slack * k for k in ((1, 100) if percent else (1,))):
+        if all(abs(value * k - said) > rounding + slack * k for k in ((1, 100) if percent else (1,))):
             findings.append({"kind": "calculation", "quote": str(item.get("quote", ""))[:300],
                              "detail": (f"The answer gives {stated.group(0)} for: {str(item.get('quote', ''))[:200]!r}. "
                                         f"The expression {str(item.get('expression'))[:160]} gives {value:.6g}.")})

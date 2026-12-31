@@ -118,3 +118,36 @@ def test_verdicts_folded_into_the_memory_are_hidden_too(store):
     assert kept.covered == 5 and "no simulation ran" not in kept.text and "rationale" not in kept.text
     assert "ok=True" in kept.text and "sub-agent a1" in kept.text
     assert "no simulation ran" in memo.text, "the run's own memory is left as it was"
+
+
+# Panel round 20270101-010427 (AURATE): the claim check of the final answer flagged a band no forecast returned, nothing
+# rewrote it, and the answer reached the person with it. Owner, 1 January 2027: rewrite once more.
+class Flagging(Writer):
+    DRAFT = "## Findings\nThe RBA sets the cash rate. It meets 8 times a year."
+    FIXED = "## Findings\nThe RBA sets the cash rate. It meets on a published calendar."
+
+    def decide(self, messages, schema, name):
+        if name == "claim_check":
+            wrong = "It meets 8 times a year." in messages[-1]["content"].split("Written answer")[-1]
+            claims = [{"quote": "It meets 8 times a year.", "source_or_agent": "the research", "verdict": "unrelated",
+                       "why": "no source gives a count"}] if wrong else []
+            return {"calculations": [], "claims": claims, "readings": []}
+        return super().decide(messages, schema, name)
+
+    def write(self, messages):
+        self.written.append(messages[-1]["content"])
+        return self.FIXED if "no source gives a count" in self.written[-1] else self.DRAFT
+
+
+def test_a_figure_the_final_claim_check_flags_is_rewritten_before_the_judge_reads_it(store):
+    brain = Flagging([NO] * g.MAX_REJECTED_FINISHES + [YES])
+    result = _run(store, brain)
+    assert "published calendar" in result["answer"] and "8 times" not in result["answer"], result["answer"]
+    assert "published calendar" in brain.judged[-1] and "no source gives a count" not in brain.judged[-1]
+    assert "no source gives a count" in brain.written[-1], "the writer is told what was flagged"
+
+
+def test_nothing_is_rewritten_when_the_claim_check_flags_nothing(store):
+    brain = Writer([NO] * g.MAX_REJECTED_FINISHES + [YES], text="## Findings\nThe RBA sets the cash rate.")
+    _run(store, brain)
+    assert len(brain.written) == 1, brain.written

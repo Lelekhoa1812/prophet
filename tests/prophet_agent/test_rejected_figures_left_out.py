@@ -150,3 +150,11 @@ def test_a_bare_small_number_in_the_task_does_not_save_the_same_number_elsewhere
 def test_a_title_abbreviation_does_not_split_a_sentence():
     kept, _ = grounding.strip_unverified("Growth was 3.5% in Dr. Smith's view. It rose.", ["3.5%"], by_sentence=True)
     assert kept == "It rose."
+
+
+# Owner, 1 January 2027: both ways a report is trimmed hand the lead the values the calls did print.
+@pytest.mark.parametrize("verdict", [SHORT, MET], ids=["judged-short", "judged-met"])
+def test_the_lead_is_shown_the_table_the_calls_printed(store, verdict):
+    obs = _run(store, {"ok": True, "months": 197, "columns": ["driver", "coefficient"], "first_rows": [["Iron ore", "0.44"]]},
+               verdict)
+    assert "Iron ore, 0.44" in obs["answer"], obs["answer"]
