@@ -35,6 +35,8 @@ export interface ImpactFactor {
   evidence: string;
   evidence_kind: string;
   traced: boolean;
+  /** Figures in the signal that the cited source does not print. */
+  unfound?: string[];
   confidence: ImpactConfidence | null;
   confidence_reason: string;
   would_change: string;

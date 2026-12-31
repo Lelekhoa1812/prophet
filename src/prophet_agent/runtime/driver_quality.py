@@ -259,13 +259,56 @@ def _candidates(line: str, rows: list[dict]) -> list[dict]:
     low = line.lower()
     out: list[dict] = []
     if _GPR_LINE.search(line):
-        key = "gpr_threats" if "threat" in low else "gpr_acts" if re.search(r"\bacts\b", low) else None
+        # "GPR acts" names its sub-index; a "threats" or "acts" elsewhere on the line is only a fallback.
+        named = set(re.findall(r"\bgpr[- ](acts|threats)\b", low))
+        key = (f"gpr_{named.pop()}" if len(named) == 1
+               else "gpr_threats" if "threat" in low else "gpr_acts" if re.search(r"\bacts\b", low) else None)
         out += [r for r in rows if (r["index"] == key if key else str(r["index"]).startswith("gpr"))]
     if _EPU_LINE.search(line):
         key = ("epu_us" if re.search(r"united states|\bus\b|american", low) else "epu_au" if "australia" in low
                else "epu_global" if re.search(r"global|world", low) else None)
         out += [r for r in rows if (r["index"] == key if key else str(r["index"]).startswith("epu"))]
     return out
+
+
+# One risk index named on a line, with the qualifier that comes before it.
+_RISK_MENTION = re.compile(r"(?:\b(?:global|world|US|U\.S\.|American|Australian|United States)\s+)?"
+                           r"(?:\bGPR\b(?:[- ](?:acts|threats))?|\bEPU\b|geopolitical risk|policy[- ]uncertainty)", re.I)
+
+
+def _stated(text: str) -> tuple[list[float], list[str]]:
+    """The percentiles and regimes a piece of a line states."""
+    pcts = [float(m.group(1)) for m in _PCT_ORD.finditer(text)] + [float(m.group(1)) for m in _PCT_OF.finditer(text)]
+    return pcts, [_norm_regime(next(g for g in m.groups() if g)) for m in _REGIME.finditer(text)]
+
+
+def _agrees(row: dict, pcts: list[float], regimes: list[str]) -> bool:
+    p = row.get("percentile_10y")
+    ok_p = (not pcts) or (isinstance(p, (int, float)) and any(abs(x - 100 * p) <= 8 for x in pcts))
+    return ok_p and ((not regimes) or _norm_regime(str(row.get("regime"))) in regimes)
+
+
+def _each_index_agrees(line: str, rows: list[dict]) -> bool:
+    """For a line naming several indices: each index's own stretch of the line agrees with its stored reading.
+
+    Round 20261215-153233 (GOLD): "GPR 119 (59th percentile, mid regime), GPR-acts 113 (69th, high), ..." was read as one
+    statement about GPR-acts. Asked only after the whole line disagrees, so it can clear a finding and never adds one."""
+    mentions = list(_RISK_MENTION.finditer(line))
+    if len(mentions) < 2:
+        return False
+    cuts = [0, *(m.start() for m in mentions[1:]), len(line)]
+    compared = False
+    for start, end in zip(cuts, cuts[1:]):
+        part = line[start:end]
+        cand = _candidates(part, rows)
+        if not re.search(r"\b(?:acts|threats)\b", part, re.I):
+            cand = [r for r in cand if r["index"] == "gpr"] or cand          # plain "GPR" is the headline index
+        pcts, regimes = _stated(part)
+        if cand and (pcts or regimes):
+            compared = True
+            if not any(_agrees(r, pcts, regimes) for r in cand):
+                return False
+    return compared
 
 
 def _risk_findings(answer: str, history: Any) -> list[dict]:
@@ -277,15 +320,9 @@ def _risk_findings(answer: str, history: Any) -> list[dict]:
         if not (_GPR_LINE.search(line) or _EPU_LINE.search(line)):
             continue
         cand = _candidates(line, rows)
-        pcts = [float(m.group(1)) for m in _PCT_ORD.finditer(line)] + [float(m.group(1)) for m in _PCT_OF.finditer(line)]
-        regimes = [_norm_regime(next(g for g in m.groups() if g)) for m in _REGIME.finditer(line)]
+        pcts, regimes = _stated(line)
         if cand and (pcts or regimes):
-            def agrees(r: dict) -> bool:
-                p = r.get("percentile_10y")
-                ok_p = (not pcts) or (isinstance(p, (int, float)) and any(abs(x - 100 * p) <= 8 for x in pcts))
-                ok_r = (not regimes) or _norm_regime(str(r.get("regime"))) in regimes
-                return ok_p and ok_r
-            if not any(agrees(r) for r in cand):
+            if not any(_agrees(r, pcts, regimes) for r in cand) and not _each_index_agrees(line, rows):
                 found.append({"kind": "reading", "line": line, "rows": cand[:3]})
         if not measured and _EVENT_STUDY.search(line) and _STUDY_CLAIM.search(line):
             found.append({"kind": "study", "line": line, "rows": []})

@@ -37,6 +37,10 @@ The full list, with the test for each fix, is the TODO log in `docs/prophet/DELI
 - The baseline check blocks only when the backtest says the simple rule is clearly better.
 - Repeated dates need a stated method (mean, last or sum); partial periods, mixed percentages and dotted thousands fixed.
 - Mission responses are compressed; the response fields did not change.
+- 31 December: reported calculation errors are stated to the writer and final check; search scores no longer support
+  figures; two false alarms fixed; lagging fixtures no longer replayed; driver rows mark unfound figures; advisory notes
+  for year totals stated per quarter and for unread links; every backtest writes a window table; scenario
+  probabilities are logged for scoring (a person enters the outcome).
 
 ## Owner decisions (30 December)
 
@@ -44,6 +48,11 @@ The full list, with the test for each fix, is the TODO log in `docs/prophet/DELI
 - No hosted CI. Compression is enough for response size. Two values on one date need a method.
 - Two old panel missions deleted and their questions run again.
 - Answer at 90 minutes; panel loop exempt. State TimesFM's values, no block. Baseline blocks only if clear.
+
+## Owner decisions (31 December)
+
+- State the failed calculations. Do a short research pass and build its gaps 1 to 4. Review a corpus sample. Mark driver
+  rows whose figures are not found.
 
 ## Gotchas
 

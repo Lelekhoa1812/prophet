@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from prophet_agent.forecast.timesfm import nonnegative_domain
-from prophet_agent.runtime import grounding
+from prophet_agent.runtime import answer_facts, grounding
 from prophet_agent.runtime.questions import SYNTHETIC_GOAL, invented_data_phrase, made_up_data_phrase
 from prophet_agent.source_table.diagnose import diagnose_failure
 
@@ -4160,6 +4160,9 @@ def _series_health_named(text: str, obs: list) -> dict | None:
 
 _SCORE_WORDS = {"rps": re.compile(r"\bRPS\b|ranked probability score", re.I), "brier": re.compile(r"\bBrier\b", re.I)}
 _SCORE_TOKEN = re.compile(r"(?<![\d.])0?\.\d{2,}(?!\d|\.\d|%)")
+# A sign written against a figure: a score is never signed, so "-0.060" or "+0.012" is a difference or a bound of one
+# (round 20261220-014420 EPL). A hyphen after a digit is a range, not a sign.
+_SIGNED = re.compile(r"(?<![\d.])[-+\u2212]$")
 _SCORE_PRINTED = re.compile(r"\b(rps|brier)\w*['\"]?\s*[:=]?\s*(0?\.\d+)", re.I)
 
 
@@ -4218,7 +4221,7 @@ def _scores_match(text: str, obs: list) -> list[dict]:
         for m in _SCORE_TOKEN.finditer(unit):
             token = m.group(0)
             x = float(token)
-            if not 0.05 <= x <= 1 or any(_matches_value(token, v) for v in values):
+            if not 0.05 <= x <= 1 or any(_matches_value(token, v) for v in values) or _SIGNED.search(unit[:m.start()]):
                 continue
             # Audit 2026-12-09 (E7): "Brier skill 0.12; the recession probability is 0.117" read 0.117 as a score. A decimal
             # whose own clause says probability, chance, weight or odds, and names no score, is not a score.
@@ -4788,6 +4791,13 @@ def check_answer(answer, history, *, run_root=None, goal: str = "") -> list[dict
         checks.append(named)
     if (real := check_answer_real_series(text, goal)) is not None:
         checks.append(real)
+    if (periods := answer_facts.yearly_totals_reported_shorter(text, obs)):
+        checks.append(_check("answer_period_matches_source", False,
+                             f"the sources give these as a year's total, and the answer states them for a shorter period: "
+                             f"{'; '.join(periods[:4])}", "note"))
+    if (unread := answer_facts.unread_links(text, obs, goal)):
+        checks.append(_check("answer_links_were_read", False,
+                             f"no call in this mission returned these addresses: {', '.join(unread[:5])}", "note"))
     return checks
 
 

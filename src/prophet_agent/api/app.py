@@ -847,7 +847,8 @@ def create_app(service: MissionService) -> FastAPI:
         with service.store.lock:
             rows = service.store.conn.execute(
                 "SELECT tool, result_json, args_json FROM tool_calls WHERE mission_id=? AND tool IN "
-                "('forecast_report','sandbox_python') AND status='done' ORDER BY step_idx", (mission_id,)).fetchall()
+                "('forecast_report','sandbox_python','backtest_series') AND status='done' ORDER BY step_idx",
+                (mission_id,)).fetchall()
         from prophet_agent.tools.report_tool import band_config, panel_series, step_labels
         out = []
         for r in rows:
@@ -855,8 +856,8 @@ def create_app(service: MissionService) -> FastAPI:
             run_id = res.get("run_id")
             if not run_id:
                 continue
-            if r["tool"] == "sandbox_python":
-                # Analysis runs show up when they made a chart, a document, or a table.
+            if r["tool"] in ("sandbox_python", "backtest_series"):
+                # Analysis runs show up when they made a chart, a document, or a table. A backtest writes its window table.
                 # Files on disk are merged in, so an image the result list missed is still shown.
                 files = merge_output_files(res.get("outputs") or [], SANDBOX_ROOT, run_id)
                 if any(str(f["path"]).lower().endswith(DISPLAY_EXTS) for f in files):

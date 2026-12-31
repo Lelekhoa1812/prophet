@@ -123,6 +123,7 @@ function FactorItem({ factor: f }: { factor: ImpactFactor }) {
                 f.evidence || "Not recorded"
               )}
               {f.traced ? "" : " (not found in a call of this mission)"}
+              {f.unfound?.length ? ` (not found in this source: ${f.unfound.join(", ")})` : ""}
             </dd>
           </div>
           {f.would_change && (

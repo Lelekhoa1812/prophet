@@ -1236,6 +1236,20 @@
     "date": "2026-12-15"
    }
   },
+  "20261214-181444/GOLD": {
+   "risk_readings_match": {
+    "reason": "Owner decision 2026-12-31 (keep and waive): the check is right; this past answer gives the GPR threats reading (57th percentile, mid) as the GPR acts reading (69th, high).",
+    "by": "owner",
+    "date": "2026-12-31"
+   }
+  },
+  "20261214-193315/AURATE": {
+   "risk_readings_match": {
+    "reason": "Owner decision 2026-12-31 (keep and waive): the check is right; this past answer gives the GPR threats reading (57th percentile, mid) as the GPR acts reading (69th, high).",
+    "by": "owner",
+    "date": "2026-12-31"
+   }
+  },
   "20261215-005605/AURATE": {
    "answer_causes_cited": {
     "reason": "seeded 2026-12-15 from the expectations file: recorded as observed before the waiver rule; not individually reviewed (see docs/prophet/ARCHITECTURE_REVIEW_20261215.md 3.2)",

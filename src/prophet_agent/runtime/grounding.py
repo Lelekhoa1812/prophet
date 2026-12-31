@@ -19,7 +19,7 @@ from datetime import date
 # per cent or a scale word attached to it ("27.9k", "1.2m", "3.4bn"). The scale must touch the digits and end the word, so
 # "5 min" and "12 km" are not read as five million and twelve thousand. "bn" may follow a space: GOLD 0f3b1d07 wrote
 # "$37.7 bn" against a source's "$37.70bn", the two were read as different scales, and the mission ended partial.
-_NUM = re.compile(r"(?<![A-Za-z_\d.])-?\d[\d,]*(?:\.\d+)?(?:[  ]?%|[\u00a0\u202f ]?(?:per ?cent|percent)\b|(?:[kKmM]|[\u00a0\u202f ]?(?:bn|BN|Bn))(?![A-Za-z]))?(?!\d|(?:st|nd|rd|th)\b)")
+_NUM = re.compile(r"(?<![A-Za-z_\d.])-?\d[\d,]*(?:\.\d+)?(?:[  \u2009\u202f]?%|[\u00a0\u202f ]?(?:per ?cent|percent)\b|(?:[kKmM]|[\u00a0\u202f ]?(?:bn|BN|Bn))(?![A-Za-z]))?(?!\d|(?:st|nd|rd|th)\b)")
 _SCALES = {"k": 1e3, "m": 1e6, "bn": 1e9}
 # A date is a label, not a figure: "2026-01-19", "Jan 2026" and "3 June 2027" are dropped whole.
 _MONTH = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?"
@@ -286,12 +286,27 @@ def _near(value: float, target: float, decimals: int, scale: float = 1.0) -> boo
     return abs(value - target) <= 0.5 * 10 ** -decimals * scale + 1e-12
 
 
+_PASSAGE_META = ("score", "start", "end", "span")
+
+
+def _without_passage_meta(x: Any) -> Any:
+    """A search passage without its relevance score, offsets and span id: they describe the search, not anything read.
+    Corpus review 2026-12-31: a score of 4.3336 supported a Fed funds rate of 4.33% that no source stated."""
+    if isinstance(x, dict):
+        # A passage carries its offsets or span id too; a tool's own result with a "text" and a "score" keeps its score.
+        passage = isinstance(x.get("text"), str) and "score" in x and ("span" in x or "start" in x)
+        return {k: _without_passage_meta(v) for k, v in x.items() if not (passage and k in _PASSAGE_META)}
+    if isinstance(x, (list, tuple)):
+        return [_without_passage_meta(v) for v in x]
+    return x
+
+
 def _as_text(obj) -> str:
     """Evidence as text for matching. Unlike ``canonical`` (compact, used for idempotency keys), the separators are
     spaced: compact JSON reads ``[360,365,370,375]`` as one thousands-separated number, so no figure in it would match."""
     # Round 13 (NEM): a fetched page held "Demand\n8,301 MW"; dumped as JSON the newline became backslash-n, the "n" sat
     # against the figure, and 8,301 was never read from the evidence. Escaped whitespace is read as a space.
-    return re.sub(r"\\[ntr]", " ", json.dumps(obj, sort_keys=True, separators=(", ", ": "), ensure_ascii=False, default=str))
+    return re.sub(r"\\[ntr]", " ", json.dumps(_without_passage_meta(obj), sort_keys=True, separators=(", ", ": "), ensure_ascii=False, default=str))
 
 
 def _string_literals(code: str) -> list[str]:

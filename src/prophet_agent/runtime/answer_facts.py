@@ -1,0 +1,100 @@
+"""Two advisory notes on a written answer: a year's total reported for a shorter period, and a web address the run never read.
+
+Motivation vs Logic
+Motivation (owner, 2026-12-31): a run reported an annual net-migration total as "people per quarter", and nothing checks that a
+linked address was ever read. Logic: both compare the answer with what the tools returned. Each is advice for the model, never
+a block: the words around a figure are read by rule and can be wrong.
+"""
+from __future__ import annotations
+
+import html
+import re
+from typing import Any
+
+from prophet_agent.runtime import grounding
+
+SAME_WITHIN = 0.005         # a figure within 0.5% of a source's figure is taken to be that figure, restated
+SMALLEST_AMOUNT = 1000      # amounts only: a rate or a small count reads the same over several periods
+
+_AMOUNT = r"\d{1,3}(?:,\d{3})+|\d{4,}"
+# "285,000-295,000 people per quarter": the amounts, then up to a few words, then the shorter period.
+_STATED_SHORT = re.compile(rf"(?<![\d,])((?:{_AMOUNT})(?!\d)(?:\s*(?:to|-|\u2013)\s*(?:{_AMOUNT})(?!\d))?)[^.;|\n\d]{{0,30}}?"
+                           r"\b(?:per|a|each|every)\s+(quarter|month)\b", re.I)
+_YEARLY = re.compile(r"\byear(?:\s+(?:to|ended|ending))\b|\bin the (?:financial |fiscal |calendar )?year\b|\b(?:per|a|each) year\b|"
+                     r"\bannual(?:ly)?\b|\b12 months\b|\bin (?:FY)?20\d\d[-\u2013]\d\d\b", re.I)
+_SHORTER = re.compile(r"\bquarter(?:ly)?\b|\bmonth(?:ly)?\b(?<!12 months)", re.I)
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n")
+_URL = re.compile(r"https?://[^\s<>()\[\]\"'`|]+", re.I)
+
+
+def _number(text: str) -> float:
+    return float(text.replace(",", ""))
+
+
+def _web_results(history: Any):
+    """The results of the web calls, a sub-agent's included. Only a source can say what period its figure covers."""
+    if isinstance(history, list):
+        for item in history:
+            yield from _web_results(item)
+    elif isinstance(history, dict):
+        if history.get("kind") == "tool" and str(history.get("tool") or "").startswith("web_"):
+            yield history.get("full") if isinstance(history.get("full"), dict) else history.get("result")
+        else:
+            yield from _web_results(history.get("evidence") or [])
+
+
+def _sentences(value: Any):
+    """The sentences of the prose in a result. The queries a call echoes back are what was asked, not what a source says."""
+    if isinstance(value, str):
+        yield from _SENTENCE_END.split(value)
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            if "quer" not in str(key).lower():
+                yield from _sentences(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _sentences(item)
+
+
+def _source_periods(sentences: list[str], value: float) -> set[str]:
+    """The periods the sources give a figure equal to ``value``, each read within its own sentence: "year", "shorter".
+    A sentence naming a year's period counts as a year's, whatever else it mentions."""
+    periods: set[str] = set()
+    for sentence in sentences:
+        if not any(abs(_number(m.group(0)) - value) <= SAME_WITHIN * value for m in re.finditer(_AMOUNT, sentence)):
+            continue
+        if _YEARLY.search(sentence):
+            periods.add("year")
+        elif _SHORTER.search(sentence):
+            periods.add("shorter")
+    return periods
+
+
+def yearly_totals_reported_shorter(answer: str, history: list) -> list[str]:
+    """Each "N per quarter/month" whose N the sources give only as a year's total."""
+    stated = list(_STATED_SHORT.finditer(answer or ""))
+    if not stated:
+        return []
+    sentences = [s for result in _web_results(history) for s in _sentences(result) if re.search(_AMOUNT, s)]
+    found = []
+    for m in stated:
+        for raw in re.findall(_AMOUNT, m.group(1)):
+            value = _number(raw)
+            if value >= SMALLEST_AMOUNT and _source_periods(sentences, value) == {"year"}:
+                found.append(f"{raw} per {m.group(2).lower()}")
+                break
+    return found
+
+
+def _address(url: str) -> str:
+    bare = re.sub(r"^https?://(?:www\.)?", "", url.strip(), flags=re.I)
+    return bare.rstrip(".,;:!?*_/").lower()
+
+
+def unread_links(answer: str, history: list, goal: str) -> list[str]:
+    """Web addresses in the answer that no tool returned and the person did not give."""
+    urls = list(dict.fromkeys(u.rstrip(".,;:!?*_") for u in _URL.findall(answer or "")))
+    if not urls:
+        return []
+    seen = html.unescape(grounding.evidence_text(history or [], goal)).replace("\\/", "/").lower()
+    return [u for u in urls if _address(html.unescape(u)) not in seen]

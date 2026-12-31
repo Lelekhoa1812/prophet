@@ -715,6 +715,22 @@ def _remaining_double_round_robin(teams: list[str], played: list[Match]) -> list
     return out
 
 
+LAGGING_DAYS = 3      # a fixture row this close to a result of the same home and away sides is that match (time zones, a moved day)
+
+
+def _date_of(text: str | None) -> "dt.date | None":
+    try:
+        return dt.date.fromisoformat((text or "")[:10])
+    except ValueError:
+        return None
+
+
+def _already_played(fixture: Match, played_on: dict[tuple[str, str], list]) -> bool:
+    """True when a result of the same home and away sides is dated within ``LAGGING_DAYS`` of this unplayed fixture row."""
+    when = _date_of(fixture.date)
+    return when is not None and any(abs((when - d).days) <= LAGGING_DAYS for d in played_on.get((fixture.home, fixture.away), ()))
+
+
 def _fixed_values(played: list[Match], team: str, sport: str, points) -> list[float]:
     """The known per-match values of one team in chronological order (points or a win indicator)."""
     values = []
@@ -1362,6 +1378,20 @@ def simulate_season(matches: list[Match], fixtures: list[Match] | None = None, *
         if len(kept) < len(fixtures):
             notes.append(f"{len(fixtures) - len(kept)} fixture rows were already played (in the results) and were not "
                          f"counted again; {len(kept)} remaining matches come from the fixtures file")
+        # A fixtures file can lag the results: a match scored in the results is still unplayed there, under the same date
+        # (EPL runs of 22 December 2026 played up to 15 matches twice). Football only: baseball and basketball repeat a
+        # pairing within days. A later meeting of the same sides is months away, so it is kept.
+        if sport == FOOTBALL:
+            played_on: dict[tuple[str, str], list] = {}
+            for m in matches:
+                if m.played and (d := _date_of(m.date)) is not None:
+                    played_on.setdefault((m.home, m.away), []).append(d)
+            lagging = [f for f in kept if _already_played(f, played_on)]
+            if lagging:
+                kept = [f for f in kept if not _already_played(f, played_on)]
+                notes.append(f"{len(lagging)} fixture rows without a score are dated with a result of the same sides, so they "
+                             f"are the same matches and were not counted again; {len(kept)} remaining matches come from the "
+                             "fixtures file")
         fixtures = kept
         strangers = sorted({name for m in fixtures for name in (m.home, m.away)} - set(known))
         if strangers:

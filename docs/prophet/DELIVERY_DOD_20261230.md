@@ -95,3 +95,48 @@ catches these: they are claims the model wrote, not numbers the harness can trac
 - Retail: no official series could be fetched; the level is a judgement, and the answer says so.
 - Inflation with paid search: stalled at 58 minutes re-reading a loaded file, never called the forecast tool, and gave
   Reserve Bank projections with no range. More search did not make a better answer in this one pair.
+
+## Corpus review and research gaps (31 December)
+
+Owner decisions: state the failed calculations (done, 9b91b2a3); a short research pass (`RESEARCH_PASS_20261231.md`);
+review a sample of the unreviewed corpus; mark driver rows whose figures are not found; build research gaps 1 to 4.
+
+Sample of 50 unreviewed missions (random, seed 20261231): today's checks block 6, list unsupported figures in 1, pass 43
+and find no answer text in 1. Two of the blocks were false alarms. Some passing answers still carry wrong figures (four
+missions, confirmed by hand). Haiku agents also reported faults that were false because their evidence files were cut
+short, so only the faults reproduced against the stored run are acted on.
+
+| Fix | Test |
+|---|---|
+| A search score (4.3336) no longer supports a figure (4.33%) as evidence | `test_retrieval_metadata_is_not_evidence.py` |
+| A signed interval bound ("-0.060") is no longer read as a Brier score | `test_check_false_alarms_20261231.py` |
+| Several risk indices on one line are each checked against their own reading; "GPR acts" is no longer compared with the threats reading because of a later word | `test_check_false_alarms_20261231.py` |
+| A fixtures file that lags the results no longer replays scored football matches (same sides within 3 days) | `test_fixtures_not_counted_twice.py` |
+| A driver row whose figure its cited source does not print is marked; nothing is blocked | `test_impact_map_unfound_figures.py` |
+| Note: a year's total stated as per quarter or month (advice only; 0 hits on 149 other answers) | `test_period_and_link_notes.py` |
+| Note: a web address in the answer that no call returned (advice only; 4 hits on 149 answers) | `test_period_and_link_notes.py` |
+| Every backtest writes `out/backtest_windows.csv` and the console lists it | `test_backtest_windows_table.py`, `api/test_backtest_table_is_listed.py` |
+| Scenario probabilities are logged and can be scored (mean Brier against equal weights) | `test_scenario_track_record.py` |
+
+A second Haiku review of these changes found faults that are fixed and tested: the search-score filter also dropped a
+tool's own score; the period note could take seconds on a long run of digits and matched amounts 1% apart (now 0.5%);
+the link note flagged an address a source wrote with `&amp;`.
+
+Limits:
+- Scenario probabilities are logged only for a mission with a delivered forecast table.
+- A wrong figure that happens to appear elsewhere in the run (a borrowing cut of $54bn where an unrelated 54.0% was
+  fetched) still passes the figure check in the answer text.
+- Scenario outcomes are entered by a person: `python -m prophet_agent.runtime.track_record list`, then
+  `resolve <id> "<branch>"`. Nothing resolves them by itself.
+- The backtest table is a file beside the answer. The answer text does not quote it.
+- The period note reads amounts of 1,000 or more in web sources. Rates and small counts are not checked.
+- Not observed on a live mission: the period and link notes, the driver-row mark, the window table in the console.
+
+Effect on the 345 reviewed missions (expectations updated for these only):
+- `20261206-064106/EPL` no longer blocks: the flagged "Brier score" was the lower bound of a confidence interval.
+- `20261214-181444/GOLD` and `20261214-193315/AURATE` now block on the risk readings. Both give the GPR threats reading
+  as the acts reading. Owner decision (31 December): keep the check and waive these two. This is one new block, on a
+  wrong reading that used to pass.
+- Seven figures in six missions are now listed as unsupported. Each had been matched only by a search score, an offset
+  or a span id. Models also write a narrow space before "%", which is now read as a percent.
+

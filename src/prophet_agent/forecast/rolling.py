@@ -331,9 +331,34 @@ def _per_origin_rows(origins: list[int], horizon: int, errs: dict, best: str | N
     return rows
 
 
+def _window_rows(origins: list[int], horizon: int, preds: list[dict], actuals: list, bands: list, best: str | None,
+                 dates: Any, lumpy: bool) -> list[dict]:
+    """One row per test window and step: the cutoff, the target date, the actual value, the delivered centre with its 10 and
+    90 percent range, and the best simple rule's forecast. The columns name no method: ``centre_basis`` says whose numbers
+    they are (for intermittent demand they are TSB's, not TimesFM's).
+    Logic: built from the same arrays the scores use. The cutoff is the last point the forecast saw (origin minus one)."""
+    def date_at(i: int) -> str | None:
+        return str(dates[i]) if dates is not None and 0 <= i < len(dates) else None
+    basis = "TSB expected volume and range" if lumpy else "TimesFM median and range"
+    rows = []
+    for j, o in enumerate(origins):
+        for s in range(horizon):
+            rows.append({"window": j + 1, "origin": int(o), "cutoff_date": date_at(o - 1), "step": s + 1,
+                         "target_date": date_at(o + s), "actual": float(actuals[j][s]),
+                         "forecast": float(preds[j]["timesfm"][s]),
+                         "lower_10": float(bands[j][s, 0]), "upper_90": float(bands[j][s, 8]),
+                         "best_rule": best,
+                         "best_rule_forecast": float(preds[j][best][s]) if best is not None else None,
+                         "centre_basis": basis})
+    return rows
+
+
 def rolling_backtest(values: list[float] | np.ndarray, horizon: int, *, n_origins: int = DEFAULT_ORIGINS,
                      season: int | None = None, engine: Any = None, control: Any = None, combine_forecasts: bool = False,
-                     blend_centre: bool = False, freq_hint: str | None = None, dates: Any = None) -> dict:
+                     blend_centre: bool = False, freq_hint: str | None = None, dates: Any = None,
+                     window_table: list | None = None) -> dict:
+    # window_table: when a list is given, every window and step is appended to it as a row (see _window_rows). The rows are
+    # kept out of the result so callers that do not want them pay nothing.
     x = np.asarray(values, dtype=float)
     n = len(x)
     if not np.isfinite(x).all():
@@ -437,6 +462,8 @@ def rolling_backtest(values: list[float] | np.ndarray, horizon: int, *, n_origin
 
     base = {nm: float(np.nanmean(errs[nm])) for nm in simple if nm in errs and not np.all(np.isnan(errs[nm]))}
     best = min(base, key=base.get) if base else None
+    if window_table is not None:
+        window_table.extend(_window_rows(origins, horizon, preds, actuals, bands, best, dates, lumpy))
     models: dict[str, Any] = {}
     for nm, v in errs.items():
         entry: dict[str, Any] = {"mase": round(float(np.nanmean(v)), 4) if len(v) and not np.all(np.isnan(v)) else None,

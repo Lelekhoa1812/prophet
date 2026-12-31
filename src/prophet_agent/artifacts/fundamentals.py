@@ -95,6 +95,8 @@ def _factor_row(r: dict) -> list[str]:
     basis_cell = f"{basis}; confidence {conf}" + (f" ({r['confidence_reason']})" if r.get("confidence_reason") else "")
     if r.get("basis_note"):
         basis_cell += f"; shown as judgement: {r['basis_note']}"
+    if r.get("unfound"):
+        basis_cell += f"; not found in the cited source: {', '.join(r['unfound'])}"
     ev = str(r.get("evidence") or "")
     if ev.startswith(("http://", "https://")):
         basis_cell += f"; [source]({ev})"

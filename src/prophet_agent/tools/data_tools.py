@@ -9,6 +9,8 @@ baselines on one series and reports the measured difference.
 """
 from __future__ import annotations
 
+import csv
+import io
 import json
 from pathlib import Path
 from typing import Any
@@ -175,18 +177,19 @@ def _rolling_with_price(series: Any, horizon: int, n_origins: int, season: int |
     backtest itself and scored beside the random walk, drift, EWMA and GARCH baselines on the same origins, and the result
     states which method was best and whether any beat the random walk. A non-price series gets the unchanged backtest.
     """
+    windows: list[dict] = []          # every test window; the caller takes it out and writes the file
     from prophet_agent.forecast.price import detect_price_series, price_comparison
 
     x = np.asarray(series, dtype=float)
     if not detect_price_series(x, force=price)["is_price"]:
         return rolling_backtest(series, horizon, n_origins=n_origins, season=season, control=control,
-                                combine_forecasts=combine, dates=dates, freq_hint=freq_hint)
+                                combine_forecasts=combine, dates=dates, freq_hint=freq_hint, window_table=windows) | {"_windows": windows}
     if not (np.isfinite(x).all() and (x > 0).all()):
         raise ValueError("price baselines need positive, finite values; pass price false to backtest this series as it is")
     from prophet_agent.forecast.timesfm import TimesFMEngine
     rec = _RecordingEngine(TimesFMEngine.get())
     out = rolling_backtest(series, horizon, n_origins=n_origins, season=season, control=control, combine_forecasts=combine,
-                           engine=rec, dates=dates, freq_hint=freq_hint)
+                           engine=rec, dates=dates, freq_hint=freq_hint, window_table=windows)
     k = int(out["origins"])
     timesfm = None
     if "timesfm_median" not in out["models"]:      # lumpy demand swaps TimesFM's point for expected volume: no price comparison
@@ -196,7 +199,35 @@ def _rolling_with_price(series: Any, horizon: int, n_origins: int, season: int |
         elif rec.batch is not None:
             timesfm = (np.asarray(rec.batch.point)[:k], np.asarray(rec.batch.q)[:k])
     out["price"] = price_comparison(x, horizon, k, season=int(out["season_used"]), timesfm=timesfm)
-    return out
+    return out | {"_windows": windows}
+
+
+WINDOW_COLUMNS = ["series", "window", "origin", "cutoff_date", "step", "target_date", "actual", "forecast", "lower_10",
+                  "upper_90", "best_rule", "best_rule_forecast", "centre_basis"]
+WINDOWS_IN, WINDOWS_OUT = "in/backtest_windows.csv", "out/backtest_windows.csv"
+WINDOWS_CODE = """
+import shutil
+shutil.copy("in/backtest_windows.csv", "out/backtest_windows.csv")
+"""
+
+
+def _write_windows(rows: list[dict]) -> dict[str, Any]:
+    """Write every test window to out/backtest_windows.csv in a run folder (one file for a panel, with a series column). run_python lists the file in the folder's sha256
+    manifest. The result names the run and the file; the rows themselves stay out of the tool result.
+
+    Motivation vs Logic
+    Motivation: a reader must be able to check each accuracy claim against the windows it came from.
+    Logic: the table is staged as an input and copied into out/ by the sandbox, so it is hashed like every other output.
+    A failed write is reported in the result and does not discard the backtest.
+    """
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=WINDOW_COLUMNS, restval="", lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+    res = run_python(WINDOWS_CODE, timeout_s=60, mem_mb=512, files={WINDOWS_IN: buf.getvalue().encode("utf-8")})
+    if not res.ok:
+        return {"windows_error": "the window table could not be written: " + (res.stderr.strip()[-200:] or "timed out")}
+    return {"run_id": res.run_id, "windows_file": WINDOWS_OUT}
 
 
 def _backtest(args: dict, _key: str) -> dict[str, Any]:
@@ -240,16 +271,20 @@ def _backtest(args: dict, _key: str) -> dict[str, Any]:
         series = named[0][1]
         control = build_control(args, len(series), horizon, source_covariates(args))
         dates = run_dates(args, named[0][0]) if args.get("source") else None
-        return _rolling_with_price(series, horizon, n_origins, season, control, combine, price, dates=dates)
+        out = _rolling_with_price(series, horizon, n_origins, season, control, combine, price, dates=dates)
+        windows = out.pop("_windows", [])
+        return out | (_write_windows(windows) if windows else {})
     # Several named series (a panel saved with pl.save_panel): the same backtest on each, in one call, with a summary table.
     # Live, a 12-station mission spent its whole budget on 23 one-series calls and forecast only 8 stations.
     if any(k in args for k in CONTROL_ARGS if args.get(k) not in (None, [], False)):
         raise ValueError("control options apply to one series; backtest a panel with the defaults, then tune one series at a time")
     per: dict[str, Any] = {}
+    table: list[dict] = []
     for name, series in named:
         try:
             dates = run_dates(args, name) if args.get("source") else None
             per[name] = _rolling_with_price(series, horizon, n_origins, season, None, combine, price, dates=dates)
+            table += [{"series": name, **row} for row in per[name].pop("_windows", [])]
         except ValueError as exc:
             per[name] = {"error": str(exc)[:200]}
     rows = {n: {"timesfm_mase": (r.get("models") or {}).get("timesfm", {}).get("mase"), "best_baseline": r.get("best_baseline"),
@@ -261,7 +296,8 @@ def _backtest(args: dict, _key: str) -> dict[str, Any]:
     verdicts = [r.get("verdict") for r in rows.values() if r.get("verdict")]
     return {"series": per, "summary": rows, "horizon": horizon, "n_series": len(named),
             "verdict_counts": {v: verdicts.count(v) for v in sorted(set(verdicts))},
-            "reading": "One backtest per series on the same settings. Choose the centre line per series from its own verdict."}
+            "reading": "One backtest per series on the same settings. Choose the centre line per series from its own verdict.",
+            **(_write_windows(table) if table else {})}
 
 
 def observe_backtest(result: dict) -> dict:
