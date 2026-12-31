@@ -618,15 +618,59 @@ def _joined(value: Any) -> Any:
     return value
 
 
+class _Reader:
+    """Which figures of some rows a set of records does not print, reading each record once.
+
+    Motivation: the figure check rebuilds its index of the records on every call, so checking row by row took 87 seconds for
+    one large run's driver table. Logic: each record is checked once against every row's text; a figure is missing from a set
+    of records when each of them lacks it."""
+
+    def __init__(self, texts: list[str], goal: str):
+        self.text, self.goal, self.lacks = "\n".join(texts), goal, {}
+
+    def left(self, figures: list[str], records: list) -> list[str]:
+        """The figures that none of ``records`` prints."""
+        from prophet_agent.runtime import grounding
+        left = list(figures)
+        for record in records:
+            if not left:
+                break
+            if id(record) not in self.lacks:
+                self.lacks[id(record)] = set(grounding.unverified(self.text, [_joined(record)], self.goal, None))
+            left = [x for x in left if x in self.lacks[id(record)]]
+        return left
+
+
+def _missing(rows: list[tuple[str, str]], state: dict, history: Any, goal: str) -> tuple[_Reader, list[list[str]]]:
+    """For each (text, evidence) row, the figures the calls behind its evidence do not print; [] when no call is found."""
+    from prophet_agent.runtime import grounding
+    from prophet_agent.runtime.prediction_quality import _cited_calls, _traced
+    texts = [_joined(t) for t, _ in rows]
+    cited = [[h for h, printed in zip(state["calls"], state["texts"]) if _traced(e, [printed])] + _cited_calls(e, history)
+             if t else [] for t, e in rows]
+    wanted = [grounding.unverified(t, [], goal, None) if c else [] for t, c in zip(texts, cited)]
+    # A row with a judged figure is read on its own: in the joined text its sentence would excuse that figure in every row.
+    judged = [bool(w) and bool(grounding.judged_figures(t)) for t, w in zip(texts, wanted)]
+    reader = _Reader([t for t, w, j in zip(texts, wanted, judged) if w and not j], goal)
+    return reader, [(_Reader([t], goal) if j else reader).left(w, c) for t, w, c, j in zip(texts, wanted, cited, judged)]
+
+
+def _judged_nowhere(rows: list[tuple[str, str]], missing: list[list[str]], state: dict, goal: str) -> set[str]:
+    """The same question for the rows read on their own, whose text the shared reader does not hold."""
+    from prophet_agent.runtime import grounding
+    found: set[str] = set()
+    for (text, _), m in zip(rows, missing):
+        if m and grounding.judged_figures(_joined(text)):
+            found |= set(_Reader([_joined(text)], goal).left(m, state["calls"]))
+    return found
+
+
 def cited_unfound(text: str, evidence: str, state: dict, history: Any, goal: str) -> list[str]:
-    """The figures of ``text`` that the calls behind a row's evidence do not print; [] when no call is found.
+    """The figures of ``text`` that the calls behind a row's evidence do not print.
 
     Corpus review 2026-12-31: rows stated a Fed funds rate and a borrowing cut their sources did not, and only the source
     itself was ever checked. A mark, never a refusal."""
-    from prophet_agent.runtime import grounding
-    from prophet_agent.runtime.prediction_quality import _cited_calls, _traced
-    cited = [h for h, t in zip(state["calls"], state["texts"]) if _traced(evidence, [t])] + _cited_calls(evidence, history)
-    return grounding.unverified(_joined(text), _joined(cited), goal, None) if cited else []
+    return _missing([(text, evidence)], state, history, goal)[1][0]
 
 
 def unfound_figures(rows: list[tuple[str, str]], state: dict, history: Any, goal: str) -> list[tuple[list[str], list[str]]]:
@@ -634,10 +678,9 @@ def unfound_figures(rows: list[tuple[str, str]], state: dict, history: Any, goal
 
     Saved runs, 31 December 2026: 29% of sized rows named a figure the cited source lacks, and about 98 in 100 of those
     figures were printed elsewhere in the run, so the two are worded apart (owner decision)."""
-    from prophet_agent.runtime import grounding
-    missing = [cited_unfound(t, e, state, history, goal) for t, e in rows]
-    marked = "\n".join(_joined(t) for (t, _), m in zip(rows, missing) if m)
-    nowhere = set(grounding.unverified(marked, _joined(state["calls"]), goal, None)) if marked else set()
+    reader, missing = _missing(rows, state, history, goal)
+    nowhere = set(reader.left(list(dict.fromkeys(x for m in missing for x in m)), state["calls"]))
+    nowhere |= _judged_nowhere(rows, missing, state, goal)
     return [(m, [x for x in m if x in nowhere]) for m in missing]
 
 
@@ -650,6 +693,43 @@ def unfound_note(unfound: list[str], not_in_run: list[str]) -> str:
     if not_in_run:
         parts.append(f"not found in this run: {', '.join(not_in_run)}")
     return "; ".join(parts)
+
+
+_CITATION_ROWS = 8      # findings named in the note; the count of the rest is stated
+_CITATION_CHARS = 1200
+
+
+def citation_note(args: Any, history: Any, goal: str = "") -> str | None:
+    """What a driver record's cited sources do not print, for the planner that just wrote it. None when there is nothing.
+
+    Saved runs, 31 December 2026: 29% of sized rows named such a figure and the model was never told, so the answer's table
+    could only mark them. A fact only: the record stands and nothing is ordered."""
+    from prophet_agent.runtime.prediction_quality import driver_state
+    from prophet_agent.tools.fundamentals_tool import _findings, stored_map_args
+    mapped = stored_map_args(args) if isinstance(args, dict) else None
+    if not mapped or mapped.get("action") != "record" or not isinstance(mapped.get("findings"), list):
+        return None
+    try:
+        findings = _findings(mapped["findings"], [])
+    except ValueError:
+        return None
+    if not findings:
+        return None
+    rows = [(" ".join(x for x in (str(f.get("signal") or ""), _size_text(f)) if x), str(f.get("evidence") or ""))
+            for f in findings]
+    missing = _missing(rows, driver_state(history, goal), history, goal)[1]
+    lacking = [f"{f['family']}: {', '.join(m)} (cited: {_cell(e, 80)})" for f, (_, e), m in zip(findings, rows, missing) if m]
+    if not lacking:
+        return None
+    tail = ". A later record of the same family and signal replaces the earlier one."
+    head = "recorded. The cited source does not print these figures, so the answer's driver table marks them: "
+    shown = lacking[:_CITATION_ROWS]
+    while True:      # whole findings only, so the closing sentence is never cut
+        more = f"; and {len(lacking) - len(shown)} more findings" if len(lacking) > len(shown) else ""
+        note = head + "; ".join(shown) + more + tail
+        if len(note) <= _CITATION_CHARS or len(shown) == 1:
+            return note[:_CITATION_CHARS]
+        shown = shown[:-1]
 
 
 def _display_size(f: dict, sized_ok: bool) -> str:

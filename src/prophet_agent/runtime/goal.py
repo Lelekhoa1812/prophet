@@ -5343,6 +5343,10 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                     obs = ctx.step(f"act:{tag}:{i}", lambda c: _act(c, tools[name], name, args, tools))
         if obs.get("kind") == "tool" and obs.get("tool") == "driver_map" and bench_notes:
             obs["benchmarks_note"] = "; ".join(bench_notes)[:1200]
+        if obs.get("kind") == "tool" and obs.get("tool") == "driver_map" and "result" in obs:
+            from prophet_agent.runtime.driver_quality import citation_note
+            if note := citation_note(obs.get("args"), history, goal):
+                obs["sources_note"] = note
         if obs.get("kind") == "tool" and obs.get("args") is args and unsourced:
             obs["entities_note"] = (f"expected_entities was left out: {', '.join(unsourced[:6])} appear in no fetched data and "
                                     "not in the request, so they came from memory, which is older than today. Read the "
