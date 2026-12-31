@@ -4798,6 +4798,8 @@ def check_answer(answer, history, *, run_root=None, goal: str = "") -> list[dict
     if (unread := answer_facts.unread_links(text, obs, goal)):
         checks.append(_check("answer_links_were_read", False,
                              f"no call in this mission returned these addresses: {', '.join(unread[:5])}", "note"))
+    if (month_end := answer_facts.month_end_given_as_average(goal, history)):
+        checks.append(_check("answer_series_is_the_average_asked_for", False, month_end, "note"))
     return checks
 
 

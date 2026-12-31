@@ -83,3 +83,11 @@ def test_caught_errors_come_before_newer_crashes():
     text = _judged(_ctx(CAUGHT, *crashes))       # the crashes are newer than the cell that caught its errors
     assert "name 'grangercausalitytests' is not defined" in text
     assert text.index("grangercausalitytests") < text.index("KeyError")
+
+
+def test_a_help_listing_that_names_an_exception_class_is_not_an_error():
+    """Live run of 31 December: help() output was stated to the writer as two calculation errors."""
+    listing = ("class TableReadError(builtins.Exception)\n |  Methods inherited from builtins.BaseException:\n"
+               " |  __reduce__(self) from builtins.BaseException\n |\n |  Data descriptors inherited from builtins.BaseException:\n"
+               " |  Methods defined here from builtins.Exception:")
+    assert g._cell_errors(_ctx({"ok": True, "run_id": "r1", "stdout": listing})) == ""

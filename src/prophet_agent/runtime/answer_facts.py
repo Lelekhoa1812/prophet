@@ -98,3 +98,64 @@ def unread_links(answer: str, history: list, goal: str) -> list[str]:
         return []
     seen = html.unescape(grounding.evidence_text(history or [], goal)).replace("\\/", "/").lower()
     return [u for u in urls if _address(html.unescape(u)) not in seen]
+
+
+# A question that asks for a period's average ("monthly average", "average monthly"), not for one against an average.
+_AVERAGE_ASKED = re.compile(r"\b(?:(monthly|weekly|quarterly|annual)[ -]+(?:average|mean)|(?:average|mean)[ -]+"
+                            r"(monthly|weekly|quarterly|annual))\b", re.I)
+# How a cell reduces a period to one value: resample or period grouping followed by last/mean, or an agg of that name.
+_REDUCED = re.compile(r"\.resample\((?:[^()]|\([^()]*\))*\)(?:\[[^\]]*\])*\s*\.\s*(last|mean)\b"
+                      r"|\b(?:to_period|Grouper)\([^)\n]*\)[\s\S]{0,80}?\.(last|mean)\("
+                      r"|\.agg(?:regate)?\(\s*(?:\{[^}\n]{0,120}?)?['\"](last|mean)['\"]"
+                      r"|\bagg\s*=\s*['\"](last|mean)['\"]")
+# Other ways of keeping only a period's last value.
+_END_TAKEN = re.compile(r"\.asfreq\(\s*['\"](?:W|M|ME|BM|BME|Q|QE|A|Y|YE)\b|\b(?:to_period|Grouper)\([^)\n]*\)[\s\S]{0,80}?\.tail\(\s*1\s*\)")
+_FORECASTS = ("timesfm_forecast", "backtest_series", "forecast_report", "calibrate_intervals")
+
+
+def _calls(history: list):
+    for h in history:
+        if isinstance(h, dict) and h.get("kind") == "subagent":
+            yield from _calls(h.get("evidence") or [])
+        elif isinstance(h, dict) and h.get("kind") == "tool":
+            yield h
+
+
+def month_end_given_as_average(goal: str, history: list) -> str | None:
+    """What to say when the question asks for period averages and the forecast's series holds period-end values; else None.
+
+    Motivation (AUD/USD run, 2026-12-31): every series was built with the last value of each month and the answer called the
+    forecast a monthly average. The series is traced back through the files each cell carried. A mean anywhere on that path
+    says nothing, since the last values may then belong to a covariate."""
+    asked = _AVERAGE_ASKED.search(goal or "")
+    if not asked:
+        return None
+    cells: dict[str, dict] = {}
+    pending: list[str] = []
+    for h in _calls(history or []):
+        args = h.get("args") if isinstance(h.get("args"), dict) else {}
+        result = h.get("result") if isinstance(h.get("result"), dict) else {}
+        if h.get("tool") == "sandbox_python" and isinstance(result.get("run_id"), str):
+            cells[result["run_id"]] = args
+        elif h.get("tool") in _FORECASTS:
+            sources = args.get("source") if isinstance(args.get("source"), list) else [args.get("source")]
+            pending += [s["run_id"] for s in sources if isinstance(s, dict) and s.get("run_id")]
+    how: set[str] = set()
+    seen: set[str] = set()
+    while pending:
+        run_id = pending.pop()
+        if run_id in seen or run_id not in cells:
+            continue
+        seen.add(run_id)
+        args = cells[run_id]
+        code = str(args.get("code") or "")
+        how.update(next(g for g in found if g) for found in _REDUCED.findall(code))
+        how.update(["last"] if _END_TAKEN.search(code) else [])
+        carried = args.get("carry") if isinstance(args.get("carry"), list) else []
+        pending += [c["run_id"] for c in carried if isinstance(c, dict) and isinstance(c.get("run_id"), str)]
+    if "last" not in how or "mean" in how:
+        return None
+    period = (asked.group(1) or asked.group(2)).lower()
+    return (f"the question asks for a {period} average, and the forecast's series was built from the last value of each "
+            "period, not its average")
+

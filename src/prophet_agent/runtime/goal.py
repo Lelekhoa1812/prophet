@@ -413,6 +413,34 @@ def _marked(text: Any, bad: Any) -> Any:
     return text
 
 
+def _leave_out_rejected(obs: dict, bad: list) -> None:
+    """Takes out of a sub-agent's report every line and finding that states a figure its own tools never printed.
+
+    Motivation (AUD/USD run, 2026-12-31; owner): a sub-agent wrote regression results no cell had printed. They were marked,
+    the lead quoted them all the same, and the run's figure check matched them to unrelated numbers. The report as written is
+    kept under ``answer_as_written``."""
+    # A finding is a line of the report too, and may state a figure the answer text does not.
+    findings = obs.get("findings") if isinstance(obs.get("findings"), list) else []
+    for finding in findings:
+        bad = bad + [t for t in unverified(str(finding), obs.get("evidence") or [], "") if t not in bad]
+    figures = [str(f) for f in bad if any(c.isdigit() for c in str(f))]
+    if not figures:
+        return
+    obs["unverified"] = list(dict.fromkeys((obs.get("unverified") or []) + bad))
+    text = str(obs.get("answer") or "")
+    kept, taken = grounding.strip_unverified(text, figures)
+    said = [f for f in findings if not grounding.strip_unverified(str(f), figures)[1]]
+    if said != findings:
+        obs["findings"] = said
+    if not taken:
+        return
+    if all(not line.strip() or line.lstrip().startswith("#") for line in kept.split("\n")):
+        kept = "Every line of this report held a figure its tools did not print."
+    obs["answer_as_written"] = text
+    obs["answer"] = (f"{kept}\n\n[Left out: the lines stating {', '.join(taken[:12])}. No tool call of this sub-agent "
+                     "printed these figures.]")
+
+
 def _view(obs: dict) -> dict:
     """What the planner sees of an observation. A sub-agent shows its report, not its own working. A tool's full result
     ("full") is never shown: read_observation pages it and grounding reads it."""
@@ -2317,7 +2345,8 @@ def _completed_forecast_tools(ctx: Ctx | None) -> str:
     if not ran:
         return ""
     return (f"Forecast tools that completed in this mission, sub-agents included (from the run ledger): {', '.join(ran)}. "
-            "A sub-agent saying a tool is unavailable speaks of its own tool list only." + _timesfm_values(store, ctx.mission_id))
+            "A sub-agent saying a tool is unavailable speaks of its own tool list only." + _timesfm_values(store, ctx.mission_id)
+            + _tested_dates(store, ctx.mission_id))
 
 
 TIMESFM_SHOWN = 6          # distinct TimesFM forecasts stated to the final check and the writer, newest first
@@ -2329,6 +2358,8 @@ def _timesfm_values(store, mission_id: str) -> str:
     Motivation (AUD/USD run, 2026-12-30): a sub-agent's cell replaced TimesFM's centre with a four-month average, kept its
     range, saved the file as timesfm_forecast.json, and the answer gave 0.679 as TimesFM's forecast (it had returned 0.651)."""
     lines: dict[str, None] = {}
+    unfinished: dict[str, None] = {}
+    ranged = False
     for result in reversed(store.tool_results(mission_id, "timesfm_forecast")):
         if not isinstance(result, dict):
             continue
@@ -2337,21 +2368,59 @@ def _timesfm_values(store, mission_id: str) -> str:
             if not isinstance(point, list) or not point:
                 continue
             dates = r.get("point_dates") or r.get("future_dates") or []
+            quantiles = r.get("quantiles") if isinstance(r.get("quantiles"), dict) else {}
+            low, high = quantiles.get("0.1") or r.get("q10"), quantiles.get("0.9") or r.get("q90")
+            bands = (isinstance(low, list) and isinstance(high, list) and len(low) == len(high) == len(point)
+                     and all(isinstance(v, (int, float)) for v in (*low, *high)))
+            ranged = ranged or bands
             def at(i: int) -> str:
-                return f"{point[i]} ({dates[i]})" if len(dates) == len(point) else f"{point[i]}"
-            last = (r.get("last_observed") or {}).get("value")
+                said = [str(dates[i])] if len(dates) == len(point) else []
+                said += [f"range {round(low[i], 4)} to {round(high[i], 4)}"] if bands else []
+                return f"{point[i]} ({', '.join(said)})" if said else f"{point[i]}"
+            observed = r.get("last_observed") or {}
+            last = observed.get("value")
+            if observed.get("period_unfinished"):
+                unfinished[(f"{name}: " if name else "") + f"the last period, labelled {observed.get('date')}, had not "
+                           f"ended when the run was made: {last} is the latest so far, not a figure for the whole period"] = None
             lines[(f"{name}: " if name else "") + f"{at(0)} to {at(-1)}"
                   + (f", after a last observed {last}" if last is not None else "")] = None
     if not lines:
         return ""
-    return (" TimesFM returned: " + "; ".join(list(lines)[:TIMESFM_SHOWN]) + ". A different number is not TimesFM's forecast: "
+    said = (" TimesFM returned: " + "; ".join(list(lines)[:TIMESFM_SHOWN]) + ". A different number is not TimesFM's forecast: "
             "it is a simple rule, a combination or a cell's own calculation, and is named as that.")
+    if ranged:
+        said += (" Each period has its own range, around TimesFM's median: one period's range is not the range for every "
+                 "period, and it is not a range around a flat line or any other centre.")
+    if unfinished:
+        said += " " + "; ".join(list(unfinished)[:TIMESFM_SHOWN]) + "."
+    return said
+
+
+def _tested_dates(store, mission_id: str) -> str:
+    """The first and last dates each backtest tested, from the ledger; "" when unknown.
+
+    Motivation (AUD/USD run, 2026-12-31): the answer said the windows ran from January 2010; the first began in 2015."""
+    spans: dict[str, None] = {}
+    for result in reversed(store.tool_results(mission_id, "backtest_series")):
+        if not isinstance(result, dict):
+            continue
+        for name, r in (result.get("series") if isinstance(result.get("series"), dict) else {"": result}).items():
+            rows = [w for w in (r.get("per_origin") or [] if isinstance(r, dict) else []) if isinstance(w, dict)]
+            if not rows or not rows[0].get("window_start_date") or not rows[-1].get("window_end_date"):
+                continue
+            spans[(f"{name}: " if name else "") + f"{len(rows)} windows covering {str(rows[0]['window_start_date'])[:10]} to "
+                  f"{str(rows[-1]['window_end_date'])[:10]}"] = None
+    if not spans:
+        return ""
+    return " Backtests tested these dates (first to last), and no others: " + "; ".join(list(spans)[:TIMESFM_SHOWN]) + "."
 
 
 CELL_ERRORS_SHOWN = 8     # distinct errors stated to the final check and the writer, newest cell first
 CELL_ERROR_CHARS = 160
 # An exception name followed by its message, the word ERROR, or "failed:". Error measures ("Standard error: 0.4") match none.
 _CELL_ERROR = re.compile(r"\bERROR\b|\b\w+(?:Error|Exception)\b\s*[:(]|(?i:\bfailed\s*:)")
+# A line of help() output names exception classes without any having been raised.
+_HELP_LINE = re.compile(r"^(?:(?:\|\s*)?class\s+\w+\(|\|.*\b(?:inherited from|defined here)\b)")
 
 
 def _cell_errors(ctx: Ctx | None) -> str:
@@ -2369,7 +2438,7 @@ def _cell_errors(ctx: Ctx | None) -> str:
             continue
         failed = result.get("ok") is False
         hits = [(line.strip(), m.start()) for line in str(result.get("stdout") or "").splitlines()
-                if (m := _CELL_ERROR.search(line.strip()))]
+                if not _HELP_LINE.match(line.strip()) and (m := _CELL_ERROR.search(line.strip()))]
         if failed:
             tail = [ln.strip() for ln in str(result.get("stderr_tail") or "").splitlines() if ln.strip()]
             hits += [(tail[-1], 0)] if tail else []
@@ -4349,6 +4418,7 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
     if claim_checks.parse_claims(answer):
         checked = ctx.step(f"claims:{agent_id}", lambda _c: claim_checks.check_report_claims(answer, sub_history))
         obs["claims"], obs["claim_summary"] = checked["claims"], checked["summary"]
+    _leave_out_rejected(obs, bad)
     sessions.append(ctx.mission_id, agent_id, "report", obs, idem_key=f"report{sfx}")
     current = sessions.get(ctx.mission_id, agent_id)["status"]
     if current == "running":

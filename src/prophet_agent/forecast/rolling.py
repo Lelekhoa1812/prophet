@@ -324,6 +324,7 @@ def _per_origin_rows(origins: list[int], horizon: int, errs: dict, best: str | N
         t = _finite(errs["timesfm"][j]) if "timesfm" in errs else None
         b = _finite(errs[best][j]) if best is not None else None
         rows.append({"origin": int(o), "window_end": int(end),
+                     "window_start_date": str(dates[o]) if dates is not None and o < len(dates) else None,
                      "window_end_date": str(dates[end]) if dates is not None and end < len(dates) else None,
                      "timesfm_mase": t, "best_baseline_mase": b,
                      "timesfm_wins": bool(t < b) if t is not None and b is not None else None,

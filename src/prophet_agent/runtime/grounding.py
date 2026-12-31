@@ -696,6 +696,12 @@ def _evidence_pool(history: list, goal: str) -> list[float]:
     return pool + _series_spans(history)
 
 
+def _whole_figure(token: str) -> re.Pattern:
+    """A pattern that finds ``token`` as a figure of its own."""
+    group = r"(?<![0-9],)" if re.match(r"[0-9]{3}(?![0-9])", token) else ""
+    return re.compile(r"(?<![\w.])" + group + re.escape(token) + r"(?![\w]|[.,]\d)")
+
+
 def strip_unverified(answer: str, bad: list[str]) -> tuple[str, list[str]]:
     """The answer without the lines that state a figure no call printed, and the figures taken out.
 
@@ -706,8 +712,11 @@ def strip_unverified(answer: str, bad: list[str]) -> tuple[str, list[str]]:
     if not bad:
         return answer, []
     kept, taken = [], []
+    # Each figure is matched whole: "5" is not found inside "2015", "0.31" inside "0.3159", nor "500" inside "5,500".
+    # A comma before a figure is a thousands separator only when exactly three digits follow it.
+    patterns = [(t, _whole_figure(t)) for t in bad if t]
     for line in answer.split("\n"):
-        hit = [t for t in bad if t and t in line]
+        hit = [t for t, pattern in patterns if pattern.search(line)]
         if hit and not line.lstrip().startswith("#"):
             taken.extend(t for t in hit if t not in taken)
             continue

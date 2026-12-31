@@ -58,7 +58,8 @@ def test_a_figure_the_subagent_marked_unsourced_reaches_the_lead_even_if_the_ans
 def test_findings_of_a_sub_agent_judged_short_twice_still_reach_the_lead(store):
     """Round 20261204-164153: 17 of 17 lanes stopped short of their brief and the lead's lane digest carried no finding from any,
     because the partial return dropped the evaluator's findings and figures that the met return keeps."""
-    tools = {"a": Tool("a", lambda args, key: {"ok": True, "n": 1}, idempotent=True)}
+    # The tool prints the rate, so the finding is a sourced one (an unprinted figure's finding is left out, 2026-12-31).
+    tools = {"a": Tool("a", lambda args, key: {"ok": True, "n": 1, "policy_rate": "3.60 % on 2026-11-04"}, idempotent=True)}
     short = {"verdict": "not_met", "answer": "", "reason": "the consensus table was not read",
              "untried_step": {"tool": "a", "what": "the consensus table page"},     # Mission 16: names a step still to try
              "findings": ["the policy rate was 3.60 % on 2026-11-04"], "figures": [{"name": "policy rate", "value": "3.60"}]}

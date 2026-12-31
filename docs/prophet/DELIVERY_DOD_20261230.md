@@ -168,3 +168,21 @@ The figure check let the invented values through because it accepts a number tha
 a figure a sub-agent's check had rejected that no tool printed with those digits; 6 of those were stored as verified
 (some of the 61 are false matches such as run identifiers).
 
+Owner decisions on these (31 December): remove the lines with unprinted figures from a sub-agent's report; note
+month-end values passed as averages; state the three smaller facts to the writer and final check. Nothing blocks.
+
+| Fix | Test |
+|---|---|
+| A sub-agent's report loses the lines and findings that state a figure its own tools never printed; the report as written is kept for audit | `test_rejected_figures_left_out.py` |
+| Note when the question asks for a period average and the series was built from last values | `test_month_end_and_run_facts.py` |
+| The writer and final check are told TimesFM's range for each period, that the last period had not ended, and the dates each backtest tested | `test_month_end_and_run_facts.py` |
+| A month labelled with today's date is marked unfinished | `test_month_end_and_run_facts.py` |
+| `help()` output that names an exception class is no longer stated as a calculation error (seen on this run) | `test_cell_errors_are_stated.py` |
+
+Limits:
+- A sub-agent figure that happens to match a number its own tools printed still passes.
+- The date the data really ends is not recorded for a downloaded file, so the statement says the period is unfinished
+  without giving it.
+- The month-end note reads pandas-style cell code; a series reduced another way is not seen.
+- None of these five was observed on a live mission after the change.
+

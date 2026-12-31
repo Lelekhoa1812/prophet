@@ -9,7 +9,7 @@ lazily on the first call, so importing the runtime never loads MLX.
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 from typing import Any
 
@@ -211,6 +211,16 @@ def _attach_window(r: dict, dates: list[str] | None, n_history: int, horizon: in
         r["window"] = {"first": ahead[0], "last": ahead[-1], "steps": len(ahead)}
 
 
+def _month_end_grid(previous: str, at: date) -> bool:
+    """Whether ``at`` and the label before it are both month ends. A month-end label dated today is a month that still has
+    this day to run; a daily or weekly value dated today is not."""
+    try:
+        before = date.fromisoformat(previous)
+    except ValueError:
+        return False
+    return all((d + timedelta(days=1)).month != d.month for d in (before, at))
+
+
 def _last_observed(values: Any, dates: list[str] | None, *, today: date | None = None) -> dict | None:
     """The last observed point of the history the forecast starts from: its date (when known) and value.
 
@@ -234,7 +244,8 @@ def _last_observed(values: Any, dates: list[str] | None, *, today: date | None =
         day = out["date"][:10]
         now = today or date.today()
         try:
-            unfinished = date.fromisoformat(day) > now
+            at = date.fromisoformat(day)
+            unfinished = at > now or (at == now and i > 0 and _month_end_grid(str(dates[i - 1])[:10], at))
         except ValueError:
             unfinished = False
         if unfinished:
