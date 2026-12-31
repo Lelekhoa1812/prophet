@@ -2442,6 +2442,9 @@ def trust_statement(history) -> str:
                 "the TimesFM centre line is shown for reference only.")
     elif v == "timesfm_better":
         call = f" TimesFM was {abs(f['gain_pct']):.1f}% more accurate." if isinstance(f.get("gain_pct"), (int, float)) else ""
+    elif drawn not in (None, "timesfm"):
+        call = (f" The two are not distinguishable over this many windows. The delivered centre line is "
+                f"{CENTRE_WORDS.get(drawn, drawn)}, with its own range.")
     else:
         call = " The two are not distinguishable over this many windows, so the centre line is no better than the simple rule."
     if f.get("random_walk") == "consistent_with_random_walk":
@@ -2464,6 +2467,10 @@ def trust_statement(history) -> str:
         if isinstance(am, (int, float)) and (am > 0.6 or am < 0.4):
             rng += (f" {_pct(am)} of outcomes came in above its centre line, so the centre ran "
                     f"{'low' if am > 0.6 else 'high'} in the backtest.")
+    elif band is None and drawn not in (None, "timesfm"):
+        rng = f" In that backtest TimesFM's own 10-90% range held {_pct(f.get('backtest_coverage'))} of outcomes (target 80%)."
+        if (f.get("drawn_band") or {}).get("band_source") not in ("calibrated", "checked"):   # that check is stated below
+            rng += " The delivered range has a different centre and was not scored on past windows."
     members = _driver_members(history if isinstance(history, list) else [])
     if members and drawn == "combination":
         names = ", ".join(f"{n} {100 * w:.0f}%" for n, w in members)

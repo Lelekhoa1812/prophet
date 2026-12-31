@@ -105,3 +105,48 @@ def test_findings_that_are_not_a_list_are_left_alone():
     obs = {"answer": "Beta 0.31 found.", "findings": "Beta 0.31 found", "evidence": []}
     _leave_out_rejected(obs, ["0.31"])
     assert obs["findings"] == "Beta 0.31 found" and "Left out" in obs["answer"]
+
+
+# Owner, 31 December, after the second live run: figures the lead wrote into the task stay, and a long paragraph loses only
+# the sentence at fault.
+
+PARAGRAPH = ("- The report ran. Backtest MASE was 0.3401. The adjusted forecast is 0.6520 in January. The centre moves down.\n"
+             "| Jan | 0.6520 |\n"
+             "1. Beta is 0.6520. It was not re-run, e.g. for the U.S. Fed series.")
+
+
+def test_only_the_sentence_with_the_figure_goes():
+    kept, taken = grounding.strip_unverified(PARAGRAPH, ["0.6520"], by_sentence=True)
+    assert taken == ["0.6520"]
+    assert kept == ("- The report ran. Backtest MASE was 0.3401. The centre moves down.\n"
+                    "1. It was not re-run, e.g. for the U.S. Fed series."), kept
+
+
+def test_a_figure_given_in_the_task_stays_and_is_still_marked():
+    from prophet_agent.runtime.goal import _leave_out_rejected
+    obs = {"task": "Report it. Include the backtest MASE 0.3401.", "answer": PARAGRAPH, "findings": ["MASE 0.3401"],
+           "evidence": []}
+    _leave_out_rejected(obs, ["0.3401", "0.6520"])
+    assert "Backtest MASE was 0.3401." in obs["answer"] and "adjusted forecast" not in obs["answer"], obs["answer"]
+    assert obs["findings"] == ["MASE 0.3401"]
+    assert "0.3401" in obs["unverified"]
+    assert "Left out" in obs["answer"] and "0.6520" in obs["answer"].split("[Left out")[1]
+
+
+def test_a_report_whose_only_unprinted_figures_came_from_the_task_is_untouched():
+    from prophet_agent.runtime.goal import _leave_out_rejected
+    obs = {"task": "Use 0.3401.", "answer": "MASE 0.3401 held.", "evidence": []}
+    _leave_out_rejected(obs, ["0.3401"])
+    assert obs["answer"] == "MASE 0.3401 held." and "answer_as_written" not in obs
+
+
+def test_a_bare_small_number_in_the_task_does_not_save_the_same_number_elsewhere():
+    from prophet_agent.runtime.goal import _leave_out_rejected
+    obs = {"task": "Compare 3 regions over 12 months.", "answer": "Sales rose 3 times in the north.\nKept.", "evidence": []}
+    _leave_out_rejected(obs, ["3"])
+    assert obs["answer"].startswith("Kept."), obs["answer"]
+
+
+def test_a_title_abbreviation_does_not_split_a_sentence():
+    kept, _ = grounding.strip_unverified("Growth was 3.5% in Dr. Smith's view. It rose.", ["3.5%"], by_sentence=True)
+    assert kept == "It rose."

@@ -22,11 +22,15 @@ Items keep their earlier numbers.
 4. A planner marking an observed value `magnitude_kind: level` on a live mission: still not seen.
 6. Why the panel round stalled on 30 December while test notebooks were being deleted: timing matches, mechanism not
    proven.
-7. The driver-row mark as shown in the console: the live run had no unfound figure to mark.
-8. A wrong figure that also appears elsewhere in the run still passes the figure check.
-9. The five fixes made after the live check have not been tried on a live mission.
+7. The driver-row mark as shown in the console: no live run has had an unfound figure to mark.
+8. A wrong figure that also appears elsewhere in the run passes the figure check (second live run: "household debt about
+   180%" matched a backtest window number). The owner chose to design a stricter check and see its measured effect first.
+10. A month-start label (for example 2026-12-01) for a month that has not ended is not marked unfinished: it cannot be
+    told apart from a publisher's finished monthly figure.
+11. The second round of 31 December fixes (trimming by sentence, keeping task figures, the range statement, catalogues,
+    the accuracy paragraph) has not been tried on a live mission; the month-end note has not fired on one.
 
-Item 5 (an unfinished month reported as unfinished) was seen to fail on the live run and is fixed in code.
+Items 5 and 9 were seen on live runs: see the delivery log.
 
 ## C. Left as they are by choice
 

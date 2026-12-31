@@ -186,3 +186,30 @@ Limits:
 - The month-end note reads pandas-style cell code; a series reduced another way is not seen.
 - None of these five was observed on a live mission after the change.
 
+### Second live run (31 December, mission 86ea4ccf89ad, 29 minutes, stored as verified)
+
+Same question, on the code with the five fixes. Free search only, isolated server.
+
+Seen working:
+- Series were built from monthly averages, so the month-end note stayed silent (its firing was not exercised live).
+- Each month has its own range; the tested dates (January 2021 to December 2026) match the backtest records.
+- The forecast record marked December as a period that had not ended.
+- Sub-agent reports lost figures their tools had not printed, including driver-adjusted forecasts worked out without a
+  calculation.
+
+Faults found in the run, checked against its records:
+
+| Fault | What was done |
+|---|---|
+| The removal also took the backtest scores the lead had written into the sub-agent's task | Fixed (owner: keep task figures). They stay marked as unverified to the lead |
+| Line-by-line removal cut three one-paragraph reports from about 3,000 characters to 245 | Fixed (owner: by sentence; table rows whole). Replayed on the saved reports: 1,900 to 3,300 characters kept |
+| The accuracy paragraph said "the centre line is no better than the simple rule" when the centre line was a simple rule, and quoted the coverage of a range that was not delivered | Fixed |
+| The answer called the range calibrated; the tool said it was not | The writer and final check are now told (owner). Nothing is blocked |
+| A household debt ratio of about 180% with no source passed the figure check | Catalogue descriptions no longer count as readings. It still passes, because 180 is also a backtest window number: see the owner's decision below |
+| The answer's driver table gives a China PMI of 49.5 (found by one lane) while the code-written table says none was obtained (another lane) | Not fixed: two lanes' records disagree |
+
+Owner decision on matching by value: design a stricter check (a figure must come from the source named for it) and show
+its measured effect before anything changes.
+
+None of the second round's fixes has been tried on a live mission.
+

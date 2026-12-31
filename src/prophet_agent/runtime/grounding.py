@@ -476,6 +476,11 @@ def _echo_free(result: Any, args: Any) -> Any:
 _DROP = object()
 
 
+# Tools that describe what can be called, not what was read. A number in one of their parameter descriptions is no reading
+# (AUD/USD run, 2026-12-31: "-180 to 180" degrees of longitude accepted a household debt ratio of 180%).
+_CATALOGUE_TOOLS = ("open_data_sources", "load_tools")
+
+
 def _observed(history: list):
     """What the run observed: tool results, the person's answers, and a sub-agent's own tool evidence. Arguments,
     rationale, the planner's words and a sub-agent's written answer are never yielded: the written answer is a claim
@@ -489,7 +494,7 @@ def _observed(history: list):
     judged = max((p for p, h in enumerate(history) if h.get("kind") == "finish" and h.get("estimates")), default=None)
     for pos, h in enumerate(history):
         kind = h.get("kind")
-        if pos in stale:
+        if pos in stale or (kind == "tool" and h.get("tool") in _CATALOGUE_TOOLS):
             continue
         if pos == judged:                # the lead's newest judged ranges: the numbers alone, never the words given as their basis
             yield " ; ".join(str(e.get(k)) for e in h["estimates"] for k in ("low", "central", "high"))
@@ -702,13 +707,21 @@ def _whole_figure(token: str) -> re.Pattern:
     return re.compile(r"(?<![\w.])" + group + re.escape(token) + r"(?![\w]|[.,]\d)")
 
 
-def strip_unverified(answer: str, bad: list[str]) -> tuple[str, list[str]]:
+# Where one sentence ends and the next begins, leaving common abbreviations whole.
+_SENTENCE_END = re.compile(r"(?<=[.!?])(?<!e\.g\.)(?<!i\.e\.)(?<!vs\.)(?<!U\.S\.)(?<!approx\.)(?<!Dr\.)(?<!Mr\.)(?<!Ms\.)"
+                           r"(?<!Mrs\.)(?<!St\.)(?<!No\.)(?<!Prof\.)(?<!Fig\.)\s+(?=[A-Z(\[*\"'])")
+_BULLET = re.compile(r"^\s*(?:[-*+]\s+|\d+[.)]\s+)?")
+
+
+def strip_unverified(answer: str, bad: list[str], by_sentence: bool = False) -> tuple[str, list[str]]:
     """The answer without the lines that state a figure no call printed, and the figures taken out.
 
     Mission 19 (owner, 2026-12-07): 7 of 24 lane reports that ended partial were otherwise complete reports whose figures no tool
     had printed (rounds 20261207-082217 and -092244). A research lane's report goes to the lead, which only cites what was read, so
     the honest repair is to leave the unsupported line out and say it was left out. A line is dropped whole (a table row, a bullet,
-    a sentence line): editing a number out of a sentence would leave a claim without its figure. Headings are kept."""
+    a sentence line): editing a number out of a sentence would leave a claim without its figure. Headings are kept.
+    With ``by_sentence`` a line that is not a table row loses only the sentences at fault: a report written as one long
+    paragraph lost all of it for one figure (owner, 2026-12-31)."""
     if not bad:
         return answer, []
     kept, taken = [], []
@@ -716,11 +729,21 @@ def strip_unverified(answer: str, bad: list[str]) -> tuple[str, list[str]]:
     # A comma before a figure is a thousands separator only when exactly three digits follow it.
     patterns = [(t, _whole_figure(t)) for t in bad if t]
     for line in answer.split("\n"):
-        hit = [t for t, pattern in patterns if pattern.search(line)]
-        if hit and not line.lstrip().startswith("#"):
-            taken.extend(t for t in hit if t not in taken)
+        if line.lstrip().startswith("#"):
+            kept.append(line)
             continue
-        kept.append(line)
+        mark = _BULLET.match(line).group()
+        parts = _SENTENCE_END.split(line[len(mark):]) if by_sentence and not line.lstrip().startswith("|") else [line[len(mark):]]
+        good = []
+        for part in parts:
+            hit = [t for t, pattern in patterns if pattern.search(part)]
+            taken.extend(t for t in hit if t not in taken)
+            if not hit:
+                good.append(part)
+        if len(good) == len(parts):
+            kept.append(line)
+        elif good:
+            kept.append(mark + " ".join(good))
     return "\n".join(kept).strip(), taken
 
 

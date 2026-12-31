@@ -177,3 +177,43 @@ def test_odd_history_entries_do_not_break_the_checks():
     assert answer_facts.month_end_given_as_average(GOAL, history) is None
     missing = {**FORECAST, "quantiles": {"0.1": [0.5, None], "0.9": [0.7, 0.8]}}
     assert "TimesFM returned" in facts(timesfm_forecast=[missing])
+
+
+# Second AUD/USD run, 2026-12-31: the answer called an uncalibrated range calibrated.
+
+def pack(rule="timesfm", calibrated=False, scored=None):
+    centre = {"rule": rule, **({"band": {"coverage_scored": scored}} if scored is not None else {})}
+    return {"forecast": {"centre": centre, "config": {"band": {"calibrated": calibrated}}}}
+
+
+def test_an_uncalibrated_range_is_stated():
+    text = facts(forecast_report=[pack()])
+    assert "was not calibrated" in text and "not tested" not in text, text
+
+
+def test_a_range_moved_onto_another_centre_and_not_scored_is_said_to_be_untested():
+    text = facts(forecast_report=[pack("recent_drift")])
+    assert "was not calibrated" in text and "was not tested on past windows" in text, text
+
+
+@pytest.mark.parametrize("result", [pack(calibrated=True), pack("combination", scored=0.81), {"forecast": None}, {}])
+def test_a_calibrated_or_scored_range_is_not_commented_on(result):
+    assert "calibrated" not in facts(forecast_report=[result])
+
+
+# Review, 31 December: the stored record's band_source says how the range was made; the flag under it does not.
+
+def sourced(source, rule="timesfm"):
+    out = pack(rule)
+    out["forecast"]["config"]["band_source"] = source
+    return out
+
+
+@pytest.mark.parametrize("source", ["calibrated", "checked", "combination", "pooled", "pooled_blend"])
+def test_a_range_made_or_checked_another_way_is_not_called_uncalibrated(source):
+    assert "calibrated" not in facts(forecast_report=[sourced(source)])
+
+
+def test_a_recentred_range_is_said_to_be_moved_and_untested():
+    assert "not tested on past windows" in facts(forecast_report=[sourced("recentred", "naive")])
+    assert "moved" not in facts(forecast_report=[sourced("raw", None)])

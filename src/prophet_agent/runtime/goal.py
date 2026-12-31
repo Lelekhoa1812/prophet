@@ -423,12 +423,18 @@ def _leave_out_rejected(obs: dict, bad: list) -> None:
     findings = obs.get("findings") if isinstance(obs.get("findings"), list) else []
     for finding in findings:
         bad = bad + [t for t in unverified(str(finding), obs.get("evidence") or [], "") if t not in bad]
-    figures = [str(f) for f in bad if any(c.isdigit() for c in str(f))]
+    # A figure the lead wrote into the task was not made up by this agent: it stays in the report (and stays marked as
+    # unverified, since no tool of this agent printed it). Owner, 2026-12-31.
+    task = str(obs.get("task") or "")
+    # A bare "3" matches "3 regions": only a figure distinctive enough (a decimal, or three digits or more) is kept that way.
+    figures = [str(f) for f in bad if any(c.isdigit() for c in str(f))
+               and not (("." in str(f) or sum(c.isdigit() for c in str(f)) >= 3)
+                        and grounding.strip_unverified(task, [str(f)])[1])]
     if not figures:
         return
     obs["unverified"] = list(dict.fromkeys((obs.get("unverified") or []) + bad))
     text = str(obs.get("answer") or "")
-    kept, taken = grounding.strip_unverified(text, figures)
+    kept, taken = grounding.strip_unverified(text, figures, by_sentence=True)
     said = [f for f in findings if not grounding.strip_unverified(str(f), figures)[1]]
     if said != findings:
         obs["findings"] = said
@@ -437,7 +443,7 @@ def _leave_out_rejected(obs: dict, bad: list) -> None:
     if all(not line.strip() or line.lstrip().startswith("#") for line in kept.split("\n")):
         kept = "Every line of this report held a figure its tools did not print."
     obs["answer_as_written"] = text
-    obs["answer"] = (f"{kept}\n\n[Left out: the lines stating {', '.join(taken[:12])}. No tool call of this sub-agent "
+    obs["answer"] = (f"{kept}\n\n[Left out: the sentences and rows stating {', '.join(taken[:12])}. No tool call of this sub-agent "
                      "printed these figures.]")
 
 
@@ -2346,7 +2352,7 @@ def _completed_forecast_tools(ctx: Ctx | None) -> str:
         return ""
     return (f"Forecast tools that completed in this mission, sub-agents included (from the run ledger): {', '.join(ran)}. "
             "A sub-agent saying a tool is unavailable speaks of its own tool list only." + _timesfm_values(store, ctx.mission_id)
-            + _tested_dates(store, ctx.mission_id))
+            + _pack_range(store, ctx.mission_id) + _tested_dates(store, ctx.mission_id))
 
 
 TIMESFM_SHOWN = 6          # distinct TimesFM forecasts stated to the final check and the writer, newest first
@@ -2394,6 +2400,30 @@ def _timesfm_values(store, mission_id: str) -> str:
     if unfinished:
         said += " " + "; ".join(list(unfinished)[:TIMESFM_SHOWN]) + "."
     return said
+
+
+def _pack_range(store, mission_id: str) -> str:
+    """What the newest forecast pack's range is not: calibrated, or tested around the line it was moved onto; "" otherwise.
+
+    Motivation (second AUD/USD run, 2026-12-31): the answer called an uncalibrated range calibrated."""
+    for result in reversed(store.tool_results(mission_id, "forecast_report")):
+        forecast = result.get("forecast") if isinstance(result, dict) else None
+        if not isinstance(forecast, dict):
+            continue
+        centre = forecast.get("centre") if isinstance(forecast.get("centre"), dict) else {}
+        config = forecast.get("config") if isinstance(forecast.get("config"), dict) else {}
+        band = config.get("band") if isinstance(config.get("band"), dict) else {}
+        scored = isinstance(centre.get("band"), dict) and centre["band"].get("coverage_scored") is not None
+        # band_source says how the drawn range was made (report_tool); the flag under it stays False after a calibration.
+        source = config.get("band_source")
+        if scored or source not in (None, "raw", "recentred") or band.get("calibrated") is not False:
+            return ""
+        said = " The range in the latest forecast pack was not calibrated: it was not adjusted to past misses."
+        if source == "recentred" or (source is None and (centre.get("rule") or "timesfm") != "timesfm"):
+            said += (" It is TimesFM's width moved onto another centre line, and that moved range was not tested on past "
+                     "windows; a backtest's coverage figure is for TimesFM's own range.")
+        return said
+    return ""
 
 
 def _tested_dates(store, mission_id: str) -> str:
