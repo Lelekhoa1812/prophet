@@ -5877,11 +5877,22 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
             if undecided is not None and not undecided["ok"] and "led.decide" not in str(verdict.get("reason") or ""):
                 verdict["reason"] = f"{verdict.get('reason') or ''} {undecided['detail']}".strip()
         if cfg.finish_now:
-            # The person asked for the answer now. A best answer from the evidence, with what is missing, beats no answer,
-            # and it is labelled partial, because the person chose to stop before the goal was met.
-            draft = _gap_draft(verdict)
+            # The person asked for the answer now, or the time limit came. A best answer from the evidence, with what is
+            # missing, beats no answer. It is checked like a finished one (31 December 2026) and stays partial, because the run
+            # stopped before the goal was met.
+            draft = _rejected_draft(verdict) if cfg.depth == 0 else _gap_draft(verdict)
             written = _compose(ctx, brain, f"compose:{tag}:{i}", goal, history, memo, context, draft)
             text = written if written is not None and written.strip() else verdict.get("answer", "")
+            if cfg.depth == 0 and written is not None and written.strip():
+                try:
+                    out = _checked_rewrite(ctx, brain, tag, i, goal, history, memo, context, text,
+                                           str(verdict.get("reason") or ""), _forecast_from(plan_of_record, run_today),
+                                           run_today, "")
+                    if out["status"] == "met":
+                        out = {**out, "status": "partial", "reason": WRITTEN_EARLY_REASON}
+                    return out
+                except BudgetExceeded:      # the checks may not cost the person the answer already written
+                    pass
             return {"status": "partial", "iterations": i + 1, "answer": text or "", "reason": verdict["reason"],
                     "evidence": history}
         if last or out_of_calls:
@@ -5926,6 +5937,10 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 draft = _rejected_draft(verdict)
                 written = _compose(ctx, brain, f"composeloop:{tag}:{i}", goal, history, memo, context, draft)
                 text = written if written is not None and written.strip() else verdict.get("answer", "")
+                if text.strip() and cfg.depth == 0 and written is not None and written.strip():
+                    return _checked_rewrite(ctx, brain, tag, i, goal, history, memo, context, text,
+                                            str(verdict.get("reason") or ""), _forecast_from(plan_of_record, run_today),
+                                            run_today, "The analysis could not close this gap: ")
                 if text.strip() and cfg.depth == 0:
                     text = _without_unverified(ctx, brain, f"composeloopfix:{tag}:{i}", goal, history, memo, context, text,
                                                run_today) or text
@@ -5934,12 +5949,6 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                            "reason": "The analysis could not close this gap: " + verdict["reason"]}
                     if cfg.depth == 0:
                         text, wrong = _checked_gap_answer(ctx, brain, tag, i, goal, history, memo, context, text)
-                        if written is not None and written.strip():
-                            cleaned = _without_review_talk(text, str(verdict.get("reason") or ""))
-                            if cleaned != text:      # the checks speak for the text the person gets
-                                text, wrong = cleaned, _gap_answer_claims(cleaned, history, goal)
-                            return _judged_rewrite(ctx, brain, tag, i, goal, history, memo, context, text, wrong,
-                                                   _forecast_from(plan_of_record, run_today), run_today)
                         out["answer"] = text
                         if wrong:
                             out["reason"] += " The answer still states something the analysis output does not support: " \
@@ -6040,8 +6049,25 @@ def _checked_gap_answer(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, histo
     return text, wrong
 
 
+WRITTEN_EARLY_REASON = ("The answer passed its checks, but it was written before the run finished: you asked for it, "
+                        "or the time limit came.")
+
+
+def _checked_rewrite(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, history: list[dict], memo: Memo, context: str,
+                     text: str, refused: str, forecast_today: str | None, today: str | None, lead: str) -> dict:
+    """An answer written for a run that stops short of "met", checked like a finished one: unprinted figures rewritten out,
+    claims checked, the quoted review removed, and the final text judged. Used after too many refused finishes and at the
+    time limit or "answer now" (31 December 2026: the second path ran none of these)."""
+    text = _without_unverified(ctx, brain, f"composeloopfix:{tag}:{i}", goal, history, memo, context, text, today) or text
+    text, wrong = _checked_gap_answer(ctx, brain, tag, i, goal, history, memo, context, text)
+    cleaned = _without_review_talk(text, refused)
+    if cleaned != text:      # the checks speak for the text the person gets
+        text, wrong = cleaned, _gap_answer_claims(cleaned, history, goal)
+    return _judged_rewrite(ctx, brain, tag, i, goal, history, memo, context, text, wrong, forecast_today, today, lead)
+
+
 def _judged_rewrite(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, history: list[dict], memo: Memo, context: str,
-                    text: str, wrong: list[dict], forecast_today: str | None, today: str | None) -> dict:
+                    text: str, wrong: list[dict], forecast_today: str | None, today: str | None, lead: str) -> dict:
     """The outcome of an answer written after too many refused finishes: the evaluator reads the text the person gets.
 
     Motivation: panel rounds of 30 and 31 December 2026. All 23 such answers were rewritten after the evaluator judged a draft
@@ -6060,7 +6086,9 @@ def _judged_rewrite(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, history: 
     out = {"status": "partial", "iterations": i + 1, "answer": text, "evidence": history}
     unsupported = contracts.summarise(wrong) if wrong else ""
     if verdict["verdict"] != "met":
-        out["reason"] = "The analysis could not close this gap: " + str(verdict.get("reason") or "")
+        out["reason"] = lead + str(verdict.get("reason") or "")
+        if left := _untraced(ctx, text, history, goal, today):
+            out["unverified"] = left
         if wrong:
             out["reason"] += " The answer still states something the analysis output does not support: " + unsupported
             out["contract_failures"] = [c["name"] for c in wrong]
@@ -6394,6 +6422,7 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
             result = {**result, "answer": _mp.strip_month_tables(result["answer"])}
         result = _ground_result(result, history + _web_evidence(ctx), goal,
                                 brief.get("today") if isinstance(brief, dict) else None)
+        model_text = result.get("answer") if isinstance(result.get("answer"), str) else ""   # before code adds its blocks
         # A horizon the plan did not use is a note the answer carries, whatever the status: a partial answer names it too.
         hz_note = horizon_note(goal, history, brief.get("today") if isinstance(brief, dict) else None, for_person=True)
         if hz_note and isinstance(result.get("answer"), str) and result["answer"].strip() and hz_note not in result["answer"]:
@@ -6461,6 +6490,10 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
             unrun = answer_facts.timesfm_not_run(history)
             if unrun and unrun not in result["answer"]:
                 result = {**result, "answer": result["answer"].rstrip() + "\n\n" + unrun}
+            # Owner, 2026-12-31: so does a stated range that no forecast or backtest tool returned.
+            loose = answer_facts.untooled_ranges(model_text, history)
+            if loose and loose not in result["answer"]:
+                result = {**result, "answer": result["answer"].rstrip() + "\n\n" + loose}
         report = _report_document(ctx, goal, result, history, cfg, brief)
         if report:
             result = {**result, "report": report}

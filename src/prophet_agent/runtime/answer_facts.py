@@ -178,3 +178,86 @@ def month_end_given_as_average(goal: str, history: list) -> str | None:
     return (f"the question asks for a {period} average, and the forecast's series was built from the last value of each "
             "period, not its average")
 
+
+# Tools whose results hold ranges a forecast or a backtest returned (a market read holds the market's own).
+_RANGE_TOOLS = (*_FORECASTERS, "scenario_forecast", "market_benchmark")
+# A sentence that states a forecast's own interval, not any pair of numbers ("target range of 4.25-4.50%").
+_STATED_INTERVAL = re.compile(r"\b(?:prediction|forecast|confidence|credible)\s+(?:interval|band|range)\b|"
+                              r"\b\d{2}\s?%\s+(?:(?:prediction|forecast|confidence|credible)\s+)?(?:interval|band|range)\b", re.I)
+_BRACKETED = re.compile(r"\[\s*\$?(\d[\d,]*(?:\.\d+)?)\s*,\s+\$?(\d[\d,]*(?:\.\d+)?)\s*\]")
+_BOUND_KEYS = (("q10", "q90"), ("0.1", "0.9"), ("0.05", "0.95"), ("lower", "upper"), ("lo", "hi"), ("low", "high"),
+               ("q05", "q95"), ("q025", "q975"), ("lower_80", "upper_80"), ("lower_95", "upper_95"))
+RANGES_NAMED = 3
+_COUNT_BEFORE = re.compile(r"\b(?:month|step|day|week|quarter|year|horizon)s?\s*\**$", re.I)   # "month 1 to 9,948" is no range
+_HEDGED = re.compile(r"(?:\broughly|\babout|\baround|\bapproximately|~)\s*\**\$?$", re.I)
+_HEDGE_SLACK = 0.02      # a bound said as "roughly" may be a tool's figure rounded to two or three digits
+_UNIT_AFTER = re.compile(r"\b(thousand|million|billion|trillion|bn|mn)\b|(?<=\d)\s?([km])\b|(%|\bper ?cent)", re.I)
+_UNIT_SCALE = {"thousand": 1e-3, "k": 1e-3, "million": 1e-6, "m": 1e-6, "mn": 1e-6, "billion": 1e-9, "bn": 1e-9,
+               "trillion": 1e-12}
+
+
+def _scales(said: str) -> list[float]:
+    """The factors a tool's figure may carry to be the one said: 1, plus the unit or the percentage the words name."""
+    out = [1.0]
+    for word, letter, percent in _UNIT_AFTER.findall(said):
+        out.append(100.0 if percent else _UNIT_SCALE[(word or letter).lower()])
+    return out
+
+
+def _bounds(value: Any, out: list) -> None:
+    """Every (low, high) pair a result holds, scalar or in two parallel lists."""
+    if isinstance(value, dict):
+        for low, high in _BOUND_KEYS:
+            a, b = value.get(low), value.get(high)
+            pairs = zip(a, b) if isinstance(a, list) and isinstance(b, list) else [(a, b)]
+            for x, y in pairs:
+                if isinstance(x, (int, float)) and isinstance(y, (int, float)) and abs(x) < 1e18 and abs(y) < 1e18:
+                    out.append((float(x), float(y)))
+        for v in value.values():
+            _bounds(v, out)
+    elif isinstance(value, list):
+        for v in value:
+            _bounds(v, out)
+
+
+def untooled_ranges(answer: str, history: list) -> str | None:
+    """The line for a forecast interval in the answer that no forecast or backtest tool returned; None when there is none.
+
+    Motivation (AUD/USD run, 2026-12-31): a sub-agent typed "band = 0.02" into its code and the answer called the result an
+    80% prediction interval; the cell printed it, so the figure check passed it. Logic: only sentences that state an interval
+    are read; a range named as the market's, a forecaster's or history's is left; table rows are left. A note, never a block."""
+    from prophet_agent.runtime import prediction_quality as pq
+    returned: list[tuple[float, float]] = []
+    for h in _calls(history or []):
+        if h.get("tool") in _RANGE_TOOLS:
+            _bounds(h.get("result"), returned)
+            _bounds(h.get("full"), returned)
+    for row in pq.delivered_rows(history) or []:
+        _bounds(row, returned)
+    returned += pq._other_ranges(history)
+    loose: list[str] = []
+    for line in (answer or "").split("\n"):
+        if line.lstrip().startswith("|"):
+            continue
+        for sentence in re.split(r"(?<=[.!?])\s+", line):
+            if not _STATED_INTERVAL.search(sentence):
+                continue
+            for m in [*_BRACKETED.finditer(sentence), *pq._value_pairs(sentence)]:
+                if pq._OTHER_RANGE.search(sentence[max(0, m.start() - 80):m.start()]):
+                    continue
+                before = sentence[max(0, m.start() - 20):m.start()]
+                a, b = m.group(1).rstrip(",."), m.group(2).rstrip(",.")
+                x, y = float(a.replace(",", "")), float(b.replace(",", ""))
+                if x >= y or _COUNT_BEFORE.search(before):
+                    continue
+                slack = _HEDGE_SLACK if _HEDGED.search(before) else 0.0
+                said = sentence[m.start():m.end() + 12]
+                if not any((pq._rounds_to(a, lo * k) or abs(x - lo * k) <= slack * abs(lo * k))
+                           and (pq._rounds_to(b, hi * k) or abs(y - hi * k) <= slack * abs(hi * k))
+                           for lo, hi in returned for k in _scales(said)):
+                    loose.append(f"{a} to {b}")
+    if not loose:
+        return None
+    named = list(dict.fromkeys(loose))[:RANGES_NAMED]
+    return f"Note: no forecast or backtest tool in this run returned the range {', '.join(named)}."
+
