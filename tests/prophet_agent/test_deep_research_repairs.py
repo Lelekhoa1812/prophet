@@ -1,4 +1,4 @@
-"""Deep research repairs (2026-12-23): a topic has one claimant, the mission's agent cap holds for successors, a figure is
+"""Deep research repairs (2026-12-23): a topic has one claimant, no cap on how many sub-agents a mission starts, a figure is
 checked against the citing agent's own reads, the digest says what it left out, a long brief never cuts a predecessor's
 findings, an explicit recency is kept, and a figure with a current value is looked up whatever the question type."""
 from __future__ import annotations
@@ -9,7 +9,7 @@ import pytest
 
 from prophet_agent.runtime import grounding as gr
 from prophet_agent.runtime import lanes, research_plan as rp
-from prophet_agent.runtime.goal import goal_program
+from prophet_agent.runtime.goal import BRANCH_BLOCK, GoalConfig, goal_program
 from prophet_agent.runtime.runner import Runtime
 from prophet_agent.runtime.store import Store
 from prophet_agent.tools import research_tools as rt
@@ -74,16 +74,22 @@ def test_a_store_claim_is_refused_for_a_second_sender_and_a_retry_returns_the_fi
     assert store.board_claim(mid, "a1", "rba minutes", "k1")["claimed"] is True, "a retried claim returns the first"
 
 
-# 2. Successor lanes are sub-agents too.
+# 2. No mission cap on sub-agents (owner, 1 January 2027: a cap can end a mission before its goal is met).
 
-def test_successor_lanes_count_against_the_mission_agent_cap(store, monkeypatch):
-    monkeypatch.setattr(lanes, "MAX_LANE_AGENTS", 3)
-    brain = HandoffBrain([_fan_out(3), {"action": "finish", "rationale": "d"}], {}, fail_marker="angle 1")
-    out = Runtime(store).run(store.create_mission("g", {}),
-                             goal_program("g", {"web_search": _tool("web_search")}, brain))
-    subs = [h for h in out["result"]["evidence"] if h.get("kind") == "subagent"]
-    assert {s["agent_id"] for s in subs} == {"a1", "a2", "a3"}, "the successor a4 would be a fourth sub-agent"
-    assert "handoff" not in brain.seen
+def test_a_mission_past_150_sub_agents_can_still_start_lanes_and_a_successor(store):
+    def one_agent(ctx, brain, spec, number, tools, cfg, context, history, lane=None):
+        return {"kind": "subagent", "agent_id": f"a{number}", "name": spec["task"], "agent_type": spec["agent_type"],
+                "task": spec["task"], "status": "failed" if number == 151 else "met", "answer": "", "evidence": []}
+
+    def program(ctx):
+        history = [{"kind": "subagent", "agent_id": f"a{k}", "task": f"earlier {k}"} for k in range(1, 151)]
+        ran = lanes.run_lanes(ctx, None, _fan_out(3), {}, GoalConfig(), "", history, one_agent, BRANCH_BLOCK)
+        return {"status": "met", "ran": ran}
+
+    out = Runtime(store).run(store.create_mission("g", {}), program)
+    ran = out["result"]["ran"]
+    assert not [h for h in ran if h.get("error")], ran
+    assert [h["agent_id"] for h in ran if h.get("kind") == "subagent"] == ["a151", "a152", "a153", "a154"]
 
 
 # 3. A figure attributed to a sub-agent is found in that sub-agent's report or reads.

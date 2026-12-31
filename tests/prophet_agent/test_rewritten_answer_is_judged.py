@@ -97,3 +97,24 @@ def test_content_that_shares_the_reviews_words_is_kept(line):
               "which month it covers.")
     text = "## Findings\n" + line
     assert g._without_review_talk(text, reason) == text
+
+
+# Panel round 20261231-221815 (EPL): the final judge read its earlier refusals among the evidence and gave one of them as the
+# gap in the finished answer, which said the opposite. Owner, 1 January 2027: hide them from the final judge.
+def test_the_final_judge_is_not_shown_its_earlier_refusals(store):
+    clean = "## Findings\nThe RBA sets the cash rate. It meets eight times a year. It targets inflation."
+    brain = Writer([NO] * g.MAX_REJECTED_FINISHES + [YES], text=clean)
+    _run(store, brain)
+    assert GAP in brain.judged[-2], "the judge of a draft still sees what was said before"
+    assert GAP not in brain.judged[-1], brain.judged[-1]
+    assert "Written answer to judge:\n## Findings" in brain.judged[-1]
+
+
+def test_verdicts_folded_into_the_memory_are_hidden_too(store):
+    memo = g.Memo("1. a({}) -> ok=True [step 1: read_observation pages the full result]\n"
+                  '2. evaluation: {"missing":"no simulation ran"}\n3. finish: {"rationale":"done"}\n'
+                  '4. blocked: {"reason":"x"}\n4. pivot: {"why":"rejected finishes: no simulation ran"}\n5. sub-agent a1 (researcher) done: three facts', 5)
+    kept = g._memo_without_verdicts(memo)
+    assert kept.covered == 5 and "no simulation ran" not in kept.text and "rationale" not in kept.text
+    assert "ok=True" in kept.text and "sub-agent a1" in kept.text
+    assert "no simulation ran" in memo.text, "the run's own memory is left as it was"

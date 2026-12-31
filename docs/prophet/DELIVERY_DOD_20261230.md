@@ -351,3 +351,23 @@ judge's reason. The "TimesFM was not run" line and the range note appeared. Faul
 All three are in 2a43be51: gate 6,837 passed and 6 skipped, web 307/0, corpus PASS 345. The figures note would appear on
 90 of 426 saved answers since 24 December. It has not run live.
 
+## Panel round 20261231-221815 (code b6f7f1de, read on 1 January)
+
+AURATE and SPX verified; EPL and GOLD partial.
+
+- **GOLD** was ended as stalled by our own code. A sandbox step kept failing, the program chose a helper for it four times,
+  and each was refused because one helper was capped at 24 per mission while groups were capped at 150; 56 had started.
+  The same cap ended one EPL mission on 28 December.
+- **EPL**: "winners averaged 40.7 points at matchweek 18" was not printed by any call (the printed mean was 41.86), so
+  partial was right. The first half of its stated gap was stale: the final judge, shown its earlier refusals, repeated a
+  claim the finished answer no longer made. Its arithmetic check also wrote a meaningless expression for the 40.7.
+
+| Owner choice (1 January) | Change |
+| --- | --- |
+| Remove the cap, then the 150 cap too | No cap on how many sub-agents a mission starts. A plan still starts at most 50 lanes, 12 at once. |
+| Hide earlier verdicts from the final judge | The final judge sees earlier drafts, verdicts and pivot notes only as blank places. |
+
+What still bounds a run: the 90-minute answer limit (not on panel notebooks), the stall detector, each sub-agent's own
+step budget, the mission's delegated-call allowance and the model quotas. A memory the model wrote itself at a part
+boundary may still hold a verdict in prose. Neither change has run live.
+

@@ -44,7 +44,7 @@ class Paused(Exception):
 READ_ONLY = ("analyst_skill", "notes", "read_observation", "load_tools", "context_files", "agent_messages")
 UNCHARGED = READ_ONLY + ("ask_user",)
 # Mission-wide cap on calls made by delegated sub-agents (round 3, A5-01): a safety stop, not the lead's allowance. It is
-# the largest type's step budget (14) times the mission's sub-agent limit (24), so it is reached only by runaway delegation.
+# the largest type's step budget (14) times 24 sub-agents. There is no cap on how many a mission starts (owner, 1 January 2027).
 DELEGATED_CALLS = 14 * 24
 
 

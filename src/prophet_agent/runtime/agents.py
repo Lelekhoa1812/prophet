@@ -16,7 +16,6 @@ from dataclasses import dataclass
 from prophet_agent.skills import read_skill
 
 MAX_PARALLEL = 4          # sub-agents that may run at once from one plan step
-MAX_AGENTS = 24           # sub-agents a mission may start in total (cost control: each is a full loop of model calls)
 
 
 @dataclass(frozen=True)

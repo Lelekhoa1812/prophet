@@ -41,7 +41,6 @@ from prophet_agent.runtime.store import LeaseLost
 from prophet_agent.tools.arguments import settle
 
 MAX_LANES = 50              # lanes one plan may start
-MAX_LANE_AGENTS = 150       # sub-agents of every kind one mission may start, lanes included
 DEFAULT_WORKERS = 12        # lanes running at once; the rest wait in order
 LANE_STRIDE = 1_900         # ledger step numbers per lane: MAX_LANES * LANE_STRIDE stays inside one BRANCH_BLOCK
 LANE_CALLS = 24             # delegated tool calls each lane adds to the part's allowance
@@ -391,9 +390,6 @@ def run_lanes(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Any
     if unknown:
         return [{"kind": "lanes", "error": f"unknown agent_type {unknown}; types: {', '.join(agents.TYPES)}"}]
     started = sum(1 for h in history if h.get("kind") == "subagent")
-    if started + len(lane_specs) > MAX_LANE_AGENTS:
-        return [{"kind": "lanes", "error": f"this mission already started {started} sub-agents; at most {MAX_LANE_AGENTS}. "
-                 "Start fewer lanes or do the step yourself."}]
     for sp in lane_specs:
         sp["agent_type"] = sp.get("agent_type") or "researcher"
     lane_specs, skipped = _not_run_before(lane_specs, history)
@@ -454,9 +450,7 @@ def run_lanes(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Any
     # Second wave: one fresh-context successor for each lane that stalled or failed, in the ledger slots after the first wave
     # (BRANCH_BLOCK holds 52 lane blocks; a plan of more than 50 lanes leaves fewer slots, and a lane without one keeps its result).
     n = len(lane_specs)
-    # A successor is a sub-agent of the mission too: it takes a place under MAX_LANE_AGENTS like any other lane.
-    room = MAX_LANE_AGENTS - started - n
-    wanted = [k for k in range(n) if successor_wanted(results[k])][:max(0, min(room, branch_block // LANE_STRIDE - n - 1))]
+    wanted = [k for k in range(n) if successor_wanted(results[k])][:max(0, branch_block // LANE_STRIDE - n - 1)]
     succ: list[tuple[int, int, str]] = []        # (first-wave index, slot index, successor id)
     for j, k in enumerate(wanted):
         succ.append((k, n + j, f"a{started + n + 1 + j}"))

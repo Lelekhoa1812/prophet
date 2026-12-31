@@ -823,7 +823,16 @@ def _without_own_words(history: list[dict]) -> list[dict]:
     Sydney rents (2026-12-23): "vacancy 6.8%" stood in no result, only in the lead's own finish, and the claim check, given that
     finish among its passages, called the figure supported. Places are kept, because the memory counts entries."""
     return [{"kind": h.get("kind"), "note": "the lead's own draft or a verdict on it: left out, it is not evidence"}
-            if h.get("kind") in ("finish", "evaluation", "blocked") else h for h in history]
+            if h.get("kind") in ("finish", "evaluation", "blocked", "pivot") else h for h in history]
+
+
+_VERDICT_STUBS = re.compile(r"^\d+\. (?:evaluation|finish|blocked|pivot): .*(?:\n|$)", re.M)
+
+
+def _memo_without_verdicts(memo: Memo) -> Memo:
+    """A copy of the memory without the one-line stubs of drafts and verdicts. A memory the model wrote itself at a part
+    boundary is prose and is left as it is."""
+    return Memo(_VERDICT_STUBS.sub("", memo.text), memo.covered)
 
 
 # A new question is the same question as an earlier one when its header matches or its wording is nearly identical. Two
@@ -4605,12 +4614,6 @@ def _delegate(ctx: Ctx, brain: Any, plan: dict, tools: dict[str, Tool], cfg: Goa
     if not specs:
         return [{"kind": "delegate", "error": "a delegated task needs a task description"}]
     started = sum(1 for h in history if h.get("kind") == "subagent")       # numbers new ids; resumes keep theirs
-    distinct = len({h.get("agent_id") for h in history if h.get("kind") == "subagent"})
-    fresh = sum(1 for sp in specs if not sp.get("resume") or TURN_AGENT.fullmatch(str(sp["resume"])))
-    if distinct + fresh > agents.MAX_AGENTS:
-        # Mission 17: the limit counts distinct agents, so continuing one by its id never spends a place.
-        return [{"kind": "delegate", "error": f"this mission already started {distinct} sub-agents; the limit is "
-                 f"{agents.MAX_AGENTS}. Resume one by its id, or do the step yourself."}]
     unknown = [sp.get("agent_type") for sp in specs if sp.get("agent_type") and agents.get(sp["agent_type"]) is None]
     if unknown:
         return [{"kind": "delegate", "error": f"unknown agent_type {unknown}; types: {', '.join(agents.TYPES)}"}]
@@ -6079,7 +6082,10 @@ def _judged_rewrite(ctx: Ctx, brain: Any, tag: str, i: int, goal: str, history: 
              SETTLED_HEADER + "\n" + "\n".join(f"- {k}: {v}" for k, v in settled_map.items()) if settled_map else "",
              "Written answer to judge:\n" + text.strip()]
     judge_context = "\n\n".join(x for x in parts if x)
-    judged = [h for h in history if not h.get("review")]
+    # Earlier drafts and verdicts are left out: the judge of the EPL answer gave one of its own old refusals as the gap
+    # (panel round 20261231-221815). Owner, 1 January 2027.
+    judged = _without_own_words([h for h in history if not h.get("review")])
+    memo = _memo_without_verdicts(memo)
     verdict = ctx.step(f"evalfinal:{tag}:{i}", lambda c: _judge_finish(c, brain, goal, judged, memo, judge_context,
                                                                       eval_schema_for(), f"final:{tag}:{i}", 0, answer=text))
     verdict, _ = drop_settled_gaps(verdict, set(settled_map))

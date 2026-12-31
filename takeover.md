@@ -47,6 +47,10 @@ Items keep their earlier numbers.
 17. The checks on answers written at the time limit ran on that live run, with the limit cut to 10 minutes. If the time
     budget ends during the checks, the written answer is returned unchecked. The figures note itself has not run live.
 
+18. There is no cap on sub-agents per mission (owner, 1 January). Panel missions have no time limit either, so one can run
+    for hours and hold up the next round; watch the round times. Not run live, nor is the final judge without earlier
+    verdicts.
+
 Items 5 and 9 were seen on live runs, and item 10 is fixed for series built from finer rows: see the delivery log.
 
 ## C. Left as they are by choice

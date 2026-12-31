@@ -383,3 +383,17 @@ def test_a_resumed_run_follows_the_stored_planner_step_even_if_the_harness_would
     replay = KeyedBrain([], {})
     again = Runtime(store).run(mid, goal_program("Forecast daily sales", tools, replay))
     assert again["status"] == first["status"] and replay.calls == 0, again
+
+
+# Panel round 20261231-221815 (GOLD): a mission with 56 sub-agents was refused the program's own helper by a cap of 24, four
+# times, and was ended as stalled. Owner, 1 January 2027: remove the cap.
+def test_a_mission_past_24_sub_agents_can_still_start_one(store):
+    rounds = [{"action": "delegate", "rationale": "r", "tasks": [{"task": f"column {r}-{k}"} for k in range(4)]}
+              for r in range(7)]
+    brain = KeyedBrain([*rounds, {"action": "finish", "rationale": "d"}], {"column ": []})
+    _, out = _run(store, goal_program("g", {"sandbox_python": _tool("sandbox_python")}, brain,
+                                      GoalConfig(max_iterations=20)))
+    history = out["result"]["evidence"]
+    refused = [h["error"] for h in history if h.get("kind") == "delegate" and h.get("error")]
+    assert not refused, refused[:1]
+    assert len({h["agent_id"] for h in history if h.get("kind") == "subagent"}) == 28
