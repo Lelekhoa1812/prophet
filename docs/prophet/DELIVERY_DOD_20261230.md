@@ -140,3 +140,31 @@ Effect on the 345 reviewed missions (expectations updated for these only):
 - Seven figures in six missions are now listed as unsupported. Each had been matched only by a search score, an offset
   or a span id. Models also write a narrow space before "%", which is now read as a percent.
 
+## Live check of the 31 December changes
+
+One AUD/USD mission on an isolated test server (`data/evidence/live_20261231/`), free search, default time limit.
+It finished in 43 minutes and was stored as verified.
+
+Seen working:
+- The console's artefact route lists `backtest_windows.csv` for each backtest run.
+- Driver rows carry the mark field; no row had an unfound figure, so no mark was shown.
+- The period and link notes raised nothing, and the answer had no case for either.
+- No scenario was logged: the run made no scenario forecast.
+
+Not seen: a planner marking a value `magnitude_kind: level`.
+
+Faults in the answer, each checked against the run's own records:
+
+| Fault | What the records show |
+|---|---|
+| Rolling regression quoted as rate gap +0.22, iron ore +0.31, VIX -0.28, DXY -0.38, all significant, 53 % explained | The regression cell printed 0.065, 0.003 (p = 0.50), +0.015, +0.064 and R2 0.32. A sub-agent invented the quoted figures; its own check listed several as unsupported and marked the report partial |
+| "Monthly average" forecast and history | Every series was built from month-end values |
+| Last value "0.6525 (2026-12-31)" shown as a full month | The data ends 24 December |
+| "0.6525 [0.606, 0.729] for each month" | The range is TimesFM's June range; the centre is the flat naive line |
+| Windows "from 2010m1" | The first tested month is January 2015 |
+
+The figure check let the invented values through because it accepts a number that appears anywhere in the run
+("0.22" matched an error score of 0.2221, "53 %" a data value of 0.5224). Across 1,504 kept missions, 61 answers restate
+a figure a sub-agent's check had rejected that no tool printed with those digits; 6 of those were stored as verified
+(some of the 61 are false matches such as run identifiers).
+
