@@ -247,3 +247,15 @@ Same AUD/USD question, isolated server, free search. Ended partial after 92 minu
 
 Not exercised by this run, because no forecast tool ran: the range and calibration statement, the accuracy paragraph, the
 month-end note, the magnitude level and the driver-row mark.
+
+Owner decisions on these (31 December), and what was built:
+
+| Fault | Decision | Change | Test |
+| --- | --- | --- | --- |
+| No TimesFM, answer silent | Say it in the answer | A fixed line is appended to a forecast answer when no forecaster ran; it names the run's own code only when a code cell ran. Read over the three saved runs, it appears on the third alone. | `test_no_timesfm_is_stated.py` |
+| Refused lane plans repeated | Pause them one step | After three refused requests in a row the next decision is not offered lanes or delegate. | `test_refused_lanes_pause.py` |
+
+Not built: the line is not written when only a backtest ran and the delivered figures came from code, because TimesFM did run.
+Listing already-published releases as upcoming, and a lane starting beside the lanes it depends on, stay open.
+The line also stays silent after a season simulation, whose figures come from its own labelled block, and after a driver scan,
+even one that scored nothing: saying nothing is preferred to a line that could be false.

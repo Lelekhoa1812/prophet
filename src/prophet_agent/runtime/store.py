@@ -629,6 +629,13 @@ class Store:
         out = json.loads(row["output_json"]) if row["output_json"] else {}
         return {"name": row["name"], "status": row["status"], "v": out.get("v")}
 
+    def step_named(self, mission_id: str, name: str) -> Any | None:
+        """The output of the newest finished step with this name, or None."""
+        with self.lock:
+            row = self.conn.execute("SELECT output_json FROM steps WHERE mission_id=? AND name=? ORDER BY idx DESC LIMIT 1",
+                                    (mission_id, name)).fetchone()
+        return (json.loads(row["output_json"]) or {}).get("v") if row and row["output_json"] else None
+
     def steps(self, mission_id: str) -> list[dict]:
         with self.lock:
             rows = self.conn.execute("SELECT idx, name, status, output_json FROM steps WHERE mission_id=? "

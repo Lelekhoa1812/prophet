@@ -105,7 +105,7 @@ that repeat get a different model on the next step. Live completion rate on fall
 | D9 | Owner decision on GLM ahead of 120B | ask after D7 |
 | D10 | Impact map on stalled runs; scorecard sample size; judge calibration | open |
 | D11 | Finish is not intercepted for an empty driver map | tests in `test_loosen_remaining_controls.py` |
-| D12 | Refused lanes stay on offer | tests in `test_loosen_remaining_controls.py` |
+| D12 | Refused lanes stay on offer (amended 31 December: not for the one decision after three refusals in a row) | tests in `test_loosen_remaining_controls.py`, `test_refused_lanes_pause.py` |
 | D13 | Checklist does not mark a next item | tests in `test_checklist_without_order.py` and `test_checklist_has_no_next.py` |
 | D14 | Short monthly history still gets the asked forecast | tests in `test_short_history_forecast.py` |
 | D15 | `driver_map` reads the names live planners send | tests in `test_driver_map_aliases.py` |

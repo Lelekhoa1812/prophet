@@ -50,7 +50,7 @@ from .code_sections import code_sections as _code_sections  # the name tests pat
 from . import driver_quality
 from . import grounding
 from .grounding import snap, snap_note, unverified
-from . import a2a, agents, carry
+from . import a2a, agents, answer_facts, carry
 from .agent_sessions import SessionConflict
 from . import impact_map, lanes, names, research_plan
 from prophet_agent.research import driver_families
@@ -2644,7 +2644,9 @@ PLAN_SCHEMA_NESTED: dict[str, Any] = {
 
 # Round 20261128-222642 (EPL): after the evaluator met the forecast, a check asked for the driver map and the lead sent 50
 # "lanes" plans in 413 minutes, most refused as already run. A refused plan is not a tool call, so the stall rule never saw
-# it. After LANES_REFUSED_LIMIT refused lane plans in a row, or LANES_REFUSED_TOTAL in all, the lead is not offered lanes.
+# it. After LANES_REFUSED_LIMIT refused lane plans in a row, or LANES_REFUSED_TOTAL in all, the lead is told so. Lanes stay
+# on offer (owner, 2026-12-28), except for the one decision that follows that many in a row (owner, 2026-12-31: a lead asked
+# for finished researchers 40 times running and never made the forecast).
 LANES_REFUSED_LIMIT = 3
 LANES_REFUSED_TOTAL = 6
 LANES_EXHAUSTED_NOTE = ("Lane plans were refused again and again: every brief already ran or the mission's lane allowance is "
@@ -2661,6 +2663,17 @@ def lanes_exhausted(history: list[dict]) -> bool:
             break
         run += 1
     return run >= LANES_REFUSED_LIMIT or sum(flags) >= LANES_REFUSED_TOTAL
+
+
+LANES_PAUSED_NOTE = (f"Researchers are not offered for this one step: the last {LANES_REFUSED_LIMIT} requests for them were refused. "
+                     "Their reports are already in the evidence. They are offered again after this step.")
+
+
+def lanes_paused(history: list[dict]) -> bool:
+    """Whether the newest LANES_REFUSED_LIMIT things done were all refused requests for researchers."""
+    last = history[-LANES_REFUSED_LIMIT:]
+    return len(last) == LANES_REFUSED_LIMIT and all(
+        isinstance(h, dict) and h.get("kind") in ("lanes", "delegate") and h.get("error") for h in last)
 
 
 # Comparison run of 2026-12-23: leads sent researchers out 7 to 34 times before writing a word, EVSHARE with the same brief ten times
@@ -2743,8 +2756,11 @@ def _decide_plan(brain: Any, goal: str, tools: dict[str, Tool], history: list[di
         # The refusal stays in the evidence and in this note. Finish stays on offer: withholding it decided the next step
         # for the model (owner, 2026-12-28). A repeated identical finish is still a stall.
         note = (note + " " if note else "") + FINISH_REFUSED_NOTE
+    paused = not nested and lanes_paused(history)
+    if paused:
+        note = (note + " " if note else "") + LANES_PAUSED_NOTE
     return brain.decide(_plan_messages(goal, tools, history, memo, context, note),
-                        PLAN_SCHEMA_NESTED if nested else PLAN_SCHEMA, "plan")
+                        PLAN_SCHEMA_NESTED if nested or paused else PLAN_SCHEMA, "plan")
 
 
 FINISH_REFUSED_NOTE = ("Your last finish was refused and the reason is in the evidence above. Finish stays on offer if the "
@@ -6270,6 +6286,12 @@ def goal_program(goal: str, tools: dict[str, Tool], brain: Brain, cfg: GoalConfi
         if trust and isinstance(result.get("answer"), str) and result["answer"].strip() and "Accuracy check (computed" not in result["answer"]:
             # Written by code from the stored backtest, after grounding: the figures in it are the ledger's own.
             result = {**result, "answer": result["answer"].rstrip() + "\n\n" + trust, "trust": contracts.trust_facts(history)}
+        if cfg.depth == 0 and isinstance(result.get("answer"), str) and result["answer"].strip() \
+                and _wants_forecast(goal, ctx.store.step_named(ctx.mission_id, "research_plan") or {}):
+            # Owner, 2026-12-31: a forecast answered without TimesFM says so.
+            unrun = answer_facts.timesfm_not_run(history)
+            if unrun and unrun not in result["answer"]:
+                result = {**result, "answer": result["answer"].rstrip() + "\n\n" + unrun}
         report = _report_document(ctx, goal, result, history, cfg, brief)
         if report:
             result = {**result, "report": report}

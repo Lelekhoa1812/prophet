@@ -121,6 +121,25 @@ def _calls(history: list):
             yield h
 
 
+# Tools whose success means a Prophet forecaster ran: TimesFM, or the season simulation with its own labelled block.
+_FORECASTERS = ("timesfm_forecast", "forecast_report", "backtest_series", "panel_backtest", "calibrate_intervals",
+                "control_lab", "driver_scan", "simulate_season")
+
+
+def timesfm_not_run(history: list) -> str | None:
+    """The line for a forecast answered without TimesFM, or None when a forecaster ran.
+
+    Motivation (AUD/USD run, 2026-12-31): a run delivered a random walk it wrote in a code cell and never said TimesFM had not
+    been run. Read from the tool calls, a sub-agent's included."""
+    calls = list(_calls(history or []))
+    if any(h.get("tool") in _FORECASTERS and not h.get("error") for h in calls):
+        return None
+    head = ("TimesFM gave no result for this answer" if any(h.get("tool") in _FORECASTERS for h in calls)
+            else "TimesFM was not run for this answer")
+    code = any(h.get("tool") == "sandbox_python" and not h.get("error") for h in calls)
+    return head + (": any forecast figures worked out here come from the run's own code." if code else ".")
+
+
 def month_end_given_as_average(goal: str, history: list) -> str | None:
     """What to say when the question asks for period averages and the forecast's series holds period-end values; else None.
 
