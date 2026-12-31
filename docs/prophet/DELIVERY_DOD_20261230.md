@@ -283,3 +283,43 @@ console and the driver map file (`test_answer_driver_table_marks_unfound_sizes.p
 Limits: the slow-write log covers the main ledger writer only, and for another process's lock it can only say so; that
 process logs itself when its write ends. A series whose pandas attributes are lost before saving is not marked.
 
+## Partial panel runs (31 December)
+
+Measured on the kept panel rounds, then fixed. Owner decisions: build all four, after seeing the reasons.
+
+**Why runs ended partial**
+- Repeat-step stalls: about 70 to 83% of runs on each day from 24 to 29 December (served by the 120B), 36% on 30
+  December and 12% on 31 December (550B). The timing fits the model change; it is not proof.
+- On 30 and 31 December the main other cause was the final evaluator: 23 of 27 non-stall partials.
+- All 23 answers were rewritten after the evaluator judged a draft, and the rewrite was not judged, so the stated gap
+  described the draft. A haiku agent read the 23: the named fault was in the delivered answer in 7, not in 12, unclear in
+  4. One "not" was checked by hand. 15 of the 23 quoted 8 or more consecutive words of the evaluator's reason.
+
+| Change | Test |
+|---|---|
+| The answer written after five refused finishes is judged once more; verified only when that verdict and the finished-answer checks pass, otherwise the reason names what was found in this text | `test_rewritten_answer_is_judged.py` |
+| The writer is told not to quote the review, and quoted complaints are removed by code (13 of the 23 saved answers) | same file |
+| Sums the checker recomputed differently go to the lead's writer, not only to the judge; checker.v4 also asks for bounds, blends and average changes | `test_writer_is_told_of_wrong_sums.py` |
+| A repeated step is named with what it gave; a Python file-not-found error is stated with how a file reaches a run | `test_repeated_call_is_named.py` |
+| A driver record's reply names figures its cited source does not print | `test_driver_record_says_what_sources_lack.py` |
+| The driver-row mark reads each source once: the table took up to 87 s on a large run, 4.7 s after | `test_driver_marks_read_each_source_once.py` |
+
+A haiku review before each commit found faults that were fixed first: a judged figure in one row excusing another; a
+sub-agent's sums reaching the lead; the clean-up deleting content that shared the review's words; ordinary output read as
+a missing file.
+
+Limits: a wrong blend or bound with no sum in the answer is not caught; a complaint worded unlike a review ("The draft
+rests on ...") stays; the extra verdict costs one evaluator and one checker call on each such run.
+
+Gate: 6,810 passed, web 307/0, corpus PASS 345. Commits 6f70d76f and 2e6c1bf7.
+
+### Live run after these fixes (mission 7ce868f1, AUD/USD, code 6f70d76f plus the citation note)
+
+Ran to the 90-minute limit and ended partial. It exercised little of the day's work: no driver map, no unfinished month,
+no repeated-step note, no slow ledger write, and the refused-finish rewrite was not reached. It showed two other faults:
+
+- The headline "80% prediction interval of [0.6579, 0.6979]" is a flat 0.02 either side that a sub-agent typed into a
+  code cell (`band = 0.02`). The cell printed it, so the figure check passed it.
+- An answer written at the time limit gets no figure removal, claim checks or second verdict, and its stated gap
+  describes the draft. On this answer the checks, run afterwards, would have changed nothing.
+
