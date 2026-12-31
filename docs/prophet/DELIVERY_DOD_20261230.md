@@ -232,3 +232,18 @@ current check. Scripts and lists: `data/evidence/live_20261231/stricter*.py`, `s
 Tool results store most numbers without a label, so a figure cannot be traced to its subject. Owner decision (31
 December): keep the current check and record the limit.
 
+
+## Third live run (31 December, mission 028fccb1f19f, code 0070111a)
+
+Same AUD/USD question, isolated server, free search. Ended partial after 92 minutes, at the 90-minute limit.
+
+| Finding | Evidence from the run record |
+| --- | --- |
+| No forecast tool ran: no `timesfm_forecast`, `backtest_series` or `forecast_report`. The forecast is a random walk with drift written in a code cell, and the answer does not say TimesFM was not run. | Lead loaded all three tools at its first step and never called them. The lane given `forecast_report` started beside the lanes it depended on and finished short of its brief. |
+| The lead asked for sub-agents whose briefs had already run, again and again. | 69 of its 117 decisions were refused lane plans, 40 in a row at the longest, about 9 of 92 minutes. Runs 1 and 2: 3 of 16 and 2 of 20. Lanes stay on offer after refusals by the decision of 28 December (D12). |
+| Releases already published are listed as events to come. | "RBA SMP Nov 2026 publication (expected early Nov 2026)" and "Fed SEP Dec 2026 (released 16 Dec 2026)", in an answer written on 31 December. The writer is told the date. |
+| "Lowest out-of-sample errors" is not true on every score in the answer's own table. | Error-correction RMSE 0.0223, random walk 0.0225. |
+| Sentence trimming kept the reports. It also cut a few process sentences over small numbers. | Lane a2 1,585 to 1,318 characters, a4 1,311 to 1,014. Cut over "10, 1m, 3m, 6m" and "3, 1, 2". |
+
+Not exercised by this run, because no forecast tool ran: the range and calibration statement, the accuracy paragraph, the
+month-end note, the magnitude level and the driver-row mark.
