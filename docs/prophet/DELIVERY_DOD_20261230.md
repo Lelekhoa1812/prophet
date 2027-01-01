@@ -529,3 +529,25 @@ Measured from the panel loop log and the saved corpus. 01:14 to 03:49 (2 h 36 mi
   2 of 274 panel answers since 27 December, both EPL.
 - Some reads of carried files still fail (EPL 2, GOLD 4, AURATE 4 calls), some on paths such as `in/carried/out/…`.
 - The round before it (20270101-223624, code f5a2946) finished normally: GOLD verified, three partial.
+
+## The date line says past dates are past (c8a5621c, owner, 2 January 2027)
+
+- The run's date line now also says a date on or before today is in the past, and that downloaded data with such dates
+  is not to be called synthetic or simulated. Not yet seen in a finished round.
+- Gate at reduced load (pytest 2 workers, corpus check 3): 6887 passed, 6 skipped; web 307 passed; corpus check PASS
+  (345 re-checked).
+
+## Round 20270102-034949 (code 464fc7f)
+
+03:49 to 07:12 (3 h 22 min).
+
+| Mission | Result | Sub-agents |
+| --- | --- | --- |
+| AURATE | verified | 146 |
+| GOLD | verified | 26 |
+| EPL | partial: the season simulation never ran; ranges presented without it | 98 |
+| SPX | partial: a forecast result stated, and no forecast tool ran in any agent (refusal correct) | 44 |
+
+- Since 27 December, 11 of 278 panel answers were refused for a forecast no tool had made.
+- `sandbox_python` refused 168 calls in 29 missions since 27 December for a bad `carry` item: the model typed a
+  sub-agent id (`a134`) or a mistyped run id in place of the 32-character run id. 14 were in this EPL mission.
