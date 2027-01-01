@@ -5189,8 +5189,10 @@ def _dated(context: str, today: str | None) -> str:
     """
     if not today:
         return context
+    # Panel round 20270102-011406 (EPL): the model still said the real date was 2025 and called downloaded data synthetic.
     line = (f"The date today is {today}. Any data end, latest date or current figure is on or before this day; do not "
-            "assume a date later than it.")
+            "assume a date later than it. A date on or before it is in the past, even if it is later than anything you "
+            "remember: do not call downloaded data with such dates synthetic or simulated.")
     return line + ("\n\n" + context if context else "")
 
 

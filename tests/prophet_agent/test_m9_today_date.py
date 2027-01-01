@@ -51,3 +51,12 @@ def test_a_resumed_run_reads_the_stored_date(store, monkeypatch):  # noqa: F811
     assert store.step_record(mid, 0)["v"]["today"] == real
     assert brain.prompts and f"The date today is {real}" in brain.prompts[-1]
     assert "2031-01-01" not in brain.prompts[-1]
+
+
+def test_the_line_says_past_dates_are_past():
+    """Panel round 20270102-011406 (EPL): told the date, the model still said the real date was 2025 and called its
+    downloaded match data synthetic. Owner, 2 January 2027: say it plainly. Only downloaded data: a person's own file or
+    a generated series can be synthetic."""
+    line = G._dated("", "2027-01-02")
+    assert "A date on or before it is in the past, even if it is later than anything you remember" in line
+    assert "do not call downloaded data with such dates synthetic or simulated" in line
