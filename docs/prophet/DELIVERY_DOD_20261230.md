@@ -439,3 +439,26 @@ All figures below come from the panel records. Nothing was changed in code.
   ended partial this way).
 - `_horizon_backtest_step` in `runtime/goal.py` has no caller since the model-led pipeline; it was left as it is.
 - Full gate passed: 6,874 tests, 307 web, corpus 345. Neither change had run in a panel round when this was written.
+
+## Round 20270101-123606 (code 29a9ac3): 0 verified, 4 partial, 3 h 38 min
+
+The first round with c39d900f. It did not include df63211e. AUD cash rate ended at 13:11, gold at 13:14, S&P 500 at 13:31 and the
+Premier League at 16:11, so the Premier League set the round time (141 sub-agents).
+
+| Mission | Reason given | What the records show |
+| --- | --- | --- |
+| Premier League | Arsenal and Liverpool forecasts not completed: input files not mounted | A harness gap, below |
+| Gold | The forecast was never compared with the simple baselines | A backtest ran, on a different file with the same values, below |
+| AUD cash rate | The rising centre line contradicts the RBA's assumption and the bank forecasts; combination scores empty | Judge's finding, not verified |
+| S&P 500 | The centre line does not follow the backtest verdict; the scenario composite does not add up | Judge's finding, not verified |
+
+- **Files from earlier sub-agents are not auto-mounted.** A new sub-agent's history is seeded with the lead's own tool results only
+  (`seed_history` drops `subagent` entries), so `_auto_carry` cannot see files that earlier sub-agents wrote. The lead's later tasks
+  named those files without run ids. Since 27 December, 396 code runs in 84 of 264 missions failed reading a carried file the mission
+  had already made; 390 were sub-agent runs.
+- **Gold.** Three sub-agents saved the same 323 monthly values under three file names. The forecasts used two of them and the backtest
+  the third, so the same-file rule from c39d900f did not count it. The records do not show whether the backtest would then have passed.
+- **Machine load (outside Prophet).** From 13:45:45 ten orphaned busy loops, started by a test run in another project on this Mac,
+  each used most of a core (load about 22 on 15 cores). The other three missions had already ended. The Premier League was 69
+  minutes in; how much the load slowed it cannot be told from these records.
+- Nothing was changed for this round. The owner decides what is built next.
