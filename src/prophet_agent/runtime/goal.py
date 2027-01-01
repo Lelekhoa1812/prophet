@@ -3361,6 +3361,34 @@ AUTO_CARRY_KINDS = (".json", ".csv", ".parquet", ".txt")
 from prophet_agent.tools.sandbox_tool import MAX_CARRY as AUTO_CARRY_MAX   # never more than the tool accepts
 
 
+def _carry_by_name(args: Any, history: list[dict], earlier: Sequence = ()) -> Any:
+    """A carried output named with a wrong run id, found by its file name among this mission's runs.
+
+    Panel rounds since 27 December refused 168 cells in 29 missions: the model typed a sub-agent's id ("a134") or mistyped the
+    32-character run id. One earlier run wrote the file: use it (the cell says so). Two or more: the tool refuses and lists
+    them. Only "out/..." names are looked up, and a run that holds the file on disk is left as given. (Owner, 2 January 2027.)"""
+    if not isinstance(args, dict) or not isinstance(args.get("carry"), list):
+        return args
+    wrote: dict[str, set[str]] = {}
+    for run, paths in [*earlier, *_runs_with_outputs(history)]:
+        wrote.setdefault(run, set()).update(paths)
+
+    def found(item: Any) -> Any:
+        if not isinstance(item, dict):
+            return item
+        run, rel = str(item.get("run_id", "")), str(item.get("file", ""))
+        if not rel.startswith(f"{OUT_DIR}/") or rel in wrote.get(run, ()) \
+                or (RUN_ID_RE.match(run) and (SANDBOX_ROOT / run / rel).is_file()):
+            return item
+        makers = [r for r, paths in wrote.items() if rel in paths]
+        if len(makers) == 1:
+            return {"run_id": makers[0], "file": rel, "was_run_id": run}
+        return {**item, "written_by": makers} if makers else item
+
+    carry = [found(item) for item in args["carry"]]
+    return args if carry == args["carry"] else {**args, "carry": carry}
+
+
 def _auto_carry(args: Any, history: list[dict], earlier: Sequence = ()) -> Any:
     """Every sandbox run starts with an empty out/. The newest earlier output of each data file (json, csv, parquet, txt) is
     mounted at in/carried/<file name> automatically, beside whatever the planner carried itself: live missions kept opening
@@ -5523,7 +5551,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 # five times on sandbox_python). Derived from the stored plan, so a replay drops it alike.
                 args = {k: v for k, v in args.items() if k != "rationale"}
             if name == "sandbox_python":
-                args = _auto_carry(args, history, cfg.earlier_runs)
+                args = _auto_carry(_carry_by_name(args, history, cfg.earlier_runs), history, cfg.earlier_runs)
             args, unsourced = _drop_unsourced_entities(args, history, goal)
             if name == "driver_map":
                 args, bench_notes = prediction_quality.ground_benchmarks(args, history)

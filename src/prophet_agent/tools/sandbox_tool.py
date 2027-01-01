@@ -101,6 +101,9 @@ def carried_inputs(carry, inputs: dict[str, Path] | None = None) -> dict[str, Pa
             # Panel CPI (2026-11-26): the planner carried in/fredgraph.csv, a downloaded file already mounted in in/, and
             # was refused three times. Inputs are mounted at every call, so the item is not needed.
             continue
+        if isinstance(item, dict) and len(item.get("written_by") or []) > 1:
+            raise ValueError(f"{name} was written by more than one run: {', '.join(item['written_by'])}; give the run_id of "
+                             "the one you mean")
         if not isinstance(item, dict) or not RUN_ID.match(str(item.get("run_id", ""))):
             raise ValueError("each carry item needs run_id (the 32-character id of the run that wrote the file) and file")
         rel = str(item.get("file", ""))
@@ -203,6 +206,10 @@ def make_run(datasets: dict[str, Path] | None = None):
         if FOREIGN_ROOT.search(code):
             names = sorted(f"in/{k}" for k in {**inputs, **carried})
             out["no_such_root"] = names[:LISTED_INPUTS]
+        looked_up = [f"carry: run {c['was_run_id']!r} holds no {c['file']}; used {c['run_id']}, the one earlier run that wrote it"
+                     for c in args.get("carry") or [] if isinstance(c, dict) and c.get("was_run_id") is not None]
+        if looked_up:
+            out["carry_note"] = "; ".join(looked_up)
         renamed = {f"in/{k}": f"{v.parent.parent.name}/out/{v.name}" for k, v in carried.items()
                    if k not in (f"carried/{v.name}", f"carried/{OUT_DIR}/{v.name}")}
         if renamed:
@@ -282,6 +289,8 @@ def observe(result: dict) -> dict:
         out["shapes"] = shapes
     if result.get("carried_as"):
         out["carried_as"] = result["carried_as"]      # where a file with a repeated name was mounted
+    if result.get("carry_note"):
+        out["carry_note"] = result["carry_note"]
     if result["stderr"]:
         err = result["stderr"]
         if len(err) > SEEN_STDERR:
