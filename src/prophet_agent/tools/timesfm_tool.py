@@ -22,7 +22,7 @@ from prophet_agent.forecast.data_quality import profile
 from prophet_agent.forecast.timesfm import CHECKPOINT, OUTPUT_PATCH, TimesFMEngine
 from prophet_agent.forecast.tsb import INTERMITTENT_ADI, expected_volume, is_intermittent, tsb_band  # noqa: F401
 from prophet_agent.runtime.runner import Tool
-from prophet_agent.tools.series_io import SOURCE_HELP, VALUES_HELP, read_series_names, resolve_series, run_dates, source_covariates, run_open_period
+from prophet_agent.tools.series_io import SOURCE_HELP, VALUES_HELP, read_series_names, resolve_series, run_dates, source_covariates, run_open_period, series_digest
 
 QUANTILE_LEVELS = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
 MAX_HORIZON = 512
@@ -191,6 +191,8 @@ def _run(args: dict, _key: str) -> dict[str, Any]:
         chk = season_check(args.get("season"), s, dates)   # A6-04: the season given (accepted, not applied) against the cycle
         if chk is not None:
             r["config"]["season_check"] = chk
+    if len(named) == 1:
+        next(iter(results.values()))["series_digest"] = series_digest(named[0][1])
     if len(results) == 1 and ("values" in args or "series" in results):
         return next(iter(results.values()))        # one unnamed series keeps the flat shape
     return {"series": results}

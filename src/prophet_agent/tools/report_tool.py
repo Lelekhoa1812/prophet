@@ -18,7 +18,7 @@ from prophet_agent.forecast.control import CONTROL_ARGS, CONTROL_HELP
 from prophet_agent.runtime.contracts import _level_domain, is_level_name
 from prophet_agent.runtime.runner import Tool
 from prophet_agent.tools.series_io import (SOURCE_HELP, VALUES_HELP, provenance_label, read_series_names, resolve_series,
-                                          run_dates, series_provenance, source_covariates)
+                                          run_dates, series_provenance, source_covariates, series_digest)
 from prophet_agent.tools.timesfm_tool import _run as timesfm_run
 
 MAX_TITLE = 120
@@ -775,7 +775,7 @@ def _run(args: dict, key: str) -> dict[str, Any]:
     if history_note:
         fc = {**fc, "history_note": history_note}
     return {
-        "forecast": {**fc, "level": _is_level(args, title)},
+        "forecast": {**fc, "level": _is_level(args, title), "series_digest": series_digest(named[0][1])},
         "run_id": pack.run_id,
         "manifest": f"{pack.workdir}/manifest.json",
         "files": [{"path": o.path, "sha256": o.sha256, "bytes": o.bytes} for o in pack.outputs],

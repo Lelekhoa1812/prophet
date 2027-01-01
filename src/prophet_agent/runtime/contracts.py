@@ -341,13 +341,16 @@ def with_delegated(history) -> list:
     return out
 
 
-def _delegated_backtests(history, forecast_args: dict) -> list[dict]:
-    """The backtests a sub-agent, at any depth, ran on the saved series file the delivered forecast read.
+def _delegated_backtests(history, forecast_args: dict, digest: str | None = None) -> list[dict]:
+    """The backtests a sub-agent, at any depth, ran on the series the delivered forecast read: the same saved file, or the
+    same values under another name (panel round 20270101-123606, GOLD; owner, 1 January 2027).
 
     Panel round 20270101-101614 (SPX): the lead built the pack and a sub-agent backtested the same file; the gate read the
-    lead's calls only and said the forecast was never compared. Owner, 1 January 2027: count it, for that same file only."""
+    lead's calls only and said the forecast was never compared. Owner, 1 January 2027: count it."""
     source = forecast_args.get("source") if isinstance(forecast_args, dict) else None
     if not (isinstance(source, dict) and source.get("run_id") and source.get("file")):
+        source = None
+    if source is None and not digest:
         return []
 
     def walk(items):
@@ -355,7 +358,7 @@ def _delegated_backtests(history, forecast_args: dict) -> list[dict]:
             if isinstance(h, dict) and h.get("kind") == "subagent":
                 yield from walk(h.get("evidence"))
             elif isinstance(res := _ok_result(h, "backtest_series"), dict) and isinstance(h.get("args"), dict) \
-                    and h["args"].get("source") == source:
+                    and ((source and h["args"].get("source") == source) or (digest and res.get("series_digest") == digest)):
                 yield res
 
     return [res for h in history if isinstance(h, dict) and h.get("kind") == "subagent" for res in walk(h.get("evidence"))]
@@ -1667,7 +1670,8 @@ def check_evidence(history, *, run_root=None) -> list[dict]:
                    if any(_ok_result(h, t) is not None for t in INSPECTION_TOOLS)]
     backtests = [r for h in obs if isinstance(r := _ok_result(h, "backtest_series"), dict)]
     # For the comparison only: the checks on a backtest's own figures further down still read the lead's.
-    compared = backtests or (_delegated_backtests(obs, forecasts[-1][2]) if forecasts else [])
+    compared = backtests or (_delegated_backtests(obs, forecasts[-1][2], forecasts[-1][1].get("series_digest"))
+                             if forecasts else [])
 
     if forecasts:
         delivered = forecasts[-1][0]      # the forecast that stands must follow an inspection, so a re-run after one repairs it

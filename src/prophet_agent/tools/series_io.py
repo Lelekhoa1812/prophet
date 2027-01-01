@@ -13,6 +13,7 @@ generated numbers with numpy and labelled them as NOAA data.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -512,6 +513,12 @@ def series_dates(doc: Any) -> Any:
     found = [iso for k, v in doc.items() if k not in ("series", "values") and isinstance(v, list) and len(v) == len(body)
              and all(iso := [iso_period(d) for d in v])]
     return found[0] if len(found) == 1 else None
+
+
+def series_digest(values: Any) -> str:
+    """A short fingerprint of a series' values, so a forecast and a backtest of the same numbers are known to be of the same
+    series whatever their files are called (panel round 20270101-123606, GOLD). Dates are left out: files write them differently."""
+    return hashlib.sha256(np.asarray(values, dtype=np.float64).tobytes()).hexdigest()[:16]
 
 
 def resolve_series(args: dict) -> list[tuple[str, np.ndarray]]:

@@ -21,7 +21,7 @@ from prophet_agent.forecast.control import CONTROL_ARGS, CONTROL_HELP, build_con
 from prophet_agent.forecast.rolling import rolling_backtest
 from prophet_agent.runtime.runner import Tool
 from prophet_agent.sandbox.runner import run_python
-from prophet_agent.tools.series_io import SOURCE_HELP, VALUES_HELP, read_series_names, resolve_series, run_dates, source_covariates
+from prophet_agent.tools.series_io import SOURCE_HELP, VALUES_HELP, read_series_names, resolve_series, run_dates, source_covariates, series_digest
 
 PROFILE_CODE = '''
 import json
@@ -273,7 +273,7 @@ def _backtest(args: dict, _key: str) -> dict[str, Any]:
         dates = run_dates(args, named[0][0]) if args.get("source") else None
         out = _rolling_with_price(series, horizon, n_origins, season, control, combine, price, dates=dates)
         windows = out.pop("_windows", [])
-        return out | (_write_windows(windows) if windows else {})
+        return out | (_write_windows(windows) if windows else {}) | {"series_digest": series_digest(series)}
     # Several named series (a panel saved with pl.save_panel): the same backtest on each, in one call, with a summary table.
     # Live, a 12-station mission spent its whole budget on 23 one-series calls and forecast only 8 stations.
     if any(k in args for k in CONTROL_ARGS if args.get(k) not in (None, [], False)):

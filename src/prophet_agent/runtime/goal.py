@@ -38,7 +38,7 @@ from urllib.parse import urlsplit
 import time
 import tokenize
 from dataclasses import dataclass, field, replace
-from typing import Any, Callable, Protocol
+from typing import Any, Callable, Protocol, Sequence
 
 from prophet_agent import prompts
 from prophet_agent.nim.errors import TOOL_ERROR_CHARS, Exhausted, NimError, NotConfigured, redact
@@ -373,6 +373,7 @@ class GoalConfig:
     reader_review: bool = False             # the first accepted answer is read once by a critic, whose objections the lead answers
     orchestrate: bool = False                # /agents requires a planned fan-out before ordinary work
     child_segments: int | None = None       # explicit cap only; productive children otherwise keep checkpointing
+    earlier_runs: tuple = ()                # a sub-agent's: (run id, output paths) the lead had when it started, for mounting
 
     @property
     def end(self) -> int:
@@ -3360,7 +3361,7 @@ AUTO_CARRY_KINDS = (".json", ".csv", ".parquet", ".txt")
 from prophet_agent.tools.sandbox_tool import MAX_CARRY as AUTO_CARRY_MAX   # never more than the tool accepts
 
 
-def _auto_carry(args: Any, history: list[dict]) -> Any:
+def _auto_carry(args: Any, history: list[dict], earlier: Sequence = ()) -> Any:
     """Every sandbox run starts with an empty out/. The newest earlier output of each data file (json, csv, parquet, txt) is
     mounted at in/carried/<file name> automatically, beside whatever the planner carried itself: live missions kept opening
     out/scan.json or in/carried/scan.json without carrying it (about 15 failed cells in one run). Deterministic from the
@@ -3368,10 +3369,13 @@ def _auto_carry(args: Any, history: list[dict]) -> Any:
     if not isinstance(args, dict):
         return args
     newest: dict[str, tuple[str, str]] = {}
-    for run, paths in _runs_with_outputs(history):
-        for p in paths:
+    # Panel round 20270101-123606 (EPL): files earlier sub-agents wrote were in no sub-agent's history, so none was mounted.
+    for run, paths in [*earlier, *_runs_with_outputs(history)]:
+        for p in sorted(paths):
             if p.lower().endswith(AUTO_CARRY_KINDS):
-                newest[p.rsplit("/", 1)[-1]] = (run, p)
+                name = p.rsplit("/", 1)[-1]
+                newest.pop(name, None)          # kept in the order last written, for the limit below
+                newest[name] = (run, p)
     given = [c for c in args.get("carry") or [] if isinstance(c, dict)]
     # Panel round 5 (NGSTORAGE): three cells each carried a different earlier ledger, so every save held only some of the
     # stages and the checklist never saw four. A carried ledger is always the newest one of that name in the mission.
@@ -3380,7 +3384,11 @@ def _auto_carry(args: Any, history: list[dict]) -> Any:
               and contracts.LEDGER_FILE.fullmatch(f"out/{name}") else c) for c in given]
     have = {str(c.get("file", "")).rsplit("/", 1)[-1] for c in given}
     room = max(0, AUTO_CARRY_MAX - len(given))
-    extra = [{"run_id": r, "file": p} for name, (r, p) in sorted(newest.items()) if name not in have][:room]
+    wanted = [name for name in newest if name not in have]
+    if len(wanted) > room:
+        code = str(args.get("code") or "")
+        wanted = sorted(reversed(wanted), key=lambda name: name not in code)[:room]      # named ones, then the newest
+    extra = [{"run_id": newest[name][0], "file": newest[name][1]} for name in sorted(wanted)]
     if not extra:
         return args
     return {**args, "carry": given + extra}
@@ -4573,7 +4581,8 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
     sub_cfg = GoalConfig(max_iterations=agent.steps, stall_window=cfg.stall_window, depth=1, sub_steps=cfg.sub_steps,
                          tag=f"d1.{agent_id}", lane=agent_id if lane else "", collaboration=cfg.collaboration,
                          agent_scope=agent_id,
-                         done_when=tuple(c["text"] for c in a2a.criteria(spec)))
+                         done_when=tuple(c["text"] for c in a2a.criteria(spec)),
+                         earlier_runs=tuple((run, tuple(sorted(paths))) for run, paths in _runs_with_outputs(history)))
     # Live (Beijing 3c379255, 2026-11-23): four analysts started with an empty history and each ran the lead's inspect_data
     # again, then read the same pages, and the step stalled. They start with the lead's tool results so far, so an identical
     # call is answered with the earlier result, as it is for the lead.
@@ -5512,7 +5521,7 @@ def _run(ctx: Ctx, brain: Any, goal: str, tools: dict[str, Tool], cfg: GoalConfi
                 # five times on sandbox_python). Derived from the stored plan, so a replay drops it alike.
                 args = {k: v for k, v in args.items() if k != "rationale"}
             if name == "sandbox_python":
-                args = _auto_carry(args, history)
+                args = _auto_carry(args, history, cfg.earlier_runs)
             args, unsourced = _drop_unsourced_entities(args, history, goal)
             if name == "driver_map":
                 args, bench_notes = prediction_quality.ground_benchmarks(args, history)
