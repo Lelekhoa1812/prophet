@@ -551,3 +551,10 @@ Measured from the panel loop log and the saved corpus. 01:14 to 03:49 (2 h 36 mi
 - Since 27 December, 11 of 278 panel answers were refused for a forecast no tool had made.
 - `sandbox_python` refused 168 calls in 29 missions since 27 December for a bad `carry` item: the model typed a
   sub-agent id (`a134`) or a mistyped run id in place of the 32-character run id. 14 were in this EPL mission.
+
+## A carried file is found by its name when the run id is wrong (b1a62c3e, owner, 2 January 2027)
+
+- Replay of the ledgers since 27 December: of 168 refused cells, 77 would now find every file (an upper bound: it
+  counts every earlier run in the mission, some of which a sub-agent could not see), about 31 would be refused with
+  the runs listed, and about 60 named a file no earlier run had written. Not yet seen in a finished round.
+- Gate at reduced load: 6896 passed, 6 skipped; web 307 passed; corpus check PASS (345 re-checked).
