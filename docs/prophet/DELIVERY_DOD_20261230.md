@@ -462,3 +462,16 @@ Premier League at 16:11, so the Premier League set the round time (141 sub-agent
   each used most of a core (load about 22 on 15 cores). The other three missions had already ended. The Premier League was 69
   minutes in; how much the load slowed it cannot be told from these records.
 - Nothing was changed for this round. The owner decides what is built next.
+
+### Fixes for that round (85d21f3f)
+
+Owner, 1 January 2027: mount the files, match backtests by values, stop the busy loops (done about 18:08; only those ten processes).
+
+- **Files.** A sub-agent's cells now get the runs the lead had when the sub-agent started, mounted at `in/carried/` as the lead's are.
+  Its prompt and history are unchanged. Over the 40-file limit, files the code names are kept first, then the newest.
+- **Same data.** `timesfm_forecast`, `forecast_report` and `backtest_series` record a digest of the values they read. A sub-agent's
+  backtest counts when it ran on the same saved file or the same values. Dates are left out of the digest.
+- **Replay of the gold mission.** With digests it is no longer "never compared". It would still be partial: the forecast runs 13 months
+  and that backtest covered 12. The refusal names the 13-step backtest to run.
+- **Gate.** 6881 passed, 6 skipped; web 307 passed; corpus check PASS (345).
+- **Not yet seen live.** The round that started at 16:14 runs dc23d6a0 and has neither fix.
