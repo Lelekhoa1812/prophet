@@ -495,3 +495,20 @@ Measured from the panel loop log and the saved corpus. 19:57 to 21:44 (1 h 47 mi
 - The round before it (20270101-161459, code dc23d6a, no fix) ended at 19:57 with no recorded outcome for AURATE and
   GOLD. The data disk filled at about 19:51 (Docker crashed with "no space left on device"); that this caused the
   missing outcomes is likely but not proven.
+
+## A sub-agent's forecast counts (dc3058e0, owner, 1 January 2027)
+
+- Replay of the GOLD mission above: the only blocking check was `answer_forecast_stored`; after the change none
+  blocks. One figure (1.233) is still flagged as unprinted, so this does not show the mission would have been verified.
+- Gate: first run 6885 passed, 1 failed (`test_job_streams_a_command_and_records_success`, which passed three times
+  alone; the job reads "succeeded" just before its file is written). Second run: 6886 passed, 6 skipped, corpus check
+  PASS (345 re-checked). The timing race in that test is not fixed.
+
+## Round 20270101-214550 (code 90b8fcf): no outcome for any mission
+
+- All four ended "TimeoutError" after about 45 minutes: the API did not answer for the panel's 10-minute allowance.
+- The four missions wrote 807 events in 22:10 to 22:19 and 32 in 22:20 to 22:29. Swap was 14.9 of 16 GB afterwards.
+- Most likely cause, not proven: the full gate (its corpus check ran about 30 minutes) shared the Mac with the round.
+  Run the gate with fewer corpus workers, or between rounds, while the panel loop is on.
+- At 22:33 the restarted API did not come up in 60 s ("database is locked"); launchd restarted the loop and the API
+  served f5a2946 from 22:36.
