@@ -475,3 +475,23 @@ Owner, 1 January 2027: mount the files, match backtests by values, stop the busy
   and that backtest covered 12. The refusal names the 13-step backtest to run.
 - **Gate.** 6881 passed, 6 skipped; web 307 passed; corpus check PASS (345).
 - **Not yet seen live.** The round that started at 16:14 runs dc23d6a0 and has neither fix.
+
+## Round 20270101-195714, the first with 85d21f3f (code 90b8fcf)
+
+Measured from the panel loop log and the saved corpus. 19:57 to 21:44 (1 h 47 min).
+
+| Mission | Result | Sub-agents |
+| --- | --- | --- |
+| AURATE | verified | 73 |
+| SPX | verified | 14 |
+| EPL | partial: two forecasts (98 % and 42 % title chance) not reconciled; six figures no call printed | 39 |
+| GOLD | partial: `answer_forecast_stored` said no forecast result was stored; one figure no call printed | 33 |
+
+- Same-values matching ran live: GOLD and SPX stored `series_digest` on their results.
+- GOLD's refusal looks like a harness gap: sub-agents ran TimesFM (2 calls) and `forecast_report` (4), but
+  `_forecast_record` reads the lead's calls only. Not yet replayed or changed.
+- AURATE still had failed file reads: a downloaded PDF asked for under `in/` (only run outputs are mounted) and
+  paths such as `in/carried/out/…`, which do not exist.
+- The round before it (20270101-161459, code dc23d6a, no fix) ended at 19:57 with no recorded outcome for AURATE and
+  GOLD. The data disk filled at about 19:51 (Docker crashed with "no space left on device"); that this caused the
+  missing outcomes is likely but not proven.
