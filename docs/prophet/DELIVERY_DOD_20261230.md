@@ -425,3 +425,17 @@ All figures below come from the panel records. Nothing was changed in code.
 - Replayed on saved records: the three failures since 27 December with such a backtest no longer block (two pass, one
   becomes a note). The file line would apply to 224 of 6,189 reports; a random sample of 14 were all requested outputs.
 - Full gate passed: 6,871 tests, 307 web, corpus 345. Neither change had run in a panel round when this was written.
+
+## Round 20270101-113109 and two small fixes (df63211e)
+
+- Round 20270101-113109 (130971f4): cash rate and S&P 500 verified; Premier League and Gold partial.
+- Premier League: two correct points-per-game cells were called wrong because a printed working ("2.277778 × 20 =
+  45.56 + 41 = 86.56") was read as a table row. The mission would still have been partial: the final judge also objected
+  to congestion penalties with no evidence behind them.
+- Gold: partial for a real reason. The forecast ran 13 months, and the backtest run after it used 12; the answer says the
+  13th month has no backtest support.
+- df63211e (owner's picks): a line with "=" is not read as a table row or header (on saved records since 27 December it
+  clears those 2 cells and flags nothing new); the horizon refusal now names the backtest_series call (3 of 260 missions
+  ended partial this way).
+- `_horizon_backtest_step` in `runtime/goal.py` has no caller since the model-led pipeline; it was left as it is.
+- Full gate passed: 6,874 tests, 307 web, corpus 345. Neither change had run in a panel round when this was written.
