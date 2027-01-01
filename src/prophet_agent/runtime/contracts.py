@@ -364,6 +364,17 @@ def _delegated_backtests(history, forecast_args: dict, digest: str | None = None
     return [res for h in history if isinstance(h, dict) and h.get("kind") == "subagent" for res in walk(h.get("evidence"))]
 
 
+def _forecast_on_record(history) -> bool:
+    """Whether any agent, the lead or a sub-agent at any depth, holds a successful forecast. A season simulation is the
+    forecast of a sports mission (Round 14, EPL).
+
+    Panel round 20270101-195714 (GOLD): only sub-agents forecast, and the gate said no forecast result was stored.
+    Owner, 1 January 2027: count them."""
+    return any(isinstance(h, dict) and (_forecast_record(h) or _ok_result(h, "simulate_season") is not None
+                                        or (h.get("kind") == "subagent" and _forecast_on_record(h.get("evidence"))))
+               for h in (history if isinstance(history, list) else []))
+
+
 PACK_TOOLS = ("forecast_report", "scenario_forecast", "timesfm_forecast")
 
 
@@ -4692,9 +4703,7 @@ def check_answer(answer, history, *, run_root=None, goal: str = "") -> list[dict
                              "applied that treatment (control_lab only tests it); say the outliers were kept, or apply it"))
 
     forecast_claims = grounding.claimed_forecast_results(text)
-    # Round 14 (EPL): a season simulation is the forecast of a sports mission; its stored result holds the figures.
-    stored_forecast = any(_forecast_record(h) or _ok_result(h, "simulate_season") is not None for h in obs)
-    if forecast_claims and not stored_forecast:
+    if forecast_claims and not _forecast_on_record(obs):
         checks.append(_check(
             "answer_forecast_stored", False,
             "the answer states a forecast result, but no forecast tool result is stored "
