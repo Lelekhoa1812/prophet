@@ -341,6 +341,26 @@ def with_delegated(history) -> list:
     return out
 
 
+def _delegated_backtests(history, forecast_args: dict) -> list[dict]:
+    """The backtests a sub-agent, at any depth, ran on the saved series file the delivered forecast read.
+
+    Panel round 20270101-101614 (SPX): the lead built the pack and a sub-agent backtested the same file; the gate read the
+    lead's calls only and said the forecast was never compared. Owner, 1 January 2027: count it, for that same file only."""
+    source = forecast_args.get("source") if isinstance(forecast_args, dict) else None
+    if not (isinstance(source, dict) and source.get("run_id") and source.get("file")):
+        return []
+
+    def walk(items):
+        for h in items if isinstance(items, list) else []:
+            if isinstance(h, dict) and h.get("kind") == "subagent":
+                yield from walk(h.get("evidence"))
+            elif isinstance(res := _ok_result(h, "backtest_series"), dict) and isinstance(h.get("args"), dict) \
+                    and h["args"].get("source") == source:
+                yield res
+
+    return [res for h in history if isinstance(h, dict) and h.get("kind") == "subagent" for res in walk(h.get("evidence"))]
+
+
 PACK_TOOLS = ("forecast_report", "scenario_forecast", "timesfm_forecast")
 
 
@@ -1638,6 +1658,8 @@ def check_evidence(history, *, run_root=None) -> list[dict]:
     inspections = [i for i, h in enumerate(obs)
                    if any(_ok_result(h, t) is not None for t in INSPECTION_TOOLS)]
     backtests = [r for h in obs if isinstance(r := _ok_result(h, "backtest_series"), dict)]
+    # For the comparison only: the checks on a backtest's own figures further down still read the lead's.
+    compared = backtests or (_delegated_backtests(obs, forecasts[-1][2]) if forecasts else [])
 
     if forecasts:
         delivered = forecasts[-1][0]      # the forecast that stands must follow an inspection, so a re-run after one repairs it
@@ -1652,10 +1674,10 @@ def check_evidence(history, *, run_root=None) -> list[dict]:
 
     if not forecasts:
         checks.append(_check("baseline_compared", True, "no forecast yet; nothing to compare"))
-    elif not backtests and forecasts[-1][1].get("panel") and any(isinstance(_ok_result(h, "panel_backtest"), dict) for h in obs):
+    elif not compared and forecasts[-1][1].get("panel") and any(isinstance(_ok_result(h, "panel_backtest"), dict) for h in obs):
         checks.append(_check("baseline_compared", True,
                              "the panel forecast was compared with each entity's simple rules in panel_backtest"))
-    elif not backtests:
+    elif not compared:
         rec, args = forecasts[-1][1], forecasts[-1][2]
         if (advice := _baseline_unavailable(rec, args, obs)) is not None:
             checks.append(advice)
@@ -1663,7 +1685,7 @@ def check_evidence(history, *, run_root=None) -> list[dict]:
             checks.append(_check("baseline_compared", False,
                                  "the forecast was never compared with the simple baselines (no successful backtest)"))
     else:
-        gate = _baseline_gate(forecasts[-1][1], backtests)
+        gate = _baseline_gate(forecasts[-1][1], compared)
         if not gate["ok"] and "no backtest covers that horizon" in gate["detail"]:
             rec, args = forecasts[-1][1], forecasts[-1][2]
             if (advice := _baseline_unavailable(rec, args, obs)) is not None:

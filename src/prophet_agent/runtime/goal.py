@@ -477,6 +477,51 @@ def _never_succeeded(evidence: list) -> str:
                    "report.]" for tool, errors in dead[:4])
 
 
+_NAMED_FILE = re.compile(r"(?<![\w/.-])(?:out/)?([A-Za-z0-9_][\w-]*\.(?:png|svg|csv|xlsx|docx|pdf|json))\b")
+_MAKES = re.compile(r"\b(?:output|produce|save|write|create|export|deliver)s?\b|\bdeliverables?\b", re.I)
+_READS = re.compile(r"\b(?:from|reads?|reading|uses?|using|loads?|existing|saved|completed|inspect|open)\b", re.I)
+_SAVED_TO_OUT = re.compile(r"\b(?:saved|written)\s+(?:to|under|in)\s+out\b", re.I)
+
+
+def _asked_for(task: str) -> list[str]:
+    """The file names a task asks its sub-agent to make: after a verb of making, or followed by "saved to out/". A file the
+    task reads from is not one."""
+    asked: list[str] = []
+    for sentence in re.split(r"(?<=[.!?;])\s+|\n", str(task)):
+        for m in _NAMED_FILE.finditer(sentence):
+            before = sentence[:m.start()]
+            made = max((v.start() for v in _MAKES.finditer(before)), default=-1)
+            read = max((v.start() for v in _READS.finditer(before)), default=-1)
+            if made > read or (read < 0 and _SAVED_TO_OUT.search(sentence[m.end():])):
+                asked.append(m.group(1))
+    return list(dict.fromkeys(asked))
+
+
+def _files_made(items: list) -> set[str]:
+    made: set[str] = set()
+    for h in items:
+        if not isinstance(h, dict):
+            continue
+        if h.get("kind") == "subagent":
+            made |= _files_made(h.get("evidence") or [])
+        elif h.get("kind") == "tool" and isinstance(result := h.get("result"), dict):
+            listed = [result.get(k) for k in ("outputs", "files", "manifest", "saved", "file", "path", "deliverables")]
+            made.update(_NAMED_FILE.findall(json.dumps(listed, default=str)))
+    return made
+
+
+def _asked_not_made(task: str, evidence: list) -> str:
+    """The files the task asked for that no call made, as a note for the sub-agent's report; "" when there are none.
+
+    Motivation (panel round 20270101-101614, EPL): a report spoke of a finished projection and its chart; the calls that
+    would have written them had failed, and the lead repeated it."""
+    gone = [name for name in _asked_for(task) if name not in _files_made(evidence)][:6]
+    if not gone:
+        return ""
+    return (f"\n\n[From the run record: this sub-agent was asked to make {', '.join(gone)}, and no call made "
+            f"{'them' if len(gone) > 1 else 'it'}.]")
+
+
 def _leave_out_rejected(obs: dict, bad: list) -> None:
     """Takes out of a sub-agent's report every line and finding that states a figure its own tools never printed.
 
@@ -4662,7 +4707,7 @@ def _one_agent(ctx: Ctx, brain: Any, spec: dict, number: int, tools: dict[str, T
         checked = ctx.step(f"claims:{agent_id}", lambda _c: claim_checks.check_report_claims(answer, sub_history))
         obs["claims"], obs["claim_summary"] = checked["claims"], checked["summary"]
     _leave_out_rejected(obs, bad)
-    obs["answer"] = str(obs.get("answer") or "") + _never_succeeded(sub_history)
+    obs["answer"] = str(obs.get("answer") or "") + _never_succeeded(sub_history) + _asked_not_made(task, [*history, *sub_history])
     sessions.append(ctx.mission_id, agent_id, "report", obs, idem_key=f"report{sfx}")
     current = sessions.get(ctx.mission_id, agent_id)["status"]
     if current == "running":
