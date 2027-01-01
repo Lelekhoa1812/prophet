@@ -410,3 +410,18 @@ All figures below come from the panel records. Nothing was changed in code.
   and the flagged row had been printed by no tool. The other three were not checked the same way.
 - Round 20270101-043011: 2 verified, 2 partial, 97 minutes. Round 20270101-060717 (old code): 4 partial, 162 minutes,
   245 sub-agents in the cash rate mission.
+
+## First round on the 1 January fixes, and two more fixes (c39d900f)
+
+- Round 20270101-084939 (old code): cash rate verified; Premier League, Gold and S&P 500 partial.
+- Round 20270101-101614 (130971f4, first on the fixes above): cash rate and Gold verified, 75 minutes. S&P 500 partial
+  only because `baseline_compared` read the lead's calls and not a sub-agent's backtest of the same saved series. Premier
+  League partial: a sub-agent reported a projection with results and a chart that no call had made, and the answer said
+  the files were generated.
+- The printed-output and failed-tool lines appeared in all four missions; one final answer was rewritten for flagged
+  figures.
+- c39d900f (owner's picks): a sub-agent's backtest of the same saved series file counts for the baseline comparison only;
+  a sub-agent's report states the files its task asked it to make that no call made.
+- Replayed on saved records: the three failures since 27 December with such a backtest no longer block (two pass, one
+  becomes a note). The file line would apply to 224 of 6,189 reports; a random sample of 14 were all requested outputs.
+- Full gate passed: 6,871 tests, 307 web, corpus 345. Neither change had run in a panel round when this was written.
