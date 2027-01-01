@@ -512,3 +512,20 @@ Measured from the panel loop log and the saved corpus. 19:57 to 21:44 (1 h 47 mi
   Run the gate with fewer corpus workers, or between rounds, while the panel loop is on.
 - At 22:33 the restarted API did not come up in 60 s ("database is locked"); launchd restarted the loop and the API
   served f5a2946 from 22:36.
+
+## Round 20270102-011406, the first with dc3058e0 (code 464fc7f)
+
+Measured from the panel loop log and the saved corpus. 01:14 to 03:49 (2 h 36 min).
+
+| Mission | Result | Sub-agents |
+| --- | --- | --- |
+| AURATE | verified | 75 |
+| SPX | verified | 8 |
+| EPL | partial: a wrong sum (Brighton 73.625, its own formula gives 72.8); called downloaded match data synthetic | 102 |
+| GOLD | partial: one figure (189) found in no tool output | 29 |
+
+- The forecast fix was not exercised: no GOLD sentence was read as a forecast claim this time.
+- EPL wrote that the real date is 2025. The run's context states today's date; the model did not accept it. Found in
+  2 of 274 panel answers since 27 December, both EPL.
+- Some reads of carried files still fail (EPL 2, GOLD 4, AURATE 4 calls), some on paths such as `in/carried/out/…`.
+- The round before it (20270101-223624, code f5a2946) finished normally: GOLD verified, three partial.
