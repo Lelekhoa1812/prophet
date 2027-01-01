@@ -75,3 +75,15 @@ def test_a_club_in_no_printed_table_is_an_invented_row_once_a_full_table_was_pri
     assert "West Ham: in no table the tools printed" in pq.check_table_cells(answer, [_sandbox(printed)])["detail"]
     few = pd.DataFrame({"Team": clubs[:3], "Pl": [11] * 3, "Pts": [28, 27, 26]}).to_string()
     assert tc.mismatches(answer, [_sandbox(few)]) == []          # a short printed list does not prove a row invented
+
+
+# Panel round 20270101-113109 (EPL): a printed working was read as a table, and two correct points-per-game cells were
+# called wrong ("the tools printed 86.56"). A line with "=" is a sum, not a table row or header.
+def test_a_printed_sum_is_not_read_as_a_table_row():
+    printed = ("=== Projections (current PPG × remaining games) ===\n"
+               "Arsenal: 2.277778 × 20 = 45.56 + 41 = 86.56\n"
+               "Manchester City: 1.944444 × 20 = 38.89 + 35 = 73.89\n")
+    history = [{"kind": "tool", "tool": "sandbox_python", "result": {"ok": True, "stdout": printed}}]
+    answer = ("| Club | Current PPG | Current pts |\n| --- | --- | --- |\n| Arsenal | 2.278 | 41 |\n"
+              "| Manchester City | 1.944 | 35 |\n")
+    assert tc.mismatches(answer, history) == []

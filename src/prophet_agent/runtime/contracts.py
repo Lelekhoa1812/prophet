@@ -1412,6 +1412,14 @@ def _baseline_unavailable(rec: dict, args: dict, obs: list) -> dict | None:
     return None
 
 
+def _backtest_call(delivered: dict, args: dict) -> str:
+    """The call that would cover the delivered horizon, said with the refusal. Panel round 20270101-113109 (GOLD): the
+    forecast was rebuilt with 13 steps and the backtest run after it used 12 again; the refusal gave the numbers only."""
+    source = args.get("source") if isinstance(args, dict) else None
+    on = f"and source={json.dumps(source, sort_keys=True)}" if isinstance(source, dict) else "on the same series"
+    return f". Run backtest_series with horizon={_delivered_horizon(delivered)} {on}"
+
+
 def _baseline_gate(delivered: dict, backtests: list) -> dict:
     """The baseline check for the forecast that stands (audit 2026-11-22, item 4). A backtest counts only if it ran at the
     delivered horizon or longer, so a 14-day check does not vouch for a 60-day forecast. When the centre is TimesFM's own
@@ -1690,6 +1698,8 @@ def check_evidence(history, *, run_root=None) -> list[dict]:
             rec, args = forecasts[-1][1], forecasts[-1][2]
             if (advice := _baseline_unavailable(rec, args, obs)) is not None:
                 gate = advice
+            else:
+                gate = {**gate, "detail": gate["detail"] + _backtest_call(rec, args)}
         checks.append(gate)
     if (panel_centre := check_panel_centre(obs)) is not None:
         checks.append(panel_centre)

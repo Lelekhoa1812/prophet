@@ -132,8 +132,14 @@ def _from_fixed_width(lines: list[str], i: int, keys: set[str], found: dict) -> 
     """A pandas-style print: the header is the nearest line above with two or more known labels; each number in the row
     belongs to the header label whose right edge it shares (within one character)."""
     row = lines[i]
+    # A line with "=" is a working ("2.277778 × 20 = 45.56 + 41 = 86.56"), not a row or a header. Panel round
+    # 20270101-113109 (EPL): it was read as a table and two correct cells were called wrong.
+    if "=" in row:
+        return
     for back in range(i - 1, max(-1, i - 80), -1):
         head = lines[back]
+        if "=" in head:
+            continue
         labels = [(m.group(), m.end()) for m in re.finditer(r"\S+", head)]
         if sum(1 for lab, _ in labels if group_of(lab) in GROUPS) < 2:
             continue
