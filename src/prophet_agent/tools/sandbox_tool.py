@@ -9,6 +9,7 @@ stderr (the tail, where Python puts the error), and the list of output files; th
 """
 from __future__ import annotations
 
+import csv
 import json
 import re
 from pathlib import Path
@@ -368,6 +369,54 @@ def _inputs(run_id: str) -> list[str]:
     return sorted(str(p.relative_to(root.parent)) for p in root.rglob("*") if p.is_file())[:30]
 
 
+NAMED_DATA = re.compile(r"""['"]((?:in|out)/[^'"{}*\n]+\.(?:csv|json))['"]""")
+LISTED_FILES = 12
+LISTED_NAMES = 40
+JSON_READ_BYTES = 2_000_000
+
+
+def _names_in(path: Path) -> str | None:
+    """The header of a CSV file or the keys of a JSON file, or None when it has neither."""
+    try:
+        if path.suffix == ".csv":
+            with path.open(newline="", encoding="utf-8-sig", errors="replace") as fh:
+                head, names = "", next(csv.reader(fh), [])
+        else:
+            if path.stat().st_size > JSON_READ_BYTES:
+                return None
+            data = json.loads(path.read_text(encoding="utf-8"))
+            head, names = "", list(data) if isinstance(data, dict) else []
+            if isinstance(data, list) and data and isinstance(data[0], dict):
+                head, names = "a list of records with ", list(data[0])
+    except (OSError, ValueError, csv.Error):
+        return None
+    if not names:
+        return None
+    more = f" (and {len(names) - LISTED_NAMES} more)" if len(names) > LISTED_NAMES else ""
+    return head + ", ".join(str(n)[:40] for n in names[:LISTED_NAMES]) + more
+
+
+def _columns_hint(run_id: str, missing: str) -> str | None:
+    """What the data files a failed cell reads really hold. Panel round 20270102-112341: 56 of 158 failed cells were a
+    KeyError, 27 on a guessed 'home_team'. The files the program names, else every mounted one; nothing outside the run folder."""
+    root = (SANDBOX_ROOT / run_id).resolve()
+    program = root / "program.py"
+    code = program.read_text(encoding="utf-8", errors="replace") if program.is_file() else ""
+    named = list(dict.fromkeys(NAMED_DATA.findall(code))) or [f for f in _inputs(run_id) if f.endswith((".csv", ".json"))]
+    listed = []
+    for name in named:
+        path = (root / name).resolve()
+        names = _names_in(path) if path.is_relative_to(root) and path.is_file() else None
+        if names:
+            listed.append(f"{name}: {names}")
+        if len(listed) == LISTED_FILES:
+            break
+    if not listed:
+        return None
+    return (f"the name {missing[:60]} was not found. What the data files of this cell hold (columns or keys): "
+            + "; ".join(listed))[:3500]
+
+
 SERIES_SHAPE_HINT = (
     "pl.load_series(path) returns a pandas Series indexed by its dates (s.iloc[-1], s.index, s.tolist()), not a dict, so "
     "s['series'] is a lookup of a date. In the JSON file itself 'series' is a flat list of numbers and 'dates' a list of strings "
@@ -411,6 +460,9 @@ def _error_hint(result: dict) -> str | None:
         return (f"that file is not mounted. This run can read: {listing}. A file another run wrote reaches this one only "
                 "through carry=[{run_id, file}]. A tool's result (web_fetch, web_research) is not a file: download the "
                 "address with download_web_data, or save the figures from a cell that read a mounted file")
+    missing = re.search(r"^KeyError: (.+)$", err, re.M)
+    if missing:
+        return _columns_hint(str(result.get("run_id", "")), missing.group(1).strip())
     return None
 
 
