@@ -575,3 +575,13 @@ Measured from the panel loop log and the saved corpus. 01:14 to 03:49 (2 h 36 mi
 - Replayed on round 20270102-112341: of 60 cells whose last error was a KeyError, 54 would have had the columns or keys
   listed, 5 the saved-series hint as before, 1 nothing. Whether the model then fails less is not yet seen.
 - Gate at reduced load: 6905 passed, 6 skipped; web 307 passed; corpus check PASS (345 re-checked).
+
+## Round 20270102-181627, the first with the column listing (code b6f7eee)
+
+- Gold and S&P 500 verified; cash rate and Premier League partial. Took 3 h 57 min.
+- Both refusals were right. Cash rate: the weighted year-end values stated (4.55, 3.65, 3.40) are not what its own
+  scenarios give (4.66, 3.69, 3.38). Premier League: its standings table gives goals against that no printed table
+  holds (Arsenal 19; the BBC row it had read says 16).
+- Column listing: shown on 101 of 115 KeyError cells. No clear effect: KeyError was 11.3% of code runs (10.8% and
+  8.2% in the two rounds before), and the next cell succeeded after 64% of them (72% and 45% before). All failed
+  cells: 21% (27% and 34% before). One round cannot settle it.
