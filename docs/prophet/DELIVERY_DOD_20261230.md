@@ -569,3 +569,9 @@ Measured from the panel loop log and the saved corpus. 01:14 to 03:49 (2 h 36 mi
   file that no run had written yet, so refusing was right.
 - No answer called downloaded data synthetic (seen in 2 of 274 before, so one round shows little).
 - 158 of 558 code cells failed; 56 were KeyError, 27 of them on 'home_team'.
+
+## A failed cell is told the columns of its data files (35d97dba, owner, 2 January 2027)
+
+- Replayed on round 20270102-112341: of 60 cells whose last error was a KeyError, 54 would have had the columns or keys
+  listed, 5 the saved-series hint as before, 1 nothing. Whether the model then fails less is not yet seen.
+- Gate at reduced load: 6905 passed, 6 skipped; web 307 passed; corpus check PASS (345 re-checked).
