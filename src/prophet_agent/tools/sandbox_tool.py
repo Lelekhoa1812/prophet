@@ -405,7 +405,11 @@ def _columns_hint(run_id: str, missing: str) -> str | None:
     named = list(dict.fromkeys(NAMED_DATA.findall(code))) or [f for f in _inputs(run_id) if f.endswith((".csv", ".json"))]
     listed = []
     for name in named:
-        path = (root / name).resolve()
+        path = root / name
+        if not path.is_file():
+            # The sandbox reads a missing path from in/carried/<name> (runner._open); 64 Gold cells opened such a path.
+            path = root / "in" / "carried" / Path(name).name
+        path = path.resolve()
         names = _names_in(path) if path.is_relative_to(root) and path.is_file() else None
         if names:
             listed.append(f"{name}: {names}")

@@ -91,3 +91,25 @@ def test_a_real_cell_is_told_its_columns(tmp_path, monkeypatch):
     run = sandbox_tool.make_run({"m.csv": data})
     out = run({"code": "import pandas as pd\nprint(pd.read_csv('in/m.csv')['home_team'])"}, "d" * 32)
     assert "in/m.csv: date, home" in sandbox_tool.observe(out)["hint"]
+
+
+def test_a_path_the_sandbox_redirects_to_a_carried_file_is_listed(tmp_path, monkeypatch):
+    """Panel round 20270102-221321: 64 Gold cells opened in/carried/<run id>/out/<name>, which the sandbox reads as
+    in/carried/<name>; the list looked for the path as written, found nothing and said nothing."""
+    program = f"json.load(open('in/carried/{'b' * 32}/out/panel.json'))\npd.read_csv('out/s.csv')\n"
+    _folder(tmp_path, monkeypatch, program, {"in/carried/panel.json": '{"gold": [1]}', "in/carried/s.csv": "Club,Pts\n"})
+    hint = _hint("KeyError: 'date'")
+    assert f"in/carried/{'b' * 32}/out/panel.json: gold" in hint
+    assert "out/s.csv: Club, Pts" in hint
+
+
+def test_a_real_cell_that_opens_a_run_id_path_is_told_its_columns(tmp_path, monkeypatch):
+    from prophet_agent.sandbox import runner
+    for module in (runner, sandbox_tool):
+        monkeypatch.setattr(module, "SANDBOX_ROOT", tmp_path)
+    (tmp_path / RUN / "out").mkdir(parents=True)
+    (tmp_path / RUN / "out" / "panel.json").write_text('{"gold": [1]}')
+    run = sandbox_tool.make_run()
+    out = run({"code": f"import json\nprint(json.load(open('in/carried/{RUN}/out/panel.json'))['date'])",
+               "carry": [{"run_id": RUN, "file": "out/panel.json"}]}, "d" * 32)
+    assert "panel.json: gold" in sandbox_tool.observe(out)["hint"]
