@@ -558,3 +558,14 @@ Measured from the panel loop log and the saved corpus. 01:14 to 03:49 (2 h 36 mi
   counts every earlier run in the mission, some of which a sub-agent could not see), about 31 would be refused with
   the runs listed, and about 60 named a file no earlier run had written. Not yet seen in a finished round.
 - Gate at reduced load: 6896 passed, 6 skipped; web 307 passed; corpus check PASS (345 re-checked).
+
+## Round 20270102-112341, the first with c8a5621c and b1a62c3e (code ea79bab)
+
+- Cash rate and S&P 500 verified; Premier League and Gold partial. Took 3 h 21 min.
+- Both refusals were right. Premier League gave an average of winners' points as 93.4; the listed seasons sum to
+  92.4, and no code cell had computed the list although the answer credits football-data.co.uk. Gold gave interval
+  multipliers 0.7895 and 1.3332 that no tool printed; 3,797.88 x 1.3332 is 5,063.33, not the 5,070.50 shown.
+- Carry by name: used once. Three refusals listed several makers. Gold's four bad carries named a sub-agent id for a
+  file that no run had written yet, so refusing was right.
+- No answer called downloaded data synthetic (seen in 2 of 274 before, so one round shows little).
+- 158 of 558 code cells failed; 56 were KeyError, 27 of them on 'home_team'.
