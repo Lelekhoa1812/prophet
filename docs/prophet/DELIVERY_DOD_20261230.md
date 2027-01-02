@@ -585,3 +585,13 @@ Measured from the panel loop log and the saved corpus. 01:14 to 03:49 (2 h 36 mi
 - Column listing: shown on 101 of 115 KeyError cells. No clear effect: KeyError was 11.3% of code runs (10.8% and
   8.2% in the two rounds before), and the next cell succeeded after 64% of them (72% and 45% before). All failed
   cells: 21% (27% and 34% before). One round cannot settle it.
+
+## Round 20270102-221321, and a fault in the column listing (fixed in 8297f8c7)
+
+- Premier League, Gold and S&P 500 verified; cash rate partial, stopped for repeating a file inspection whose output
+  was cut (1 of 28 missions since 2 January ended that way).
+- Fault: 64 Gold cells opened `in/carried/<run id>/out/<name>`, which the sandbox reads as `in/carried/<name>`; the
+  listing looked for the path as written and said nothing. Only 12 of the round's 78 KeyError cells had a list.
+  Replayed with the fix, all 78 get one.
+- So the round says little about the listing: KeyError was 8.0% of code runs (11.3% the round before), mostly unhinted.
+- Gate at reduced load: 6907 passed, 6 skipped; web 307 passed; corpus check PASS (345 re-checked).
